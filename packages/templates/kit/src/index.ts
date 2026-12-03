@@ -142,6 +142,15 @@ export {
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
 export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
 export {
+  CANVAS_VIEW_ACTION,
+  CANVAS_VIEW_CENTRE,
+  CANVAS_VIEW_FOCUS,
+  CANVAS_VIEW_LOCALS,
+  CANVAS_VIEW_SEED,
+  CANVAS_VIEW_STYLE,
+  canvasViewDoubleClick,
+} from './we/canvasViewWiring.ts';
+export {
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindCardFill,

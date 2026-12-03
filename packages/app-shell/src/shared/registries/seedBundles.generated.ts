@@ -21955,6 +21955,10 @@ export const seedBundles: Bundle[] = [
                       cardSize: { type: 'string', initial: 'md' },
                       voices: { type: 'string', initial: '', syncParam: 'voices' },
                       voiceSummary: { type: 'object', initial: null },
+                      collapsed: { type: 'array', initial: [], syncParam: 'collapsed' },
+                      within: { type: 'string', initial: '', syncParam: 'within' },
+                      sizeByWeight: { type: 'boolean', initial: true, persist: 'canvas.view.sizeByWeight' },
+                      dots: { type: 'boolean', initial: false, persist: 'canvas.view.dots' },
                     },
                     $queries: {
                       relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' }, subscribe: true },
@@ -22483,6 +22487,46 @@ export const seedBundles: Bundle[] = [
                             },
                           },
                           {
+                            type: '$if',
+                            props: {
+                              condition: {
+                                $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && !local.treeMode",
+                              },
+                              then: {
+                                type: 'DropdownMenu',
+                                props: {
+                                  triggerIcon: 'sliders-horizontal',
+                                  triggerLabel: 'View',
+                                  triggerTitle: 'How the cards are drawn',
+                                  triggerVariant: 'ghost',
+                                  items: {
+                                    $: "[{ type: 'group', id: 'draw', label: 'Cards', items: [{ id: 'size', label: 'Size by what they hold', icon: 'arrows-out-simple', selected: local.sizeByWeight }, { id: 'dots', label: 'Empty cards as dots', icon: 'dot-outline', selected: local.dots }, { id: 'expand', label: 'Expand everything', icon: 'arrows-out', disabled: count(local.collapsed) == 0 }] }]",
+                                  },
+                                  onSelect: [
+                                    {
+                                      $if: {
+                                        condition: { $: "arg.id == 'size'" },
+                                        then: { $setLocal: 'sizeByWeight', value: { $: '!local.sizeByWeight' } },
+                                      },
+                                    },
+                                    {
+                                      $if: {
+                                        condition: { $: "arg.id == 'dots'" },
+                                        then: { $setLocal: 'dots', value: { $: '!local.dots' } },
+                                      },
+                                    },
+                                    {
+                                      $if: {
+                                        condition: { $: "arg.id == 'expand'" },
+                                        then: { $setLocal: 'collapsed', value: { $: '[]' } },
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                          {
                             type: 'Row',
                             props: {
                               gap: '100',
@@ -22564,6 +22608,9 @@ export const seedBundles: Bundle[] = [
                                   hideWhere: {
                                     $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
                                   },
+                                  view: {
+                                    $: '{ collapsed: local.collapsed, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
+                                  },
                                 },
                               },
                               layout: {
@@ -22584,6 +22631,23 @@ export const seedBundles: Bundle[] = [
                                 },
                                 {
                                   $: "entities.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) } })",
+                                },
+                                {
+                                  when: { 'data.viewForm': 'card' },
+                                  style: {
+                                    width: { from: 'data.viewWidth' },
+                                    height: { from: 'data.viewHeight' },
+                                    badge: 'collapse',
+                                  },
+                                },
+                                {
+                                  when: { 'data.viewForm': 'dot' },
+                                  style: {
+                                    width: { from: 'data.viewWidth' },
+                                    height: { from: 'data.viewHeight' },
+                                    cardShape: 'round',
+                                    contentMinZoom: 1000,
+                                  },
                                 },
                                 {
                                   style: {
@@ -22637,6 +22701,9 @@ export const seedBundles: Bundle[] = [
                                 },
                                 {
                                   $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
+                                },
+                                {
+                                  $: "(local.within != '') ? [{ when: { 'data.inFocus': { exists: false } }, style: { opacity: 0.1 } }] : []",
                                 },
                               ],
                               edgeStyle: [
@@ -22971,6 +23038,17 @@ export const seedBundles: Bundle[] = [
                                     },
                                   },
                                 },
+                                {
+                                  $if: {
+                                    condition: { $: "event.action == 'collapse' && event.recordId" },
+                                    then: {
+                                      $setLocal: 'collapsed',
+                                      value: {
+                                        $: 'event.recordId in local.collapsed ? local.collapsed.filter(c, c != event.recordId) : distinct(local.collapsed, [event.recordId])',
+                                      },
+                                    },
+                                  },
+                                },
                               ],
                               onNodeArrange: {
                                 $invoke: 'recordStore.arrangeOnTree',
@@ -22995,12 +23073,21 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               onNodeDoubleClick: {
-                                $invoke: 'navigation.navigate',
-                                args: [
-                                  {
-                                    $: "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
+                                $if: {
+                                  condition: { $: 'event.data.childCount > 0' },
+                                  then: {
+                                    $setLocal: 'within',
+                                    value: { $: "local.within == event.recordId ? '' : event.recordId" },
                                   },
-                                ],
+                                  else: {
+                                    $invoke: 'navigation.navigate',
+                                    args: [
+                                      {
+                                        $: "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
+                                      },
+                                    ],
+                                  },
+                                },
                               },
                               onNodeClick: {
                                 $if: {
@@ -23014,7 +23101,7 @@ export const seedBundles: Bundle[] = [
                                   ],
                                 },
                               },
-                              focus: { $: 'navigation.params.card' },
+                              focus: { $: 'local.within ? local.within : navigation.params.card' },
                             },
                           },
                           {
