@@ -249,11 +249,14 @@ function update({ record, args, models = [], author }: ToolCall) {
 
 const PLACES: Place[] = ['library', 'space'];
 
+/** What each role is called in a sentence. */
+const ROLE_NAMES: Record<TemplateRole, string> = { space: 'space template', view: 'view', app: 'app' };
+
 const createTool: AgentTool = {
   name: TEMPLATE_CREATE,
   description:
-    'Make a new template and SAVE it. A shell is a space’s whole interface, a view is one section of ' +
-    'a space, an app is the chrome around every space. `place` is `library` — the person’s own, the ' +
+    'Make a new template and SAVE it. A space template is a space’s whole interface, a view is one ' +
+    'swappable part of it, an app is the chrome around every space. `place` is `library` — the person’s own, the ' +
     'default — or `space`, only when they asked for it to be in this space; an app is always the ' +
     'person’s. It starts from a working template of its role, from the template the call names (a ' +
     `fork), or from \`schema\`, a whole template you write. Then read the new record with ${TEMPLATE_READ} ` +
@@ -262,7 +265,11 @@ const createTool: AgentTool = {
     type: 'object',
     properties: {
       name: { type: 'string', description: 'What the template is called, as the person will see it.' },
-      role: { type: 'string', enum: TEMPLATE_ROLES, description: 'shell (the default), view or app.' },
+      role: {
+        type: 'string',
+        enum: TEMPLATE_ROLES,
+        description: 'space (a space template, the default), view or app.',
+      },
       place: { type: 'string', enum: PLACES, description: 'library (the default) or space.' },
       description: { type: 'string', description: 'One line on what it is for.' },
       icon: { type: 'string', description: 'A Phosphor icon name, e.g. "kanban".' },
@@ -317,12 +324,12 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
   const fork = !parsed.schema && record ? readRecord(record).template : undefined;
   const asked = parsed.role as TemplateRole | undefined;
   const given = (parsed.schema as SchemaNode | undefined) ?? fork;
-  const role = given ? roleOfTemplate(given as TemplateSchema) : (asked ?? 'shell');
+  const role = given ? roleOfTemplate(given as TemplateSchema) : (asked ?? 'space');
   if (given && asked && asked !== role)
     return {
       text:
-        `Error: The template to start from is a ${role}, and \`role\` asks for a ${asked}. Leave \`role\` out to ` +
-        `keep it a ${role}, or start from a ${asked}.`,
+        `Error: The template to start from is a ${ROLE_NAMES[role]}, and \`role\` asks for a ${ROLE_NAMES[asked]}. Leave \`role\` out to ` +
+        `keep it a ${ROLE_NAMES[role]}, or start from a ${ROLE_NAMES[asked]}.`,
     };
   if (role === 'app' && place !== 'library')
     return {

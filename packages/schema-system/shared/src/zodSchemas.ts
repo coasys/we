@@ -505,8 +505,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
       .optional(),
     /** How this template draws one record, by type. See `TemplateMeta.recordViews`. */
     recordViews: z.record(z.string(), z.union([z.string(), lazySchemaNode])).optional(),
-    /** Whole interface, a section inside one, or the app around them. See `TemplateMeta.role`. Absent means shell. */
-    role: z.enum(['shell', 'view', 'app', 'page']).optional(),
+    /** A space template, a view inside one, the app around them, or an app's page. See `TemplateMeta.role`. Absent means a space template. */
+    role: z.enum(['space', 'view', 'app', 'page']).optional(),
     /** A view's default URL segment. See `TemplateMeta.segment`. */
     segment: z.string().optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
