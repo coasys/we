@@ -580,8 +580,10 @@ describe('the Coasys cartridge', () => {
     });
 
     it('dims to what was interpreted from the call chosen, what a person made, or what is in a workflow', () => {
-      expect(dims(at(['record'], { kind: 'call', id: 'call-1', view: 'canvas' }))).toEqual([
-        { when: { 'data.origin': { not: 'call-1' } }, style: { opacity: FOCUS_DIM } },
+      expect(
+        dims(at(['record'], { kind: 'call', id: 'call-1', view: 'canvas' }, { local: { callOthers: 'dim' } })),
+      ).toEqual([
+        { when: { 'data.origin': { not: ['call-1'] }, 'data.recordId': { not: [] } }, style: { opacity: FOCUS_DIM } },
       ]);
       expect(dims(at(['person'], { did: 'did:ada', view: 'canvas' }))).toEqual([
         { when: { 'data.author': { not: 'did:ada' } }, style: { opacity: FOCUS_DIM } },
@@ -614,8 +616,8 @@ describe('the Coasys cartridge', () => {
       // Still faded while the canvas reads again without them.
       expect(dimmedOf(dims(hiding), [fromCall, fromFeed, byHand])).toEqual(['from-feed', 'by-hand']);
       expect(
-        at(['record'], { kind: 'call', id: 'call-1', view: 'canvas' }, { local: { others: 'hide' } })(hideWhere),
-      ).toEqual([{ 'data.origin': { not: 'call-1' } }]);
+        at(['record'], { kind: 'call', id: 'call-1', view: 'canvas' }, { local: { callOthers: 'hide' } })(hideWhere),
+      ).toEqual([{ 'data.origin': { not: ['call-1'] }, 'data.recordId': { not: [] } }]);
 
       const showing = at(
         ['calls'],
@@ -627,6 +629,47 @@ describe('the Coasys cartridge', () => {
       // Dimming hides nothing, and nothing chosen hides nothing.
       expect(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE, spaceSettings: SETTINGS })(hideWhere)).toBeNull();
       expect(at([], { view: 'canvas' }, { local: { others: 'hide' } })(hideWhere)).toBeNull();
+    });
+
+    /*
+      A call's canvas starts empty — everything not from the call hidden, by its own default — and fills
+      with what the call made and the existing records it recognised in what was said, each with what
+      it holds. Corrected from the 12-03 call: a call is not one card folded on the shared canvas.
+    */
+    it('starts a call empty and pulls in what the call recognised, with what that holds', () => {
+      const onCall = (local: Record<string, unknown>) =>
+        at(
+          ['record'],
+          { kind: 'call', id: 'call-1', view: 'canvas' },
+          { local: { spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }], ...local } },
+        );
+      const pulled = { id: 'budget', data: { recordId: 'budget', origin: 'space-root' } };
+      const pulledChild = { id: 'budget-line', data: { recordId: 'budget-line', origin: 'budget' } };
+      const made = { id: 'task', data: { recordId: 'task', origin: 'call-1' } };
+      const untouched = { id: 'other', data: { recordId: 'other', origin: 'space-root' } };
+      const byHandCard = { id: 'note', data: { recordId: 'note' } };
+      const cards = [pulled, pulledChild, made, untouched, byHandCard];
+      const outside = (clauses: unknown) =>
+        cards
+          .filter((c) =>
+            (clauses as object[]).some((clause) =>
+              Object.entries(clause).every(([key, op]) => {
+                const actual = (c.data as Record<string, unknown>)[key.slice(5)];
+                return !(op as { not: unknown[] }).not.includes(actual);
+              }),
+            ),
+          )
+          .map((c) => c.id);
+
+      // Nothing recognised yet: only what the call made, and the rest hidden without anybody choosing.
+      const fresh = onCall({ focusCall: [{ title: 'Kickoff', recognised: [] }] });
+      expect(outside(fresh(hideWhere))).toEqual(['budget', 'budget-line', 'other', 'note']);
+      // Something said connects to "budget": it comes in, with its line.
+      const later = onCall({ focusCall: [{ title: 'Kickoff', recognised: ['budget'] }] });
+      expect(outside(later(hideWhere))).toEqual(['other', 'note']);
+      expect(dimmedOf(dims(later), cards)).toEqual(['other', 'note']);
+      // The call's choice is its own: dimming the rest on a call leaves the Feed's choice alone.
+      expect(onCall({ callOthers: 'dim', focusCall: [] })(hideWhere)).toBeNull();
     });
 
     it('offers the choice in the bar only while something is chosen', () => {
