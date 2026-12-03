@@ -17,13 +17,31 @@ export const sh = (term: string): string => `${SHACL_NS}${term}`;
 /** An XSD datatype, by its local name: `xsd('decimal')` is `http://www.w3.org/2001/XMLSchema#decimal`. */
 export const xsd = (type: string): string => `${XSD_NS}${type}`;
 
-/** The graph that holds one `?s a <Class>` quad for each entity with valid Shared evidence. */
-export const GRAPH_SHARED = 'ad4m://derived/shared';
-/** The graph that holds one `?s a <Class>` quad for each entity, Shared and Local evidence together. */
-export const GRAPH_ALL = 'ad4m://derived/all';
-
-/** The IRI that links a reifier to the triple it describes: `?r rdf:reifies <<( s p o )>>`. */
-export const RDF_REIFIES = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#reifies';
-
 /** A link annotation that ADAM keeps on the link's reifier: `ontology('author')`, `ontology('timestamp')`. */
 export const ontology = (annotation: string): string => `ad4m://ontology/${annotation}`;
+
+/** The link that records the order of an ordered relation: `<parent> <ad4m://collection_order> "…"^^rdf:JSON`. */
+export const COLLECTION_ORDER = 'ad4m://collection_order';
+
+/** The anchor that an order entry names when its item is at the start of the list. */
+export const LIST_HEAD = 'ad4m://list_head';
+
+/**
+ * The prefixes of the SPARQL that WE writes. A query declares the prefixes that it uses and writes
+ * `rdf:type`, `ad4m:timestamp` or `derived:all` in the standard form. This table is the only place
+ * that holds the full namespace IRIs.
+ */
+export const PREFIXES = {
+  rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
+  xsd: XSD_NS,
+  /** The link annotations on a reifier. */
+  ad4m: 'ad4m://ontology/',
+  /**
+   * The graphs that ADAM derives from the links: `derived:all` and `derived:shared` hold one
+   * `?s a <Class>` for each instance; `derived:current` and `derived:current-shared` hold the one
+   * winning value of each single-valued field.
+   */
+  derived: 'ad4m://derived/',
+  /** Other ADAM terms: `adam:collection_order`. */
+  adam: 'ad4m://',
+} as const;

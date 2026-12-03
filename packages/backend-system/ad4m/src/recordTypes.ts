@@ -2,17 +2,15 @@
  * A row's `__subjectClass`, named as WE names the class.
  *
  * The contract's `RECORD_TYPE_KEY` is an entity name: a template draws a row with
- * `recordStore.displays[row.__subjectClass]` and compares it with `'TaskBlock'`. The executor
- * addresses a class by its target class IRI, because two apps can each have a class of one name
- * (`we://Topic` and `flux://Topic`). So a union read answers `__subjectClass: 'we://TaskBlock'`, and
- * a polymorphic member will too. This turns each IRI back into the name the class is registered
- * under in WE, in the row and in the members it carries.
+ * `recordStore.displays[row.__subjectClass]` and compares it with `'TaskBlock'`. The type index of
+ * ADAM names a class by its target class IRI, because two apps can each have a class of one name
+ * (`we://Topic` and `flux://Topic`). So the reader sets the class IRI on a row of a union and on a
+ * polymorphic member. This turns each IRI back into the name that the class is registered under in
+ * WE, in the row and in the members that it carries.
  *
- * Both spellings are accepted. A value that is no registered class's target class stays as it is: a
- * name an older executor sent, or a class nothing in WE registered. So the read does not depend on
- * which executor answered it.
+ * A value that is not the target class of a registered class stays as it is: for example, a class
+ * that nothing in WE registered.
  */
-import { type LivePage as Page, type LiveQuery, mapLiveQuery } from '@we/backend-shared';
 import { getEntityNameByTargetClass } from '@we/entities';
 
 const SUBJECT_CLASS = '__subjectClass';
@@ -21,7 +19,7 @@ const SUBJECT_CLASSES = '__subjectClasses';
 /** How deep a row's members are followed. A polymorphic include nests; a model never does this deep. */
 const MAX_DEPTH = 8;
 
-/** The entity name of a class the executor named by `key`: a target class IRI, or already a name. */
+/** The entity name of the class that `key` names: a target class IRI, or already a name. */
 export function entityNameOfClass(key: string, dataset?: unknown): string {
   return getEntityNameByTargetClass(key, dataset) ?? key;
 }
@@ -65,15 +63,4 @@ export function nameRecordTypes<T>(rows: T, dataset?: unknown): T {
     for (const row of rows) if (isRecord(row)) nameOne(row, dataset, 0, seen);
   }
   return rows;
-}
-
-/**
- * A live query whose rows come back with their record types named — see {@link nameRecordTypes}.
- * Each page is named before anyone sees it, the first one and every change after it.
- */
-export function namingLive<T>(live: LiveQuery<Page<T>>, dataset: unknown): LiveQuery<Page<T>> {
-  return mapLiveQuery(live, (page) => {
-    nameRecordTypes(page.results, dataset);
-    return page;
-  });
 }

@@ -129,6 +129,26 @@ describe('compileQuery', () => {
     expect(ir.sort).toEqual([{ by: 'createdAt', dir: 'desc' }]);
     expect(ir.include).toMatchObject({ $latestChild: { sort: [{ by: 'createdAt', dir: 'desc' }] } });
   });
+
+  it('keeps the offset, the nested include and the nested count of a projection', () => {
+    // All three were dropped, so a second page of a projection answered the first one.
+    const { ir } = compileQuery({
+      entity: 'Book',
+      include: {
+        $second: { from: 'reviews', limit: 1, offset: 1 },
+        $first: { from: 'reviews', limit: 1, include: { book: true, $votes: { from: 'signals', count: true } } },
+      },
+    });
+    expect(ir.include).toEqual({
+      $second: { over: 'reviews', page: { limit: 1, offset: 1 } },
+      $first: {
+        over: 'reviews',
+        first: true,
+        include: { book: true },
+        aggregate: [{ as: '$votes', over: 'signals', fn: 'count' }],
+      },
+    });
+  });
 });
 
 describe('irToFlatQuery', () => {

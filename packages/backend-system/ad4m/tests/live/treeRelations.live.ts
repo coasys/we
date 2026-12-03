@@ -15,7 +15,7 @@ import { Ad4mClient, type PerspectiveProxy, SHACLShape } from '@coasys/ad4m';
 import { getEntityForDataset } from '@we/entities';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
-import { createAd4mQueryAdapter } from '../../src/ad4mAdapter';
+import { createAd4mQueryAdapter, toRendererEntity } from '../../src/ad4mAdapter';
 import { createAd4mBackendPorts } from '../../src/backendPortsAdapter';
 
 /** Two classes in the shape a model author writes: links as typed `hasOne`s, no `sh:class`. */
@@ -230,23 +230,24 @@ describe('a tree over an installed SDNA’s relations, live', () => {
       const ids = (rows: Row[]) => rows.map((row) => row.id).sort();
 
       // Backward, through the query adapter: an inbound scope anchored at two topics at once.
+      const positions = toRendererEntity(Position as never);
+      const topics = toRendererEntity(Topic as never);
       const inbound = await eventually(
-        () =>
-          Position.findAll(
+        async () =>
+          (await positions.findAll(
             ref.handle,
             adapter.lower({
               irVersion: 1,
               entity: 'LivePosition',
               scope: { anchor: 'LiveTopic', via: 'about', anchorId: [t1.id, t2.id], direction: 'in' },
             } as never),
-          ),
+          )) as Row[],
         (rows) => rows.length >= 2,
       );
       expect(ids(inbound)).toEqual([p1.id, p2.id].sort());
       // Backward, as the graph host lowers the same read: a filter on the child's own field.
-      expect(ids(await Position.findAll(ref.handle, { where: { about: [t1.id, t2.id] } }))).toEqual(
-        [p1.id, p2.id].sort(),
-      );
+      const filtered = (await positions.findAll(ref.handle, { where: { about: [t1.id, t2.id] } })) as Row[];
+      expect(ids(filtered)).toEqual([p1.id, p2.id].sort());
 
       // Forward, the to-many pull: both agendas' items in one read, each on the agenda that lists it.
       const parents = await eventually(
@@ -265,14 +266,14 @@ describe('a tree over an installed SDNA’s relations, live', () => {
         title: 'Roadmap',
       });
       // The same children through an outbound scope over both agendas, for a template that drills.
-      const drilled = await Topic.findAll(
+      const drilled = (await topics.findAll(
         ref.handle,
         adapter.lower({
           irVersion: 1,
           entity: 'LiveTopic',
           scope: { anchor: 'LiveAgenda', via: 'items', anchorId: [a1.id, a2.id] },
         } as never),
-      );
+      )) as Row[];
       expect(ids(drilled)).toEqual([t1.id, t2.id, t3.id].sort());
     } finally {
       await ports.lifecycle.remove(ref.id);

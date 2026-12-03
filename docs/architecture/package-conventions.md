@@ -246,9 +246,8 @@ things, together:
 2. **A marked workaround, only where WE needs one.** `// Workaround for coasys/ad4m#N` at the
    code, with a line saying when to delete it. Machinery any backend would need is not a
    workaround and is not marked.
-3. **A known-gap entry citing the issue**, in the backend's conformance harness (`knownGaps`,
-   `REFUSED_QUERY_VECTORS`, `EXECUTOR_QUERY_VECTORS`), or an inverted live case of its own where
-   the gap is below the contract. Each runs **inverted**: it passes while the gap is there, and goes
+3. **A known-gap entry citing the issue**, in the backend's conformance harness (`knownGaps`),
+   or an inverted live case of its own where the gap is below the contract. Each runs **inverted**: it passes while the gap is there, and goes
    red the day a pinned release fixes it, which is the signal to delete the entry and the
    workaround. A gap that shows only some of the time is `knownIntermittent` (retried), never
    inverted, since an inverted case that sometimes passes fails CI at random.

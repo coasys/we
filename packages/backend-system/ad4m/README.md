@@ -6,8 +6,8 @@ The AD4M implementation of `@we/backend-shared`.
 
 **Anything that knows what a `PerspectiveProxy` is.**
 
-- `createAd4mQueryAdapter` / `ad4mCapabilities` — the query adapter and its honest capability
-  inventory, including the two upstream bugs it degrades around
+- `createAd4mQueryAdapter` / `ad4mCapabilities` — the query adapter and its capability inventory
+- `toRendererEntity` — the read of an entity, as plain SPARQL (`docs/sparql-read.md`)
 - `createAd4mEphemeralPort` — the ephemeral port over perspective signals
 - `agentHelpers` — agent profiles, the identity surface
 - `sdnaEntities` — SDNA install and idempotent registration
@@ -42,6 +42,3 @@ only a changed one, so `sdnaEntities.ts` sends one call.)
 - Parenting interpreted records and re-keying overlay values from predicates to property names
   (`interpretationAdapter.ts`) — `runInterpretation` writes instances and returns URIs; attaching
   them to a container and naming their fields for a reviewer happens here.
-- The operators and bounds the planner refuses — `exists`, string range bounds, `startsWith` /
-  `endsWith` — see the notes beside `ad4mCapabilities` in `ad4mAdapter.ts`, which say what the
-  executor does with each and why the planner refuses it rather than sending it.

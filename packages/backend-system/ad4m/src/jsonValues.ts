@@ -32,6 +32,10 @@ const PATCHED = Symbol.for('we.ad4m.jsonValues');
 const SAVING = Symbol.for('we.ad4m.jsonValues.saving');
 
 const jsonFields = new Map<string, ReadonlySet<string>>();
+const NO_FIELDS: ReadonlySet<string> = new Set();
+
+/** The `json` properties of the entity class called `className`. */
+export const jsonFieldsOf = (className: string): ReadonlySet<string> => jsonFields.get(className) ?? NO_FIELDS;
 
 /**
  * Record which properties of each entity in `manifest` are `json`, inheritance included. A parent
