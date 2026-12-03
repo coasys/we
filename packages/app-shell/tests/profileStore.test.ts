@@ -73,7 +73,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           sessionStore: (options.session ?? sessionStub) as never,
           platform: createTestPlatform(),
           accountStore: accountsStub,
-          runtimeStore: runtimeStub,
+          modelAdminStore: runtimeStub,
         }));
       }),
     );

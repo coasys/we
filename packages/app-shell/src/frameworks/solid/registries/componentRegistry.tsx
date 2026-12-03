@@ -96,6 +96,11 @@ const PartFrameOnDemand = lazy(() => import('../components/PartFrame'));
 */
 const HostPartBodyOnDemand = lazy(() => import('../components/HostPartBody'));
 const AppSignInScreenOnDemand = lazy(() => import('../components/AppSignInScreen'));
+/*
+  A built-in section that holds more than the space tier, drawn with what it holds — Cards and the
+  Globe. The host puts it in a route in place of the section; see `GrantedView.tsx`.
+*/
+const GrantedViewOnDemand = lazy(() => import('../components/GrantedView'));
 
 /** One decorative component, and `three` behind it. */
 const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
@@ -126,6 +131,7 @@ const EditorInspectorPanel = lazy(() => import('@we/editor').then((m) => ({ defa
 const EditorThemePanel = lazy(() => import('@we/editor').then((m) => ({ default: m.ThemePanel })));
 
 export const componentRegistry: ComponentRegistry = {
+  GrantedView: GrantedViewOnDemand,
   // @we/components
   AvatarStack,
   Calendar,

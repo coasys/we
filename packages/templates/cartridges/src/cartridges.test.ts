@@ -196,20 +196,20 @@ describe('the Coasys cartridge', () => {
   });
 
   /*
-    The button opens a panel of the transcribe module, and the rail offers only the modules a space
-    has on: with transcription off, `launchModule` opens nothing. So the button stands under the
-    same gate the rail uses, and the export beside it does not.
+    The button opens a panel of the transcribe module. The template requires the module, so a space
+    showing it has transcription on; the button is still gated on the module being there, so a host
+    drawing the template without it offers nothing that opens nothing. The export beside it is not.
   */
-  it('offers the Interpretation button only where the space has transcription on', () => {
+  it('offers the Interpretation button only where the host has transcription', () => {
     type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
     const aside = callBarAside("'call-1'") as Node[];
     const gate = aside.find(
       (n) => n.type === '$if' && JSON.stringify(n.props).includes('transcribe:interpretation'),
     ) as Node | undefined;
-    expect((gate?.props?.condition as { $?: string } | undefined)?.$).toBe("'transcribe' in spaceStore.activeModules");
+    expect((gate?.props?.condition as { $?: string } | undefined)?.$).toBe('!!modules.transcribe');
     const exportNode = aside[aside.length - 1];
     expect(JSON.stringify(exportNode)).toContain('modules.transcribe.exportTranscript');
-    expect(JSON.stringify(exportNode)).not.toContain('activeModules');
+    expect(JSON.stringify(exportNode)).not.toContain('!!modules.transcribe');
   });
 
   /*
@@ -301,29 +301,28 @@ describe('the Coasys cartridge', () => {
   });
 
   /*
-    "Find or ask" scopes its chat to the member's *local* dataset id. `Space.uuid` is the
-    creator's own local uuid, synced verbatim into every member's copy — on a joined space it names
-    a dataset this device does not hold, so a chat pinned to it ran against nobody's graph (and
-    on the gate, hid itself for every member but the creator). Evaluated as the renderer does.
+    "Find or ask" asks the space's chat. It names no space: from a space's template the host always
+    opens the chat of the space on screen, by the dataset this device holds it as, whatever the
+    request says. Naming one was how it once named `Space.uuid` — the creator's own local uuid,
+    synced verbatim into every member's copy — and so ran against nobody's graph on a joined space.
+    Evaluated as the renderer does.
   */
-  it('asks the space chat against the local dataset, never the synced Space.uuid', () => {
+  it('asks the space chat without naming a space, which the host pins to the one on screen', () => {
     const input = findNode(
       treeSection,
       (n) => (n.props as { placeholder?: unknown } | undefined)?.placeholder === 'Find or ask',
     )!;
     const enter = (input.props as { onKeyDown: { $if: { then: { $invoke?: string; args?: { $: string }[] }[] } } })
       .onKeyDown.$if.then[0];
-    expect(enter.$invoke).toBe('chatStore.openChat');
+    expect(enter.$invoke).toBe('shell.openChat');
     const source = enter.args![0].$;
-    expect(source).toContain('datasetStore.currentDataset.id');
+    expect(source).not.toContain('datasetId');
     expect(source).not.toContain('spaceSettings.currentSpace.uuid');
 
     const asked = evaluateExpression(parseExpression(source), {
       root: (name) => ({
         bound: true,
         value: {
-          // A joined space: the local dataset id is not the uuid the creator's record synced in.
-          datasetStore: { currentDataset: { id: 'local-dataset-uuid', sharedId: 'we://shared-cid' } },
           spaceSettings: { currentSpace: { uuid: 'creator-uuid', name: 'Garden club' } },
           local: { findQuery: 'what is growing?' },
         }[name],
@@ -333,11 +332,7 @@ describe('the Coasys cartridge', () => {
           .find((f) => f.name === name)
           ?.impl(args, { context: {}, stores: {} }),
     });
-    expect(asked).toEqual({
-      datasetId: 'local-dataset-uuid',
-      spaceName: 'Garden club',
-      draft: 'what is growing?',
-    });
+    expect(asked).toEqual({ spaceName: 'Garden club', draft: 'what is growing?' });
   });
 
   /*
@@ -824,10 +819,9 @@ describe('the Coasys cartridge', () => {
               { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
             ],
-            declared: [{ name: 'Question', source: 'foreign', plumbing: false }],
+            declared: [{ name: 'Question', source: 'foreign', plumbing: false, targetClass: 'conv://Question' }],
             displays: {},
           },
-          datasetStore: { currentDatasetEntities: [{ name: 'Question', targetClass: 'conv://Question' }] },
         },
       );
       type Cls = { id: string; label: string };
@@ -922,11 +916,11 @@ describe('the Coasys cartridge', () => {
       // Active flows lists a row for each record still running, and opens like any group with rows.
       const active = top[2];
       const runs = (active.children as Node[]).find((c) => c.type === '$each')!;
-      expect(runs.props?.items).toEqual({ $: 'workflowStore.active' });
+      expect(runs.props?.items).toEqual({ $: 'workflows.active' });
       expect((runs.children?.[0] as Node).props?.value).toEqual({ $: "'run|' + run.workflow + '|' + run.record" });
-      expect(active.props?.expandable).toEqual({ $: 'count(workflowStore.active) > 0' });
+      expect(active.props?.expandable).toEqual({ $: 'count(workflows.active) > 0' });
       // Its count is its rows, so it adds up when opened.
-      expect(JSON.stringify(active)).toContain('count(workflowStore.active)');
+      expect(JSON.stringify(active)).toContain('count(workflows.active)');
     });
 
     // A record's row opens its flow on the flows page with the record chosen, and is lit there.
@@ -988,7 +982,6 @@ describe('the Coasys cartridge', () => {
         {},
         {
           entities: { creatable: [], declared: [], displays: {} },
-          datasetStore: { currentDatasetEntities: [] },
         },
       );
       const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[]; sub: unknown[] }[];
@@ -1013,7 +1006,6 @@ describe('the Coasys cartridge', () => {
             declared: [],
             displays: {},
           },
-          datasetStore: { currentDatasetEntities: [] },
         },
       );
       type Cls = { id: string };
@@ -1197,7 +1189,7 @@ describe('the Coasys cartridge', () => {
         return (n.children ?? []).flatMap((c) => trail(c, evaluate, to));
       };
       const trailAt = (node: SchemaNode, path: string[], params: Record<string, string>, extra = {}) =>
-        trail(bar(node), at(path, params, { shellStore: { collapsedLanes: [] }, ...extra }));
+        trail(bar(node), at(path, params, { layoutStore: { collapsedLanes: [] }, ...extra }));
       const route = (path: string) => spaceRoutes.find((r) => r.path === path)! as SchemaNode;
       const dnaData = {
         local: { vocabRows: [{ id: 'like', name: 'Like' }] },
@@ -1437,18 +1429,6 @@ function findAll(root: unknown, match: (node: { type?: string; props?: unknown }
 describe("Social DNA's classes from other apps", () => {
   const evaluate = (source: string) => {
     const roots: Record<string, unknown> = {
-      datasetStore: {
-        // By name, as the store publishes them.
-        currentDatasetEntities: [
-          { name: 'Channel', targetClass: 'flux://Channel' },
-          { name: 'Nest', targetClass: 'birds://Nest' },
-          { name: 'Nest', targetClass: 'birds://Nest' },
-          { name: 'Question', targetClass: 'conv://Question' },
-          { name: 'Sighting', targetClass: 'birds://Sighting' },
-          { name: 'Space', targetClass: 'old://Space' },
-          { name: 'Topic', targetClass: 'old://Topic' },
-        ],
-      },
       // As the record catalog answers it: each class once, from where its name resolves.
       entities: {
         creatable: [
@@ -1459,9 +1439,9 @@ describe("Social DNA's classes from other apps", () => {
           { name: 'Sighting', source: 'space', plumbing: false },
           { name: 'Space', source: 'core', plumbing: true },
           { name: 'Topic', source: 'core', plumbing: false },
-          { name: 'Channel', source: 'foreign', plumbing: false },
-          { name: 'Nest', source: 'foreign', plumbing: false },
-          { name: 'Question', source: 'foreign', plumbing: false },
+          { name: 'Channel', source: 'foreign', plumbing: false, targetClass: 'flux://Channel' },
+          { name: 'Nest', source: 'foreign', plumbing: false, targetClass: 'birds://Nest' },
+          { name: 'Question', source: 'foreign', plumbing: false, targetClass: 'conv://Question' },
         ],
         displays: { Channel: { label: 'Channel' }, Question: { label: 'Question' } },
       },
@@ -1475,7 +1455,7 @@ describe("Social DNA's classes from other apps", () => {
     });
   };
 
-  it('lists them flat, in the order the store gives them, each with its namespace as secondary text', () => {
+  it('lists them flat, in the order the declarations give them, each with its namespace as secondary text', () => {
     expect(evaluate(OTHER_CLASSES)).toEqual([
       { id: 'Channel', label: 'Channel', icon: 'cube', namespace: 'flux://' },
       { id: 'Nest', label: 'Nest', icon: 'cube', namespace: 'birds://' },

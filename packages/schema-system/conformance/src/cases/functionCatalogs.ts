@@ -12,7 +12,11 @@
  * A module's functions are not here: they are the module's, tested with it.
  */
 import { recordForm } from '../../../../app-shell/src/shared/kernels/recordForm.ts';
-import { workflowDraftApply, workflowDraftOpen } from '../../../../app-shell/src/shared/sources/workflowEdit.ts';
+import {
+  workflowDefinition,
+  workflowDraftApply,
+  workflowDraftOpen,
+} from '../../../../app-shell/src/shared/sources/workflowEdit.ts';
 import { CATALOG_OF_FUNCTION } from '../../../shared/src/index.ts';
 import { decodeValue, type EncodedValue, encodeValue } from '../encode';
 
@@ -769,6 +773,30 @@ function WORKFLOW_EDIT_CASES(): FunctionCatalogCase[] {
     H('workflowDefinition', { edit: E(withComment) }),
     H('workflowDefinition', { edit: null }),
     H('workflowDefinition', U),
+
+    // A saved workflow laid out as lanes: one line, one with a branch, one that does not read back as lanes.
+    H('workflowLanes', { definition: encodeValue(definition) }),
+    H('workflowLanes', {
+      definition: encodeValue(definition),
+      steps: [
+        { name: 'draft', label: 'Being written', requires: [] },
+        { name: 'published', label: 'Out', requires: ['2 people agree'] },
+      ],
+    }),
+    H('workflowLanes', { definition: encodeValue(workflowDefinition({ edit: review })) }),
+    H('workflowLanes', {
+      definition: encodeValue({
+        name: 'Loose',
+        entities: [],
+        states: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        transitions: [
+          { from: 'a', to: 'c' },
+          { from: 'c', to: 'b' },
+        ],
+      }),
+    }),
+    H('workflowLanes', { definition: 'not a definition' }),
+    H('workflowLanes', U),
   ];
 }
 

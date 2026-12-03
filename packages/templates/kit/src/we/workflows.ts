@@ -6,8 +6,9 @@
  * record going through it is drawn as a **walk** — the steps it has taken, the one it is at, the ones
  * ahead — because a record never branches: it takes one path, whatever the workflow allows.
  *
- * Everything shown is computed by the host (the `workflows` contract: lanes, requirements in words,
- * the walk); this file arranges it and names the actions. Which workflow is shown is the page's own
+ * Everything shown is computed by the host (the `workflows` contract: the definition, requirements in
+ * words, the walk) and by the `requirements` catalog (`workflowLanes` lays a saved one out as lanes);
+ * this file arranges it and names the actions. Which workflow is shown is the page's own
  * state, `local.flow`, mirrored in the address so a link elsewhere can open one.
  *
  * ## The editor
@@ -15,7 +16,7 @@
  * The workflow being written is the page's own too: one local, `workflowEdit`, opened with
  * `workflowDraftOpen`, changed one command at a time with `workflowDraftApply` and drawn with
  * `workflowDraftView` (the `requirements` function catalog). Nothing reaches the space until Save,
- * which is WE's own (`workflowStore.saveWorkflow`). An edit that cannot be made leaves the draft as it
+ * which is the host's (`workflows.save`). An edit that cannot be made leaves the draft as it
  * was and says why (`refused`) rather than half happening, and a form submitting one stays open,
  * holding what was typed, until one is made. While the draft differs from what was saved, leaving the
  * page asks first.
@@ -29,7 +30,7 @@ import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
-import { WORKFLOW, WORKFLOW_HISTORY } from './workflowView.ts';
+import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
 
 /** The workflow being written, as the page holds it: `null` while nothing is. */
 const EDIT = 'local.workflowEdit';
@@ -85,6 +86,8 @@ export const ADDRESS_FLOW: FlowChoice = {
 
 /** The workflow shown, drawn. */
 const shown = (f: FlowChoice) => WORKFLOW(f.read);
+/** The same, laid out as lanes. */
+const shownLanes = (f: FlowChoice) => WORKFLOW_LANES(f.read);
 
 /** The space's task-state workflow is the one shown: written by the task states, moved on the board. */
 const taskFlowShown = (f: FlowChoice) => `${f.read} == vocabulary.taskFlow`;
@@ -581,7 +584,7 @@ const historyList = (f: FlowChoice): SchemaNode => ({
       children: [
         {
           type: '$each',
-          props: { items: { $: `${WORKFLOW_HISTORY(f.read, 'rec.record')} ?? []` }, as: 'step' },
+          props: { items: { $: `${WORKFLOW_MOVES(f.read, 'rec.record')} ?? []` }, as: 'step' },
           children: [
             {
               type: 'Row',
@@ -627,7 +630,7 @@ const historyList = (f: FlowChoice): SchemaNode => ({
         {
           type: '$if',
           props: {
-            condition: { $: `!count(${WORKFLOW_HISTORY(f.read, 'rec.record')} ?? [])` },
+            condition: { $: `!count(${WORKFLOW_MOVES(f.read, 'rec.record')} ?? [])` },
             then: text('Nothing has moved it yet.', { variant: 'footnote', color: 'text-faint' }),
           },
         },
@@ -707,7 +710,7 @@ const recordRow = (f: FlowChoice): SchemaNode => ({
         },
         { type: 'Row', props: { flex: '1' } },
         iconButton('clock-counter-clockwise', 'What has happened to it', [
-          { $invoke: 'workflows.loadHistory', args: [{ $: f.read }, { $: 'rec.record' }] },
+          { $invoke: 'workflows.loadMoves', args: [{ $: f.read }, { $: 'rec.record' }] },
           { $setLocal: 'historyOf', value: { $: "local.historyOf == rec.record ? '' : rec.record" } },
         ]),
       ],
@@ -841,7 +844,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                   type: '$if',
                   props: {
                     // Only one that reads back as lanes is written as lanes.
-                    condition: { $: `${shown(f)}.editable && ${shown(f)}.fits` },
+                    condition: { $: `${shown(f)}.editable && ${shownLanes(f)}.fits` },
                     then: {
                       type: 'we-button',
                       props: {
@@ -849,7 +852,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                         variant: 'soft',
                         onClick: {
                           $setLocal: 'workflowEdit',
-                          value: { $: `workflowDraftOpen({ definition: workflowStore.definitions[${f.read}] })` },
+                          value: { $: `workflowDraftOpen({ definition: ${shown(f)}.definition })` },
                         },
                       },
                       children: [text('Edit')],
@@ -884,7 +887,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                         size: 'sm',
                         variant: 'ghost',
                         onClick: {
-                          $invoke: 'workflowStore.deleteWorkflow',
+                          $invoke: 'workflows.remove',
                           args: [{ $: f.read }],
                           onSuccess: [f.set('')],
                         },
@@ -907,7 +910,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
     {
       type: '$if',
       props: {
-        condition: { $: `!${shown(f)}.fits` },
+        condition: { $: `!${shownLanes(f)}.fits` },
         then: text(
           'This workflow was not written as lanes, so it is shown as one line with every other move listed below it.',
           {
@@ -1007,7 +1010,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
           type: 'Column',
           props: { gap: '500', width: '100%' },
           // The moves no lane covers are said on the steps they lead into; the list is the editor's.
-          children: [lanes(shown(f), false)],
+          children: [lanes(shownLanes(f), false)],
         },
       },
     },
@@ -1089,7 +1092,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
             variant: 'solid',
             disabled: { $: `count(${DRAFT}.problems) > 0 || !${DRAFT}.dirty` },
             onClick: {
-              $invoke: 'workflowStore.saveWorkflow',
+              $invoke: 'workflows.save',
               args: [{ $: `workflowDefinition({ edit: ${EDIT} })` }, { $: `${DRAFT}.isNew` }],
               // The workflow saved is the one shown: a new one's name is made from its label.
               onSuccess: [{ $setLocal: 'workflowEdit', value: null }, f.set({ $: 'result' })],

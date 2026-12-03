@@ -5,7 +5,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { CollectionBlock, Space } from '@we/entities';
+import { CollectionBlock, RoleGrant, Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -131,6 +131,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const [space] = await Space.findAll(handle, {});
     await Space.update(handle, space.id, { root: collections.own } as never);
     setRoot(collections.own);
+    // Somebody else holds `admin`, so having made the space does not make this person its administrator.
+    await RoleGrant.create(handle, { role: 'admin', agent: 'did:test:somebody' });
     admin.yes = false;
     expect(extraction.members.canSetInterpretationFor(collections.own)).toBe(false);
     expect(extraction.members.canSetInterpretationFor(collections.inherits)).toBe(true);

@@ -43,6 +43,7 @@ export type SpaceDatasets = Pick<
   | 'systemDatasetUuids'
   | 'agentSettings'
   | 'updateAgentSettings'
+  | 'reorderDatasets'
   | 'switchDataset'
   | 'trackDataset'
   | 'removeDataset'

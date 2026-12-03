@@ -34,6 +34,7 @@ import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/Wo
 import { TASK_WORKFLOW } from '../src/shared/taskWorkflow';
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
+import { administrationSlot, policyBeside } from './support/policy';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const PEER = 'did:key:z6MkPeer';
@@ -86,6 +87,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         sessionStore: ctx.sessionStore,
         datasetStore: ctx.datasetStore,
       });
+      const slot = administrationSlot(reactivity);
       const built = createSpaceStore({
         operations: testOperations,
         workflowWatches: watches,
@@ -121,6 +123,11 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
           revealDock: () => {},
           toggleModulePanel: () => {},
         } as never,
+        layoutStore: {
+          dockGeometry: () => ({}),
+          revealDock: () => {},
+          toggleModulePanel: () => {},
+        },
         templateStore: {
           appTemplate: () => null,
           preloadSpaceTemplates: () => Promise.resolve(),
@@ -130,8 +137,21 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
           defaultTemplateId: () => '',
         } as never,
         host: { signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} } },
+        administration: slot.administration,
       });
       ({ store, lends } = built);
+      const { policyStore, writeCheck } = policyBeside(
+        {
+          reactivity,
+          platform: h.platform,
+          toasts: ctx.toasts,
+          sessionStore: ctx.sessionStore,
+          datasetStore: ctx.datasetStore,
+        },
+        store,
+        slot,
+        lends.agreementCheck,
+      );
       workflows = createWorkflowStore({
         reactivity,
         firstScreen: ctx.firstScreen,
@@ -139,11 +159,12 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         sessionStore: ctx.sessionStore,
         datasetStore: ctx.datasetStore,
         spaceStore: store,
+        policyStore,
         shapeStore: { spaceShapes: () => [] } as never,
         parts: { watches, taskWorkflow: built.parts.taskWorkflow },
       });
       // Registered as the composition registers them (`wireHost`).
-      reactivity.onCleanup(registerEntityWriteCheck(lends.writeCheck));
+      reactivity.onCleanup(registerEntityWriteCheck(writeCheck));
       for (const [name, steps] of Object.entries(lends.hostSteps)) {
         reactivity.onCleanup(testOperations.hostSteps(name, steps));
       }

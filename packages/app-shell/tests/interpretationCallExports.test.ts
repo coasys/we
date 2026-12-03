@@ -10,7 +10,7 @@ import { provideFileSaver } from '@we/design-utils';
 import { CollectionBlock, getEntity, TextBlock } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createCallExports } from '../src/shared/stores/space/callExports';
+import { createCallExports } from '../src/shared/stores/interpretation/callExports';
 import { reactivityPorts } from './support/engines';
 import { type SpaceHarness, spaceHarness } from './support/spaceParts';
 

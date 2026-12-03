@@ -1,5 +1,5 @@
 /**
- * The dock kernel's answers as a web renderer draws them. Part of `ShellStore` — see `../ShellStore.ts`.
+ * The dock kernel's answers as a web renderer draws them. Part of `LayoutStore` — see `../LayoutStore.ts`.
  *
  * The kernel (`kernels/dockLayout.ts`) answers in geometry: pixels as numbers, a panel's paint order as a
  * rank. That is what a host drawing natively, on a canvas or in a terminal can use as it is. The

@@ -363,6 +363,53 @@ const CANVAS = 'urn:example:canvas';
 const CARD_A = 'urn:example:placement-a';
 const CARD_B = 'urn:example:placement-b';
 
+/*
+  Who administers the garden: whoever holds its `admin` role, or whoever made it while nobody does.
+  Each world below is the garden with its roles, its rules and its maker set one way, read by the
+  viewing person, who is a member there.
+*/
+const grant = (id: string, role: string, agent: string, revoked = false): WorldRecord => ({
+  entity: 'RoleGrant',
+  id: `urn:example:grant-${id}`,
+  fields: { role, agent, ...(revoked ? { revokedAt: '2026-01-01T00:00:00.000Z' } : {}) },
+});
+const role = (slug: string, name: string): WorldRecord => ({
+  entity: 'Role',
+  id: `urn:example:role-${slug}`,
+  fields: { slug, name },
+});
+const rules = (id: string, document: Record<string, unknown>): WorldRecord => ({
+  entity: 'Policy',
+  id: `urn:example:policy-${id}`,
+  fields: { document },
+});
+/** The open rules with the right to change them given to `council` rather than to admins. */
+const COUNCIL_RULES = {
+  format: 1,
+  permissions: [
+    { action: '*', by: ['member'] },
+    { action: 'Policy.edit', by: [{ role: 'council' }] },
+    ...['Role', 'RoleGrant'].flatMap((entity) =>
+      ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [{ role: 'admin' }] })),
+    ),
+  ],
+};
+/** The garden, made by `maker`, holding `records` beside its own. */
+const governed = (records: WorldRecord[], maker?: string): ContractWorld => ({
+  ...COMMUNITY,
+  spaces: COMMUNITY.spaces!.map((one) =>
+    one.id === 'garden'
+      ? {
+          ...one,
+          records: [
+            ...(one.records ?? []).map((r) => (r.entity === 'Space' && maker ? { ...r, author: maker } : r)),
+            ...records,
+          ],
+        }
+      : one,
+  ),
+});
+
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   community: COMMUNITY,
   // Two people who each write from two devices: the viewing person, and Ada, who is muted by the DID
@@ -462,6 +509,35 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
         : one,
     ),
   },
+  // Who administers the garden, one way each: see `governed`.
+  'made-no-admins': governed([]),
+  'made-another-admins': governed([grant('ada', 'admin', ADA)]),
+  'member-open': governed([], ADA),
+  'admin-revoked': governed([grant('mine', 'admin', ME, true), grant('ada', 'admin', ADA)], ADA),
+  'admin-frozen': governed(
+    [
+      grant('mine', 'admin', ME),
+      rules('frozen', { format: 1, frozen: true, permissions: [{ action: '*', by: ['member'] }] }),
+    ],
+    ADA,
+  ),
+  'admin-not-council': governed(
+    [grant('mine', 'admin', ME), role('council', 'Council'), rules('council', COUNCIL_RULES)],
+    ADA,
+  ),
+  'council-not-admin': governed(
+    [
+      grant('ada', 'admin', ADA),
+      role('council', 'Council'),
+      grant('council', 'council', ME),
+      { ...rules('council', COUNCIL_RULES), author: ADA },
+    ],
+    ADA,
+  ),
+  'admin-newer-rules': governed(
+    [grant('mine', 'admin', ME), rules('newer', { format: 99, permissions: [{ action: '*', by: ['member'] }] })],
+    ADA,
+  ),
   // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
   'task-flow': withWorkflows(
     withVocabulary(null, [
@@ -491,7 +567,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     contract: 'navigation',
     note: 'The address read apart: its path, segments, the segments below the space, its query.',
     address: '/space/garden/cards?sort=new&id=urn:example:post',
-    observe: [...ADDRESS, ...SPACE, 'navigation.mySpaces'],
+    observe: [...ADDRESS, ...SPACE],
   }),
   c({
     id: 'navigation.read-outside-a-space',
@@ -639,7 +715,7 @@ export const CONTRACT_CASES: ContractCase[] = [
       action: 'ops.core.updateSpaceMeta',
       args: [{ space: 'urn:example:space-orchard', name: 'Orchard Hill' }],
     },
-    observe: ['navigation.mySpaces'],
+    observe: ['shell.spaces'],
     action: 'navigation.navigateToSpace',
     args: ['orchard'],
   }),
@@ -648,7 +724,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     contract: 'navigation',
     note: 'This person renaming the space on screen reads in the list of spaces before the backend has answered.',
     address: '/space/garden',
-    observe: ['navigation.mySpaces', 'spaceSettings.currentSpace'],
+    observe: ['shell.spaces', 'spaceSettings.currentSpace'],
     backend: 'held',
     action: 'ops.core.updateSpaceMeta',
     args: [{ space: 'urn:example:space-garden', name: 'Garden Plots' }],
@@ -1508,9 +1584,59 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'A record’s moves, read when asked for, under its workflow: from where to where, and who agreed.',
     world: 'workflows',
     address: '/space/garden',
-    observe: ['workflows.history'],
-    action: 'workflows.loadHistory',
+    observe: ['workflows.moves'],
+    action: 'workflows.loadMoves',
     args: ['review', T3],
+  }),
+  c({
+    id: 'workflows.active',
+    contract: 'workflows',
+    note: 'What is going on: every record still going through a workflow, across all of them, each where it stands.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.active'],
+  }),
+  c({
+    id: 'workflows.save-new',
+    contract: 'workflows',
+    note: 'Whoever administers the space saves a new workflow: it is listed, and drawn from its definition.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.list', 'workflows.details'],
+    action: 'workflows.save',
+    args: [
+      {
+        name: 'Checks',
+        entities: ['TaskBlock'],
+        states: [{ name: 'open' }, { name: 'checked' }],
+        transitions: [{ from: 'open', to: 'checked' }],
+      },
+      true,
+    ],
+  }),
+  c({
+    id: 'workflows.remove',
+    contract: 'workflows',
+    note: 'Whoever administers the space removes a workflow nothing is going through.',
+    world: 'workflows',
+    address: '/space/garden',
+    setup: [
+      {
+        action: 'workflows.save',
+        args: [
+          {
+            name: 'Checks',
+            entities: ['TaskBlock'],
+            states: [{ name: 'open' }, { name: 'checked' }],
+            transitions: [{ from: 'open', to: 'checked' }],
+          },
+          true,
+        ],
+      },
+    ],
+    observe: ['workflows.list'],
+    action: 'workflows.remove',
+    args: ['Checks'],
   }),
   c({
     id: 'workflows.task-flow-in-runs',
@@ -1602,7 +1728,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s dialog for a new space makes no space and changes nothing a template reads.',
     world: 'app',
     address: '/space/garden',
-    observe: ['shell.activeView', 'navigation.mySpaces'],
+    observe: ['shell.activeView', 'shell.spaces'],
     action: 'shell.openCreateSpace',
     args: [],
   }),
@@ -1612,7 +1738,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s dialog for joining a space, holding an address, joins nothing.',
     world: 'app',
     address: '/space/garden',
-    observe: ['shell.activeView', 'navigation.mySpaces'],
+    observe: ['shell.activeView', 'shell.spaces'],
     action: 'shell.openJoinSpace',
     args: ['neighbourhood://example-meadow'],
   }),
@@ -1664,7 +1790,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'A template asking to join a space waits on the host’s prompt; refused, nothing changes and nothing happens.',
     world: 'declines',
     address: '/space/garden',
-    observe: [...ADDRESS, 'navigation.spacePath', 'navigation.mySpaces'],
+    observe: [...ADDRESS, 'navigation.spacePath', 'shell.spaces'],
     action: 'navigation.joinSpace',
     args: ['inmemory://orchard'],
   }),
@@ -1674,7 +1800,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.',
     world: 'accepts',
     address: '/space/garden',
-    observe: [...ADDRESS, 'navigation.spacePath', 'navigation.mySpaces'],
+    observe: [...ADDRESS, 'navigation.spacePath', 'shell.spaces'],
     action: 'navigation.joinSpace',
     args: ['inmemory://orchard'],
   }),
@@ -1773,6 +1899,122 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
     address: '/space/garden',
     observe: ['spaceSettings.policy'],
+  }),
+  ...(
+    [
+      ['made-no-admins', 'Whoever made the space administers it while nobody holds admin.'],
+      ['made-another-admins', 'Whoever made the space does not administer it once somebody else holds admin.'],
+      [
+        'member-open',
+        'A member under the open rules, who did not make the space and holds no admin, does not administer it.',
+      ],
+      ['admin-revoked', 'A member whose admin was taken away does not administer it, while somebody else holds admin.'],
+      ['admin-frozen', 'An admin administers the space under rules nobody may change.'],
+      [
+        'admin-not-council',
+        'An admin administers the space where changing the rules is given to another role they do not hold.',
+      ],
+      [
+        'council-not-admin',
+        'Holding the role that may change the rules is not administering the space: only admin is.',
+      ],
+      [
+        'admin-newer-rules',
+        'An admin administers the space under rules written in a newer format than the host reads.',
+      ],
+    ] as const
+  ).map(([world, note]) =>
+    c({
+      id: `space-settings.administer.${world}`,
+      contract: 'space-settings',
+      note,
+      world,
+      address: '/space/garden',
+      observe: ['spaceSettings.canAdministerCurrentSpace'],
+    }),
+  ),
+  c({
+    id: 'space-settings.administer.personal',
+    contract: 'space-settings',
+    note: 'A personal space is administered by the person whose it is.',
+    address: '/space/notebook',
+    observe: ['spaceSettings.canAdministerCurrentSpace'],
+  }),
+  c({
+    id: 'shell.open-chat',
+    contract: 'shell',
+    note: 'Asking for the assistant, with words for the person to send, changes nothing a template reads: the words wait in the composer.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openChat',
+    args: [{ prefill: 'What is planted where?' }],
+  }),
+  c({
+    id: 'shell.start-fork',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a copy of the template on screen copies nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.startFork',
+    args: [],
+  }),
+  c({
+    id: 'shell.start-fresh',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new template makes nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.startFresh',
+    args: [],
+  }),
+  c({
+    id: 'shell.enter-template-editing',
+    contract: 'shell',
+    note: 'Asking to edit a copy of the template on screen opens the host’s dialog for one, and changes nothing a template reads.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.enterTemplateEditing',
+    args: ['fork'],
+  }),
+  c({
+    id: 'shell.enter-theme-editing',
+    contract: 'shell',
+    note: 'Opening the host’s theme editor changes nothing a template reads.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.enterThemeEditing',
+    args: [],
+  }),
+  c({
+    id: 'shell.start-theme-fork',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new theme makes nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.startThemeFork',
+    args: [],
+  }),
+  c({
+    id: 'shell.reorder-spaces',
+    contract: 'shell',
+    note: 'The person puts their spaces in an order of their own: the list follows it.',
+    address: '/space/garden',
+    observe: ['shell.spaces'],
+    action: 'shell.reorderSpaces',
+    args: [['notebook', 'orchard', 'garden']],
+  }),
+  c({
+    id: 'shell.spaces.unread-space-null',
+    contract: 'shell',
+    note: 'Whether the person administers a shared space whose rules the host has not read yet is not known: `canAdminister` is null on its row, and a boolean on the row of the space on screen.',
+    address: '/space/garden',
+    observe: ['shell.spaces'],
   }),
   c({
     id: 'appearance.brand',

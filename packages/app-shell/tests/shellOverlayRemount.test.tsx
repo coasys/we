@@ -17,15 +17,15 @@ import { createSignal, Show } from 'solid-js';
 import { describe, expect, it } from 'vitest';
 
 import { ShellRouterRoot } from '../src/frameworks/solid/layouts/ShellRouterRoot';
-import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createLeaveGuards } from '../src/shared/leaveGuards';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { RouteStore } from '../src/shared/stores/RouteStore';
 import { createShellRouteStore } from '../src/shared/stores/ShellRouteStore';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
-import { createShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
 /**
  * Mount the overlay under a key we control, standing in for the main Router's `routeKey`.
@@ -35,19 +35,17 @@ import { createShellStore } from '../src/shared/stores/ShellStore';
  * below it are made inside, because in the real tree all of that is built by `TemplateLayout`.
  */
 function mountOverlay() {
-  let shell!: ShellStore;
+  let shell!: ShellStore & LayoutStore;
   let route: RouteStore | undefined;
   const [routeKey, setRouteKey] = createSignal(1);
 
   render(() => {
-    shell = createShellStore({
-      reactivity: solidReactivity,
+    shell = shellAndLayout(solidReactivity, {
       platform: createBrowserPlatform(),
-      host: shellHost,
       prompts: createHostPrompts(solidReactivity),
     });
     return (
-      <StoreRegistryContext.Provider value={{ shellStore: shell }}>
+      <StoreRegistryContext.Provider value={{ shellStore: shell, layoutStore: shell }}>
         {/* The key is taken as an argument, mirroring `TemplateProvider`'s `{(_key) => …}`. A child
           that ignores it is not re-invoked on a change, so the subtree would never rebuild and the
           test would assert nothing. */}

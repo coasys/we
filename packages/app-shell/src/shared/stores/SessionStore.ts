@@ -137,12 +137,10 @@ export interface SessionStore {
    * identity port, so Settings draws those sections as "coming soon" rather than hiding them.
    */
   identityCapabilities: Accessor<IdentityCapabilities>;
-  /** Whether this is a development build. A fact about the build, and only that. */
-  isDevelopment: Accessor<boolean>;
   /**
    * Whether this build has developer features: a dev server, or a deploy of work in progress
    * (Netlify's `dev` and its previews). The ceiling for every developer affordance, and what shows
-   * Settings → Developer. Not `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
+   * Settings → Developer. Not the platform's `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
    */
   devFeatures: Accessor<boolean>;
   /**
@@ -151,7 +149,7 @@ export interface SessionStore {
    * A dev build with the switch thrown looks like a shipped one, so a developer can check what a
    * user actually sees without building for production. Settings → Developer holds the switch.
    *
-   * Gate developer-only UI on this rather than on `isDevelopment`, which stays honest about the
+   * Gate developer-only UI on this rather than on the platform's `isDevelopment`, which stays honest about the
    * build and so cannot be overridden without lying.
    */
   devTools: Accessor<boolean>;
@@ -699,7 +697,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     hostAccount,
     isGuest,
     identityCapabilities,
-    isDevelopment: () => platform.isDevelopment,
     devFeatures: () => DEV_FEATURES,
     devTools,
     setDevTools,

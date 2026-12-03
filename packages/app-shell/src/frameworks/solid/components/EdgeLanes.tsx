@@ -28,7 +28,7 @@
 import { COLLAPSED_PX, DOCK_GAP_PX, EDGES, PANEL_LAYER_BASE } from '@shared/kernels/dockLayout';
 import { type EdgeLane, type EdgeSeat } from '@shared/kernels/dockLayout';
 import { dockRegistry, dockTitle, STOW_ICONS } from '@shared/registries/dockRegistry';
-import { type ShellStore } from '@shared/stores/ShellStore';
+import type { LayoutStore } from '@shared/stores/LayoutStore';
 import { weProps } from '@we/design-utils/solid';
 import type { DockEdge } from '@we/module-shared';
 import { createMemo, For, Index, Show, untrack } from 'solid-js';
@@ -57,7 +57,7 @@ const px = (value: number | undefined) => (value === undefined ? undefined : `${
 const INBOARD: Record<Edge, Edge> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 
 /** The seat's panel that is showing — the one its grips act for. */
-function showing(seat: EdgeSeat | undefined, geometry: ReturnType<ShellStore['dockGeometry']>) {
+function showing(seat: EdgeSeat | undefined, geometry: ReturnType<LayoutStore['dockGeometry']>) {
   return seat?.ids.find((id) => !geometry[id]?.hidden) ?? seat?.ids[0];
 }
 
@@ -96,7 +96,7 @@ function Divider(props: {
   /** How far across the lane it reaches, against the edge — absent, the whole lane. */
   across?: number;
 }) {
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const vertical = untrack(() => props.edge === 'left' || props.edge === 'right');
   return (
     <LaneDivider
@@ -113,13 +113,13 @@ function Divider(props: {
       }
       onStart={() => {
         const id = props.above();
-        if (id) shellStore.beginDockResize(id);
+        if (id) layoutStore.beginDockResize(id);
       }}
       onMove={(delta) => {
         const id = props.above();
-        if (id) shellStore.resizeColumn(id, delta);
+        if (id) layoutStore.resizeColumn(id, delta);
       }}
-      onEnd={() => shellStore.endDockResize()}
+      onEnd={() => layoutStore.endDockResize()}
     />
   );
 }
@@ -130,7 +130,7 @@ function Divider(props: {
  * back towards the edge, the lane is put away — see `STOW_DRAG_PX`.
  */
 function InnerEdge(props: { first: () => string | undefined; edge: Edge }) {
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const side = untrack(() => INBOARD[props.edge]);
   const across = side === 'left' || side === 'right';
   return (
@@ -151,13 +151,13 @@ function InnerEdge(props: { first: () => string | undefined; edge: Edge }) {
       }}
       on:resizestart={() => {
         const id = props.first();
-        if (id) shellStore.beginDockResize(id);
+        if (id) layoutStore.beginDockResize(id);
       }}
       on:resize={(event: CustomEvent<{ delta: number }>) => {
         const id = props.first();
-        if (id) shellStore.resizeDock(id, side, across ? event.detail.delta : 0, across ? 0 : event.detail.delta);
+        if (id) layoutStore.resizeDock(id, side, across ? event.detail.delta : 0, across ? 0 : event.detail.delta);
       }}
-      on:resizeend={() => shellStore.endDockResize()}
+      on:resizeend={() => layoutStore.endDockResize()}
     />
   );
 }
@@ -173,10 +173,10 @@ function InnerEdge(props: { first: () => string | undefined; edge: Edge }) {
  * wrong shape.
  */
 function StowStrip(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const vertical = untrack(() => props.edge === 'left' || props.edge === 'right');
   const ids = () => props.lane()?.seats.flatMap((seat) => seat.ids) ?? [];
-  const away = () => Boolean(shellStore.dockGeometry()[ids()[0] ?? '']?.awayFaded);
+  const away = () => Boolean(layoutStore.dockGeometry()[ids()[0] ?? '']?.awayFaded);
   const title = (id: string) => {
     const entry = dockRegistry.get(id);
     return entry ? dockTitle(entry) : id;
@@ -203,7 +203,7 @@ function StowStrip(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
         {...weProps({ width: '100%', height: '100%', color: 'text-faint', hoverProps: { color: 'text' } })}
         onClick={() => {
           const id = ids()[0];
-          if (id) shellStore.toggleStowLane(id);
+          if (id) layoutStore.toggleStowLane(id);
         }}
       >
         <div
@@ -242,7 +242,7 @@ function StowStrip(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
 
 function Lane(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
   const vertical = untrack(() => props.edge === 'left' || props.edge === 'right');
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const seatKeys = createMemo(() => props.lane()?.seats.map((seat) => seat.key) ?? [], [], { equals: sameStrings });
   const seatAt = (index: number) => props.lane()?.seats[index];
   const foldedFlat = () => !vertical && (props.lane()?.seats.every((seat) => seat.folded) ?? false);
@@ -250,7 +250,7 @@ function Lane(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
   // another panel is full screen.
   const shown = () =>
     (props.lane()?.seats ?? []).some(
-      (seat) => !shellStore.dockGeometry()[showing(seat, shellStore.dockGeometry()) ?? '']?.hidden,
+      (seat) => !layoutStore.dockGeometry()[showing(seat, layoutStore.dockGeometry()) ?? '']?.hidden,
     );
   return (
     <div
@@ -268,12 +268,12 @@ function Lane(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
           filling it, are uncovered and covered at the size they are laid out at. Instant while a drag
           is live, so the edge tracks the hand.
         */
-        transition: shellStore.dockResizing()
+        transition: layoutStore.dockResizing()
           ? 'none'
           : `${vertical ? 'width' : 'height'} var(--we-chrome-transition, 300ms) ease`,
       }}
     >
-      <Show when={props.lane()?.stowed && !shellStore.panelMaximised()}>
+      <Show when={props.lane()?.stowed && !layoutStore.panelMaximised()}>
         <StowStrip lane={props.lane} edge={props.edge} />
       </Show>
       <For each={seatKeys()}>
@@ -281,7 +281,7 @@ function Lane(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
           <>
             <Show when={index() > 0 && !props.lane()?.stowed && shown()}>
               <Divider
-                above={() => showing(seatAt(index() - 1), shellStore.dockGeometry())}
+                above={() => showing(seatAt(index() - 1), layoutStore.dockGeometry())}
                 edge={props.edge}
                 gap={0}
               />
@@ -293,17 +293,17 @@ function Lane(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
       {/* Not on a lane folded flat along the top or bottom: its thickness is the bars, and a grip
           there would resize a height nothing is showing. */}
       <Show when={!props.lane()?.stowed && !foldedFlat() && shown()}>
-        <InnerEdge first={() => showing(props.lane()?.seats[0], shellStore.dockGeometry())} edge={props.edge} />
+        <InnerEdge first={() => showing(props.lane()?.seats[0], layoutStore.dockGeometry())} edge={props.edge} />
       </Show>
     </div>
   );
 }
 
 function EdgeOf(props: { edge: Edge }) {
-  const shellStore = useStore('shellStore');
-  const lanes = () => shellStore.edgeLanes().lanes[props.edge];
+  const layoutStore = useStore('layoutStore');
+  const lanes = () => layoutStore.edgeLanes().lanes[props.edge];
   const keys = createMemo(() => lanes().map((lane) => lane.key), [], { equals: sameStrings });
-  const box = () => shellStore.edgeLanes().boxes[props.edge];
+  const box = () => layoutStore.edgeLanes().boxes[props.edge];
   return (
     <Show when={keys().length > 0}>
       <div
@@ -342,15 +342,15 @@ function EdgeOf(props: { edge: Edge }) {
  * drawn here — that card stays at its snap.
  */
 function CoverOf(props: { edge: Edge }) {
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const vertical = untrack(() => props.edge === 'left' || props.edge === 'right');
-  const lane = () => shellStore.edgeLanes().covers[props.edge];
+  const lane = () => layoutStore.edgeLanes().covers[props.edge];
   const seatKeys = createMemo(() => lane()?.seats.map((seat) => seat.key) ?? [], [], { equals: sameStrings });
   // As high as its highest card: raising one of them raises the lane.
   const layer = () =>
     Math.max(
       PANEL_LAYER_BASE,
-      ...(lane()?.seats.flatMap((seat) => seat.ids) ?? []).map((id) => shellStore.dockGeometry()[id]?.layer ?? 0),
+      ...(lane()?.seats.flatMap((seat) => seat.ids) ?? []).map((id) => layoutStore.dockGeometry()[id]?.layer ?? 0),
     );
   return (
     <Show when={seatKeys().length > 0}>
@@ -377,11 +377,11 @@ function CoverOf(props: { edge: Edge }) {
               <Show
                 when={
                   index() > 0 &&
-                  !shellStore.dockGeometry()[showing(lane()?.seats[index()], shellStore.dockGeometry()) ?? '']?.hidden
+                  !layoutStore.dockGeometry()[showing(lane()?.seats[index()], layoutStore.dockGeometry()) ?? '']?.hidden
                 }
               >
                 <Divider
-                  above={() => showing(lane()?.seats[index() - 1], shellStore.dockGeometry())}
+                  above={() => showing(lane()?.seats[index() - 1], layoutStore.dockGeometry())}
                   edge={props.edge}
                   gap={DOCK_GAP_PX}
                   // As wide as the widest card, against the edge — not the whole room the lane stands in.

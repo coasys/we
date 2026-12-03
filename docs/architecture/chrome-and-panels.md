@@ -181,7 +181,7 @@ recently touched.** Every panel carries a monotonic `activatedAt` (beside the pl
 them, so a click pins nothing); `layerOrder` sorts it into a rank, which the shell store draws as a
 step on the `sticky` band, and a seat shows its most recently touched member. The kernel answers in
 geometry throughout — pixels as numbers, paint order as a rank — and the shell store formats them as
-CSS for the frames the templates draw (`stores/shell/dockStyle.ts`). A pointer landing on a frame, a drag, a resize and
+CSS for the frames the templates draw (`stores/layout/dockStyle.ts`). A pointer landing on a frame, a drag, a resize and
 maximising all touch. Chrome stays above every step — `chromeLayering.test.ts` pins the headroom.
 
 ### Floors, and folding
@@ -298,7 +298,7 @@ gone with it (`carryPastTheGrip`).
 
 **A lane can be a sidebar.** `resize: 'end'` (or `'start'`) on the outlet puts a drag handle on that
 edge alone; the width somebody leaves it at is kept per agent and per template
-(`shellStore.laneWidth`), clamped to the outlet's `minWidth` and `maxWidth`, and its `width` is where
+(`layoutStore.laneWidth`), clamped to the outlet's `minWidth` and `maxWidth`, and its `width` is where
 it starts. `layout.toggleLane(name)` folds a lane away and back — its sections stay mounted and
 hidden — and a space template may call it, since folding its own sidebar is its own view state. Both
 are part of a saved layout and undone by "Reset layout". Below `NARROW_VIEWPORT_PX` a kept width
@@ -311,7 +311,7 @@ fills a sidebar (a tree, a list) reaches the end of the lane and scrolls inside 
 running past it. Its wrapper is a column, so what the section draws can say `height: 100%`.
 
 **Grips are quiet.** A section's grip shows where the pointer or the keyboard is, so a page made of
-sections reads as a page; `shellStore.toggleCustomiseLayout` shows every grip at once, for a reader
+sections reads as a page; `layoutStore.toggleCustomiseLayout` shows every grip at once, for a reader
 asking what can be moved.
 
 The one rule that keeps all of this a model: **a lane holds sections; a section does not hold a
@@ -441,14 +441,15 @@ keep a card's heading.
   `movedBoundary`, `liftedCard`) — against the scenarios recorded beside it
   (`vectors/dockLayout.json`). The rest of the file is how WE computes those answers, pinned by
   `tests/dockLayoutHelpers.test.ts` rather than by the vectors, so it can change shape without them.
-- `packages/app-shell/src/shared/stores/ShellStore.ts` — the store's interface, composed of its
-  parts in `stores/shell/`, on the reactivity port: `arrangement.ts` (what the reader has done to the
-  panels, and the declarations it is read against), `docks.ts` (each panel's box, the edge lanes, the
-  insets and the custom properties), `dockDrag.ts` (the drag and resize gestures), `templatePanels.ts`
-  (an interface's declared panels as docks), and the overlays and prompts. The host state it reads
-  and publishes (the app frame, lane frames, panel instances) is a dependency, `ShellHostState`;
-  the app's copy, made over Solid's port, is `frameworks/solid/stores/hostState.ts`, and a test
-  builds its own (`tests/support/shellPorts.ts`).
+- `packages/app-shell/src/shared/stores/LayoutStore.ts` — the layout store's interface, composed of
+  its parts in `stores/layout/`, on the reactivity port: `arrangement.ts` (what the reader has done to
+  the panels, and the declarations it is read against), `docks.ts` (each panel's box, the edge lanes,
+  the insets and the custom properties), `dockDrag.ts` (the drag and resize gestures) and
+  `templatePanels.ts` (an interface's declared panels as docks). It also holds what each composition
+  draws of its own — the app's frame and its edges' frames, the lanes' frames, the panel instances
+  on screen, the outlets a template drew — and the window's size, read once (`narrowViewport`), so
+  two compositions in one process never draw each other's furniture. The overlays and prompts stay
+  in `ShellStore`, over `stores/shell/`.
 - `packages/app-shell/src/shared/registries/dockRegistry.ts` — the frame a panel is wrapped in
   (`frameBox`), over the window or filling its seat in an edge lane.
 - `packages/app-shell/src/frameworks/solid/components/PanelHost.tsx` — every panel's content, drawn

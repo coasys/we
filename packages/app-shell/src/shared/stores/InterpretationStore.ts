@@ -20,7 +20,7 @@
  *
  * `label` and `elapsed` are strings, computed in the store. A schema has no arithmetic and no date
  * formatting, so "0:42" and "Found 3 tasks" are unreachable from a template — the same reason
- * `runtimeStore.aiModels` carries `statusText` and `themeStore` builds its own view models.
+ * `modelAdminStore.aiModels` carries `statusText` and `themeStore` builds its own view models.
  *
  * ## What the space extracts
  *
@@ -29,7 +29,8 @@
  * that part, because it reads the space store's parts and `spaceStore` fronts its members
  * (`autoInterpret`, `setInterpretationTarget` …); this store lends what it holds — the runtime to
  * modules, and the model wizard's "let AI create these" to the shape store — and reads from it whether
- * a collection is interpreted as it grows.
+ * a collection is interpreted as it grows. And it writes everything interpretation did with a call
+ * to a file (`interpretation/callExports.ts`).
  */
 import type {
   BackendPorts,
@@ -55,6 +56,7 @@ import { watchPassRecord } from '../interpretation/activityView';
 import type { PlatformPort } from '../platform/port';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { holdSubscription } from '../utils';
+import { type CallExportDeps, createCallExports } from './interpretation/callExports';
 import type { SpaceExtraction } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
 
@@ -69,11 +71,13 @@ export interface InterpretationStoreDeps {
   };
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
+  /** Where an export that could not be written says so. */
+  toasts: CallExportDeps['toasts'];
   /** The parts it is composed over that are built before it: what the space extracts. */
   parts: {
     extraction: {
       members: Pick<SpaceExtraction['members'], 'autoInterpret' | 'autoInterpretFor'>;
-    } & Pick<SpaceExtraction, 'moduleHostServices' | 'interpretationEnroller'>;
+    } & Pick<SpaceExtraction, 'moduleHostServices' | 'interpretationEnroller' | 'collectionInterpretationFor'>;
   };
   /** The clock elapsed time is counted on, and the timers that tick it. */
   platform: Pick<PlatformPort, 'now' | 'timers'>;
@@ -141,15 +145,19 @@ export interface InterpretationStore {
    * module that re-exports a host capability is a dependency wearing a store member's clothes.
    */
   runningPasses: Accessor<InterpretationActivityView[]>;
-  settledPasses: Accessor<InterpretationActivityView[]>;
   /**
    * Whether this node can interpret at all — as distinct from being able to and having no model
    * configured. False means no rebuild-free fix exists, so a UI should say so rather than offering
    * a control that cannot work.
    */
   capable: Accessor<boolean>;
-  /** Forget every settled row, leaving anything still running. What a "clear" affordance calls. */
-  dismissSettled: () => void;
+  /**
+   * Write everything interpretation did with a call to a Markdown file and download it: the settings it
+   * ran under, the transcript once, every pass (every member's) with its prompt and response verbatim,
+   * the records it wrote as they are stored now, and the suggestions still waiting on a decision.
+   * Made to be handed to a person or a model investigating why a call extracted what it did.
+   */
+  exportInterpretationLog: (callId: string) => Promise<void>;
 }
 
 /**
@@ -218,6 +226,7 @@ export function createInterpretationStore({
   sessionStore: session,
   datasetStore,
   profileStore,
+  toasts,
   parts,
   platform,
 }: InterpretationStoreDeps): InterpretationStoreWithLends {
@@ -227,7 +236,6 @@ export function createInterpretationStore({
 
   const [rows, setRows] = signal<InterpretationActivity[]>([]);
   const [now, setNow] = signal(platform.now());
-  const [dismissed, setDismissed] = signal<string[]>([]);
   /*
     Whether this node can interpret at all, as opposed to having no model configured.
 
@@ -267,7 +275,6 @@ export function createInterpretationStore({
     relay?.dispose();
     relay = null;
     setRows([]);
-    setDismissed([]);
     // Back to optimistic, not to the previous space's answer: a personal space and a hosted one can
     // sit behind different executors, so the last node's capabilities say nothing about this one's.
     setCapable(true);
@@ -446,42 +453,38 @@ export function createInterpretationStore({
     const me = session.me();
     const myDids = me?.dids ?? (me?.did ? [me.did] : []);
     const at = now();
-    const hidden = new Set(dismissed());
+    return rows().map((row) => {
+      if (!startedAt.has(row.passId)) startedAt.set(row.passId, row.at);
+      const running = !isSettled(row.phase);
+      const mine = row.mine || (!!row.runner && myDids.includes(row.runner));
+      const profile = row.runner ? profileStore.profileFor(row.runner) : undefined;
+      // `displayName` rather than the concatenation this used to inline — the same rule as every
+      // byline, so one person is not "Anonymous" on their post and something else in this bar.
+      // 'Someone' survives as the fallback for a *missing* profile, which is a different fact
+      // from a profile that is present and unnamed, and reads better in the labels below.
+      const name = profile ? displayName(profile) : 'Someone';
+      const count = row.ids?.length ?? 0;
 
-    return rows()
-      .filter((row) => !hidden.has(row.passId))
-      .map((row) => {
-        if (!startedAt.has(row.passId)) startedAt.set(row.passId, row.at);
-        const running = !isSettled(row.phase);
-        const mine = row.mine || (!!row.runner && myDids.includes(row.runner));
-        const profile = row.runner ? profileStore.profileFor(row.runner) : undefined;
-        // `displayName` rather than the concatenation this used to inline — the same rule as every
-        // byline, so one person is not "Anonymous" on their post and something else in this bar.
-        // 'Someone' survives as the fallback for a *missing* profile, which is a different fact
-        // from a profile that is present and unnamed, and reads better in the labels below.
-        const name = profile ? displayName(profile) : 'Someone';
-        const count = row.ids?.length ?? 0;
-
-        return {
-          passId: row.passId,
-          runner: row.runner ?? '',
-          name,
-          avatar: profile?.avatar ?? '',
-          mine,
-          phase: row.phase,
-          running,
-          label: labelFor(row.phase, name, mine, count),
-          elapsed: running ? formatElapsed(at - (startedAt.get(row.passId) ?? row.at)) : '',
-          finishedAt: running ? '' : new Date(row.at).toISOString(),
-          detail: row.detail ?? '',
-          prompt: formatJson({ text: row.llm?.prompt ?? '' }),
-          response: formatJson({ text: row.llm?.response ?? '' }),
-          hasDetail: !!(row.llm?.prompt || row.llm?.response),
-          openable:
-            !!(row.llm?.prompt || row.llm?.response) &&
-            (!running || at - (startedAt.get(row.passId) ?? row.at) >= OPENABLE_AFTER_MS),
-        };
-      });
+      return {
+        passId: row.passId,
+        runner: row.runner ?? '',
+        name,
+        avatar: profile?.avatar ?? '',
+        mine,
+        phase: row.phase,
+        running,
+        label: labelFor(row.phase, name, mine, count),
+        elapsed: running ? formatElapsed(at - (startedAt.get(row.passId) ?? row.at)) : '',
+        finishedAt: running ? '' : new Date(row.at).toISOString(),
+        detail: row.detail ?? '',
+        prompt: formatJson({ text: row.llm?.prompt ?? '' }),
+        response: formatJson({ text: row.llm?.response ?? '' }),
+        hasDetail: !!(row.llm?.prompt || row.llm?.response),
+        openable:
+          !!(row.llm?.prompt || row.llm?.response) &&
+          (!running || at - (startedAt.get(row.passId) ?? row.at) >= OPENABLE_AFTER_MS),
+      };
+    });
   });
 
   /*
@@ -530,24 +533,24 @@ export function createInterpretationStore({
   const runningCount = memo(() => activity().filter((row) => row.running).length);
   const hasActivity = memo(() => activity().length > 0);
   const runningPasses = memo(() => activity().filter((row) => row.running));
-  const settledPasses = memo(() => activity().filter((row) => !row.running));
+
+  // A call's interpretation log, read for the dataset each export names.
+  const callExports = createCallExports({
+    toasts,
+    dataset: () => datasetStore.currentDataset(),
+    interpretation: () => session.backendPorts()?.interpretation,
+    profileStore,
+    exportMeta: extraction.collectionInterpretationFor,
+    now: () => platform.now(),
+  });
 
   const store: InterpretationStore = {
     activity,
+    exportInterpretationLog: callExports.exportInterpretationLog,
     capable,
     runningCount,
     hasActivity,
     runningPasses,
-    settledPasses,
-    // Only the settled ones, and only from this view: a running pass is not this agent's to
-    // dismiss, and the rows themselves belong to whoever is running them.
-    dismissSettled: () =>
-      setDismissed([
-        ...dismissed(),
-        ...activity()
-          .filter((row) => !row.running)
-          .map((row) => row.passId),
-      ]),
   };
 
   return { store, lends: { moduleHostServices, interpretationEnroller: extraction.interpretationEnroller } };

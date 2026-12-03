@@ -31,7 +31,7 @@ import {
   workflowNameOf,
   type WorkflowPreset,
 } from '../workflowDraft';
-import { approvalsRule, editorView, kindOf, type WorkflowEditorView } from '../workflowViews';
+import { approvalsRule, editorView, kindOf, lanesOf, type StepView, type WorkflowEditorView } from '../workflowViews';
 
 /** What a template holds while a workflow is being written. */
 export interface WorkflowEdit {
@@ -116,17 +116,10 @@ export function workflowDraftOpen(options: {
 }): WorkflowEdit | null {
   if (!isObject(options)) return null;
   if (options.definition !== undefined) {
-    const definition = options.definition;
-    if (
-      !isObject(definition) ||
-      typeof definition.name !== 'string' ||
-      !Array.isArray(definition.states) ||
-      !Array.isArray(definition.transitions) ||
-      !Array.isArray(definition.entities)
-    )
-      return null;
-    const draft = draftOf(definition as unknown as WorkflowDefinition);
-    return draft ? { draft, saved: definition as unknown as WorkflowDefinition, refused: '' } : null;
+    const definition = storedDefinition(options.definition);
+    if (!definition) return null;
+    const draft = draftOf(definition);
+    return draft ? { draft, saved: definition, refused: '' } : null;
   }
   const preset = options.preset as WorkflowPreset;
   if (!PRESETS.has(preset)) return null;
@@ -135,6 +128,43 @@ export function workflowDraftOpen(options: {
     : ['TaskBlock'];
   const name = workflowNameOf(text(options.label)) || 'NewWorkflow';
   return { draft: presetDraft(preset, name, entities), saved: null, refused: '' };
+}
+
+/** A stored definition, as a template hands one over: null for anything that is not one. */
+function storedDefinition(value: unknown): WorkflowDefinition | null {
+  return isObject(value) &&
+    typeof value.name === 'string' &&
+    Array.isArray(value.states) &&
+    Array.isArray(value.transitions) &&
+    Array.isArray(value.entities)
+    ? (value as unknown as WorkflowDefinition)
+    : null;
+}
+
+/**
+ * A saved workflow laid out as lanes, for drawing: the main line, branches saying where each leaves and
+ * rejoins or ends, each step with what entering it takes, and the moves nothing else covers. `steps`
+ * are the workflow's steps as the host says them (`workflows.details[name].steps`), whose words the
+ * lanes' steps carry; a step it lacks is drawn by its name. `fits` is false for a workflow that does not
+ * read back as lanes — drawn as one line, every other move an exception — which is not edited as
+ * lanes. Lanes and steps carry an `id` by place, as `workflowDraftView`'s do. Null when `definition`
+ * is not one.
+ */
+export function workflowLanes(options: { definition?: unknown; steps?: unknown }) {
+  const definition = storedDefinition(options?.definition);
+  if (!definition) return null;
+  const steps = Array.isArray(options.steps)
+    ? options.steps.filter((step): step is StepView => isObject(step) && typeof step.name === 'string')
+    : [];
+  const view = lanesOf(definition, steps);
+  return {
+    ...view,
+    lanes: view.lanes.map((lane) => ({
+      ...lane,
+      id: `lane:${lane.index}`,
+      steps: lane.steps.map((step, at) => ({ ...step, id: `step:${lane.index}:${at}` })),
+    })),
+  };
 }
 
 const requirementsOf = (draft: WorkflowDraft, name: string): Requirement[] => [...(draft.states[name]?.requires ?? [])];

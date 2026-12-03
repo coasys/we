@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PanelHost } from '../src/frameworks/solid/components/PanelHost';
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
@@ -18,9 +17,10 @@ import { slotRegistry } from '../src/shared/registries/slotRegistry';
 import { provideChromeBag, provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
-import { createShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
 // What each case registered as a host dock store, taken away when it ends.
 const hostStoreReleases: (() => void)[] = [];
@@ -53,18 +53,20 @@ afterEach(() => {
 });
 
 function mountLane(frame?: 'window' | 'flush' | 'none') {
-  let store!: ShellStore;
+  let store!: ShellStore & LayoutStore;
   const { container } = render(() => {
-    store = createShellStore({
-      reactivity: solidReactivity,
+    store = shellAndLayout(solidReactivity, {
       platform: createBrowserPlatform(),
-      host: shellHost,
       prompts: createHostPrompts(solidReactivity),
     });
     // Wrapped as the app wraps chrome's stores, so the frames read values rather than accessors.
-    release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
+    release.push(
+      provideChromeBag(
+        buildTemplateBag({ shellStore: store, layoutStore: store } as never, { grants: CHROME_TIER }) as never,
+      ),
+    );
     return (
-      <StoreRegistryContext.Provider value={{ shellStore: store }}>
+      <StoreRegistryContext.Provider value={{ shellStore: store, layoutStore: store }}>
         <PanelLane lane="side" width="320px" resize="start" foldEmpty frame={frame} />
         <PanelHost />
       </StoreRegistryContext.Provider>
@@ -179,7 +181,7 @@ describe('a lane holding any panel', () => {
   */
   it('does not honour a lane placement for a panel nothing declared for a lane', () => {
     localStorage.setItem(
-      'we-local:shell.dockPlacements',
+      'we-local:layout.dockPlacements',
       JSON.stringify({ [`${HOST}:panel`]: { snap: 'home', home: 'side', x: 0, y: 0, w: 320, h: 180 } }),
     );
     setTemplatePanels([{ id: 'inspector', node: text('Inspector'), home: 'side', open: false }], 'coasys-space');

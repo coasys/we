@@ -6,13 +6,11 @@
  * `core.deletePost` (see `shared/composerWrites.ts`); what is here is the boards' host writes
  * (`shared/boards.ts`), uploads, and the space's own collection as a home for content.
  */
-import { CollectionBlock, compressImageToFileData, type DatasetProxy, dataURIToFileData } from '@we/entities';
+import { CollectionBlock, type DatasetProxy } from '@we/entities';
 
 import { createBoardActions } from '../../boards';
-import { fileAsDataURI } from '../../fileDataURI';
 import type { HostSteps } from '../../invokeOperation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
-import { uploadOf } from '../../uploadOf';
 import type { ContentHomes } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
@@ -26,7 +24,7 @@ export interface SpaceContentDeps extends SpaceContext {
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
-  const { toasts, sessionStore: session, datasetStore, navigation, vocabulary } = deps;
+  const { datasetStore, navigation, vocabulary } = deps;
   const { root: spaceRoot } = navigation;
   const { landmarks: spaceLandmarks } = navigation.members;
 
@@ -72,30 +70,6 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     root: () => spaceRoot(),
   };
 
-  /**
-   * Store a file and return the URL that points at it.
-   *
-   * Images are compressed on the way through, for the reason the profile and space-image paths
-   * already do it: a phone photo is several megabytes, and a space's content syncs to every member.
-   * Anything else is stored as-is.
-   */
-  async function uploadFile(file: File, name?: string): Promise<string | null> {
-    const profiles = session.backendPorts()?.profiles;
-    if (!profiles) return null;
-    try {
-      const fileData = file.type.startsWith('image/')
-        ? await compressImageToFileData(deps.platform.images, file, name ?? file.name)
-        : // Non-images go through unchanged. `dataURIToFileData` is the same decode the image path
-          // ends with, so both arrive at the port in one shape.
-          dataURIToFileData(await fileAsDataURI(file), name ?? file.name);
-      return await profiles.uploadFile(uploadOf(fileData));
-    } catch (error) {
-      console.error('SpaceStore: upload failed', error);
-      toasts.error('Could not upload that file.');
-      return null;
-    }
-  }
-
   /*
     Taking back a post deletes its blocks with it, and an operation cannot find them itself — a find
     names one entity, and a post's blocks are of any. So they are named to it: a caller holding them
@@ -116,8 +90,7 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     },
   };
 
-  const members: Pick<SpaceStore, 'uploadFile' | 'ensureBoardFor'> = {
-    uploadFile,
+  const members: Pick<SpaceStore, 'ensureBoardFor'> = {
     ...boards,
   };
 

@@ -1,7 +1,7 @@
 /**
  * Where the shell keeps the reader's arrangement on this device — placements, stacking, saved
  * layouts, home lanes, panel instances — and the reading of values stored by older versions.
- * Part of `ShellStore`; the reasoning for each key is beside it.
+ * Part of `LayoutStore`; the reasoning for each key is beside it.
  */
 import { type FloatPlacement } from '@shared/kernels/dockLayout';
 import { type PanelInstance } from '@shared/registries/panelInstances';
@@ -19,7 +19,7 @@ import type { PlatformStorage } from '../../platform/port';
  * A read that fails is not worth a broken boot — a corrupt or foreign value simply means nobody has
  * moved anything yet, and every panel falls back to its module's bid.
  */
-export const PLACEMENTS_KEY = 'we-local:shell.dockPlacements';
+export const PLACEMENTS_KEY = 'we-local:layout.dockPlacements';
 
 /**
  * Drop a stored `thickness`, which no longer means anything.
@@ -122,7 +122,7 @@ export function placementWriter(
  * Persisted, so a reload keeps the stacking — and, once seats can hold several panels, which tab
  * was showing. Written straight through rather than coalesced: a click is one write, not a drag.
  */
-export const ACTIVATION_KEY = 'we-local:shell.dockActivation';
+export const ACTIVATION_KEY = 'we-local:layout.dockActivation';
 
 /**
  * Named arrangements, by template scope and then by name — see `saveLayout`.
@@ -132,7 +132,7 @@ export const ACTIVATION_KEY = 'we-local:shell.dockActivation';
  * scope the placements themselves are keyed under, so "Recording" for the Workshop is not offered
  * while the Timeline is on screen.
  */
-export const LAYOUTS_KEY = 'we-local:shell.dockLayouts';
+export const LAYOUTS_KEY = 'we-local:layout.dockLayouts';
 
 export interface SavedLayout {
   placements: Record<string, FloatPlacement>;
@@ -151,10 +151,10 @@ export interface LaneState {
   collapsed?: boolean;
 }
 
-export const LANES_KEY = 'we-local:shell.lanes';
+export const LANES_KEY = 'we-local:layout.lanes';
 
 /** Every interface's open panel instances, by interface — see `PanelInstance`. */
-export const INSTANCES_KEY = 'we-local:shell.panelInstances';
+export const INSTANCES_KEY = 'we-local:layout.panelInstances';
 
 /*
  * Instances are kept under the agent's DID: an app-scope chat carries a dataset id, and a
@@ -190,7 +190,7 @@ export type SavedLayouts = Record<string, Record<string, SavedLayout>>;
  * module's bid. A write the storage refuses costs that value on the next boot, and nothing else —
  * lost stacking, a lane back at its template's width, a named layout gone.
  */
-export function shellStorage(storage: PlatformStorage) {
+export function layoutStorage(storage: PlatformStorage) {
   return {
     placements: createPersisted(storage, PLACEMENTS_KEY, decodePlacements),
     activation: createPersisted(storage, ACTIVATION_KEY, storedRecord<number>),

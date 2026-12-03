@@ -62,7 +62,6 @@ import { createSurface, RenderSchema } from '@we/schema-solid';
 import type { ParentProps } from 'solid-js';
 import { createEffect, createMemo, onCleanup, Show, untrack } from 'solid-js';
 
-import { appFrame } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes, RouteSurface } from '../utils/buildRoutes';
 import { createLiveSchema } from '../utils/liveSchema';
@@ -84,7 +83,7 @@ export function computeRightOffset(stores: Stores): string {
     shell had to be told how much of the edge they had taken. They are docks themselves now, so they
     are already in this sum — and the second term would have counted them twice.
   */
-  const offset = stores.shellStore.contentInset().right;
+  const offset = stores.layoutStore.contentInset().right;
   return offset ? `${offset}px` : '0px';
 }
 
@@ -99,18 +98,18 @@ export function computeRightOffset(stores: Stores): string {
  * *beside* the sidebar, not over it, so its width adds to the sidebar's.
  */
 export function computeLeftOffset(stores: Stores): string {
-  const dock = stores.shellStore.contentInset().left;
+  const dock = stores.layoutStore.contentInset().left;
   const sidebar = `var(--we-sidebar-width, ${SHELL_SIDEBAR_WIDTH})`;
   return dock ? `calc(${sidebar} + ${dock}px)` : sidebar;
 }
 
 // The app's own top and bottom bands (`meta.frame`) are held before any panel's — a top bar is chrome.
 export function computeTopOffset(stores: Stores): string {
-  return `${appFrame().top + stores.shellStore.contentInset().top}px`;
+  return `${stores.layoutStore.appFrame().top + stores.layoutStore.contentInset().top}px`;
 }
 
 export function computeBottomOffset(stores: Stores): string {
-  return `${appFrame().bottom + stores.shellStore.contentInset().bottom}px`;
+  return `${stores.layoutStore.appFrame().bottom + stores.layoutStore.contentInset().bottom}px`;
 }
 
 // ---------------------------------------------------------------------------
@@ -156,7 +155,7 @@ function ShellOverlayInner(props: {
 
     The address is the navigation contract's, which also holds the spaces, so the namespace is built
     again over the host's stores with this router in the route store's place: the overlay's
-    `navigation.params` is its own address, and `navigation.mySpaces` the same list as anywhere.
+    `navigation.params` is its own address, and `shell.spaces` the same list as anywhere.
   */
   const navigationStores = untrack(() =>
     Object.fromEntries(Object.keys(CONTRACT_HOMES.navigation).map((store) => [store, props.stores[store]])),
@@ -519,7 +518,7 @@ export function TemplateLayout(
         // Suspended during either kind of drag, so the viewport edge tracks the cursor exactly rather
         // than lagging a third of a second behind it.
         transition={
-          panelResizing() || stores.shellStore.dockResizing()
+          panelResizing() || stores.layoutStore.dockResizing()
             ? 'none'
             : 'top 300ms ease, right 300ms ease, bottom 300ms ease, left 300ms ease'
         }

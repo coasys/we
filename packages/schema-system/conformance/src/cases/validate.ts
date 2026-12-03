@@ -355,30 +355,79 @@ export const VALIDATE_CASES: ValidateCase[] = [
     'validate.portable.host-only-error',
     'a template that writes contracts declares itself portable, so a member only its first host has is an error',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
+    {
+      retired:
+        'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.host-only-error-store-member',
+    },
   ),
   C(
     'validate.portable.ratchet-allows',
     'a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
-    { baseline: { 'spaceStore.myMentions': 1 } },
+    {
+      retired:
+        'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-allows-store-member',
+      baseline: { 'spaceStore.myMentions': 1 },
+    },
   ),
   C(
     'validate.portable.ratchet-above-fails',
     'a use past the baseline is an error',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' }), text({ $: 'spaceStore.myMentions' })]),
-    { baseline: { 'spaceStore.myMentions': 1 } },
+    {
+      retired:
+        'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-above-fails-store-member',
+      baseline: { 'spaceStore.myMentions': 1 },
+    },
   ),
   C(
     'validate.portable.ratchet-below-fails',
     'a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
-    { baseline: { 'spaceStore.myMentions': 2 } },
+    {
+      retired:
+        'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-below-fails-store-member',
+      baseline: { 'spaceStore.myMentions': 2 },
+    },
   ),
   C(
     'validate.portable.ratchet-new-member-fails',
     'a member the baseline does not hold is an error, however few its uses',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' }), text({ $: 'sessionStore.bootState' })]),
-    { baseline: { 'spaceStore.myMentions': 1 } },
+    {
+      retired:
+        'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-new-member-fails-store-member',
+      baseline: { 'spaceStore.myMentions': 1 },
+    },
+  ),
+  C(
+    'validate.portable.host-only-error-store-member',
+    'a template that writes contracts declares itself portable, so a member only its first host has is an error',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
+  ),
+  C(
+    'validate.portable.ratchet-allows-store-member',
+    'a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
+    { baseline: { 'spaceStore.spaceGate': 1 } },
+  ),
+  C(
+    'validate.portable.ratchet-above-fails-store-member',
+    'a use past the baseline is an error',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' }), text({ $: 'spaceStore.spaceGate' })]),
+    { baseline: { 'spaceStore.spaceGate': 1 } },
+  ),
+  C(
+    'validate.portable.ratchet-below-fails-store-member',
+    'a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
+    { baseline: { 'spaceStore.spaceGate': 2 } },
+  ),
+  C(
+    'validate.portable.ratchet-new-member-fails-store-member',
+    'a member the baseline does not hold is an error, however few its uses',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' }), text({ $: 'sessionStore.bootState' })]),
+    { baseline: { 'spaceStore.spaceGate': 1 } },
   ),
   C(
     'validate.portable.module-member-undeclared',

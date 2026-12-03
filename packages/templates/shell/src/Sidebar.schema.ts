@@ -181,7 +181,7 @@ const rail: SchemaNode = railShell({
       reorderable: true,
       // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
       // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       /*
         The two ways a space gets into this list, behind one `+`.
 
@@ -350,7 +350,7 @@ export const sidebar: SchemaNode = {
     then: {
       type: 'Column',
       props: {
-        styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" },
+        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
       },
       children: [rail],
     },

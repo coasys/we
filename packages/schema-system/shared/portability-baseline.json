@@ -2,18 +2,10 @@
   "version": 1,
   "templates": {
     "cardsView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDatasetCid": 1,
-      "datasetStore.currentDatasetEntities": 5,
-      "datasetStore.joinedSpaceCids": 2,
       "recordStore.bringIn": 1,
       "templateStore.currentTemplate": 1
     },
-    "globeView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDatasetCid": 1,
-      "datasetStore.joinedSpaceCids": 1
-    },
     "graphView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDataset": 4,
       "recordStore.anchorOnCanvas": 1,
       "recordStore.createCardOnCanvas": 1,
       "recordStore.deleteRecords": 2,
@@ -23,13 +15,7 @@
       "recordStore.setTypeColor": 1
     },
     "space@bundles/coasys.bundle.json": {
-      "chatStore.openChat": 1,
-      "datasetStore.currentDataset": 1,
-      "datasetStore.currentDatasetEntities": 15,
-      "editorStore.enterTemplateEditing": 1,
-      "editorStore.enterThemeEditing": 1,
-      "editorStore.startFork": 1,
-      "editorStore.startFresh": 1,
+      "datasetStore.currentDatasetEntities": 1,
       "recordStore.anchorOnCanvas": 1,
       "recordStore.arrangeOnTree": 1,
       "recordStore.createCardOnCanvas": 1,
@@ -40,15 +26,9 @@
       "recordStore.retargetOnCanvas": 1,
       "recordStore.undoCanvas": 1,
       "recordStore.updateRecordField": 16,
-      "shapeStore.spaceShapes": 3,
-      "spaceStore.activeModules": 1,
+      "shapeStore.spaceShapes": 1,
       "spaceStore.firstScreenOpen": 2,
-      "themeStore.setCurrentTheme": 1,
-      "themeStore.startThemeFork": 2,
-      "workflowStore.active": 4,
-      "workflowStore.definitions": 1,
-      "workflowStore.deleteWorkflow": 1,
-      "workflowStore.saveWorkflow": 1
+      "themeStore.setCurrentTheme": 1
     },
     "workshopTemplate@packages/templates/showcase/src/WorkshopTemplate.schema.ts": {
       "datasetStore.currentDatasetEntities": 1,
@@ -60,13 +40,9 @@
       "recordStore.redoCanvas": 1,
       "recordStore.rerouteOnCanvas": 1,
       "recordStore.retargetOnCanvas": 1,
-      "recordStore.setSpaceTypeColor": 14,
       "recordStore.undoCanvas": 1,
       "recordStore.updateRecordField": 16,
-      "shapeStore.spaceShapes": 1,
-      "workflowStore.definitions": 1,
-      "workflowStore.deleteWorkflow": 1,
-      "workflowStore.saveWorkflow": 1
+      "shapeStore.spaceShapes": 1
     }
   }
 }

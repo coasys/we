@@ -24,7 +24,7 @@
  * `bindPredictions` is. The hand-overs between stores are plain setters on this composition's own
  * stores, so they need none.
  */
-import { bindLivePool, registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
+import { bindLivePool, type EntityWriteCheck, registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { registerNamedThemes } from '@we/schema-shared';
 
@@ -35,6 +35,7 @@ import { type ModuleHostServices, provideModuleHostServices } from './registries
 import { moduleRegistry } from './registries/moduleRegistry';
 import { SHELL_DOCK_STORE_ID } from './registries/shellDocks';
 import type { Appearance } from './stores/appearance';
+import { composeWriteCheck } from './stores/policy/writeCheck';
 import type { SpaceStoreLends } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { namedThemeLookup } from './stores/ThemeStore';
@@ -42,6 +43,8 @@ import { namedThemeLookup } from './stores/ThemeStore';
 /** What the stores returned beside themselves, for the composition to hand over. */
 export interface HostLends {
   space: SpaceStoreLends;
+  /** The policy half of the write check, which the policy store builds. */
+  policy: { policyCheck: EntityWriteCheck };
   dataset: { moduleHostServices: ModuleHostServices };
   profile: { moduleHostServices: ModuleHostServices };
   presence: { moduleHostServices: ModuleHostServices };
@@ -50,6 +53,8 @@ export interface HostLends {
 
 export interface HostWiring {
   reactivity: Pick<ReactivityPort, 'onCleanup'>;
+  /** Where a refused write is said, whichever store's write it was. */
+  toasts: { error: (message: string) => void };
   /** The part the template and theme stores share for which template and theme apply in a space. */
   appearance: Pick<Appearance, 'provideSpaceAppearance'>;
   stores: Pick<
@@ -60,6 +65,7 @@ export interface HostWiring {
     | 'recordStore'
     | 'sessionStore'
     | 'shapeStore'
+    | 'layoutStore'
     | 'shellStore'
     | 'templateStore'
     | 'themeStore'
@@ -70,8 +76,18 @@ export interface HostWiring {
 }
 
 /** Make every hand-over between the composed stores, and every registration they need. */
-export function wireHost({ reactivity, appearance, stores, lends, operations }: HostWiring): void {
-  const { appStore, chatStore, editorStore, recordStore, sessionStore, shapeStore, shellStore, templateStore } = stores;
+export function wireHost({ reactivity, toasts, appearance, stores, lends, operations }: HostWiring): void {
+  const {
+    appStore,
+    chatStore,
+    editorStore,
+    layoutStore,
+    recordStore,
+    sessionStore,
+    shapeStore,
+    shellStore,
+    templateStore,
+  } = stores;
   const { themeStore } = stores;
   const { space } = lends;
   // A registration with the process's registries, taken away with this composition and no other.
@@ -90,14 +106,14 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
     agent's records from reach. Both are composed before the session that knows.
   */
   const agentDid = () => sessionStore.me()?.did;
-  shellStore.provideAgentDid(agentDid);
+  layoutStore.provideAgentDid(agentDid);
   chatStore.provideAgentDid(agentDid);
 
   // The shell cannot see the template on screen or a library to save into, for "save this
   // arrangement as a template": the template store's to lend.
   // Which ids are the app's own pages, so a template opening one by id opens it and nothing else.
   shellStore.provideAppPages((id) => !!templateStore.bundlePage(id));
-  shellStore.provideTemplateSaver({
+  layoutStore.provideTemplateSaver({
     current: () => templateStore.currentTemplate,
     save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
   });
@@ -111,8 +127,8 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   */
   appearance.provideSpaceAppearance(space.appearance);
   appStore.provideInstalledModules(space.installedModules);
-  shellStore.provideDatasetOnScreen(space.datasetOnScreen);
-  shellStore.provideModuleGate(space.moduleGate);
+  layoutStore.provideDatasetOnScreen(space.datasetOnScreen);
+  layoutStore.provideModuleGate(space.moduleGate);
   // The record layer's pickers offer the states this community has named, and content made on the
   // space's canvas, or with no other home, goes in the space's collection.
   bound(recordStore.provideVocabularies(space.vocabularies));
@@ -150,11 +166,12 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   bound(registerNamedThemes(namedThemeLookup(themeStore)));
 
   /*
-    What every backend asks before it writes — whether the space's roles and policy allow it — and how
-    an operation finds the identity domain of the dataset it writes in. Only the space store knows
-    which dataset is a space, who is signed in and which roles they hold.
+    What every backend asks before it writes, made here of the rules a space keeps: its policy (the
+    policy store's, which knows who holds what in each space), then the agreement its task states ask
+    for (the space store's). One check, registered once. And how an operation finds the identity
+    domain of the dataset it writes in, which only the space store knows.
   */
-  bound(registerEntityWriteCheck(space.writeCheck));
+  bound(registerEntityWriteCheck(composeWriteCheck(toasts, [lends.policy.policyCheck, space.agreementCheck])));
   bound(registerIdentityDomain(space.identityDomain));
 
   /*

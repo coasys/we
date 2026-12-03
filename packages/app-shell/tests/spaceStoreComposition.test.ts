@@ -7,9 +7,11 @@
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
+import { HOST_CONTRACTS } from '@we/schema-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
+import type { PolicyStore } from '../src/shared/stores/PolicyStore';
 import {
   createSpaceStore,
   type SpaceStore,
@@ -19,6 +21,7 @@ import {
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
+import { administrationSlot, policyBeside } from './support/policy';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -33,6 +36,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     lent: { appearance: SpaceAppearance[] };
     lends: SpaceStoreLends;
     parts: SpaceStoreParts;
+    policy: PolicyStore;
     go: Setter<string>;
     dispose: () => void;
   }
@@ -49,8 +53,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let store!: SpaceStore;
     let lends!: SpaceStoreLends;
     let parts!: SpaceStoreParts;
+    let policy!: PolicyStore;
     let go!: Setter<string>;
     const dispose = reactivity.root(() => {
+      const slot = administrationSlot(reactivity);
       const [path, setPath] = reactivity.signal('/');
       go = setPath;
       const segments = () => path().split('/').filter(Boolean);
@@ -92,6 +98,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           revealDock: () => {},
           toggleModulePanel: () => {},
         } as never,
+        layoutStore: {
+          dockGeometry: () => ({}),
+          revealDock: () => {},
+          toggleModulePanel: () => {},
+        },
         templateStore: {
           appTemplate: () => null,
           preloadSpaceTemplates: () => Promise.resolve(),
@@ -103,12 +114,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         host: {
           signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} },
         },
+        administration: slot.administration,
       }));
+      ({ policyStore: policy } = policyBeside(
+        {
+          reactivity,
+          platform: h.platform,
+          toasts: ctx.toasts,
+          sessionStore: ctx.sessionStore,
+          datasetStore: ctx.datasetStore,
+        },
+        store,
+        slot,
+      ));
       // As `composeStores` hands it over.
       lent.appearance.push(lends.appearance);
     });
     disposers.push(dispose);
-    return { h, store, lent, lends, parts, go, dispose };
+    return { h, store, lent, lends, parts, policy, go, dispose };
   }
 
   it('builds whole, with every part’s members on the one store', async () => {
@@ -118,14 +141,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'currentSpace',
       'viewNav',
       'autoInterpret',
-      'roles',
       'taskStates',
       'involvementKinds',
-      'unreadNodeIds',
       'members',
       'spaces',
       'spaceInvites',
-      'exportInterpretationLog',
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
     }
@@ -142,7 +162,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       lends.moduleGate,
       lends.vocabularies,
       lends.moduleSettings,
-      lends.writeCheck,
+      lends.agreementCheck,
       lends.identityDomain,
       lends.contentHomes.forCanvas,
       lends.moduleHostServices.spaceRoot,
@@ -167,18 +187,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     const row = store.spaces().find((entry) => entry.id === 'ds-a');
     expect(row).toMatchObject({ name: 'The Allotment', canAdminister: true });
+    // Exactly the contract's fields: what WE's settings page draws beyond them is keyed apart.
+    const shape = HOST_CONTRACTS.find((c) => c.id === 'shell')!.members.find((m) => m.path === 'shell.spaces')!.shape!;
+    const fields = [...shape.slice(shape.indexOf('{') + 1).matchAll(/(?:^\s*|, )(\w+):/g)].map((m) => m[1]);
+    expect(Object.keys(row!).sort()).toEqual([...new Set(fields)].sort());
+    expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesSections: expect.any(Boolean) });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
   });
 
   it('goes to a space and reads its jobs there', async () => {
-    const { h, store, go } = await build();
+    const { h, store, policy, go } = await build();
     await store.loadSpaces();
     h.datasets.show('ds-a');
     go('/space/ds-a');
     await flush();
     expect(store.currentSpace()?.uuid).toBe('ds-a');
-    expect(store.rolesLoaded()).toBe(true);
+    expect(policy.rolesLoaded()).toBe(true);
     expect(store.vocabularyLoaded()).toBe(true);
-    expect(store.policy().loaded).toBe(true);
+    expect(policy.policy().loaded).toBe(true);
   });
 });

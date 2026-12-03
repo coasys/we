@@ -58,11 +58,13 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
           sessionStore: { backendPorts: () => backendPorts, me: () => ({ did: ME }) },
           datasetStore: { currentDataset: current },
           profileStore: { fetchProfile: async () => undefined, profileFor: () => undefined },
+          toasts: { error: () => 0 } as never,
           parts: {
             extraction: {
               members: { autoInterpret: () => false, autoInterpretFor: () => false },
               moduleHostServices: {},
               interpretationEnroller: () => Promise.resolve(),
+              collectionInterpretationFor: () => Promise.resolve(undefined as never),
             },
           },
         }));
@@ -113,7 +115,7 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
 
     h.report({ phase: 'done', runner: ME, ids: ['a', 'b'] });
     expect(h.store.runningCount()).toBe(0);
-    expect(h.store.settledPasses()[0]).toMatchObject({ label: 'Found 2 records', elapsed: '' });
+    expect(h.store.activity()[0]).toMatchObject({ label: 'Found 2 records', elapsed: '' });
   });
 
   it('indents the exchange when it is JSON, and leaves it alone when it is not', async () => {
@@ -121,16 +123,6 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
     await vi.waitFor(() => expect(h.interpretation.observe).toHaveBeenCalled());
     h.report({ phase: 'done', llm: { prompt: '{"a":1}', response: 'not json' } } as never);
     expect(h.store.activity()[0]).toMatchObject({ prompt: '{\n  "a": 1\n}', response: 'not json', hasDetail: true });
-  });
-
-  it('forgets settled rows when asked, and keeps the running ones', async () => {
-    const h = setUp();
-    await vi.waitFor(() => expect(h.interpretation.observe).toHaveBeenCalled());
-    h.report({ passId: 'p1', phase: 'done' });
-    h.report({ passId: 'p2', phase: 'thinking' });
-    h.store.dismissSettled();
-    expect(h.store.activity().map((row) => row.passId)).toEqual(['p2']);
-    expect(h.store.hasActivity()).toBe(true);
   });
 
   it('says when this node cannot interpret, and starts optimistic again in another space', async () => {

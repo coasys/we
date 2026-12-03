@@ -132,14 +132,16 @@
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
             }
           },
-          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
           {
             "update": {
               "entity": "TaskState",
@@ -368,11 +370,11 @@
       "id": "effects.core-colorSpaceType",
       "note": "WE’s core.colorSpaceType",
       "operation": {
-        "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.",
+        "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The Space record." },
           "nodeType": { "type": "string", "required": true, "description": "The kind of record." },
-          "color": { "type": "string", "required": true, "description": "The colour." }
+          "color": { "type": "string", "description": "The colour; empty or absent takes it away." }
         },
         "steps": [
           {
@@ -388,7 +390,8 @@
               "in": { "$": "slice(styles, 1)" },
               "as": "duplicate",
               "steps": [{ "delete": { "entity": "TypeStyle", "id": { "$": "duplicate" } } }]
-            }
+            },
+            "when": { "$": "!(trim(color ?? '') == '')" }
           },
           {
             "update": {
@@ -396,7 +399,7 @@
               "id": { "$": "first(styles)" },
               "fields": { "color": { "$": "color" } }
             },
-            "when": { "$": "count(styles) > 0" }
+            "when": { "$": "!(trim(color ?? '') == '') && count(styles) > 0" }
           },
           {
             "create": {
@@ -404,7 +407,27 @@
               "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color" } },
               "parent": { "id": { "$": "space" }, "relation": "typeStyles", "entity": "Space" }
             },
-            "when": { "$": "count(styles) == 0" }
+            "when": { "$": "!(trim(color ?? '') == '') && count(styles) == 0" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "styles" },
+              "as": "style",
+              "steps": [{ "delete": { "entity": "TypeStyle", "id": { "$": "style" } } }]
+            },
+            "when": { "$": "trim(color ?? '') == ''" }
+          },
+          {
+            "create": {
+              "entity": "TypeStyle",
+              "fields": {
+                "$": "merge(pick(first(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')), ['display', 'controls', 'authoring']), { nodeType: nodeType })"
+              },
+              "parent": { "id": { "$": "space" }, "relation": "typeStyles", "entity": "Space" }
+            },
+            "when": {
+              "$": "(trim(color ?? '') == '') && count(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')) > 0"
+            }
           }
         ]
       },
@@ -1968,14 +1991,16 @@
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
             }
           },
-          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
           {
             "update": {
               "entity": "TaskState",
@@ -2322,15 +2347,20 @@
           },
           { "find": { "as": "owners", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
-            },
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
             "when": { "$": "owners.exists(o, o.root == collection)" }
           },
           {
-            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
             "when": { "$": "owners.exists(o, o.root == collection)" }
           },
           {
@@ -2809,15 +2839,20 @@
         "steps": [
           { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
-            },
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
             "when": { "$": "autoInterpret == true || autoInterpret == false" }
           },
           {
-            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
             "when": { "$": "autoInterpret == true || autoInterpret == false" }
           },
           {
@@ -3063,14 +3098,16 @@
           "notARule": "That is not a rule moves between states can follow."
         },
         "steps": [
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
             }
           },
-          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
           { "check": { "condition": { "$": "(rule ?? '') in ['', 'next', 'next-and-back']" }, "error": "notARule" } },
           {
             "update": {
@@ -3588,15 +3625,20 @@
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
-            },
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
             "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
           },
           {
-            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
             "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
           },
           {

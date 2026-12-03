@@ -5,12 +5,19 @@ import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
+import { BUILT_IN_EXTRA_GROUPS, builtInTemplateGrants, builtInViewGrants } from '@shared/registries/builtInGrants';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
+import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '@shared/registries/sectionRoutes';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
-import { provideChromeBag, provideSignInBag, provideTemplateBag } from '@shared/registries/templateBag';
+import {
+  provideBuiltInBag,
+  provideChromeBag,
+  provideSignInBag,
+  provideTemplateBag,
+} from '@shared/registries/templateBag';
 import {
   buildTemplateBag,
   type CapabilityGroup,
@@ -20,6 +27,7 @@ import {
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
 } from '@shared/registries/templateSurface';
+import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
 import { spaceRootIn } from '@shared/spaceSync';
@@ -49,7 +57,7 @@ import type { DatasetProxy } from '@we/entities';
 import { getEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
@@ -73,7 +81,6 @@ import { drawRecordForm } from '../components/RecordFormHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { appFrame, declareAppEdges, declareAppFrame } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
@@ -83,6 +90,7 @@ export default function TemplateProvider() {
   const sessionStore = useStore('sessionStore');
   const accountStore = useStore('accountStore');
   const runtimeStore = useStore('runtimeStore');
+  const modelAdminStore = useStore('modelAdminStore');
   const datasetStore = useStore('datasetStore');
   const profileStore = useStore('profileStore');
   const editorStore = useStore('editorStore');
@@ -90,6 +98,7 @@ export default function TemplateProvider() {
   const editorSession = useStore('editorSession');
   const appStore = useStore('appStore');
   const spaceStore = useStore('spaceStore');
+  const policyStore = useStore('policyStore');
   const historyStore = useStore('historyStore');
   const shapeStore = useStore('shapeStore');
   const recordStore = useStore('recordStore');
@@ -104,6 +113,7 @@ export default function TemplateProvider() {
   const leaveGuards = useStore('leaveGuards');
   const platform = usePlatform();
   const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const chatStore = useStore('chatStore');
   const presenceStore = useStore('presenceStore');
   const interpretationStore = useStore('interpretationStore');
@@ -124,12 +134,12 @@ export default function TemplateProvider() {
   // Both follow the app's frame, which the app template declares (`meta.frame`): a frame with no rail
   // publishes no rail width, so nothing keeps clear of a rail that is not there.
   // The bands the app's chrome holds, as it declares them — what panels dock against.
-  createEffect(() => declareAppFrame(templateStore.appTemplate().meta?.frame));
+  createEffect(() => layoutStore.declareAppFrame(templateStore.appTemplate().meta?.frame));
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
-  createEffect(() => declareAppEdges(templateStore.appTemplate().meta?.edges));
+  createEffect(() => layoutStore.declareAppEdges(templateStore.appTemplate().meta?.edges));
 
   createEffect(() => {
-    const frame = appFrame();
+    const frame = layoutStore.appFrame();
     document.documentElement.style.setProperty('--we-sidebar-width', `${frame.left}px`);
     document.documentElement.style.setProperty('--we-chrome-rail-width', `${frame.right}px`);
   });
@@ -464,11 +474,13 @@ export default function TemplateProvider() {
     sessionStore,
     accountStore,
     runtimeStore,
+    modelAdminStore,
     datasetStore,
     profileStore,
     editorStore,
     appStore,
     spaceStore,
+    policyStore,
     shapeStore,
     recordStore,
     historyStore,
@@ -476,6 +488,7 @@ export default function TemplateProvider() {
     templateStore,
     routeStore,
     shellStore,
+    layoutStore,
     chatStore,
     presenceStore,
     interpretationStore,
@@ -767,9 +780,17 @@ export default function TemplateProvider() {
     Whose undo stacks each bag reaches: the template on screen for a space's, the app for an app's
     and its pages'. One template's keys are never another's (`history` in `templateSurface.ts`).
   */
-  const templateBag = strangerBag(SPACE_TIER, () => `template:${templateStore.currentSwitcherId()}`);
+  const templateOwner = () => `template:${templateStore.currentSwitcherId()}`;
+  const templateBag = strangerBag(SPACE_TIER, templateOwner);
+  /*
+    WE's own built-in sections and templates that hold more than the space tier — the person's list of
+    spaces, for Cards, the Globe and the Default template's home page (`builtInGrants.ts`) — drawn as
+    the template on screen otherwise is.
+  */
+  const builtInBag = strangerBag([...SPACE_TIER, ...BUILT_IN_EXTRA_GROUPS], templateOwner);
   const appOwner = () => `app:${templateStore.appTemplateId()}`;
   onCleanup(() => dropPreviews(templateBag));
+  onCleanup(() => dropPreviews(builtInBag));
 
   /*
     The app around every space, drawn with the bag its source earns — see `bundles/appTier.ts`. WE's
@@ -794,6 +815,7 @@ export default function TemplateProvider() {
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
 
@@ -967,105 +989,6 @@ export default function TemplateProvider() {
    * templates and for anything installed that predates views.
    */
   /**
-   * What a section's route renders when the space does not have that section.
-   *
-   * Two situations reach this, and only one of them lasts. If the space still has *other* sections,
-   * the effect below has already moved you and this is at most a frame — so it draws nothing, rather
-   * than flashing a message about a state that is over before it can be read. If the space has no
-   * sections at all there is nowhere to move to, and that is the case worth explaining: it is not
-   * that one page is missing, it is that nobody has put anything in this space yet.
-   *
-   * The button leads to where that is fixed. Offered to everyone rather than gated on
-   * `canAdministerSpace`, for the reason the About pencil is: the page it opens shows the space's
-   * configuration either way, and a control that vanishes for most members makes "where do I even
-   * look" depend on who is asking.
-   *
-   * Host-supplied rather than written inside `expandViewRoutes`, which has no business inventing UI
-   * text no template could restyle.
-   */
-  const noSectionsNode = {
-    type: '$if',
-    props: {
-      condition: { $: 'count(spaceStore.enabledViewIds)' },
-      // Other sections exist and the redirect is already on its way — say nothing.
-      else: {
-        type: 'Column',
-        props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
-        children: [
-          { type: 'we-icon', props: { name: 'squares-four', size: 'xl', color: 'text-faint' } },
-          {
-            type: 'we-text',
-            props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-            children: ["This space doesn't have any sections"],
-          },
-          {
-            type: 'we-text',
-            props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
-            children: [
-              'Sections are the pages a space is made of — posts, a calendar, a map. Turn some on to give this space something to show.',
-            ],
-          },
-          {
-            type: 'we-button',
-            props: {
-              variant: 'solid',
-              // The dataset id, never the route segment: for a shared space the segment is the
-              // neighbourhood CID, and the settings page keys off the dataset id.
-              onClick: {
-                $invoke: 'shell.openView',
-                args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
-              },
-            },
-            children: [
-              { type: 'we-icon', props: { name: 'gear' } },
-              { type: 'we-text', children: ['Choose sections'] },
-            ],
-          },
-        ],
-      },
-    },
-  };
-
-  /**
-   * What an address deeper in a space draws when it names nothing the space has — a page of another
-   * template, or a mistyped one. It used to be the host's not-found, and before that a redirect to
-   * the first section, which threw away a link into the space's own template while that template
-   * was still arriving. It says what happened and offers the way in, rather than deciding for them.
-   */
-  const notHereNode = {
-    type: '$if',
-    props: {
-      condition: { $: 'count(navigation.viewNav)' },
-      then: {
-        type: 'Column',
-        props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
-        children: [
-          { type: 'we-icon', props: { name: 'signpost', size: 'xl', color: 'text-faint' } },
-          {
-            type: 'we-text',
-            props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-            children: ["This page isn't part of this space"],
-          },
-          {
-            type: 'we-text',
-            props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
-            children: ['The link may be to a page another template has, or one that has moved.'],
-          },
-          {
-            type: 'we-button',
-            props: {
-              variant: 'solid',
-              onClick: { $invoke: 'navigation.navigate', args: [{ $: 'first(navigation.viewNav).path' }] },
-            },
-            children: [{ $: '`Go to ${first(navigation.viewNav).label}`' }],
-          },
-        ],
-      },
-      else: noSectionsNode,
-    },
-  };
-
-  /**
    * What the space's content area shows while its own data is still arriving — a space joined a
    * moment ago, whose record names the template it shows. Drawing the agent's default instead, then
    * swapping, put a template on screen the space does not use, and a link into the space's own
@@ -1162,6 +1085,27 @@ export default function TemplateProvider() {
   const HOST_ROUTE_SEGMENTS = new Set([RECORD_ROUTE_PATH.split('/')[1]]);
 
   /*
+    A built-in section that holds more than the space tier stands in the route as `GrantedView`, which
+    draws the built-in itself with the built-ins' bag — and only the built-in: a section installed or
+    copied under another id is drawn as it is, with the template's. Declared before the memo below,
+    which reads it as it is created.
+  */
+  const grantedSection = (view: ResolvedView): ResolvedView =>
+    builtInViewGrants(view.id).length && view.schema === viewRegistry[view.id]
+      ? {
+          ...view,
+          // The section's meta (its segment, whether it is kept alive) and nothing of its tree.
+          schema: {
+            schemaVersion: view.schema.schemaVersion,
+            id: view.id,
+            meta: view.schema.meta,
+            type: 'GrantedView',
+            props: { view: view.id },
+          },
+        }
+      : view;
+
+  /*
     Every space template lives under `/space/:spaceId`, and the host is what puts it there.
 
     A template that marks where the space's sections go declares this prefix itself, because its
@@ -1200,8 +1144,8 @@ export default function TemplateProvider() {
     */
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
-        expandViewRoutes(routes, spaceStore.routableViews(), {
-          activeIds: 'spaceStore.enabledViewIds',
+        expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
+          activeIds: ENABLED_SECTIONS,
           notInSpace: noSectionsNode,
           notHere: notHereNode,
           extraRoutes: extras,
@@ -1423,7 +1367,10 @@ export default function TemplateProvider() {
     */
     let outlet: { value: unknown } | undefined;
     return TemplateLayout({
-      stores: templateBag,
+      // The Default template's home page lists the person's spaces, as WE's own: see `builtInGrants.ts`.
+      stores: builtInTemplateGrants(untrack(() => templateStore.currentTemplate?.id) ?? '').length
+        ? builtInBag
+        : templateBag,
       chromeStores: chromeBag,
       pageTier,
       hostStores: stores,
@@ -1591,7 +1538,7 @@ export default function TemplateProvider() {
       // template only says where the post goes and what happens once it is saved.
       writes={createComposerWrites({
         operations,
-        policy: () => spaceStore.policy(),
+        policy: () => policyStore.policy(),
         personOf: (did) => profileStore.personOf(did),
         taskStates: () => spaceStore.taskStates(),
         taskFlow: () => spaceStore.taskFlow(),

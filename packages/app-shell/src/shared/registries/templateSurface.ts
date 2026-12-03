@@ -89,10 +89,12 @@ export const CAPABILITY_GROUPS = {
   session: 'Sign in and out, and manage local accounts',
   'runtime-admin': 'Administer the backend — trust, network, AI models, the database',
   editor: 'Drive the template and theme editing surface',
-  'host-layout': "Move and resize the app's own panels and docks",
+  'chrome-only':
+    "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
   clipboard: 'Put text on your clipboard when you ask it to',
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
+  spaces: "See which spaces you're in",
 } as const;
 
 export type CapabilityGroup = keyof typeof CAPABILITY_GROUPS;
@@ -137,7 +139,7 @@ export const SPACE_TIER: readonly CapabilityGroup[] = [
  */
 export const CHROME_TIER: readonly CapabilityGroup[] = [
   ...SPACE_TIER,
-  'host-layout',
+  'chrome-only',
   'space-admin',
   'library',
   'agent',
@@ -163,6 +165,15 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
   */
   'keys',
   'devices',
+  /*
+    Chrome and installed apps only, an app only where the person agreed at install — and the rule it
+    keeps is that a space template sees only the space it is in. The list of spaces a person holds is
+    a fact about them across every community: a community's template that could read it could learn
+    that a member also belongs to other, private spaces, and write that into its own records on a
+    press. WE's built-in sections that mark which listed spaces you have joined (Cards, the Globe) and
+    the Default template's home page hold it as WE's own; a copy of one does not, and asks.
+  */
+  'spaces',
 ];
 
 /**
@@ -174,9 +185,9 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  *   else's.
  * - `editor`: driving the editing surface. The entry points a template needs (fork, start fresh,
  *   edit) are `appearance`; the rest is the editor's own working state.
- * - `host-layout`: the host's own furniture — the docks' geometry and their drags, the host's
- *   questions (which screen to share, whether to go ahead with a delete), and every member a module
- *   keeps private for its own panel. The host draws all of it with its own bag, around and inside
+ * - `chrome-only`: what only WE's own chrome holds — the docks' geometry and their drags, the host's
+ *   questions (which screen to share, whether to go ahead with a delete), a space's invite links, and
+ *   every member a module keeps private for its own panel. The host draws all of it with its own bag, around and inside
  *   whatever app is in use, so an app needs none of it; and an app that could read the delete
  *   prompt's state or call its answer could answer its own question. What an app's chrome does need
  *   of the host's — its views, the space's settings, the dialogs for a new space, the module
@@ -192,7 +203,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  * the app around it could not name one member of it.
  */
 export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
-  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'host-layout',
+  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'chrome-only',
 );
 
 /**
@@ -255,7 +266,7 @@ interface MemberSpec {
    */
   arity?: number;
   /**
-   * The first argument is a chat-open request (`chatStore.openChat`), rewritten before the store
+   * The first argument is a chat-open request (`shell.openChat`, `chatStore.openChat` in WE), rewritten before the store
    * sees it.
    *
    * A `draft` it carries becomes `prefill` — words in the composer, at every tier: a question a
@@ -317,7 +328,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostAccount: state('session'),
     isGuest: state('session'),
     identityCapabilities: state('session'),
-    isDevelopment: state('session'),
     devFeatures: state('session'),
     devTools: state('session'),
     setDevTools: action('session'),
@@ -366,7 +376,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canManageAccounts: state('session'),
     accounts: state('session'),
     activeAccount: state('session'),
-    hasOtherAccounts: WIRING,
     accountsLoaded: WIRING,
     isFirstRun: state('session'),
     busy: state('session'),
@@ -393,10 +402,66 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canRestartNetwork: state('runtime-admin'),
     canManageApps: state('runtime-admin'),
     canManageLanguages: state('runtime-admin'),
-    canManageAi: state('runtime-admin'),
-    canConfigureAi: state('runtime-admin'),
     canConfigureExecutor: state('runtime-admin'),
     unsupportedCapabilities: state('runtime-admin'),
+    languages: state('runtime-admin'),
+    trustedAgents: state('runtime-admin'),
+    authorizedApps: state('runtime-admin'),
+    networkMetrics: state('runtime-admin'),
+    peerInfos: state('runtime-admin'),
+    peerInfosReadable: state('runtime-admin'),
+    pending: state('runtime-admin'),
+    loading: WIRING,
+    error: state('runtime-admin'),
+    canBackUp: state('runtime-admin'),
+    logLevels: state('runtime-admin'),
+    backupStatus: state('runtime-admin'),
+    mcpEnabled: state('runtime-admin'),
+    mcpPort: state('runtime-admin'),
+    executorRestartPending: state('runtime-admin'),
+    executorConfigFile: state('runtime-admin'),
+    executorConfigRows: state('runtime-admin'),
+    executorLogTail: state('runtime-admin'),
+    canRestartExecutor: state('runtime-admin'),
+    pendingConsent: state('runtime-admin'),
+    consentSecret: state('runtime-admin'),
+    loadLanguages: ambient('runtime-admin'),
+    installLanguage: action('runtime-admin'),
+    removeLanguage: destructive('runtime-admin'),
+    loadTrustedAgents: ambient('runtime-admin'),
+    trustAgent: destructive('runtime-admin'),
+    untrustAgent: destructive('runtime-admin'),
+    loadAuthorizedApps: ambient('runtime-admin'),
+    revokeApp: destructive('runtime-admin'),
+    removeApp: destructive('runtime-admin'),
+    loadNetworkMetrics: ambient('runtime-admin'),
+    copyNetworkMetrics: action('runtime-admin'),
+    restartNetwork: destructive('runtime-admin'),
+    loadPeerInfos: ambient('runtime-admin'),
+    copyPeerInfos: action('runtime-admin'),
+    addPeerInfos: action('runtime-admin'),
+    setMcpEnabled: action('runtime-admin'),
+    setLogLevel: action('runtime-admin'),
+    removeLogLevel: action('runtime-admin'),
+    exportDatabase: action('runtime-admin'),
+    importDatabase: destructive('runtime-admin'),
+    setMcpPort: action('runtime-admin'),
+    restartExecutor: destructive('runtime-admin'),
+    setExecutorConfigValue: action('runtime-admin'),
+    loadExecutorLogTail: ambient('runtime-admin'),
+    approveConsent: destructive('runtime-admin'),
+    denyConsent: action('runtime-admin'),
+    dismissConsentSecret: ambient('runtime-admin'),
+  },
+
+  /*
+    The models the backend can use and the servers they run on: `runtime-admin` as the rest of the
+    backend's administration is, since nothing grants the two apart. A store of its own for its own
+    error line, not for a grant of its own.
+  */
+  modelAdminStore: {
+    canManageAi: state('runtime-admin'),
+    canConfigureAi: state('runtime-admin'),
     aiModels: state('runtime-admin'),
     aiTasks: state('runtime-admin'),
     aiForm: state('runtime-admin'),
@@ -423,27 +488,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canConfigureLocalAi: state('runtime-admin'),
     localAi: state('runtime-admin'),
     aiSetupOptions: state('runtime-admin'),
-    languages: state('runtime-admin'),
-    trustedAgents: state('runtime-admin'),
-    authorizedApps: state('runtime-admin'),
-    networkMetrics: state('runtime-admin'),
-    peerInfos: state('runtime-admin'),
-    peerInfosReadable: state('runtime-admin'),
-    pending: state('runtime-admin'),
-    loading: WIRING,
-    error: state('runtime-admin'),
-    canBackUp: state('runtime-admin'),
-    logLevels: state('runtime-admin'),
-    backupStatus: state('runtime-admin'),
-    mcpEnabled: state('runtime-admin'),
-    mcpPort: state('runtime-admin'),
-    executorRestartPending: state('runtime-admin'),
-    executorConfigFile: state('runtime-admin'),
-    executorConfigRows: state('runtime-admin'),
-    executorLogTail: state('runtime-admin'),
-    canRestartExecutor: state('runtime-admin'),
-    pendingConsent: state('runtime-admin'),
-    consentSecret: state('runtime-admin'),
     loadAiModels: ambient('runtime-admin'),
     loadAiTasks: ambient('runtime-admin'),
     newAiModel: ambient('runtime-admin'),
@@ -474,56 +518,33 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     openAiStep: WIRING,
     skipAiSetup: action('runtime-admin'),
     finishAiSetup: action('runtime-admin'),
-    loadLanguages: ambient('runtime-admin'),
-    installLanguage: action('runtime-admin'),
-    removeLanguage: destructive('runtime-admin'),
-    loadTrustedAgents: ambient('runtime-admin'),
-    trustAgent: destructive('runtime-admin'),
-    untrustAgent: destructive('runtime-admin'),
-    loadAuthorizedApps: ambient('runtime-admin'),
-    revokeApp: destructive('runtime-admin'),
-    removeApp: destructive('runtime-admin'),
-    loadNetworkMetrics: ambient('runtime-admin'),
-    copyNetworkMetrics: action('runtime-admin'),
-    restartNetwork: destructive('runtime-admin'),
-    loadPeerInfos: ambient('runtime-admin'),
-    copyPeerInfos: action('runtime-admin'),
-    addPeerInfos: action('runtime-admin'),
-    setMcpEnabled: action('runtime-admin'),
-    setLogLevel: action('runtime-admin'),
-    removeLogLevel: action('runtime-admin'),
-    exportDatabase: action('runtime-admin'),
-    importDatabase: destructive('runtime-admin'),
-    setMcpPort: action('runtime-admin'),
-    restartExecutor: destructive('runtime-admin'),
-    setExecutorConfigValue: action('runtime-admin'),
-    loadExecutorLogTail: ambient('runtime-admin'),
-    approveConsent: destructive('runtime-admin'),
-    denyConsent: action('runtime-admin'),
-    dismissConsentSecret: ambient('runtime-admin'),
+    pending: state('runtime-admin'),
+    loading: WIRING,
+    error: state('runtime-admin'),
   },
 
   datasetStore: {
-    datasets: state('navigation'),
+    // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
+    datasets: state('spaces'),
     orderedDatasets: WIRING,
     currentDataset: state('content'),
     currentDatasetUri: WIRING,
-    currentDatasetCid: state('content'),
     currentDatasetEntities: state('content'),
-    currentDatasetEntitiesLoaded: state('content'),
+    currentDatasetEntitiesLoaded: WIRING,
     // Read by the host, to decide what stands at a space's address — see `spaceStore.spaceGate`.
     isWeSpace: WIRING,
-    joinedSpaceCids: state('navigation'),
     datasetsLoaded: WIRING,
-    systemDatasetUuids: state('navigation'),
+    // The person's own datasets among those held, worked out from the list: `spaces` as it is.
+    systemDatasetUuids: state('spaces'),
     globalSpaceConfigured: state('navigation'),
     // The global space's id, for the space gate's join part to word itself by — WE's own chrome.
     globalSpaceId: state('space-admin'),
     marketplaceConfigured: state('navigation'),
     marketplaceId: state('navigation'),
-    marketplaceJoined: state('navigation'),
+    // Whether the person holds the marketplace: a fact about what they hold.
+    marketplaceJoined: state('spaces'),
     switchDataset: WIRING,
-    reorderDatasets: action('agent'),
+    reorderDatasets: WIRING,
     removeDataset: WIRING,
 
     /*
@@ -623,9 +644,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     readMarkers: state('content'),
     // This person's own note of what they read, so it may run unasked: opening a thread is reading it.
     markRead: ambient('content'),
-    unreadNodeIds: state('content'),
-    myMentions: state('content'),
-    uploadFile: action('content'),
     // The space's vocabulary, which templates read as the `vocabulary` contract.
     taskStates: state('content'),
     offeredTaskStates: state('content'),
@@ -643,14 +661,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     involvementKinds: state('content'),
     offeredInvolvementKinds: state('content'),
-    // Who holds which standing in the space — read by any template that shows a member's badge, so
-    // `content` for the reason the space's vocabulary is.
-    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
-    roles: WIRING,
-    myRoles: WIRING,
-    rolesLoaded: WIRING,
-    // What the space's policy allows — read by any template deciding what to offer, through `can()`.
-    policy: state('content'),
     /*
       The order a record's reactions were settled into on a press, which the space holds until the
       address changes: what a template passes to `signalTypesByUse`. Holding one is view state.
@@ -660,7 +670,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
-    exportInterpretationLog: action('content'),
     /*
       Extraction's hook, and host wiring rather than a template's business: a template that wants a
       board invokes `ops.core.openBoardFor` or `ops.core.makeSpaceBoard`, which somebody asked for.
@@ -676,29 +685,28 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `ops.core.updateSpaceMeta` …), whoever invokes them: the host's work around each is registered
       against the operation, so nothing here fronts one.
     */
-    /*
-      Who holds which role is who may change the space, so naming roles and granting them are the
-      space's own settings: the same tier as renaming it. They act on the space on screen and take no
-      space id, so there is nothing to truncate.
-    */
-    createRole: action('space-settings'),
-    updateRole: WIRING,
-    grantRole: action('space-settings'),
-    revokeRole: action('space-settings'),
-    setPolicyPreset: action('space-settings'),
 
     // ── navigation ──
-    // The person's list of spaces, in their order: `shell.spaces` to a template.
-    spaces: state('navigation'),
+    // The person's list of spaces, in their order: `shell.spaces` to a template, granted as `spaces`.
+    spaces: state('spaces'),
     /*
       How each space is reached from outside — its invite and guest links, and a share in flight. Off
-      the rows of `spaces` and in no contract, and granted with `host-layout`, the one group WE's own
+      the rows of `spaces` and in no contract, and granted with `chrome-only`, the one group WE's own
       chrome holds and no installed app does (see `APP_TIER`): Settings shows a space's links, and an
       app drawing a list of spaces is never handed the link into every one of them. `space-admin`
       would not do it, since an app may be granted that.
     */
-    spaceInvites: state('host-layout'),
-    mySpaces: state('navigation'),
+    spaceInvites: state('chrome-only'),
+    /*
+      What WE's settings page draws for each held space beyond its row — its modules and sections and
+      this agent's overrides — by the row's id, as `spaceInvites` is: off the rows, which carry exactly
+      `shell.spaces`'s fields, and in no contract.
+    */
+    spaceFeatures: state('chrome-only'),
+    // The person's own order of their spaces: `shell.reorderSpaces`, beside the list it orders.
+    reorderSpaces: action('spaces'),
+    // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
+    mySpaces: WIRING,
     personalSpaces: WIRING,
     /*
       What stands at a space's address while the space cannot be drawn, and what a join in flight has
@@ -720,25 +728,31 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     joinSpace: { ...action('navigation'), joinPrompt: true },
     navigateToSpace: ambient('navigation'),
     openRecordRef: ambient('navigation'),
-    canAdministerSpace: WIRING,
-    canAdministerCurrentSpace: state('navigation'),
-    copyShareLink: action('navigation'),
-    copyGuestLink: action('navigation'),
+    /*
+      A space's invite links onto the clipboard, for any space by its id: `chrome-only`, beside
+      `spaceInvites`. Held by every space template, they would let a community's template put the
+      invite link of another of the person's spaces on their clipboard — round both the invite-link
+      rule and the clipboard rule. Only Settings offers them.
+    */
+    copyShareLink: action('chrome-only'),
+    copyGuestLink: action('chrome-only'),
     activeModules: state('navigation'),
     moduleLaunchers: state('navigation'),
     launchModule: action('navigation'),
     /*
       The space's sections. What a template reads is the nav projection over them, `navigation.viewNav`
       — the lowest tier any shell needs, and deliberately so: a shell's whole job includes drawing its
-      nav strip. The sections themselves, every view that could render here and the ids each section's
-      route body is gated on are the host's route-building inputs, read by the host alone.
+      nav strip. The sections themselves and every view that could render here are the host's
+      route-building inputs, read by the host alone. The ids each section's route body is gated on are
+      not: the host writes the gate into the routes it builds (`expandViewRoutes`'s `activeIds`, and
+      the "no sections" page), and those are evaluated against the template's own bag. No template
+      names it, but every template with sections reads it there.
     */
     spaceViews: WIRING,
     viewNav: state('navigation'),
     routableViews: WIRING,
-    enabledViewIds: WIRING,
+    enabledViewIds: state('navigation'),
     requiredModules: WIRING,
-    missingModules: state('navigation'),
 
     // ── space-admin ──
     spaceDefaultTemplateId: state('space-settings'),
@@ -824,6 +838,30 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
     loadSpaces: WIRING,
     prepareSpaceAt: WIRING,
+  },
+
+  /*
+    Who administers a space, its roles and its rules. The roles and the policy are the space's own
+    settings, which every template deciding what to offer reads; naming roles and granting them is
+    the same tier as renaming the space. They act on the space on screen and take no space id, so
+    there is nothing to truncate.
+  */
+  policyStore: {
+    // Asked for a space by its id, which a template could aim anywhere: the host's own read.
+    canAdministerSpace: WIRING,
+    canAdministerCurrentSpace: state('navigation'),
+    governance: WIRING,
+    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
+    roles: WIRING,
+    myRoles: WIRING,
+    rolesLoaded: WIRING,
+    // What the space's policy allows — read by any template deciding what to offer, through `can()`.
+    policy: state('content'),
+    createRole: action('space-settings'),
+    updateRole: WIRING,
+    grantRole: action('space-settings'),
+    revokeRole: action('space-settings'),
+    setPolicyPreset: action('space-settings'),
   },
 
   shapeStore: {
@@ -923,13 +961,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     undoCanvas: action('content'),
     redoCanvas: action('content'),
-    canvasHistory: state('content'),
+    canvasHistory: WIRING,
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
     arrangeOnTree: action('content'),
     setTypeColor: action('content'),
-    setSpaceTypeColor: action('content'),
     // The rest of a type's presentation in the space's key, written as the colour beside it is.
     setSpaceTypePresentation: WIRING,
     dropOnCanvas: action('content'),
@@ -1018,7 +1055,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     clearSpaceTheme: WIRING,
     // Forking a theme from any list of themes — a space's own included. A fork only opens the host's
     // naming dialog: the theme is made by a press there, never by the template asking. Editing one is
-    // the editor's (`editorStore.enterThemeEditing`).
+    // the editor's (`shell.enterThemeEditing`).
     themeFork: state('appearance'),
     startThemeFork: ambient('appearance'),
     cancelThemeFork: ambient('appearance'),
@@ -1138,7 +1175,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setFollowTemplateUpdates: action('agent'),
     preloadSpaceTemplates: WIRING,
     loadSpaceTemplates: WIRING,
-    refreshSpaceTemplates: WIRING,
     clearSpaceTemplates: WIRING,
     // The host's own sequencing — whether a route guard may act yet — not something a template reads.
     spaceTemplatePending: WIRING,
@@ -1184,6 +1220,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
+    // Where the view up stands, which the policy store reads to know whose settings page is open.
+    viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
@@ -1206,14 +1244,22 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     openJoinSpace: action('navigation'),
     /*
-      `host-layout`, like the destructive prompt beside it and for the same reason: the *chrome*
+      `chrome-only`, like the destructive prompt beside it and for the same reason: the *chrome*
       draws this, and chrome renders at a tier that sees everything, so the classification is about
       what a space template could reach rather than about where it is used. A template naming these
       would be drawing its own dialog over a `getDisplayMedia` the host is holding — answering a
       question about which of somebody's screens to share, on their behalf.
     */
-    pendingScreenSources: state('host-layout'),
-    chooseScreenSource: action('host-layout'),
+    pendingScreenSources: state('chrome-only'),
+    chooseScreenSource: action('chrome-only'),
+    /*
+      The host's prompt before a template's join, `chrome-only` for the destructive prompt's reason:
+      chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
+    */
+    pendingJoin: state('chrome-only'),
+    confirmJoin: action('chrome-only'),
+    cancelJoin: ambient('chrome-only'),
+    requestJoin: WIRING,
     /*
       The host's delete confirmation.
 
@@ -1227,49 +1273,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       Chrome reaches them the way it reaches everything else the templates may not touch: it is not
       in a bag at all. `DestructivePrompt.schema.ts` is a host slot, rendered against the chrome
       bag — so these must appear in the chrome tier too, and `wiring` would exclude them from both.
-      They are `host-layout`, the group chrome-only surfaces already live in.
+      They are `chrome-only`, the group the host's own surfaces live in.
     */
-    /*
-      Which modules' chrome is live here, `SpaceStore`'s answer, handed over by the composition — see
-      `ShellStore.moduleGate`.
-
-      Wiring in the strictest sense: it is one store handing another an answer it cannot compute,
-      and a template able to call it could make every module's panel claim room it is not using.
-    */
-    provideModuleGate: WIRING,
-    /*
-      Which space a space-bound chat belongs to, `SpaceStore`'s answer — the same hand-off as
-      `provideModuleGate` above, and wiring for the same reason: a template able to call it could
-      show a space's chat anywhere, or nowhere.
-    */
-    provideDatasetOnScreen: WIRING,
-    /*
-      Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
-      `provideDatasetOnScreen` above, and wiring for the same reason: a template able to call it could
-      read another agent's records as its own.
-    */
-    provideAgentDid: WIRING,
-    provideTemplateSaver: WIRING,
-    /*
-      The host's prompt before a template's join, `host-layout` for the destructive prompt's reason:
-      chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
-    */
-    pendingJoin: state('host-layout'),
-    confirmJoin: action('host-layout'),
-    cancelJoin: ambient('host-layout'),
-    requestJoin: WIRING,
-    pendingDestructive: state('host-layout'),
-    confirmDestructive: action('host-layout'),
-    cancelDestructive: action('host-layout'),
+    pendingDestructive: state('chrome-only'),
+    confirmDestructive: action('chrome-only'),
+    cancelDestructive: action('chrome-only'),
     requestDestructive: WIRING,
     /*
-      The host's question before leaving work a template's guard holds, `host-layout` for the
+      The host's question before leaving work a template's guard holds, `chrome-only` for the
       destructive prompt's reason: chrome draws it (`LeavePrompt.schema.ts`), and a template that
       could read or answer it could make its own guard's question disappear.
     */
-    pendingLeave: state('host-layout'),
-    confirmLeave: action('host-layout'),
-    cancelLeave: action('host-layout'),
+    pendingLeave: state('chrome-only'),
+    confirmLeave: action('chrome-only'),
+    cancelLeave: action('chrome-only'),
     requestLeave: WIRING,
     /*
       The space-settings panel — which host surface is open, and asking for it.
@@ -1290,20 +1307,49 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     openSpaceSettings: action('navigation'),
     closeSpaceSettings: ambient('navigation'),
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
-    // schema, which addresses a dock through `shellStore.dockGeometry` instead.
+    // schema, which addresses a dock through `layoutStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+  },
+
+  /*
+    The app's furniture: its panels and docks and how they are arranged. A store of its own, the one
+    dock store, but no grant of its own: each member keeps the group it had (`chrome-only`, the
+    space tier's own view of its panels in `view-state`).
+  */
+  layoutStore: {
+    /*
+      Which modules' chrome is live here, `SpaceStore`'s answer, handed over by the composition — see
+      `LayoutStore.moduleGate`.
+
+      Wiring in the strictest sense: it is one store handing another an answer it cannot compute,
+      and a template able to call it could make every module's panel claim room it is not using.
+    */
+    provideModuleGate: WIRING,
+    /*
+      Which space a space-bound chat belongs to, `SpaceStore`'s answer — the same hand-off as
+      `provideModuleGate` above, and wiring for the same reason: a template able to call it could
+      show a space's chat anywhere, or nowhere.
+    */
+    provideDatasetOnScreen: WIRING,
+    /*
+      Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
+      `provideDatasetOnScreen` above, and wiring for the same reason: a template able to call it could
+      read another agent's records as its own.
+    */
+    provideAgentDid: WIRING,
+    provideTemplateSaver: WIRING,
 
     /*
-      The app's own furniture — and `host-layout` exists because of a wrong guess here.
+      The app's own furniture, which is why a group only chrome holds exists: a wrong guess here.
 
       These were `WIRING`, on the reasoning that dock geometry is "the host's layout arithmetic,
       driven by a resize handle it owns". The arithmetic is the host's; the handle is not code. Docks
       are built as *schema* by `dockRegistry.dockFrame` — the geometry arrives through
-      `{ $: 'shellStore.dockGeometry.<id>.<field>' }` and the drag through
-      `{ $invoke: 'shellStore.beginDockResize' }` — so marking them wiring removed them from every
+      `{ $: 'layoutStore.dockGeometry.<id>.<field>' }` and the drag through
+      `{ $invoke: 'layoutStore.beginDockResize' }` — so marking them wiring removed them from every
       bag, chrome's included. Every docked panel rendered as empty space with no resize rail.
 
       That is the gap `WIRING` had: it conflated "no schema may have this" with "no *template* may
@@ -1311,16 +1357,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       chrome-tier: a space's template has no business moving the app's panels around, and its own
       view state is `view-state`.
     */
-    dockGeometry: state('host-layout'),
+    dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
-    dockResizing: state('host-layout'),
+    dockResizing: state('chrome-only'),
     /*
       Read by the sidebar and the module rail, and by an installed app's own rail, which all hide while
       a panel is maximised.
 
-      `view-state` rather than `host-layout`, where the rest of the docks' state is: an installed app
-      draws its own rail and is not granted `host-layout` (see `APP_TIER`), and whether a panel covers
+      `view-state` rather than `chrome-only`, where the rest of the docks' state is: an installed app
+      draws its own rail and is not granted `chrome-only` (see `APP_TIER`), and whether a panel covers
       the window is a fact about what is on screen, which tells a template nothing it could act on.
     */
     panelMaximised: state('view-state'),
@@ -1332,12 +1378,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       resize reported itself as nobody having asked. They only arrange this agent's own panels, which
       is the arranging of surfaces the gate already lets anything do.
     */
-    beginDockResize: action('host-layout'),
-    resizeDock: ambient('host-layout'),
+    beginDockResize: action('chrome-only'),
+    resizeDock: ambient('chrome-only'),
     // The divider between two stacked panels — one number, because a boundary has one degree of
     // freedom and what one panel gains the other gives up.
     resizeColumn: WIRING,
-    endDockResize: ambient('host-layout'),
+    endDockResize: ambient('chrome-only'),
     /*
       Moving a panel, which is the same capability as resizing one and is listed for the same reason.
 
@@ -1346,21 +1392,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `activeSnap` and `snapTargets`, which are what make the eight landing spots appear under a panel
       while it is being dragged and nowhere else.
     */
-    dockPlacement: state('host-layout'),
-    movingDock: state('host-layout'),
-    activeSnap: state('host-layout'),
-    snapTargets: state('host-layout'),
+    dockPlacement: state('chrome-only'),
+    movingDock: state('chrome-only'),
+    activeSnap: state('chrome-only'),
+    snapTargets: state('chrome-only'),
     // The gaps in a strip, and which one a drop would take — what makes reordering a dock possible.
-    insertSlots: state('host-layout'),
-    activeInsert: state('host-layout'),
-    dragGhost: state('host-layout'),
+    insertSlots: state('chrome-only'),
+    activeInsert: state('chrome-only'),
+    dragGhost: state('chrome-only'),
     insertDock: WIRING,
-    beginDockMove: action('host-layout'),
-    raiseDock: ambient('host-layout'),
+    beginDockMove: action('chrome-only'),
+    raiseDock: ambient('chrome-only'),
     // What a lane draws and which tab of a seat is in front — read by the lane, never by a template.
     laneSections: WIRING,
     // How a panel on an edge is framed — read by the frame the host draws around it.
-    panelFrames: state('host-layout'),
+    panelFrames: state('chrome-only'),
     // The lanes at the window's edges — read by the host's edge lanes, never by a template.
     edgeLanes: WIRING,
     // What a template lane's divider writes — called by the lane, never by a template.
@@ -1368,42 +1414,42 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     panelDeclaration: WIRING,
     seatFront: WIRING,
     // A move's own calls are ambient, for the reason a resize's are — see `resizeDock`.
-    moveDock: ambient('host-layout'),
-    beginTabDrag: action('host-layout'),
-    moveTab: ambient('host-layout'),
-    endTabDrag: ambient('host-layout'),
-    endDockMove: ambient('host-layout'),
-    snapDock: action('host-layout'),
-    toggleMaximiseDock: action('host-layout'),
-    fitDock: action('host-layout'),
-    toggleDockDisplace: action('host-layout'),
-    toggleCollapseDock: action('host-layout'),
+    moveDock: ambient('chrome-only'),
+    beginTabDrag: action('chrome-only'),
+    moveTab: ambient('chrome-only'),
+    endTabDrag: ambient('chrome-only'),
+    endDockMove: ambient('chrome-only'),
+    snapDock: action('chrome-only'),
+    toggleMaximiseDock: action('chrome-only'),
+    fitDock: action('chrome-only'),
+    toggleDockDisplace: action('chrome-only'),
+    toggleCollapseDock: action('chrome-only'),
     // A lane put away to a strip at its edge, and bringing a panel into sight from wherever it is
     // hidden — the first is what the titlebar and the strip press, the second what the module rail
     // does on a panel that is open but out of view.
-    toggleStowLane: action('host-layout'),
+    toggleStowLane: action('chrome-only'),
     revealDock: WIRING,
     // The host's half of a module panel's openness. Chrome — the rail, a titlebar — is what asks.
-    closeModulePanel: ambient('host-layout'),
+    closeModulePanel: ambient('chrome-only'),
     toggleModulePanel: WIRING,
     // Every panel put away at once, which the rail's toggle reads and presses.
-    panelsHidden: state('host-layout'),
-    hasPanels: state('host-layout'),
-    togglePanelsHidden: ambient('host-layout'),
+    panelsHidden: state('chrome-only'),
+    hasPanels: state('chrome-only'),
+    togglePanelsHidden: ambient('chrome-only'),
     breakOut: WIRING,
-    returnHome: action('host-layout'),
+    returnHome: action('chrome-only'),
     stackDock: WIRING,
     insertHome: WIRING,
-    saveArrangementAsTemplate: action('host-layout'),
+    saveArrangementAsTemplate: WIRING,
     // Whether a panel has been dragged away from what the interface declared, and the way back.
-    layoutPinned: state('host-layout'),
-    resetDockToLayout: action('host-layout'),
+    layoutPinned: state('chrome-only'),
+    resetDockToLayout: action('chrome-only'),
     // The same question and the same answer about the whole arrangement, for chrome that is not a
     // panel's own titlebar — a panel somebody closed has no titlebar left to ask from.
     // This agent's own arrangement of the template on screen, as a lane's fold is: view state.
     layoutDirty: state('view-state'),
     // Read by a module's own dock frame, to know whether the interface is supplying its contents.
-    panelSupplied: state('host-layout'),
+    panelSupplied: state('chrome-only'),
     resetTemplateLayout: ambient('view-state'),
     // A space template folding its own sidebar away is its own view, so the space tier has it; the
     // width is written by the lane's own handle, never by a template.
@@ -1412,13 +1458,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setLaneCollapsed: ambient('view-state'),
     laneWidth: WIRING,
     setLaneWidth: WIRING,
-    customisingLayout: state('host-layout'),
+    customisingLayout: state('chrome-only'),
     toggleCustomiseLayout: WIRING,
-    layoutNames: state('host-layout'),
-    activeLayout: state('host-layout'),
-    saveLayout: action('host-layout'),
-    applyLayout: action('host-layout'),
-    deleteLayout: action('host-layout'),
+    // The saved arrangements. Nothing places them yet — the template picker's section for them waits
+    // on its flag (`LAYOUTS_READY` in `@we/template-shell`) — so they stay out of every bag until a
+    // template draws them; turning the section on classifies these again.
+    layoutNames: WIRING,
+    activeLayout: WIRING,
+    saveLayout: action('chrome-only'),
+    applyLayout: WIRING,
+    deleteLayout: WIRING,
     /*
       Dismissing and restoring a panel the interface itself supplied. What the titlebar's close
       button calls, and reachable by the template that declared the panel — which is the only way
@@ -1444,13 +1493,22 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     },
     closePanel: ambient('view-state'),
     panelInstances: state('view-state'),
+    // The frames, the panel instances and the outlets the host's own components declare and read.
+    appFrame: WIRING,
+    declareAppFrame: WIRING,
+    appEdgeFrames: WIRING,
+    declareAppEdges: WIRING,
+    laneFrames: WIRING,
+    declareLaneFrame: WIRING,
+    panelInstancesById: WIRING,
+    registerHomeLane: WIRING,
+    narrowViewport: WIRING,
   },
 
   presenceStore: {
     peers: state('presence'),
     online: state('presence'),
     onlineHere: state('presence'),
-    calls: state('presence'),
     available: state('presence'),
     focusDepth: WIRING,
     setFocusDepth: WIRING,
@@ -1498,8 +1556,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runningCount: state('presence'),
     hasActivity: WIRING,
     runningPasses: state('presence'),
-    settledPasses: WIRING,
-    dismissSettled: WIRING,
+    // Writes a file from what this agent can already read: the call's panel offers it.
+    exportInterpretationLog: action('content'),
   },
 
   /*
@@ -1558,14 +1616,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     lastOutcome: state('keys'),
     error: state('keys'),
     refresh: WIRING,
-    open: action('keys'),
+    open: WIRING,
     makeIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
   },
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
-    validCount: WIRING,
     canManage: state('devices'),
     error: state('devices'),
     refresh: WIRING,
@@ -1577,7 +1634,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
     `content`; templates read them as the `workflows` contract. Which workflow a page shows, and the draft
-    of one being written, are the page's own state. Writing a workflow — saving, deleting — changes the
+    of one being written, are the page's own state. Writing a workflow — saving, removing — changes the
     space's rules for everybody, so it is `space-settings`, and the store refuses it from anybody who does
     not administer the space anyway.
   */
@@ -1589,16 +1646,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runs: state('content'),
     byRecord: state('content'),
     details: state('content'),
-    history: state('content'),
-    definitions: state('content'),
+    moves: state('content'),
     active: state('content'),
     refreshWorkflows: WIRING,
-    loadHistory: ambient('content'),
+    loadMoves: ambient('content'),
     start: action('content'),
     move: action('content'),
     withdraw: action('content'),
-    saveWorkflow: action('space-settings'),
-    deleteWorkflow: destructive('space-settings'),
+    save: action('space-settings'),
+    remove: destructive('space-settings'),
   },
 
   appStore: {
@@ -1616,7 +1672,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     host's docks read. The session's other members are the editor's own and in no bag.
   */
   editorStore: {
-    isReadOnly: state('editor'),
+    isReadOnly: WIRING,
     pickerOpen: state('editor'),
     pickerAction: state('editor'),
     pickerDefaultName: state('editor'),
@@ -1665,7 +1721,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   */
   chatStore: {
     sheet: WIRING,
-    isNarrow: WIRING,
     /*
       The rewrite `chatRequest` names: a template's `draft` fills the composer rather than sending
       — only a person's Send sends a question — and its `datasetId` is the space on screen
@@ -1721,15 +1776,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   navigation: {
     routeStore: ['currentPath', 'segments', 'templateSegments', 'params', 'navigate', 'setParam', 'back'],
-    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
+    spaceStore: ['spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
-    shellStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel', 'scrollToId'],
+    layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel'],
+    shellStore: ['scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
-    shellStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
+    layoutStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
   },
   presence: {
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
@@ -1749,7 +1805,6 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   spaceSettings: {
     spaceStore: [
       'currentSpace',
-      'canAdministerCurrentSpace',
       'spaceDefaultTemplateId',
       'spaceDefaultThemeId',
       'myModuleSettings',
@@ -1757,8 +1812,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setViewVisible',
       'setModuleVisible',
       'setMyModuleSetting',
-      'policy',
     ],
+    policyStore: ['canAdministerCurrentSpace', 'policy'],
   },
   appearance: {
     templateStore: [
@@ -1805,11 +1860,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'runs',
       'byRecord',
       'details',
-      'history',
+      'active',
+      'moves',
       'start',
       'move',
       'withdraw',
-      'loadHistory',
+      'loadMoves',
+      'save',
+      'remove',
     ],
   },
   history: {
@@ -1826,7 +1884,10 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openCreateSpace',
       'openJoinSpace',
     ],
-    spaceStore: ['spaces', 'moduleLaunchers', 'launchModule'],
+    spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
+    chatStore: ['openChat'],
+    editorStore: ['startFork', 'startFresh', 'enterTemplateEditing', 'enterThemeEditing'],
+    themeStore: ['startThemeFork'],
   },
 };
 
@@ -2221,11 +2282,11 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       Object.defineProperty(bag, key, {
         enumerable: true,
         // WE's chrome sees every member; anything below it — an installed app included, which is not
-        // granted `host-layout` — sees what the module marked public.
+        // granted `chrome-only` — sees what the module marked public.
         get: () =>
           taggedModuleStores(
             stores[key] as Record<string, Record<string, unknown>>,
-            !granted.has('host-layout'),
+            !granted.has('chrome-only'),
             options.gesture,
           ),
       });

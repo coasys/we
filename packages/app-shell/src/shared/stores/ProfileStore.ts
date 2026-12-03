@@ -21,7 +21,7 @@ import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { Toasts } from '../toasts';
 import { uploadOf } from '../uploadOf';
 import type { AccountStore } from './AccountStore';
-import type { RuntimeStore } from './RuntimeStore';
+import type { ModelAdminStore } from './ModelAdminStore';
 import type { SessionStore } from './SessionStore';
 
 export interface ProfileStore {
@@ -157,7 +157,7 @@ function sameProfile(a: AgentProfileSummary | undefined, b: AgentProfileSummary 
  */
 const PERSON_MISS_RETRY_MS = 60_000;
 
-/** What the profile store reads of the runtime store: whether a first run asks about AI next. */
+/** What the profile store reads of the model-admin store: whether a first run asks about AI next. */
 export interface ProfileStoreDeps {
   reactivity: ReactivityPort;
   /** The host's first-screen gate: somebody else's profile waits for it. */
@@ -167,7 +167,7 @@ export interface ProfileStoreDeps {
   /** What a failed write says, and where a module's `notify` lands. */
   toasts: Toasts;
   sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
-  runtimeStore: Pick<RuntimeStore, 'openAiStep'>;
+  modelAdminStore: Pick<ModelAdminStore, 'openAiStep'>;
   accountStore: Pick<AccountStore, 'syncDisplay'>;
   /** How a picture is scaled down and encoded before it is stored, and the clock a retry is timed on. */
   platform: Pick<PlatformPort, 'images' | 'now'>;
@@ -183,7 +183,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
   const { reactivity, firstScreen, credential, toasts } = deps;
   const { signal, memo, untrack, batch } = reactivity;
   const session = deps.sessionStore;
-  const runtime = deps.runtimeStore;
+  const modelAdmin = deps.modelAdminStore;
   const accounts = deps.accountStore;
   const { images, now } = deps.platform;
 
@@ -723,7 +723,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
     // Always on: the account exists either way, and leaving someone on a spinner because a label
     // failed to write would be the worst of the available outcomes. To the AI step when there is
     // something to ask there (it finishes setting up itself), else straight to the app.
-    const asking = await runtime.openAiStep().catch((err) => {
+    const asking = await modelAdmin.openAiStep().catch((err) => {
       console.error('ProfileStore: could not decide whether to ask about AI', err);
       return false;
     });

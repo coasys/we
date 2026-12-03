@@ -138,12 +138,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const kinds = build();
     const rows = () =>
       model('TypeStyle').findAll(handle, { parent: { id: SPACE, relation: 'typeStyles', entity: 'Space' } });
-    await kinds.setSpaceTypeColor(SPACE, 'TaskBlock', { detail: '#ff0000' });
+    const colour = (color: string) =>
+      operationRunner(testOperations)('core.colorSpaceType', { space: SPACE, nodeType: 'TaskBlock', color }, handle);
+    await colour('#ff0000');
     await kinds.setSpaceTypePresentation(SPACE, 'TaskBlock', { authoring: ['title'] });
     expect((await rows()).map((row) => row.color)).toEqual(['#ff0000']);
 
     await kinds.setSpaceTypePresentation(SPACE, 'TaskBlock', null);
-    await kinds.setSpaceTypeColor(SPACE, 'TaskBlock', '');
+    await colour('');
     expect(await rows()).toEqual([]);
     expect(errors).toEqual([]);
   });

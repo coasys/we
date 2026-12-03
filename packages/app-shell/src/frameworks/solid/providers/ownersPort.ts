@@ -7,6 +7,7 @@
  */
 import { currentProductName } from '@shared/bundles/brand';
 import type { DatasetStore } from '@shared/stores/DatasetStore';
+import type { PolicyStore } from '@shared/stores/PolicyStore';
 import type { ShellStore } from '@shared/stores/ShellStore';
 import type { SpaceStore } from '@shared/stores/SpaceStore';
 import type { TemplateStore } from '@shared/stores/TemplateStore';
@@ -44,11 +45,12 @@ function partsPlaced(node: unknown, out: string[] = []): string[] {
 
 export function createOwnersPort(deps: {
   space: SpaceStore;
+  policy: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   shell: ShellStore;
   dataset: DatasetStore;
   template: TemplateStore;
 }): OwnersPort {
-  const { space, shell, dataset, template } = deps;
+  const { space, policy, shell, dataset, template } = deps;
   /**
    * The shell a section was opened from, to go back to. In memory: after a reload there is nothing to
    * go back *from*, and the bar says where the template menu is instead.
@@ -78,7 +80,7 @@ export function createOwnersPort(deps: {
       installed: space.installedModules().includes(moduleId),
       enabled: space.enabledModules().includes(moduleId),
     });
-    const canAdminister = space.canAdministerCurrentSpace();
+    const canAdminister = policy.canAdministerCurrentSpace();
     const fix = why
       ? fixFor(why, {
           canAdminister,
@@ -154,7 +156,7 @@ export function createOwnersPort(deps: {
               : 'one of your own';
       const forkBlocked = !dataset.currentDataset()
         ? 'Open a space to change its sections.'
-        : !space.canAdministerCurrentSpace()
+        : !policy.canAdministerCurrentSpace()
           ? 'Only whoever runs this space can replace its sections.'
           : '';
       return { id, name: resolved.schema.meta?.name ?? humanise(id), source, forkBlocked };
@@ -167,7 +169,7 @@ export function createOwnersPort(deps: {
     */
     forkView: async (id) => {
       const resolved = space.routableViews().find((view) => view.id === id);
-      if (!resolved || !space.canAdministerCurrentSpace()) return null;
+      if (!resolved || !policy.canAdministerCurrentSpace()) return null;
       const before = new Set(template.spaceTemplates().map((t) => t.id));
       const copy = copyOf<TemplateSchema>(resolved.schema);
       copy.forkedFrom = id;
