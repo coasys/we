@@ -13,10 +13,11 @@
 
 export {
   ad4mCapabilities,
+  ad4mRendererEntities,
   createAd4mDataBindings,
   createAd4mQueryAdapter,
-  toRendererEntity,
   type Ad4mAdapterDeps,
+  type Ad4mRendererEntities,
 } from './ad4mAdapter';
 export { ad4mEphemeralCapabilities, createAd4mEphemeralPort } from './ad4mEphemeralAdapter';
 export * from './agentHelpers';

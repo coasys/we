@@ -157,10 +157,10 @@ const flowsSection: SchemaNode = onAll([
                   lead: glyph('flow-arrow'),
                   title: { $: 'workflow.label' },
                   detail: detail({ $: "`${workflow.records} ${plural(workflow.records, 'record', 'records')}`" }),
-                  onClick: [
-                    { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'workflow.name' }] },
-                    { $invoke: 'navigation.navigate', args: [{ $: groupPath('workflows') }] },
-                  ],
+                  onClick: {
+                    $invoke: 'navigation.navigate',
+                    args: [{ $: groupPath('workflows') }, { $: '{ query: { flow: workflow.name } }' }],
+                  },
                 }),
               ],
             },

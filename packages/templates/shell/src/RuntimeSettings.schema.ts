@@ -591,7 +591,7 @@ export const executorSettings: SchemaNode = {
               props: { variant: 'footnote', color: 'text-muted' },
               children: [
                 {
-                  $: "runtimeStore.executorOnServer ? 'This file is on the host. Changes apply when the host restarts.' : `Changes apply when ${templateStore.brand.name} restarts.`",
+                  $: "runtimeStore.executorOnServer ? 'This file is on the host. Changes apply when the host restarts.' : `Changes apply when ${appearance.brand.name} restarts.`",
                 },
               ],
             },

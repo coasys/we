@@ -10,19 +10,22 @@ import type { EntityStatic, RecordInstance } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
-import type { Operations } from '../../invokeOperation';
+import type { InvokeOptions, Operations } from '../../invokeOperation';
 import type { Toasts } from '../../toasts';
 import type { DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
 
 /** What the record store reads of the datasets: the one on screen, the ones held, and the classes it already has. */
-export type RecordDatasets = Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'datasets'>;
+export type RecordDatasets = Pick<
+  DatasetStore,
+  'currentDataset' | 'currentDatasetEntities' | 'currentDatasetEntitiesLoaded' | 'datasets'
+>;
 
 export interface RecordContext {
   reactivity: ReactivityPort;
   toasts: Toasts;
   /** Who writes — every write runs as the signed-in agent. */
-  sessionStore: Pick<SessionStore, 'me'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids'>;
   datasetStore: RecordDatasets;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: Operations;
@@ -31,19 +34,21 @@ export interface RecordContext {
    * declared so every host and an agent make the same ones, and run as the host runs every one
    * (`operations.invoke`), drawn before they land; the undo stays here.
    */
-  runOp: <T = unknown>(name: string, args: Record<string, unknown>, handle: unknown) => Promise<T>;
+  runOp: <T = unknown>(
+    name: string,
+    args: Record<string, unknown>,
+    handle: unknown,
+    options?: RunOpPreviews,
+  ) => Promise<T>;
 }
 
-/** `runOp` for a session: refuses with nobody signed in, rather than writing as nobody. */
-export function operationRunner(
-  sessionStore: Pick<SessionStore, 'me'>,
-  operations: Operations,
-): RecordContext['runOp'] {
-  return async <T>(name: string, args: Record<string, unknown>, handle: unknown): Promise<T> => {
-    const invoker = sessionStore.me()?.did;
-    if (!invoker) throw new Error(`${name}: nobody is signed in`);
-    return (await operations.invoke(name, args, { dataset: handle, invoker })) as T;
-  };
+/** What a part hands `runOp` about previews — see `InvokeOptions`. */
+export type RunOpPreviews = Pick<InvokeOptions, 'preview' | 'replacesPreview' | 'previews'>;
+
+/** `runOp` over the composition's operations, which run as whoever is signed in and refuse with nobody. */
+export function operationRunner(operations: Operations): RecordContext['runOp'] {
+  return async <T>(name: string, args: Record<string, unknown>, handle: unknown, options?: RunOpPreviews): Promise<T> =>
+    (await operations.invoke(name, args, { ...options, dataset: handle })) as T;
 }
 
 /** The model a drawn connection is written as. Named once, so every part and the form agree. */

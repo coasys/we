@@ -1,7 +1,7 @@
 /**
- * The tree's spine, its faint lines and the seed's switch, evaluated against the real host function
- * rather than read as text. The kit's expressions read the spine through `treeSpine` and nothing
- * else, so the spellings `treeSpines` offers (`rel:*`, `rel:Class.prop`, a bare kind id) each have to
+ * The tree's spine, its faint lines and the seed's switch, evaluated against the host's real
+ * implementation rather than read as text. The kit's expressions read the spine through the graph
+ * module's `graphTreeSpine` and nothing else, so the spellings `graphTreeSpines` offers (`rel:*`, `rel:Class.prop`, a bare kind id) each have to
  * pick the same lines in the layout and leave those same lines at full strength.
  */
 import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
@@ -9,15 +9,15 @@ import { TREE_EDGE_RULES, treeLayout } from '@we/template-kit';
 import * as showcase from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
 
-import { hostSources } from '../src/shared/sources';
+import { graphModuleFunctions } from '../src/shared/sources';
 
 describe('the tree’s spine over model relations', () => {
   const run = (source: string, local: Record<string, unknown>) =>
     evaluateExpression(parseExpression(source), {
       root: (name: string) => (name === 'local' ? { bound: true, value: local } : { bound: false }),
       call: (name: string, args: unknown[]) => {
-        const host = hostSources.find((source) => source.name === name);
-        if (host) return (host.fn as (...a: unknown[]) => unknown)(...args);
+        const host = graphModuleFunctions[name];
+        if (host) return (host as (...a: unknown[]) => unknown)(...args);
         return listFunctions()
           .find((f) => f.name === name)
           ?.impl(args, {} as never);

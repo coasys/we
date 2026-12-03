@@ -29,7 +29,7 @@
 import { defineModule, type ModuleDefinition, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
 
 import { POLLS_MANIFEST } from './entities';
-import { tallyFunction } from './functions';
+import { pollsTallyFunction } from './functions';
 import { pollCard, pollComposer, pollsView } from './Poll.schema';
 import { createPollsStore } from './store';
 
@@ -76,7 +76,7 @@ export const pollsModule: ModuleDefinition = defineModule({
     views: [pollsView],
 
     /** Counting, for any template that shows a tally — this module's cards and anybody else's. */
-    functions: [tallyFunction],
+    functions: [pollsTallyFunction],
 
     /**
      * Whether a poll shows its counts before somebody has voted. A community's decision: some want

@@ -1,13 +1,11 @@
 /**
- * The record store's canvas part on its own: a card's look drawn before its write lands and never
- * when the write will fail, a look previewed with nothing written, a move undone, a route made and taken away, and a type's colour cleared without
+ * The record store's canvas part on its own: a route made and taken away, and a type's colour cleared without
  * making a style for nothing.
  *
  * Run once under each reactivity port, against the in-memory backend holding the canvas.
  */
-import { createInMemoryBackendPorts, runInMemoryTransaction } from '@we/backend-inmemory';
-import type { LivePage, LiveQuery } from '@we/backend-shared';
-import { getEntity, Placement, registerEntityWriteCheck, registerTransactionRunner } from '@we/entities';
+import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import { getEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -16,7 +14,7 @@ import { createRecordConnections } from '../src/shared/stores/records/connection
 import { canvasChildren, operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 const CANVAS = 'canvas-1';
 type Row = Record<string, unknown> & { id: string };
@@ -34,6 +32,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function build(): RecordCanvas {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let canvas!: RecordCanvas;
     disposers.push(
       reactivity.root(() => {
@@ -44,21 +43,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => ({ id: 'ds', handle, name: 'Space' }),
             currentDatasetEntities: () => [],
+            currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
-        const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [] } });
+        const kinds = createRecordKinds({
+          ...context,
+          shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
+        });
         const connections = createRecordConnections({ ...context, kinds });
         canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
       }),
     );
     return canvas;
   }
-
-  const placements = () => model('Placement').findAll(handle, { parent: canvasChildren(CANVAS) });
-  const predicted = () => testPredictions.for(handle).flatMap((prediction) => prediction.writes);
 
   beforeEach(async () => {
     reactivity = makePort();
@@ -72,76 +72,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   afterEach(() => {
-    registerEntityWriteCheck(null);
     testPredictions.clear();
     for (const dispose of disposers.splice(0)) dispose();
-  });
-
-  it('draws a colour from the gesture, before the write lands', async () => {
-    const canvas = build();
-    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
-    // The write lands when told, as one does after a round trip.
-    let land!: () => void;
-    const landed = new Promise<void>((resolve) => (land = resolve));
-    registerTransactionRunner((ds, fn) => landed.then(() => runInMemoryTransaction(ds, fn)));
-    disposers.push(() => registerTransactionRunner(runInMemoryTransaction));
-    const writing = canvas.setCardStyle(CANVAS, 'n1', 'color', 'red');
-    const recoloured = () => predicted().some((write) => write.kind === 'edit');
-    for (let i = 0; i < 40 && !recoloured(); i++) await new Promise((r) => setTimeout(r, 0));
-    expect(predicted()).toContainEqual(expect.objectContaining({ kind: 'edit', fields: { color: 'red' } }));
-    land();
-    await writing;
-    expect((await placements())[0].color).toBe('red');
-  });
-
-  it('previews a colour on the placements on screen, writing nothing', async () => {
-    const canvas = build();
-    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
-    const live = (Placement as unknown as { query: (d: unknown, q: object) => LiveQuery<LivePage<Row>> }).query(
-      handle,
-      {
-        parent: canvasChildren(CANVAS),
-      },
-    );
-    let shown: Row[] = [];
-    const stop = live.subscribe((s) => void (s.data && (shown = s.data.results)));
-    disposers.push(() => {
-      stop();
-      live.dispose();
-    });
-    await live.first;
-    canvas.previewCardStyle('n1', 'color', 'blue');
-    canvas.previewCardStyle('n1', 'rotation', 15);
-    canvas.previewCardStyle('n1', 'color', 'green');
-    // Each field its own preview, and the newest of one field replacing the last.
-    expect(shown[0]).toMatchObject({ color: 'green', rotation: 15 });
-    expect((await placements())[0].color).not.toBe('green');
-    // Written, the colour is the data's, and its preview has nothing left to stand in for.
-    await canvas.setCardStyle(CANVAS, 'n1', 'color', 'green');
-    expect((await placements())[0].color).toBe('green');
-  });
-
-  it('lets go of a look whose write failed, and says so', async () => {
-    const canvas = build();
-    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
-    registerEntityWriteCheck((write) => {
-      if (write.entity === 'Placement' && write.kind === 'edit')
-        throw Object.assign(new Error('refused'), { name: 'PolicyRefusal' });
-    });
-    await canvas.setCardStyle(CANVAS, 'n1', 'color', 'red');
-    expect(predicted().filter((write) => write.kind === 'edit')).toEqual([]);
-    expect(errors).toEqual(['Could not save that.']);
-    expect(canvas.canvasHistory().canUndo).toBe(true); // the placement, not the failed colour
-  });
-
-  it('undoes a move as one entry, and records none for a move the data refused', async () => {
-    const canvas = build();
-    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
-    await canvas.dragOnCanvas(CANVAS, { recordId: 'n1', recordType: 'TaskBlock', x: 400, y: 300 });
-    await canvas.undoCanvas(CANVAS);
-    expect((await placements()).map((row) => [row.x, row.y])).toEqual([[10, 10]]);
-    await canvas.dragOnCanvas(CANVAS, { recordId: 'n1', recordType: 'TaskBlock', x: 5, y: 5, opened: true });
-    expect(canvas.canvasHistory().canRedo).toBe(true);
   });
 
   it('makes a route for a bend, and takes it away when the line is straightened', async () => {

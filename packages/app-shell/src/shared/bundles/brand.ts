@@ -117,7 +117,7 @@ export const WE_PRODUCT_NAME = 'WE';
 
 /*
   The product's name, for code that is not a template — a toast, the failure screen — and so cannot
-  read `templateStore.brand`. Set by `TemplateStore` whenever the face changes; WE's until then, which
+  read `appearance.brand`. Set by `TemplateStore` whenever the face changes; WE's until then, which
   is also the right answer for a failure before the stores exist.
 */
 let productName = WE_PRODUCT_NAME;

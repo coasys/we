@@ -57,8 +57,9 @@ Sources, from the repository root:
 Apps (`apps/we-web`, `apps/we-electron`, `apps/we-tauri`) are thin hosts over `@we/app-shell`.
 Each supplies two things: a `PlatformAdapter` (where am I running) and a `BackendConnector`
 (how do I reach the data layer). The adapter is also the stores' `PlatformPort` — storage, the
-address, the window and the document they reach through `platform` rather than the browser's
-globals; a browser host spreads `createBrowserPlatform()` into it.
+address, the window and the document, and their timers, clocks and ids, which they reach through
+`platform` rather than the browser's or the runtime's globals; a browser host spreads
+`createBrowserPlatform()` into it.
 
 **Dependency direction:** `templates → shell → backend-shared ← backend-ad4m`, and
 `modules → shell → backend-shared`. Dependencies point inward toward the contract packages; there are
@@ -108,13 +109,15 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
 - Add/adjust a primitive → `packages/design-system/3-primitives/src/` (Lit).
 - Add/adjust a layout/composite component → `packages/design-system/4-components/src/` (Solid).
 - DS-props → CSS logic (shared) → `packages/design-system/utils/src/index.ts`; Solid binding → `.../src/solid/index.ts`.
-- Stores → `packages/app-shell/src/shared/stores/`, all on the reactivity and platform ports; SpaceStore, ShellStore and
-  RecordStore are compositions over one part per job in `stores/space/`, `stores/shell/`, `stores/records/`.
+- Stores → `packages/app-shell/src/shared/stores/`, all on the reactivity and platform ports; SpaceStore, ShellStore,
+  LayoutStore, PolicyStore, RecordStore, TemplateStore and RuntimeStore are compositions over one part per job in `stores/space/`, `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`;
+  WorkflowStore is composed over `stores/workflow/` (one watch per workflow, and the task-state workflow), and
+  InterpretationStore over `stores/interpretation/` (what a space extracts, and the extraction runtime).
   Composed once by `composeStores` (`shared/composeStores.ts`, which `BootController` calls); components reach them with `useStore` (the Solid binding,
   `frameworks/solid/stores/`).
-- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout)
-  → `packages/app-shell/src/shared/kernels/`, each with recorded vectors; block flattening is
-  `flattenBlocks` in `@we/block-shared`.
+- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout,
+  vocabulary order, record catalog, workflow lanes, task status writes, unread containers, space order) → `packages/app-shell/src/shared/kernels/`, each with recorded vectors; block flattening and
+  planning an edit of a post are `flattenBlocks` and `planPostEdit` in `@we/block-shared`.
 - App shell / registries → `packages/app-shell/src/`.
 - Built-in templates (data) → `packages/templates/`.
 - The editing surface → `packages/editor/src/`.
@@ -129,7 +132,7 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
   its data binding lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`, and its reads go
   through `createGraphDataHost`, routed to the backend like any `$query`.
 - App chrome and module panels (the sidebar, the module rail, floating vs displacing, who moves for
-  whom) → `packages/app-shell/src/shared/dockGeometry.ts` (see docs/architecture/chrome-and-panels.md).
+  whom) → `packages/app-shell/src/shared/kernels/dockLayout.ts` (see docs/architecture/chrome-and-panels.md).
 - A whole app as data — a bundle's format, building one into a deployment, installing one from a
   file, and which of its pieces belong to a person and which to a space → docs/architecture/apps-as-data.md.
 - What no template may replace — the password field, the safety prompts, safe mode — and the one

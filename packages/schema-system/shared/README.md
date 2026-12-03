@@ -8,8 +8,8 @@ framework's reactivity primitive rather than importing one.
 **Anything the renderer needs to turn a template into DOM.**
 
 - `SchemaNode` and the token types
-- the form-state readers (`formFunctions.ts`), registered into the expression library as this
-  host's functions
+- the renderer's own functions (`rendererFunctions.ts`): the form-state readers and `formatJson`,
+  registered into the expression library by every renderer
 - `propResolvers/` — `{ $ }` expressions, `$invoke`, `$setLocal`, the handler `$if`, `$query`, …
 - validation — structural, semantic, field-level
 - `indexer` / `sections` — addressing and patching a stored template

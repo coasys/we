@@ -12,6 +12,11 @@ Four things carry versions, and they move independently:
 A template's `templateVersion`, a count of its author's edits, is not a format version, and nor is a
 theme's own `schemaVersion`, which numbers the theme's parameters.
 
+| Spec version | What it added                                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.0          | The format.                                                                                                                                                                                            |
+| 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1. |
+
 ## The format version
 
 Every template root carries `schemaVersion`, the template format it is written in. This spec defines
@@ -82,7 +87,7 @@ node.
 | A `$slot` in a template                                                     | The missing marker ([`$slot`](blocks.md#slot)).                                                                                                                                                                       |
 | An unknown prop on a known component                                        | Reported by a validator. A renderer passes it to the component or drops it, and MUST NOT fail.                                                                                                                        |
 | A store member, a module or a host value outside the bag                    | No value; an action does nothing ([Capability grants](safety.md#capability-grants)).                                                                                                                                  |
-| A member outside every profile, on a host that does not offer it            | The same as outside the bag. A validator reports such a member as [host-only](../profiles/README.md#we-host-only) without refusing it.                                                                                |
+| A member outside every contract, on a host that does not offer it           | The same as outside the bag. A validator reports such a member as [host-only](../host-contracts/README.md#we-host-only): an error in a template that declares itself portable, advice in any other.                   |
 | A host function the host does not provide                                   | No value ([Host functions](expressions.md#host-functions)).                                                                                                                                                           |
 | An expression that does not parse, or reads something absent                | No value where it stands.                                                                                                                                                                                             |
 | A query the backend cannot run                                              | Refused: `[]`, and the reason reported ([Refusal](query.md#refusal)).                                                                                                                                                 |

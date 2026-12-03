@@ -2,7 +2,7 @@
  * The developer switch, and the asymmetry that keeps it from being a one-way door.
  *
  * Two store members answer two different questions and it is tempting to treat them as one.
- * `sessionStore.isDevelopment` is a fact about the build; `sessionStore.devTools` is whether
+ * The platform’s `isDevelopment` is a fact about the build; `sessionStore.devTools` is whether
  * developer affordances should be *visible*, which a developer is allowed to have an opinion about.
  *
  * Wire both to `devTools` and the page works exactly once: throwing the switch off removes the

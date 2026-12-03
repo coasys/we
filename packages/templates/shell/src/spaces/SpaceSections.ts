@@ -1,6 +1,8 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { sectionLabel } from '@we/template-kit';
 
+import { onSpace } from './onSpace.ts';
+
 /**
  * Which sections a space has, and which of them this agent bothers to see.
  *
@@ -162,10 +164,7 @@ const sectionRow: SchemaNode = {
                 size: 'sm',
                 checked: { $: 'view.enabled' },
                 disabled: { $: '!space.canAdminister' },
-                onChange: {
-                  $invoke: 'spaceStore.setViewEnabled',
-                  args: [{ $: 'view.id' }, { $: 'event.detail' }, { $: 'space.id' }],
-                },
+                onChange: onSpace('setViewEnabled', 'view: view.id, on: event.detail'),
               },
             },
           ],
@@ -248,12 +247,12 @@ const sectionsCard: SchemaNode = {
         locked: { $: '!space.canAdminister' },
         // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
         // Solid reaches from `onReorder` by lowercasing.
-        onReorder: { $invoke: 'spaceStore.reorderViews', args: [{ $: 'arg.detail' }, { $: 'space.id' }] },
+        onReorder: onSpace('reorderViews', 'order: arg.detail'),
       },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'filter(space.views, { enabled: true })' }, as: 'view' },
+          props: { items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: true })' }, as: 'view' },
           children: [draggableRow],
         },
       ],
@@ -261,7 +260,7 @@ const sectionsCard: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(filter(space.views, { enabled: false }))' },
+        condition: { $: 'count(filter(spaceStore.spaceFeatures[space.id].views, { enabled: false }))' },
         then: {
           type: 'Column',
           props: { gap: '200', pt: '300', mt: '200', borderTop: '1px solid border' },
@@ -269,7 +268,10 @@ const sectionsCard: SchemaNode = {
             sectionLabel({ label: 'Not in this space' }),
             {
               type: '$each',
-              props: { items: { $: 'filter(space.views, { enabled: false })' }, as: 'view' },
+              props: {
+                items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: false })' },
+                as: 'view',
+              },
               children: [sectionRow],
             },
           ],
@@ -281,5 +283,9 @@ const sectionsCard: SchemaNode = {
 
 export const spaceSectionsSection: SchemaNode = {
   type: '$if',
-  props: { condition: { $: 'space.usesSections' }, then: sectionsCard, else: noSectionsNotice },
+  props: {
+    condition: { $: 'spaceStore.spaceFeatures[space.id].usesSections' },
+    then: sectionsCard,
+    else: noSectionsNotice,
+  },
 };

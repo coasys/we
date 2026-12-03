@@ -1,8 +1,8 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
-import { recordFormModal } from '@we/template-kit';
+import { landmarksQuery } from '@we/template-kit';
 
-import { canvasBar, canvasQuery, canvasSurface } from './Canvas';
+import { canvasBar, canvasQuery, canvasSurface, connectWithForm } from './Canvas';
 import { openCardModal } from './CardModal';
 import { edgeDetailModal } from './EdgeDetail';
 import { clearOnEmptySelection, expandRequest, nodeDetailPanel, selectNode } from './NodeDetail';
@@ -65,7 +65,7 @@ const schemaGraph: SchemaNode = {
     // before `select`, that press never reaches selection and clicking the background cannot clear it.
     behaviours: ['node-double-click', 'select', { type: 'drag-node' }, 'pan-zoom'],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     onNodeClick: selectNode,
     onSelectionChange: clearOnEmptySelection,
     onNodeDoubleClick: { $setLocal: 'cardOpen', value: true },
@@ -151,15 +151,15 @@ const knowledgeGraph: SchemaNode = {
       'pan-zoom',
     ],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     onNodeClick: selectNode,
     onSelectionChange: clearOnEmptySelection,
     onNodeDoubleClick: { $setLocal: 'cardOpen', value: true },
     expandRequest,
     onEdgeClick: { $setLocal: 'selectedEdge', value: { $: 'event' } },
-    // Straight to the store: it opens the same record form every other model uses, on
-    // `Relationship`, holding the two ends the gesture produced.
-    onEdgeCreate: { $invoke: 'recordStore.connectNodes', args: [{ $: 'event' }] },
+    // The same record form every other model uses, on the connection between the two ends the gesture
+    // produced — see `connectWithForm`.
+    onEdgeCreate: connectWithForm,
   },
 };
 
@@ -195,7 +195,7 @@ const contentGraph: SchemaNode = {
     // one behaviour ever sees the gesture. The panel's Open button still reaches a document here.
     behaviours: ['select', 'expand-on-double-click', 'pan-zoom'],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     onNodeClick: selectNode,
     onSelectionChange: clearOnEmptySelection,
     expandRequest,
@@ -225,6 +225,10 @@ export const graphView: TemplateSchema = {
     icon: 'graph',
     role: 'view',
     segment: 'graph',
+    requires: {
+      contracts: ['view-state', 'identity', 'space-settings', 'entities', 'history'],
+      functions: ['reactions', 'permissions'],
+    },
   },
   type: 'Column',
   props: { width: '100%', height: '100%', gap: '0' },
@@ -236,7 +240,12 @@ export const graphView: TemplateSchema = {
     from it, and a style rule is a prop rather than a child, so it has to resolve where the graph is
     declared rather than somewhere inside it.
   */
-  $queries: { canvases: canvasQuery, relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } } },
+  $queries: {
+    canvases: canvasQuery,
+    relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } },
+    // Which canvas is the space's own, whose records live in the space rather than in it — see `CANVAS_HOME`.
+    ...landmarksQuery(),
+  },
   $localState: {
     mode: { type: 'string', initial: 'schema' },
     layout: { type: 'string', initial: 'force' },
@@ -318,6 +327,12 @@ export const graphView: TemplateSchema = {
       somewhere else.
     */
     revision: { type: 'number', initial: 0 },
+    /*
+      What the record form is making, and whether it is open: `{ entity: '' }` for a record of any kind,
+      `{ link }` for a connection drawn between two nodes, `{ home }` for one made on a canvas. The
+      `RecordForm`'s own props, set whole by whatever opened it; null while it is closed.
+    */
+    making: { type: 'object', initial: null },
   },
   children: [
     /*
@@ -418,18 +433,15 @@ export const graphView: TemplateSchema = {
                   props: {
                     // Form-made content only: this opens the record form, which cannot host a composer.
                     condition: {
-                      $: "local.mode != 'canvas' && count(recordStore.creatableEntities.filter(k, k.via == 'form'))",
+                      $: "local.mode != 'canvas' && count(entities.creatable.filter(k, k.via == 'form'))",
                     },
                     then: {
                       type: 'we-button',
                       props: {
                         size: 'sm',
                         variant: 'soft',
-                        // `args` given explicitly, and not omitted: a `$invoke` with no args forwards
-                        // the handler's own arguments, so the button would call this with the click
-                        // event as its optional `entity`. The store guards against that too — this is
-                        // the call site saying what it means.
-                        onClick: { $invoke: 'recordStore.openRecordForm', args: [''] },
+                        // No kind: the form opens on the first made with a form, with a picker.
+                        onClick: { $setLocal: 'making', value: { entity: '' } },
                       },
                       children: [{ type: 'we-icon', props: { name: 'plus' } }, 'New'],
                     },
@@ -449,7 +461,28 @@ export const graphView: TemplateSchema = {
       canvas work says so twice. A modal is not a compromise here: what is being authored is a
       record, which has nothing to do with where it will land.
     */
-    recordFormModal({ onCreated: [{ $setLocal: 'revision', value: { $: 'local.revision + 1' } }] }),
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'local.making' },
+        then: {
+          type: 'RecordForm',
+          props: {
+            entity: { $: "local.making.entity ?? ''" },
+            canvas: { $: 'local.making.canvas' },
+            at: { $: 'local.making.at' },
+            link: { $: 'local.making.link' },
+            home: { $: 'local.making.home' },
+            modal: true,
+            onSaved: [
+              { $setLocal: 'making', value: null },
+              { $setLocal: 'revision', value: { $: 'local.revision + 1' } },
+            ],
+            onCancel: { $setLocal: 'making', value: null },
+          },
+        },
+      },
+    },
 
     {
       type: 'Column',

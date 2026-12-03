@@ -165,11 +165,15 @@ export function isTemplateElement(type: string): boolean {
   return TEMPLATE_HTML_ELEMENTS.has(type);
 }
 
-/** Props that hold a URL the browser will load or navigate to. */
+/**
+ * Props that hold a URL the browser will load or navigate to. `image` is the design system's own
+ * picture prop (`we-avatar`, `we-live-cursor`): a URL it loads like any `src`.
+ */
 const URL_PROPS = new Set([
   'href',
   'src',
   'srcset',
+  'image',
   'action',
   'formaction',
   'formAction',
@@ -184,30 +188,69 @@ const URL_PROPS = new Set([
   'xlink:href',
 ]);
 
+/**
+ * Props that say where, and how, a native form sends what was typed into it — or put a field into a
+ * form somewhere else on the page. A template's form is something to type into and press, its
+ * submission is the host's to stop (the renderer does), and none of these has a use left but to send
+ * the fields somewhere.
+ */
+const SUBMISSION_PROPS = new Set([
+  'action',
+  'formaction',
+  'formAction',
+  'method',
+  'formmethod',
+  'formMethod',
+  'enctype',
+  'formenctype',
+  'formEnctype',
+  'formtarget',
+  'formTarget',
+  'form',
+]);
+
 /** A scheme that runs code when loaded or followed. */
 const SCRIPT_SCHEME = /^\s*(javascript|vbscript):/i;
 /** A `data:` URL — permitted only when it is something to look at or listen to. */
 const DATA_SCHEME = /^\s*data:/i;
 const MEDIA_DATA = /^\s*data:(image|audio|video)\//i;
 
+/** Why a URL may not be loaded or followed, or null when it may. */
+function refusedUrl(value: string): string | null {
+  if (SCRIPT_SCHEME.test(value)) return 'a script URL';
+  if (DATA_SCHEME.test(value) && !MEDIA_DATA.test(value)) return 'a data URL that is not an image, audio or video';
+  return null;
+}
+
 /**
  * Why a prop may not reach an element, or null when it may.
  *
  * Checked against the RESOLVED value, so an expression that builds `javascript:` is caught as surely as
- * a literal. Three refusals:
+ * a literal. Four refusals:
  *
  * - **`srcdoc`, on anything** — it is a whole document, inline.
  * - **A string in a lowercase `on…` prop of a native element** — `onerror`, `onclick`. The handler
  *   shape is `onError`, built by the renderer from a handler token; spread onto a native element, a
  *   lowercase one carrying a string is an inline script, and it throws while mounting and takes the
  *   whole render down. Native only, because a component's prop called `only` or `once` is innocent.
- * - **A URL prop with a script scheme, or a `data:` URL that is not media.**
+ * - **A URL prop with a script scheme, or a `data:` URL that is not media** — a track's `src` in a
+ *   video's `tracks` included.
+ * - **Where a native form sends its fields** (`action`, `method`, `enctype`, and the `form…` versions
+ *   on a button or field), and a field's `form`, which joins it to a form elsewhere on the page.
  */
 export function refusedProp(key: string, value: unknown, native: boolean): string | null {
   if (key === 'srcdoc') return 'an inline document';
   if (native && /^on[a-z]/.test(key) && typeof value === 'string') return 'an inline event handler';
+  if (native && SUBMISSION_PROPS.has(key)) return 'where a form sends its fields';
+  // A video's text tracks, each with a URL of its own (`we-video`).
+  if (key === 'tracks' && Array.isArray(value)) {
+    for (const track of value as unknown[]) {
+      const src = track && typeof track === 'object' ? (track as { src?: unknown }).src : undefined;
+      const why = typeof src === 'string' ? refusedUrl(src) : null;
+      if (why) return why;
+    }
+    return null;
+  }
   if (typeof value !== 'string' || !URL_PROPS.has(key)) return null;
-  if (SCRIPT_SCHEME.test(value)) return 'a script URL';
-  if (DATA_SCHEME.test(value) && !MEDIA_DATA.test(value)) return 'a data URL that is not an image, audio or video';
-  return null;
+  return refusedUrl(value);
 }

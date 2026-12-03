@@ -90,6 +90,7 @@ export type {
   CallStep,
   CheckStep,
   CreateStep,
+  DeleteInverse,
   DeleteStep,
   FindStep,
   ForEachStep,
@@ -105,6 +106,7 @@ export type {
   OperationValue,
   OperationVerb,
   SetRelationStep,
+  UnlinkStep,
   UpdateStep,
   EntityManifest,
   EntitySchema,
@@ -147,6 +149,11 @@ export { validateQueryAgainstManifest } from './queryValidation';
 export { unionByFanOut, withIncludesOf } from './queryUnion';
 export type { UnionPart } from './queryUnion';
 export { resolveRead } from './resolveRead';
+export { DEVELOPMENT_BUILD } from './devBuild';
+export { createLivePool, frozenInDev, pooledReads } from './livePool';
+export type { LivePool, LivePoolOptions, LivePoolTimers, LiveSource } from './livePool';
+export { readAcross } from './queryAcross';
+export type { AcrossPartSpec, AcrossRead, AcrossResult } from './queryAcross';
 export type { ReadSources, ResolvedRead } from './resolveRead';
 export type {
   AgentIdentity,
@@ -351,6 +358,7 @@ export type {
   TranscriptTurn,
   WatchRequest,
 } from './interpretation';
+export { transcriptLine, TURN_SOURCES, turnsOf } from './transcriptTurns';
 export {
   byActivityInterest,
   INTERPRETATION_ACTIVITY_TTL_MS,

@@ -29,27 +29,64 @@
  * the block layer's metadata now comes from the manifest, the backend adapters are the only code
  * left with a reason to hold a real class.
  */
+import {
+  frozenInDev,
+  type LivePage,
+  type LivePool,
+  type LiveQuery,
+  pooledReads,
+  type QueryOptions,
+} from '@we/backend-shared';
+
 import { type EntityClass, getEntity } from './entityRegistry';
+import { boundLivePool } from './livePoolBinding';
 import { withPredictions } from './predictions/live';
 import { boundPredictions, type Predictions } from './predictions/registry';
 
 /**
- * Each implementation's reads with this agent's pending writes in them, made once per class and per
- * set of predictions. A proxy's reads go through it, so a store reading `Signal.query(…)` sees a
- * reaction pressed a moment ago, as a template's `$query` does — the predictions of the composition
- * bound to the stand-ins (`bindPredictions`); with none bound, the class's reads as they are. See
- * `predictions/`.
+ * Each implementation's reads as a store makes them: every live read through the backend's pool
+ * (`bindLivePool`), so a store asking what a template's `$query` asks shares its one subscription;
+ * this agent's pending writes laid over them (`bindPredictions`), so a store reading `Signal.query(…)`
+ * sees a reaction pressed a moment ago, as a template does; and, in a development build, a live
+ * view's rows frozen as they are handed out, since they are every reader's rows (`frozenInDev`).
+ * With neither a pool nor predictions bound, the class's reads as they are. See `predictions/`.
+ *
+ * Made once per set of predictions, pool and class, so a lookup answers with the same object.
  */
-const predicted = new WeakMap<Predictions, WeakMap<object, object>>();
+const NONE = {};
+const made = new WeakMap<object, WeakMap<object, WeakMap<object, object>>>();
 const PREDICTED_READS = new Set<PropertyKey>(['query', 'findAll', 'findOne']);
 function predictedOf(cls: EntityClass, name: string): object {
   const predictions = boundPredictions();
-  if (!predictions) return cls;
-  let byClass = predicted.get(predictions);
-  if (!byClass) predicted.set(predictions, (byClass = new WeakMap()));
+  const pool = boundLivePool();
+  if (!predictions && !pool) return cls;
+  let byPool = made.get(predictions ?? NONE);
+  if (!byPool) made.set(predictions ?? NONE, (byPool = new WeakMap()));
+  let byClass = byPool.get(pool ?? NONE);
+  if (!byClass) byPool.set(pool ?? NONE, (byClass = new WeakMap()));
   let found = byClass.get(cls);
-  if (!found) byClass.set(cls, (found = withPredictions(predictions, cls, [name])));
+  if (!found) byClass.set(cls, (found = storeReads(cls, name, predictions, pool)));
   return found;
+}
+
+/** Whether a read answered with a live query — a fake in a test may not. */
+const isLive = (value: unknown): value is LiveQuery<LivePage<unknown>> =>
+  !!value &&
+  typeof (value as LiveQuery<unknown>).subscribe === 'function' &&
+  typeof (value as LiveQuery<unknown>).getSnapshot === 'function' &&
+  typeof (value as { first?: { then?: unknown } }).first?.then === 'function';
+
+function storeReads(cls: EntityClass, name: string, predictions: Predictions | null, pool: LivePool | null): object {
+  const pooled = pool ? pooledReads(pool, cls, [name]) : cls;
+  const read = predictions ? withPredictions(predictions, pooled, [name]) : pooled;
+  const query = (dataset: unknown, options: QueryOptions, ...rest: unknown[]) => {
+    const answer = (read as unknown as { query: (...args: unknown[]) => unknown }).query(dataset, options, ...rest);
+    return isLive(answer) ? frozenInDev(answer) : answer;
+  };
+  return new Proxy(read, {
+    get: (target, property, receiver) =>
+      property === 'query' ? query : (Reflect.get(target, property, receiver) as unknown),
+  });
 }
 
 /**

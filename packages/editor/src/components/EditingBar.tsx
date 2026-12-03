@@ -66,7 +66,7 @@ export function EditingBar() {
 
   const filteredSpaces = createMemo(() => {
     const query = spaceSearch().toLowerCase();
-    const items = identity.orderedSidebarItems();
+    const items = identity.spaces().filter((space) => space.kind !== 'joinable');
     return query ? items.filter((space) => space.name.toLowerCase().includes(query)) : items;
   });
 
@@ -146,7 +146,7 @@ export function EditingBar() {
             r="var(--we-theme-control-radius, var(--we-radius-400))"
             p="200"
           >
-            <we-tooltip content="Undo" placement="bottom">
+            <we-tooltip content={session.undoHint()} placement="bottom">
               <we-button variant="ghost" square disabled={!session.canUndo()} onClick={() => void session.undo()}>
                 <we-icon name="arrow-u-up-left" />
               </we-button>
@@ -396,13 +396,13 @@ export function EditingBar() {
                               py="200"
                               cursor="pointer"
                               hoverProps={{ bg: 'surface-sunken' }}
-                              onClick={() => void shareToSpace(space.uuid, space.name)}
+                              onClick={() => void shareToSpace(space.id, space.name)}
                             >
                               <we-avatar image={space.avatar} initials={space.name} size="sm" />
                               <we-text color="text" flex="1">
                                 {space.name}
                               </we-text>
-                              <Show when={shareLoading() === space.uuid}>
+                              <Show when={shareLoading() === space.id}>
                                 <we-animated-icon name="spinner" size="sm" />
                               </Show>
                             </Row>

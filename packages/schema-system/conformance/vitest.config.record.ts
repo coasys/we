@@ -23,8 +23,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    env: { TZ: 'UTC' },
+    env: { TZ: 'UTC', LC_ALL: 'en-GB' },
     environment: 'jsdom',
-    include: ['tests/record-navigation.test.tsx', 'tests/record-render.test.tsx', 'tests/record-profiles.test.tsx'],
+    include: ['tests/record-navigation.test.tsx', 'tests/record-render.test.tsx', 'tests/record-contracts.test.tsx'],
   },
 });

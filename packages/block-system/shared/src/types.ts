@@ -29,6 +29,24 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    */
   onSave?: (document: ContentDocument) => void;
   /**
+   * What the save writes, for a composer that writes a post itself: a new post `kind` (`'post'`, a
+   * `'reply'`, a `'message'`) in `container` or answering `respondsTo`, or, with `post`, an edit of
+   * that post. The composer plans the post's block ids, reads what a reply threads under, and runs
+   * `core.createPost` or `core.updatePost` through the host itself — which is why none of this is
+   * an argument a template hands to an action. Given any of these, `onSave` is not called.
+   */
+  kind?: string;
+  /** The collection a new post goes in — a channel, the space's own collection. */
+  container?: string;
+  /** The record a new post answers, making it a reply threaded under that record's subject. */
+  respondsTo?: string;
+  /** The post an edit saves over. */
+  post?: string;
+  /** Fires once the save has landed, with the post's id. */
+  onSaved?: (post: string) => void;
+  /** Fires when the save did not land, with what the person was told. What they wrote is still here. */
+  onSaveFailed?: (message: string) => void;
+  /**
    * Hands out the composer's own actions once it is ready. `save` serialises the document for
    * `onSave`; `submit` sends a `compact` composer's line through `onSubmit`, exactly as Enter does —
    * for a send button beside the line. An empty line sends nothing. `focus` puts the caret in the

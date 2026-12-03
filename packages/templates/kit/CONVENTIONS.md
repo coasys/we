@@ -198,9 +198,10 @@ costs them the one time it was about something real.
   blank forms use `{ $: 'local.name || …' }`; an edit form uses
   `{ $: 'local.titleDraft != call.title' }`. Getting this backwards means an edit modal
   reports unsaved work before anybody has touched it.
-- **Where the fields are not known in advance, the store answers.** A record form's fields come from
-  the model, so no set of local names exists to test — `recordStore.recordDraftDirty` and
-  `runtimeStore.aiFormDirty` are the two of these, and both are derived, not stored.
+- **Where the fields are not known in advance, ask a function of the values.** A record form's fields
+  come from the model, so no set of local names exists to test: its values are one object local, and
+  `recordFormChanged` answers over them. `modelAdminStore.aiFormDirty` is the one store-held draft left
+  that answers the same question itself, and it is derived, not stored.
 - **Content inside a component is the component's to report.** A `BlockComposer`'s document lives in
   the editor and no local can see it; it pushes `onDirtyChange` instead. Any component that owns
   editable content and can appear in a modal owes the same.

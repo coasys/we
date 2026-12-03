@@ -353,7 +353,7 @@ export const themeLabTemplate = {
     name: 'Theme lab',
     description: 'Every place a theme reaches, on one page — for seeing a theme while you edit it.',
     icon: 'palette',
-    requires: { modules: ['graph'] },
+    requires: { contracts: [], modules: ['graph'] },
   },
   props: { bg: 'page', minHeight: '100%', width: '100%', ax: 'center' },
   children: [

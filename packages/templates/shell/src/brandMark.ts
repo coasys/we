@@ -1,8 +1,9 @@
 import type { SchemaNode } from '@we/schema-shared';
+import { BRAND_NAME } from '@we/template-kit';
 
 /**
  * The app's mark: WE's own, drawn through the theme's gradient — or, while an app in use brings its own
- * brand (`templateStore.brand`), that app's, drawn as it is.
+ * brand (`appearance.brand`), that app's, drawn as it is.
  *
  * One fragment for every place the shell shows its mark, so a whitelabelled app changes them all and
  * none of them is left saying WE. The gradient is WE's mark's alone: a brand's mark carries its own
@@ -17,16 +18,16 @@ export function brandMark(options: {
   wordmark?: boolean;
 }): SchemaNode {
   const own = options.wordmark
-    ? 'templateStore.brand.wordmark ? templateStore.brand.wordmark : templateStore.brand.mark'
-    : 'templateStore.brand.mark';
+    ? 'appearance.brand.wordmark ? appearance.brand.wordmark : appearance.brand.mark'
+    : 'appearance.brand.mark';
   return {
     type: 'we-image',
     props: {
-      src: { $: `templateStore.brand.active && (${own}) ? ${own} : '/we-text.svg'` },
-      alt: { $: 'templateStore.brand.name' },
+      src: { $: `appearance.brand.active && (${own}) ? ${own} : '/we-text.svg'` },
+      alt: { $: BRAND_NAME },
       width: options.width,
       height: options.height,
-      gradient: { $: `templateStore.brand.active && (${own}) ? '' : '${options.gradient}'` },
+      gradient: { $: `appearance.brand.active && (${own}) ? '' : '${options.gradient}'` },
     },
   };
 }

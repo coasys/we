@@ -1,7 +1,13 @@
 import type { EntityClass, QueryAdapter, RendererStores } from '@we/backend-shared';
 import { combineEntityRows, entityNamesOf, routeQuery } from '@we/backend-shared';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { LocalFieldMeta, QueryDescriptor, RouteParamsBinding, ValidationRule } from '@we/schema-shared';
+import type {
+  LeaveGuardsBinding,
+  LocalFieldMeta,
+  QueryDescriptor,
+  RouteParamsBinding,
+  ValidationRule,
+} from '@we/schema-shared';
 import {
   applyThemeVars,
   deepUnwrap,
@@ -56,7 +62,6 @@ import { Dynamic } from 'solid-js/web';
 import { AnimateRenderer } from './AnimateRenderer';
 import { ConditionalRenderer } from './ConditionalRenderer';
 import { keepRows } from './keptRows';
-import { acquireSubscription } from './subscriptionPool';
 import { SurfaceRenderer } from './SurfaceRenderer';
 import type { RendererOutput, RenderProps, SchemaNode } from './types';
 import { useVisualEditor } from './VisualEditorContext';
@@ -460,16 +465,18 @@ function runQuery(request: {
 
   if (request.subscribe) {
     for (const { entity, Model, queryOptions } of plans) {
-      // Shared with every other node asking the same question — see `subscriptionPool`.
-      const release = acquireSubscription(
-        Model,
-        dataset,
-        queryOptions,
-        (results) => take(entity, results),
-        (err) => fail(entity, err),
-        entity,
-      );
-      onCleanup(release);
+      /*
+        A view of the backend's one subscription to this question, shared with every other reader
+        asking it — another node, a store — through the backend's pool. A view that could not open
+        may answer later, when the backend opens the question again, so an error is not the end of
+        it: the rows that arrive after one are drawn like any others.
+      */
+      const live = Model.query(dataset, queryOptions);
+      live.subscribe((snapshot) => {
+        if (snapshot.status === 'ready' && snapshot.data) take(entity, snapshot.data.results);
+        else if (snapshot.status === 'error') fail(entity, snapshot.error);
+      });
+      onCleanup(() => live.dispose());
     }
   } else {
     // The effect re-runs when any reactive dep changes — dataset swap,
@@ -733,6 +740,19 @@ const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeField
  * only once the enclosing root has made its local state, which is after the holder is provided.
  */
 const PassScopeContext = createContext<{ current?: PassScope }>();
+
+/**
+ * The bag of the pass a component is drawn in: the stores the template around it renders against.
+ *
+ * For a host component that draws a node of its own as part of the template it sits in — a record
+ * form committing through the template's operations — so what it does runs under that template's
+ * grants and no others. Read when called, since a pass's scope exists only once its root has made
+ * its local state. Undefined outside any pass.
+ */
+export function useEnclosingBag(): () => unknown {
+  const holder = useContext(PassScopeContext);
+  return () => holder?.current?.stores;
+}
 
 /** Whether a `$ref` stands anywhere in the tree as drawn — expanding copies the tree, so only then. */
 function holdsRef(node: SchemaNode): boolean {
@@ -1084,6 +1104,25 @@ function RenderNode(
 
   // This node's scope is complete: it is what a pass drawn inside it, or for it, sees.
   publishScope?.(effectiveContext);
+
+  /*
+    Asking before leaving, while this node has work to lose.
+
+    `when` is resolved like a prop, in the node's own scope — the usual guard reads the node's own
+    draft — and held with the host for as long as the node is mounted. The host asks it at the moment
+    somebody navigates, which is why it is handed over as an accessor rather than followed here: a
+    navigation reads it once, and nothing between navigations needs to. A host with no binding asks
+    nothing, and the guard is inert.
+  */
+  if (node.leaveGuard) {
+    const leaveGuards = stores.$leaveGuards as LeaveGuardsBinding | undefined;
+    if (leaveGuards) {
+      const when = resolveProp(node.leaveGuard.when, stores, effectiveContext, solidReactivity.memo);
+      const active = () =>
+        Boolean(typeof when === 'function' && REACTIVE_ACCESSOR in when ? (when as unknown as () => unknown)() : when);
+      onCleanup(leaveGuards.hold({ active, message: node.leaveGuard.message }));
+    }
+  }
 
   function renderNode(node?: SchemaNode, nodeContext?: Record<string, unknown>) {
     return (
@@ -1611,7 +1650,7 @@ function RenderNode(
     A relative `href` is resolved by the renderer's own rule (`resolveHref`), from the route this node
     is in (`$nav`) or from the template's root for `~/`, so a link a template draws goes where a press
     on it would. Left alone, the browser resolved it against the address bar, a rule no other path in
-    a template follows. The address comes from the navigation profile, never from one host's router,
+    a template follows. The address comes from the navigation contract, never from one host's router,
     so any host providing the profile draws the same links — and the memo reads it, so the link
     follows the address.
   */
@@ -1835,6 +1874,19 @@ function RenderNode(
           attrs[key] = isEventProp(key) ? asThisNode(resolved) : permitted(key, resolved, native);
         }
       }
+    }
+    /*
+      A template's native form never submits. Submitting sends every field to a URL — the page's own,
+      when the form names none — and that is a way out for whatever the template drew into a field,
+      past every check on what it may name. Its own onSubmit still runs: pressing Enter in a field is
+      a press like any other.
+    */
+    if (node.type === 'form') {
+      const own = attrs.onSubmit;
+      attrs.onSubmit = (event: Event) => {
+        event.preventDefault();
+        return typeof own === 'function' ? (own as (e: Event) => unknown)(event) : undefined;
+      };
     }
     return attrs;
   });

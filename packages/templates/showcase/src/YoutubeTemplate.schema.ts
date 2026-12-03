@@ -289,6 +289,7 @@ export const youtubeTemplate: TemplateSchema = {
     icon: 'video-camera',
     // The triptych's shared theme — see the Timeline template.
     themeId: 'dark',
+    requires: { contracts: ['navigation', 'identity', 'space-settings'] },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },

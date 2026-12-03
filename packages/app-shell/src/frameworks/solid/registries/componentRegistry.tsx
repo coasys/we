@@ -37,6 +37,7 @@ import {
   FlipCard,
   Grid,
   ImageLightbox,
+  RecordForm,
   RerenderLog,
   Row,
   Search,
@@ -88,6 +89,19 @@ const PanelLaneOnDemand = lazy(() => import('../components/PanelLane'));
 */
 const PartFrameOnDemand = lazy(() => import('../components/PartFrame'));
 
+/*
+  WE's own part placed by an app, drawn with WE's own grants; and an installed app's sign-in screen,
+  drawn with the pre-sign-in bag. Both switch bags inside one tree, so both are components. See
+  `HostPartBody.tsx` and `AppSignInScreen.tsx`.
+*/
+const HostPartBodyOnDemand = lazy(() => import('../components/HostPartBody'));
+const AppSignInScreenOnDemand = lazy(() => import('../components/AppSignInScreen'));
+/*
+  A built-in section that holds more than the space tier, drawn with what it holds — Cards and the
+  Globe. The host puts it in a route in place of the section; see `GrantedView.tsx`.
+*/
+const GrantedViewOnDemand = lazy(() => import('../components/GrantedView'));
+
 /** One decorative component, and `three` behind it. */
 const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
 
@@ -117,6 +131,7 @@ const EditorInspectorPanel = lazy(() => import('@we/editor').then((m) => ({ defa
 const EditorThemePanel = lazy(() => import('@we/editor').then((m) => ({ default: m.ThemePanel })));
 
 export const componentRegistry: ComponentRegistry = {
+  GrantedView: GrantedViewOnDemand,
   // @we/components
   AvatarStack,
   Calendar,
@@ -152,6 +167,8 @@ export const componentRegistry: ComponentRegistry = {
     the record page open here too.
   */
   ImageLightbox,
+  // A form for making any kind of record, drawn by the host over the template's own bag — see `RecordFormHost`.
+  RecordForm,
   Row,
   Search,
   Select,
@@ -237,6 +254,12 @@ export const chromeComponentRegistry: ComponentRegistry = {
   ...componentRegistry,
   AgentChat: AgentChatOnDemand,
   AgentChatSheet: AgentChatSheetOnDemand,
+  /*
+    Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
+    an app places one, and `resolveParts` writes this for it.
+  */
+  HostPartBody: HostPartBodyOnDemand,
+  AppSignInScreen: AppSignInScreenOnDemand,
 };
 
 /**

@@ -165,7 +165,7 @@ other wherever a record is _shown_. Through `PersonPort`, `$agent` and `profileS
 answer an author with the person's profile (`did` is the person, `device` the key that signed), and
 the Feed groups by person. A template sees no devices: `identity.profiles` and `$agent` answer a
 device's DID with the person's profile, `identity.memberDids` lists one DID per person, and "mine"
-is `author in identity.ownDids`, never `author == me.did`. A key that no log lists is its own person, so
+is `author in identity.ownDids`, never `author == me.did` (an operation's is `invokerDids`, below). A key that no log lists is its own person, so
 nothing changes for an agent without a key log. Where the backend could not confirm a signature, a
 display read says so (`cantCheck`, `flagged`) and a byline draws a quiet mark.
 
@@ -348,9 +348,15 @@ export const CORE_OPERATIONS: Record<string, OperationDefinition> = {
   committed state and never the operation's own writes; reach what an earlier step made by the name
   its `as` bound. `link`, `unlink` and `setRelation` are for to-many relations; a to-one relation is a
   field.
-- **What an expression may read:** the params, `invoker`, `invokedAt`, earlier steps' `as` names, and a
-  `forEach`'s item. No stores, no `me`, no `local`, and core functions only — an operation means the
-  same on every host.
+- **What an expression may read:** the params, `invoker`, `invokerDids`, `invokedAt`, earlier steps'
+  `as` names, and a `forEach`'s item. No stores, no `me`, no `local`, and core functions only — an
+  operation means the same on every host.
+- **Who the invoker is.** `invoker` is the key the writes are signed with; `invokerDids` is every DID
+  that is the invoker, that key first and the person last. Match authorship against the whole list
+  (`own` on a delete does; a find for "somebody else's" is `author: { not: { $: 'invokerDids' } }`),
+  and a grant against the person alone (`agent: { $: 'last(invokerDids)' }`). Never `author ==
+invoker`: a post written on the person's other computer would be somebody else's. The host fills
+  both, never the caller.
 - **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
   `forEach` contributing each item's key (the loop's `key` expression when it has one, else
   `item.id`, else `item.key`), never its position. Give every list item a stable key.

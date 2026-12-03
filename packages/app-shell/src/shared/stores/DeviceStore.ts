@@ -68,8 +68,6 @@ export interface DeviceStore {
   /** The device keys, valid first, this computer at the top. */
   devices: Accessor<DeviceRow[]>;
   devicesLoaded: Accessor<boolean>;
-  /** How many keys are active: neither unlinked nor revoked. */
-  validCount: Accessor<number>;
   /** Add, unlink and revoke can be offered: this computer keeps the master key of the identity. */
   canManage: Accessor<boolean>;
   /** Why the last read failed, or empty. */
@@ -295,7 +293,6 @@ export function createDeviceStore({
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
-    validCount: () => rows().filter((d) => !d.revoked && !d.unlinked).length,
     canManage: () =>
       session.identityCapabilities().linkDevice &&
       identity.canChange() &&

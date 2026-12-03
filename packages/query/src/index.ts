@@ -36,5 +36,6 @@ export { rangeCompare, isRangeOp, RANGE_OPS } from './rangeCompare';
 export type { RangeOp } from './rangeCompare';
 export { executeQueryIR } from './queryEngine';
 export type { Row, InMemoryDataset, InMemoryRelation } from './queryEngine';
-export { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
+export { combineLiveQueries, createLiveQuery, createLiveView, mapLiveQuery } from './liveQuery';
+export { canonicalJson } from './canonicalJson';
 export type { LiveQuery, Page as LivePage, Snapshot } from './liveQuery';
