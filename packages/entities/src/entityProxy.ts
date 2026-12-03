@@ -29,14 +29,8 @@
  * the block layer's metadata now comes from the manifest, the backend adapters are the only code
  * left with a reason to hold a real class.
  */
-import {
-  frozenInDev,
-  type LivePage,
-  type LivePool,
-  type LiveQuery,
-  pooledReads,
-  type QueryOptions,
-} from '@we/backend-shared';
+import { frozenInDev, type LivePool, pooledReads } from '@we/backend-shared';
+import { type LivePage, type LiveQuery, type QueryOptions } from '@we/query';
 
 import { type EntityClass, getEntity } from './entityRegistry';
 import { boundLivePool } from './livePoolBinding';

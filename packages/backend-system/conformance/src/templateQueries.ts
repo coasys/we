@@ -15,15 +15,10 @@
  * The space is seeded once for all of them, through the same writes the app makes. On a backend
  * where every write is a network round trip, seeding per case would cost more than the cases.
  */
-import {
-  type DatasetHandle,
-  type FlatQuery,
-  manifestEntries,
-  type RendererDataBindings,
-  routeQuery,
-} from '@we/backend-shared';
+import { type DatasetHandle, manifestEntries, type RendererDataBindings } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type FlatQuery, routeQuery } from '@we/query';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ConformanceHarness, ConformanceSubject } from './index';

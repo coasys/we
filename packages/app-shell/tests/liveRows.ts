@@ -2,7 +2,8 @@
  * A live query for a test: it opens on the rows it is given, and `push` is a change after that.
  * The shape is the one `LiveQuery<Page<row>>` has, so a model's `query` can return it as is.
  */
-import { createLivePool, createLiveQuery, type LivePage, type LivePool, type LiveQuery } from '@we/backend-shared';
+import { createLivePool, type LivePool } from '@we/backend-shared';
+import { createLiveQuery, type LivePage, type LiveQuery } from '@we/query';
 
 export function liveRows<T = unknown>(initial: T[]): LiveQuery<LivePage<T>> & { push: (rows: T[]) => void } {
   let rows = initial;

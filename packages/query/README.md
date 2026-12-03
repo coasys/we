@@ -5,8 +5,8 @@ is routed to it, and the reference engine that answers one in memory. No backend
 dependencies.
 
 It is WE's implementation of the query semantics in
-[`docs/spec/template/query.md`](../../docs/spec/template/query.md). `@we/backend-shared` re-exports all
-of it, so a backend or the shell reaches it through the contract as before.
+[`docs/spec/template/query.md`](../../docs/spec/template/query.md). Everything that speaks the query language imports it from here,
+the backend contract included: `@we/backend-shared` re-exports none of it.
 
 ## Why it is its own package
 

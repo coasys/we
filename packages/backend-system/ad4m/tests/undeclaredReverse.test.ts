@@ -5,13 +5,8 @@
  * read as coming from nowhere: the canvas dimmed every one of them with that call selected. The
  * link is there, owned by the call, and these pin that it is read from that side.
  */
-import {
-  createLiveQuery,
-  type EntityClass,
-  type LivePage as Page,
-  type QueryOptions,
-  type Snapshot,
-} from '@we/backend-shared';
+import { type EntityClass } from '@we/backend-shared';
+import { createLiveQuery, type LivePage as Page, type QueryOptions, type Snapshot } from '@we/query';
 import { describe, expect, it, vi } from 'vitest';
 
 import {

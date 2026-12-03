@@ -32,7 +32,6 @@ import {
   InMemoryBus,
   type LiveSource,
   manifestEntries,
-  type QueryOptions,
 } from '@we/backend-shared';
 import {
   createJsonShapeStore,
@@ -43,6 +42,7 @@ import {
   registerTransactionRunner,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
 import { inMemoryQueryAdapter } from './queryAdapter';

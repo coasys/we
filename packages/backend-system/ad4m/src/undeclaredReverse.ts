@@ -22,15 +22,9 @@
  * the next change, not at once. The executor reading an undeclared reverse link itself, in the same
  * query, is the real answer, and is what this is waiting for.
  */
-import {
-  type DatasetHandle,
-  type EntityClass,
-  type LivePage as Page,
-  type LiveQuery,
-  mapLiveQuery,
-  type QueryOptions,
-} from '@we/backend-shared';
+import { type DatasetHandle, type EntityClass } from '@we/backend-shared';
 import { CORE_MANIFEST, WE_NODE_RELATIONS } from '@we/entities/manifest';
+import { type LivePage as Page, type LiveQuery, mapLiveQuery, type QueryOptions } from '@we/query';
 
 import { toAd4mPredicate } from './containment';
 import { copyRow } from './recordTypes';

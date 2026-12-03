@@ -12,8 +12,8 @@
  * name an older executor sent, or a class nothing in WE registered. So the read does not depend on
  * which executor answered it.
  */
-import { type LivePage as Page, type LiveQuery, mapLiveQuery } from '@we/backend-shared';
 import { getEntityNameByTargetClass } from '@we/entities';
+import { type LivePage as Page, type LiveQuery, mapLiveQuery } from '@we/query';
 
 const SUBJECT_CLASS = '__subjectClass';
 const SUBJECT_CLASSES = '__subjectClasses';

@@ -6,7 +6,8 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
 import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
-import { createLivePool, createLiveView, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLiveView } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

@@ -3,8 +3,7 @@
 The backend contract: the typed surface the shell and feature modules consume, and every adapter
 under `backend-system/` implements. Nothing here names a backend. What this package holds is where
 the contract is _stated_ — the manifest an entity is declared in, the record contract a consumer
-relies on, and the ports a peer transport or a model is reached through — beside the query language
-it speaks, which is its own package (`@we/query`) and re-exported here. The reasons the layer exists
+relies on, and the ports a peer transport or a model is reached through — beside the query language it speaks, which is its own package (`@we/query`) and imported from there. The reasons the layer exists
 are in the directory README.
 
 ## What belongs here
@@ -12,9 +11,9 @@ are in the directory README.
 **Anything about getting data in and out, or talking to peers.**
 
 - `DataSource` / `EntityClass` / `MutationApi` — the read and write surface
-- The query language, re-exported from `@we/query` (`QueryIR`, the compiler, capability planning,
-  `routeQuery`, the compute-up engine, `LiveQuery` and its builders), so a backend or the shell reaches
-  it through the contract as before. What stays here is the part that needs the contract or zod: the
+- Not the query language: `QueryIR`, the compiler, capability planning, `routeQuery`, the compute-up
+  engine, `LiveQuery` and its builders are `@we/query`'s, and imported from it wherever they are used.
+  This package re-exports none of it, which a lint rule holds. What stays here is the part that needs the contract or zod: the
   IR's structural schemas (`queryIRSchema.ts`), validation against a manifest (`queryValidation.ts`)
   and the union over model handles (`unionByFanOut`). `LiveQuery` is what `EntityClass.query` returns;
   its behaviour is in `@we/query`'s README, and the conformance suite holds every backend to it.

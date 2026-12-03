@@ -16,8 +16,6 @@ import type {
   DatasetHandle,
   DatasetRef,
   EntityStatic,
-  LivePage,
-  LiveQuery,
   RecordInstance,
 } from '@we/backend-shared';
 import { isRecordExists, parseServerUrl, readAcross, trace } from '@we/backend-shared';
@@ -35,6 +33,7 @@ import {
   type PredictedWrite,
   Space,
 } from '@we/entities';
+import type { LivePage, LiveQuery } from '@we/query';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
 
 import { spaceStarterChoices } from '../../bundles/bundleStarter';

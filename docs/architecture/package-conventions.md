@@ -209,10 +209,10 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
 ```
 
 - **Dependencies point inward** toward the contract packages.
-- **`@we/query` is the innermost**: the query language, depending on nothing. `@we/backend-shared`
-  re-exports it, so a backend or a template reaches it through the contract as before, and a package
-  that describes reads without needing a backend imports it directly: `@we/graph-protocol` names its
-  query type, type-only, so it still has nothing at run time.
+- **`@we/query` is the innermost**: the query language, depending on nothing. Everything that speaks it imports it from there, the
+  backend contract included, which re-exports none of it. A package that describes reads without
+  needing a backend depends on it alone: `@we/graph-protocol` names its query type, type-only, so it
+  still has nothing at run time.
 - **No sideways edges.** No `templates → modules`, no `modules → modules`, no `backend-* → shell`.
   `@we/schema-kit` exists because of this rule rather than despite it: a module wanting a fragment the
   kit already had could only reach it through `modules → templates`, so the portable half moved inward
@@ -229,10 +229,10 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
 `@we/schema-shared` re-exports `@we/backend-shared`; the reverse would be circular, so
 `@we/module-shared` (which depends on both) is where anything genuinely straddling them belongs.
 
-`@we/expressions` sits between them: it depends on `@we/backend-shared` alone (for the where-object
-matcher) and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side,
-because `@we/entities` evaluates expressions in declared operations and depends only on the backend
-contract.
+`@we/expressions` sits between them: it depends on `@we/query` alone (for the where-object matcher)
+and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side, because
+`@we/entities` evaluates expressions in declared operations and depends on the backend contract and
+the query language, never on the schema side.
 
 ## A backend's gaps
 

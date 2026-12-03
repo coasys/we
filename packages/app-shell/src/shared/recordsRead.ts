@@ -11,14 +11,9 @@
  * lookup the renderer's `$getEntityForDataset` and the record kinds' `entityClass` make — so a module's
  * read sees exactly the classes a template rendering the same space could.
  */
-import {
-  frozenInDev,
-  type LivePage as Page,
-  type LiveQuery,
-  type LiveSource,
-  type QueryOptions,
-} from '@we/backend-shared';
+import { frozenInDev, type LiveSource } from '@we/backend-shared';
 import { boundLivePool, getEntity, getEntityForDataset } from '@we/entities';
+import { type LivePage as Page, type LiveQuery, type QueryOptions } from '@we/query';
 
 /** The part of a registered entity class a records read uses — the registry answers untyped. */
 interface ReadModel {

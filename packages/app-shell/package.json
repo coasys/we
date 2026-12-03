@@ -76,6 +76,7 @@
     "@we/module-transcribe": "workspace:*",
     "@we/optimism": "workspace:*",
     "@we/primitives": "workspace:*",
+    "@we/query": "workspace:*",
     "@we/reactivity": "workspace:*",
     "@we/reactivity-solid": "workspace:*",
     "@we/schema-kit": "workspace:*",

@@ -8,7 +8,6 @@
  * reads hold. Then the backend answers, the real run lands, and the stored rows say the same.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import type { LivePage, LiveQuery } from '@we/backend-shared';
 import {
   getEntity,
   getEntityForDataset,
@@ -17,6 +16,7 @@ import {
   withPredictions,
 } from '@we/entities';
 import { POLLS_MANIFEST } from '@we/module-polls';
+import type { LivePage, LiveQuery } from '@we/query';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

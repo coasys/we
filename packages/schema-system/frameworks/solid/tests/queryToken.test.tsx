@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { render } from '@solidjs/testing-library';
+import { type RendererStores } from '@we/backend-shared';
 import {
   type AdapterCapabilities,
   createLiveView,
@@ -7,8 +8,7 @@ import {
   planQuery,
   type QueryAdapter,
   type QueryIR,
-  type RendererStores,
-} from '@we/backend-shared';
+} from '@we/query';
 import type { SchemaNode } from '@we/schema-shared';
 import { createRoot, createSignal } from 'solid-js';
 import { render as webRender } from 'solid-js/web';
