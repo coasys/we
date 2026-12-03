@@ -130,6 +130,26 @@ export function createSpaceList(deps: SpaceListDeps) {
   const sectionSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
 
   /*
+    Going to a space, which the navigation part does — built after this one, so lent back through
+    `provideSpaceFocus`. A join with `focus` uses it: switching the dataset alone leaves an app whose
+    address names the space (Coasys's) drawing the old space's page around the new one.
+  */
+  const spaceFocus = hostSlot<(datasetId: string) => Promise<void>>();
+
+  /**
+   * Bring a joined space on screen. Where the address already names it — the space gate, which joins
+   * from the space's own address — the dataset is switched and the address kept, with whatever page
+   * and query it carries; anywhere else it is a move into the space, as a sidebar click is.
+   */
+  async function focusJoined(dataset: { id: string; sharedId?: string; sharedUri?: string }): Promise<void> {
+    const segs = routeStore.segments();
+    const addressed = segs[0] === 'space' && Boolean(segs[1]) && datasetAnswersTo(dataset, segs[1]);
+    const go = spaceFocus.get();
+    if (go && !addressed) return go(dataset.id);
+    await datasetStore.switchDataset(dataset.id);
+  }
+
+  /*
     ── The records ──────────────────────────────────────────────────────────────────────────────
 
     One part per dataset the agent holds that could be a space — never a system dataset, which holds
@@ -1024,7 +1044,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     // If already joined locally (by local id, shared id, or full URI), just focus the dataset.
     const existing = datasetStore.datasets().find((d) => datasetAnswersTo(d, id));
     if (existing) {
-      if (focus) await datasetStore.switchDataset(existing.id);
+      if (focus) await focusJoined(existing);
       return;
     }
 
@@ -1037,7 +1057,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       await inFlight;
       if (focus) {
         const joined = datasetStore.datasets().find((d) => datasetAnswersTo(d, id));
-        if (joined) await datasetStore.switchDataset(joined.id);
+        if (joined) await focusJoined(joined);
       }
       return;
     }
@@ -1076,7 +1096,7 @@ export function createSpaceList(deps: SpaceListDeps) {
 
     // Tracked, the dataset is a part of the list, which reads its record — or, if it has not synced
     // yet, follows it live once the space is on screen.
-    if (focus) await datasetStore.switchDataset(joinedRef.id);
+    if (focus) await focusJoined(joinedRef);
     trace('space', 'joined', { id: joinedRef.id });
   }
 
@@ -1279,6 +1299,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     spaceRows,
     onRemoved,
     provideSectionSwitch: sectionSwitch.provide,
+    provideSpaceFocus: spaceFocus.provide,
     identityDomain,
   };
 }

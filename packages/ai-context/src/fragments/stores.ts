@@ -777,7 +777,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openRecordRef:
         "(ref: string): goes to whatever a record reference names — the space, and the record's own page within it. Takes the whole `we:…` reference rather than its parts, so nothing outside the host restates where a record's page lives. A reference naming only a dataset opens the space; a relative one (`we:./…`) resolves against the space on screen; a person has no page, so nothing happens",
       joinSpace:
-        "(link: string): asks to join the space a link names — a share link, the backend's own address, or the id from either. The host asks the person first, in its own prompt naming the space and saying that joining shares who they are with its members; nothing happens until they agree, and a refusal is the nothing a blocked action answers, so onSuccess fires only on a join — chain navigation.navigateToSpace there to go to the space. Needs a press",
+        "(link: string): asks to join the space a link names — a share link, the backend's own address, or the id from either. The host asks the person first, in its own prompt naming the space and saying that joining shares who they are with its members; nothing happens until they agree, and a refusal is the nothing a blocked action answers, so onSuccess fires only on a join. A join goes to the space, as navigateToSpace does, unless the address already names it, which is kept — chain navigation.navigateToSpace with a view there to go to one of its pages. Needs a press",
     },
   },
   viewState: {

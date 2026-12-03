@@ -1797,7 +1797,7 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'navigation.join-agreed',
     contract: 'navigation',
-    note: 'Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.',
+    note: 'Agreed to, joining a space the person holds already goes to it, as navigateToSpace would; going to one of its pages is the template’s next call.',
     world: 'accepts',
     address: '/space/garden',
     observe: [...ADDRESS, 'navigation.spacePath', 'shell.spaces'],
