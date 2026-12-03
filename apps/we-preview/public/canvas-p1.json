@@ -389,7 +389,10 @@
       },
       "author": "did:agent:pilot-mara",
       "createdAt": "2025-09-12T10:00:00Z",
-      "relations": { "extracted": ["t-transcript", "t-decision", "t-task", "t-topic"] }
+      "relations": {
+        "extracted": ["t-transcript", "t-decision", "t-task", "t-topic"],
+        "recognised": ["card-budget"]
+      }
     },
     {
       "entity": "Placement",
