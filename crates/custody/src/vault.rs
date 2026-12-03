@@ -602,6 +602,15 @@ impl Vault for Unlocking<'_> {
     fn publish_done(&self, scid: &str, done: &Head) -> Result<(), VaultError> {
         self.vault.pending.publish_done(scid, done)
     }
+
+    fn mark_publish_refused(&self, scid: &str, refused: &Head) -> Result<(), VaultError> {
+        log::info!("custody: mark a kept event refused");
+        self.vault.pending.mark_publish_refused(scid, refused)
+    }
+
+    fn publish_refused(&self, scid: &str, place: &Head) -> Result<bool, VaultError> {
+        self.vault.pending.publish_refused(scid, place)
+    }
 }
 
 #[cfg(test)]

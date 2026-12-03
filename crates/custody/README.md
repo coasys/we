@@ -204,7 +204,9 @@ incept only; the master key stays where it rests.
 The same folder keeps what the identity client asks its vault to remember, none of it secret:
 
 - `pending-publishes.json`: a signed key-log event not yet seen in a served log, one per identity, so
-  a publish whose answer was lost is sent again rather than signed over.
+  a publish whose answer was lost is sent again rather than signed over. One whose publish the store
+  refused stays kept, written with `"refused": true`, and is not sent again, also after a restart.
+  Keeping an event again clears the mark, and forgetting the event removes it.
 - `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
   older, or another branch, is refused before the master key signs or seals anything.
 - `record-seen.json`: what this computer has accepted of the private record (its version, and the
