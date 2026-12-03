@@ -22,12 +22,17 @@ vi.mock('../src/drivers/display.ts', () => ({
 
 // An app whose identity window shows the words screen, as the window text gives it.
 let screenText = '';
+/** Set to have the app's window text fail to read, as an app that has gone does. */
+let textError = '';
 vi.mock('../src/drivers/desktop.ts', () => ({
   DesktopApp: {
     launch: async () => ({
       name: 'a',
       state: async () => ({ windows: [{ label: 'identity' }] }),
-      text: async () => screenText,
+      text: async () => {
+        if (textError) throw new Error(textError);
+        return screenText;
+      },
       stop: async () => {},
     }),
   },
@@ -58,6 +63,7 @@ async function runOne(s: Scenario, out = mkdtempSync(join(tmpdir(), 'acceptance-
 }
 
 beforeEach(() => {
+  textError = '';
   worldDir = mkdtempSync(join(tmpdir(), 'acceptance-world-'));
   writeFileSync(join(worldDir, 'app.log'), 'started\n');
 });
@@ -170,6 +176,24 @@ describe('what the runner publishes', () => {
     expect(readdirSync(dir).sort()).toEqual(['notes.txt', 'scan.json']);
     const scan = JSON.parse(readFileSync(join(dir, 'scan.json'), 'utf8'));
     expect(scan.withheld.sort()).toEqual([join(dir, '01-types-it.png'), join(dir, '01-types-it.txt')]);
+  });
+
+  it('keeps no screenshot of a window whose text it could not read, and says why', async () => {
+    textError = `the window cannot be read: it showed ${PASSPHRASE}`;
+    const { out, result, published } = await runOne(
+      scenario('unread-window', async (ctx) => {
+        await ctx.launchDesktop({ name: 'a' });
+        ctx.worldBuilt();
+        ctx.secrets.add('passphrase', 'the custody passphrase', PASSPHRASE);
+        await ctx.step('a step', [], async () => {});
+      }),
+    );
+    expect(result.steps[0].screenshot).toBeUndefined();
+    expect(result.steps[0].withheld).toBe(
+      'the window text of the app a was not read: the window cannot be read: it showed [the custody passphrase]',
+    );
+    expect(readdirSync(join(out, 'unread-window')).sort()).toEqual(['notes.txt', 'scan.json']);
+    expect(published).not.toContain(PASSPHRASE);
   });
 
   // Root reads a file whatever its mode says.

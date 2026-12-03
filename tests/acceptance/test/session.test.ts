@@ -147,3 +147,23 @@ describe.skipIf(!hasKeyring)('the keyring a driver starts', () => {
     expect(() => secretServiceItems(`unix:path=${join(root, 'none')}`, attribute)).toThrow(/did not answer/);
   });
 });
+
+describe.skipIf(process.platform !== 'linux')('a keyring that ends before it serves secrets', () => {
+  it('fails with the last lines it wrote, those still in the pipes too', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'we-acceptance-deadkeyring-'));
+    let proc: Proc | undefined;
+    try {
+      // In the daemon's place: it ends at once, and its reason is still on the way.
+      const spawn = () =>
+        (proc = new Proc('gnome-keyring', 'sh', ['-c', '(sleep 0.6; echo no-keyring-here) & exit 1'], {
+          log: join(root, 'keyring.log'),
+        }));
+      await expect(
+        startKeyring(spawn, { ...process.env, DBUS_SESSION_BUS_ADDRESS: `unix:path=${join(root, 'none')}` }),
+      ).rejects.toThrow(/exited before it served secrets; last lines:\nno-keyring-here/);
+    } finally {
+      await proc?.stop();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

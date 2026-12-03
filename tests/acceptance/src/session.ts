@@ -123,7 +123,11 @@ export async function startKeyring(spawnProc: SpawnProc, env: NodeJS.ProcessEnv)
   // Ready when the Secret Service owns its name on the bus: the daemon prints no line for that.
   const deadline = Date.now() + 15_000;
   while (!secretServiceOnBus(env)) {
-    if (keyring.exit) throw new Error(`the keyring exited before it served secrets; last lines:\n${keyring.tail(30)}`);
+    if (keyring.exit) {
+      // What is still in its pipes is read first: the last lines say why it ended.
+      await keyring.done();
+      throw new Error(`the keyring exited before it served secrets; last lines:\n${keyring.tail(30)}`);
+    }
     if (Date.now() > deadline) {
       await keyring.stop();
       throw new Error(`the keyring did not serve secrets within 15 s; last lines:\n${keyring.tail(30)}`);

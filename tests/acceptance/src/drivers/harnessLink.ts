@@ -30,7 +30,7 @@ export class HarnessLink {
   private readonly open = new Set<Socket>();
   private readonly pending = new Map<number, Pending>();
   private nextId = 1;
-  private waitingForApp: ((socket: Socket) => void)[] = [];
+  private waitingForApp: { connected: () => void; closed: () => void }[] = [];
   /** Connections refused for a wrong token, for the report. */
   refused = 0;
 
@@ -90,7 +90,7 @@ export class HarnessLink {
         greeted = true;
         clearTimeout(greeting);
         this.socket = socket;
-        for (const waiter of this.waitingForApp.splice(0)) waiter(socket);
+        for (const waiter of this.waitingForApp.splice(0)) waiter.connected();
         return;
       }
       const pending = this.pending.get(Number(message.id));
@@ -118,14 +118,21 @@ export class HarnessLink {
   connected(timeoutMs: number): Promise<void> {
     if (this.socket) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error(`the app did not dial the harness link in ${timeoutMs / 1000} s`)),
-        timeoutMs,
-      );
-      this.waitingForApp.push(() => {
-        clearTimeout(timer);
-        resolve();
-      });
+      const waiter = {
+        connected: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        closed: () => {
+          clearTimeout(timer);
+          reject(new Error('the harness link closed before the app dialled it'));
+        },
+      };
+      const timer = setTimeout(() => {
+        this.waitingForApp.splice(this.waitingForApp.indexOf(waiter), 1);
+        reject(new Error(`the app did not dial the harness link in ${timeoutMs / 1000} s`));
+      }, timeoutMs);
+      this.waitingForApp.push(waiter);
     });
   }
 
@@ -145,6 +152,8 @@ export class HarnessLink {
   }
 
   async close(): Promise<void> {
+    // A wait left running would keep this process alive until its deadline.
+    for (const waiter of this.waitingForApp.splice(0)) waiter.closed();
     // The server closes only once every connection has ended.
     for (const socket of this.open) socket.destroy();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));

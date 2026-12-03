@@ -7,7 +7,7 @@ import { type ChildProcess, spawn, type SpawnOptions } from 'node:child_process'
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 
-/** How long a stop waits for the output pipes to close before it ends the log anyway. */
+/** How long a wait for the output pipes to close lasts before it goes on without them. */
 const DRAIN_MS = 5000;
 
 export interface ProcOptions {
@@ -93,10 +93,13 @@ export class Proc {
         reject(new Error(`${this.label}: no ${what} in ${timeoutMs / 1000} s; last lines:\n${this.tail(30)}`));
       }, timeoutMs);
       this.waiters.push(waiter);
-      void this.exitPromise.then(() => {
+      void this.exitPromise.then(async () => {
+        if (!this.waiters.includes(waiter)) return;
+        // From here the exit is the answer, unless a line still in the pipes is the one awaited.
+        clearTimeout(timer);
+        await this.drained();
         if (!this.waiters.includes(waiter)) return;
         this.waiters.splice(this.waiters.indexOf(waiter), 1);
-        clearTimeout(timer);
         reject(new Error(`${this.label} exited before ${what}; last lines:\n${this.tail(30)}`));
       });
     });
@@ -106,10 +109,21 @@ export class Proc {
     return this.lines.slice(-n).join('\n');
   }
 
-  /** Waits for it to end by itself. */
+  /** Waits for it to end by itself, and for what it printed to be read. */
   async done(): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
     await this.exitPromise;
+    await this.drained();
     return this.exited!;
+  }
+
+  /**
+   * Waits for the output pipes to close, so that every line has been read: a process can exit with
+   * lines still in them. A process it started can hold a pipe open, so the wait is bounded.
+   */
+  private async drained(): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([this.closed, new Promise<void>((resolve) => (timer = setTimeout(resolve, DRAIN_MS)))]);
+    clearTimeout(timer);
   }
 
   /** Stops it and its process group: SIGTERM, then SIGKILL after `graceMs`. */
@@ -123,11 +137,8 @@ export class Proc {
     }
     // A process of the group can outlive its leader (a WebKit web process): end the group.
     if (pid !== undefined) signalGroup(pid, 'SIGKILL');
-    // Its last lines can still be in the pipes: the log ends once they have closed. A process outside
-    // the group can hold a pipe open, so the wait is bounded.
-    let drain: NodeJS.Timeout | undefined;
-    await Promise.race([this.closed, new Promise<void>((resolve) => (drain = setTimeout(resolve, DRAIN_MS)))]);
-    clearTimeout(drain);
+    // Its last lines can still be in the pipes: the log ends once they have closed.
+    await this.drained();
     this.child.stdout?.destroy();
     this.child.stderr?.destroy();
     await new Promise<void>((resolve) => this.out.end(() => resolve()));

@@ -172,7 +172,11 @@ async function runOne(scenario: Scenario, options: RunOptions): Promise<Scenario
   // What leaves the runner (the report, the console, an issue) is published, not scanned: every
   // recorded secret is redacted from it.
   failure = failure && secrets.redact(failure);
-  for (const step of steps) if (step.error) step.error = secrets.redact(step.error);
+  for (const step of steps) {
+    if (step.error) step.error = secrets.redact(step.error);
+    // It can quote why a window could not be read.
+    if (step.withheld) step.withheld = secrets.redact(step.withheld);
+  }
 
   return {
     id: scenario.meta.id,
@@ -198,7 +202,10 @@ class StepFailure extends Error {
   }
 }
 
-/** Keeps what the person saw after a step, or says which secret it showed and keeps nothing. */
+/**
+ * Keeps what the person saw after a step, or says why it keeps nothing of it. The scan cannot read
+ * pixels, so a screenshot is kept only beside the text of every window it can show.
+ */
 async function keepScreen(
   step: StepResult,
   n: number,
@@ -212,13 +219,14 @@ async function keepScreen(
     return;
   }
   const base = `${String(n).padStart(2, '0')}-${slug(step.name)}`;
+  let shot: Buffer | undefined;
   try {
-    writeFileSync(join(dir, `${base}.png`), display.screenshot());
-    step.screenshot = `${base}.png`;
+    shot = display.screenshot();
   } catch (error) {
     step.error ??= `no screenshot: ${error instanceof Error ? error.message : String(error)}`;
   }
   const texts: string[] = [];
+  let unread: string | undefined;
   for (const app of apps) {
     try {
       const { windows } = await app.state();
@@ -226,14 +234,22 @@ async function keepScreen(
         if (label !== 'main' && label !== 'identity') continue;
         texts.push(`── ${app.name} · ${label} ──\n${await app.text(label)}`);
       }
-    } catch {
-      // The app has gone (a step that stops it): no text to keep.
+    } catch (error) {
+      // An app that has gone (a step that stops it), or a window that cannot be read.
+      unread ??= `the window text of the app ${app.name} was not read: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
   if (texts.length) {
     writeFileSync(join(dir, `${base}.txt`), texts.join('\n\n'));
     step.text = `${base}.txt`;
   }
+  if (!shot) return;
+  if (unread || !texts.length) {
+    step.withheld = unread ?? 'there was no window text to scan beside it';
+    return;
+  }
+  writeFileSync(join(dir, `${base}.png`), shot);
+  step.screenshot = `${base}.png`;
 }
 
 /**

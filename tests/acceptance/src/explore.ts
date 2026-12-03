@@ -38,8 +38,12 @@ async function main() {
     await serve(app, display);
     await app.stop();
   } finally {
-    await world.stop();
-    await display?.stop();
+    try {
+      await world.stop();
+    } finally {
+      // A world that did not stop still leaves no X server behind, and its error stands.
+      await display?.stop();
+    }
   }
 }
 

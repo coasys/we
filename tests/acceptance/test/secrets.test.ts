@@ -176,6 +176,16 @@ describe('the secret ledger and its scanner', () => {
     }
   });
 
+  it('redacts words with numbers directly beside them, as the scanner reads them', () => {
+    const ledger = new SecretLedger();
+    ledger.addWords('the 12 words', WORDS);
+    const numbered = WORDS.map((w, i) => `${i + 1}${w}`).join('') + '13';
+    expect(wordRun(Buffer.from(numbered), WORDS)).toBeGreaterThanOrEqual(0);
+    expect(ledger.redact(numbered)).toBe(WORDS.map((_, i) => `${i + 1}[the 12 words]`).join('') + '13');
+    // A longer word that holds one is another word.
+    expect(ledger.redact('1members2')).toBe('1members2');
+  });
+
   it('redacts each form of a secret, and the 12 words only as whole words', () => {
     const ledger = new SecretLedger();
     ledger.add('passphrase', 'the passphrase', 'a long "quoted" passphrase');

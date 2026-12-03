@@ -15,7 +15,10 @@ export async function identityScreen(app: DesktopApp, title: string, timeoutMs =
   );
 }
 
-/** The account form of a first run: a name and a password typed twice. */
+/**
+ * The account form of a first run: a name and a password typed twice. The new account is then asked
+ * where its AI runs, which the person skips.
+ */
 export async function createAccount(app: DesktopApp, ctx: ScenarioContext, name: string): Promise<void> {
   const password = `wallet password ${ctx.world.dir.slice(-6)}`;
   ctx.secrets.add('password', 'the account password', password);
@@ -24,6 +27,8 @@ export async function createAccount(app: DesktopApp, ctx: ScenarioContext, name:
   await app.type('main', 'Password...', password);
   await app.type('main', 'Confirm password...', password);
   await app.press('main', 'Create account');
+  await app.waitForText('main', 'Set up AI', 180_000);
+  await app.press('main', 'Skip for now');
 }
 
 export interface MadeIdentity {
@@ -76,7 +81,7 @@ export async function makeIdentity(
       await app.press('main', 'Make my identity here');
       await app.waitForWindow('identity', true);
       // The window opens on the words: this step ends on them, so it keeps no screen.
-      await identityScreen(app, 'Your 12 words');
+      await identityScreen(app, 'Save your recovery phrase');
     },
     { shows: 'the 12 words' },
   );
@@ -85,20 +90,17 @@ export async function makeIdentity(
     'The identity window shows the 12 words, and goes on only once the person says they wrote them down',
     ['the words show on this computer only, in the identity window', 'the person confirms they wrote them down'],
     async () => {
-      await identityScreen(app, 'Your 12 words');
+      await identityScreen(app, 'Save your recovery phrase');
       words = await app.eval<string[]>(
         'identity',
         `return [...document.querySelectorAll('.word')].map((w) => w.childNodes[1].textContent.trim());`,
       );
       check(words.length === 12, `the screen shows ${words.length} words, not 12`);
       ctx.secrets.addWords('the 12 words', words);
-      const blocked = await app.eval<boolean>(
-        'identity',
-        `return h.controls('I wrote them down')[0]?.disabled === true;`,
-      );
-      check(blocked, '"I wrote them down" can be pressed before the person says they understand');
+      const blocked = await app.eval<boolean>('identity', `return h.controls('Continue')[0]?.disabled === true;`);
+      check(blocked, '"Continue" can be pressed before the person says they understand');
       await app.eval('identity', `h.tick('I understand'); return true;`);
-      await app.press('identity', 'I wrote them down');
+      await app.press('identity', 'Continue');
     },
     { shows: 'the 12 words' },
   );
@@ -107,7 +109,7 @@ export async function makeIdentity(
     'Two words are checked: a wrong answer is refused, the right ones go on',
     ['two random words are checked', 'a wrong answer does not go on'],
     async () => {
-      const text = await identityScreen(app, 'Check two words');
+      const text = await identityScreen(app, 'Confirm your recovery phrase');
       const positions = [...text.matchAll(/^Word (\d+)$/gm)].map((m) => Number(m[1]));
       check(
         positions.length === 2 && positions.every((p) => p >= 1 && p <= 12),
@@ -129,14 +131,14 @@ export async function makeIdentity(
         30_000,
         'the reason a wrong answer is refused',
       );
-      const again = await identityScreen(app, 'Check two words');
+      const again = await identityScreen(app, 'Confirm your recovery phrase');
       const asked = [...again.matchAll(/^Word (\d+)$/gm)].map((m) => Number(m[1]));
       check(asked.join() === positions.join(), 'a wrong answer changed which words are asked for');
-      check(!again.includes('Protect your master key'), 'a wrong answer went on');
+      check(!again.includes('Create a passphrase'), 'a wrong answer went on');
       await app.type('identity', `Type word ${a}`, words[a - 1]);
       await app.type('identity', `Type word ${b}`, words[b - 1]);
       await app.press('identity', 'Confirm');
-      await identityScreen(app, 'Protect your master key with a passphrase');
+      await identityScreen(app, 'Create a passphrase');
     },
     // The right answers are words of the phrase, typed in fields a screenshot would show, and a
     // failure here can end on them.
@@ -147,11 +149,11 @@ export async function makeIdentity(
     'A passphrase protects the master key: a short one is refused',
     ['the master key rests behind a passphrase of 15 characters or more'],
     async () => {
-      await identityScreen(app, 'Protect your master key with a passphrase');
+      await identityScreen(app, 'Create a passphrase');
       await app.type('identity', 'Passphrase', 'too short');
-      await app.type('identity', 'Type it again', 'too short');
+      await app.type('identity', 'Confirm passphrase', 'too short');
       await app.press('identity', 'Continue');
-      await identityScreen(app, 'Protect your master key with a passphrase');
+      await identityScreen(app, 'Create a passphrase');
       await app.waitFor(
         'identity',
         `return document.querySelector('.error')?.textContent || '';`,
@@ -159,7 +161,7 @@ export async function makeIdentity(
         'the reason a short passphrase is refused',
       );
       await app.type('identity', 'Passphrase', passphrase);
-      await app.type('identity', 'Type it again', passphrase);
+      await app.type('identity', 'Confirm passphrase', passphrase);
       await app.press('identity', 'Continue');
     },
   );
@@ -168,13 +170,10 @@ export async function makeIdentity(
     'The identity exists: this computer is d1 in its key log',
     ['the identity is made and this computer speaks for it as d1'],
     async () => {
-      const ready = await identityScreen(app, 'Your identity exists now', 180_000);
+      const ready = await identityScreen(app, 'Identity created', 180_000);
       did = /did:scid:coasys:1:[1-9A-HJ-NP-Za-km-z]+/.exec(ready)?.[0] ?? '';
       check(did, `the ready screen names no identity:\n${ready}`);
-      check(
-        ready.includes('This computer is d1 in your key log.'),
-        'the ready screen does not say this computer is d1',
-      );
+      check(ready.includes('Listed as d1 in your key log.'), 'the ready screen does not say this computer is d1');
       await app.press('identity', 'Done');
       await app.waitForWindow('identity', false);
     },

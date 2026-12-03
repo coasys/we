@@ -72,6 +72,21 @@ describe.skipIf(process.platform !== 'linux')('the local world', () => {
     };
   }
 
+  it('says why it could not start, also when stopping what did start fails', async () => {
+    const fixture = checkout();
+    script(fixture.checkout.identityStore, 'echo no database >&2\nexit 1');
+    const stop = vi.spyOn(LocalWorld.prototype, 'stop').mockRejectedValue(new Error('still running: store'));
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(LocalWorld.start(fixture.checkout)).rejects.toThrow('exited before listening line');
+      expect(said).toHaveBeenCalledWith(expect.stringContaining('still running: store'));
+      dirs.push((stop.mock.contexts[0] as LocalWorld).dir);
+    } finally {
+      stop.mockRestore();
+      said.mockRestore();
+    }
+  });
+
   it('stops an executor’s `init` that is still running when the world stops', async () => {
     const fixture = checkout();
     const world = await LocalWorld.start(fixture.checkout);
@@ -135,6 +150,33 @@ describe.skipIf(process.platform !== 'linux')('a process of the world', () => {
     await proc.stop();
     expect(Date.now() - from).toBeLessThan(8000);
   }, 15_000);
+
+  // A process of the group holds the pipes and writes after the leader has ended, as unread output
+  // is still in them when `exit` is reported.
+  const LATE = '(sleep 0.4; echo the-reason) & exit 1';
+
+  it('reads a line still in the pipes when it exits, before it answers a wait', async () => {
+    const { proc } = start(LATE);
+    try {
+      await expect(proc.waitFor((l) => l === 'the-reason', 10_000, 'the reason')).resolves.toBe('the-reason');
+    } finally {
+      await proc.stop();
+    }
+  });
+
+  it('has its last lines in the failure of a wait, and once it is done', async () => {
+    const waited = start(LATE).proc;
+    const done = start(LATE).proc;
+    try {
+      await expect(waited.waitFor(() => false, 10_000, 'a line')).rejects.toThrow(
+        /exited before a line; last lines:\nthe-reason/,
+      );
+      await done.done();
+      expect(done.tail(1)).toBe('the-reason');
+    } finally {
+      await Promise.all([waited.stop(), done.stop()]);
+    }
+  });
 
   it('puts what it prints in its log and not on the runner’s own output', async () => {
     vi.stubEnv('ACCEPTANCE_VERBOSE', '1');

@@ -90,29 +90,35 @@ const scenario = (vault: Vault) =>
       );
 
       await ctx.step(
-        'Settings → Devices lists this computer as d1, valid',
+        'Settings → Devices lists this computer as d1, active',
         ['the person sees this computer as the identity’s first device'],
         async () => {
           await openSettings(app, 'Devices');
           const page = await settingsPage(app, 'Devices', 'd1 · added at #0');
-          check(/This computer\nd1 · added at #0\nValid/.test(page), `the device list says:\n${page}`);
-          check(page.includes('Add a device'), 'this computer keeps the master key, so it offers "Add a device"');
+          check(/This computer\nd1 · added at #0\nActive/.test(page), `the device list says:\n${page}`);
+          // The page names "Link a device" even where it cannot be done, as an inert preview: only a
+          // button the person can press counts as the offer.
+          const offered = await app.eval<boolean>(
+            'main',
+            `return h.controls('Link a device').some((el) => !el.closest('[inert]'));`,
+          );
+          check(offered, 'this computer keeps the master key, so it offers "Link a device"');
         },
       );
 
       await ctx.step(
-        'Settings → Security → Key log shows one event: the identity was made',
+        'Settings → Security → Key log shows one entry: the identity was made',
         ['the person sees the key log'],
         async () => {
           await app.press('main', 'Security');
           const security = await settingsPage(app, 'Security', 'Key log');
-          check(security.includes('1 event'), `the Security page does not count one event:\n${security}`);
-          await app.press('main', 'See the log');
-          const log = await settingsPage(app, 'Key log', 'Created your identity');
-          check(/#0\nCreated your identity\nwith d1 · This computer/.test(log), `the key log says:\n${log}`);
+          check(security.includes('1 entry'), `the Security page does not count one entry:\n${security}`);
+          await app.press('main', 'View log');
+          const log = await settingsPage(app, 'Key log', 'Created identity');
+          check(/#0\nCreated identity\nwith d1 · This computer/.test(log), `the key log says:\n${log}`);
           check(
-            log.includes('The shared store signed this log up to #0.'),
-            'the key log does not say the store signed it',
+            log.includes('Confirmed by the identity store up to #0.'),
+            'the key log does not say the store confirmed it',
           );
         },
       );

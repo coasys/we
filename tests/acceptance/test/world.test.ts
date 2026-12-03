@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
@@ -8,7 +9,7 @@ import { createInterface } from 'node:readline';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { assertPortFree } from '../src/drivers/desktop.ts';
+import { assertPortFree, processesUnder } from '../src/drivers/desktop.ts';
 import { xwdToPng } from '../src/drivers/display.ts';
 import { HarnessLink } from '../src/drivers/harnessLink.ts';
 import { resolveCheckout } from '../src/world/checkout.ts';
@@ -152,6 +153,22 @@ describe('the harness link', () => {
     }
   });
 
+  it('ends a wait for the app when it closes, leaving no timer', async () => {
+    const link = await HarnessLink.listen();
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      const waiting = expect(link.connected(120_000)).rejects.toThrow('closed before the app dialled');
+      await link.close();
+      await waiting;
+      const at = set.mock.calls.findIndex((call) => call[1] === 120_000);
+      expect(cleared).toHaveBeenCalledWith(set.mock.results[at].value);
+    } finally {
+      set.mockRestore();
+      cleared.mockRestore();
+    }
+  });
+
   it('closes while a connection that has not greeted is open', async () => {
     const link = await HarnessLink.listen();
     const silent = createConnection(link.port, '127.0.0.1');
@@ -210,6 +227,28 @@ describe('the checkout', () => {
       if (next instanceof Error) expect(next.message).toMatch(/no Electron in/);
       else expect(next.app).toBe(app);
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe.skipIf(process.platform !== 'linux')('the processes an app leaves', () => {
+  it('are those that name its folder or a path in it, not a folder whose name only starts the same', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'we-acceptance-processes-'));
+    const root = join(dir, 'desktop-a');
+    const sleeper = (args: string[], env: NodeJS.ProcessEnv = {}) =>
+      spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)', '--', ...args], {
+        env: { PATH: process.env.PATH, ...env },
+        stdio: 'ignore',
+      });
+    const named = [sleeper([root]), sleeper([`--user-data-dir=${root}/electron`]), sleeper([], { HOME: root })];
+    const other = [sleeper([`${root}b`]), sleeper([], { HOME: `${root}b/home` })];
+    try {
+      await Promise.all([...named, ...other].map((child) => new Promise((r) => child.once('spawn', r))));
+      const found = processesUnder(root).map((line) => Number(line.split(' ')[0]));
+      expect(found.sort()).toEqual(named.map((child) => child.pid!).sort());
+    } finally {
+      for (const child of [...named, ...other]) child.kill('SIGKILL');
       rmSync(dir, { recursive: true, force: true });
     }
   });

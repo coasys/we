@@ -606,7 +606,10 @@ function openIdentityWindow({ onClosed }) {
   return win;
 }
 
-// Start HTTP servers to serve bundled apps (production only)
+/**
+ * Start HTTP servers to serve bundled apps (production only). Answers whether the launcher holds
+ * port 9080: the app's window loads from there, so until it does, whatever answers is not this app.
+ */
 function startAppServer() {
   console.log('🚀 Starting application servers...\n');
 
@@ -649,21 +652,28 @@ function startAppServer() {
       spawned the detached executor and the custody sidecar, and only `quit` fires `before-quit`,
       which stops them. `exit` would leave both running with no app.
     */
-    launcherApp.listen(9080, (error) => {
-      if (error) {
-        console.error('[main] The WE launcher could not listen on port 9080:', error.message);
-        dialog.showErrorBox(
-          'The app could not start',
-          `Port 9080 is taken by another program, and the app serves its interface there.\n\n${error.message}\n\nStop the other program (another WE?) and start the app again.`,
-        );
-        app.quit();
-        return;
-      }
-      console.log('   ✓ WE launcher listening on port 9080\n');
+    return new Promise((resolve) => {
+      launcherApp.listen(9080, (error) => {
+        if (error) {
+          console.error('[main] The WE launcher could not listen on port 9080:', error.message);
+          dialog.showErrorBox(
+            'The app could not start',
+            `Port 9080 is taken by another program, and the app serves its interface there.\n\n${error.message}\n\nStop the other program (another WE?) and start the app again.`,
+          );
+          app.quit();
+          resolve(false);
+          return;
+        }
+        console.log('   ✓ WE launcher listening on port 9080\n');
+        resolve(true);
+      });
     });
-  } else {
-    console.warn('⚠️  WE launcher directory not found at:', launcherDir);
   }
+  // Nothing of this app's would answer on port 9080, so its window must not load from there.
+  console.error('[main] WE launcher directory not found at:', launcherDir);
+  dialog.showErrorBox('The app could not start', `The app's interface is missing at ${launcherDir}.`);
+  app.quit();
+  return Promise.resolve(false);
 }
 
 /**
@@ -1244,10 +1254,8 @@ handle('get-desktop-sources', async () => {
 });
 
 app.whenReady().then(async () => {
-  // Start the app server in production (serves bundled Flux)
-  if (!process.env.VITE_DEV_SERVER_URL) {
-    startAppServer();
-  }
+  // Start the app server in production (serves bundled Flux). A dev server needs no launcher.
+  const launcher = process.env.VITE_DEV_SERVER_URL ? Promise.resolve(true) : startAppServer();
 
   if (process.env.WE_EXTERNAL_AD4M_PORT && process.env.WE_EXTERNAL_AD4M_TOKEN) {
     ad4mPort = Number(process.env.WE_EXTERNAL_AD4M_PORT);
@@ -1268,6 +1276,10 @@ app.whenReady().then(async () => {
       return;
     }
   }
+
+  // No window before the launcher holds its port: its page would get the app's preload, and its
+  // origin would pass for the app's own. A failed bind has said why and asked the app to quit.
+  if (!(await launcher)) return;
 
   // Quit while the executor started: no window for an app on its way out.
   if (appQuitting) return;

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { heading, type Screen } from '../../../packages/identity-window/src/screens.ts';
 import { runScenarios } from '../src/runner.ts';
 import { defineScenario } from '../src/scenario.ts';
 import { SCENARIOS } from '../src/scenarios/index.ts';
@@ -72,17 +73,63 @@ describe('what a scenario may do', () => {
   }
 });
 
+/** A screen's title, as the identity window itself words it. */
+const title = (screen: Screen) => heading(screen).title;
+
+/**
+ * Every title a scenario may wait for, with the key ids and names the scenarios use. A change of
+ * wording in the identity window fails here, not only in a nightly run.
+ */
+const TITLES = new Set(
+  (
+    [
+      { screen: 'show-words', words: [] },
+      { screen: 'confirm-words', positions: [1, 2], error: null },
+      { screen: 'set-passphrase', error: null },
+      { screen: 'enter-passphrase', error: null },
+      { screen: 'identity-ready', did: '', keyId: 'd1' },
+      { screen: 'offer', link: '', qrSvg: '', expires: 0 },
+      { screen: 'match', code: '', hint: 'server b' },
+      { screen: 'linked', seq: 1 },
+      { screen: 'revoke-confirm', keyId: 'd2', passphrase: true, error: null },
+      { screen: 'revoked', keyId: 'd2', seq: 2 },
+    ] satisfies Screen[]
+  ).map(title),
+);
+
+describe('the identity window’s screens', () => {
+  it('are waited for by the titles the window shows', () => {
+    const waited = ['flows', 'scenarios'].flatMap((folder) =>
+      readdirSync(join(import.meta.dirname, '../src', folder)).flatMap((file) =>
+        [
+          ...readFileSync(join(import.meta.dirname, '../src', folder, file), 'utf8').matchAll(
+            /identityScreen\(app, '([^']+)'/g,
+          ),
+        ].map((m) => m[1]),
+      ),
+    );
+    expect(waited.length).toBeGreaterThan(8);
+    expect(waited.filter((t) => !TITLES.has(t))).toEqual([]);
+  });
+});
+
 /**
  * Screens that show a secret, by their title, and the secret. A step that waits for one of them
  * ends on it or passes through it, so it declares `shows`: the runner then keeps no screenshot of
  * it, which the scan could not read, and no window text.
  */
 const SECRET_SCREENS = new Map([
-  ['Your 12 words', 'the 12 words'],
+  [title({ screen: 'show-words', words: [] }), 'the 12 words'],
   // Asks for two of the words, and a refused answer stays on screen.
-  ['Check two words', 'the 12 words'],
-  ['Send this link to your device', 'the offer link'],
+  [title({ screen: 'confirm-words', positions: [1, 2], error: null }), 'the 12 words'],
+  [title({ screen: 'offer', link: '', qrSvg: '', expires: 0 }), 'the offer link'],
 ]);
+
+/**
+ * Whether a step waits for the identity window to show this title. Only that counts: a title may also
+ * be the words on a control of the main window ("Link a device" is both).
+ */
+const waitsFor = (call: string, title: string) => call.includes(`identityScreen(app, '${title}'`);
 
 /** Each step a source runs (`step(` or `ctx.step(`), as the text of its whole call. */
 function stepCalls(text: string): string[] {
@@ -121,7 +168,7 @@ describe('what a step keeps', () => {
 
   it('finds the steps that reach a secret screen', () => {
     const reaching = all.flatMap(({ text }) =>
-      stepCalls(text).filter((call) => [...SECRET_SCREENS.keys()].some((title) => call.includes(`'${title}'`))),
+      stepCalls(text).filter((call) => [...SECRET_SCREENS.keys()].some((title) => waitsFor(call, title))),
     );
     // The first-run step that opens on the words, the words step, and the offer link step.
     expect(reaching.length).toBeGreaterThanOrEqual(3);
@@ -131,7 +178,7 @@ describe('what a step keeps', () => {
     it(`${file}: every step that reaches a screen with a secret on it declares shows`, () => {
       for (const call of stepCalls(text)) {
         for (const [title, secret] of SECRET_SCREENS) {
-          if (!call.includes(`'${title}'`)) continue;
+          if (!waitsFor(call, title)) continue;
           const name = /step\(\s*(['"`])(.*?)\1/s.exec(call)?.[2];
           expect(call, `the step "${name}" reaches "${title}"`).toContain(`shows: '${secret}'`);
         }

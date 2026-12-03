@@ -168,7 +168,9 @@ export class SecretLedger {
       const forms = entry.forms.map((f) => f.toString('utf8')).sort((a, b) => b.length - a.length);
       for (const form of forms) out = out.split(form).join(mark);
       for (const word of entry.words ?? []) {
-        out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(word)}(?![\\p{L}\\p{N}])`, 'giu'), mark);
+        // Where `wordRun` would read it as a word of its own: a run of ASCII letters, so a number
+        // beside it separates it, and a longer word that holds it is left alone.
+        out = out.replace(new RegExp(`(?<![A-Za-z])${escapeRegExp(word)}(?![A-Za-z])`, 'gi'), mark);
       }
     }
     return out;

@@ -356,14 +356,25 @@ function chromiumSandboxStarts(electron: string): boolean {
   );
 }
 
+/** Whether `text` names the path `root` itself or something under it, not merely a longer name. */
+function namesPath(text: Buffer, root: string): boolean {
+  const length = Buffer.byteLength(root);
+  for (let at = text.indexOf(root); at >= 0; at = text.indexOf(root, at + 1)) {
+    const next = text[at + length];
+    // A longer path, the end of an argument or a variable, or the end of the buffer.
+    if (next === undefined || next === 0 || next === '/'.charCodeAt(0)) return true;
+  }
+  return false;
+}
+
 /** Processes of this user whose command line or environment names `root`. */
-function processesUnder(root: string): string[] {
+export function processesUnder(root: string): string[] {
   const found: string[] = [];
   for (const pid of readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
     if (Number(pid) === process.pid) continue;
     try {
       const cmdline = readFileSync(`/proc/${pid}/cmdline`);
-      if (cmdline.includes(root) || readFileSync(`/proc/${pid}/environ`).includes(root)) {
+      if (namesPath(cmdline, root) || namesPath(readFileSync(`/proc/${pid}/environ`), root)) {
         found.push(`${pid} ${cmdline.toString().replaceAll('\0', ' ').trim().slice(0, 160)}`);
       }
     } catch {

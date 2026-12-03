@@ -46,7 +46,8 @@ cli ─ runner ─┬─ local world: identity-store (temp database), executors,
   production. Where Chromium's sandbox cannot start (Ubuntu 24.04 refuses unprivileged user
   namespaces, and `chrome-sandbox` in `node_modules` is not setuid root), the driver says so and
   runs the app with `--no-sandbox`; CI makes the helper setuid, so the run there is sandboxed. An
-  app that leaves a process naming its folder running after it stops fails the scenario. A scenario
+  app that leaves a process naming its folder, or a path in it, running after it stops fails the
+  scenario. A scenario
   then acts in the main window and the identity window as a person: it reads the text on screen,
   presses a control by its words (or by its icon, where it has no words), types into a field by its
   label. The harness build adds no command and no capability to the app; it reaches the windows
@@ -70,10 +71,13 @@ cli ─ runner ─┬─ local world: identity-store (temp database), executors,
   the scenario. The scan reads bytes, not pixels, so it cannot read a screenshot: a step that ends on
   or passes through a screen with a secret on it (the words, the two checked, the offer link)
   declares `shows`, and then keeps no screenshot and no window text, whether it passes or fails; the
-  report says why. `test/rules.test.ts` fails a step that reaches such a screen without `shows`.
+  report says why. `test/rules.test.ts` fails a step that reaches such a screen without `shows`. It
+  takes the identity window's titles from the window's own `heading()`, and also fails a flow that
+  waits for a title the window does not have.
 - **The report** (`results/<time>/`, or `--out`): `summary.md` and `report.json`, and per scenario
   a screenshot and the window text after each step that does not declare `shows`, its notes and its
-  scan.
+  scan. A screenshot is kept only beside the text of every window of every running app: where a
+  window's text cannot be read, the step keeps no screenshot and the report says why.
   The report is what a run publishes, so every secret in the ledger is redacted from a failure
   before the report, the console or an issue holds it. A step that shows a secret keeps nothing of
   its failure's message, which can quote the screen. A kept file in which the scan finds a secret is
@@ -86,12 +90,12 @@ cli ─ runner ─┬─ local world: identity-store (temp database), executors,
 
 `pnpm --filter @we/acceptance acceptance --list` lists them and their state.
 
-| Scenario                                                                                                                                | State                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make-an-identity`                                                                                                                      | On. Desktop first run: an account, "Make my identity here", the 12 words, two checked (a wrong answer refused), a passphrase (a short one refused), the identity ready as d1; then Settings shows this computer as d1 and the key log's first event; only the identity window ran the identity flow. |
-| `make-an-identity-os-vault`                                                                                                             | On. The same first run with the session's Secret Service as the vault (`vault: 'os'`), and a check that the Secret Service holds the identity's item and no file does.                                                                                                                               |
-| `add-and-revoke-a-device`                                                                                                               | On. After the first run, a server started for the person (`--operator`) claims the offer link from Settings → Devices → Add a device; both show the same match code; the person confirms; the server is d2. Then the person revokes d2. A wrong passphrase is refused at each unlock.                |
-| `start-now-then-identity`, `link-a-second-desktop`, `link-a-phone`, `restore-with-words`, `replace-the-master-key`, `log-out-only-copy` | Pending, each with its reason.                                                                                                                                                                                                                                                                       |
+| Scenario                                                                                                                                | State                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `make-an-identity`                                                                                                                      | On. Desktop first run: an account (AI set-up skipped), "Make my identity here", the 12 words, two checked (a wrong answer refused), a passphrase (a short one refused), the identity ready as d1; then Settings shows this computer as d1 and the key log's first entry; only the identity window ran the identity flow. |
+| `make-an-identity-os-vault`                                                                                                             | On. The same first run with the session's Secret Service as the vault (`vault: 'os'`), and a check that the Secret Service holds the identity's item and no file does.                                                                                                                                                   |
+| `add-and-revoke-a-device`                                                                                                               | On. After the first run, a server started for the person (`--operator`) claims the offer link from Settings → Devices → Link a device; both show the same match code; the person confirms; the server is d2. Then the person revokes d2. A wrong passphrase is refused at each unlock.                                   |
+| `start-now-then-identity`, `link-a-second-desktop`, `link-a-phone`, `restore-with-words`, `replace-the-master-key`, `log-out-only-copy` | Pending, each with its reason.                                                                                                                                                                                                                                                                                           |
 
 ## Run it on a computer
 
@@ -104,6 +108,10 @@ Linux with Xvfb, `dbus-run-session` and (for `vault: 'os'`) `gnome-keyring`. The
    cd tests/js && pnpm run prepare-test-local
    ```
 
+   A fresh checkout needs more before both (Deno, a build of `core`, the Deno snapshot, the
+   dashboard's `dist` folder, the `hc` toolchain): `.github/workflows/acceptance.yaml` has the
+   steps in order.
+
 2. The Electron app, for the Coasys seed, starting that checkout's executor, and the custody
    sidecar's harness build (`crates/custody/README.md`):
 
@@ -115,8 +123,8 @@ Linux with Xvfb, `dbus-run-session` and (for `vault: 'os'`) `gnome-keyring`. The
 
    The run refuses to start when the app names another executor, or the sidecar beside the app is
    not the harness build, and says what to run. A launch refuses while another process holds port
-   9080, where the app serves its renderer and loads it from: the app ends on the bind error with a
-   message, and before that fix the run would have tested whatever answered on that port.
+   9080, where the app serves its renderer and loads it from. The app itself makes no window until
+   its server holds that port, and quits with a message when it cannot.
 
 3. The scenarios:
 

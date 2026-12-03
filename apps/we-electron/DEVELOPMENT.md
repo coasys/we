@@ -172,11 +172,11 @@ It is never in a shipped app: `electron-builder.config.js` leaves the file out o
 `main.js` imports it only when the app is not packaged and a link is named (`harness.test.js` checks
 both). So the run starts the app unpackaged — `electron apps/we-electron`, with the release renderer
 bundle (`dist/`, built by `pnpm build`, no dev server) and the custody sidecar's harness build where
-the unpackaged app finds it:
+the unpackaged app finds it. From the repository root:
 
 ```bash
 AD4M_EXECUTOR=<ad4m>/target/release/ad4m-executor pnpm --filter '@we/app-electron...' build
-(cd ../../crates/custody && cargo build --release --locked --bin we-custody --features harness)
+(cd crates/custody && cargo build --release --locked --bin we-custody --features harness)
 ```
 
 `AD4M_EXECUTOR` names the executor the world runs, which the app then starts as it does in
@@ -234,7 +234,8 @@ Just build Flux once and the Electron app will serve it from `dist/`.
 
 **Production:**
 
-- Launcher: `http://localhost:9080` (Express server)
+- Launcher: `http://localhost:9080` (Express server). The app makes no window until its server holds
+  the port; with the port taken, or no renderer bundle to serve, it says why and quits
 - Flux iframe: `http://localhost:8080` (Express server)
 
 Both are served via HTTP (not `file://`) to avoid cross-origin issues.

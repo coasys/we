@@ -97,7 +97,12 @@ export class LocalWorld {
       await world.startStore();
       return world;
     } catch (error) {
-      await world.stop();
+      // Why it could not start is what the caller hears; a stop that fails too is reported beside it.
+      await world.stop().catch((cleanup: unknown) => {
+        console.error(
+          `[world] stopping a world that did not start: ${cleanup instanceof Error ? cleanup.message : String(cleanup)}`,
+        );
+      });
       throw error;
     }
   }
