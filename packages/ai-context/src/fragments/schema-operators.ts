@@ -237,10 +237,16 @@ Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, Tem
 Use the default (no dataset) for space-scoped entities (Space, Signal, etc.). The same key $query
 takes, and it names the same accessors.
 
-record.* writes directly; recordStore is the form surface over the same job — it derives a form from
-the entity's own declaration, so a community's newest entity is creatable with no schema written for
-it. Reach for record.create when the template knows the fields, recordStore when a person is filling
-them in.
+record.* writes directly. When a PERSON fills the record in, place a RecordForm instead:
+{ "type": "RecordForm", "props": { "entity": "Sighting", "modal": true,
+  "onSaved": [{ "$setLocal": "adding", "value": false }], "onCancel": [{ "$setLocal": "adding", "value": false }] } }
+inside an $if on a boolean local the opening button sets. The host draws the form from the entity's own
+declaration — so a community's newest entity is creatable with no schema written for it — saves it
+through ops.core.createRecord as the template, shows a refusal in the form, and asks before typed work
+is lost. In onSaved, event is the new record's id. Reach for record.create when the template knows the
+fields itself, RecordForm when a person is filling them in. Only a form laid out some other way is
+held in the template: the records function catalog (recordForm, recordFormArgs, recordFormChanged)
+gives its rows and the operation's arguments, and error()/valid() with a key judge each row.
 
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
@@ -678,6 +684,17 @@ meta.panels sees the root's. A field written in a route or a panel is the same f
 Nothing declared between a node and its { "type": "$routes" } outlet reaches the routes.
 Local values can be used in $invoke args: { "$invoke": "store.method", "args": [{ "$": "local.name" }] }
 
+Keeping a half-typed form across a route change (leaveGuard):
+Because local state dies with its node, following a link away from a route drops a draft held there,
+silently. Put "leaveGuard" on the node that holds the draft, beside its $localState:
+  "leaveGuard": { "when": { "$": "local.draft != ''" }, "message": "Your note is not saved." }
+While any mounted node's "when" is truthy, the host asks before a navigation or Back leaves the page,
+with its own prompt (Stay / Leave) that the template cannot draw, restyle or answer. "when" is read in
+the node's scope, so it may read the node's own locals; "message" is optional text. Make "when" true
+only while there is work to lose, as a modal's discard guard (discardWhen) is: a question asked about
+an empty form teaches people to click through it. A guard asks about every navigation while it is
+true, even one that keeps its node mounted.
+
 Object-typed local state (consolidating related scalar fields):
 When several related fields share a common condition on their initial values (e.g. all null/empty when a store value is absent), prefer a single "object" field seeded from the store, then read sub-fields with dot-notation and write with merge.
 Example — location object (replaces 5 separate scalar fields with conditional initials):
@@ -772,11 +789,17 @@ Read functions (in an expression):
 { "$": "valid('fieldName')" } — true if all rules pass (regardless of touched state).
 { "$": "touched('fieldName')" } — true after the field has been blurred/touched.
 { "$": "formValid()" } — true if ALL validated fields in the current $localState scope pass.
+{ "$": "error('values', row.name, row.rules)" } / { "$": "valid('values', row.name, row.rules)" } — with a
+  key, judge ONE KEY of an object field by the rules passed (none: valid). For a form whose fields come
+  from data and live in one object local, where the keys cannot each declare "validate". error() still
+  waits for the field's own touch, so { "$touch": "values" } on save shows every key's message.
 
 Action tokens:
 { "$touch": "fieldName" } — marks a single field as touched (in onBlur; opt-in, see below).
 { "$touch": "$all" } — marks all fields in scope as touched (use before submit guard).
 { "$resetLocal": "$scope" } — resets all fields to initial values and clears touched state.
+{ "$resetLocal": "fieldName" } — resets that one field (its touched flag, stored copy and URL parameter too) and
+  leaves the scope's other fields alone: the way to close a form held on a view root that also syncs filters.
 
 Handler arrays (compose multiple actions on one event):
 { "onClick": [{ "$touch": "$all" }, { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "store.submit", "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] } } }] }

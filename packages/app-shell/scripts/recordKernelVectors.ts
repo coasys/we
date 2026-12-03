@@ -15,6 +15,7 @@ import { arrangeBoard, type BoardArrangementInput } from '../src/shared/kernels/
 import { connectionKey } from '../src/shared/kernels/connectionKey';
 import * as dockLayout from '../src/shared/kernels/dockLayout';
 import { recordCatalog, type RecordCatalogInput } from '../src/shared/kernels/recordCatalog';
+import { spaceOrder, type SpaceOrderInput } from '../src/shared/kernels/spaceOrder';
 import { taskStatusRefusal, type TaskStatusWriteInput } from '../src/shared/kernels/taskStatusWrite';
 import { isUnder, rowFor, type RowInput, seatInRow } from '../src/shared/kernels/treeRanks';
 import { unreadContainerIds, type UnreadContainersInput } from '../src/shared/kernels/unreadContainers';
@@ -795,6 +796,55 @@ writeFileSync(
   out('unreadContainers'),
   `${JSON.stringify(
     unreadCases.map((c) => ({ name: c.name, input: c.input, output: asJson(unreadContainerIds(c.input)) })),
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Space order ───────────────────────────────────────────────────────────────
+
+const held = [
+  { id: 'root', system: true },
+  { id: 'a', sharedId: 'allotment' },
+  { id: 'b' },
+  { id: 'c', sharedId: 'commons' },
+];
+const spaceOrderCases: { name: string; input: SpaceOrderInput }[] = [
+  { name: 'no stored order: as the backend lists them', input: { datasets: held } },
+  {
+    name: 'the stored order, the host’s own dataset left out',
+    input: { datasets: held, order: ['c', 'root', 'a', 'b'] },
+  },
+  {
+    name: 'what the order does not name follows, as listed; ids naming nothing are skipped',
+    input: { datasets: held, order: ['gone', 'c'] },
+  },
+  { name: 'an id named twice counts where it is first named', input: { datasets: held, order: ['b', 'a', 'b'] } },
+  { name: 'a stored order that is not a list of ids is no order', input: { datasets: held, order: 'c,a,b' } },
+  { name: 'entries that are not ids are skipped', input: { datasets: held, order: [3, 'c', null] } },
+  {
+    name: 'a global space not joined leads, known by its id',
+    input: { datasets: held, order: ['b', 'a'], globalSpace: 'meadow' },
+  },
+  {
+    name: 'a global space joined takes its place in the order',
+    input: { datasets: held, order: ['b', 'c', 'a'], globalSpace: 'commons' },
+  },
+  {
+    name: 'never the marketplace',
+    input: { datasets: held, order: ['c', 'a', 'b'], marketplace: 'allotment' },
+  },
+  {
+    name: 'a global space that is the marketplace is held, so not offered again',
+    input: { datasets: held, globalSpace: 'allotment', marketplace: 'allotment' },
+  },
+  { name: 'nothing held', input: { datasets: [], globalSpace: 'meadow' } },
+];
+
+writeFileSync(
+  out('spaceOrder'),
+  `${JSON.stringify(
+    spaceOrderCases.map((c) => ({ name: c.name, input: c.input, output: asJson(spaceOrder(c.input)) })),
     null,
     2,
   )}\n`,

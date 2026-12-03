@@ -1,5 +1,6 @@
 import { readDeviceApp } from '@shared/bundles/deviceApp';
 import { isValidThemeKey, themeRegistry } from '@shared/registries/themeRegistry';
+import type { EditorTheme, ThemeLibraryPort } from '@we/editor/session';
 import type { ThemeData } from '@we/entities';
 import { FOLLOW_SPACE, type Predictions, Theme } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -11,7 +12,6 @@ import {
   setDisplayPreferences,
   // Aliased: the store has a `templateThemeId` of its own, the id the template surface is asking for.
   templateThemeId as themeOfTemplate,
-  THEME_SCHEMA_VERSION,
   themeParametersToStyle,
   themeSides,
 } from '@we/schema-shared';
@@ -81,10 +81,6 @@ export type ThemeManagementItem = {
   isDefault: boolean;
 };
 
-export type EditingTheme = ThemeData & {
-  isDirty: boolean;
-};
-
 export interface ThemeStore {
   // State
   builtInThemes: Accessor<ThemeData[]>;
@@ -97,10 +93,12 @@ export interface ThemeStore {
   currentTheme: Accessor<ThemeData>;
   defaultThemeId: Accessor<string>;
   themeManagementList: Accessor<ThemeManagementItem[]>;
-  editingTheme: Accessor<EditingTheme | null>;
+  /**
+   * The draft of a theme being edited, worn in place of the saved theme while it is edited, or null.
+   * The editing session sets it (`ThemeLibraryPort.preview`); this store only wears it.
+   */
+  previewTheme: Accessor<ThemeData | null>;
   operationLoading: Accessor<string | null>;
-  registerHistoryCallbacks: (callbacks: { onEntry: (snapshot: EditingTheme) => void; onClear: () => void }) => void;
-  applySnapshot: (snapshot: EditingTheme) => Promise<void>;
 
   // Actions
   setCurrentTheme: (themeId: string) => void;
@@ -126,21 +124,6 @@ export interface ThemeStore {
   applyTheme: (themeId: string) => Promise<void>;
   /** Drop the theme pin for the space on screen, returning it to whatever would otherwise apply. */
   clearSpaceThemePin: () => Promise<void>;
-  /**
-   * The role the theme editor should jump to, kebab-case, or empty.
-   *
-   * Set by whatever sent somebody to the panel — the inspector's role readout, chiefly, where the
-   * whole gesture is "this colour is wrong, take me to it". Without it the jump lands at the top of
-   * a panel holding some forty roles with nothing marking the one you came for, which is a worse
-   * answer than not offering the jump.
-   *
-   * Notifies on every set, including a repeat of the same role: clicking the same chip twice is a
-   * person saying "again, I lost it", and a signal that dedupes would answer the second click with
-   * silence.
-   */
-  focusedRole: Accessor<string>;
-  /** Ask the theme editor to reveal a role. Kebab-case, as a schema and the readout spell it. */
-  focusRole: (role: string) => void;
   /**
    * Which two themes "Follow system" chooses between, and the ids currently on each side.
    *
@@ -231,23 +214,12 @@ export interface ThemeStore {
   restorePersonalTheme: () => void;
   /** Clear the scoped space theme without restoring the personal theme (used when entering a space with no default theme). */
   clearSpaceTheme: () => void;
-  startEditing: (themeId?: string) => void;
   /**
-   * Change the base preset while editing. Takes the new preset's polarity and lightness range so
-   * its natural light/dark mode shows through, then repopulates the rest from the preset's computed
-   * CSS so the panel's controls reflect reality.
+   * Make a theme — a copy of `sourceId` when given — in the agent's library or the space on screen,
+   * and put it on screen. Resolves to its id, or empty when it could not be made. Editing it is the
+   * editor's: what the host's naming dialog calls next.
    */
-  changeBasePreset: (preset: string | undefined) => void;
-  updateEditingOverrides: (overrides: Partial<ThemeOverrides>) => void;
-  updateEditingCss: (css: string) => void;
-  updateEditingMeta: (fields: { name?: string; icon?: string }) => void;
-  cancelEditing: () => void;
-  createAndStartEditing: (
-    name: string,
-    icon: string,
-    sourceId?: string,
-    destination?: 'personal' | 'space',
-  ) => Promise<boolean>;
+  createTheme: (name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space') => Promise<string>;
   /**
    * The naming dialog for a new theme or a fork of one, while it is open: the theme forked (empty for
    * a new one) and what the copy starts as. The host draws the dialog, as it draws the template one,
@@ -259,8 +231,6 @@ export interface ThemeStore {
   startThemeFork: (sourceId?: string) => void;
   /** Close it without making anything. */
   cancelThemeFork: () => void;
-  saveEditingTheme: () => Promise<ThemeData | null>;
-  saveEditingThemeAs: (name: string, icon: string) => Promise<ThemeData | null>;
   deleteTheme: (themeId: string) => Promise<void>;
   installFromMarketplace: (marketplaceThemeId: string) => Promise<void>;
   /**
@@ -523,7 +493,12 @@ export function namedThemeLookup(themeStore: Pick<ThemeStore, 'allThemes'>) {
   };
 }
 
-export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
+/**
+ * The theme store, and what an editing session asks of the themes (`ThemeLibraryPort`): the library a
+ * theme is opened from, wearing a draft, keeping one, and how a theme is drawn — which only this store,
+ * holding the document, can answer.
+ */
+export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; editing: ThemeLibraryPort } {
   const { reactivity, toasts, platform } = deps;
   const { storage, document: page } = platform;
   const writeTheme = themeWriter(page);
@@ -685,45 +660,12 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   );
   const [themeScopeOverride, setThemeScopeOverride] = signal<'global' | 'scoped' | null>(null);
   const themeScope = memo<'global' | 'scoped'>(() => themeScopeOverride() ?? themeScopePreference());
-  // Space theme data for the template content area — only populated in scoped mode.
-  const [editingTheme, setEditingTheme] = signal<EditingTheme | null>(null);
-
-  // ── History (delegated to the unified EditorStore history) ──
-
-  let pendingSnapshot: EditingTheme | null = null;
-  let applyingHistoryOp = false;
-  let historyCallbacks: { onEntry: (snapshot: EditingTheme) => void; onClear: () => void } | null = null;
-
-  function registerHistoryCallbacks(callbacks: { onEntry: (snapshot: EditingTheme) => void; onClear: () => void }) {
-    historyCallbacks = callbacks;
-  }
-
-  function captureSnapshot() {
-    if (applyingHistoryOp || pendingSnapshot !== null) return;
-    const current = editingTheme();
-    if (!current) return;
-    pendingSnapshot = { ...current };
-  }
-
-  function commitSnapshot() {
-    if (applyingHistoryOp || !pendingSnapshot) return;
-    const s = pendingSnapshot;
-    pendingSnapshot = null;
-    historyCallbacks?.onEntry(s);
-  }
-
-  function clearHistory() {
-    pendingSnapshot = null;
-    historyCallbacks?.onClear();
-  }
-
-  async function applySnapshot(snapshot: EditingTheme): Promise<void> {
-    pendingSnapshot = null;
-    applyingHistoryOp = true;
-    setEditingTheme(snapshot);
-    await saveEditingTheme();
-    applyingHistoryOp = false;
-  }
+  /*
+    The draft of a theme being edited, worn in place of the saved one — on the document in global
+    mode, and in the template's wrapper in scoped mode. The editing session holds the draft and hands
+    every change of it here (`editing.preview`), so what is worn never trails what is edited.
+  */
+  const [previewTheme, setPreviewTheme] = signal<ThemeData | null>(null);
 
   /**
    * What either half of the pair may be set to, ready for a `we-select`.
@@ -763,7 +705,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     // Don't override currentThemeId while the user is actively editing a theme —
     // agentSettings can update (e.g. when a theme save triggers the backend's subscriptions)
     // and blindly resetting currentThemeId to defaultThemeId would exit editing mode.
-    if (untrack(() => editingTheme())) return;
+    if (untrack(() => previewTheme())) return;
     if (defaultId === lastAppliedDefaultThemeId) return;
     lastAppliedDefaultThemeId = defaultId;
     setCurrentThemeId(defaultId);
@@ -812,11 +754,11 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
    * screen: there is one answer now, and it is computed rather than remembered.
    */
   const documentTheme = memo<ThemeData>(() =>
-    themeScope() === 'scoped' ? personalTheme() : (editingTheme() ?? currentTheme()),
+    themeScope() === 'scoped' ? personalTheme() : (previewTheme() ?? currentTheme()),
   );
 
   /** The sides the theme on screen carries. See `ThemeStore.currentThemeSides`. */
-  const currentThemeSides = memo(() => themeSides(parseOverrides((editingTheme() ?? currentTheme()).overrides)));
+  const currentThemeSides = memo(() => themeSides(parseOverrides((previewTheme() ?? currentTheme()).overrides)));
 
   // The display needs, cached for the next first paint.
   effect(() => {
@@ -827,7 +769,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
 
   /** What the scoped wrapper renders. Null in global mode — the template inherits documentElement. */
   const activeTemplateTheme = memo<ThemeData | null>(() =>
-    themeScope() === 'scoped' ? (editingTheme() ?? currentTheme()) : null,
+    themeScope() === 'scoped' ? (previewTheme() ?? currentTheme()) : null,
   );
 
   /** Can this id be *answered*, or would resolving it be a guess? */
@@ -844,9 +786,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     `activeTemplateTheme` — if either of those changes, these have to follow.
   */
   const documentThemeId = memo(() =>
-    themeScope() === 'scoped' ? agentDefaultThemeId() : (editingTheme()?.id ?? currentThemeId()),
+    themeScope() === 'scoped' ? agentDefaultThemeId() : (previewTheme()?.id ?? currentThemeId()),
   );
-  const templateThemeId = memo(() => editingTheme()?.id ?? currentThemeId());
+  const templateThemeId = memo(() => previewTheme()?.id ?? currentThemeId());
 
   /**
    * True while the theme a surface wants cannot be resolved and might still arrive.
@@ -1038,16 +980,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     await datasetStore.updateAgentSettings({ useTemplateTheme: enabled });
   }
 
-  /*
-    A fresh box per request, so the same role set twice still notifies — see `focusedRole` in the
-    contract. The port does not promise that an equal write wakes anything.
-  */
-  const [focusRequest, setFocusRequest] = reactivity.signal({ role: '' });
-  const focusedRole = () => focusRequest().role;
-  function focusRole(role: string) {
-    setFocusRequest({ role });
-  }
-
   /**
    * Choose which theme "Follow system" means on one side of the switch.
    *
@@ -1088,7 +1020,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
       choice moves `currentThemeId`, and EditorStore's effect on that ends the session and closes
       the panel — flushing any debounced edit on the way out.
     */
-    if (!opts?.explicit && untrack(() => editingTheme())) return;
+    if (!opts?.explicit && untrack(() => previewTheme())) return;
     setCurrentThemeId(themeId);
   }
 
@@ -1100,37 +1032,32 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     restorePersonalTheme();
   }
 
-  function startEditing(themeId?: string) {
-    const base = themeId ? allThemes().find((t) => t.id === themeId) : currentTheme();
-    if (!base) return;
-    clearHistory();
+  /**
+   * The theme as the editor's controls should open on it: every setting it leaves unset read from how
+   * it is drawn — see `ThemeLibraryPort.opened`.
+   */
+  function opened(base: ThemeData): ThemeData {
     const storedOverrides: ThemeOverrides = parseOverrides(base.overrides);
-    let initialOverrides: ThemeOverrides;
-    if (themeScope() === 'scoped') {
-      /*
-        In scoped mode documentElement wears the *personal* theme, not the one being edited, so the
-        slider values have to be read from somewhere else.
+    /*
+      In scoped mode documentElement wears the *personal* theme, not the one being edited, so the
+      slider values have to be read from somewhere else.
 
-        A throwaway element carrying the base theme, rather than applying it to the document and
-        hoping something puts it back. That is what this used to do, on the reasoning that
-        `setEditingTheme` moves `documentTheme` and its effect rewrites the document before paint —
-        true in global mode and false here, because in scoped mode `documentTheme` follows
-        `personalTheme`, which has not changed. Nothing re-ran, and the app chrome kept the theme
-        being edited until the scope toggle was flipped twice.
-      */
-      initialOverrides = populateMissingOverrides(page, storedOverrides, themeParametersToStyle(storedOverrides));
-    } else {
-      initialOverrides = populateMissingOverrides(page, storedOverrides);
-    }
-    setEditingTheme({ ...base, overrides: JSON.stringify(initialOverrides), isDirty: false });
-    platform.sessionStorage.setItem(EDITING_THEME_KEY, themeId ?? currentThemeId());
+      A throwaway element carrying the base theme, rather than applying it to the document and
+      hoping something puts it back. That is what this used to do, on the reasoning that setting the
+      draft moves `documentTheme` and its effect rewrites the document before paint — true in global
+      mode and false here, because in scoped mode `documentTheme` follows `personalTheme`, which has
+      not changed. Nothing re-ran, and the app chrome kept the theme being edited until the scope
+      toggle was flipped twice.
+    */
+    const filled =
+      themeScope() === 'scoped'
+        ? populateMissingOverrides(page, storedOverrides, themeParametersToStyle(storedOverrides))
+        : populateMissingOverrides(page, storedOverrides);
+    return { ...base, overrides: JSON.stringify(filled) };
   }
 
-  function changeBasePreset(preset: string | undefined) {
-    const current = editingTheme();
-    if (!current) return;
-    captureSnapshot();
-
+  /** The theme moved onto another base preset, or off one — see `ThemeLibraryPort.rebased`. */
+  function rebased(current: ThemeData, preset: string | undefined): ThemeData {
     const existing: ThemeOverrides = parseOverrides(current.overrides);
 
     // Pull mode-defining vars directly from the registry — they are no longer in the CSS
@@ -1165,31 +1092,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
 
     // Repopulate any still-missing vars (radius, spacing, etc.) from computed style.
     const repopulated = populateMissingOverrides(page, updated);
-    setEditingTheme({ ...current, css: newCss, overrides: JSON.stringify(repopulated), isDirty: true });
-  }
-
-  function updateEditingOverrides(patch: Partial<ThemeOverrides>) {
-    captureSnapshot();
-    const prev = untrack(editingTheme);
-    if (!prev) return;
-    const existing: ThemeOverrides = parseOverrides(prev.overrides);
-    // Stamped on write, not on read: `parseOverrides` migrates a theme in memory and leaves what
-    // is stored alone, so an installed theme nobody edits is never rewritten under them. The
-    // moment an author does change something, what they save is current.
-    const merged = { ...existing, ...patch, schemaVersion: THEME_SCHEMA_VERSION };
-    setEditingTheme({ ...prev, overrides: JSON.stringify(merged), isDirty: true });
-  }
-
-  function updateEditingCss(css: string) {
-    captureSnapshot();
-    const prev = untrack(editingTheme);
-    if (prev) setEditingTheme({ ...prev, css, isDirty: true });
-  }
-
-  function updateEditingMeta(fields: { name?: string; icon?: string }) {
-    captureSnapshot();
-    const prev = untrack(editingTheme);
-    if (prev) setEditingTheme({ ...prev, ...fields, isDirty: true });
+    return { ...current, css: newCss, overrides: JSON.stringify(repopulated) };
   }
 
   const [themeFork, setThemeFork] = signal<{ source: string; name: string; icon: string } | null>(null);
@@ -1199,17 +1102,17 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     setThemeFork({ source: source?.id ?? '', name: source?.name ?? '', icon: source?.icon || 'paint-bucket' });
   }
 
-  async function createAndStartEditing(
+  async function createTheme(
     name: string,
     icon: string,
     sourceId?: string,
     destination: 'personal' | 'space' = 'personal',
-  ): Promise<boolean> {
+  ): Promise<string> {
     const source = sourceId ? allThemes().find((t) => t.id === sourceId) : null;
     const handle = destination === 'space' ? datasetStore.currentDataset()?.handle : datasetStore.rootDataset()?.handle;
     if (!handle) {
       toasts.error(`Cannot save theme: no ${destination} dataset available`);
-      return false;
+      return '';
     }
     try {
       // For a fork, derive initial overrides from the source theme.
@@ -1256,29 +1159,26 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
       }
       setCurrentTheme(data.id);
-      setEditingTheme({ ...data, isDirty: false });
-      platform.sessionStorage.setItem(EDITING_THEME_KEY, data.id);
-      return true;
+      return data.id;
     } catch (e) {
-      console.error('ThemeStore: createAndStartEditing error', e);
+      console.error('ThemeStore: createTheme error', e);
       toasts.error('Failed to create theme');
-      return false;
+      return '';
     }
   }
 
-  function cancelEditing() {
-    clearHistory();
+  /**
+   * Stop wearing a draft. The draft's last state is put into the theme lists first, so the theme on
+   * screen is right at once while the save the editor started on its way out is still in flight — a
+   * theme's save writes the record and its stored files directly, not through a declared operation,
+   * so no prediction draws it: until it is one, this is what does.
+   */
+  function endPreview() {
     // The toolbar's scope toggle is a preview for the duration of an editing session — see
-    // `themeScopeOverride`. Dropped first, so the DOM restore below reads the agent's real
+    // `themeScopeOverride`. Dropped first, so the document restored below reads the agent's real
     // preference rather than whatever was being previewed.
     setThemeScopeOverride(null);
-    const editing = editingTheme();
-
-    // Optimistically flush the editing state into the theme signals before clearing
-    // editingTheme, so currentTheme() immediately returns the correct data even when
-    // the async save (triggered by ThemePanel.onCleanup) is still in-flight. A theme's save writes
-    // the record and its stored files directly, not through a declared operation, so no prediction
-    // draws it: until it is one, this is what does.
+    const editing = untrack(previewTheme);
     if (editing) {
       if (spaceThemes().some((t) => t.id === editing.id)) {
         setSpaceThemes(untrack(spaceThemes).map((t) => (t.id === editing.id ? editing : t)));
@@ -1286,18 +1186,24 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         setInstalledThemes(untrack(installedThemes).map((t) => (t.id === editing.id ? editing : t)));
       }
     }
-
-    // Clearing `editingTheme` moves `documentTheme` and `activeTemplateTheme` back to the saved
-    // theme, and their effects rewrite both surfaces. The optimistic flush above is what makes that
-    // land on the right data while the async save is still in flight.
-    setEditingTheme(null);
+    // Clearing the preview moves `documentTheme` and `activeTemplateTheme` back to the saved theme,
+    // and their effects rewrite both surfaces. The flush above is what makes that land on the right
+    // data while the save is still in flight.
+    setPreviewTheme(null);
     platform.sessionStorage.removeItem(EDITING_THEME_KEY);
   }
 
-  async function saveEditingTheme(): Promise<ThemeData | null> {
-    commitSnapshot();
-    const editing = editingTheme();
-    if (!editing) return null;
+  function preview(theme: ThemeData | null) {
+    if (!theme) {
+      endPreview();
+      return;
+    }
+    if (untrack(previewTheme)?.id !== theme.id) platform.sessionStorage.setItem(EDITING_THEME_KEY, theme.id);
+    setPreviewTheme(theme);
+  }
+
+  /** Keep a draft — see `ThemeLibraryPort.save`. */
+  async function saveTheme(editing: ThemeData): Promise<ThemeData | null> {
     const handle = datasetStore.rootDataset()?.handle;
     if (!handle) return null;
 
@@ -1316,9 +1222,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
           version,
           ...themeFiles(editing.overrides, editing.css),
         });
-        // Use the current signal state (not the captured `editing`) to avoid overwriting
-        // changes made while this async save was in flight.
-        const current = editingTheme();
+        // The draft as it is worn now (not the captured `editing`), so changes made while this
+        // save was in flight are not overwritten in the lists.
+        const current = untrack(previewTheme);
         const saved: ThemeData = {
           id: existing.id,
           slug: existing.slug || '',
@@ -1334,65 +1240,53 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         } else {
           setInstalledThemes(untrack(installedThemes).map((t) => (t.id === saved.id ? saved : t)));
         }
-        const still = untrack(editingTheme);
-        if (still) setEditingTheme({ ...still, isDirty: false });
-        // Don't call setCurrentTheme here — the DOM is driven by the editingTheme reactive
-        // effect while editing, making this call redundant. More importantly, calling it
-        // after the await is unsafe: the user may have switched spaces or exited editing
-        // by the time the save lands, and setCurrentTheme would apply the wrong theme.
+        // Not put on screen here — the document follows the preview while editing, and after the
+        // await the person may have switched spaces or stopped editing, so it would apply the
+        // wrong theme.
         return saved;
-      } else {
-        return saveEditingThemeAs(editing.name, editing.icon);
       }
+      return await saveThemeAsNew(editing, handle);
     } catch (e) {
-      console.error('ThemeStore: saveEditingTheme error', e);
+      console.error('ThemeStore: saveTheme error', e);
       toasts.error('Failed to save theme');
       return null;
     }
   }
 
-  async function saveEditingThemeAs(name: string, icon: string): Promise<ThemeData | null> {
-    const editing = editingTheme();
-    if (!editing) return null;
-    const handle = datasetStore.rootDataset()?.handle;
-    if (!handle) return null;
-
-    try {
-      const slug = name.toLowerCase().replace(/\s+/g, '-');
-      const model = await Theme.create(handle, {
-        name,
-        icon,
-        slug,
-        origin: 'custom',
-        version: 1,
-        ...themeFiles(editing.overrides, editing.css),
-      });
-      wroteTheme(model, handle);
-      const data: ThemeData = {
-        id: model.id,
-        slug,
-        name,
-        icon,
-        origin: 'custom',
-        version: 1,
-        overrides: editing.overrides,
-        css: editing.css,
-      };
-      setInstalledThemes(withTheme(untrack(installedThemes), data));
-      // Visible as well, as a new theme is: one left off the list is missing from every picker and
-      // from the lookup of the theme on screen, which then fell back to another.
-      setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
-      const prefs = datasetStore.agentSettings();
-      if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
-      setEditingTheme({ ...data, isDirty: false });
-      setCurrentTheme(data.id);
-      toasts.success(`Theme "${name}" saved`);
-      return data;
-    } catch (e) {
-      console.error('ThemeStore: saveEditingThemeAs error', e);
-      toasts.error('Failed to save theme');
-      return null;
-    }
+  /** A draft with no record it may write — a built-in's — kept as a new theme of the agent's own. */
+  async function saveThemeAsNew(
+    editing: ThemeData,
+    handle: NonNullable<ReturnType<typeof datasetStore.rootDataset>>['handle'],
+  ): Promise<ThemeData> {
+    const { name, icon } = editing;
+    const slug = name.toLowerCase().replace(/\s+/g, '-');
+    const model = await Theme.create(handle, {
+      name,
+      icon,
+      slug,
+      origin: 'custom',
+      version: 1,
+      ...themeFiles(editing.overrides, editing.css),
+    });
+    wroteTheme(model, handle);
+    const data: ThemeData = {
+      id: model.id,
+      slug,
+      name,
+      icon,
+      origin: 'custom',
+      version: 1,
+      overrides: editing.overrides,
+      css: editing.css,
+    };
+    setInstalledThemes(withTheme(untrack(installedThemes), data));
+    // Visible as well, as a new theme is: one left off the list is missing from every picker and
+    // from the lookup of the theme on screen, which then fell back to another.
+    setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
+    const prefs = datasetStore.agentSettings();
+    if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
+    toasts.success(`Theme "${name}" saved`);
+    return data;
   }
 
   async function deleteTheme(themeId: string) {
@@ -1420,7 +1314,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     slug?: string;
     screenshots: File[];
   }): Promise<boolean> {
-    const base = editingTheme() ?? currentTheme();
+    const base = previewTheme() ?? currentTheme();
     return flow.publish({
       name: options.name,
       description: options.description,
@@ -1435,7 +1329,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   }
 
   async function publishToSpace(datasetId: string, spaceName: string): Promise<boolean> {
-    const editing = editingTheme();
+    const editing = previewTheme();
     if (!editing) {
       toasts.error('No theme is being edited');
       return false;
@@ -1653,9 +1547,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     setThemeScopeGlobal,
     activeTemplateTheme,
     themeManagementList,
-    editingTheme,
-    registerHistoryCallbacks,
-    applySnapshot,
+    previewTheme,
     setCurrentTheme,
     themeOverrideOptions,
     spaceThemePinned,
@@ -1663,8 +1555,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     setSpaceThemeOverride,
     applyTheme,
     clearSpaceThemePin,
-    focusedRole,
-    focusRole,
     setSystemTheme,
     themeMode,
     displayPreferences,
@@ -1676,23 +1566,32 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     replaceTheme,
     restorePersonalTheme,
     clearSpaceTheme,
-    startEditing,
-    changeBasePreset,
-    updateEditingOverrides,
-    updateEditingCss,
-    updateEditingMeta,
-    cancelEditing,
-    createAndStartEditing,
+    createTheme,
     themeFork,
     startThemeFork,
     cancelThemeFork: () => setThemeFork(null),
-    saveEditingTheme,
-    saveEditingThemeAs,
     deleteTheme,
     publishToMarketplace,
     publishToSpace,
     requestNamedThemes,
   };
 
-  return store;
+  /*
+    What an editing session asks of the themes. Structural casts only: a theme here is `ThemeData`,
+    and the editor's `EditorTheme` is the same shape described without naming WE's types.
+  */
+  const asTheme = (theme: EditorTheme) => theme as unknown as ThemeData;
+  const editing: ThemeLibraryPort = {
+    allThemes: allThemes as () => EditorTheme[],
+    currentTheme: currentTheme as () => EditorTheme,
+    currentThemeId,
+    setCurrentTheme,
+    preview: (theme) => preview(theme && asTheme(theme)),
+    save: (theme) => saveTheme(asTheme(theme)) as Promise<EditorTheme | null>,
+    owned: (themeId) => installedThemes().some((t) => t.id === themeId),
+    opened: (theme) => opened(asTheme(theme)) as EditorTheme,
+    rebased: (theme, preset) => rebased(asTheme(theme), preset) as EditorTheme,
+  };
+
+  return { store, editing };
 }

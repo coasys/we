@@ -84,6 +84,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:installPrompt',
       'core:destructivePrompt',
       'core:joinPrompt',
+      'core:leavePrompt',
       'core:safeModeBanner',
       'core:sidebar',
       'core:templateEditor',

@@ -412,6 +412,17 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   // Somebody who answers "no" to every prompt the host puts to them, and somebody who answers "yes".
   declines: { ...COMMUNITY, prompts: 'decline' },
   accepts: { ...COMMUNITY, prompts: 'accept' },
+  // Somebody who keeps their spaces in an order of their own, which names two of the three.
+  ordered: { ...COMMUNITY, order: ['notebook', 'garden'] },
+  /*
+    A host offering a space everybody may join, which this person has not; and a dataset they hold
+    that is not a space yet — synced in from somewhere else, with no record describing a space.
+  */
+  kinds: {
+    ...COMMUNITY,
+    globalSpace: 'meadow',
+    spaces: [...COMMUNITY.spaces!, { id: 'workshop', name: 'Workshop', shared: true }],
+  },
   // Somebody whose own settings the host already keeps, as it does for anybody past their first run.
   settled: {
     ...COMMUNITY,
@@ -1582,6 +1593,29 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['shell.moduleLaunchers'],
     action: 'shell.launchModule',
     args: ['sketch:pad'],
+  }),
+  c({
+    id: 'shell.spaces-order',
+    contract: 'shell',
+    note: 'The person’s spaces in the order they keep them, then the one their order does not name yet.',
+    world: 'ordered',
+    address: '/space/garden',
+    observe: ['shell.spaces'],
+  }),
+  c({
+    id: 'shell.spaces-kinds',
+    contract: 'shell',
+    note: 'A space everybody may join comes first, known by its id alone; then shared and personal spaces, and a dataset that is not a space yet.',
+    world: 'kinds',
+    address: '/space/garden',
+    observe: ['shell.spaces'],
+  }),
+  c({
+    id: 'shell.no-invites-in-rows',
+    contract: 'shell',
+    note: 'No row carries a way into its space from outside, shared spaces included: a template drawing the list is never handed every space’s link.',
+    address: '/space/garden',
+    observe: ['shell.spaces'],
   }),
   // ── additions ─────────────────────────────────────────────────────────────
   c({

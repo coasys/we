@@ -104,8 +104,8 @@ export function createRecordTree(deps: RecordTreeDeps): RecordTree {
   /**
    * A new connection of the spine kind, from `parent` to `card` — answering with its id.
    *
-   * Written here rather than through `connectNodesNow`, which mints a connection carrying no kind at all —
-   * right for a line somebody draws and then labels, and wrong for this: a connection that is not of the
+   * Of a kind, unlike the line a canvas writes when somebody draws one, which carries none — right for a
+   * line somebody draws and then labels, and wrong for this: a connection that is not of the
    * spine kind is invisible to the tree it was just dragged into, so the card would snap straight back to
    * the unconnected zone.
    */

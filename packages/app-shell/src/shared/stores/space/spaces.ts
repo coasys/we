@@ -44,6 +44,7 @@ import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../data
 import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
 import { hostSlot } from '../../hostSlot';
+import { spaceOrder } from '../../kernels/spaceOrder';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
 import { selfDids } from '../../personProfile';
 import { moduleRegistry } from '../../registries/moduleRegistry';
@@ -83,7 +84,7 @@ import {
   transportGaveUp,
 } from './joining';
 import { writeAdminGrant, writeStartingPolicy } from './roles';
-import type { ShareTask, SpaceInput, SpaceListEntry } from './types';
+import type { ShareTask, SpaceInput, SpaceInvite, SpaceRow } from './types';
 
 /**
  * Longest edge of a space avatar, in px. The counterpart to `PROFILE_AVATAR_PX` in ProfileStore,
@@ -95,9 +96,9 @@ import type { ShareTask, SpaceInput, SpaceListEntry } from './types';
  */
 export const SPACE_AVATAR_PX = 512;
 
-/** The columns of a spaces-list row that other jobs answer — see `listRow`. */
+/** The columns of a row of the list of spaces that other jobs answer — see `spaceRows`. */
 export type SpaceRowDetails = Pick<
-  SpaceListEntry,
+  SpaceRow,
   'canAdminister' | 'modules' | 'views' | 'usesSections' | 'templateOverride' | 'themeOverride'
 >;
 
@@ -380,7 +381,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   const [creatingSpace, setCreatingSpace] = distinctSignal(reactivity, false);
   /**
    * Spaces being shared, or whose share failed, by dataset id — with what the share was asked for,
-   * so a retry asks the same. A space leaves the map once it is shared. See `SpaceListEntry.sharing`.
+   * so a retry asks the same. A space leaves the map once it is shared. See `SpaceInvite.sharing`.
    */
   const [shares, , updateShares] = updatingSignal<
     Record<string, { state: 'sharing' | 'failed'; error: string; task: ShareTask }>
@@ -410,7 +411,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   const personalSpaces = memo(() => mySpaces().filter((s) => !s.url));
 
   /**
-   * The link that reaches a space from outside — see {@link SpaceListEntry.shareLink}.
+   * The link that reaches a space from outside — see {@link SpaceInvite.shareLink}.
    *
    * Built from the dataset's own `sharedId`/`sharedUri` rather than from `Space.url`, so it is right
    * for a joined-but-foreign dataset too, and needs no Space record to exist.
@@ -443,37 +444,74 @@ export function createSpaceList(deps: SpaceListDeps) {
   };
 
   /**
-   * One row of the spaces list — see `SpaceListEntry`. The list itself is composed where every job's
-   * column is to hand (`details`): who administers the space, what it runs and shows, and this agent's
-   * own choices about it come from the parts composed after this one.
-   *
-   * A row per joined dataset the agent can act on, in `orderedDatasets`' order, which already applies
-   * the user's sidebar order and drops the system datasets — those belong in the advanced section,
-   * where the subject is datasets rather than spaces.
+   * The rows of the person's list of spaces — see `SpaceRow` — in the space order kernel's order:
+   * the person's stored order, the system datasets and the marketplace left out, and the
+   * deployment's global space first while it is not joined. The list itself is composed where every
+   * job's column is to hand (`details`): who administers the space, what it runs and shows, and this
+   * agent's own choices about it come from the parts composed after this one.
    */
-  function listRow(ds: AppDataset, details: (space: Space | undefined) => SpaceRowDetails): SpaceListEntry {
-    const space = mySpaces().find((s) => isSpaceSelf(s, ds));
-    return {
-      id: ds.id,
-      recordId: space?.id ?? '',
-      // A foreign dataset has no Space record to name it, so the dataset's own name stands in.
-      name: space?.name || ds.name,
-      description: space?.description ?? '',
-      avatar: space?.avatar ?? '',
-      kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
-      isWeSpace: Boolean(space),
-      loading: !space && !answered(ds.id),
-      ...details(space),
-      discovery: space?.discovery ?? 'hidden',
-      location: (space?.location as SpaceListEntry['location']) ?? null,
-      defaultTemplateId: space?.defaultTemplateId ?? '',
-      defaultThemeId: space?.defaultThemeId ?? '',
-      shareLink: shareLinkFor(ds),
-      guestLink: guestLinkFor(ds),
-      sharing: shares()[ds.id]?.state ?? '',
-      shareError: shares()[ds.id]?.error ?? '',
-    };
+  function spaceRows(details: (dsId: string, space: Space | undefined) => SpaceRowDetails): SpaceRow[] {
+    const held = datasetStore.datasets();
+    const byId = new Map(held.map((ds) => [ds.id, ds]));
+    const rows = spaceOrder({
+      datasets: held.map((ds) => ({ id: ds.id, sharedId: ds.sharedId, system: isSystemDataset(ds.name) })),
+      order: datasetStore.agentSettings()?.datasetOrder,
+      globalSpace: datasetStore.globalSpaceId() ?? '',
+      marketplace: datasetStore.marketplaceId() ?? '',
+    });
+    return rows.map(({ id, spaceId, joinable }) => {
+      const ds = byId.get(id);
+      if (joinable || !ds)
+        return {
+          id,
+          spaceId,
+          recordId: '',
+          // The host's name for its global space until joining it reads the space's own record.
+          name: 'WE Discovery',
+          description: '',
+          avatar: '',
+          kind: 'joinable',
+          loading: false,
+          ...details(id, undefined),
+          discovery: 'hidden',
+          location: null,
+          defaultTemplateId: '',
+          defaultThemeId: '',
+        };
+      const space = mySpaces().find((s) => isSpaceSelf(s, ds));
+      return {
+        id,
+        spaceId,
+        recordId: space?.id ?? '',
+        // A foreign dataset has no Space record to name it, so the dataset's own name stands in.
+        name: space?.name || ds.name,
+        description: space?.description ?? '',
+        avatar: typeof space?.avatar === 'string' ? space.avatar : '',
+        kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
+        loading: !space && !answered(ds.id),
+        ...details(id, space),
+        discovery: space?.discovery ?? 'hidden',
+        location: (space?.location as SpaceRow['location']) ?? null,
+        defaultTemplateId: space?.defaultTemplateId ?? '',
+        defaultThemeId: space?.defaultThemeId ?? '',
+      };
+    });
   }
+
+  /** How each joined space is reached from outside, and how sharing it is going, by dataset id. */
+  const spaceInvites = memo<Record<string, SpaceInvite>>(() =>
+    Object.fromEntries(
+      datasetStore.orderedDatasets().map((ds) => [
+        ds.id,
+        {
+          shareLink: shareLinkFor(ds),
+          guestLink: guestLinkFor(ds),
+          sharing: shares()[ds.id]?.state ?? '',
+          shareError: shares()[ds.id]?.error ?? '',
+        },
+      ]),
+    ),
+  );
 
   /**
    * Modules that asked to hear about a removal — see `ModuleDatasetAccess.onRemoved`.
@@ -508,44 +546,6 @@ export function createSpaceList(deps: SpaceListDeps) {
       setListingAll(false);
       setOpening(null);
     });
-  });
-
-  /*
-    The sidebar's rows: every dataset the agent holds in the sidebar's order, named and pictured by
-    its space record where there is one and by the dataset where there is not — with a row for
-    joining the deployment's global space while it is configured and not joined yet, and never the
-    marketplace.
-  */
-  const orderedSidebarItems = memo(() => {
-    // For joined spaces, s.uuid is the creator's local UUID, which never matches the joiner's
-    // dataset id. Space.url stores only the bare shared id, never the backend's own URI for it,
-    // so it is compared with the dataset's `sharedId`.
-    const spaceByUuid = new Map(mySpaces().map((s) => [s.uuid, s]));
-    const spaceByUrl = new Map(
-      mySpaces()
-        .filter((s) => s.url)
-        .map((s) => [s.url!, s]),
-    );
-    const items: { uuid: string; name: string; avatar?: string; spaceId: string; isGlobalPreJoin?: boolean }[] =
-      datasetStore.orderedDatasets().map((d) => {
-        const s = (d.sharedId ? spaceByUrl.get(d.sharedId) : undefined) ?? spaceByUuid.get(d.id);
-        return {
-          uuid: d.id,
-          name: s?.name ?? d.name,
-          avatar: typeof s?.avatar === 'string' ? s.avatar : undefined,
-          spaceId: d.sharedId ?? d.id,
-        };
-      });
-
-    const globalId = datasetStore.globalSpaceId();
-    const alreadyJoined = globalId ? items.some((item) => item.spaceId === globalId) : true;
-    if (globalId && !alreadyJoined) {
-      items.unshift({ uuid: 'global-pre-join', name: 'WE Discovery', spaceId: globalId, isGlobalPreJoin: true });
-    }
-
-    const mktId = datasetStore.marketplaceId();
-
-    return mktId ? items.filter((item) => item.spaceId !== mktId) : items;
   });
 
   /**
@@ -862,7 +862,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       const listing = discovery === 'listed' ? { locationData, avatarData, coverImageData } : undefined;
       if (access === 'shared') {
         // The person waits for the local space only. Sharing talks to the network, and the
-        // listing needs the address sharing mints, so both follow, reported on `spaceList`.
+        // listing needs the address sharing mints, so both follow, reported on `spaceInvites`.
         void share(spaceRecord, { sharing, server, listing });
       } else if (listing) {
         await listInGlobal(spaceRecord, listing);
@@ -894,7 +894,7 @@ export function createSpaceList(deps: SpaceListDeps) {
    * Shares a local space: publishes it, then records the address it was published at, then lists
    * it if it is listed — in that order, because the record and the listing carry the address.
    *
-   * A failure leaves the space as it was, local and usable, with the error on `spaceList` and a
+   * A failure leaves the space as it was, local and usable, with the error on `spaceInvites` and a
    * toast offering to try again.
    */
   async function share(space: Space, task: ShareTask): Promise<void> {
@@ -1235,7 +1235,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     SpaceStore,
     | 'mySpaces'
     | 'personalSpaces'
-    | 'orderedSidebarItems'
+    | 'spaceInvites'
     | 'creatingSpace'
     | 'joiningSpace'
     | 'joinSlow'
@@ -1255,7 +1255,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   > = {
     mySpaces,
     personalSpaces,
-    orderedSidebarItems,
+    spaceInvites,
     creatingSpace,
     joiningSpace,
     joinSlow,
@@ -1280,7 +1280,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     spaceForUuid,
     listedRow,
     rootOf,
-    listRow,
+    spaceRows,
     onRemoved,
     provideSectionSwitch: sectionSwitch.provide,
     identityDomain,

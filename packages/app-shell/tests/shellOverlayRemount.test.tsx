@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 import { ShellRouterRoot } from '../src/frameworks/solid/layouts/ShellRouterRoot';
 import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createLeaveGuards } from '../src/shared/leaveGuards';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { RouteStore } from '../src/shared/stores/RouteStore';
@@ -55,7 +56,13 @@ function mountOverlay() {
             const shellRoute = createShellRouteStore({ reactivity: solidReactivity });
             route = shellRoute;
             return (
-              <MemoryRouter root={(props) => <ShellRouterRoot store={shellRoute}>{props.children}</ShellRouterRoot>}>
+              <MemoryRouter
+                root={(props) => (
+                  <ShellRouterRoot store={shellRoute} leaveGuards={createLeaveGuards()}>
+                    {props.children}
+                  </ShellRouterRoot>
+                )}
+              >
                 <Route path="*" component={() => null} />
               </MemoryRouter>
             );

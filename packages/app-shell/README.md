@@ -74,7 +74,7 @@ the generated [stores reference](./src/shared/stores/AGENTS.md) and kept honest 
 identity — `sessionStore.me`), `datasetStore` (datasets,
 `currentDataset`, `rootDataset`), `spaceStore` (spaces, members, modules,
 posts), `templateStore` / `themeStore` (what renders and how it looks),
-`editorStore` (the editing surface + AI loop), `presenceStore`, `runtimeStore`
+`editorStore` (what a template reaches of the editing session, which is `@we/editor`'s), `presenceStore`, `runtimeStore`
 (backend administration), `accountStore` (local accounts on desktop).
 
 ## Directory map

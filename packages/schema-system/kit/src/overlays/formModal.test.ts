@@ -66,3 +66,24 @@ describe('formModal closes when the submit succeeds', () => {
     expect(branches.else).toBeUndefined(); // a branch the caller did not write is not invented
   });
 });
+
+describe('formModal clears its spinner where the submit settles', () => {
+  const clear = { $setLocal: 'saving', value: false };
+
+  it('on the action, after what the caller asked for', () => {
+    const submit = { $invoke: 'store.save', onFinally: [{ $invoke: 'store.ping' }] };
+    const onClick = onClickOf(formModal({ ...base, busyLocal: 'saving', submit })) as unknown as unknown[];
+    expect(onClick[0]).toEqual({ $setLocal: 'saving', value: true });
+    expect(onClick[1]).toMatchObject({ $invoke: 'store.save', onFinally: [{ $invoke: 'store.ping' }, clear] });
+  });
+
+  it('down both branches of a list that ends in an $if, the one it did not write included', () => {
+    const submit = [{ $touch: '$all' }, { $if: { condition: { $: 'formValid()' }, then: { $invoke: 'store.save' } } }];
+    const onClick = onClickOf(formModal({ ...base, busyLocal: 'saving', submit })) as unknown as unknown[];
+    const last = onClick[onClick.length - 1] as { onFinally?: unknown; $if: { then: unknown; else: unknown } };
+    // Not beside the token, where nothing reads it.
+    expect(last.onFinally).toBeUndefined();
+    expect(last.$if.then).toMatchObject({ $invoke: 'store.save', onFinally: [clear] });
+    expect(last.$if.else).toEqual([clear]);
+  });
+});

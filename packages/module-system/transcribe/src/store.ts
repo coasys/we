@@ -652,9 +652,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    *
    * The fields come from the model, so there is no set of names a schema could declare. A community
    * defines a shape in the morning and a pass proposes one that afternoon; `$localState` names its
-   * fields when the template is *written*, which is strictly too early. This is the same reason
-   * `recordStore` holds its draft in a store and writes it with `setRecordField(name, value)` — one
-   * action serving every control is the only shape that works when the controls come from data.
+   * fields when the template is *written*, which is strictly too early. One action serving every
+   * control, `setProposalField(name, value)`, is the shape that works when the controls come from data.
    *
    * One draft rather than one per row: only one card is open at a time, and a map keyed by id would
    * make "discard what was typed" ambiguous between closing a card and resolving it.

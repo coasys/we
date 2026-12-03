@@ -7,7 +7,7 @@ rather than from reasoning about it.
 
 It runs the editor's own request loop (`runEditSession` from `@we/agent-tools`) against a live node, so a
 result describes what the editor actually does. That means the payload too: the template is
-compacted and numbered once before it is sent, exactly as `EditorStore.sendMessage` does, and
+compacted and numbered once before it is sent, exactly as the editing session's `sendMessage` (`@we/editor/session`) does, and
 scored expanded, as `accept` stores it. A harness measuring the authored form would be describing
 a product that has not shipped since #248.
 

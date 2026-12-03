@@ -1,7 +1,8 @@
 /**
  * The prompts the host raises itself, in host chrome a template cannot restyle: which screen to share
- * when the OS draws no picker, whether to join a space a template asked to join, and the
- * confirmation every destructive action a template names asks for. Part of `ShellStore` — see `../ShellStore.ts`.
+ * when the OS draws no picker, whether to join a space a template asked to join, the
+ * confirmation every destructive action a template names asks for, and whether to leave work a
+ * template's guard says would be lost. Part of `ShellStore` — see `../ShellStore.ts`.
  *
  * What each dialog shows is held by the host's prompts (`../prompts.ts`), with every other safety
  * prompt's; this part decides when they are raised and what answering does.
@@ -96,6 +97,30 @@ export function createShellPrompts(deps: {
     answer?.(ok);
   }
 
+  /*
+    Whether to leave a page a template's guard says holds unsaved work. The same shape again: one
+    question at a time, a second answering the first "no" — the navigation it held is simply dropped —
+    and the router's navigation held until the person answers.
+  */
+  const [pendingLeave, setPendingLeave] = deps.prompts.cell('core:leavePrompt');
+  let answerLeave: ((ok: boolean) => void) | null = null;
+
+  function requestLeave(message: string): Promise<boolean> {
+    answerLeave?.(false);
+    const answer = new Promise<boolean>((resolve) => {
+      answerLeave = resolve;
+    });
+    setPendingLeave({ message });
+    return answer;
+  }
+
+  function settleLeave(ok: boolean): void {
+    const answer = answerLeave;
+    answerLeave = null;
+    setPendingLeave(null);
+    answer?.(ok);
+  }
+
   const members: Pick<
     ShellStore,
     | 'pendingJoin'
@@ -108,6 +133,10 @@ export function createShellPrompts(deps: {
     | 'confirmDestructive'
     | 'cancelDestructive'
     | 'requestDestructive'
+    | 'pendingLeave'
+    | 'confirmLeave'
+    | 'cancelLeave'
+    | 'requestLeave'
   > = {
     pendingJoin,
     confirmJoin: () => settleJoin(true),
@@ -119,6 +148,10 @@ export function createShellPrompts(deps: {
     confirmDestructive: () => settleDestructive(true),
     cancelDestructive: () => settleDestructive(false),
     requestDestructive,
+    pendingLeave,
+    confirmLeave: () => settleLeave(true),
+    cancelLeave: () => settleLeave(false),
+    requestLeave,
   };
   return { members };
 }

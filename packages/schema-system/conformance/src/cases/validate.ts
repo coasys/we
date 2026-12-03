@@ -180,11 +180,16 @@ export const VALIDATE_CASES: ValidateCase[] = [
 
   /* ── handlers ───────────────────────────────────────────────────────────────────────────── */
   C(
-    'validate.reset-local.not-scope',
-    '$resetLocal names $scope and nothing else',
-    template([{ type: 'we-button', props: { onClick: { $resetLocal: 'title' } }, children: ['Reset'] }], {
-      $localState: { title: { type: 'string', initial: '' } },
-    }),
+    'validate.reset-local.undeclared',
+    '$resetLocal of a field no scope declares is an error; $scope and a declared field are not',
+    template(
+      [
+        { type: 'we-button', props: { onClick: { $resetLocal: 'title' } }, children: ['Reset title'] },
+        { type: 'we-button', props: { onClick: { $resetLocal: '$scope' } }, children: ['Reset all'] },
+        { type: 'we-button', props: { onClick: { $resetLocal: 'nope' } }, children: ['Reset nothing'] },
+      ],
+      { $localState: { title: { type: 'string', initial: '' } } },
+    ),
   ),
   C(
     'validate.set-local.undeclared',

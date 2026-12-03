@@ -10,7 +10,7 @@
  *
  * ## Its parts
  *
- * Templates read one `recordStore`; behind it are six jobs, each a factory of its own in
+ * Templates read one `recordStore`; behind it are five jobs, each a factory of its own in
  * `./records/`, composed here:
  *
  * - **kinds** — what a name means here and the space's key over how each kind is laid out, and over
@@ -19,7 +19,6 @@
  * - **connections** — a line drawn before its write lands, and the dedup key every connection carries.
  * - **canvas** — where each card sits and how it looks, routes, cards taken off, and the undo history.
  * - **tree** — a card dragged within a canvas read as a hierarchy, written as the structure it means.
- * - **forms** — the draft of a record being made, and the records filled in inline for its relations.
  * - **drops** — something dragged in from elsewhere, copied or quoted into the space on screen.
  *
  * What is left here is the one surface over them, where content lives (lent by the space store), and
@@ -37,34 +36,20 @@ import type { HistoryState } from '@we/history';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type BringInItem } from '../bringIn';
-import type { FileTable } from '../fileTable';
 import { hostSlot } from '../hostSlot';
 import { type CreatableEntity, type DeclaredClass } from '../kernels/recordCatalog';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
-import { type RecordDraft } from '../shapes/recordDraft';
 import { type Spine } from '../sources/treeSpines';
 import type { Toasts } from '../toasts';
 import { createRecordCanvas } from './records/canvas';
 import { createRecordConnections } from './records/connections';
 import { operationRunner, type RecordContext, type RecordDatasets, RELATIONSHIP } from './records/context';
 import { createRecordDrops } from './records/drops';
-import { createRecordForms } from './records/forms';
 import { createRecordKinds } from './records/kinds';
 import { createRecordTree } from './records/tree';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
-
-/** The two records a connection joins, exactly as the graph's `onEdgeCreate` reports them. */
-export interface PendingLink {
-  sourceId: string;
-  sourceType: string;
-  targetId: string;
-  targetType: string;
-  /** Display labels for the two ends, so the form can say what is being connected. */
-  sourceLabel?: string;
-  targetLabel?: string;
-}
 
 /** Where content lives in the space on screen — see `RecordStore.provideContentHomes`. */
 export interface ContentHomes {
@@ -83,24 +68,8 @@ export interface RecordStore {
    */
   creatable: Accessor<CreatableEntity[]>;
   /**
-   * The open form's draft, or null while closed — its non-nullness is what mounts the modal, the
-   * same shape `shapeStore.shapeDraft` uses.
-   */
-  recordDraft: Accessor<RecordDraft | null>;
-  /**
-   * Whether the open form holds anything worth keeping — what a "discard this?" guard reads.
-   *
-   * Here rather than in the template because the fields come from the *model*: a shape a community
-   * defined this morning has properties no schema was written against, so there is no set of
-   * local names for an expression to test. The store is the only place that can see them.
-   *
-   * A pristine form — opened and not typed in — closes without ceremony. Asking there would train
-   * the answer out of anyone, which costs them the one time it was about something real.
-   */
-  recordDraftDirty: Accessor<boolean>;
-  /**
    * How to show an instance of each model a person can create here, keyed by entity name — the
-   * read-side counterpart of `recordDraft`, derived from the same declarations.
+   * read-side counterpart of the record form (`kernels/recordForm.ts`), derived from the same declarations.
    *
    * What lets a template render a record of a type it was not written for: `displays[type]` says
    * which property is the title, which the summary, which the picture, and which fields to list
@@ -162,116 +131,6 @@ export interface RecordStore {
    * no other home goes. Unset, a canvas holds its own cards and loose content has no parent.
    */
   provideContentHomes: (homes: ContentHomes) => () => void;
-  /** Validation errors from the last save attempt. */
-  recordErrors: Accessor<string[]>;
-  savingRecord: Accessor<boolean>;
-  /**
-   * The id of the last record created, empty before the first.
-   *
-   * Read by a surface that wants to do something with what was just made — select the new node on a
-   * graph, scroll to the new row. Kept rather than passed to a callback because `$invoke`'s
-   * `onSuccess` can read a store and cannot hold a value.
-   */
-  lastCreatedId: Accessor<string>;
-
-  /**
-   * The two records a pending connection joins, or null when the open form is an ordinary one.
-   *
-   * Read by a form that wants to name what is being connected — "Post → Sighting" above the label
-   * field is the difference between filling in a form and knowing what you are asserting.
-   */
-  pendingLink: Accessor<PendingLink | null>;
-
-  /**
-   * Open the form: on the named model, or on the first one this space offers.
-   *
-   * Takes `unknown` rather than `string | undefined` because a template writing
-   * `{ $invoke: 'recordStore.openRecordForm' }` with no `args` hands it the DOM event — anything
-   * that is not a model name is treated as "no model named".
-   */
-  openRecordForm: (entity?: unknown) => void;
-  /**
-   * Open the form on a `Relationship` joining these two records.
-   *
-   * Takes the `onEdgeCreate` payload as it arrives. The same form and the same save path as any
-   * other record — a relationship is one, and its `authoring` declaration already names the two
-   * fields a person fills in — with the endpoints held here rather than in the draft, because they
-   * came from a gesture rather than from typing and nothing should offer to edit them.
-   */
-  connectNodes: (link: PendingLink) => void;
-  /**
-   * Write the connection straight away, with nothing filled in — and answer with its id.
-   *
-   * The other half of {@link connectNodes}, and the choice between them is the template's. A
-   * knowledge map asks first, because a claim two things are related is the thing that map is *for*
-   * and the form is where somebody says what they mean. A canvas beside a live call does not: there,
-   * drawing the line **is** the assertion, the arrangement is the work, and a modal per line is a
-   * mode change in the middle of it — on the one surface whose every other gesture (drag, resize,
-   * bend, re-anchor, and `retargetOnCanvas`, which edits the claim itself) writes silently.
-   *
-   * Nothing is lost by deferring the words. An unlabelled `Relationship` was always reachable — the
-   * form saves with both fields empty — so this creates no state that did not already exist; it
-   * stops charging a modal for the state people were reaching anyway. The label and the kind are
-   * then edited where the line is read, in the inspector.
-   *
-   * Returns the new record's id so an `onSuccess` can select it. `lastCreatedId` is set too, for a
-   * caller that would rather read it there.
-   */
-  connectNodesNow: (link: PendingLink) => Promise<string>;
-  /** Switch which model is being created, discarding the values typed against the last one. */
-  setRecordEntity: (entity: string) => void;
-  /**
-   * Set one field's value. Takes the field name, so one action serves every control — a file
-   * control's `File` included, which is read into the draft as the payload storage takes.
-   */
-  setRecordField: (name: string, value: unknown) => void;
-  /**
-   * Pin the draft's place — pass a `we-location-picker`'s `arg.detail`. Writes the latitude, longitude
-   * and address the draft asks for, and a name where nobody typed one.
-   */
-  setRecordPlace: (detail: unknown) => void;
-  /**
-   * The record being made inline for a relation field — an image for a sighting's `photo` — or null.
-   * Its non-nullness mounts the nested form, over the one it belongs to.
-   */
-  relationDraft: Accessor<RecordDraft | null>;
-  /** Validation errors from the nested form's last "Add". */
-  relationErrors: Accessor<string[]>;
-  /** Open the nested form on a relation field's target model. */
-  openRelationForm: (field: string) => void;
-  /** Set one field of the nested form. The same shape as `setRecordField`. */
-  setRelationField: (name: string, value: unknown) => void;
-  /**
-   * Add what the nested form holds to its relation field, and close it. Nothing is written yet: the
-   * record is made when the outer form saves, so abandoning the outer form leaves nothing behind.
-   */
-  saveRelationForm: () => void;
-  cancelRelationForm: () => void;
-  /** Point a relation field at an existing record, by id — what its picker's `onChange` passes. */
-  pickRelation: (field: string, id: unknown) => Promise<void>;
-  /** Take one entry off a relation field, by its `key`. */
-  removeRelationEntry: (field: string, key: string) => void;
-  /**
-   * Point a location relation at the place a `we-location-picker` reports — pass its `arg.detail`.
-   * The place is made when the form saves; its name follows the city unless one was typed.
-   */
-  setRelationLocation: (field: string, detail: unknown) => void;
-  /** Edit one field of a relation entry still to be made — the name or address under a picked place. */
-  setRelationEntryField: (field: string, key: string, name: string, value: unknown) => void;
-  /** Add a chosen, cropped image to an image relation — pass an `EditableImage`'s `onImageChange` event. */
-  addRelationImage: (field: string, file: unknown) => Promise<void>;
-  /**
-   * Which named kind the pending connection is, or empty for one carrying only a label.
-   *
-   * Held beside the draft rather than in it, because `relationshipTypeId` is deliberately absent
-   * from `Relationship.authoring.fields`: the kinds are a list to pick from, and a generated form
-   * would render the field as a text box asking somebody to type an id.
-   */
-  relationshipKind: Accessor<string>;
-  setRelationshipKind: (id: unknown) => void;
-  cancelRecordForm: () => void;
-  /** Validate and create. Errors land in `recordErrors`; success closes the form. */
-  saveRecord: () => Promise<void>;
 
   /**
    * Put a record at a position on a canvas, or move one already there.
@@ -337,10 +196,9 @@ export interface RecordStore {
   /**
    * Change one property of one record, from a control bound to it.
    *
-   * Takes the field name, so one action serves every control the inspector draws — the same shape
-   * `setRecordField` has for the draft. The value is coerced by the kind the model declares for
-   * that field, since a number input hands back a string and a switch a boolean, and a picker's
-   * `{ detail }` is unwrapped. An empty string is not written: the ORM skips it, so clearing a text
+   * Takes the field name, so one action serves every control the inspector draws. The value is
+   * coerced by the kind the model declares for that field, since a number input hands back a string
+   * and a switch a boolean, and a picker's `{ detail }` is unwrapped. An empty string is not written: the ORM skips it, so clearing a text
    * field leaves the old value, which is a limit of the store beneath rather than a choice here.
    */
   updateRecordField: (entity: string, id: string, field: string, value: unknown) => Promise<void>;
@@ -533,19 +391,10 @@ export interface RecordStore {
    */
   setSpaceTypePresentation: (spaceId: string, nodeType: string, presentation: TypePresentation | null) => Promise<void>;
   /**
-   * Open the create form, and place whatever it makes onto this canvas.
-   *
-   * The counterpart to `connectNodes`: the same form and the same save path, with an intent held
-   * beside it. Without this, creating a model instance from a canvas makes a real record that simply
-   * does not appear on the canvas it was made from — which is the confusion the button was hidden to
-   * avoid, and hiding it was the wrong answer.
-   */
-  createOnCanvas: (canvas: string, x?: number, y?: number) => void;
-  /**
    * Compose a card onto a canvas, and record where it sits — as one write.
    *
-   * The composer's counterpart to `createOnCanvas`, and one action rather than two because two would
-   * be two commits. Anything watching the data layer sees every commit, so a card written first and
+   * The composer's counterpart to a record form made on a canvas, and one action rather than two
+   * because two would be two commits. Anything watching the data layer sees every commit, so a card written first and
    * positioned second is a card the canvas draws unpositioned and then moves.
    *
    * `at` omitted — the toolbar's "Card", which names no point — creates the card and no placement,
@@ -566,8 +415,6 @@ export interface RecordStoreDeps {
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
   shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
-  /** The composition's held files: what a form's file fields hold, and what it lets go of. */
-  files: Pick<FileTable, 'hold' | 'release'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -592,13 +439,6 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
 
   const onCanvas = createRecordCanvas({ ...context, connections, contentHome });
   const tree = createRecordTree({ ...context, shapeStore: deps.shapeStore, kinds, connections, canvas: onCanvas });
-  const forms = createRecordForms({
-    ...context,
-    kinds,
-    connections,
-    contentHome,
-    files: deps.files,
-  });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 
   async function updateRecordField(entity: string, id: string, field: string, value: unknown): Promise<void> {
@@ -624,12 +464,11 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   }
 
   /*
-    One surface over the parts. The forms, the tree and the drops hand back public members only, so
-    they are spread; the kinds, the connections and the canvas also lend the other parts what they
+    One surface over the parts. The tree and the drops hand back public members only, so they are
+    spread; the kinds, the connections and the canvas also lend the other parts what they
     need, so only their public members are named here.
   */
   const store: RecordStore = {
-    ...forms,
     ...tree,
     ...drops,
     creatable: kinds.creatable,
@@ -665,6 +504,3 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
 
   return store;
 }
-
-// Re-exported so a consumer needs one import for the store and the shape of what it holds.
-export type { RecordDraft, RecordField } from '../shapes/recordDraft';

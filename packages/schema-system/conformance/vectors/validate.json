@@ -611,8 +611,8 @@
       ]
     },
     {
-      "id": "validate.reset-local.not-scope",
-      "note": "$resetLocal names $scope and nothing else",
+      "id": "validate.reset-local.undeclared",
+      "note": "$resetLocal of a field no scope declares is an error; $scope and a declared field are not",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -629,7 +629,25 @@
                 "$resetLocal": "title"
               }
             },
-            "children": ["Reset"]
+            "children": ["Reset title"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$resetLocal": "$scope"
+              }
+            },
+            "children": ["Reset all"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$resetLocal": "nope"
+              }
+            },
+            "children": ["Reset nothing"]
           }
         ],
         "$localState": {
@@ -642,8 +660,8 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "onClick", "$resetLocal"],
-          "message": "$resetLocal resets the whole enclosing scope and takes only \"$scope\"."
+          "at": ["children", 2, "props", "onClick", "$resetLocal"],
+          "message": "$resetLocal references \"nope\" but $localState only declares: title"
         }
       ]
     },
@@ -2004,7 +2022,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "functions"],
-          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions."
+          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records."
         }
       ]
     },

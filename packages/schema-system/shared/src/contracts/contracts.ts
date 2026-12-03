@@ -1151,7 +1151,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'entities',
     namespace: 'entities',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Entities',
     description:
       'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
@@ -1193,9 +1193,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'content',
         shape:
-          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string }[]",
+          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }> }[]",
         description:
-          'Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance.',
+          'Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a model the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared.',
         events: ['entities'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
@@ -1404,11 +1404,22 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'shell',
     namespace: 'shell',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Shell',
     description:
-      'The app’s own chrome, for an app that draws it: the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
+      'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
     members: [
+      {
+        path: 'shell.spaces',
+        kind: 'state',
+        group: 'navigation',
+        shape:
+          "{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading: boolean, canAdminister: boolean, discovery: 'listed' | 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } | null, defaultTemplateId: string, defaultThemeId: string }[]",
+        description:
+          'The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person may change what everyone there sees. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. A host may carry more fields on a row, which are its own.',
+        events: ['spaces'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
       {
         path: 'shell.activeView',
         kind: 'state',
@@ -1506,6 +1517,12 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
     ],
     events: [
+      {
+        name: 'spaces',
+        changes: ['shell.spaces'],
+        description:
+          'A space was made, joined, left or put in another place in the person’s order, or what a space says of itself was read or changed.',
+      },
       {
         name: 'view',
         changes: ['shell.activeView'],

@@ -195,21 +195,56 @@
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
@@ -217,14 +252,47 @@
           "plumbing": false,
           "properties": ["title", "status", "notes"],
           "nameProperty": "title",
-          "interpretationHint": "A piece of work somebody said will be done."
+          "interpretationHint": "A piece of work somebody said will be done.",
+          "label": "Task",
+          "icon": "check-square",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["title", "status"],
+          "fields": {
+            "title": {
+              "type": "string",
+              "required": true
+            },
+            "status": {
+              "type": "string",
+              "options": ["todo", "doing", "done"]
+            },
+            "notes": {
+              "type": "string",
+              "control": "textarea"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         }
       ],
       "interpretable": ["Relationship", "TaskBlock"]
@@ -546,48 +614,135 @@
           "source": "space",
           "plumbing": false,
           "properties": ["place", "photo"],
-          "nameProperty": "place"
+          "nameProperty": "place",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "place": {
+              "type": "string"
+            },
+            "photo": {
+              "type": "string",
+              "format": "file"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
           "source": "space",
           "plumbing": false,
           "properties": ["summary"],
-          "nameProperty": "summary"
+          "nameProperty": "summary",
+          "label": "TaskBlock",
+          "icon": "kanban",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "summary": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "PollBlock",
           "source": "module",
           "plumbing": false,
           "properties": ["question"],
-          "nameProperty": "question"
+          "nameProperty": "question",
+          "label": "Poll",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "question": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         }
       ],
       "interpretable": ["Relationship", "TaskBlock", "Sighting"]
@@ -911,21 +1066,56 @@
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
@@ -933,21 +1123,69 @@
           "plumbing": false,
           "properties": ["title", "status", "notes"],
           "nameProperty": "title",
-          "interpretationHint": "A piece of work somebody said will be done."
+          "interpretationHint": "A piece of work somebody said will be done.",
+          "label": "Task",
+          "icon": "check-square",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["title", "status"],
+          "fields": {
+            "title": {
+              "type": "string",
+              "required": true
+            },
+            "status": {
+              "type": "string",
+              "options": ["todo", "doing", "done"]
+            },
+            "notes": {
+              "type": "string",
+              "control": "textarea"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Channel",
           "source": "foreign",
           "plumbing": false,
           "properties": ["title", "link", "owner"],
-          "nameProperty": "title"
+          "nameProperty": "title",
+          "label": "Channel",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Recipe",
@@ -955,6 +1193,21 @@
           "plumbing": false,
           "properties": ["title", "link", "owner"],
           "nameProperty": "title",
+          "label": "Recipe",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "relations": {},
           "interpretationHint": "A dish somebody describes."
         }
       ],
@@ -1325,27 +1578,78 @@
           "source": "space",
           "plumbing": false,
           "properties": ["place", "photo"],
-          "nameProperty": "place"
+          "nameProperty": "place",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "place": {
+              "type": "string"
+            },
+            "photo": {
+              "type": "string",
+              "format": "file"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
@@ -1353,14 +1657,47 @@
           "plumbing": false,
           "properties": ["title", "status", "notes"],
           "nameProperty": "title",
-          "interpretationHint": "A piece of work somebody said will be done."
+          "interpretationHint": "A piece of work somebody said will be done.",
+          "label": "Task",
+          "icon": "check-square",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["title", "status"],
+          "fields": {
+            "title": {
+              "type": "string",
+              "required": true
+            },
+            "status": {
+              "type": "string",
+              "options": ["todo", "doing", "done"]
+            },
+            "notes": {
+              "type": "string",
+              "control": "textarea"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         }
       ],
       "interpretable": ["Relationship", "TaskBlock", "Sighting"]
@@ -1645,27 +1982,78 @@
           "source": "space",
           "plumbing": false,
           "properties": ["place", "photo"],
-          "nameProperty": "place"
+          "nameProperty": "place",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "place": {
+              "type": "string"
+            },
+            "photo": {
+              "type": "string",
+              "format": "file"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
@@ -1673,14 +2061,47 @@
           "plumbing": false,
           "properties": ["title", "status", "notes"],
           "nameProperty": "title",
-          "interpretationHint": "A piece of work somebody said will be done."
+          "interpretationHint": "A piece of work somebody said will be done.",
+          "label": "Task",
+          "icon": "check-square",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["title", "status"],
+          "fields": {
+            "title": {
+              "type": "string",
+              "required": true
+            },
+            "status": {
+              "type": "string",
+              "options": ["todo", "doing", "done"]
+            },
+            "notes": {
+              "type": "string",
+              "control": "textarea"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         }
       ],
       "interpretable": ["Relationship", "TaskBlock", "Sighting"]
@@ -1885,21 +2306,56 @@
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
@@ -1907,14 +2363,47 @@
           "plumbing": false,
           "properties": ["title", "status", "notes"],
           "nameProperty": "title",
-          "interpretationHint": "A piece of work somebody said will be done."
+          "interpretationHint": "A piece of work somebody said will be done.",
+          "label": "Task",
+          "icon": "check-square",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["title", "status"],
+          "fields": {
+            "title": {
+              "type": "string",
+              "required": true
+            },
+            "status": {
+              "type": "string",
+              "options": ["todo", "doing", "done"]
+            },
+            "notes": {
+              "type": "string",
+              "control": "textarea"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         }
       ],
       "interpretable": ["Relationship", "TaskBlock"]
@@ -2347,48 +2836,131 @@
           "source": "space",
           "plumbing": false,
           "properties": ["title"],
-          "nameProperty": "title"
+          "nameProperty": "title",
+          "label": "Banana",
+          "icon": "cube",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Zebra",
           "source": "space",
           "plumbing": false,
           "properties": ["title"],
-          "nameProperty": "title"
+          "nameProperty": "title",
+          "label": "Zebra",
+          "icon": "cube",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "apple",
           "source": "space",
           "plumbing": false,
           "properties": ["title"],
-          "nameProperty": "title"
+          "nameProperty": "title",
+          "label": "apple",
+          "icon": "cube",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Éclair",
           "source": "space",
           "plumbing": false,
           "properties": ["title"],
-          "nameProperty": "title"
+          "nameProperty": "title",
+          "label": "Éclair",
+          "icon": "cube",
+          "authorable": true,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "DividerBlock",
           "source": "core",
           "plumbing": false,
-          "properties": []
+          "properties": [],
+          "label": "Divider",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": null,
+          "fields": {},
+          "relations": {}
         },
         {
           "name": "Relationship",
           "source": "core",
           "plumbing": false,
           "properties": ["label", "key"],
-          "nameProperty": "label"
+          "nameProperty": "label",
+          "label": "Relationship",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "label": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "Space",
           "source": "core",
           "plumbing": true,
           "properties": ["name"],
-          "nameProperty": "name"
+          "nameProperty": "name",
+          "label": "Space",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TaskBlock",
@@ -2396,14 +2968,47 @@
           "plumbing": false,
           "properties": ["title", "status", "notes"],
           "nameProperty": "title",
-          "interpretationHint": "A piece of work somebody said will be done."
+          "interpretationHint": "A piece of work somebody said will be done.",
+          "label": "Task",
+          "icon": "check-square",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["title", "status"],
+          "fields": {
+            "title": {
+              "type": "string",
+              "required": true
+            },
+            "status": {
+              "type": "string",
+              "options": ["todo", "doing", "done"]
+            },
+            "notes": {
+              "type": "string",
+              "control": "textarea"
+            }
+          },
+          "relations": {}
         },
         {
           "name": "TextBlock",
           "source": "core",
           "plumbing": false,
           "properties": ["text"],
-          "nameProperty": "text"
+          "nameProperty": "text",
+          "label": "Text",
+          "icon": "text-t",
+          "authorable": false,
+          "blockable": true,
+          "composed": true,
+          "authoring": null,
+          "fields": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "relations": {}
         }
       ],
       "interpretable": ["Relationship", "TaskBlock"]

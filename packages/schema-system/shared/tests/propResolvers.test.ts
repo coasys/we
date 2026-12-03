@@ -765,10 +765,22 @@ describe('$resetLocal resolver', () => {
     expect(parentReset).not.toHaveBeenCalled();
   });
 
-  it('refuses any value but "$scope", resetting nothing', () => {
+  it('resets only the field it names, reached in an enclosing scope too', () => {
+    const reset = vi.fn();
+    const other = vi.fn();
+    const context = {
+      $localMeta: { name: createMockMeta({ reset }), email: createMockMeta({ reset: other }) },
+      $localScopeFields: ['email'],
+    };
+    resolveResetLocalProp({ $resetLocal: 'name' }, context)();
+    expect(reset).toHaveBeenCalled();
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a field no scope declares', () => {
     const reset = vi.fn();
     const context = { $localMeta: { name: createMockMeta({ reset }) }, $localScopeFields: ['name'] };
-    resolveResetLocalProp({ $resetLocal: 'name' }, context)();
+    resolveResetLocalProp({ $resetLocal: 'missing' }, context)();
     expect(reset).not.toHaveBeenCalled();
   });
 });

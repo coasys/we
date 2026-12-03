@@ -170,6 +170,13 @@ export interface ContractWorld {
    * Without it every DID is its own person.
    */
   persons?: Record<string, string>;
+  /** The order the person keeps their spaces in, by space id, as their own settings hold it. */
+  order?: string[];
+  /**
+   * A space everybody may join, by the id it is reached at, which the host offers and the person has
+   * not joined unless one of `spaces` is it.
+   */
+  globalSpace?: string;
 }
 
 /**
@@ -391,6 +398,21 @@ const SPACE_KEYS = [
   'moduleSettings',
   'root',
 ] as const;
+const SPACE_ROW_KEYS = [
+  'id',
+  'spaceId',
+  'recordId',
+  'name',
+  'description',
+  'avatar',
+  'kind',
+  'loading',
+  'canAdminister',
+  'discovery',
+  'location',
+  'defaultTemplateId',
+  'defaultThemeId',
+] as const;
 const PROFILE_KEYS = [
   'did',
   'name',
@@ -441,6 +463,25 @@ function projected(path: string, value: unknown): unknown {
       else delete space.root;
       return space;
     }
+    case 'shell.spaces':
+      /*
+        Only the fields the row's shape names: a host's rows may carry more of its own. Except a way
+        in — the contract says a row carries none, so any other field naming the space's address (an
+        invite link, a guest link) is listed under `$links`, which a vector never holds.
+      */
+      return (value as Record<string, unknown>[]).map((row) => {
+        const links = Object.keys(row).filter(
+          (key) =>
+            !(SPACE_ROW_KEYS as readonly string[]).includes(key) &&
+            typeof row[key] === 'string' &&
+            typeof row.spaceId === 'string' &&
+            (row[key] as string).includes(row.spaceId),
+        );
+        const picked = pick(row, SPACE_ROW_KEYS);
+        // What a host calls a space nobody has joined here, before its record is read, is its own.
+        if (picked.kind === 'joinable') picked.name = HOST;
+        return { ...picked, ...(links.length ? { $links: links } : {}) };
+      });
     case 'navigation.mySpaces':
       return (value as Record<string, unknown>[])
         .map((space) => pick(space, ['id', 'name']))
@@ -801,7 +842,17 @@ export async function backendFor(world: ContractWorld) {
       }
     }
   };
-  await write('own', [...(world.own ?? []), ...appPages(world)]);
+  // The person's order of their spaces is kept in their own settings, which the host reads it from.
+  const order: WorldRecord[] = world.order
+    ? [
+        {
+          entity: 'AgentSettings',
+          id: 'urn:example:settings',
+          fields: { currentTemplateId: 'default', datasetOrder: world.order },
+        },
+      ]
+    : [];
+  await write('own', [...(world.own ?? []), ...appPages(world), ...order]);
   for (const space of spaces) await write(space.id, space.records ?? [], space);
   if (world.persons) {
     const persons = world.persons;
@@ -1002,7 +1053,11 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     (input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
   );
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
-  provideSeed((input.world.followSpaceTemplates ? { ...SEED, host: { ui: { app: DEFAULT_APP_ID } } } : SEED) as never);
+  provideSeed({
+    ...SEED,
+    ...(input.world.followSpaceTemplates ? { host: { ui: { app: DEFAULT_APP_ID } } } : {}),
+    ...(input.world.globalSpace ? { globalSpaceUrl: `inmemory://${input.world.globalSpace}` } : {}),
+  } as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');
   const env = kit.open([...(input.history ?? []), input.address]);
   // On the case's engine, so a panel opened from a launcher is told of as any state is.

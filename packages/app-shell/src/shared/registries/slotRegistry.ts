@@ -38,6 +38,7 @@ import {
   installPrompt,
   joinPrompt,
   joinSpaceModalMount,
+  leavePrompt,
   namePrompt,
   removeAccountModal,
   safeModeBanner,
@@ -214,6 +215,7 @@ export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:bundlePrompt',
   'core:destructivePrompt',
   'core:joinPrompt',
+  'core:leavePrompt',
 ]);
 
 export const isProtectedSlot = (id: string): boolean => PROTECTED_SLOTS.has(id);
@@ -445,6 +447,12 @@ export function registerCoreSlots(): void {
     and beside the destructive one because it too holds a template's call open until it is answered.
   */
   slotRegistry.register({ id: 'core:joinPrompt', anchor: 'overlay', node: joinPrompt, order: 9 });
+  /*
+    The host's own question before a navigation away from work a template's guard says would be
+    lost: a safety prompt, so protected, and beside the other two because it too holds something —
+    the router's navigation — until it is answered. See LeavePrompt.schema.ts.
+  */
+  slotRegistry.register({ id: 'core:leavePrompt', anchor: 'overlay', node: leavePrompt, order: 9 });
   // What safe mode is, and the way out of it. Not a safety prompt — it asks nothing — so a seed may
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });

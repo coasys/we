@@ -58,22 +58,35 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('reads each space’s record once the app is up, and says the list is in', async () => {
     const h = await seeded();
     const spaces = build(h);
-    const row = (id: string) =>
-      spaces.listRow(
-        h.ctx.datasetStore.datasets().find((d) => d.id === id)!,
-        NO_DETAILS,
-      );
+    const row = (id: string) => spaces.spaceRows(NO_DETAILS).find((r) => r.id === id);
 
     expect(row('ds-a')).toMatchObject({ name: 'Allotment', kind: 'foreign', loading: true });
     await spaces.members.loadSpaces();
-    expect(row('ds-a')).toMatchObject({ name: 'The Allotment', kind: 'personal', loading: false, isWeSpace: true });
-    expect(spaces.members.orderedSidebarItems().map((item) => item.name)).toEqual(['The Allotment', 'The Bakery']);
+    expect(row('ds-a')).toMatchObject({ name: 'The Allotment', kind: 'personal', loading: false });
+    // The host's own dataset is no row; the rest are in the order the backend lists them.
+    expect(spaces.spaceRows(NO_DETAILS).map((r) => r.name)).toEqual(['The Allotment', 'The Bakery']);
     expect(
       spaces.members
         .mySpaces()
         .map((space) => space.uuid)
         .sort(),
     ).toEqual(['ds-a', 'ds-b']);
+  });
+
+  it('lists the spaces in the person’s stored order, with no way into one on its row', async () => {
+    const h = await seeded();
+    const spaces = build(h);
+    await spaces.members.loadSpaces();
+    h.setAgentSettings({ datasetOrder: ['ds-b', 'ds-root', 'ds-a'] });
+
+    const rows = spaces.spaceRows(NO_DETAILS);
+    expect(rows.map((r) => [r.id, r.spaceId, r.kind])).toEqual([
+      ['ds-b', 'ds-b', 'personal'],
+      ['ds-a', 'ds-a', 'personal'],
+    ]);
+    expect(rows.flatMap((r) => Object.keys(r)).filter((k) => /share|guest|sharing/i.test(k))).toEqual([]);
+    // How each is reached from outside is kept beside the rows, by dataset id.
+    expect(Object.keys(spaces.members.spaceInvites()).sort()).toEqual(['ds-a', 'ds-b']);
   });
 
   it('follows the space on screen, and brings a change to another space when it comes on screen', async () => {
@@ -149,7 +162,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await spaces.members.loadSpaces();
     h.setBootState('login');
     expect(spaces.members.mySpaces()).toEqual([]);
-    const row = spaces.listRow(h.ctx.datasetStore.datasets()[0], NO_DETAILS);
+    const [row] = spaces.spaceRows(NO_DETAILS);
     expect(row.loading).toBe(true);
   });
 
@@ -161,14 +174,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     await spaces.members.shareSpace('ds-a');
     const ds = () => h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-a')!;
-    expect(spaces.listRow(ds(), NO_DETAILS)).toMatchObject({ sharing: 'failed', shareError: 'no route' });
+    expect(spaces.members.spaceInvites()['ds-a']).toMatchObject({ sharing: 'failed', shareError: 'no route' });
     expect(h.toasts.said).toEqual(['error: Could not share “The Allotment”. It is here, unshared.']);
     expect(h.toasts.actions.map((action) => action.label)).toEqual(['Try again']);
 
     h.toasts.actions[0].run();
     await flush();
     expect(publish).toHaveBeenCalledTimes(2);
-    expect(spaces.listRow(ds(), NO_DETAILS)).toMatchObject({ sharing: '', kind: 'shared' });
+    expect(spaces.members.spaceInvites()['ds-a']).toMatchObject({ sharing: '' });
+    expect(spaces.spaceRows(NO_DETAILS).find((r) => r.id === 'ds-a')).toMatchObject({ kind: 'shared' });
     const [stored] = await Space.findAll(ds().handle, {});
     expect(stored.url).toBe(ds().sharedId);
   });

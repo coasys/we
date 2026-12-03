@@ -42,7 +42,7 @@ import {
   contractHome,
 } from '../../../../app-shell/src/shared/registries/templateSurface.ts';
 import { type PassScope, RenderSchema } from '../../../frameworks/solid/src/index.ts';
-import type { RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
+import type { HeldLeaveGuard, RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
 import { installGestureTracking, spaceGateFor } from '../../../shared/src/index.ts';
 import { panelsOf } from '../../../shared/src/treeUtils.ts';
 import type { RenderCase, RenderStep } from '../../src/cases/render.ts';
@@ -67,6 +67,11 @@ export interface RenderExpect {
   confirmations?: { call: string; args: EncodedValue[] }[];
   /** How many `$query`s the template asked since the last entry, when the case says what the host knows of the space. */
   queries?: number;
+  /**
+   * The mounted leave guards that are active, by their messages (null for none), in the order they
+   * were mounted — what a host would ask about before a navigation now. When the template has guards.
+   */
+  leaving?: (string | null)[];
 }
 
 /** Layout components drawn as probes. Anything PascalCase not listed is an unknown component. */
@@ -261,6 +266,16 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
     },
   };
 
+  // The leave guards the renderer holds, in mount order, read as a host reads them: when asked.
+  const guarded = JSON.stringify(c.template).includes('"leaveGuard"');
+  const leaveGuards = new Set<HeldLeaveGuard>();
+  stores.$leaveGuards = {
+    hold: (guard: HeldLeaveGuard) => {
+      leaveGuards.add(guard);
+      return () => leaveGuards.delete(guard);
+    },
+  };
+
   /*
     What stands at the space's address, decided as the host decides it, and told to both the gate and
     the template as `spaceStore.spaceGate`. A query the template asks reaches the backend's model
@@ -399,6 +414,7 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
     if (c.storage || Object.keys(storage).length) entry.storage = storage;
     if (c.grants) entry.confirmations = confirmations;
     if (c.spaceGate) entry.queries = queries;
+    if (guarded) entry.leaving = [...leaveGuards].filter((g) => g.active()).map((g) => g.message ?? null);
     out.push(entry);
     calls = [];
     confirmations = [];

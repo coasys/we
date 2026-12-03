@@ -7,14 +7,15 @@
  * installed and moved on the board — which the space store builds, since it compiles the space's task
  * states and its members are `spaceStore`'s. This file is the rest: the store over three
  * framework-neutral files: `shared/kernels/workflowLanes.ts` (a workflow as a main line,
- * branches and a sequence rule), `shared/workflowDraft.ts` (every edit to a workflow being written) and
- * `shared/workflowViews.ts` (lanes, requirements and a record's walk, in words). Everything a schema shows
- * is computed there; this file decides only *when* — which workflow is open, what is being watched, and
- * what a press does.
+ * branches and a sequence rule) and `shared/workflowViews.ts` (lanes, requirements and a record's
+ * walk, in words). Everything a schema shows is computed there; this file decides only *when* — what
+ * is being watched, and what a press does.
  *
- Templates read
- * most of it as the `workflows` host contract; the editor (`draft` and what edits it) and the list of
- * what is going on (`active`) are WE's own.
+ * Templates read most of it as the `workflows` host contract. A workflow being written is not here:
+ * the template holds its draft and edits it with the `requirements` function catalog
+ * (`shared/sources/workflowEdit.ts`, over `shared/workflowDraft.ts`), and saves it with
+ * `saveWorkflow`. Saving and deleting, the stored definitions an edit opens from, and the list of what
+ * is going on (`active`) are WE's own.
  *
  * ## What it watches
  *
@@ -35,43 +36,24 @@
  * space's other shared settings answer to. Anybody may start a workflow on a record, ask for a move, and
  * take back their own ask.
  */
-import type {
-  Requirement,
-  WorkflowCapabilities,
-  WorkflowDefinition,
-  WorkflowItem,
-  WorkflowSummary,
-} from '@we/backend-shared';
+import type { WorkflowCapabilities, WorkflowDefinition, WorkflowItem, WorkflowSummary } from '@we/backend-shared';
 import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
-import { evidenceSubjectOf } from '../evidenceSubjects';
 import type { FirstScreen } from '../firstScreen';
-import { toLanes, type WorkflowSequenceRule } from '../kernels/workflowLanes';
+import { toLanes } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
 import { stableList } from '../stableList';
 import { type MoveOutcome, readMoveResult, TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
-import * as draftEdits from '../workflowDraft';
-import {
-  definitionOf,
-  type DraftEdit,
-  draftOf,
-  isRefusal,
-  presetDraft,
-  stateLabelOf,
-  type WorkflowDraft,
-  type WorkflowPreset,
-} from '../workflowDraft';
+import { stateLabelOf, workflowLabelOf as labelOfName } from '../workflowDraft';
 import { subjectLabel, type SubjectName, subjectTitleOf } from '../workflowSubjects';
 import {
-  approvalsRule,
   editorView,
   historyView,
-  kindOf,
   type RecordView,
   recordView,
   refusalWords,
@@ -120,17 +102,6 @@ export interface WorkflowDetailView extends WorkflowEditorView {
    * which is offered only for a workflow nothing is going through, waits for it rather than flashing.
    */
   recordsLoaded: boolean;
-}
-
-/** The workflow being written. */
-export interface WorkflowDraftView extends WorkflowEditorView {
-  label: string;
-  /** Not saved yet at all. */
-  isNew: boolean;
-  /** Differs from what is saved. */
-  dirty: boolean;
-  /** What a backend would refuse, as sentences. Saving is refused while there are any. */
-  problems: string[];
 }
 
 /** One workflow a record is going through, as a chip on its card says it. */
@@ -192,8 +163,11 @@ export interface WorkflowStore {
   details: Accessor<Record<string, WorkflowDetailView>>;
   /** By workflow, then record: a record's moves, once asked for with `loadHistory`. */
   history: Accessor<Record<string, Record<string, StepHistoryView[]>>>;
-  /** The workflow being written, or `null`. */
-  draft: Accessor<WorkflowDraftView | null>;
+  /**
+   * By name: every workflow's definition read so far, as stored — what the editor opens a saved one
+   * from (`workflowDraftOpen`).
+   */
+  definitions: Accessor<Record<string, WorkflowDefinition>>;
   /**
    * Every record still going through a workflow it can be started on — not at a final step — across
    * all of them, the one with the latest activity first. A record in two workflows is two rows.
@@ -212,54 +186,18 @@ export interface WorkflowStore {
   move: (workflow: string, record: string, to: string, note?: string) => Promise<MoveOutcome>;
   withdraw: (workflow: string, record: string) => Promise<void>;
 
-  newWorkflow: (preset: WorkflowPreset, label: string, entities?: string[]) => Promise<void>;
-  /** Start writing a saved workflow: a draft of it, which nothing outside the editor sees until a save. */
-  editWorkflow: (name: string) => void;
-  cancelDraft: () => void;
-  /** Save the draft, answering the workflow's name — a new one's is made from its label. */
-  saveDraft: () => Promise<string>;
-  deleteWorkflow: (name: string) => Promise<void>;
-
-  setDraftLabel: (label: string) => void;
-  setDraftHint: (hint: string) => void;
-  setDraftEntities: (entities: string[]) => void;
-  addStep: (lane: number, label: string, after?: string) => Promise<void>;
-  removeStep: (name: string) => void;
-  moveStep: (name: string, by: number) => void;
-  renameStep: (name: string, label: string) => void;
-  setStepHint: (name: string, hint: string) => void;
   /**
-   * A step's name, hint and approvals at once — what a step's edit form saves. Applied as one edit,
-   * so a refusal (a name already used) leaves the step exactly as it was.
+   * Save a workflow the template wrote (`workflowDefinition` of its draft), answering its name. Refused
+   * from anybody who does not administer the space, for the task-state workflow and one this editor
+   * cannot write, for a `isNew` one whose name another workflow has, and for anything the backend
+   * would refuse — each said in a toast.
    */
-  updateStep: (
-    name: string,
-    changes: { label?: string; hint?: string; approvals?: number; kind?: string },
-  ) => Promise<void>;
-  addBranch: (from: string, label: string, rejoins?: string) => Promise<void>;
-  setBranchEnd: (lane: number, rejoins: string) => void;
-  setRule: (rule: WorkflowSequenceRule) => void;
-  addException: (from: string, to: string) => void;
-  removeException: (from: string, to: string) => void;
-  addEvidence: (name: string, entity: string, via?: string, min?: number) => Promise<void>;
-  removeEvidence: (name: string, index: number) => void;
+  saveWorkflow: (definition: WorkflowDefinition, isNew: boolean) => Promise<string>;
+  deleteWorkflow: (name: string) => Promise<void>;
 }
 
-/** A workflow's name from what a person typed: its words, capitalised and run together. */
-function workflowNameOf(label: string): string {
-  return label
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join('');
-}
-
-/** A workflow's name as a person reads it: "DesignReview" → "Design review". */
-function workflowLabelOf(name: string): string {
-  if (name === TASK_WORKFLOW) return 'Task states';
-  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+/** A workflow's name as a person reads it: "DesignReview" → "Design review"; the task states' own by what they are. */
+const workflowLabelOf = (name: string): string => (name === TASK_WORKFLOW ? 'Task states' : labelOfName(name));
 
 /** WE's own entities a record may be, searched for its name when a workflow names none. */
 const ANY_RECORD = ['TaskBlock', 'TextBlock', 'CollectionBlock', 'EventBlock'];
@@ -789,92 +727,26 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
 
   // ─── Writing a workflow ──────────────────────────────────────────────────────────
 
-  const [draftState, setDraftState] = distinctSignal<{ draft: WorkflowDraft; saved: WorkflowDefinition | null } | null>(
-    reactivity,
-    null,
-  );
-
-  const draft = memo<WorkflowDraftView | null>(() => {
-    const state = draftState();
-    if (!state) return null;
-    const definition = definitionOf(state.draft);
-    const caps = capabilities();
-    const taken = !state.saved && list().some((f) => f.name === state.draft.name);
-    return {
-      ...editorView(definition, labelsFor(state.draft.name), state.draft.model),
-      label: workflowLabelOf(state.draft.name),
-      isNew: !state.saved,
-      dirty: !state.saved || JSON.stringify(state.saved) !== JSON.stringify(definition),
-      problems: [
-        ...(taken ? [`There is already a workflow called "${workflowLabelOf(state.draft.name)}".`] : []),
-        ...validateWorkflowDefinition(definition, caps ?? undefined),
-      ],
-    };
-  });
-
-  /** Apply one edit to the draft, or say why it cannot be made. Answers whether it applied. */
-  const edit = (change: (draft: WorkflowDraft) => DraftEdit): boolean => {
-    const state = draftState();
-    if (!state) return false;
-    const next = change(state.draft);
-    if (isRefusal(next)) {
-      toasts.error(next.refused);
-      return false;
-    }
-    setDraftState({ ...state, draft: next });
-    return true;
-  };
-
   /*
-    The same edit, for an edit a form submits. A form closes in its action's `onSuccess`, which only
-    a promise has, so these resolve when the edit applied and reject when it was refused: the form
-    closes on the one and stays open, holding what was typed, on the other. The refusal has already
-    been said in a toast.
+    The draft is the template's own (`workflowDraftOpen` and the rest of the `requirements` catalog):
+    nothing outside the editor sees it until it is saved here. This is the one place a workflow is
+    written, so every rule about who may write which is judged here, whatever the template drew.
   */
-  // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so an edit that throws reaches the form as a rejection, which keeps it open, rather than as a synchronous throw.
-  const submitted = async (change: (draft: WorkflowDraft) => DraftEdit): Promise<void> => {
-    if (!edit(change)) throw new Error('That change was not made');
-  };
-
-  function newWorkflow(preset: WorkflowPreset, label: string, entities: string[] = ['TaskBlock']): Promise<void> {
-    const name = workflowNameOf(label) || 'NewWorkflow';
-    setDraftState({ draft: presetDraft(preset, name, entities), saved: null });
-    return Promise.resolve();
-  }
-
-  function editWorkflow(name: string): void {
-    const definition = definitions()[name];
-    if (!definition) return;
-    if (name === TASK_WORKFLOW) {
-      toasts.error('Task states are edited in the space’s settings');
-      return;
-    }
-    if (!list().find((f) => f.name === name)?.editable) {
-      toasts.error('This workflow was written by something that uses more than this editor can show');
-      return;
-    }
-    const read = draftOf(definition);
-    if (!read) {
-      toasts.error('This workflow does not read as lanes, so it cannot be edited here');
-      return;
-    }
-    setDraftState({ draft: read, saved: definition });
-  }
-
-  function cancelDraft(): void {
-    setDraftState(null);
-  }
-
-  async function saveDraft(): Promise<string> {
-    const state = draftState();
-    const view = draft();
-    if (!state || !view) return '';
+  async function saveWorkflow(definition: WorkflowDefinition, isNew: boolean): Promise<string> {
     if (!canEdit()) throw new Error('Only whoever administers this space can save its workflows');
-    if (view.problems.length) {
-      toasts.error(view.problems[0]);
-      throw new Error(view.problems.join(' '));
+    if (!definition?.name) throw new Error('There is no workflow to save');
+    const existing = untrack(list).find((f) => f.name === definition.name);
+    const problems = [
+      ...(isNew && existing ? [`There is already a workflow called "${workflowLabelOf(definition.name)}".`] : []),
+      ...(!isNew && existing && !existing.editable
+        ? ['This workflow was written by something that uses more than this editor can show']
+        : []),
+      ...validateWorkflowDefinition(definition, capabilities() ?? undefined),
+    ];
+    if (problems.length) {
+      toasts.error(problems[0]);
+      throw new Error(problems.join(' '));
     }
-    const definition = definitionOf(state.draft);
     try {
       const { p, h } = writable(definition.name);
       await p.install(h, definition);
@@ -883,7 +755,6 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       toasts.error('Could not save that workflow');
       throw error;
     }
-    setDraftState(null);
     holdDefinition(definition.name, definition);
     await refreshWorkflows();
     return definition.name;
@@ -925,7 +796,6 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           seenSpace = space;
           setDefinitions({});
           setHistory({});
-          setDraftState(null);
           setSubjects({});
           searched.clear();
         }
@@ -934,10 +804,6 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       if (open) void refreshWorkflows();
     });
   });
-
-  const requirementsOf = (draftValue: WorkflowDraft, name: string): Requirement[] => [
-    ...(draftValue.states[name]?.requires ?? []),
-  ];
 
   const store: WorkflowStore = {
     workflowsAvailable,
@@ -948,70 +814,15 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     byRecord,
     details,
     history,
-    draft,
+    definitions,
     active,
     refreshWorkflows,
     loadHistory,
     start,
     move,
     withdraw,
-    newWorkflow,
-    editWorkflow,
-    cancelDraft,
-    saveDraft,
+    saveWorkflow,
     deleteWorkflow,
-    setDraftLabel: (label) =>
-      edit((d) => {
-        const state = draftState();
-        if (state?.saved) return { refused: 'A saved workflow keeps its name.' };
-        const name = workflowNameOf(label);
-        return name ? { ...d, name } : { refused: 'A workflow needs a name.' };
-      }),
-    setDraftHint: (hint) => edit((d) => ({ ...d, ...(hint.trim() ? { hint: hint.trim() } : { hint: undefined }) })),
-    setDraftEntities: (entities) => edit((d) => ({ ...d, entities: [...new Set(entities.filter(Boolean))] })),
-    addStep: (lane, label, after) => submitted((d) => draftEdits.addStep(d, lane, label, after || undefined)),
-    removeStep: (name) => edit((d) => draftEdits.removeStep(d, name)),
-    moveStep: (name, by) => edit((d) => draftEdits.moveStep(d, name, by < 0 ? -1 : 1)),
-    renameStep: (name, label) => edit((d) => draftEdits.renameStep(d, name, label)),
-    setStepHint: (name, hint) => edit((d) => draftEdits.setStepHint(d, name, hint)),
-    updateStep: (name, changes) =>
-      submitted((d) => {
-        let next: DraftEdit = d;
-        if (changes.hint !== undefined) next = draftEdits.setStepHint(next, name, changes.hint);
-        if (!isRefusal(next) && (changes.approvals !== undefined || changes.kind !== undefined)) {
-          const current = next.states[name]?.requires ?? [];
-          const before = current.find((r) => r.kind === 'approvals');
-          const count = changes.approvals ?? (before?.kind === 'approvals' ? before.count : 1);
-          const rule = approvalsRule(count, changes.kind ?? (before?.kind === 'approvals' ? kindOf(before.from) : ''));
-          const rest = current.filter((r) => r.kind !== 'approvals');
-          next = draftEdits.setRequirements(next, name, rule ? [rule, ...rest] : rest);
-        }
-        // Renamed last: everything above names the step as it was.
-        if (!isRefusal(next) && changes.label !== undefined) next = draftEdits.renameStep(next, name, changes.label);
-        return next;
-      }),
-    addBranch: (from, label, rejoins) => submitted((d) => draftEdits.addBranch(d, from, label, rejoins || undefined)),
-    setBranchEnd: (lane, rejoins) => edit((d) => draftEdits.setBranchEnd(d, lane, rejoins || undefined)),
-    setRule: (rule) => edit((d) => draftEdits.setRule(d, rule)),
-    addException: (from, to) => edit((d) => draftEdits.addException(d, from, to)),
-    removeException: (from, to) => edit((d) => draftEdits.removeException(d, from, to)),
-    addEvidence: (name, entity, via, min = 1) =>
-      submitted((d) => {
-        if (!entity) return { refused: 'Say what kind of record has to be there.' };
-        const requirement: Requirement = {
-          kind: 'evidence',
-          ...evidenceSubjectOf(entity),
-          ...(min !== 1 ? { min } : {}),
-          ...(via ? { via: { relation: via } } : {}),
-        };
-        return draftEdits.setRequirements(d, name, [...requirementsOf(d, name), requirement]);
-      }),
-    removeEvidence: (name, index) =>
-      edit((d) => {
-        let seen = -1;
-        const kept = requirementsOf(d, name).filter((r) => r.kind !== 'evidence' || ++seen !== index);
-        return draftEdits.setRequirements(d, name, kept);
-      }),
   };
 
   return store;

@@ -9,6 +9,7 @@
  */
 import { trace } from '@we/backend-shared';
 import { getEntityForDataset, Space, SpaceLandmark } from '@we/entities';
+import type { Accessor } from '@we/reactivity';
 import { type SpaceGate, spaceGateFor } from '@we/schema-shared';
 
 import { callParamToWrite } from '../../callOnScreen';
@@ -32,14 +33,15 @@ import { sharedIdOf } from './joining';
 import type { SpaceModules } from './modules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
+import type { SpaceRow } from './types';
 
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
   templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate'>;
   shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
-  spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'> & {
-    members: Pick<SpaceList['members'], 'orderedSidebarItems'>;
-  };
+  spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'>;
+  /** The person's list of spaces, which a module asks a space's name and picture of by its address. */
+  spaceRows: Accessor<SpaceRow[]>;
   /** The space on screen, which this part fills: from the list's row, then from the live read. */
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
@@ -49,7 +51,18 @@ export interface SpaceNavigationDeps extends SpaceContext {
 }
 
 export function createSpaceNavigation(deps: SpaceNavigationDeps) {
-  const { reactivity, platform, datasetStore, routeStore, templateStore, shellStore, spaces, onScreen, modules } = deps;
+  const {
+    reactivity,
+    platform,
+    datasetStore,
+    routeStore,
+    templateStore,
+    shellStore,
+    spaces,
+    spaceRows,
+    onScreen,
+    modules,
+  } = deps;
   const { memo, effect, untrack, batch } = reactivity;
 
   const { currentSpace, showRead, showSeeded } = onScreen;
@@ -541,8 +554,8 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       get: (uri: string) => {
         const id = sharedIdOf(uri);
         if (!id) return undefined;
-        const item = spaces.members.orderedSidebarItems().find((row) => row.spaceId === id || row.uuid === id);
-        return item ? { name: item.name, avatar: item.avatar } : undefined;
+        const row = spaceRows().find((r) => r.spaceId === id || r.id === id);
+        return row ? { name: row.name, avatar: row.avatar || undefined } : undefined;
       },
       open: (uri: string) => {
         const id = sharedIdOf(uri);

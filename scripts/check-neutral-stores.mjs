@@ -20,6 +20,13 @@
 // And a neutral package may not depend on solid-js, nor on a workspace package that depends on it
 // without declaring which of its exports are neutral.
 //
+// A subpath a package lists in `neutralExports` is held to that claim too, file by file: every file
+// the export reaches inside its package, through relative imports however indirectly — a type-only
+// import included, since a file loaded for its types still names what it imports — may import
+// nothing that reaches for Solid. Without this the list only excused the export's importers, and the
+// files behind it were never read: a Solid import two hops from the entry passed. A problem names the
+// chain from the entry to the file that imports Solid.
+//
 // Nothing is let through: every store and shared module was converted, so a Solid import under
 // `shared/` now is a new one, and the binding it needs belongs in `frameworks/solid/` instead.
 //
@@ -143,6 +150,7 @@ for (const file of pkgFiles) {
     usesSolid: 'solid-js' in runtime,
     neutral: pkg.we?.neutral === true,
     neutralExports: new Set(pkg.we?.neutralExports ?? []),
+    exports: pkg.exports ?? {},
   });
 }
 
@@ -563,6 +571,78 @@ for (const [file, allowed] of RUNTIME_EXCEPTIONS) {
   }
 }
 
+/**
+ * The source file a package's export `subpath` is written in: its `development` entry where it names
+ * one, else its `import` or `types` entry, read back from `dist/` to `src/` for a package that builds.
+ */
+function exportSource(pkg, subpath) {
+  const entry = pkg.exports[subpath];
+  const written = typeof entry === 'string' ? entry : (entry?.development ?? entry?.import ?? entry?.types);
+  if (typeof written !== 'string') return null;
+  const path = join(pkg.dir, written);
+  const fromDist = path.replace(/(^|\/)dist\//, '$1src/').replace(/(\.d)?\.(js|mjs|ts)$/, '');
+  for (const candidate of [path, `${fromDist}.ts`, `${fromDist}.tsx`, `${fromDist}/index.ts`]) {
+    if (SOURCE.test(candidate) && !candidate.endsWith('.d.ts') && existsSync(join(ROOT, candidate))) return candidate;
+  }
+  return null;
+}
+
+/** The file inside `dir` a relative specifier names, resolved as the bundler would — or null. */
+function resolveWithin(specifier, from, dir) {
+  if (!specifier.startsWith('.')) return null;
+  const base = join(dirname(from), specifier);
+  if (!base.startsWith(`${dir}/`)) return null;
+  const stem = base.replace(/\.(js|mjs)$/, '');
+  for (const candidate of [base, `${stem}.ts`, `${stem}.tsx`, `${stem}/index.ts`, `${stem}/index.tsx`]) {
+    if (SOURCE.test(candidate) && existsSync(join(ROOT, candidate))) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Every Solid import behind one neutral export: each file the export reaches inside its package, and
+ * each import there that reaches for Solid, with the chain of files from the entry that leads to it.
+ */
+function solidBehindExport(pkg, subpath, read) {
+  const entry = exportSource(pkg, subpath);
+  if (!entry) return [`${pkg.name} lists '${subpath}' in neutralExports, and no source file for it was found.`];
+  const found = [];
+  const via = new Map([[entry, null]]);
+  const queue = [entry];
+  const chainTo = (file) => {
+    const chain = [];
+    for (let at = file; at; at = via.get(at)) chain.unshift(at);
+    return chain;
+  };
+  while (queue.length > 0) {
+    const file = queue.shift();
+    read.add(file);
+    const { importedFiles } = ts.preProcessFile(readFileSync(join(ROOT, file), 'utf8'), true, true);
+    for (const { fileName: specifier } of importedFiles) {
+      const reason = solidReason(specifier, file);
+      if (reason) {
+        found.push(
+          `${pkg.name} lists '${subpath}' in neutralExports, and it reaches Solid: ` +
+            `${chainTo(file).join(' → ')} imports '${specifier}' (${reason}).`,
+        );
+        continue;
+      }
+      const target = resolveWithin(specifier, file, pkg.dir);
+      if (target && !via.has(target)) {
+        via.set(target, file);
+        queue.push(target);
+      }
+    }
+  }
+  return found;
+}
+
+const exportFiles = new Set();
+const neutralExportCount = [...packages.values()].reduce((sum, pkg) => sum + pkg.neutralExports.size, 0);
+for (const pkg of packages.values()) {
+  for (const subpath of pkg.neutralExports) problems.push(...solidBehindExport(pkg, subpath, exportFiles));
+}
+
 const neutral = [...packages.values()].filter((p) => p.neutral);
 for (const pkg of neutral) {
   for (const dep of pkg.runtime) {
@@ -585,5 +665,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check:neutral-stores — ${SHARED}/ and ${neutral.length} neutral packages are free of Solid, the ${platformFiles.length} files under ${SHARED}/ that its stores and kernels run read no browser global, clock, timer or random id of their own, the ${backendFiles.length} files of the backend contract's runtime read none and keep no module-level state, and the platform port hands out no DOM object.`,
+  `check:neutral-stores — ${SHARED}/, ${neutral.length} neutral packages and the ${exportFiles.size} files behind ${neutralExportCount} neutral exports are free of Solid, the ${platformFiles.length} files under ${SHARED}/ that its stores and kernels run read no browser global, clock, timer or random id of their own, the ${backendFiles.length} files of the backend contract's runtime read none and keep no module-level state, and the platform port hands out no DOM object.`,
 );

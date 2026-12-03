@@ -123,7 +123,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'involvementKinds',
       'unreadNodeIds',
       'members',
-      'spaceList',
+      'spaces',
+      'spaceInvites',
       'exportInterpretationLog',
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
@@ -160,11 +161,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(parts.taskWorkflow.archivedWorkflows).toBe(store.archivedWorkflows);
   });
 
-  it('answers the spaces list from the parts that own its columns', async () => {
+  it('answers the list of spaces from the parts that own its columns', async () => {
     const { store, lent } = await build();
     await store.loadSpaces();
     await flush();
-    const row = store.spaceList().find((entry) => entry.id === 'ds-a');
+    const row = store.spaces().find((entry) => entry.id === 'ds-a');
     expect(row).toMatchObject({ name: 'The Allotment', canAdminister: true });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
   });

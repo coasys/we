@@ -10,7 +10,7 @@ export const headerLayout: TemplateSchema = {
     name: 'Default',
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
-    requires: { contracts: ['navigation', 'presence', 'identity', 'space-settings'] },
+    requires: { contracts: ['navigation', 'presence', 'identity', 'space-settings'], optionalContracts: ['shell'] },
   },
   type: 'Column',
   // `minHeight` rather than `height`: fills the viewport when a route is short, and grows with a

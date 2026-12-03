@@ -21,6 +21,7 @@
  */
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { firstScreenDrawn } from '@shared/firstScreen';
+import { createLeaveGuards } from '@shared/leaveGuards';
 import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
@@ -62,8 +63,10 @@ import type { ParentProps } from 'solid-js';
 import { createEffect, createMemo, onCleanup, Show, untrack } from 'solid-js';
 
 import { appFrame } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 import { buildRoutes, RouteSurface } from '../utils/buildRoutes';
 import { createLiveSchema } from '../utils/liveSchema';
+import { askBeforeLeaving } from './askBeforeLeaving';
 import { resolveShellView, type ShellViewEntry } from './shellViews';
 
 // Width of the collapsed shell sidebar — also set as --we-sidebar-width on :root.
@@ -164,10 +167,17 @@ function ShellOverlayInner(props: {
     { ...navigationStores, routeStore: shellRouteStore },
     grants === CHROME_TIER ? { grants } : { grants, gesture: 'enforce' },
   );
+  /*
+    The overlay's own leave guards, asked by its own router: a page drawn here (a bundle's page is a
+    stranger's, and may guard a form) holds this router, not the one under the overlay, and a guard
+    on the space behind it does not hold a move between settings pages.
+  */
+  const overlayLeaveGuards = createLeaveGuards();
   const shellStores: Stores = {
     ...untrack(() => props.chromeStores),
     navigation: shellBag.navigation,
     routeStore: shellBag.routeStore,
+    $leaveGuards: { hold: overlayLeaveGuards.hold },
     ...(storeEntries as Partial<Stores>),
   };
   /*
@@ -194,7 +204,7 @@ function ShellOverlayInner(props: {
   return (
     <MemoryRouter
       root={(props) => (
-        <ShellRouterRoot store={shellRouteStore}>
+        <ShellRouterRoot store={shellRouteStore} leaveGuards={overlayLeaveGuards}>
           {/*
             `height: 100%`, because this surface is the one host site that adds a box.
 
@@ -370,6 +380,11 @@ export function TemplateLayout(
   // Taken back on unmount. A template switch unmounts this layout, and without the cleanup the
   // store kept navigating through the dead router — a link that silently did nothing.
   onCleanup(stores.routeStore.setNavigateFunction(navigate));
+  /*
+    Ask before leaving work a template's guard holds: every navigation this router makes, Back and
+    Forward included, waits on the host's prompt while one is active. See `askBeforeLeaving`.
+  */
+  askBeforeLeaving(useStore('leaveGuards'), (message) => stores.shellStore.requestLeave(message));
   // Both halves, and `search` is not incidental: it is a separate signal on the router's location,
   // so reading it here is what makes this effect re-run when a link changes only the query — one
   // record page to the next. See `setCurrentPath`.
@@ -381,7 +396,7 @@ export function TemplateLayout(
     way of keeping the editor out of the way of the page on top, and each part now keeps out of the
     way by itself: the editing bar and every panel hide while a shell view is up, the selection ring
     draws only where its node can be seen, and the editor answers presses only inside the template.
-    Switching template still ends the session — EditorStore does that whenever the template changes.
+    Switching template still ends the session — the editing session does that whenever the template changes.
   */
 
   // Scoped space theme — applied to the template content area only.

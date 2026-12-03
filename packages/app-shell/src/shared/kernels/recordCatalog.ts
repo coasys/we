@@ -40,7 +40,7 @@ import {
 import { kindHue } from '../kindHue';
 import { type TypePresentation, withPresentation } from '../shapes/presentation';
 import { displayFor, modelLabel, type RecordDisplay } from '../shapes/recordDisplay';
-import { type CreationPath, creationPath } from '../shapes/recordDraft';
+import { type CreationPath, creationPath, type DeclaredField, type FormDeclaration } from './recordForm';
 
 /** WE's own models, and the glyph each is drawn with where it has one of its own. */
 export interface CatalogCore {
@@ -91,8 +91,12 @@ export interface CreatableEntity {
 /** A kind that can be shown, made or not: a creatable row without how it is made. */
 export type DisplayableKind = Omit<CreatableEntity, 'via' | 'description'>;
 
-/** A class the space knows of, and where its declaration comes from. */
-export interface DeclaredClass {
+/**
+ * A class the space knows of, where its declaration comes from, and what a form for one reads of it
+ * (`FormDeclaration`: its label and glyph, whether it is the community's own, how it is made, and each
+ * field and relation as declared) — so a form can be worked out from this list alone.
+ */
+export interface DeclaredClass extends FormDeclaration {
   name: string;
   source: 'core' | 'module' | 'space' | 'foreign';
   /** One of WE's own structural classes — see {@link WE_PLUMBING_CLASSES}. */
@@ -435,7 +439,31 @@ export function vocabulariesNamed(core: CatalogCore, shapes: readonly CatalogSha
   return [...names].sort();
 }
 
-function declaredClass(name: string, source: DeclaredClass['source'], schema: EntitySchema): DeclaredClass {
+/** A property's declaration as a form reads it: only the keys a form needs, and only those set. */
+function declaredField(property: EntitySchema['properties'][string]): DeclaredField {
+  return {
+    type: property.type,
+    ...(property.required ? { required: true } : {}),
+    ...(property.default !== undefined ? { default: property.default } : {}),
+    ...(property.options?.length ? { options: [...property.options] } : {}),
+    ...(property.format ? { format: property.format } : {}),
+    ...(property.control ? { control: property.control } : {}),
+  };
+}
+
+/** How a class looks and whether its fields are the author's, which the declaration alone does not say. */
+interface ClassLook {
+  label: string;
+  icon: string;
+  authorable: boolean;
+}
+
+function declaredClass(
+  name: string,
+  source: DeclaredClass['source'],
+  schema: EntitySchema,
+  look: ClassLook,
+): DeclaredClass {
   const nameProperty = namePropertyOf(schema);
   const hint = schema.interpretationHint?.trim();
   return {
@@ -445,6 +473,19 @@ function declaredClass(name: string, source: DeclaredClass['source'], schema: En
     properties: [...Object.keys(schema.properties), ...Object.keys(schema.relations ?? {})],
     ...(nameProperty ? { nameProperty } : {}),
     ...(hint ? { interpretationHint: hint } : {}),
+    label: look.label,
+    icon: look.icon,
+    authorable: look.authorable,
+    blockable: schema.blockable === true,
+    composed: schema.composed === true,
+    authoring: schema.authoring?.fields ? [...schema.authoring.fields] : null,
+    fields: Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, declaredField(value)])),
+    relations: Object.fromEntries(
+      Object.entries(schema.relations ?? {}).map(([key, value]) => [
+        key,
+        { target: value.target ?? '', many: value.cardinality === 'many' },
+      ]),
+    ),
   };
 }
 
@@ -456,22 +497,35 @@ function declaredClass(name: string, source: DeclaredClass['source'], schema: En
 function declaredClasses(input: RecordCatalogInput): DeclaredClass[] {
   const out: DeclaredClass[] = [];
   const named = new Set<string>();
-  const add = (source: DeclaredClass['source'], entries: [string, EntitySchema][]) => {
+  const add = (
+    source: DeclaredClass['source'],
+    entries: [string, EntitySchema][],
+    look: (name: string) => ClassLook,
+  ) => {
     for (const [name, schema] of entries.sort(([a], [b]) => byCodePoint(a, b))) {
       if (named.has(name)) continue;
       named.add(name);
-      out.push(declaredClass(name, source, schema));
+      out.push(declaredClass(name, source, schema, look(name)));
     }
   };
+  const shapeIcons = new Map((input.shapes ?? []).map((shape) => [shape.name, shape.icon]));
+  // A community's model is named as its author named it, as `kindSchemaOf` names it.
   add(
     'space',
     (input.shapes ?? []).flatMap((shape): [string, EntitySchema][] => {
       const schema = shape.manifest && !shape.problems.length ? shape.manifest.entities[shape.name] : undefined;
       return schema ? [[shape.name, schema]] : [];
     }),
+    (name) => ({ label: name, icon: shapeIcons.get(name) || 'cube', authorable: true }),
   );
-  add('core', Object.entries(input.core.entities));
-  add('module', Object.entries(input.modules ?? {}));
+  const builtIn = (name: string): ClassLook => ({
+    label: modelLabel(name),
+    icon: coreIcon(core, name),
+    authorable: false,
+  });
+  const { core } = input;
+  add('core', Object.entries(core.entities), builtIn);
+  add('module', Object.entries(input.modules ?? {}), builtIn);
   const taken = new Set([...named, ...(input.registered ?? []), ...(input.shapes ?? []).map((shape) => shape.name)]);
   const foreign = (input.declared ?? []).filter((entry) => !taken.has(entry.name));
   for (const entry of [...foreign].sort((a, b) => byCodePoint(a.name, b.name))) {
@@ -480,10 +534,13 @@ function declaredClasses(input: RecordCatalogInput): DeclaredClass[] {
     const schema = foreignSchemaOf(entry);
     const nameProperty = entry.nameProperty || namePropertyOf(schema);
     const hint = entry.interpretationHint?.trim();
+    // Nothing here makes one: a held class is shown, never offered a form.
     out.push({
-      name: entry.name,
-      source: 'foreign',
-      plumbing: WE_PLUMBING_CLASSES.includes(entry.name),
+      ...declaredClass(entry.name, 'foreign', schema, {
+        label: modelLabel(entry.name),
+        icon: 'cube',
+        authorable: false,
+      }),
       properties: entry.properties.map((property) => property.name),
       ...(nameProperty ? { nameProperty } : {}),
       ...(hint ? { interpretationHint: hint } : {}),

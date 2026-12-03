@@ -19,8 +19,8 @@ import {
   type RecordCatalogInput,
   shapeCreatables,
 } from '../src/shared/kernels/recordCatalog';
+import { imagePropertyOf, inlineEditorFor } from '../src/shared/kernels/recordForm';
 import { titleFieldOf } from '../src/shared/shapes/recordDisplay';
-import { imagePropertyOf, inlineEditorFor } from '../src/shared/shapes/recordDraft';
 import { CORE_CATALOG, type SpaceShapeView } from '../src/shared/shapes/spaceShapes';
 
 const vectors = JSON.parse(
@@ -100,16 +100,16 @@ describe('which schema a name means', () => {
 
 describe('relation targets', () => {
   it('finds a picture by a file property whose name reads as one', () => {
-    expect(imagePropertyOf(schema({ photo: { type: 'string', format: 'file' } as never }))).toBe('photo');
-    expect(imagePropertyOf(schema({ attachment: { type: 'string', format: 'file' } as never }))).toBe('');
+    expect(imagePropertyOf({ photo: { type: 'string', format: 'file' } as never })).toBe('photo');
+    expect(imagePropertyOf({ attachment: { type: 'string', format: 'file' } as never })).toBe('');
   });
 
   it('edits a place on a map and a required picture with the image editor', () => {
-    expect(inlineEditorFor('LocationBlock', schema({}))).toBe('location');
-    expect(inlineEditorFor('Photo', schema({ src: { type: 'string', format: 'file', required: true } as never }))).toBe(
+    expect(inlineEditorFor('LocationBlock', {})).toBe('location');
+    expect(inlineEditorFor('Photo', { src: { type: 'string', format: 'file', required: true } as never })).toBe(
       'image',
     );
-    expect(inlineEditorFor('Photo', schema({ src: { type: 'string', format: 'file' } as never }))).toBe('');
+    expect(inlineEditorFor('Photo', { src: { type: 'string', format: 'file' } as never })).toBe('');
   });
 
   it('names a record by its identity property, else its name', () => {

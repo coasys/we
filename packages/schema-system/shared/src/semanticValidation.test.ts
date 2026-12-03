@@ -1079,3 +1079,28 @@ describe('children that are never drawn', () => {
     expect(messages(node, 'error')).toEqual([]);
   });
 });
+
+describe('leaveGuard', () => {
+  const form = (leaveGuard: unknown): SchemaNode =>
+    ({
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard,
+      children: [{ type: 'we-text', children: [{ $: 'local.draft' }] }],
+    }) as SchemaNode;
+
+  it("reads `when` in the node's own scope, its locals included", () => {
+    expect(messages(form({ when: { $: "local.draft != ''" }, message: 'Your note is not saved.' }), 'error')).toEqual(
+      [],
+    );
+  });
+
+  it('judges `when` as an expression, as it would a prop', () => {
+    expect(messages(form({ when: { $: 'local.missing' } }), 'error').join(' ')).toMatch(/missing/);
+  });
+
+  it('refuses a guard with no `when`, and a message that is not text', () => {
+    expect(messages(form({ message: 'Unsaved' }), 'error').join(' ')).toMatch(/leaveGuard is/);
+    expect(messages(form({ when: true, message: 3 }), 'error').join(' ')).toMatch(/leaveGuard.message is text/);
+  });
+});

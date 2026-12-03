@@ -202,6 +202,10 @@ export interface CanvasEditingOptions {
   afterColour?: SchemaProp[];
 }
 
+/** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and its key. */
+const CONNECT_NOW =
+  "{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, key: trim(event.sourceLabel ?? '') + ' → ' + trim(event.targetLabel ?? '') }";
+
 /** The style fields a card's toolbar sets on its placement — the action's id is the field. */
 const STYLE_FIELDS = "['color', 'cardShape', 'contentScale']";
 
@@ -211,9 +215,21 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
     /*
       A line drawn between two cards is a `Relationship` written at once, with no form in front of it:
       the gesture is the intent, and the words are added where the line is read. What follows (opening
-      the line somewhere it can be named) is the caller's.
+      the line somewhere it can be named) is the caller's, with `result` the new connection's id.
+
+      Keyed by the two ends' titles, as the graph labels them, with no label yet: the key a connection
+      gets everywhere (`connectionKey`), so a pass extracting the same claim finds this one.
     */
-    onEdgeCreate: { $invoke: 'recordStore.connectNodesNow', args: [{ $: 'event' }], onSuccess: afterConnect },
+    onEdgeCreate: {
+      $if: {
+        condition: { $: 'event.sourceId && event.targetId' },
+        then: {
+          $invoke: 'ops.core.connectRecords',
+          args: [{ $: CONNECT_NOW }],
+          onSuccess: afterConnect,
+        },
+      },
+    },
     /*
       A drop, written back as an upsert against the *canvas* rather than the record: a coordinate is a
       fact about the pair. `dragOnCanvas` with the whole payload, because a folded card carries a

@@ -468,6 +468,8 @@ export type SchemaNode = {
   styles?: Record<string, string | number>; // Raw CSS escape hatch — applied as inline styles on the node wrapper element
   $localState?: Record<string, LocalStateField>; // Scoped local state — creates signals on mount, discarded on unmount
   $queries?: Record<string, QueryStateField>; // Hoisted reactive query subscriptions — results injected into $local, shared across entire subtree
+  /** Ask before navigating away while `when` is truthy — a half-typed form, say. See `LeaveGuard`. */
+  leaveGuard?: LeaveGuard;
   /**
    * Shapes this template uses more than once, each stored once and referenced by a `$ref` node.
    *
@@ -689,6 +691,33 @@ export interface RouteParamsBinding {
   address?(): { path: string; root: number };
 }
 
+/**
+ * A node's `leaveGuard`: while `when` is truthy, the host asks before the person navigates away. See
+ * docs/spec/template/routing.md, "Leaving with unsaved work".
+ */
+export interface LeaveGuard {
+  /** An expression in the node's scope — it may read the node's own locals. Truthy: there is work to lose. */
+  when: SchemaProp;
+  /** What the host's question says is at stake. The host words it itself when this is absent. */
+  message?: string;
+}
+
+/** One mounted guard, as the renderer hands it to the host: whether it holds now, and what it says. */
+export interface HeldLeaveGuard {
+  active: () => boolean;
+  message?: string;
+}
+
+/**
+ * The host's leave-guard binding, injected into the stores bag as `$leaveGuards`. The renderer holds
+ * a guard for each mounted node with a `leaveGuard` and lets it go when the node unmounts; the host
+ * asks, before a navigation, whether any it holds is active. A host without it asks nothing.
+ */
+export interface LeaveGuardsBinding {
+  /** Hold `guard` until the returned release is called. A function property: hosts lend it on its own. */
+  hold: (guard: HeldLeaveGuard) => () => void;
+}
+
 /** A single entry in $queries — a reactive subscription hoisted to the node root. */
 export type QueryStateField = QueryToken['$query'];
 
@@ -709,7 +738,8 @@ export type SetLocalToken =
   { $setLocal: string; value: unknown } | { $setLocal: string; merge: Record<string, unknown> };
 export type TouchToken = { $touch: string };
 /** Reset the nearest enclosing `$localState` scope. `'$scope'` is the only value this format defines. */
-export type ResetLocalToken = { $resetLocal: '$scope' };
+/** `'$scope'` resets every field of the enclosing scope; a field name resets that one field. */
+export type ResetLocalToken = { $resetLocal: '$scope' | (string & {}) };
 export type ToggleLocalToken = { $toggleLocal: string };
 /** Add/remove one value in an array-typed field — per-row state whose rows come from data. */
 export type ToggleLocalInToken = { $toggleLocalIn: string; value: unknown };

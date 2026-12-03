@@ -199,7 +199,8 @@ async function mountDefaults(): Promise<ProbeIds> {
       ? new Promise<void>((resolve) => waiting.push(resolve)).then(() => runInMemoryTransaction(target, fn))
       : runInMemoryTransaction(target, fn),
   );
-  let spaceList!: () => unknown[];
+  let spaceRows!: () => unknown[];
+  let spaceInvites!: () => unknown;
   const disposeParts = solidReactivity.root(() => {
     const spaces = createSpaceList({
       ...h.ctx,
@@ -207,18 +208,17 @@ async function mountDefaults(): Promise<ProbeIds> {
       templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
       shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
     });
-    spaceList = solidReactivity.memo(() =>
-      h.ctx.datasetStore.orderedDatasets().map((d) =>
-        spaces.listRow(d, () => ({
-          canAdminister: true,
-          modules: [],
-          views: [],
-          usesSections: true,
-          templateOverride: '',
-          themeOverride: '',
-        })),
-      ),
+    spaceRows = solidReactivity.memo(() =>
+      spaces.spaceRows(() => ({
+        canAdminister: true,
+        modules: [],
+        views: [],
+        usesSections: true,
+        templateOverride: '',
+        themeOverride: '',
+      })),
     );
+    spaceInvites = spaces.members.spaceInvites;
     void spaces.members.loadSpaces();
   });
   const template = (id: string, name: string) => ({ id, type: 'Column', meta: { name, icon: 'layout' } });
@@ -250,8 +250,11 @@ async function mountDefaults(): Promise<ProbeIds> {
       themeOverrideOptions: [],
     },
     spaceStore: {
-      get spaceList() {
-        return spaceList();
+      get spaces() {
+        return spaceRows();
+      },
+      get spaceInvites() {
+        return spaceInvites();
       },
       mutedDids: [],
       myModuleSettings: [],

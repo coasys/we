@@ -191,5 +191,5 @@ export type { PeopleAtPathOptions } from './we/peopleAtPath.ts';
 export type { PeopleRowOptions } from './we/peopleRow.ts';
 export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
-export { recordFormModal } from './we/recordForm.ts';
-export type { RecordFormModalOptions } from './we/recordForm.ts';
+export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
+export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';

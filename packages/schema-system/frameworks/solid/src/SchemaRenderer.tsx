@@ -1,7 +1,13 @@
 import type { EntityClass, QueryAdapter, RendererStores } from '@we/backend-shared';
 import { combineEntityRows, entityNamesOf, routeQuery } from '@we/backend-shared';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { LocalFieldMeta, QueryDescriptor, RouteParamsBinding, ValidationRule } from '@we/schema-shared';
+import type {
+  LeaveGuardsBinding,
+  LocalFieldMeta,
+  QueryDescriptor,
+  RouteParamsBinding,
+  ValidationRule,
+} from '@we/schema-shared';
 import {
   applyThemeVars,
   deepUnwrap,
@@ -735,6 +741,19 @@ const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeField
  */
 const PassScopeContext = createContext<{ current?: PassScope }>();
 
+/**
+ * The bag of the pass a component is drawn in: the stores the template around it renders against.
+ *
+ * For a host component that draws a node of its own as part of the template it sits in — a record
+ * form committing through the template's operations — so what it does runs under that template's
+ * grants and no others. Read when called, since a pass's scope exists only once its root has made
+ * its local state. Undefined outside any pass.
+ */
+export function useEnclosingBag(): () => unknown {
+  const holder = useContext(PassScopeContext);
+  return () => holder?.current?.stores;
+}
+
 /** Whether a `$ref` stands anywhere in the tree as drawn — expanding copies the tree, so only then. */
 function holdsRef(node: SchemaNode): boolean {
   if (node.type === REF_TYPE) return true;
@@ -1085,6 +1104,25 @@ function RenderNode(
 
   // This node's scope is complete: it is what a pass drawn inside it, or for it, sees.
   publishScope?.(effectiveContext);
+
+  /*
+    Asking before leaving, while this node has work to lose.
+
+    `when` is resolved like a prop, in the node's own scope — the usual guard reads the node's own
+    draft — and held with the host for as long as the node is mounted. The host asks it at the moment
+    somebody navigates, which is why it is handed over as an accessor rather than followed here: a
+    navigation reads it once, and nothing between navigations needs to. A host with no binding asks
+    nothing, and the guard is inert.
+  */
+  if (node.leaveGuard) {
+    const leaveGuards = stores.$leaveGuards as LeaveGuardsBinding | undefined;
+    if (leaveGuards) {
+      const when = resolveProp(node.leaveGuard.when, stores, effectiveContext, solidReactivity.memo);
+      const active = () =>
+        Boolean(typeof when === 'function' && REACTIVE_ACCESSOR in when ? (when as unknown as () => unknown)() : when);
+      onCleanup(leaveGuards.hold({ active, message: node.leaveGuard.message }));
+    }
+  }
 
   function renderNode(node?: SchemaNode, nodeContext?: Record<string, unknown>) {
     return (

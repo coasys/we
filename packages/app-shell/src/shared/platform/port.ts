@@ -54,6 +54,8 @@ export interface PlatformEvents {
   pointermove: PointerEvent;
   pointerup: PointerEvent;
   pointercancel: PointerEvent;
+  /** The window about to close or reload: cancelling it asks the person first, where the platform does. */
+  beforeunload: BeforeUnloadEvent;
 }
 
 /** A computed style, as far as a store reads one: a property's value by name, '' when it has none. */

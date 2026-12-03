@@ -929,27 +929,19 @@ describe('composed validation', () => {
 });
 
 describe('$resetLocal', () => {
-  it('takes "$scope" and refuses a field name', () => {
+  it('takes "$scope" or a field in scope, and refuses a field nothing declares', () => {
     const node = (value: string) => ({
       type: 'Column',
       $localState: { email: { type: 'string', initial: '' } },
       children: [{ type: 'we-button', props: { onClick: { $resetLocal: value } } }],
     });
-    expect(validateSemantic(node('$scope'), ctx()).errors.filter((e) => e.message.includes('$resetLocal'))).toEqual([]);
-    const refused = validateSemantic(node('email'), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
-    expect(refused).toEqual([
-      {
-        path: expect.stringContaining('onClick'),
-        message: expect.stringContaining('takes only "$scope"'),
-        severity: 'error',
-      },
+    const resetErrors = (value: string) =>
+      validateSemantic(node(value), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
+    expect(resetErrors('$scope')).toEqual([]);
+    expect(resetErrors('email')).toEqual([]);
+    expect(resetErrors('missing')).toEqual([
+      { path: expect.stringContaining('onClick'), message: expect.stringContaining('"missing"'), severity: 'error' },
     ]);
-    const structural = validateSchema(
-      { schemaVersion: 1, meta: { name: 'T', description: 'd', icon: 'i' }, ...node('email') },
-      ctx(),
-    );
-    expect(structural.valid).toBe(false);
-    expect(structural.errors.map((e) => e.message).join('\n')).toContain('takes only "$scope"');
   });
 });
 
