@@ -26,7 +26,7 @@ export interface RoleRow {
 }
 
 /** A `RoleGrant` record as read: `agent` is the person it is granted to. */
-export interface GrantRow {
+export interface RoleGrantRow {
   id: string;
   role?: string;
   agent?: string;
@@ -48,7 +48,7 @@ export function momentOf(value: string | number | undefined | null): number | nu
  * back. A grant with no readable creation time counts as always made, so a grant is never lost to a
  * missing timestamp.
  */
-export function heldAt(grant: GrantRow, at?: number): boolean {
+export function heldAt(grant: RoleGrantRow, at?: number): boolean {
   const revoked = momentOf(grant.revokedAt);
   if (at === undefined) return revoked === null;
   const made = momentOf(grant.createdAt);
@@ -75,7 +75,7 @@ export interface RoleView {
  *
  * As things stand now, or with `at`, as they stood then — see {@link heldAt}.
  */
-export function rolesView(roles: readonly RoleRow[], grants: readonly GrantRow[], at?: number): RoleView[] {
+export function rolesView(roles: readonly RoleRow[], grants: readonly RoleGrantRow[], at?: number): RoleView[] {
   const bySlug = new Map<string, RoleView>();
   for (const role of roles) {
     const slug = role.slug?.trim();

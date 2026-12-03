@@ -2,24 +2,22 @@
 
 The backend contract: the typed surface the shell and feature modules consume, and every adapter
 under `backend-system/` implements. Nothing here names a backend. What this package holds is where
-the contract is _stated_ — the query grammar and the planner a query is checked against, the
-manifest an entity is declared in, the record contract a consumer relies on, and the ports a peer
-transport or a model is reached through. The reasons the layer exists are in the directory README.
+the contract is _stated_ — the manifest an entity is declared in, the record contract a consumer
+relies on, and the ports a peer transport or a model is reached through — beside the query language
+it speaks, which is its own package (`@we/query`) and re-exported here. The reasons the layer exists
+are in the directory README.
 
 ## What belongs here
 
 **Anything about getting data in and out, or talking to peers.**
 
 - `DataSource` / `EntityClass` / `MutationApi` — the read and write surface
-- `QueryAdapter` + the query layer — `QueryIR`, validation, capability planning, the compute-up engine
-- `LiveQuery` — what `EntityClass.query` returns: one handle with `first` (the first result),
-  `subscribe` (called at once with the current snapshot once the query is no longer loading, then on each change), `getSnapshot`
-  and `dispose`. A snapshot says `initial` for the value the handle opened on. Results
-  come as a `LivePage` (`{ results, totalCount? }`). A backend with no live query of its own builds
-  one with `createLiveQuery` (a read plus a way to hear changes), `combineLiveQueries` (several
-  into one) or `mapLiveQuery` (a result passed through a function). The conformance suite holds every
-  backend to the same behaviour: a first result, `initial` only on that one, a snapshot for a later
-  change, and no updates after `dispose`.
+- The query language, re-exported from `@we/query` (`QueryIR`, the compiler, capability planning,
+  `routeQuery`, the compute-up engine, `LiveQuery` and its builders), so a backend or the shell reaches
+  it through the contract as before. What stays here is the part that needs the contract or zod: the
+  IR's structural schemas (`queryIRSchema.ts`), validation against a manifest (`queryValidation.ts`)
+  and the union over model handles (`unionByFanOut`). `LiveQuery` is what `EntityClass.query` returns;
+  its behaviour is in `@we/query`'s README, and the conformance suite holds every backend to it.
 - `EphemeralPort` — peer-to-peer transport for coordination that isn't stored
 - presence — roster, liveness, activities
 - `EntityManifest` — the neutral description of an entity's shape

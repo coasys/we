@@ -50,6 +50,7 @@ import {
   type LivePage as Page,
   type LiveQuery,
   manifestEntries,
+  type Query,
   type RendererDataBindings,
   routeQuery,
 } from '@we/backend-shared';
@@ -125,6 +126,13 @@ export interface QueryVectorEnv {
   agent: string;
   /** How long a live case waits for a write to come back through its query. */
   settle: number;
+  /**
+   * Ask a case's query some other way than this runner's own routing: through a host's own read path,
+   * to show that path answers as the semantics say. Called once `when` has decided the query is asked,
+   * with the query as the case writes it (`entity` a name or a list); `live` when the case writes after
+   * reading and expects the answer to follow.
+   */
+  ask?: (query: Query, live: boolean) => Promise<QueryVectorAnswer>;
 }
 
 interface WriteModel {
@@ -165,11 +173,11 @@ function swap<T>(value: T, from: string, to: string): T {
 
 // ── Asking ──────────────────────────────────────────────────────────────────
 
-type Asked =
-  | { refused: string }
-  | { notAsked: true }
-  | { rows: Record<string, unknown>[] }
-  | { live: LiveQuery<Page<Record<string, unknown>>> };
+/** What asking a case's query came to, other than its not being asked. */
+export type QueryVectorAnswer =
+  { refused: string } | { rows: Record<string, unknown>[] } | { live: LiveQuery<Page<Record<string, unknown>>> };
+
+type Asked = QueryVectorAnswer | { notAsked: true };
 
 function modelFor(env: QueryVectorEnv, entity: string): EntityClass {
   const scoped = env.bindings.$getEntityForDataset?.(entity, env.dataset);
@@ -183,6 +191,7 @@ function modelFor(env: QueryVectorEnv, entity: string): EntityClass {
 async function ask(env: QueryVectorEnv, file: QueryVectorFile, vector: QueryVector, live: boolean): Promise<Asked> {
   const { when, entity, ...query } = swap(vector.query, file.invoker, env.agent);
   if ('when' in vector.query && !when) return { notAsked: true };
+  if (env.ask) return env.ask({ ...query, entity }, live);
 
   const names = Array.isArray(entity) ? [...new Set(entity)] : [entity];
   const union = Array.isArray(entity);
@@ -427,8 +436,12 @@ export function describeQueryVectors(name: string, harness: ConformanceHarness, 
           await harness.teardown?.(own.subject);
         }
       };
-      const gap: string | undefined = harness.knownGaps?.[vector.id as QueryVectorCase];
       const title = queryVectorTitle(vector);
+      if (harness.queryLevels && !harness.queryLevels.includes(vector.level)) {
+        it.skip(`${title} [level not implemented: ${vector.level}]`, body);
+        continue;
+      }
+      const gap: string | undefined = harness.knownGaps?.[vector.id as QueryVectorCase];
       if (gap) it.fails(`${title} [known gap: ${gap}]`, body, vector.then ? timeout * 4 : timeout);
       else it(title, body, vector.then ? timeout * 4 : timeout);
     }

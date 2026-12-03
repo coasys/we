@@ -91,6 +91,36 @@ describe('who is on each record', () => {
     expect(view.answers).toEqual({ e1: 'going' });
   });
 
+  it("counts one person's newest answer only, whichever of their keys wrote each", () => {
+    const LAPTOP = 'did:key:ana-laptop';
+    const host = { personOf: (did: string) => (did === ANA || did === LAPTOP ? 'did:scid:ana' : did) };
+    const answered = [
+      { id: 'a1', node: 'e1', agent: LAPTOP, kind: 'going', createdAt: '2026-01-02T00:00:00.000Z' },
+      { id: 'a2', node: 'e1', agent: ANA, kind: 'not-going', createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const view = involvement({ rows: answered, types }, host);
+    expect(view.byNode.e1.committed).toEqual([LAPTOP]);
+    expect(view.byNode.e1.declined).toEqual([]);
+    // Without a host that knows them the two keys are two people, and each keeps their answer.
+    expect(involvement({ rows: answered, types }).byNode.e1.people).toHaveLength(2);
+  });
+
+  it('picks the same answer of one person whatever order the rows came in, even written at one moment', () => {
+    const LAPTOP = 'did:key:ana-laptop';
+    const host = { personOf: (did: string) => (did === ANA || did === LAPTOP ? 'did:scid:ana' : did) };
+    const at = '2026-01-01T00:00:00.000Z';
+    const a = { id: 'a1', node: 'e1', agent: LAPTOP, kind: 'going', createdAt: at };
+    const b = { id: 'a2', node: 'e1', agent: ANA, kind: 'not-going', createdAt: at };
+    const untimed = [
+      { id: 'a1', node: 'e1', agent: LAPTOP, kind: 'going' },
+      { id: 'a2', node: 'e1', agent: ANA, kind: 'not-going' },
+    ];
+    for (const pair of [[a, b], [b, a], untimed, [...untimed].reverse()]) {
+      // The larger id wins a tie.
+      expect(involvement({ rows: pair, types }, host).byNode.e1.people.map((p) => p.kind)).toEqual(['not-going']);
+    }
+  });
+
   it('draws a duplicate left by two people pressing at once as one involvement', () => {
     const view = involvement({ rows: [...rows, { id: 'i5', node: 't1', agent: ANA, kind: 'assignee' }], types });
     expect(view.byNode.t1.people.filter((p) => p.did === ANA)).toHaveLength(1);
@@ -319,6 +349,109 @@ describe('the people on a card, as faces and as a picker', () => {
       me: ME,
     }) as { items?: { label: string; checked: boolean }[] }[];
     expect(entries[1].items![0]).toMatchObject({ label: 'Zed (left)', checked: true });
+  });
+});
+
+describe('one person across their computers', () => {
+  const types = SEEDED_INVOLVEMENT_TYPES;
+  const PERSON = 'did:scid:test:me';
+  const LAPTOP = 'did:key:my-laptop';
+  const ROBIN = 'did:scid:test:robin';
+  const ROBIN_PHONE = 'did:key:robin-phone';
+  const ROBIN_DESK = 'did:key:robin-desk';
+  const MY_DIDS = [ME, LAPTOP, PERSON];
+  // As `identity.profiles` holds them: every DID the host knows, each answered as its person.
+  const people = [
+    { did: PERSON, name: 'Me' },
+    { did: ME, name: 'Me' },
+    { did: LAPTOP, name: 'Me' },
+    { did: ROBIN, name: 'Robin' },
+    { did: ROBIN_PHONE, name: 'Robin' },
+    { did: ROBIN_DESK, name: 'Robin' },
+    { did: ANA, name: 'Ana' },
+  ];
+  // Who the host says each device speaks for.
+  const PERSON_OF: Record<string, string> = {
+    [ME]: PERSON,
+    [LAPTOP]: PERSON,
+    [ROBIN_PHONE]: ROBIN,
+    [ROBIN_DESK]: ROBIN,
+  };
+  const host = { personOf: (did: string) => PERSON_OF[did] ?? did };
+
+  it('folds holders to their person, keeps the key that holds, and leads with me from any computer', () => {
+    const rows = [
+      { node: 't1', agent: ROBIN_PHONE, kind: 'assignee' },
+      { node: 't1', agent: ROBIN_DESK, kind: 'reviewer' },
+      { node: 't1', agent: LAPTOP, kind: 'watcher' },
+      { node: 'e1', agent: LAPTOP, kind: 'going' },
+    ];
+    const view = involvement({ rows, types, me: MY_DIDS }, host);
+    expect(view.byNode.t1.dids).toEqual([ROBIN, PERSON]);
+    expect(view.byNode.t1.people.map((p) => [p.did, p.person])).toEqual(
+      expect.arrayContaining([
+        [ROBIN_PHONE, ROBIN],
+        [ROBIN_DESK, ROBIN],
+        [LAPTOP, PERSON],
+      ]),
+    );
+    expect(view.byNode.t1.people).toHaveLength(3);
+    expect(view.dids).toEqual([PERSON, ROBIN]);
+    // My laptop's answer is my answer here on the desktop.
+    expect(view.answers).toEqual({ e1: 'going' });
+    // Without a host that knows them each key stands for itself, as before.
+    expect(involvement({ rows, types, me: ME }).byNode.t1.dids).toEqual([ROBIN_PHONE, ROBIN_DESK, LAPTOP]);
+  });
+
+  it('ticks me when my laptop holds a part, unticks through the key that holds it, and offers no "Assign to me"', () => {
+    const rows = [{ node: 't1', agent: LAPTOP, kind: 'assignee' }];
+    const entries = involvementMenu(
+      {
+        node: 't1',
+        entity: 'TaskBlock',
+        rows,
+        types,
+        members: [PERSON, ROBIN, ANA],
+        profiles: people,
+        me: MY_DIDS,
+      },
+      host,
+    ) as {
+      id: string;
+      label?: string;
+      items?: { id: string; label: string; checked: boolean }[];
+    }[];
+    expect(entries.some((e) => e.label === 'Assign to me')).toBe(false);
+    const assigned = entries.find((e) => e.id === 'assignee')!;
+    expect(assigned.items![0]).toMatchObject({ id: LAPTOP, label: 'Me (you)', checked: true });
+    // One row per person: Robin once, written as Robin; Ana as herself.
+    expect(assigned.items!.filter((i) => i.label === 'Robin')).toEqual([
+      expect.objectContaining({ id: ROBIN, checked: false }),
+    ]);
+    expect(assigned.items!.find((i) => i.label === 'Ana')).toMatchObject({ id: ANA, checked: false });
+  });
+
+  it('assigns me as this computer when none of mine holds it', () => {
+    const entries = involvementMenu(
+      {
+        node: 't1',
+        entity: 'TaskBlock',
+        rows: [],
+        types,
+        members: [PERSON, ROBIN, ANA],
+        profiles: people,
+        me: MY_DIDS,
+      },
+      host,
+    ) as {
+      id: string;
+      label?: string;
+      items?: { id: string; label: string }[];
+    }[];
+    expect(entries[0]).toMatchObject({ id: ME, label: 'Assign to me' });
+    expect(entries.find((e) => e.id === 'assignee')!.items!.find((i) => i.label === 'Me (you)')).toMatchObject({
+      id: ME,
+    });
   });
 });
 

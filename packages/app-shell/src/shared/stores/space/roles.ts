@@ -26,6 +26,7 @@ import type { SpaceStarter } from '@we/schema-shared';
 import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
+import { selfDids } from '../../personProfile';
 import {
   createPolicyCheck,
   type GovernedSpace,
@@ -44,7 +45,7 @@ import {
   ADMIN_ROLE_RECORD,
   administers,
   cannotRevoke,
-  type GrantRow,
+  type RoleGrantRow,
   type RoleRow,
   rolesOf,
   rolesView,
@@ -65,12 +66,12 @@ export interface SpaceRolesDeps extends SpaceContext {
 }
 
 /** The grant records as the store holds them. */
-const grantRowsOf = (grants: RoleGrant[]): GrantRow[] =>
+const grantRowsOf = (grants: RoleGrant[]): RoleGrantRow[] =>
   grants.map((g) => ({
     id: g.id,
     role: g.role,
     agent: g.agent,
-    createdAt: g.createdAt as GrantRow['createdAt'],
+    createdAt: g.createdAt as RoleGrantRow['createdAt'],
     revokedAt: g.revokedAt,
   }));
 
@@ -136,7 +137,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
 
   // The space on screen's roles, as read.
   const [roleRows, setRoleRows] = reactivity.signal<RoleRow[]>([]);
-  const [grantRows, setGrantRows] = reactivity.signal<GrantRow[]>([]);
+  const [grantRows, setGrantRows] = reactivity.signal<RoleGrantRow[]>([]);
   const [rolesLoaded, setRolesLoaded] = distinctSignal(reactivity, false);
   /** Who the viewer is as a person, and who made the space on screen — see `PersonPort`. */
   const [mePerson, setMePerson] = distinctSignal<string | null>(reactivity, null);
@@ -175,7 +176,8 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     if (uuid === datasetStore.currentDataset()?.id && rolesLoaded()) {
       return administers(roleViews(), mePerson() ?? me ?? null, authorPerson() ?? space.author ?? null);
     }
-    return Boolean(me && space.author === me);
+    // Made from any of my devices.
+    return Boolean(space.author && selfDids(session.me()?.dids ?? me).has(space.author));
   }
 
   /**

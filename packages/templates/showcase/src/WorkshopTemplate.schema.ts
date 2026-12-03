@@ -2488,7 +2488,7 @@ const kanbanRoute: RouteSchema = {
  * Who is on each event — the same host function the board's cards read, over the calendar's own
  * involvement query.
  */
-const ON_EVENTS = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did })';
+const ON_EVENTS = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids })';
 
 /** Whether anybody chosen in the people filter is going to, or might go to, the event named. */
 const MATCHES = (as: string) => `${ON_EVENTS}.byNode[${as}.id].dids.exists(d, d in local.calendarPeople)`;
@@ -3256,7 +3256,7 @@ const calendarRoute: RouteSchema = {
                       show: 'calendarShow',
                       // Whoever has answered an event this call produced, the viewer first.
                       faces: {
-                        $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did, nodes: local.events.map(e, e.id) }).dids',
+                        $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
                       },
                       matched: { $: `count(local.events.filter(e, ${MATCHES('e')}))` },
                       total: { $: 'count(local.events)' },

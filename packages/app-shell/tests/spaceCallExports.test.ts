@@ -58,7 +58,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           if (did === SOMEBODY) setProfiles([{ did: SOMEBODY, firstName: 'Anna' }]);
           return Promise.resolve(undefined);
         },
-        profiles,
+        profileFor: (did: string) => profiles().find((p) => p.did === did),
       } as never,
       exportMeta: () => {
         meta.calls += 1;

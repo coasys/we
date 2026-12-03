@@ -10,7 +10,7 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 | [View state](#view-state) | `viewState` | 0.1.0 | 15 |
 | [Layout](#layout) | `layout` | 0.1.0 | 5 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
-| [Identity](#identity) | `identity` | 0.1.0 | 6 |
+| [Identity](#identity) | `identity` | 0.2.0 | 7 |
 | [Space settings](#space-settings) | `spaceSettings` | 0.1.0 | 9 |
 | [Appearance](#appearance) | `appearance` | 0.1.0 | 14 |
 
@@ -138,7 +138,7 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 
 ## identity
 
-**Identity, version 0.1.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. Profiles only — never keys, devices or accounts.
+**Identity, version 0.2.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.
 
 ### State
 
@@ -146,9 +146,10 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 | --- | --- | --- | --- | --- |
 | `identity.ownProfile` | `{ did: string, name: string, firstName?: string, lastName?: string, handle?: string, bio?: string, avatar?: string, coverImage?: string, location?: object } \| undefined` | `identity` | `profiles` | The viewing person’s own profile. `name` is assembled for display and never empty; ask firstName, lastName or handle whether they have set one. |
 | `identity.ownProfileLoaded` | `boolean` | `identity` | `profiles` | The own profile has answered, so an empty one is empty rather than not yet arrived. |
-| `identity.profiles` | `AgentProfileSummary[]` | `identity` | `profiles` | Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. |
-| `identity.memberDids` | `string[]` | `identity` | `members` | The DIDs of everybody in the space on screen, the viewing person included. |
-| `identity.mutedDids` | `string[]` | `content` | `muted` | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. |
+| `identity.profiles` | `AgentProfileSummary[]` | `identity` | `profiles` | Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. A DID that one of a person’s devices writes under is answered with that person’s profile, here and in `$agent`, so a record’s author finds the person whichever device wrote it. |
+| `identity.memberDids` | `string[]` | `identity` | `members` | The DIDs of everybody in the space on screen, the viewing person included: one DID per person, however many of their devices joined. |
+| `identity.ownDids` | `string[]` | `identity` | `self` | Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. This device’s DID comes first and the one the person is listed under last, so `last(identity.ownDids)` is the same on every one of their devices. Never empty once somebody is signed in. |
+| `identity.mutedDids` | `string[]` | `content` | `muted` | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
 | `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | When the viewing person last read each node, one row per node they have opened, in every space. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
 
 ### Events
@@ -157,6 +158,7 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 | --- | --- | --- |
 | `profiles` | `identity.ownProfile`, `identity.ownProfileLoaded`, `identity.profiles` | A profile arrived or changed. |
 | `members` | `identity.memberDids` | Somebody joined or left the space on screen, or a different space is on screen. |
+| `self` | `identity.ownDids` | Somebody signed in or out, or the viewing person gained or lost a device. |
 | `muted` | `identity.mutedDids` | The viewing person muted or unmuted somebody. |
 | `read` | `identity.readMarkers` | The viewing person opened a node, so its read marker moved forward. |
 

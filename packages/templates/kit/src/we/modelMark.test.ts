@@ -32,7 +32,9 @@ const words = (as: string) => {
   return JSON.parse(`"${text![1]}"`) as string;
 };
 
-const me = { did: 'did:me' };
+// The run was started on another of my devices: `$agent` answers its author as my person, which is
+// one of the DIDs that are me.
+const identity = { ownDids: ['did:key:this-computer', 'did:me'] };
 const author = { did: 'did:me', name: 'Me' };
 
 describe('the model mark', () => {
@@ -50,10 +52,10 @@ describe('the model mark', () => {
   });
 
   it('says it was interpreted where the record came out of a conversation, and written by AI otherwise', () => {
-    expect(run(words('card'), { card: { extractedFrom: 'call-1' }, author, me })).toBe(
+    expect(run(words('card'), { card: { extractedFrom: 'call-1' }, author, identity })).toBe(
       'Interpreted from the conversation · run by you',
     );
-    expect(run(words('card'), { card: {}, author: { did: 'did:sam', name: 'Sam' }, me })).toBe(
+    expect(run(words('card'), { card: {}, author: { did: 'did:sam', name: 'Sam' }, identity })).toBe(
       'Written by AI · run by Sam',
     );
   });

@@ -133,10 +133,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     # Two runs on the same commit wait for each other rather than both spending an hour on it; the
-    # second restores what the first saved. Never cancelled — see the top of the file.
+    # second restores what the first saved. Never cancelled — see the top of the file. A group
+    # holds one running and ONE pending job by default, and a newer pending job cancels the older
+    # one ("a higher priority waiting request", we#612: 29 of 132 cancelled runs in November).
+    # `queue: max` lets every waiter queue, first in first out; each then finds the cache hit.
     concurrency:
       group: ad4m-executor-${{ needs.resolve.outputs.commit }}
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v7
         with:
