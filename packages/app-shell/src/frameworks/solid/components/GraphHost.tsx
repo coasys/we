@@ -45,6 +45,7 @@ import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
+import { CollapseBadge } from './CollapseBadge';
 import { nodeControls } from './graphControls';
 import { liveSurfaceMarks, liveSurfaceRegion, registerLiveCanvas } from './LiveView';
 import { ReactionBadge } from './ReactionBadge';
@@ -443,7 +444,8 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const host: GraphViewProps['host'] = {
     nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard },
     // A card's score for the reaction a tree is ordered by, and the reader's own answer — see `ReactionBadge`.
-    nodeBadges: { reaction: ReactionBadge },
+    // The "+N" on a card that holds others, while a canvas collapses — see `CollapseBadge`.
+    nodeBadges: { reaction: ReactionBadge, collapse: CollapseBadge },
     // The header controls a template may name — colour, shape, scale. See `graphControls`.
     nodeControls,
     // Only while a canvas is weighed, in a development build with the test people turned on.
