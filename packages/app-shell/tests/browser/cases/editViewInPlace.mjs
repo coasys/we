@@ -6,7 +6,7 @@
  * section's top, or a press outside it, comes back out to the template on screen. While in it, nothing
  * outside it lights up, and the press that comes back out selects nothing there.
  */
-export const name = 'a section is edited where its shell draws it';
+export const name = 'a view is edited where its space template draws it';
 export const scenario = 'security:self-firing-events';
 export const widths = [320];
 
@@ -21,7 +21,7 @@ export async function check({ call, clickAt, moveTo, key, count, recorded }) {
     if (await last('__probeTarget')) problems.push('the first press already went into the section');
 
     await clickAt('#probe-n-view-inner');
-    if ((await last('__probeTarget')) !== 'section:about') problems.push('a second press did not go into the section');
+    if ((await last('__probeTarget')) !== 'view:about') problems.push('a second press did not go into the section');
     if ((await last('__probeSelected')) !== 'n-view-inner')
       problems.push(`going in selected ${await last('__probeSelected')}, not the node pressed`);
 
@@ -32,7 +32,7 @@ export async function check({ call, clickAt, moveTo, key, count, recorded }) {
 
     await clickAt('#probe-n-content');
     await clickAt('#probe-n-view-inner', { hold: 'Control' });
-    if ((await last('__probeTarget')) !== 'section:about')
+    if ((await last('__probeTarget')) !== 'view:about')
       problems.push('the modifier did not reach straight into the section');
 
     // While in it, nothing outside it lights up, and a press there only comes back out.

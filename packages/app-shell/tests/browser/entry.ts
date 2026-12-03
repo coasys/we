@@ -795,11 +795,11 @@ function editorProbe(): void {
     },
     // About is a section this agent may change, so a press can go into it and edit it where it is.
     targets: {
-      section: editingView,
+      view: editingView,
       canEditView: (id: string) => id === 'about',
       enterView: (id: string) => {
         setEditingView({ id, name: 'About' });
-        record('__probeTarget', `section:${id}`);
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: () => (editingApp() ? { name: 'My app' } : null),
@@ -921,7 +921,7 @@ function ownerCardProbe(
       // Only the copy, and only where the shell draws it so it can be edited in place.
       canEditView: (id: string) => kind === 'view-editable' && id === 'about-yours',
       enterView: (id: string) => {
-        record('__probeTarget', `section:${id}`);
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: barApp,

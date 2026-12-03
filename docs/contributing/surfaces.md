@@ -30,8 +30,8 @@ contribution one rung too high permanently costs more than it should.
 | You want to…                                                               | Surface                        | Why not the next rung down                                                                                       |
 | -------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Change how one space looks                                                 | **Theme**                      | A template fork to change colours abandons every later improvement to the template                               |
-| Change what one section of a space _is_                                    | **View**                       | Forking a whole shell to change one page makes every upstream fix a merge conflict                               |
-| Change a space's whole chrome, arrangement and route table                 | **Shell template**             | —                                                                                                                |
+| Change what one swappable part of a space _is_                             | **View**                       | Forking a whole space template to change one page makes every upstream fix a merge conflict                      |
+| Change a space's whole chrome, arrangement and route table                 | **Space template**             | —                                                                                                                |
 | Reuse an arrangement across templates                                      | **Fragment**                   | A component would make it opaque to the editor and unforkable by the people using it                             |
 | Use a visual element a library already ships — a chart, a rating, a map    | **Foreign element** (seed)     | Writing a primitive to wrap one re-implements what the library ships — see `docs/getting-started/seed-system.md` |
 | Add a stateless piece of UI that needs measurement, focus or a browser API | **Primitive** or **component** | A fragment cannot express behaviour; this is the line the rule above draws                                       |
@@ -92,8 +92,8 @@ trust boundary as data; the right column merges.
 | Surface                                       | What it is                                      | Reaches people by         |
 | --------------------------------------------- | ----------------------------------------------- | ------------------------- |
 | [Themes](#themes)                             | Token overrides + CSS, as a visual identity     | Install at runtime · repo |
-| [Shell templates](#shell-templates)           | A whole space interface, as a schema            | Install at runtime · repo |
-| [Views](#views)                               | One section of a space, as a schema             | Install at runtime · repo |
+| [Space templates](#space-templates)           | A whole space interface, as a schema            | Install at runtime · repo |
+| [Views](#views)                               | One part of a space, as a schema                | Install at runtime · repo |
 | [Portable fragments](#portable-fragments)     | A named arrangement that expands to plain nodes | Repo                      |
 | [WE-domain fragments](#we-domain-fragments)   | The same, allowed to name WE's stores           | Repo                      |
 | [Design tokens](#design-tokens)               | Spacing, colour, radius… and the semantic roles | Repo                      |
@@ -132,22 +132,22 @@ express, and two of the built-ins (`channels`, `timeline`) exist to find out how
 - **Register** add to `themeRegistry` in `packages/app-shell/src/shared/registries/themeRegistry.ts`
 - **Verify** `pnpm --filter @we/themes test` — the contrast and sanitise suites are the real check
 
-### Shell templates
+### Space templates
 
 A whole space interface as a JSON node tree: chrome, arrangement, route table. `meta.role` absent
-means shell. Mark where sections go with `{ path: '$views' }` rather than hardcoding routes, and
+means a space template. Mark where views go with `{ path: '$views' }` rather than hardcoding routes, and
 read `navigation.viewNav` rather than writing a nav strip from a literal array — the two lists drift
 otherwise, and have.
 
 - **Lives in** `packages/templates/showcase/src/` (or `templates/default/` for the built-in space experience)
-- **Conventions** [docs/architecture/views.md](../architecture/views.md) for the shell/view split; the schema reference (indexed in [AGENTS.md](../../AGENTS.md#reference-index)) for everything else
+- **Conventions** [docs/architecture/views.md](../architecture/views.md) for the space template/view split; the schema reference (indexed in [AGENTS.md](../../AGENTS.md#reference-index)) for everything else
 - **Copy** `packages/templates/showcase/src/DiscordTemplate.schema.ts`
 - **Register** add the id to `we-seed.json`'s `templates`, then `pnpm --filter @we/app-shell generate-templates`
 - **Verify** `pnpm validate:schemas`, then `pnpm --filter @we/schema-shared role-audit`
 
 ### Views
 
-One section of a space rather than the whole interface — `meta.role: 'view'`. The unit exists
+One swappable part of a space rather than the whole interface — `meta.role: 'view'`. The unit exists
 because for most communities the intent is "we want a different feed", not "we want a different
 application", and before views the smallest forkable thing was the entire shell.
 
@@ -160,7 +160,7 @@ application", and before views the smallest forkable thing was the entire shell.
 > A view's **id** is a stable public name — it appears in `we-seed.json`, in `Space.enabledViews`
 > and in each agent's hidden list. Its file path is an implementation detail. That is why the
 > catalogue is written by hand rather than discovered: deriving the id from the path would make
-> moving a file a breaking change for every space that had turned that section off.
+> moving a file a breaking change for every space that had turned that view off.
 
 ### Portable fragments
 
@@ -457,7 +457,7 @@ How it changes is the subject of
 [architecture/module-marketplace.md](../architecture/module-marketplace.md), which places every
 surface on this page on a **distribution ladder** — pure data, declared data + fragments, sandboxed
 embed, host-provided capability kernels, code — and says which rung each can reach and what moves
-it. The short version: sections, content types and (with research) modules can come down the ladder;
+it. The short version: views, content types and (with research) modules can come down the ladder;
 primitives, components, plugins and stores are code and stay merge-only by decision. Nothing
 `import()`s a bundle from an expression, at any rung. **When the marketplace grows a type enum, it is
 derived from this page's list and carries the rung**, so the slots people can contribute, the slots
@@ -478,7 +478,7 @@ contribution in the ecosystem. Nothing on this page is required reading.
 [Component Registry](../../packages/design-system/AGENTS.md),
 [Design Tokens](../../packages/design-system/1-tokens/AGENTS.md) and
 [expressions](../../packages/schema-system/AGENTS.md), which are generated from the code and are
-always current. Then [Themes](#themes), [Shell templates](#shell-templates) and [Views](#views) above.
+always current. Then [Themes](#themes), [Space templates](#space-templates) and [Views](#views) above.
 
 **Contributing to this repo.** Start at [docs/architecture/codebase-map.md](../architecture/codebase-map.md)
 for the layering, then the surface you want above, then that surface's `CONVENTIONS.md`. Branch from
