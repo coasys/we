@@ -912,6 +912,12 @@ export type NodeBadge = (props: {
   recordId?: string;
   recordType?: string;
   keepStill: (on: boolean) => void;
+  /**
+   * Report a press on the badge as one of the node's actions — through `onNodeAction`, with this
+   * `action` id, as a header button would. For a badge that is a control, such as a "+N" that expands
+   * what a card hides.
+   */
+  act?: (action: string, value?: unknown) => void;
 }) => JSX.Element;
 
 /**

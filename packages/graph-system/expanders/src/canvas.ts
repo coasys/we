@@ -42,6 +42,7 @@
 import type { GraphEdge, GraphNode, GraphValue, MatchClause, SeedSource } from '@we/graph-protocol';
 import { entityAddress, heldByChild, matches, NODE_TYPE_KEY, parseAddress, treeEnds } from '@we/graph-protocol';
 
+import { applyView, type CanvasViewConfig } from './canvasView';
 import { rowToNode } from './nodes';
 import { placementsFor, resolvePlacement } from './placements';
 import { type FollowedRelation, followedRelations, idsAt, readRelations, type RelationLink } from './relations';
@@ -96,6 +97,22 @@ export interface CanvasSeedOptions {
    * or found in the feed" is two. An empty clause hides nothing rather than everything.
    */
   hideWhere?: MatchClause | MatchClause[] | null;
+  /**
+   * The canvas read as cards that hold cards — see `canvasView.ts`. A card's parent is its `origin`
+   * when that record is on the canvas too: a call's transcript and what was interpreted from it sit
+   * under the call. Off (absent) draws every card as before.
+   *
+   * Stamps, on every card drawn: `viewForm` (`card` or `dot`), `viewWidth`/`viewHeight`, `childCount`,
+   * `hiddenCount` (how many cards a collapsed card hides — the "+N"), `collapsed` on a collapsed card,
+   * and `inFocus` on `focus` and everything under it. A card under a collapsed one is left off with its
+   * lines. Nothing here touches a placement: expanding finds every card where it was.
+   */
+  view?: {
+    collapsed?: readonly string[];
+    config?: Partial<CanvasViewConfig>;
+    /** A card whose subtree is in focus, by record id. */
+    focus?: string;
+  } | null;
   /** Entity holding coordinates. */
   placementEntity?: string;
   /**
@@ -466,7 +483,7 @@ export function canvasSeed(): SeedSource {
       hidden type is never asked for, so putting a kind away really does change which records the
       canvas is made of.
     */
-    refreshOptions: ['pending', 'changed', 'hidden', 'weigh', 'hideWhere'],
+    refreshOptions: ['pending', 'changed', 'hidden', 'weigh', 'hideWhere', 'view'],
     /*
       Applied to answers already on the cards — see `derive` below. A reader re-weighing voices with a
       slider changes these many times a second, and none of it needs a read.
@@ -1221,6 +1238,10 @@ export function canvasSeed(): SeedSource {
         dropped,
       });
 
+      if (options.view) {
+        const viewed = applyView(nodes, edges, options.view);
+        return { nodes: viewed.nodes, edges: viewed.edges, total: viewed.nodes.length };
+      }
       return { nodes, edges, total: nodes.length };
     },
   };

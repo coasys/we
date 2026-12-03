@@ -8,7 +8,7 @@ import {
   toggleCollapsed,
   type ViewCard,
   visibleCards,
-} from './canvasView.ts';
+} from './canvasView';
 
 const tree: ViewCard[] = [
   { id: 'a' },

@@ -137,3 +137,80 @@ export function canvasView(
   }
   return out;
 }
+
+/** What `applyView` needs of a graph's node and edge — kept structural so this module stays pure. */
+interface ViewNode {
+  id: string;
+  data?: Record<string, unknown>;
+}
+interface ViewEdge {
+  source: string;
+  target: string;
+}
+
+/** The record id a graph address ends in — `we-graph://entity/<dataset>/<type>/<id>`. */
+function recordIdOf(address: string): string {
+  const at = address.lastIndexOf('/');
+  return at < 0 ? address : decodeURIComponent(address.slice(at + 1));
+}
+
+/**
+ * The view applied to a canvas's nodes, as the canvas seed hands them over: each card's parent is its
+ * `data.origin` when that is on the canvas too. Cards under a collapsed one are left off, with every
+ * line touching them; the rest are stamped with what the style rules draw from. Positions are carried
+ * through untouched.
+ */
+export function applyView<N extends ViewNode, E extends ViewEdge>(
+  nodes: readonly N[],
+  edges: readonly E[],
+  view: { collapsed?: readonly string[]; config?: Partial<CanvasViewConfig>; focus?: string },
+): { nodes: N[]; edges: E[] } {
+  const config = { ...DEFAULT_CANVAS_VIEW, ...view.config };
+  const ids = new Map(nodes.map((n) => [n.id, recordIdOf(n.id)]));
+  const present = new Set(ids.values());
+  const cards: ViewCard[] = nodes.map((n) => {
+    const origin = n.data?.origin;
+    const parent = typeof origin === 'string' && present.has(origin) && origin !== ids.get(n.id) ? origin : undefined;
+    return { id: ids.get(n.id)!, ...(parent ? { parent } : {}) };
+  });
+  const collapsed = new Set(view.collapsed ?? []);
+  const drawn = canvasView(cards, collapsed, config);
+  const counts = childCounts(cards);
+  const inFocus = new Set<string>();
+  if (view.focus && present.has(view.focus)) {
+    inFocus.add(view.focus);
+    const parentOf = new Map(cards.map((c) => [c.id, c.parent]));
+    for (const card of cards) {
+      const seen = new Set<string>([card.id]);
+      for (let p = parentOf.get(card.id); p && !seen.has(p); p = parentOf.get(p)) {
+        seen.add(p);
+        if (p === view.focus) {
+          inFocus.add(card.id);
+          break;
+        }
+      }
+    }
+  }
+  const kept = new Set<string>();
+  const out: N[] = [];
+  for (const node of nodes) {
+    const id = ids.get(node.id)!;
+    const shape = drawn.get(id);
+    if (!shape) continue;
+    kept.add(node.id);
+    out.push({
+      ...node,
+      data: {
+        ...node.data,
+        viewForm: shape.form,
+        viewWidth: shape.width,
+        viewHeight: shape.height,
+        childCount: counts.get(id) ?? 0,
+        hiddenCount: shape.hidden,
+        ...(config.collapse && collapsed.has(id) && (counts.get(id) ?? 0) > 0 ? { collapsed: true } : {}),
+        ...(inFocus.has(id) ? { inFocus: true } : {}),
+      },
+    });
+  }
+  return { nodes: out, edges: edges.filter((e) => kept.has(e.source) && kept.has(e.target)) };
+}
