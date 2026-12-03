@@ -19,7 +19,8 @@ import {
   timelineMoreAt,
   timelineOrder,
 } from '@we/schema-kit';
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { expandViewSlots } from '@we/schema-shared';
 import {
   discussionSection,
   foldingSectionLabel,
@@ -3256,6 +3257,64 @@ const coasysTreeSection = (): Scenario => ({
   tables: {},
 });
 
+/**
+ * A view slot with views to choose from: the template's own, a view the reader chose in the address,
+ * and one the community chose. `pick` says which rung should answer — see `viewSlots.ts`.
+ */
+const viewSlotScenario = (pick: 'own' | 'reader' | 'community' | 'unfit'): Scenario => {
+  const text = (words: SchemaNode['children'], id: string): SchemaNode => ({
+    type: 'we-text',
+    props: { 'data-testid': id },
+    children: words,
+  });
+  const view = (id: string, draws: unknown, body: SchemaNode): { id: string; schema: TemplateSchema } => ({
+    id,
+    schema: {
+      schemaVersion: 1,
+      meta: { name: id, description: '', icon: 'square', role: 'view', draws: draws as never },
+      ...body,
+    } as TemplateSchema,
+  });
+  const views = [
+    // The subject is read, so the binding is proved as well as the choice.
+    view(
+      'flowchart',
+      [{ subject: 'record', entity: 'Workflow' }],
+      text(['Flowchart of ', { $: 'subject.id' }], 'flowchart'),
+    ),
+    view('kanban', [{ subject: 'record', entity: 'Workflow' }], text(['Kanban'], 'kanban')),
+    view('globe', [{ subject: 'space' }], text(['Globe'], 'globe')),
+  ];
+  const slot: SchemaNode = {
+    type: '$viewSlot',
+    props: {
+      id: 'flow',
+      label: 'Flow',
+      accepts: { subject: 'record', entity: 'Workflow' },
+      subject: { $: "{ type: 'record', entity: 'Workflow', id: 'onboarding' }" },
+      default: text(['The template’s own flow page'], 'own'),
+    },
+  };
+  const params: Record<string, string> =
+    pick === 'reader' ? { 'view-flow': 'flowchart' } : pick === 'unfit' ? { 'view-flow': 'globe' } : {};
+  return {
+    node: { type: 'Column', props: { p: '400' }, children: [expandViewSlots(slot, views)] },
+    tables: {},
+    stores: {
+      routeStore: { params, templateSegments: [], setParam: () => {}, navigate: () => {} },
+      spaceStore: {
+        // The reader's case has a community choice too, which the reader's must win over.
+        currentSpace: {
+          id: 'space-1',
+          root: 'root',
+          ...(pick === 'community' || pick === 'reader' ? { slotViews: { flow: 'kanban' } } : {}),
+        },
+        spacePath: '/space/s1',
+      },
+    },
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:about': coasysAbout,
   'feed:view': () => feedViewPage(),
@@ -3268,6 +3327,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': coasysFlowsPage,
+  'viewSlot:own': () => viewSlotScenario('own'),
+  'viewSlot:reader': () => viewSlotScenario('reader'),
+  'viewSlot:community': () => viewSlotScenario('community'),
+  'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,

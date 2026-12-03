@@ -108,6 +108,8 @@ export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPo
     page,
     setNavigateFunction: router.provideNavigate,
     setCurrentPath: router.setCurrentPath,
+    // The overlay is not a space, so there is nothing to keep across its navigations.
+    setKeptParams: () => {},
     setSearch,
     navigate,
     setParam,

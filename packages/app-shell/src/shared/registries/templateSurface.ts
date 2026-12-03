@@ -752,6 +752,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewNav: state('navigation'),
     routableViews: WIRING,
     enabledViewIds: state('navigation'),
+    /*
+      A space template's view slots, with the views that fit each and the community's choice: what a
+      switcher beside a slot lists, and what the space's settings offer. Read at the same tier as the
+      nav, for the same reason — choosing what a part of the space shows is navigating it. The pool
+      the host expands slots with is its own.
+    */
+    viewSlots: state('navigation'),
+    slotViewPool: WIRING,
     requiredModules: WIRING,
 
     // ── space-admin ──
@@ -1201,6 +1209,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
     setNavigateFunction: WIRING,
     setCurrentPath: WIRING,
+    setKeptParams: WIRING,
   },
 
   shellStore: {

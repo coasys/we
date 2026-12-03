@@ -1832,6 +1832,7 @@ export const contextData: ContextData = {
         { name: 'defaultThemeId', type: 'string', predicate: 'we://default_theme_id', required: false },
         { name: 'enabledModules', type: 'json', predicate: 'we://enabled_modules', required: false },
         { name: 'enabledViews', type: 'json', predicate: 'we://enabled_views', required: false },
+        { name: 'slotViews', type: 'json', predicate: 'we://slot_views', required: false },
         { name: 'extractionTargets', type: 'json', predicate: 'we://extraction_targets', required: false },
         { name: 'autoInterpret', type: 'boolean', predicate: 'we://auto_interpret', required: false, default: 'true' },
         { name: 'threadMode', type: 'string', predicate: 'we://thread_mode', required: false, default: "'fractal'" },
@@ -3807,6 +3808,7 @@ export const contextData: ContextData = {
           properties: ['id', 'name', 'description', 'icon', 'installed', 'surface', 'switchable', 'capabilities'],
         },
         enabledViewIds: { type: 'array' },
+        viewSlots: { type: 'array' },
         sharingOptions: { type: 'array' },
         defaultSharing: { type: 'string' },
         starterChoices: { type: 'array' },
@@ -3851,6 +3853,7 @@ export const contextData: ContextData = {
         spaceInvites: 'chrome-only',
         spaceModuleSettings: 'space-settings',
         starterChoices: 'space-admin',
+        viewSlots: 'navigation',
       },
       destructive: ['removeSpace'],
       needsArgs: [
@@ -6256,6 +6259,22 @@ export const contextData: ContextData = {
       },
       returns: false,
       effects: { entities: { SignalType: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.setSlotView',
+      description:
+        'Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        slot: {
+          type: 'string',
+          required: true,
+          description: 'The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record.',
+        },
+        view: { type: 'string', required: true, description: 'The view’s id; empty clears the choice.' },
+      },
+      returns: true,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
       name: 'core.setSpaceDefaultTemplate',

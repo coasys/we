@@ -62,8 +62,8 @@ was not found in it, a person what they did not make, a workflow what is not goi
 or, for anything of Social DNA, the vocabulary map with that lit. The two maps stay apart: the canvas
 is what the space holds, arranged by people; the vocabulary is what it has defined, laid out by itself.
 
-The mode is `?view=canvas`, which every navigation the space makes carries (`withView` in
-`space/paths.ts`), so it stays on while somebody moves around the tree. The canvas is drawn beside the
+The mode is `?view=canvas`, which the space template names in `meta.keepParams`, so the host carries
+it on every navigation inside the space and it stays on while somebody moves around the tree. The canvas is drawn beside the
 pages rather than as a route, so a change of focus restyles it rather than drawing it again. The focus
 rules and the vocabulary map are the kit's (`focusDim`, `focusDimWhere`, `vocabularyMap`), shared with the
 workshop.

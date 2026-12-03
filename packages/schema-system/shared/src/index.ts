@@ -4,7 +4,9 @@ export type {
   RendererOutput,
   SchemaNode,
   SchemaProp,
-  RecordViewDraws,
+  Subject,
+  SubjectType,
+  ViewDraws,
   TemplateMeta,
   PanelFrame,
   TemplatePanel,
@@ -337,3 +339,19 @@ export type {
 
 // Reduced motion, as the renderer's timers ask it — the system's preference or the person's.
 export { motionIsReduced } from '@we/tokens';
+export {
+  collectViewSlots,
+  describeDraws,
+  drawsOf,
+  expandViewSlots,
+  type ExpandViewSlotsOptions,
+  fitOf,
+  refusedChoice,
+  slotCandidates,
+  slotParam,
+  type SlotView,
+  VIEW_SLOT,
+  viewBody,
+  type ViewSlotInfo,
+  type ViewSlotProps,
+} from './viewSlots';

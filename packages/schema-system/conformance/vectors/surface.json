@@ -1128,6 +1128,13 @@
       "group": "navigation",
       "kind": "state"
     },
+    "spaceStore.viewSlots": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "spaceStore.slotViewPool": {
+      "wiring": true
+    },
     "spaceStore.requiredModules": {
       "wiring": true
     },
@@ -2092,6 +2099,9 @@
       "wiring": true
     },
     "routeStore.setCurrentPath": {
+      "wiring": true
+    },
+    "routeStore.setKeptParams": {
       "wiring": true
     },
     "shellStore.activeView": {
@@ -3380,6 +3390,10 @@
     },
     "core.setSignalTypeRetired": {
       "group": "signals",
+      "chosen": []
+    },
+    "core.setSlotView": {
+      "group": "space-settings",
       "chosen": []
     },
     "core.setSpaceDefaultTemplate": {
