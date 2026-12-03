@@ -401,10 +401,10 @@ describe('what an open node holds when it is asked again', () => {
   /** An engine with one open node, whose expander answers only when the test says. */
   async function slow() {
     const asks: ((items: string[]) => void)[] = [];
-    const seed = seedOf(1);
+    const seed = mutableSeed(['seed-0']);
     const gate = { seed: Promise.resolve() };
     const registry = new PluginRegistry({
-      seeds: [{ ...seed, seed: (...args) => gate.seed.then(() => seed.seed(...args)) }],
+      seeds: [{ id: seed.id, seed: (...args) => gate.seed.then(() => seed.seed(...args)) }],
       expanders: [
         {
           id: 'slow',
@@ -421,7 +421,7 @@ describe('what an open node holds when it is asked again', () => {
     asks[0]!(['first']);
     await opening;
     const asked = (count: number) => vi.waitFor(() => expect(asks).toHaveLength(count));
-    return { engine, asks, asked, gate };
+    return { engine, asks, asked, gate, seed };
   }
 
   it('drops a slow answer that finishes while a restart is still reading', async () => {
@@ -475,6 +475,116 @@ describe('what an open node holds when it is asked again', () => {
 
     expect(shown(engine)).toContain('reopened');
     expect(shown(engine)).not.toContain('stale');
+  });
+
+  it('does not let a refresh a new graph replaced take that graph off', async () => {
+    const { engine, asks, asked, seed } = await slow();
+    const older = engine.refresh();
+    await asked(2);
+    seed.rows = ['elsewhere'];
+    await engine.start();
+
+    asks[1]!(['stale']);
+    await older;
+
+    expect([...engine.store.nodes()].map((node) => node.id)).toEqual(['elsewhere']);
+  });
+
+  it('does not let a rederive made while a new graph was loading take that graph off', async () => {
+    const { engine, asks, asked, gate, seed } = await slow();
+    let read = () => {};
+    gate.seed = new Promise((resolve) => (read = resolve));
+    seed.rows = ['elsewhere'];
+    const newer = engine.start();
+    const older = engine.rederive();
+    await asked(2);
+    read();
+    await newer;
+
+    asks[1]!(['stale']);
+    await older;
+
+    expect([...engine.store.nodes()].map((node) => node.id)).toEqual(['elsewhere']);
+  });
+
+  it('holds on to a card on its way into an open node when a restart lands first', async () => {
+    const { engine, asks, asked, gate, seed } = await slow();
+    seed.rows = ['seed-0', 'card'];
+    const arrived = engine.refresh();
+    await asked(2);
+    asks[1]!(['first']);
+    await arrived;
+    engine.pin('card', { x: 123, y: 456 });
+
+    seed.rows = ['seed-0'];
+    const older = engine.refresh();
+    await asked(3);
+    let read = () => {};
+    gate.seed = new Promise((resolve) => (read = resolve));
+    const newer = engine.start();
+    asks[2]!(['first', 'card']);
+    await older;
+    read();
+    await asked(4);
+    asks[3]!(['first', 'card']);
+    await newer;
+
+    expect(engine.isPinned('card')).toBe(true);
+    expect(engine.behaviourContext().positionOf('card')).toMatchObject({ x: 123, y: 456 });
+  });
+});
+
+describe('a card that moves in one refresh keeps what is local to it', () => {
+  /** Cards on the seed and inside open nodes, as the test lists them. */
+  async function board(seeded: string[], held: Record<string, string[]>) {
+    const seed = mutableSeed(seeded);
+    const registry = new PluginRegistry({
+      seeds: [seed],
+      expanders: [
+        {
+          id: 'held',
+          kinds: ['entity'],
+          rereads: true,
+          expand: async (request) => inside(request.id, held[request.id] ?? []),
+        },
+      ],
+      layouts,
+    });
+    const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
+    await engine.start();
+    for (const id of Object.keys(held)) await engine.expand(id);
+    engine.pin('card', { x: 123, y: 456 });
+    engine.behaviourContext().select(['card']);
+    return { engine, seed };
+  }
+
+  function expectKept(engine: GraphEngine) {
+    const context = engine.behaviourContext();
+    expect(context.selection()).toEqual(['card']);
+    expect(engine.isPinned('card')).toBe(true);
+    expect(context.positionOf('card')).toMatchObject({ x: 123, y: 456 });
+  }
+
+  it('from the seed into an open node', async () => {
+    const held: Record<string, string[]> = { call: [] };
+    const { engine, seed } = await board(['call', 'card'], held);
+
+    seed.rows = ['call'];
+    held.call = ['card'];
+    await engine.refresh();
+
+    expectKept(engine);
+  });
+
+  it('from one open node into another', async () => {
+    const held: Record<string, string[]> = { first: ['card'], second: [] };
+    const { engine } = await board(['first', 'second'], held);
+
+    held.first = [];
+    held.second = ['card'];
+    await engine.refresh();
+
+    expectKept(engine);
   });
 });
 

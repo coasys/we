@@ -92,6 +92,8 @@ export interface CanvasSeedOptions {
    * card, at the one it already has if it was on the canvas. Opening it — {@link canvasPlugins}'
    * expander — brings in its cards and every line that touches them. A card with a placement of its
    * own is grouped all the same and opens where that says; one without opens below the record.
+   * Where the record is itself put away — `hidden`, `hiddenTypes`, or `hideWhere` judged on the node
+   * that would stand for it — its cards that are not stay loose.
    *
    * The node is labelled with the record's own name, or `untitled`. Its data says what the host needs
    * to draw it closed: `holds`, how many cards are inside; `holding`, the kind of each, space
@@ -1281,7 +1283,7 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
       let drawn = { nodes, edges };
       const opens = new Map<string, GraphFragment>();
       const group = options.group;
-      if (group && declared(group.entity)) {
+      if (group && declared(group.entity) && !hiddenTypes.has(group.entity)) {
         // Indexed by origin once, so what this costs does not grow with the number of groups.
         const originOf = new Map<string, string>();
         const cardsOf = new Map<string, GraphNode[]>();
@@ -1308,8 +1310,9 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
         const gone = new Set<string>();
         for (const row of records) {
           const node = rowToNode(row, group.entity, dataset, shape, 'canvas');
-          if (!node) continue;
           const record = row.id as string;
+          // A record that is put away stands for nothing: its cards stay loose.
+          if (!node || hidden.has(record)) continue;
           const cards = cardsOf.get(record) ?? [];
           // The cards with nowhere of their own, which open into the column under the record.
           const column = new Set(cards.filter((card) => typeof card.data?.x !== 'number').map((card) => card.id));
@@ -1332,11 +1335,9 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
               ...lines,
             ],
           };
-          opens.set(node.id, held);
-          for (const card of cards) gone.add(card.id);
           const title = row[labelProperty(shape) ?? 'title'];
           const name = (typeof title === 'string' && title) || group.untitled || node.label;
-          closed.push({
+          const standIn: GraphNode = {
             ...node,
             kind: 'cluster',
             type: GROUP_TYPE,
@@ -1350,7 +1351,11 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
               suggested: cards.filter((card) => card.data?.pending === true).length,
               ...(group.icon ? { icon: group.icon } : {}),
             },
-          });
+          };
+          if (leftOff(standIn)) continue;
+          closed.push(standIn);
+          opens.set(node.id, held);
+          for (const card of cards) gone.add(card.id);
         }
         // The record's own card, where it had one, is the node that now stands for it.
         const standing = new Set(closed.map((node) => node.id));

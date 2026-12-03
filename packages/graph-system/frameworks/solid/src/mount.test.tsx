@@ -508,6 +508,25 @@ describe('GraphView folding', () => {
     expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
   });
 
+  it('has no second caret in the bar of a selected card whose caret is in its corner', async () => {
+    const host = mount({
+      seeds: { ...literal, nodes: literal.nodes.map((node) => ({ ...node, kind: 'cluster' as const })) },
+      layout: { type: 'manual' },
+      focus: 'parent',
+      nodeStyle: [{ style: { shape: 'card', width: 160, height: 60 } }],
+      nodeActions: [{ id: 'bin', icon: 'trash', title: 'Delete' }],
+      onNodeAction: () => undefined,
+      onNodeFold: () => undefined,
+    });
+    await until(() => host.querySelector('.we-graph__actions we-button') !== null);
+
+    expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
+    const inBar = [...host.querySelectorAll('.we-graph__actions we-icon')];
+    expect(inBar.map((icon) => (icon as HTMLElement & { name?: string }).name ?? icon.getAttribute('name'))).toEqual([
+      'trash',
+    ]);
+  });
+
   // An opened card could no longer fold its connections from the caret: the opening answered first.
   it('closes what was opened and folds what can fold, from one caret', async () => {
     const folds: boolean[] = [];

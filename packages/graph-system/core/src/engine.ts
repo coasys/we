@@ -36,7 +36,7 @@ import type {
 import { addressKind, metricKey } from '@we/graph-protocol';
 
 import { connectionTarget } from './connect';
-import { type CollapseResult, ExpansionState, SEED_OPENER } from './expansion';
+import { type CollapseResult, ExpansionState, type Opening, SEED_OPENER } from './expansion';
 import { downstreamOf, FOLD_BUNDLE, foldableIn, foldGraph, type FoldResult, wouldFold } from './fold';
 import type { EdgeClearance, EdgeWaypoint } from './geometry';
 import {
@@ -323,7 +323,7 @@ export class GraphEngine {
   private loadAbort?: AbortController;
   /** Which load is current. Anything finishing on an older one drops what it found. */
   private loadGeneration = 0;
-  /** Which reconcile is current. See `rereadOpened`. */
+  /** Which reconcile, or restart on another graph, is current. See `rereadOpened`. */
   private reconcileGeneration = 0;
   private disposed = false;
   /** What the layout last complained about, so a new arrangement can retire it. */
@@ -679,6 +679,7 @@ export class GraphEngine {
         return;
       }
 
+      this.reconcileGeneration += 1;
       this.store.clear();
       this.expansion.reset();
       this.positions = new Map();
@@ -791,7 +792,8 @@ export class GraphEngine {
 
       Measured before the merge, so this is "the screen was empty", not "the seeds found nothing".
     */
-    this.reconcileGeneration += 1;
+    const pass = ++this.reconcileGeneration;
+    const load = this.loadGeneration;
     const wasEmpty = this.store.nodeCount === 0;
     const nodes = this.trimToBudget(fragment.nodes);
     const seedNodes = new Set(nodes.map((n) => n.id));
@@ -805,9 +807,15 @@ export class GraphEngine {
     const change = this.store.merge({ nodes, edges: fragment.edges }, { replaceData: true });
     this.expansion.attribute(SEED_OPENER, seedNodes, seedEdges);
 
-    const released = this.release(SEED_OPENER, seedNodes, seedEdges);
+    // Released only once the open nodes have claimed what they now hold, so a card that went from the
+    // seeds into one keeps what is local to it. Where a newer load or reconcile began meanwhile, the
+    // releasing is its to do.
     const reread = await this.rereadOpened();
     if (this.disposed) return;
+    const released =
+      load === this.loadGeneration && pass === this.reconcileGeneration
+        ? this.release(SEED_OPENER, seedNodes, seedEdges)
+        : { nodes: [], edges: [] };
 
     // Only the arrivals are auto-expanded. Running the rules over the whole graph would re-open every
     // node the user had deliberately collapsed, on every refresh — the map would keep growing back.
@@ -873,8 +881,9 @@ export class GraphEngine {
    * Ask again for what is inside each open node whose expander answers from the seed's read — see
    * `Expander.rereads`. Answers whether any card or line arrived or left.
    *
-   * A node's answers are applied together, then what none of its expanders holds any more goes. An
-   * expander that is not asked again, or that fails, holds what it last answered.
+   * A node's answers are applied together. What none of its expanders holds any more goes once every
+   * open node has answered, so a card that moved from one to another is claimed before it is let go.
+   * An expander that is not asked again, or that fails, holds what it last answered.
    *
    * Answers are dropped if, while they were awaited, a seed load began (`loadGeneration`, which
    * `dispose` also moves), another reconcile ran (`reconcileGeneration`, for `rederive`), or the node
@@ -883,7 +892,9 @@ export class GraphEngine {
   private async rereadOpened(): Promise<boolean> {
     const load = this.loadGeneration;
     const pass = this.reconcileGeneration;
+    const superseded = () => load !== this.loadGeneration || pass !== this.reconcileGeneration;
     let changed = false;
+    const answered: { id: string; opening: Opening }[] = [];
     for (const id of this.expansion.expandedIds()) {
       const node = this.store.node(id);
       if (!node) continue;
@@ -901,7 +912,7 @@ export class GraphEngine {
           }),
         ),
       );
-      if (load !== this.loadGeneration || pass !== this.reconcileGeneration) break;
+      if (superseded()) break;
       if (!this.expansion.isExpanded(id) || this.expansion.opening(id) !== opening) continue;
 
       for (const [index, result] of results.entries()) {
@@ -913,6 +924,12 @@ export class GraphEngine {
         this.expansion.attribute(id, answer.nodes, answer.edges);
         changed ||= !!(change.addedNodes.length || change.addedEdges.length);
       }
+      answered.push({ id, opening });
+    }
+    // As with the seeds: whatever replaced this pass does its own letting go.
+    if (superseded()) return changed;
+    for (const { id, opening } of answered) {
+      if (!this.expansion.isExpanded(id) || this.expansion.opening(id) !== opening) continue;
       const held = [...opening.values()];
       const left = this.release(
         id,

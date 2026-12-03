@@ -2275,6 +2275,31 @@ describe('a canvas that groups what each call found', () => {
     });
   });
 
+  it.each([
+    ['hidden by id', { hidden: ['call1'] }],
+    ['of a hidden type', { hiddenTypes: ['CollectionBlock'] }],
+    ['left off by a clause', { hideWhere: { 'data.origin': 'call1', kind: 'cluster' } }],
+  ])('leaves the items loose where the call itself is %s', async (_name, putAway) => {
+    const { context: ctx } = context(tables());
+    const { seed, expander } = canvasPlugins();
+    const { nodes, edges } = await seed.seed({ ...options, ...putAway }, ctx);
+
+    expect(nodes.map((n) => n.id).sort()).toEqual(['byHand', 'found1', 'found2', 'typed'].map(task));
+    expect(edges.map((e) => e.id).sort()).toEqual(['canvas-connection|r1', 'canvas-connection|r2']);
+    expect((await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, ctx)).nodes).toEqual([]);
+  });
+
+  it('neither counts a hidden item nor draws a call whose items are all hidden', async () => {
+    const one = await canvasPlugins().seed.seed({ ...options, hidden: ['found1'] }, context(tables()).context);
+    expect(one.nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({ holds: 1, holding: 'TaskBlock' });
+
+    const all = await canvasPlugins().seed.seed(
+      { ...options, hidden: ['found1', 'found2'] },
+      context(tables()).context,
+    );
+    expect(all.nodes.map((n) => n.id)).not.toContain(CALL_NODE);
+  });
+
   it('draws the lines of items nobody placed along the sides of the column they open into', async () => {
     const { context: ctx } = context(tables([{ id: 'p2', node: 'found1', nodeType: 'TaskBlock', x: 40, y: 50 }]));
     const { seed, expander } = canvasPlugins();

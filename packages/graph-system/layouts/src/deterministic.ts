@@ -488,9 +488,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         !reserved.some((other) => other.id !== except && overlaps(other.box, box));
       const claim = (node: LayoutInput['nodes'][number], at: Point) =>
         reserved.push({ id: node.id, box: laneOf(node, at) });
-      let held = 0;
       for (const node of input.nodes) {
-        held += holdsOf(node);
         const at = positions.get(node.id);
         if (at) claim(node, at);
       }
@@ -498,15 +496,13 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
       const viewColumns = Math.max(1, Math.floor((visible?.width ?? pitch.x * 5) / pitch.x));
       /** Park a node in the first slot of the tray from `from` that has room for it; answers the next. */
       const park = (node: LayoutInput['nodes'][number], columns: number, from: number, stay?: Placement) => {
-        // Every slot is either free or holds one box, so the search always ends within this many.
-        const limit = reserved.length + held + toPark.length + columns;
         let at: Point | undefined = stay && isClear(laneOf(node, stay)) ? stay : undefined;
         let cursor = from;
-        for (; !at && cursor < limit * 4; cursor++) {
+        // No bound: the tray runs down without end and what is claimed does not, so a clear slot comes.
+        for (; !at; cursor++) {
           const candidate = trayPosition(input, cursor, pitch, columns);
           if (isClear(laneOf(node, candidate))) at = candidate;
         }
-        at ??= trayPosition(input, from, pitch, columns);
         positions.set(node.id, { ...at, fixed: true });
         claim(node, at);
         parked.set(node.id, holdsOf(node));

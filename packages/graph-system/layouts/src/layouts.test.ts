@@ -496,6 +496,15 @@ describe('manual layout — a node that says what it holds', () => {
     expect(moved.x).not.toBe(free.x);
   });
 
+  it('looks as far down the tray as it takes to get clear of a large card', () => {
+    // One card over the whole width of the view and many rows of it.
+    const wide: GraphNode = node('wide', { x: 500, y: 1500, w: 4000, h: 3000 });
+    const run = manualLayout({ size, margin: 48, widthField: 'w', heightField: 'h' });
+    const at = run.init(input([wide, holder('a', 2)], [], { visible })).positions.get('a')!;
+
+    expect(at.y - size.height / 2).toBeGreaterThanOrEqual(3000);
+  });
+
   it('lists more than a column of fields would try', () => {
     const at = opened(15, 1);
 

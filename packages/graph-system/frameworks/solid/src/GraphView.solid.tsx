@@ -4529,7 +4529,7 @@ export function GraphView(props: GraphViewProps) {
                       does not take the count away with the chip it replaces. Icons rather than words:
                       the caret points the way the contents are about to go.
                     */}
-                    <Show when={caretSays(entry).mode !== null}>
+                    <Show when={caretSays(entry).mode !== null && !caretInCorner(entry)}>
                       <we-tooltip content={caretTitle(entry)}>
                         <we-button
                           variant="ghost"
