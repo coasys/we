@@ -281,6 +281,13 @@ export type TemplateMeta = {
    */
   segment?: string;
   /**
+   * For a space template: address parameters that say how the reader is looking at the space rather
+   * than what at — a Page or Canvas mode — which the host carries on every navigation inside the
+   * space, so no link has to. A reader's choice for a view slot (`view-<slot>`) is kept without being
+   * named here.
+   */
+  keepParams?: string[];
+  /**
    * For a `'view'`: keep this view mounted when the user navigates to a sibling, rather than
    * unmounting it. Becomes the route's `keepAlive`. Ignored on a space template.
    *

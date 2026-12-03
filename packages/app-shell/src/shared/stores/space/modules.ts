@@ -6,8 +6,8 @@
  * one record per space in the root dataset. Part of `SpaceStore` — see `../SpaceStore.ts`.
  */
 import { FOLLOW_SPACE, SpacePreference } from '@we/entities';
-import type { ResolvedView, TemplateSchema } from '@we/schema-shared';
-import { hasViewsMarker } from '@we/schema-shared';
+import type { ResolvedView, SlotView, TemplateSchema } from '@we/schema-shared';
+import { collectViewSlots, drawsOf, hasViewsMarker, slotCandidates } from '@we/schema-shared';
 
 import { followLive } from '../../followLive';
 import type { HostSteps } from '../../invokeOperation';
@@ -42,7 +42,7 @@ import type { SpaceContext } from './context';
 import { moduleSettingsFrom, registeredModules, resolveEnabledModules } from './enabledModules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
-import type { LauncherRow } from './types';
+import type { LauncherRow, ViewSlotRow } from './types';
 import type { SpaceWrites } from './writes';
 
 const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
@@ -451,6 +451,45 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   );
 
   /**
+   * Every view a view slot could show here, as the expansion takes them — see `viewSlots.ts`.
+   *
+   * The available views, less those whose module the community has off: a slot offering a view whose
+   * module is not running would draw nothing. Only views that say what they draw can fit a slot, so
+   * the rest are left out here rather than filtered on every expansion.
+   */
+  const slotViewPool = memo<SlotView[]>(() => {
+    const off = viewsOffFor(enabledModules());
+    return [...availableViews()]
+      .filter(([id, schema]) => !off.has(id) && drawsOf(schema).length > 0)
+      .map(([id, schema]) => ({ id, schema }));
+  });
+
+  /**
+   * The view slots of the space template on screen, each with the views that fit it and the
+   * community's choice — what a switcher and the space's settings list.
+   *
+   * A slot that takes any record (the record page, an inspector) lists every view drawing a record,
+   * each with the entity and kind it draws, since which of them fit depends on the record shown.
+   */
+  const viewSlots = memo<ViewSlotRow[]>(() => {
+    const chosen = (currentSpace()?.slotViews ?? {}) as Record<string, unknown>;
+    return collectViewSlots(templateStore.currentTemplate).map((slot) => ({
+      ...slot,
+      options: slotCandidates(slot.accepts, slotViewPool()).map(({ view }) => {
+        const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
+        return {
+          id: view.id,
+          name: view.schema.meta?.name ?? view.id,
+          icon: view.schema.meta?.icon || 'square',
+          ...(draws?.entity ? { entity: draws.entity } : {}),
+          ...(draws?.kind ? { kind: draws.kind } : {}),
+        };
+      }),
+      chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',
+    }));
+  });
+
+  /**
    * The agent layer as a settings list — every registered module and whether this agent wants it.
    *
    * Space-independent by design: this is the page you reach without being in a space, and the
@@ -854,6 +893,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'routableViews'
     | 'enabledViewIds'
     | 'viewNav'
+    | 'viewSlots'
+    | 'slotViewPool'
     | 'spaceModuleSettings'
     | 'myModuleSettings'
     | 'agentModuleSettings'
@@ -876,6 +917,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     routableViews,
     enabledViewIds,
     viewNav,
+    viewSlots,
+    slotViewPool,
     spaceModuleSettings,
     myModuleSettings,
     agentModuleSettings,

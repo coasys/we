@@ -299,3 +299,42 @@ export function expandViewSlots<T>(tree: T, views: readonly SlotView[], options:
   };
   return visit(tree) as T;
 }
+
+/** What a subject type is, in a sentence: "the space", "a call", "a person". */
+export function describeDraws(draws: ViewDraws): string {
+  if (draws.subject === 'space') return 'the space';
+  if (draws.subject === 'agent') return 'a person';
+  if (draws.kind) return `a ${draws.kind}`;
+  return draws.entity ? `a ${draws.entity}` : 'a record';
+}
+
+/**
+ * Why a view chosen for a slot cannot show there, or `null` when it can.
+ *
+ * Asked of a reader's choice in the address, which the expansion falls past silently when the view
+ * does not fit — and a link that quietly shows something else reads as a broken link. `subject` is
+ * what the slot is showing now, for a slot that takes any record, where fit depends on it.
+ */
+export function refusedChoice(
+  slot: Pick<ViewSlotInfo, 'label' | 'accepts'>,
+  views: readonly SlotView[],
+  viewId: string,
+  subject?: { entity?: string; kind?: string },
+): string | null {
+  const view = views.find((candidate) => candidate.id === viewId);
+  if (!view) return `There is no view “${viewId}” here, so ${slot.label} shows its own.`;
+  const name = view.schema.meta?.name ?? view.id;
+  const draws = drawsOf(view.schema);
+  const fits = draws.some((entry) => {
+    const when = fitOf(entry, slot.accepts, 'subject');
+    if (when === null) return false;
+    if (!when || !subject) return true;
+    return (!entry.entity || entry.entity === subject.entity) && (!entry.kind || entry.kind === subject.kind);
+  });
+  if (fits) return null;
+  const shown = subject?.entity
+    ? describeDraws({ subject: 'record', entity: subject.entity, ...(subject.kind ? { kind: subject.kind } : {}) })
+    : describeDraws(slot.accepts);
+  const what = draws.length ? draws.map(describeDraws).join(' or ') : 'nothing it says';
+  return `“${name}” draws ${what}, and ${slot.label} shows ${shown}, so it shows its own view.`;
+}

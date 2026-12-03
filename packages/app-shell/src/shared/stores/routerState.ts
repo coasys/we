@@ -135,3 +135,40 @@ export function createRouterState(
 
   return { currentPath, setCurrentPath, params, setParams, segments, page, provideNavigate, go };
 }
+
+/**
+ * A navigation inside one space, carrying the address parameters that space keeps.
+ *
+ * A space template names parameters that describe how its reader is looking rather than what at —
+ * Coasys's Page or Canvas (`view`) — in `meta.keepParams`, and every reader's choice of a view for a
+ * view slot (`view-<slot>`) is kept as well. Each was carried by hand before, on every link the
+ * template wrote, and a link written without it — a navigation from outside the template — dropped
+ * the reader back to the default.
+ *
+ * Only within the space: leaving it is leaving how it was being looked at. A parameter the target
+ * names itself, even empty, is the target's.
+ */
+export function withKeptParams(
+  path: string,
+  here: string,
+  params: Record<string, string>,
+  kept: readonly string[],
+): string {
+  const [pathname, search = ''] = path.split('?');
+  const space = (at: string) => {
+    const [first, second] = at.split('/').filter(Boolean);
+    return first === 'space' && second ? `/space/${second}` : null;
+  };
+  const from = space(here);
+  if (!from || space(pathname) !== from) return path;
+  const query = new URLSearchParams(search);
+  let added = false;
+  for (const [name, value] of Object.entries(params)) {
+    if (!value || query.has(name)) continue;
+    if (!kept.includes(name) && !name.startsWith('view-')) continue;
+    query.set(name, value);
+    added = true;
+  }
+  if (!added) return path;
+  return `${pathname}?${queryString(query)}`;
+}

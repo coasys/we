@@ -3,6 +3,7 @@ import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
 import type { FileData, Space } from '@we/entities';
 import type { LivePage as Page, LiveQuery } from '@we/query';
+import type { ViewDraws } from '@we/schema-shared';
 
 /**
  * The shapes `SpaceStore` speaks in, beside the store interface itself (which is in `../SpaceStore.ts`,
@@ -216,3 +217,14 @@ export type LauncherRow = {
  * backend the same question again. `snapshot.initial` tells the rows it opened on from a change.
  */
 export type LiveRows<T> = LiveQuery<Page<T>>;
+
+/** One view slot of the space template on screen, as a switcher or the space's settings list it. */
+export interface ViewSlotRow {
+  id: string;
+  label: string;
+  accepts: ViewDraws;
+  /** The views that fit, each with the entity and kind it draws where it names them. */
+  options: { id: string; name: string; icon: string; entity?: string; kind?: string }[];
+  /** The community's choice for the slot, or '' for the template's own. */
+  chosen: string;
+}

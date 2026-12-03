@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SchemaNode, TemplateSchema } from './types';
-import { collectViewSlots, expandViewSlots, fitOf, slotCandidates, type SlotView } from './viewSlots';
+import { collectViewSlots, expandViewSlots, fitOf, refusedChoice, slotCandidates, type SlotView } from './viewSlots';
 
 const view = (id: string, draws: unknown, body: SchemaNode = { type: 'we-text', children: [id] }): SlotView => ({
   id,
@@ -138,5 +138,36 @@ describe('listing slots', () => {
       { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' } },
       { id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } },
     ]);
+  });
+});
+
+describe('a choice that cannot show', () => {
+  const views = [
+    view('flowchart', [{ subject: 'record', entity: 'Workflow' }]),
+    view('globe', [{ subject: 'space' }]),
+    view('call-room', [{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }]),
+  ];
+  const flow = { label: 'Flow', accepts: { subject: 'record' as const, entity: 'Workflow' } };
+
+  it('is nothing for a view that fits', () => {
+    expect(refusedChoice(flow, views, 'flowchart')).toBeNull();
+  });
+
+  it('says what the view draws and what the slot shows', () => {
+    expect(refusedChoice(flow, views, 'globe')).toBe(
+      '“globe” draws the space, and Flow shows a Workflow, so it shows its own view.',
+    );
+  });
+
+  it('says so for a view that is not here', () => {
+    expect(refusedChoice(flow, views, 'nope')).toContain('There is no view “nope” here');
+  });
+
+  it('judges a slot for any record by the record it shows', () => {
+    const page = { label: 'Record page', accepts: { subject: 'record' as const } };
+    expect(refusedChoice(page, views, 'call-room', { entity: 'CollectionBlock', kind: 'call' })).toBeNull();
+    expect(refusedChoice(page, views, 'call-room', { entity: 'CollectionBlock', kind: 'post' })).toBe(
+      '“call-room” draws a call, and Record page shows a post, so it shows its own view.',
+    );
   });
 });

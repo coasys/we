@@ -147,6 +147,45 @@ direction is the polls module's (its card draws `Poll`; `Poll` names nothing), a
 claims falls back to the generic page. A community choosing a view per type would be a rung between
 the first two; not yet.
 
+## View slots: one place, several views
+
+`$views` gives a space a list of views, each at its own address — a header of tabs. Everything else a
+space template draws is one place showing one thing: the page for a channel, a person, a flow, the
+canvas beside a tree. A **view slot** makes such a place swappable, so a community wanting a
+different flow builder installs a view rather than forking the space template:
+
+```ts
+{ type: '$viewSlot', props: {
+    id: 'flow', label: 'Flow',
+    accepts: { subject: 'record', entity: 'Workflow' },
+    subject: { $: "{ type: 'record', entity: 'Workflow', id: navigation.params.flow }" },
+    default: { /* the template's own flow page */ } } }
+```
+
+**Which view shows**, most specific first: the reader's choice in the address
+(`?view-<slot>=<view id>`, so a shared link opens the same view and nobody's default changes), the
+community's (`Space.slotViews`, chosen under Settings → a space → Views → Default views, written by
+`core.setSlotView`), then the template's `default`.
+
+**Which views fit.** A view says what it can be handed in `meta.draws`, a list of
+`{ subject: 'space' | 'record' | 'agent', entity?, kind? }`, and a slot offers only views whose
+entry matches its `accepts`. A slot that takes any record (the record page, an inspector) checks the
+entity and kind against the record it shows. A choice in the address that does not fit falls through
+to the next rung, and the host says why in a toast and takes it out of the address.
+
+**The subject** is what the slot hands its view, read as `subject` in the view's expressions: the
+space, a record, or a person, always with an `id`. It is a starting point, not a limit — a globe view
+handed the space queries whatever it likes. Reading the subject rather than the address is what lets
+a view written for one space template work in another, whose addresses are its own.
+
+**Kept parameters.** A space template names the address parameters that say how its reader is
+looking rather than what at — Coasys's Page or Canvas — in `meta.keepParams`, and the host carries
+them, and every `view-<slot>` choice, on each navigation inside the space. No link has to.
+
+`expandViewSlots` (`packages/schema-system/shared/src/viewSlots.ts`) turns each slot into ordinary
+`$if` and `$each` nodes, at the three places a host expands a template: its routes, its root node and
+its panels. The host's record page is a slot too (`registries/recordSlot.ts`).
+
 ## Where to look
 
 | What                            | Where                                                                                                                                                                      |
@@ -156,4 +195,5 @@ the first two; not yet.
 | The three layers, wired         | `packages/app-shell/src/shared/stores/space/modules.ts` (`spaceStore.spaceViews` / `viewNav`; the community's list written by `core.setViewEnabled` / `core.reorderViews`) |
 | Built-in views                  | `packages/templates/views/`                                                                                                                                                |
 | Which ones this build ships     | `we-seed.json`'s `views` → `bundledViews.generated.ts`                                                                                                                     |
+| View slots (expansion, fit)     | `packages/schema-system/shared/src/viewSlots.ts`                                                                                                                           |
 | Configuring them                | Settings → Spaces & data → a space → Views                                                                                                                                 |

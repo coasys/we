@@ -1499,6 +1499,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "ResolvedView[] — this space's views resolved: which view renders at which segment, in the space's order, each carrying its schema. The host builds the route tree from it; a nav strip reads viewNav, which is this without the payload",
       routableViews:
         'ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked',
+      viewSlots:
+        "{ id, label, accepts, options: { id, name, icon, entity?, kind? }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
+      slotViewPool:
+        'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off. What the host expands $viewSlot with',
       enabledViewIds:
         "string[] — ids of the views the community has turned on here. What a route body is gated on; not the nav list, which also drops this agent's hidden ones — hiding a view for yourself must not make its URL refuse you",
       mutedAgents:

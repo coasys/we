@@ -341,10 +341,12 @@ export type {
 export { motionIsReduced } from '@we/tokens';
 export {
   collectViewSlots,
+  describeDraws,
   drawsOf,
   expandViewSlots,
   type ExpandViewSlotsOptions,
   fitOf,
+  refusedChoice,
   slotCandidates,
   slotParam,
   type SlotView,

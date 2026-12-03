@@ -15,6 +15,7 @@ import {
   type NavigateOptions,
   navigationTarget,
   queryString,
+  withKeptParams,
 } from './routerState';
 
 export interface RouteStore {
@@ -64,6 +65,11 @@ export interface RouteStore {
    */
   setNavigateFunction: (navigate: NavigateFunction) => () => void;
   setCurrentPath: (path: string, search?: string) => void;
+  /**
+   * The parameters the space template on screen keeps across navigation inside the space
+   * (`meta.keepParams`) — set by the host whenever the template changes. See `withKeptParams`.
+   */
+  setKeptParams: (names: readonly string[]) => void;
 
   // Actions
   /**
@@ -189,11 +195,15 @@ export function createRouteStore({
     // A bare path restores that route's remembered query string, so a
     // kept-alive route's URL params survive leaving and returning. An explicit
     // query, in `to` or in `query`, always wins, and a fresh navigation restores nothing.
-    const target =
+    const remembered =
       !fresh && !path.includes('?') && rememberedSearch.has(path) ? `${path}${rememberedSearch.get(path)}` : path;
+    // How the reader is looking at the space comes along, wherever in it they go.
+    const target = withKeptParams(remembered, here, untrack(params), keptParams);
 
     router.go(target, routerOptions);
   }
+
+  let keptParams: readonly string[] = [];
 
   function setParam(name: string, value: string | null, options?: { push?: boolean }) {
     /*
@@ -236,6 +246,9 @@ export function createRouteStore({
     // Setters
     setNavigateFunction: router.provideNavigate,
     setCurrentPath,
+    setKeptParams: (names) => {
+      keptParams = [...names];
+    },
 
     // Actions
     navigate,

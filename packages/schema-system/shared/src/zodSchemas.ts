@@ -519,6 +519,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     role: z.enum(['space', 'view', 'app', 'page']).optional(),
     /** A view's default URL segment. See `TemplateMeta.segment`. */
     segment: z.string().optional(),
+    /** Address parameters kept across navigation inside the space. See `TemplateMeta.keepParams`. */
+    keepParams: z.array(z.string()).optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
     /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */
