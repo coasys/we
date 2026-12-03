@@ -2292,4 +2292,13 @@ describe('canvasSeed — the view', () => {
     const inFocus = nodes.filter((n) => n.data?.inFocus === true).map((n) => n.id);
     expect(inFocus).toEqual([note('call'), note('a'), note('b')]);
   });
+
+  it('draws a call as one card by default, and opens it when the address names it', async () => {
+    const { context: ctx } = context(tables());
+    const shut = await canvasSeed().seed({ ...base, view: { collapseRoots: true } }, ctx);
+    expect(shut.nodes.map((n) => n.id)).toEqual([note('call'), note('loose')]);
+    expect(shut.nodes[0]!.data).toMatchObject({ collapsed: true, hiddenCount: 2 });
+    const open = await canvasSeed().seed({ ...base, view: { collapseRoots: true, collapsed: ['call'] } }, ctx);
+    expect(open.nodes).toHaveLength(4);
+  });
 });

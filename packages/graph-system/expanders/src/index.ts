@@ -63,6 +63,7 @@ export {
   cardShape,
   childCounts,
   DEFAULT_CANVAS_VIEW,
+  seedCollapsed,
   toggleCollapsed,
   type ViewCard,
   visibleCards,

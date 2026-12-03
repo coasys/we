@@ -112,6 +112,8 @@ export interface CanvasSeedOptions {
     config?: Partial<CanvasViewConfig>;
     /** A card whose subtree is in focus, by record id. */
     focus?: string;
+    /** Calls (every root that holds others) collapsed by default; `collapsed` then flips — see `applyView`. */
+    collapseRoots?: boolean;
   } | null;
   /** Entity holding coordinates. */
   placementEntity?: string;

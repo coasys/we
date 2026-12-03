@@ -138,6 +138,23 @@ export function canvasView(
   return out;
 }
 
+/**
+ * The cards collapsed before anybody has chosen: every root that holds others. On a canvas that is a
+ * call — what was transcribed and interpreted from it hangs under it by `origin` — so a call is one
+ * card with its "+N" until somebody opens it.
+ */
+export function seedCollapsed(cards: readonly ViewCard[]): Set<string> {
+  const counts = childCounts(cards);
+  return new Set(cards.filter((c) => !c.parent && (counts.get(c.id) ?? 0) > 0).map((c) => c.id));
+}
+
+/** The collapsed set: the seed, with every card the reader toggled flipped. */
+function flipped(seed: ReadonlySet<string>, toggled: readonly string[]): Set<string> {
+  let out = new Set(seed);
+  for (const id of new Set(toggled)) out = toggleCollapsed(out, id);
+  return out;
+}
+
 /** What `applyView` needs of a graph's node and edge — kept structural so this module stays pure. */
 interface ViewNode {
   id: string;
@@ -163,7 +180,16 @@ function recordIdOf(address: string): string {
 export function applyView<N extends ViewNode, E extends ViewEdge>(
   nodes: readonly N[],
   edges: readonly E[],
-  view: { collapsed?: readonly string[]; config?: Partial<CanvasViewConfig>; focus?: string },
+  view: {
+    collapsed?: readonly string[];
+    config?: Partial<CanvasViewConfig>;
+    focus?: string;
+    /**
+     * Collapse every root that holds others by default (`seedCollapsed`); `collapsed` then names the
+     * cards the reader *toggled*, so a call listed there is open.
+     */
+    collapseRoots?: boolean;
+  },
 ): { nodes: N[]; edges: E[] } {
   const config = { ...DEFAULT_CANVAS_VIEW, ...view.config };
   const ids = new Map(nodes.map((n) => [n.id, recordIdOf(n.id)]));
@@ -173,7 +199,9 @@ export function applyView<N extends ViewNode, E extends ViewEdge>(
     const parent = typeof origin === 'string' && present.has(origin) && origin !== ids.get(n.id) ? origin : undefined;
     return { id: ids.get(n.id)!, ...(parent ? { parent } : {}) };
   });
-  const collapsed = new Set(view.collapsed ?? []);
+  const collapsed = view.collapseRoots
+    ? flipped(seedCollapsed(cards), view.collapsed ?? [])
+    : new Set(view.collapsed ?? []);
   const drawn = canvasView(cards, collapsed, config);
   const counts = childCounts(cards);
   const inFocus = new Set<string>();
