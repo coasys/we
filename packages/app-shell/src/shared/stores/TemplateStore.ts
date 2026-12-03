@@ -50,7 +50,13 @@ import {
 } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { SchemaNode, TemplateMeta, TemplateSchema } from '@we/schema-shared';
-import { ensureNodeIds, hasViewsMarker, TEMPLATE_SCHEMA_VERSION, templateThemeIds } from '@we/schema-shared';
+import {
+  ensureNodeIds,
+  hasViewsMarker,
+  parseRecordViewKey,
+  TEMPLATE_SCHEMA_VERSION,
+  templateThemeIds,
+} from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
 import { followLive } from '../followLive';
@@ -136,6 +142,8 @@ export type TemplateSwitcherItem = {
    * now (see `reserveTemplateId`), so that state cannot arise and one predicate answers both.
    */
   editable: boolean;
+  /** The record types it declares it draws — its `meta.recordViews` and `meta.draws`. Empty for most. */
+  renders: string[];
 };
 export type TemplateSwitcherGroup = { label: string; items: TemplateSwitcherItem[] };
 
@@ -804,6 +812,14 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       // rows, and is not part of any identity the template registry knows about.
       // Not one an installed app brought, which is that app's: editing it means forking it.
       editable: !isBuiltInTemplateId(t.id || '') && !t.source,
+      renders: [
+        ...new Set(
+          [
+            ...Object.keys(t.meta?.recordViews ?? {}).map((key) => parseRecordViewKey(key)?.entity),
+            t.meta?.draws?.entity,
+          ].filter((entity) => entity !== undefined),
+        ),
+      ],
     }));
 
   // Grouped template data for the template switcher UI — flat name/icon fields allow $filter in schemas

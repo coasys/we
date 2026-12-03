@@ -171,6 +171,25 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(await Template.findAll(handles.root)).toHaveLength(1);
   });
 
+  // The Social DNA graph draws a line from a template to each of these, and none where it declares none.
+  it('says which models each template in the switcher draws, each once', async () => {
+    const cards = shell('deck', 'Deck');
+    const view = { type: 'Column' };
+    cards.meta = {
+      ...cards.meta,
+      recordViews: { 'CollectionBlock:call': view, CollectionBlock: view, TaskBlock: view },
+      draws: { entity: 'TaskBlock' },
+    } as never;
+    await stored(handles.root, cards);
+    await stored(handles.root, shell('mine', 'Mine'));
+    const { store } = await mount();
+    const items = store.switcherGroups().find((g) => g.label === 'My templates')!.items;
+    expect(Object.fromEntries(items.map((item) => [item.name, item.renders]))).toEqual({
+      Deck: ['CollectionBlock', 'TaskBlock'],
+      Mine: [],
+    });
+  });
+
   it('hides a library template from the lists and shows it again', async () => {
     await stored(handles.root, shell('mine', 'Mine'));
     const { store } = await mount();

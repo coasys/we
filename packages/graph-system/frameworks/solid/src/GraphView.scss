@@ -245,6 +245,16 @@
     0 0 3px var(--we-role-page);
 }
 
+// A label that has to be read at a glance — see `EdgeStyle.labelPlate`.
+.we-graph__edge-label--plate {
+  font-size: var(--we-font-size-100);
+  padding: 1px 6px;
+  border: 1px solid var(--edge-label-color, var(--we-role-border));
+  border-radius: 999px;
+  background: var(--we-role-surface);
+  text-shadow: none;
+}
+
 // A **zero-size anchor** at the node's position, with the dot and label hung off it.
 //
 // This used to be a shrink-to-fit flex column pulled back by half the dot's width, which is correct

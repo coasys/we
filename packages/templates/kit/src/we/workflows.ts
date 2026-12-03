@@ -1420,6 +1420,34 @@ const workflowList: SchemaNode = {
 };
 
 /**
+ * The draft being written, or the open workflow, or `otherwise` when there is neither. The editor of one
+ * workflow, shared by the Workflows page and the Social DNA page: mount `workflowModals` beside it, on a
+ * node declaring `FLOWS_LOCALS`.
+ */
+export function workflowPane(otherwise?: SchemaNode): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      condition: { $: DRAFT },
+      then: draftEditor,
+      else: {
+        type: '$if',
+        props: { condition: { $: OPEN }, then: openWorkflow, ...(otherwise ? { else: otherwise } : {}) },
+      },
+    },
+  };
+}
+
+/** The modals a workflow's editor opens, and the one that starts a new workflow (`newWorkflowOpen`). */
+export const workflowModals: SchemaNode[] = [
+  newWorkflowModal,
+  addStepModal,
+  branchModal,
+  editStepModal,
+  evidenceStepModal,
+];
+
+/**
  * The page. `band` is the route's padding below the pinned chrome, which the workshop owns.
  */
 export function workflowsPage(band: Record<string, string>): SchemaNode {
@@ -1442,21 +1470,7 @@ export function workflowsPage(band: Record<string, string>): SchemaNode {
                 // Never wider than the lane: a docked pane narrower than 16rem still fits.
                 props: { flex: '1', minWidth: 'min(16rem, 100%)', gap: '400' },
                 children: [
-                  {
-                    type: '$if',
-                    props: {
-                      condition: { $: DRAFT },
-                      then: draftEditor,
-                      else: {
-                        type: '$if',
-                        props: {
-                          condition: { $: OPEN },
-                          then: openWorkflow,
-                          else: text('Choose a workflow to see what is going through it.', { color: 'text-faint' }),
-                        },
-                      },
-                    },
-                  },
+                  workflowPane(text('Choose a workflow to see what is going through it.', { color: 'text-faint' })),
                 ],
               },
             ],
@@ -1468,11 +1482,7 @@ export function workflowsPage(band: Record<string, string>): SchemaNode {
           },
         },
       },
-      newWorkflowModal,
-      addStepModal,
-      branchModal,
-      editStepModal,
-      evidenceStepModal,
+      ...workflowModals,
     ],
   };
 }

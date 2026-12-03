@@ -938,18 +938,154 @@ describe('the Coasys cartridge', () => {
       expect(open('dnagroup|flows', [], ['workflows'])).toBe(false);
     });
 
-    it('reads the Social DNA page in the order the tree lists it', () => {
+    /** The graph on the Social DNA page, and a reading of the seed's lists over stand-in stores. */
+    const dnaGraphNode = () =>
+      findNode(
+        spaceRoutes.find((route) => route.path === '/dna'),
+        (n) => n.type === 'GraphView',
+      )!.props as {
+        seeds: { source: string; options: Record<string, unknown> };
+        layout: { type: string; options: { bands: { id: string }[]; anchor: string } };
+        onNodeClick: unknown[];
+      };
+    const dnaStores = (canEdit: boolean) => ({
+      workflowStore: {
+        canEdit,
+        workflows: [
+          { name: 'task-states', label: 'Task states', entities: ['TaskBlock'], managedBy: 'task-states' },
+          { name: 'delivery', label: 'Delivery', entities: ['ActionItem'], managedBy: '' },
+          { name: 'old', label: 'Old', entities: [], archived: true },
+        ],
+      },
+      shapeStore: {
+        spaceShapes: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
+        hintEntities: [
+          { entity: 'TaskBlock', source: 'core' },
+          { entity: 'ActionItem', source: 'shape' },
+        ],
+      },
+      recordStore: { creatableEntities: [], plumbingClasses: [] },
+      datasetStore: { currentDatasetEntities: [{ name: 'ActionItem' }, { name: 'Invoice' }] },
+      appearance: {
+        currentSwitcherId: 'mine',
+        switcherGroups: [
+          { label: 'Built-in', items: [] },
+          { label: 'Space templates', items: [{ id: 'mine', name: 'Mine', renders: ['ActionItem'] }] },
+          { label: 'My templates', items: [] },
+        ],
+      },
+      spaceSettings: { spaceDefaultTemplateId: 'mine' },
+    });
+
+    it('draws Social DNA on its page as one graph, in bands of flows, models and templates', () => {
+      const graph = dnaGraphNode();
+      expect(graph.seeds.source).toBe('social-dna');
+      expect(graph.layout.type).toBe('bands');
+      expect(graph.layout.options.bands.map((b) => b.id)).toEqual(['flows', 'models', 'templates']);
+      expect(graph.layout.options.anchor).toBe('models');
+
+      const read = (canEdit: boolean, key: string) =>
+        at(['dna'], { dna: 'all' }, dnaStores(canEdit))(graph.seeds.options[key]);
+      // An archived flow is left out, and only the task-state flow says which field its moves write.
+      expect(read(true, 'flows')).toMatchObject([
+        { name: 'task-states', entities: ['TaskBlock'], field: 'status' },
+        { name: 'delivery', entities: ['ActionItem'], field: '' },
+      ]);
+      // The space's models, then other apps' — each once. WE's classes are not listed: the seed draws
+      // one only where something links to it.
+      expect((read(true, 'models') as { name: string }[]).map((m) => m.name)).toEqual(['ActionItem', 'Invoice']);
+      expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
+      // Somebody who may not write a flow is not offered a card that makes one.
+      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New model' });
+      expect(read(false, 'add')).toEqual({ models: 'New model' });
+    });
+
+    it('lists every field of a model in its editor, saying what each relation refers to', () => {
+      const panel = spaceRoutes.find((route) => route.path === '/dna');
+      const each = (items: string) =>
+        findNode(panel, (n) => (n.props as { items?: { $?: string } } | undefined)?.items?.$ === items)!;
+      const shape = {
+        name: 'ActionItem',
+        manifest: {
+          entities: {
+            ActionItem: {
+              properties: { title: {}, due: {} },
+              relations: {
+                owner: { target: 'Person', cardinality: 'one' },
+                topics: { target: 'Topic', cardinality: 'many' },
+                about: { target: '', cardinality: 'one' },
+              },
+            },
+          },
+        },
+      };
+      const base = 'keys(shape.manifest.entities[shape.name]';
+      const read = (value: unknown, field = '') => at(['dna'], { dna: 'all' }, { shape, field })(value as never);
+      expect(read({ $: `${base}.properties)` })).toEqual(['due', 'title']);
+      expect(read({ $: `${base}.relations)` })).toEqual(['about', 'owner', 'topics']);
+      each(`${base}.properties)`);
+      const found = findNode(each(`${base}.relations)`), (n) => n.type === 'we-badge') as { children: unknown[] };
+      const badge = found.children[0];
+      expect(['about', 'owner', 'topics'].map((field) => read(badge, field))).toEqual([
+        '→ anything',
+        '→ Person',
+        '[Topic]',
+      ]);
+    });
+
+    it('draws the graph once the lists it is framed around have been read', () => {
+      const gate = findNode(
+        spaceRoutes.find((route) => route.path === '/dna'),
+        (n) => n.type === '$if' && (n.props as { then?: { type?: string } }).then?.type === 'GraphView',
+      )!.props as { condition: unknown };
+      const drawn = (shapesLoaded: boolean, workflowsLoaded: boolean) =>
+        at(
+          ['dna'],
+          { dna: 'all' },
+          { shapeStore: { shapesLoaded }, workflowStore: { workflowsLoaded } },
+        )(gate.condition as never);
+      expect(drawn(false, true)).toBe(false);
+      expect(drawn(true, false)).toBe(false);
+      expect(drawn(true, true)).toBe(true);
+    });
+
+    it('opens the editor of what is pressed on the graph, and makes a new one from a band', () => {
+      /** What a press does: the actions whose condition holds, and what is picked afterwards. */
+      const press = (type: string, name: string) => {
+        const evaluate = at(['dna'], { dna: 'all' }, { event: { type, data: { name } }, local: { picked: 'was' } });
+        const done: unknown[] = [];
+        for (const action of dnaGraphNode().onNodeClick as Record<string, never>[]) {
+          const step = action as {
+            $if?: { condition: unknown; then: { $invoke?: string; $setLocal?: string } };
+            value?: unknown;
+          };
+          if (!step.$if) done.push(['picked', evaluate(step.value)]);
+          else if (evaluate(step.$if.condition)) done.push(step.$if.then.$invoke ?? step.$if.then.$setLocal);
+        }
+        return done;
+      };
+      expect(press('dna-model', 'ActionItem')).toEqual([['picked', 'dna-model|ActionItem']]);
+      expect(press('dna-template', 'mine')).toEqual([['picked', 'dna-template|mine']]);
+      expect(press('dna-flow', 'delivery')).toEqual(['workflowStore.openWorkflow', ['picked', 'dna-flow|delivery']]);
+      expect(press('dna-add', 'models')).toEqual(['shapeStore.openShapeWizard', ['picked', 'was']]);
+      // The draft opens the panel by itself, so cancelling it leaves no empty one behind.
+      expect(press('dna-add', 'flows')).toEqual(['newWorkflowOpen', ['picked', 'was']]);
+    });
+
+    it('edits a model, a flow and AI hints from the graph, with the modals mounted on the page', () => {
       const page = JSON.stringify(spaceRoutes.find((route) => route.path === '/dna'));
-      const at = [
-        JSON.stringify(classGroup('models')).slice(1, -1),
-        '["Flows"]',
-        '["Templates"]',
-        JSON.stringify(classGroup('we')).slice(1, -1),
-        '["Policy"]',
-      ].map((part) => page.indexOf(part));
-      expect(at.every((i) => i >= 0)).toBe(true);
-      expect([...at].sort((a, b) => a - b)).toEqual(at);
-      expect(page).not.toContain('Workflows');
+      for (const action of [
+        'shapeStore.openShapeWizard',
+        'shapeStore.openHintEditor',
+        'shapeStore.deleteShape',
+        'shapeStore.saveShapeDraft',
+        'shapeStore.saveHintEditor',
+        'workflowStore.saveDraft',
+        'workflowStore.editWorkflow',
+        'appearance.switchTemplate',
+      ]) {
+        expect(page, action).toContain(`"${action}"`);
+      }
     });
 
     it('nests no Blocks group in the built-in group when the space offers no blocks', () => {
@@ -1052,14 +1188,8 @@ describe('the Coasys cartridge', () => {
       expect(at(['dna'], { dna: 'signal' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
     });
 
-    /*
-      Page and Canvas showed Social DNA identically, the map in both. The canvas keeps the map — how
-      the definitions connect — and the page lists them to read: a section of cards a kind, narrowed
-      to the kind in focus, the chosen definition outlined.
-    */
-    it('lists Social DNA on its page, where the canvas draws the map', () => {
+    it("reads a class's records on its page, from the store's list or a query", () => {
       const page = spaceRoutes.find((route) => route.path === '/dna')!;
-      expect(findNode(page, (n) => n.type === 'GraphView')).toBeUndefined();
       // A class's page reads the store's list where one is named — Task states in the community's
       // order, one a slug — and queries the class otherwise.
       const query = (page.$queries as Record<string, { when: unknown }>).classRows;

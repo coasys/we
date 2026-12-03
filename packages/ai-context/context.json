@@ -9288,7 +9288,18 @@
         },
         "workflows": {
           "type": "array",
-          "properties": ["name", "label", "editable", "records", "running", "managedBy", "archived", "steps", "moves"]
+          "properties": [
+            "name",
+            "label",
+            "editable",
+            "records",
+            "running",
+            "managedBy",
+            "archived",
+            "entities",
+            "steps",
+            "moves"
+          ]
         },
         "workflowsLoaded": {
           "type": "boolean"
@@ -13916,6 +13927,10 @@
           "category": "seed"
         },
         {
+          "id": "social-dna",
+          "category": "seed"
+        },
+        {
           "id": "dataset",
           "category": "seed"
         },
@@ -13976,6 +13991,10 @@
           "category": "layout"
         },
         {
+          "id": "bands",
+          "category": "layout"
+        },
+        {
           "id": "manual",
           "category": "layout"
         },
@@ -13997,6 +14016,10 @@
         },
         {
           "id": "scaleWithZoom",
+          "category": "style"
+        },
+        {
+          "id": "labelPlate",
           "category": "style"
         },
         {

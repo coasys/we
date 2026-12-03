@@ -4018,6 +4018,7 @@ export function GraphView(props: GraphViewProps) {
           {(entry) => (
             <span
               class="we-graph__edge-label"
+              classList={{ 'we-graph__edge-label--plate': entry.visual.labelPlate }}
               style={{
                 // Second translate centres the element on the midpoint. A percentage *margin* would
                 // resolve against the containing block's width rather than the label's own, which is

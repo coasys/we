@@ -1,4 +1,4 @@
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
@@ -7,7 +7,7 @@ import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
 
 /**
  * The space's Social DNA, named once for the three places that draw it: the tree lists it, the Social
- * DNA page reads it as cards, and the canvas draws it as the vocabulary map. Each reads the same
+ * DNA page shows a class's records and the policy, and the canvas draws it as the vocabulary map. Each reads the same
  * lists, and the same focus from the address (`?dna=`).
  *
  * Social DNA is the classes the space has — its models (its own and other apps') and WE's — and its
@@ -228,19 +228,22 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
 /** The class in focus as the community's Shape, where it is one of theirs — what its settings know it by. */
 const MODEL_SHAPE = `shapeStore.spaceShapes.find(s, s.name == (${DNA_ID})).id`;
 
+const editButton = (label: string, onClick: SchemaProp): SchemaNode => ({
+  type: 'we-button',
+  props: { variant: 'ghost', size: 'sm', onClick },
+  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, label],
+});
+
 /**
- * Where the definitions are edited, from the bar of either view of them: the space's vocabulary
- * settings — at the model chosen, where it is one of the community's.
+ * Where a definition is edited, from the bar of either view of them: the wizard, in place, for one of
+ * the community's own models, and the space's vocabulary settings for the rest. The view mounts the
+ * wizard (`modelEditorModals`).
  */
 export const editDna: SchemaNode = {
-  type: 'we-button',
+  type: '$if',
   props: {
-    variant: 'ghost',
-    size: 'sm',
-    onClick: {
-      $invoke: 'shellStore.openSpaceSettings',
-      args: ['vocabulary', { $: `${DNA_KIND} == '${MODEL}' ? (${MODEL_SHAPE}) ?? '' : ''` }],
-    },
+    condition: { $: `${DNA_KIND} == '${MODEL}' && (${MODEL_SHAPE})` },
+    then: editButton('Edit model', { $invoke: 'shapeStore.openShapeWizard', args: [{ $: MODEL_SHAPE }] }),
+    else: editButton('Edit in settings', { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] }),
   },
-  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit in settings'],
 };

@@ -143,6 +143,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       );
       expect(store.startable().map((f) => f.name)).toEqual(['review']);
     });
+
+    // The Social DNA graph draws a line from a workflow to each of these.
+    it('says which models a workflow is for', async () => {
+      await workflowPort.install(dataset, { ...REVIEW, entities: ['Post'] });
+      const store = mount();
+
+      await vi.waitFor(() => expect(store.workflows()[0]?.entities).toEqual(['Post']));
+    });
   });
 
   describe('the list, loading', () => {

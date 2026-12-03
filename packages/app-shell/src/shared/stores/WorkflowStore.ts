@@ -88,6 +88,8 @@ export interface WorkflowSummaryView {
   /** What writes it, when something other than this editor does. Empty otherwise. */
   managedBy: '' | 'task-states';
   archived: boolean;
+  /** The models whose records go through it — empty until its definition has been read. */
+  entities: string[];
   /** Its steps, in order — empty until its definition has been read. */
   steps: { name: string; label: string; final: boolean }[];
   /** The moves between them. */
@@ -400,6 +402,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           running: (watched[s.name] ?? []).filter(stillRunning(definition)).length,
           managedBy,
           archived: archived.has(s.name),
+          entities: definition?.entities ?? [],
           steps: (definition?.states ?? []).map((state) => ({
             name: state.name,
             label: labels.state(state.name),
