@@ -34,6 +34,7 @@
  * framework or a backend.
  */
 import type { DatasetHandle, EntityManifest } from '@we/backend-shared';
+import type { ReactivityPort } from '@we/reactivity';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { KernelName, ModuleKernels } from './kernels';
@@ -293,6 +294,11 @@ export interface ModulePart {
    * its subscriptions already live and die with it. This is for a part fed by its module's store —
    * the Feed's window, read whole and refreshed — which otherwise could not tell a page showing it
    * from nobody looking. Called once per drawing, so a part shown twice is shown until both are gone.
+   *
+   * A part with a `subject` is told which: both are called with the value its subject has where it is
+   * placed — the call a call's page is about, not only the one the module would pick — and when that
+   * value changes under a drawing, `hide` is called with the old one and `show` with the new. A part
+   * with no subject gets no argument.
    */
   whileShown?: { show: string; hide: string };
 }
@@ -424,8 +430,28 @@ export interface ModuleFunction {
   doc: string;
   /** A call as an expression would write it. */
   example: string;
+  /**
+   * Called with the options a template wrote and, second, what the host lends every function
+   * ({@link FunctionHost}). A function that reads nothing from the host takes the options alone.
+   */
   fn: (...args: never[]) => unknown;
 }
+
+/**
+ * What a host lends a function beside the options a template wrote: answers the template cannot
+ * spell, because they are not in any value it can read.
+ */
+export interface FunctionHost {
+  /**
+   * The person a DID speaks for: a device's person, where the host knows one, and otherwise the DID
+   * itself. Two of a person's devices answer the same, so a function counting people (votes,
+   * reactions) counts each once. A host that has no persons answers every DID as itself.
+   */
+  personOf: (did: string) => string;
+}
+
+/** The host a function is given when nobody lends one: every DID its own person. */
+export const NO_FUNCTION_HOST: FunctionHost = { personOf: (did) => did };
 
 /** An application embedded in an iframe — see {@link ModuleContributions.embed}. */
 export interface ModuleEmbed {
@@ -563,6 +589,22 @@ export interface DatasetTarget {
   dataset?: string;
 }
 
+/**
+ * Declared operations, for a module store — the same runner a template's `ops.<ns>.<name>` reaches.
+ *
+ * Run as the signed-in agent, in one transaction, under the space's write check like any write. A
+ * module runs its own operations by its id (`polls.vote`) and WE's by `core.<name>`; the namespace is
+ * the host's to assign, so a module cannot run what it did not declare under a name it chose.
+ */
+export interface ModuleOperations {
+  /**
+   * Run one by qualified name, with its params, and answer with what it returns. `target` names the
+   * dataset as every other write here does — the space on screen when absent, and a refusal when it
+   * names one this agent does not hold. Rejects with the runner's error (`class`, `code`, `message`).
+   */
+  run(name: string, args?: Record<string, unknown>, target?: DatasetTarget): Promise<unknown>;
+}
+
 /** Where a newly created record should be attached, and nothing else. */
 export interface CreateEntityOptions extends DatasetTarget {
   /**
@@ -613,6 +655,13 @@ export interface ModuleIdentity {
   avatar?: string;
   /** `bot` when the agent's own profile says it is one; absent when it says nothing. */
   kind?: 'bot' | 'person';
+  /**
+   * The person this id speaks for, when it is one of their devices: a record's author is the device
+   * that signed it, and one person writing from two computers is two authors and one person. Absent
+   * when the id is its own person. Group or compare by `person ?? id`; `name` and `avatar` are
+   * already the person's.
+   */
+  person?: string;
 }
 
 /**
@@ -648,6 +697,13 @@ export interface ModuleFirstScreen {
   waiting: () => void;
   /** That first read has landed, or failed. */
   answered: () => void;
+  /**
+   * Whether the first screen is still being waited for — false once it is up, and on a host that
+   * holds nothing. For a part that is on the first screen only sometimes (a call's Feed, which a cold
+   * boot can open straight onto): it says {@link waiting} only while this is true, so a part placed
+   * later never holds anything. Absent on an older host: treat as false.
+   */
+  held?: () => boolean;
 }
 
 /**
@@ -662,10 +718,13 @@ export interface ModuleFirstScreen {
  * says and an install screen shows.
  */
 export interface ModuleStoreDeps {
-  /** Returns a `[read, write]` pair — Solid's `createSignal` shape, which every framework can supply. */
-  signal: <T>(initial: T) => [() => T, (next: T) => void];
-  /** Re-run `fn` when anything it reads changes — `createEffect` in Solid, `watchEffect` in Vue. */
-  effect?: (fn: () => void) => void;
+  /**
+   * Returns a `[read, write]` pair, from the host's reactivity port. The setter takes a value, never
+   * an updater: a function written is stored as the value.
+   */
+  signal: ReactivityPort['signal'];
+  /** Re-run `fn` when anything it reads changes, from the same port. */
+  effect?: ReactivityPort['effect'];
   /**
    * Register teardown for this module's store. Run when the module is unregistered, in reverse order,
    * each guarded. Through the deps bag rather than as a `destroy` key on the store, because a store
@@ -692,8 +751,21 @@ export interface ModuleStoreDeps {
   datasetUri?: () => string | null;
   /** How the current dataset is named inside a record reference — `n:<cid>` or `p:<uuid>`. Empty while none is open. */
   datasetRefKey?: () => string;
-  /** This agent's id in the host's identity scheme. `null` before login. */
+  /**
+   * This device's key in the host's identity scheme — the `author` of everything it writes. `null`
+   * before login. For what is *this device's*: a peer in a call, a presence, a line this device spoke.
+   */
   selfId?: () => string | null;
+  /**
+   * Every id that is this agent — this device's key first (`selfId`), then the agent's other
+   * devices, then the person. Empty before login.
+   *
+   * For what is one per *person*: a record any of my computers wrote is mine (`author` in this list),
+   * and where two of mine stand, the newest is the one (`newestWritten` in `@we/optimism`). A vote, an
+   * answer, a reaction — reading them by `selfId` alone shows my laptop's as somebody else's and lets
+   * me add a second.
+   */
+  selfIds: () => string[];
   /** The call record the address names, when the interface on screen is about one. `null` otherwise. */
   callOnScreen?: () => string | null;
   /**
@@ -707,6 +779,16 @@ export interface ModuleStoreDeps {
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
   /**
+   * Go to the page of the space on screen that draws one of this module's parts (`<moduleId>.<name>`),
+   * as the space's own navigation goes there. Answers whether there was one: `false`, going nowhere,
+   * where the space's template draws the part on no page — and absent on a host that cannot say.
+   *
+   * For a module asked to show what it also offers as a panel. A template that gave the part a page
+   * has said where it lives, and a window over that page would be a second copy of it; where no page
+   * draws it, the panel is how the module shows it.
+   */
+  showPart?: (part: string) => boolean;
+  /**
    * This module's own settings, resolved for where the agent is right now and defaulted where nobody
    * spoke. Reactive. Secret-typed settings are absent here — read them through the `secrets` kernel.
    */
@@ -719,12 +801,14 @@ export interface ModuleStoreDeps {
   notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
   /** Who an agent id belongs to. */
   identities?: ModuleIdentityAccess;
+  /** Declared operations — see {@link ModuleOperations}. Absent on a host that runs none. */
+  operations?: ModuleOperations;
   /** Naming and reaching spaces. */
   datasets?: ModuleDatasetAccess;
   /**
    * The first screen after a cold boot — for a module whose part is what a person opened the app to
    * read. While it is reading, the host holds back work that screen does not need (the sidebar's
-   * lists, the extraction panel, presence, settings reads), so the one executor answers this first.
+   * lists, the interpretation panel, presence, settings reads), so the one executor answers this first.
    *
    * Say {@link ModuleFirstScreen.waiting} as the part's first read leaves — not as the part is drawn,
    * since a part with nothing to read must not hold anything — and {@link ModuleFirstScreen.answered}

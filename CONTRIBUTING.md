@@ -22,10 +22,13 @@ repository at all.**
 
 ### 2. You author templates and themes seriously
 
-You want the generated schema reference: the **Component Registry**, **Design Tokens** and **Schema
-Operators** sections of [CLAUDE.md](./CLAUDE.md). They are extracted from the code on every build, so
-they list exactly the components, props and tokens that actually exist — no drift, and every AI
-coding assistant reads the same file.
+You want the generated schema reference: the
+[Component Registry](./packages/design-system/AGENTS.md),
+[Design Tokens](./packages/design-system/1-tokens/AGENTS.md) and
+[expressions](./packages/schema-system/AGENTS.md), all listed in the
+[reference index](./AGENTS.md#reference-index). They are interpreted from the code on every build, so
+they list exactly the components, props and tokens that actually exist — no drift, and AI coding
+assistants read the same files.
 
 Then read the [Themes](./docs/contributing/surfaces.md#themes),
 [Shell templates](./docs/contributing/surfaces.md#shell-templates) and
@@ -109,13 +112,14 @@ pnpm --filter @we/tokens --filter @we/themes build
 ```
 
 But **do** rebuild — a stale `dist` is invisible and costs more time than the build saves. See
-"Rebuilding — scope it to what changed" in [CLAUDE.md](./CLAUDE.md) for the symptoms and the
-staleness check.
+"Rebuilding — scope it to what changed" in
+[the development reference](./docs/reference/development.md) for the symptoms and the staleness check.
 
 ### Generated files — never edit by hand
 
-`CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md` and `.cursor/rules/we-schema.mdc` are all
-written from `packages/ai-context/src/fragments/`. Edit the fragment, then:
+Every `AGENTS.md`, the files in `docs/reference/`, `.github/copilot-instructions.md` and
+`.cursor/rules/we-schema.mdc` are written from `packages/ai-context/src/fragments/`; which file a
+section goes in is set in `packages/ai-context/src/layout.ts`. Edit the fragment, then:
 
 ```sh
 pnpm --filter @we/ai-context generate-context
@@ -129,10 +133,13 @@ and commit the fragment change and the regenerated files together.
 
 The repository is written to be legible to coding agents, and most contributors will use one.
 
-- **`CLAUDE.md` / `AGENTS.md`** are the same generated reference — architecture orientation, the
-  contribution-surface router, the full schema reference, and developer patterns. Any agent that
-  reads either file starts with the whole picture. `.github/copilot-instructions.md` and
-  `.cursor/rules/we-schema.mdc` carry identical content for those tools.
+- **[`AGENTS.md`](./AGENTS.md)** is the short root every session starts with: orientation, build and
+  test commands, the key rules and an index. The reference itself — the contribution-surface router,
+  the schema reference and developer patterns — is in the `AGENTS.md` of the folder it describes, or
+  in `docs/reference/`. `.github/copilot-instructions.md` and `.cursor/rules/we-schema.mdc` carry the
+  root file for those tools.
+- **No `CLAUDE.md`.** Agent docs live in `AGENTS.md` only; a `CLAUDE.md` stops Claude Code reading the
+  folder files.
 - **Point your agent at the surface first.** The most common failure is an agent writing a perfectly
   good component when the thing wanted was a fragment, or writing a view and never registering it.
   The surfaces guide exists to prevent exactly that; the "Register" line of each entry is the step

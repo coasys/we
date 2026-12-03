@@ -636,7 +636,7 @@ describe('the Feed reading only when something changed', () => {
     await vi.runAllTimersAsync();
 
     close();
-    // A call goes on elsewhere: lines are said, and extraction stages more.
+    // A call goes on elsewhere: lines are said, and interpretation stages more.
     s.write('TextBlock', 'call-3');
     s.write('TextBlock', 'call-3');
     staged.move(['task-1', 'task-2']);
@@ -664,6 +664,395 @@ describe('the Feed reading only when something changed', () => {
     staged.move([]);
     await vi.runAllTimersAsync();
     expect(s.windowReads()).toBe(2);
+    vi.useRealTimers();
+  });
+});
+
+/*
+  One person on two computers. A record's author is the device that signed it, and the host learns
+  which person a device speaks for in the background — after the window has been read. The rows were
+  grouped once, by key, and nothing regrouped when the person arrived.
+*/
+describe('the Feed grouping by person', () => {
+  const LAPTOP = 'did:key:z6MkTestLaptop';
+  const DESKTOP = 'did:key:z6MkTestDesktop';
+  const PERSON = 'did:scid:test:1:QmTestRobin';
+
+  /** The host's identities: reactive, and knowing nobody's person until `resolve` says. */
+  function identities(r: ReturnType<typeof reactive>) {
+    const [persons, setPersons] = r.signal<Record<string, string>>({});
+    const fetched: string[] = [];
+    return {
+      access: {
+        get: (id: string) => {
+          const person = persons()[id];
+          return { name: 'Robin', ...(person ? { person } : {}) };
+        },
+        fetch: (id: string) => void fetched.push(id),
+      },
+      fetched,
+      resolve: (map: Record<string, string>) => setPersons({ ...persons(), ...map }),
+    };
+  }
+
+  it('makes the two devices one activity once the person is known', async () => {
+    vi.useFakeTimers();
+    const r = reactive();
+    const s = space();
+    s.found.TaskBlock = [
+      { id: 'task-1', title: 'Book a room', author: LAPTOP, createdAt: 1_000 },
+      { id: 'task-2', title: 'Order lunch', author: DESKTOP, createdAt: 2_000 },
+    ];
+    const who = identities(r);
+    const { kernel } = suggestions(r.signal);
+    const feed = createFeed({
+      signal: r.signal,
+      effect: r.effect,
+      state: markState,
+      action: markAction,
+      onDispose: () => {},
+      dataset: () => 'space-1',
+      spaceRoot: () => 'root-1',
+      records: s.records as never,
+      interpretation: kernel as never,
+      identities: who.access,
+      write: async () => null,
+    });
+    const rows = () => (feed.feedRows as unknown as () => { kind: string; items?: { id: string }[] }[])();
+    const activity = () => rows().filter((row) => row.kind === 'activity');
+    (feed.openFeed as unknown as () => void)();
+    await vi.runAllTimersAsync();
+
+    // Read before anyone knew: each device its own author.
+    expect(activity()).toHaveLength(2);
+    const reads = s.finds.length;
+
+    who.resolve({ [LAPTOP]: PERSON, [DESKTOP]: PERSON });
+    await vi.runAllTimersAsync();
+
+    expect(activity()).toHaveLength(1);
+    expect(activity()[0].items?.map((item) => item.id)).toEqual(['task-1', 'task-2']);
+    // Regrouped from what the last read already holds: not one query more to the executor.
+    expect(s.finds.length).toBe(reads);
+    vi.useRealTimers();
+  });
+
+  it('does not read again when a person arrives for nobody in the window', async () => {
+    vi.useFakeTimers();
+    const r = reactive();
+    const s = space();
+    s.found.TaskBlock = [{ id: 'task-1', title: 'Book a room', author: LAPTOP, createdAt: 1_000 }];
+    const who = identities(r);
+    const { kernel } = suggestions(r.signal);
+    const feed = createFeed({
+      signal: r.signal,
+      effect: r.effect,
+      state: markState,
+      action: markAction,
+      onDispose: () => {},
+      dataset: () => 'space-1',
+      spaceRoot: () => 'root-1',
+      records: s.records as never,
+      interpretation: kernel as never,
+      identities: who.access,
+      write: async () => null,
+    });
+    (feed.openFeed as unknown as () => void)();
+    await vi.runAllTimersAsync();
+    const reads = s.finds.length;
+    const drawn = (feed.feedRows as unknown as () => unknown[])();
+
+    who.resolve({ 'did:key:z6MkTestStranger': PERSON });
+    await vi.runAllTimersAsync();
+    expect(s.finds.length).toBe(reads);
+    // Nobody on screen moved, so the rows drawn are the very same list.
+    expect((feed.feedRows as unknown as () => unknown[])()).toBe(drawn);
+    vi.useRealTimers();
+  });
+
+  it('regroups without bringing back the spoken lines this reader keeps hidden', async () => {
+    /*
+      A regroup arranges what the last read found, and that read already left out the spoken lines
+      the transcripts switch hides — so a person arriving merges the two devices and draws no hidden
+      line, with no read.
+    */
+    vi.useFakeTimers();
+    const r = reactive();
+    const s = space();
+    s.found.TaskBlock = [
+      { id: 'task-1', title: 'Book a room', author: LAPTOP, createdAt: 1_000 },
+      { id: 'task-2', title: 'Order lunch', author: DESKTOP, createdAt: 2_000 },
+    ];
+    s.calls.push({ id: 'call-1', title: 'Call 1', createdAt: 500 });
+    s.said['call-1'] = [{ id: 'said-1', text: '…', author: LAPTOP, createdAt: 1_500, source: 'spoken' }];
+    const who = identities(r);
+    const { kernel } = suggestions(r.signal);
+    const feed = createFeed({
+      signal: r.signal,
+      effect: r.effect,
+      state: markState,
+      action: markAction,
+      onDispose: () => {},
+      dataset: () => 'space-1',
+      spaceRoot: () => 'root-1',
+      records: s.records as never,
+      interpretation: kernel as never,
+      identities: who.access,
+      showSpoken: () => false,
+      write: async () => null,
+    });
+    const rows = () => (feed.feedRows as unknown as () => { id: string; kind: string }[])();
+    (feed.openFeed as unknown as () => void)();
+    await vi.runAllTimersAsync();
+    expect(rows().filter((row) => row.kind === 'activity')).toHaveLength(2);
+    const reads = s.finds.length;
+
+    who.resolve({ [LAPTOP]: PERSON, [DESKTOP]: PERSON });
+    await vi.runAllTimersAsync();
+
+    expect(rows().filter((row) => row.kind === 'activity')).toHaveLength(1);
+    expect(rows().map((row) => row.id)).not.toContain('said-1');
+    expect(s.finds.length).toBe(reads);
+    vi.useRealTimers();
+  });
+
+  it('keeps the regroup when the person lands while the read is still drawing', async () => {
+    /*
+      The read groups by key inside `readFeedWindow`, then draws in a later microtask. A person can
+      land in between: the host answers a cached `personOf` in a microtask. The regroup effect then
+      runs the moment the read publishes what it grouped by, and the read must not draw its stale
+      split rows over the merged ones — with `groupedAs` already naming the person, nothing would
+      repair them until the next read.
+    */
+    vi.useFakeTimers();
+    const r = reactive();
+    const s = space();
+    s.found.TaskBlock = [
+      { id: 'task-1', title: 'Book a room', author: LAPTOP, createdAt: 1_000 },
+      { id: 'task-2', title: 'Order lunch', author: DESKTOP, createdAt: 2_000 },
+    ];
+    const who = identities(r);
+    let asked = 0;
+    const access = {
+      ...who.access,
+      get: (id: string) => {
+        // The first time the read asks about a device, its person lands one microtask later —
+        // before the read's continuation draws.
+        if (asked++ === 0) queueMicrotask(() => who.resolve({ [LAPTOP]: PERSON, [DESKTOP]: PERSON }));
+        return who.access.get(id);
+      },
+    };
+    const { kernel } = suggestions(r.signal);
+    const feed = createFeed({
+      signal: r.signal,
+      effect: r.effect,
+      state: markState,
+      action: markAction,
+      onDispose: () => {},
+      dataset: () => 'space-1',
+      spaceRoot: () => 'root-1',
+      records: s.records as never,
+      interpretation: kernel as never,
+      identities: access,
+      write: async () => null,
+    });
+    const rows = () => (feed.feedRows as unknown as () => { kind: string; items?: { id: string }[] }[])();
+    const activity = () => rows().filter((row) => row.kind === 'activity');
+    (feed.openFeed as unknown as () => void)();
+    await vi.runAllTimersAsync();
+
+    // The person was asked about during the read, and landed before it drew.
+    expect(asked).toBeGreaterThan(0);
+    expect(activity()).toHaveLength(1);
+    expect(activity()[0].items?.map((item) => item.id)).toEqual(['task-1', 'task-2']);
+    vi.useRealTimers();
+  });
+});
+
+describe('a message sent from the Feed', () => {
+  /*
+    The write is about four round trips and the re-read after it more, so the line is drawn as it is
+    sent, dimmed, and the window's own read takes its place once it has the record.
+  */
+  type Holder = { id: string; relation: string; entity?: string };
+
+  /** A Feed over `s` whose writes the test settles: `finish` resolves the oldest, `refuse` fails it. */
+  function writing(s: ReturnType<typeof space>, options: { root?: string; fromStart?: boolean } = {}) {
+    const r = reactive();
+    const writes: { holder: Holder; text: string; settle: (id: string | null, error?: Error) => void }[] = [];
+    const feed = createFeed({
+      signal: r.signal,
+      effect: r.effect,
+      state: markState,
+      action: markAction,
+      onDispose: () => {},
+      dataset: () => 'space-1',
+      spaceRoot: () => options.root ?? 'root-1',
+      selfId: () => 'did:me',
+      records: s.records as never,
+      interpretation: undefined,
+      write: (holder, text) =>
+        new Promise((resolve, reject) => {
+          writes.push({ holder, text, settle: (id, error) => (error ? reject(error) : resolve(id)) });
+        }),
+    });
+    if (options.fromStart) (feed.readFeedFromStart as unknown as () => void)();
+    (feed.openFeed as unknown as () => void)();
+    const rows = () => (feed.feedRows as unknown as () => { id: string; text: string; sending: boolean }[])();
+    const send = (text: string) => (feed.sendToFeed as unknown as (text: string) => Promise<void>)(text);
+    return { feed, writes, rows, send, post: feed.post };
+  }
+
+  /** What a read finds once a message is stored: it is in the space, as the executor has it. */
+  const store = (s: ReturnType<typeof space>, id: string, text: string, createdAt: number) =>
+    s.lines.push({ id, text, author: 'did:me', createdAt, source: 'typed' });
+
+  it('draws the line at once, dimmed, before the write has resolved', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s);
+    await vi.runAllTimersAsync();
+    const before = f.rows().length;
+    void f.send('on my way');
+    expect(f.rows()).toHaveLength(before + 1);
+    // Newest first, so the sent line leads the window; its author is this agent.
+    expect(f.rows()[0]).toMatchObject({
+      kind: 'line',
+      text: 'on my way',
+      sending: true,
+      author: 'did:me',
+      source: 'typed',
+    });
+    expect(f.writes).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
+  it('is replaced by the real row, in the same place, once a read has its id', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s);
+    await vi.runAllTimersAsync();
+    const sending = f.send('on my way');
+    expect(f.rows()[0]).toMatchObject({ text: 'on my way', sending: true });
+    store(s, 'msg-2', 'on my way', Date.now() + 5);
+    f.writes[0].settle('msg-2');
+    await sending;
+    await vi.runAllTimersAsync();
+    const rows = f.rows();
+    expect(rows.filter((row) => row.text === 'on my way')).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 'msg-2', text: 'on my way', sending: false });
+    vi.useRealTimers();
+  });
+
+  it('is not dropped by a read that lands before the write has resolved', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s);
+    await vi.runAllTimersAsync();
+    void f.send('on my way');
+    // The executor has it already; the write has not told us its id yet.
+    store(s, 'msg-2', 'on my way', Date.now() + 5);
+    s.write('TextBlock', 'root-1');
+    await vi.runAllTimersAsync();
+    const sent = f.rows().filter((row) => row.text === 'on my way');
+    expect(sent.map((row) => row.sending)).toContain(true);
+    // The id arrives after the read that already has it: one row, the real one.
+    f.writes[0].settle('msg-2');
+    await vi.runAllTimersAsync();
+    expect(f.rows().filter((row) => row.text === 'on my way')).toMatchObject([{ id: 'msg-2', sending: false }]);
+    vi.useRealTimers();
+  });
+
+  it('takes the line down and reports the error when the write fails', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s);
+    await vi.runAllTimersAsync();
+    const before = f.rows().length;
+    const sending = f.send('on my way');
+    expect(f.rows()).toHaveLength(before + 1);
+    f.writes[0].settle(null, new Error('executor unreachable'));
+    await expect(sending).rejects.toThrow('executor unreachable');
+    expect(f.rows()).toHaveLength(before);
+    vi.useRealTimers();
+  });
+
+  it('keeps two quick sends in the order they were sent', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s);
+    await vi.runAllTimersAsync();
+    void f.send('first');
+    void f.send('second');
+    // Newest first: the second leads.
+    expect(
+      f
+        .rows()
+        .slice(0, 2)
+        .map((row) => row.text),
+    ).toEqual(['second', 'first']);
+    vi.useRealTimers();
+  });
+
+  it('draws a reply as the newest line, quoting the line it answers', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s);
+    await vi.runAllTimersAsync();
+    void f.post({ id: 'msg-1', relation: 'responses' }, 'yes please', undefined, {
+      id: 'msg-1',
+      author: 'did:ann',
+      text: 'lunch at 1?',
+    });
+    expect(f.rows()[0]).toMatchObject({
+      text: 'yes please',
+      sending: true,
+      replyTo: { id: 'msg-1', author: 'did:ann', text: 'lunch at 1?' },
+    });
+    expect(f.writes[0].holder).toEqual({ id: 'msg-1', relation: 'responses' });
+    vi.useRealTimers();
+  });
+
+  it('is drawn at the end of the window when it is read from the start', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    const f = writing(s, { fromStart: true });
+    await vi.runAllTimersAsync();
+    void f.send('on my way');
+    const rows = f.rows();
+    expect(rows[rows.length - 1]).toMatchObject({ text: 'on my way', sending: true });
+    vi.useRealTimers();
+  });
+
+  it('is left out of a window from the start that does not reach the end', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    for (let n = 0; n < 60; n += 1)
+      s.lines.push({ id: `old-${n}`, text: `old ${n}`, author: 'did:ann', createdAt: 10 + n });
+    const f = writing(s, { fromStart: true });
+    await vi.runAllTimersAsync();
+    expect((f.feed.feedHasMore as unknown as () => boolean)()).toBe(true);
+    const before = f.rows().length;
+    void f.send('on my way');
+    expect(f.rows()).toHaveLength(before);
+    vi.useRealTimers();
+  });
+
+  it('behaves the same in a call’s window, which reads one call’s collection', async () => {
+    vi.useFakeTimers();
+    const s = busySpace();
+    s.said['call-2'] = [{ id: 'line-2', text: 'said in 2', author: 'did:bo', createdAt: 2.5 }];
+    const f = writing(s, { root: 'call-2' });
+    await vi.runAllTimersAsync();
+    void f.send('typed in the call');
+    expect(f.rows()[0]).toMatchObject({ text: 'typed in the call', sending: true });
+    expect(f.writes[0].holder).toEqual({ id: 'call-2', relation: 'children', entity: 'CollectionBlock' });
+    f.writes[0].settle('line-9');
+    s.said['call-2'].push({ id: 'line-9', text: 'typed in the call', author: 'did:me', createdAt: Date.now() + 5 });
+    await vi.runAllTimersAsync();
+    expect(f.rows().filter((row) => row.text === 'typed in the call')).toMatchObject([
+      { id: 'line-9', sending: false },
+    ]);
     vi.useRealTimers();
   });
 });

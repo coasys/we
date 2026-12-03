@@ -10,8 +10,8 @@ import {
   compileTaskWorkflow,
   createTaskWorkflowActions,
   needsAgreement,
-  parseTaskStateEvidence,
   readMoveResult,
+  readTaskStateEvidence,
   storeTaskStateEvidence,
   TASK_WORKFLOW,
   taskMoveCard,
@@ -151,6 +151,23 @@ describe('taskMoveCard', () => {
     expect(taskMoveCard(view, 'task', holders, ANA)).toMatchObject({ mine: true, canApprove: false });
   });
 
+  it('counts an approval from my other computer as mine, and asks whether this computer would count', () => {
+    const holders = (kind: string) => (kind === 'reviewer' ? [BEN, 'did:key:cat'] : []);
+    // Ana approved from her laptop; on her desktop it is still hers.
+    expect(taskMoveCard(view, 'task', holders, ['did:key:ana-desk', ANA, 'did:scid:test:ana'])).toMatchObject({
+      mine: true,
+      canApprove: false,
+    });
+    // Cat's desktop holds the reviewer part; her laptop does not, so the laptop cannot add one that counts.
+    expect(taskMoveCard(view, 'task', holders, ['did:key:cat', 'did:key:cat-laptop'])).toMatchObject({
+      mine: false,
+      canApprove: true,
+    });
+    expect(taskMoveCard(view, 'task', holders, ['did:key:cat-laptop', 'did:key:cat'])).toMatchObject({
+      canApprove: false,
+    });
+  });
+
   it('reads nothing where the workflow cannot say — the board goes on reading `status` there', () => {
     const unknown: TaskWorkflowView = {
       view: { workflow: TASK_WORKFLOW, items: [{ ...workflowView.items[0], state: null }] },
@@ -204,7 +221,7 @@ describe('a rule over the states, and what must be there', () => {
   });
 
   it('compiles a requirement into the state it evidence, and counts it as asking', () => {
-    const evidence = parseTaskStateEvidence(JSON.stringify([{ entity: 'TextBlock', via: 'responses' }]));
+    const evidence = readTaskStateEvidence([{ entity: 'TextBlock', via: 'responses' }]);
     expect(needsAgreement({ slug: 'done', evidence })).toBe(true);
     const workflow = compileTaskWorkflow([{ slug: 'todo' }, { slug: 'done', evidence }])!;
     expect(workflow.states[1]).toEqual({
@@ -215,17 +232,18 @@ describe('a rule over the states, and what must be there', () => {
 
   it('stores evidence compactly, reads them back, and reads anything unreadable as none', () => {
     const stored = storeTaskStateEvidence([{ entity: 'FileBlock', via: 'responses', min: 2 }, { entity: '' }]);
-    expect(JSON.parse(stored)).toEqual([{ entity: 'FileBlock', via: 'responses', min: 2 }]);
-    expect(parseTaskStateEvidence(stored)).toEqual([
+    expect(stored).toEqual([{ entity: 'FileBlock', via: 'responses', min: 2 }]);
+    expect(readTaskStateEvidence(stored)).toEqual([
       { kind: 'evidence', entity: 'FileBlock', via: { relation: 'responses' }, min: 2 },
     ]);
-    expect(storeTaskStateEvidence([])).toBe('');
-    expect(parseTaskStateEvidence('{not json')).toEqual([]);
+    expect(storeTaskStateEvidence([])).toBeNull();
+    expect(readTaskStateEvidence('[{"entity":"TextBlock"}]')).toEqual([]);
+    expect(readTaskStateEvidence([null, { entity: 3 }])).toEqual([]);
   });
 
   it('keeps the conditions a requirement carries, so "a comment" stays a comment', () => {
     const stored = storeTaskStateEvidence([{ entity: 'CollectionBlock', where: { kind: 'reply' }, via: 'responses' }]);
-    expect(parseTaskStateEvidence(stored)).toEqual([
+    expect(readTaskStateEvidence(stored)).toEqual([
       { kind: 'evidence', entity: 'CollectionBlock', where: { kind: 'reply' }, via: { relation: 'responses' } },
     ]);
   });

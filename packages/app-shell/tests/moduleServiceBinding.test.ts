@@ -28,6 +28,7 @@ import {
   resetModuleHostServices,
 } from '@shared/registries/moduleHostServices';
 import { liveSurfaceMarks } from '@solid/components/LiveView';
+import { solidReactivity } from '@we/reactivity-solid';
 import { createEffect, createMemo, createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 
 /** The deps a module gets, wired to Solid exactly as the host wires them. */
-const solidDeps = () => createModuleStoreDeps({ signal: createSignal, effect: createEffect });
+const solidDeps = () => createModuleStoreDeps(solidReactivity);
 
 /** Let Solid's effect queue drain. */
 const settled = () => Promise.resolve();
@@ -121,6 +122,58 @@ describe('a service published after the store was built', () => {
     // read too early, which reads as the publish not having happened.
     expect(held.seen.at(-1)).toBe('did:test:me');
     held.disposer();
+  });
+
+  it('forwards every id that is me beside this device’s, so a module can tell the two apart', async () => {
+    const held = createRoot((disposer) => {
+      const deps = solidDeps();
+      const seen: { self: string | null; selves: string[] }[] = [];
+      createEffect(() => void seen.push({ self: deps.selfId?.() ?? null, selves: deps.selfIds() }));
+      return { disposer, seen };
+    });
+    await settled();
+    // Before login: nobody, and an empty list rather than an absent one.
+    expect(held.seen.at(-1)).toEqual({ self: null, selves: [] });
+
+    provideModuleHostServices({
+      selfId: () => 'did:key:phone',
+      selfIds: () => ['did:key:phone', 'did:key:laptop', 'did:scid:me'],
+    });
+    await settled();
+    expect(held.seen.at(-1)).toEqual({
+      self: 'did:key:phone',
+      selves: ['did:key:phone', 'did:key:laptop', 'did:scid:me'],
+    });
+    held.disposer();
+  });
+
+  it('gives this device as the whole list when the host knows only this device', async () => {
+    // A poll reads my vote through `selfIds`: an empty list here would make every press a new vote.
+    const held = createRoot((disposer) => {
+      const deps = solidDeps();
+      const seen: string[][] = [];
+      createEffect(() => void seen.push(deps.selfIds()));
+      return { disposer, seen };
+    });
+    provideModuleHostServices({ selfId: () => 'did:key:phone' });
+    await settled();
+    expect(held.seen.at(-1)).toEqual(['did:key:phone']);
+    held.disposer();
+  });
+});
+
+describe('asking the host to show a part', () => {
+  it('answers no before the space publishes, so the module shows the part its own way', () => {
+    const deps = createModuleStoreDeps({ signal: (v) => [() => v, () => {}], effect: (fn) => fn() });
+    expect(deps.showPart?.('feed.feedView')).toBe(false);
+  });
+
+  it('reaches the space published after the store was built', () => {
+    const deps = createModuleStoreDeps({ signal: (v) => [() => v, () => {}], effect: (fn) => fn() });
+    const asked: string[] = [];
+    provideModuleHostServices({ showPart: (part) => (asked.push(part), true) });
+    expect(deps.showPart?.('feed.feedView')).toBe(true);
+    expect(asked).toEqual(['feed.feedView']);
   });
 });
 

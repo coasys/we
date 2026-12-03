@@ -26,10 +26,17 @@ import type {
   SchemaPort,
 } from '@we/backend-shared';
 import { createInMemoryEphemeralPort, InMemoryBus, manifestEntries } from '@we/backend-shared';
-import { createJsonShapeStore, getEntity, getEntityForDataset, registerEntity, registerFileStore } from '@we/entities';
+import {
+  createJsonShapeStore,
+  getEntity,
+  getEntityForDataset,
+  registerEntity,
+  registerFileStore,
+  registerTransactionRunner,
+} from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
-import { compileEntities, type EntityRuntime } from './entities';
+import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
 import { inMemoryQueryAdapter } from './queryAdapter';
 import { createInMemoryReferencePort } from './references';
 import { createInMemoryWorkflowPort } from './workflows';
@@ -77,6 +84,7 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
   const emit = (fn: (h: DatasetChangeHandlers) => void) => subscribers.forEach(fn);
 
   return {
+    sharedIdOf: (uri) => uri.replace('inmemory://', ''),
     list() {
       return Promise.resolve([...datasets.values()].map(toRef));
     },
@@ -257,6 +265,7 @@ export function createInMemorySchemaPort(runtime: EntityRuntime): SchemaPort {
     hasCoreSchema: () => Promise.resolve(true),
     hasAnySchema: () => Promise.resolve(true),
     foreignSchemas: () => Promise.resolve([]),
+    foreignEntries: () => Promise.resolve([]),
     declare: (manifest) => {
       seedDeclaredHints(manifest);
       const compiled = compileEntities(manifest, runtime);
@@ -384,7 +393,7 @@ export interface InMemoryBackendPortsOptions {
    * Peers to report as present, and what they are doing.
    *
    * The ephemeral bus carries one agent — this process — so presence is otherwise always a roster
-   * of one. `presenceStore.onlineHere` is read directly by templates (the channel header in the
+   * of one. `presence.onlineHere` is read directly by templates (the channel header in the
    * Discord-shaped template, for one), and a roster showing only yourself is the same failure as a
    * feed of one author: it renders, and shows nothing about how the design holds up.
    *
@@ -398,7 +407,7 @@ export interface InMemoryBackendPortsOptions {
  * A peer to announce on the ephemeral bus — a {@link PresenceState} without the two fields the
  * heartbeat owns (`agentId` comes from `did`, `updatedAt` is stamped on every beat).
  *
- * `focus` is what decides whether a peer shows up at all: `presenceStore.online` filters on
+ * `focus` is what decides whether a peer shows up at all: `presence.online` filters on
  * `focus.datasetUri` and `onlineHere` further filters on `focus.path`. A seeded peer with no focus
  * is present in the abstract and visible nowhere.
  */
@@ -432,9 +441,19 @@ function startSeededPresence(bus: InMemoryBus, dataset: unknown, peers: readonly
     return () => release(beats, key);
   }
 
+  /*
+    Each beat in the envelope a real peer's heartbeat sends (`{ v: 1, state, client }`), from a client
+    of its own. A bare state is what a presence source drops as malformed, so a seeded roster showed
+    nobody however long it beat.
+  */
   const beat = () => {
     for (const { did, ...state } of peers) {
-      bus.deliver(key, 'presence', did, { ...state, agentId: did, updatedAt: Date.now() } satisfies PresenceState);
+      const message = {
+        v: 1,
+        client: 'seeded',
+        state: { ...state, agentId: did, updatedAt: Date.now() } satisfies PresenceState,
+      };
+      bus.deliver(key, 'presence', did, message);
     }
   };
 
@@ -493,6 +512,10 @@ export function createInMemoryBackendPorts(
   const manifest = opts.entities === undefined ? CORE_MANIFEST : opts.entities;
   if (manifest) schemas.declare(manifest, { moduleId: 'core' });
 
+  // Batching, registered beside the entities it batches: a write group is staged and made at its
+  // end, all of it or none. See `runInMemoryTransaction`.
+  registerTransactionRunner(runInMemoryTransaction);
+
   // File-format fields keep their content inline: the "address" a store hands back is the data
   // URI itself, which the resolve pass recognises as already-renderable and leaves alone. Nothing
   // is stored out-of-band because there is no out-of-band here — the honest in-memory answer.
@@ -546,7 +569,7 @@ export function createInMemoryBackendPorts(
         getEntityForDataset(name, dataset) as ReturnType<NonNullable<RendererDataBindings['$getEntityForDataset']>>,
       $queryAdapter: inMemoryQueryAdapter,
       $identities: {
-        get: (id) => deps.profiles().find((p) => p.did === id),
+        get: (id) => (deps.profileFor ? deps.profileFor(id) : deps.profiles().find((p) => p.did === id)),
         fetch: (id) => void deps.fetchProfile(id),
       },
       $ephemeral: deps.ephemeral,

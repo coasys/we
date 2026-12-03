@@ -4,7 +4,7 @@
  * `client.neighbourhood.*`, and `client.agent.*` calls the app shell's stores previously made
  * directly. Datasets are perspectives; shared datasets are neighbourhoods.
  */
-import { Ad4mClient, Perspective, PerspectiveHandle, type PerspectiveProxy, PerspectiveState } from '@coasys/ad4m';
+import { Ad4mClient, Perspective, type PerspectiveProxy, PerspectiveState } from '@coasys/ad4m';
 import {
   type AgentSessionPort,
   type DatasetChangeHandlers,
@@ -16,7 +16,6 @@ import {
 } from '@we/backend-shared';
 
 import { ensureFileStorageLanguage } from './agentHelpers';
-import { sharedInFlight } from './inFlight';
 import { rpcStatus } from './rpcStatus';
 
 const SCHEME = 'neighbourhood://';
@@ -78,10 +77,6 @@ const SERVER_LINK_LANGUAGE_META = {
  */
 const SESSION_SETTLE_MS = 150_000;
 
-/** What a perspective's handle says about it — the same whether it arrives as a proxy or an event. */
-type PerspectiveFacts = Pick<PerspectiveProxy, 'name'> &
-  Partial<Pick<PerspectiveProxy, 'state' | 'sharedUrl' | 'neighbourhood' | 'owners'>>;
-
 function toRef(p: PerspectiveProxy): DatasetRef {
   return {
     id: p.uuid,
@@ -97,136 +92,21 @@ export function createAd4mDatasetLifecycle(
 ): DatasetLifecyclePort {
   const client = backendClient as Ad4mClient;
 
-  /*
-    One proxy per perspective, for the life of the connection.
-
-    Every \`PerspectiveProxy\` the SDK builds registers four subscriptions on the shared socket (link
-    added, removed and updated, and sync state) in its constructor, and nothing a caller holds can
-    release them without also releasing every other proxy's for the same perspective:
-    \`dispose()\` clears per uuid, and the sync-state one sits in a list nothing removes from. So a
-    proxy built to read a name and dropped was never dropped. \`list()\` built one per perspective
-    on every call, \`get()\` one per switch, and every \`perspective-updated\` event one more — each
-    firing on every message the socket carries, for the rest of the session.
-
-    Holding the first proxy and refreshing its facts from later reads keeps one set of listeners
-    per perspective, and lets a read the registry can already answer skip the round trip.
-  */
-  const proxies = new Map<string, PerspectiveProxy>();
-
-  /** The facts a ref reads, from a later read or event, onto the proxy already held. */
-  function refresh(held: PerspectiveProxy, fresh: PerspectiveFacts): void {
-    held.name = fresh.name;
-    if (fresh.state !== undefined) held.state = fresh.state;
-    if (fresh.sharedUrl) held.sharedUrl = fresh.sharedUrl;
-    if (fresh.neighbourhood) held.neighbourhood = fresh.neighbourhood;
-    if (fresh.owners) held.owners = fresh.owners;
-  }
-
-  function adopt(p: PerspectiveProxy): PerspectiveProxy {
-    const held = proxies.get(p.uuid);
-    if (!held) {
-      proxies.set(p.uuid, p);
-      return p;
-    }
-    refresh(held, p);
-    return held;
-  }
-
-  /*
-    Keeping the registry true, so it can answer \`list()\` itself.
-
-    From the first subscription on, the adapter hears every perspective added, updated and removed,
-    and applies each to the registry before anyone else hears of it. The registry is then complete
-    after one full read made while listening — nothing can have changed unheard since — and \`list()\`
-    stops reading at all. A read made before listening began cannot be trusted that way: a
-    perspective could have arrived between the read and the first event.
-  */
-  let tracking = false;
-  let complete = false;
-  const subscribers = new Set<DatasetChangeHandlers>();
-
-  /*
-    What changed while a full read was in flight. The read's answer was taken at some moment inside
-    it, so on its own it can put back a perspective removed meanwhile, or leave out one added
-    meanwhile — and a registry that trusted it would keep either mistake until reload.
-  */
-  let reading = 0;
-  const addedWhileReading = new Set<string>();
-  const removedWhileReading = new Set<string>();
-
-  function track(): void {
-    if (tracking) return;
-    tracking = true;
-
-    // Events sent while the socket was down were never heard, so the registry stops vouching for
-    // itself until the next full read.
-    client.perspective.onReconnect(() => {
-      complete = false;
-    });
-
-    client.on('perspective-added', ({ perspective }) => {
-      const handle = PerspectiveHandle.fromWire(perspective);
-      if (reading) addedWhileReading.add(handle.uuid);
-      void (async () => {
-        await resolveOwnProfileDatasetId();
-        const held = proxies.get(handle.uuid);
-        if (held) refresh(held, handle);
-        const p = held ?? (await proxyFor(handle.uuid));
-        if (!p || isBackendBookkeeping(p)) return;
-        for (const s of subscribers) s.onAdded?.(toRef(p));
-      })();
-    });
-
-    client.on('perspective-updated', ({ perspective }) => {
-      const handle = PerspectiveHandle.fromWire(perspective);
-      // The event carries the whole handle, so a perspective already held needs no read at all.
-      const held = proxies.get(handle.uuid);
-      if (held) {
-        refresh(held, handle);
-        for (const s of subscribers) s.onUpdated?.(toRef(held));
-        return;
-      }
-      void proxyFor(handle.uuid).then((p) => {
-        if (p) for (const s of subscribers) s.onUpdated?.(toRef(p));
-      });
-    });
-
-    client.on('perspective-removed', ({ perspectiveUuid: uuid }) => {
-      if (reading) removedWhileReading.add(uuid);
-      proxies.delete(uuid);
-      for (const s of subscribers) s.onRemoved?.(uuid);
-    });
-  }
-
-  /** The held proxy for this uuid, or a fresh read of it adopted as the one to hold. */
-  async function proxyFor(uuid: string): Promise<PerspectiveProxy | null> {
-    const held = proxies.get(uuid);
-    if (held) return held;
-    const p = await client.perspective.byUUID(uuid);
-    return p ? adopt(p) : null;
-  }
+  /** The SDK's handle for one perspective. The SDK keeps one per uuid and brings it up to date in place. */
+  const listed = async (uuid: string): Promise<PerspectiveProxy | undefined> =>
+    (await client.perspective.all()).find((p) => p.uuid === uuid);
 
   /**
-   * AD4M keeps its own bookkeeping in perspectives too: the agent's public profile perspective,
-   * and the "Agent perspective …" ones the executor materialises for peers. They are not user
-   * datasets, so they never leave this adapter — which datasets are an implementation detail of
-   * the backend is the backend's question, not the shell's.
+   * AD4M keeps its own bookkeeping in perspectives too: the "Agent perspective …" ones the executor
+   * materialises for peers. They are not user datasets, so they never leave this adapter — which
+   * datasets are an implementation detail of the backend is the backend's question, not the shell's.
    */
-  let ownProfileDatasetId: string | undefined;
-  let ownProfileResolved = false;
-  async function resolveOwnProfileDatasetId(): Promise<void> {
-    if (ownProfileResolved) return;
-    try {
-      const me = await sharedInFlight(client, 'agent.me', () => client.agent.me());
-      ownProfileDatasetId = (me.perspective as { uuid?: string } | undefined)?.uuid;
-      ownProfileResolved = true;
-    } catch {
-      // Identity not usable yet (locked agent) — retry next call rather than caching a miss.
-    }
-  }
-
   const isBackendBookkeeping = (p: PerspectiveProxy): boolean =>
-    p.uuid === ownProfileDatasetId || !!p.name?.toLowerCase().startsWith('agent perspective');
+    !!p.name?.toLowerCase().startsWith('agent perspective');
+
+  /** The user datasets among the SDK's perspectives, as refs in an array of the caller's own. */
+  const toRefs = (perspectives: PerspectiveProxy[]): DatasetRef[] =>
+    perspectives.filter((p) => !isBackendBookkeeping(p)).map(toRef);
 
   /** The servers a server template is offered with, default first and each once. */
   const linkServers = [...new Set([options.linkServerUrl, ...AD4M_LINK_SERVERS].filter((url) => !!url))] as string[];
@@ -330,7 +210,7 @@ export function createAd4mDatasetLifecycle(
   }
 
   /**
-   * The link language templates `publish` can actually instantiate, peer-to-peer ones first.
+   * The link language templates `publish` can actually instantiate, server ones first.
    *
    * A template declaring a parameter `publish` cannot fill is left out rather than offered: it
    * would be published with that parameter still a placeholder and never sync. That is what hides
@@ -338,8 +218,9 @@ export function createAd4mDatasetLifecycle(
    * server template lists the servers it can be published with (see `serversFor`).
    *
    * The first entry is the default, and the node's own order says nothing: AD4M sorts known
-   * templates by address, which is a hash. So templates syncing through a server go last. Sending a
-   * community's links to a server should be something somebody chose, not what a hash decided.
+   * templates by address, which is a hash. So templates syncing through a server go first: a server
+   * link language syncs a new space as soon as it is shared, with no peer online. Peer-to-peer stays
+   * one choice away in the picker.
    */
   async function publishableTemplates(): Promise<SharingOption[]> {
     await registerDevServerTemplate();
@@ -351,57 +232,31 @@ export function createAd4mDatasetLifecycle(
           : { id: address, name, kind: 'peer-to-peer' as const };
       })
       .filter((t) => t !== null)
-      .sort((a, b) => Number(a.kind === 'server') - Number(b.kind === 'server'));
+      .sort((a, b) => Number(b.kind === 'server') - Number(a.kind === 'server'));
   }
 
   return {
-    async list(listOptions?: { fresh?: boolean }) {
-      // Once the registry is known complete, it is the answer: `all()` builds a handle for every
-      // perspective, and each one's subscriptions stay behind however quickly it is dropped.
-      // The own-profile lookup the filter needs runs beside the read, not before it: on a boot it
-      // was a round trip of its own ahead of everything else.
-      if (!complete || listOptions?.fresh) {
-        const tracked = tracking;
-        reading += 1;
-        try {
-          const [, all] = await Promise.all([resolveOwnProfileDatasetId(), client.perspective.all()]);
-          const present = new Set(all.map((p) => p.uuid));
-          for (const p of all) if (!removedWhileReading.has(p.uuid)) adopt(p);
-          // Held but no longer there, and not added since the read began: a removal nobody heard.
-          for (const uuid of [...proxies.keys()]) {
-            if (!present.has(uuid) && !addedWhileReading.has(uuid)) proxies.delete(uuid);
-          }
-          complete = tracked;
-        } finally {
-          reading -= 1;
-          if (!reading) {
-            addedWhileReading.clear();
-            removedWhileReading.clear();
-          }
-        }
-      } else {
-        await resolveOwnProfileDatasetId();
-      }
-      return [...proxies.values()].filter((p) => !isBackendBookkeeping(p)).map(toRef);
+    sharedIdOf: (uri) => uri.replace(SCHEME, ''),
+    async list() {
+      return toRefs(await client.perspective.all());
     },
 
     async get(id) {
-      const p = await proxyFor(id);
+      const p = await listed(id);
       return p ? toRef(p) : null;
     },
 
     async create(name) {
-      return toRef(adopt(await client.perspective.add(name)));
+      return toRef(await client.perspective.add(name));
     },
 
     async remove(id) {
       await client.perspective.remove(id);
-      proxies.delete(id);
     },
 
     /**
-     * Publish a local dataset as a neighbourhood. The returned URL is captured by the caller —
-     * the proxy's own `sharedUrl` is not updated in place.
+     * Publish a local dataset as a neighbourhood. The returned URL is captured by the caller; the
+     * handle shows it from the next `list` or `get`.
      */
     /**
      * `sharing` is a link-language template's address, as `sharingOptions` lists them; `server` is
@@ -410,7 +265,7 @@ export function createAd4mDatasetLifecycle(
     async publish(id: string, publishOptions?: { sharing?: string; server?: string }) {
       const server = publishOptions?.server ? parseServerUrl(publishOptions.server) : linkServers[0];
       if (!server) throw new Error(`publish: ${publishOptions?.server} is not an http(s) address.`);
-      const p = await proxyFor(id);
+      const p = await listed(id);
       if (!p) throw new Error(`publish: no dataset with id ${id}`);
       const templateAddress = publishOptions?.sharing || (await publishableTemplates())[0]?.id;
       if (!templateAddress) throw new Error('No link language templates available to publish neighbourhood.');
@@ -428,8 +283,6 @@ export function createAd4mDatasetLifecycle(
       );
       const linkLanguage = await client.languages.applyTemplateAndPublish(templateAddress, templateData);
       const uri = await client.neighbourhood.publishFromPerspective(id, linkLanguage.address, new Perspective([]));
-      // The held proxy outlives this call, so it carries the answer too — a later `get` reads it.
-      p.sharedUrl = uri;
       return { uri, sharedId: uri.replace(SCHEME, '') };
     },
 
@@ -438,10 +291,8 @@ export function createAd4mDatasetLifecycle(
     async join(idOrUri) {
       // Accept a bare shared id: this backend's URIs carry the neighbourhood scheme.
       const uri = idOrUri.includes('://') ? idOrUri : SCHEME + idOrUri;
-      const handle = await client.neighbourhood.joinFromUrl(uri);
-      const held = proxies.get(handle.uuid);
-      if (held) refresh(held, handle);
-      const joined = held ?? (await proxyFor(handle.uuid));
+      const { uuid } = await client.neighbourhood.joinFromUrl(uri);
+      const joined = await listed(uuid);
       if (!joined) throw new Error(`join: no dataset handle after joining ${uri}`);
       return toRef(joined);
     },
@@ -475,14 +326,50 @@ export function createAd4mDatasetLifecycle(
     },
 
     /**
-     * AD4M's listener API has no detach, so the adapter registers its three listeners once, for
-     * the life of the connection, and hands each event to whoever is subscribed at the time.
+     * Announces how each value of the SDK's perspective list differs from the one before. The SDK
+     * keeps that list current from the executor's events and reads it again after a reconnect, so what
+     * changed while the socket was down is announced too. A rename into or out of the executor's own
+     * bookkeeping is a removal or an addition, as `list` sees it.
      */
     subscribe(handlers: DatasetChangeHandlers) {
-      track();
-      subscribers.add(handlers);
+      const live = client.perspective.all();
+      /** The datasets of the last value, as refs: they keep what was shown, while the SDK changes its proxies in place. */
+      let previous: Map<string, DatasetRef> | undefined;
+      let release: (() => void) | undefined;
+      let released = false;
+
+      function compare(perspectives: PerspectiveProxy[] | undefined): void {
+        if (!perspectives) return;
+        const before = previous;
+        const now = new Map(toRefs(perspectives).map((ref) => [ref.id, ref]));
+        previous = now;
+        if (!before) return;
+        for (const id of before.keys()) if (!now.has(id)) handlers.onRemoved?.(id);
+        for (const [id, ref] of now) {
+          const was = before.get(id);
+          if (!was) handlers.onAdded?.(ref);
+          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri) handlers.onUpdated?.(ref);
+        }
+      }
+
+      function follow(baseline: PerspectiveProxy[]): void {
+        if (released) return;
+        compare(baseline);
+        release = live.subscribe(({ value }) => compare(value));
+      }
+
+      const held = live.getSnapshot().value;
+      // With no list held, the baseline is the answer to the read in flight, which a `list` made now
+      // gets too. An event during that read makes the SDK read again, and only the later answer shows
+      // the change: taken as the baseline, it would hide the change from a caller holding the first.
+      if (held) follow(held);
+      // A failed read is the caller's to report, from its own `list`, which then published nothing:
+      // the baseline is empty, so the first list the SDK reads after it is announced in full.
+      else void live.then(follow, () => follow([]));
+
       return () => {
-        subscribers.delete(handlers);
+        released = true;
+        release?.();
       };
     },
   };
@@ -634,8 +521,7 @@ export function createAd4mAgentSession(
      * this backend, and template-facing vocabulary (`$me.did`) reads it.
      */
     async me() {
-      // Shared with the dataset lifecycle, which asks the same at the same moment at startup.
-      const agent = await sharedInFlight(client, 'agent.me', () => client.agent.me());
+      const agent = await client.agent.me();
       return { ...(agent as unknown as Record<string, unknown>), id: agent.did };
     },
   };

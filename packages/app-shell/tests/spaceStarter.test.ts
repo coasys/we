@@ -63,12 +63,12 @@ const STARTER: SpaceStarter = {
     { $id: 'todo', entity: 'TaskState', fields: { slug: 'todo' } },
     { $id: 'done', entity: 'TaskState', fields: { slug: 'done' } },
     { $id: 'canvas', entity: 'CollectionBlock', fields: { kind: 'canvas' }, in: '$root' },
-    { $id: 'board', entity: 'CollectionBlock', fields: { kind: 'board', gathers: ['$root'] }, in: '$root' },
+    { $id: 'board', entity: 'CollectionBlock', fields: { kind: 'board', gathers: '$root' }, in: '$root' },
     { entity: 'CollectionBlock', fields: { kind: 'column', slug: 'todo' }, in: '$board' },
     { $id: 'post', entity: 'CollectionBlock', fields: { kind: 'post' }, in: '$root' },
     {
       entity: 'TextBlock',
-      fields: { text: 'Welcome to {{space.name}}, $5 well spent', marks: '[{"type":"strong","start":0,"end":7}]' },
+      fields: { text: 'Welcome to {{space.name}}, $5 well spent', marks: [{ type: 'strong', start: 0, end: 7 }] },
       in: '$post',
     },
   ],
@@ -77,10 +77,10 @@ const STARTER: SpaceStarter = {
 };
 
 describe('starter settings', () => {
-  it('sets the space’s settings, stores lists as the fields hold them, and never its identity', () => {
+  it('sets the space’s settings, lists as lists, and never its identity', () => {
     expect(starterSettings(STARTER)).toEqual({
       defaultTemplateId: 'workshop',
-      enabledModules: '["call"]',
+      enabledModules: ['call'],
     });
   });
 
@@ -113,10 +113,10 @@ describe('applying a starter', () => {
   it('resolves references in fields, to one record or a list of them, and leaves other strings alone', async () => {
     const { created, writer } = recorder();
     await applyStarterRecords(STARTER, TARGET, writer);
-    expect(created[4].fields.gathers).toEqual(['root-1']);
-    // `$5` is not a whole-string reference, and a reference inside a JSON value is text.
+    expect(created[4].fields.gathers).toBe('root-1');
+    // `$5` is not a whole-string reference, and a structured value is written as it is.
     expect(created[7].fields.text).toBe('Welcome to Acme, $5 well spent');
-    expect(created[7].fields.marks).toBe('[{"type":"strong","start":0,"end":7}]');
+    expect(created[7].fields.marks).toEqual([{ type: 'strong', start: 0, end: 7 }]);
   });
 
   it('writes the space’s relations once the records exist, in order', async () => {
@@ -207,7 +207,7 @@ describe('checking a starter', () => {
         records: [
           { $id: 'a', entity: 'NoSuchThing' },
           { entity: 'CollectionBlock', in: '$later' },
-          { $id: 'later', entity: 'CollectionBlock', fields: { gathers: ['$after'], title: '{{space.owner}}' } },
+          { $id: 'later', entity: 'CollectionBlock', fields: { gathers: '$after', title: '{{space.owner}}' } },
           { $id: 'a', entity: 'CollectionBlock' },
           { entity: 'CollectionBlock', in: '$space' },
           { entity: 'CollectionBlock', fields: { kind: 'column', slug: 'blocked' } },
@@ -247,7 +247,7 @@ describe('checking a starter', () => {
           { entity: 'CollectionBlock', in: '$board' },
           { $id: 'canvas', entity: 'CollectionBlock', in: '$root' },
           { $id: 'gathered', entity: 'CollectionBlock', in: '$root' },
-          { entity: 'CollectionBlock', fields: { gathers: ['$gathered'] }, in: '$root' },
+          { entity: 'CollectionBlock', fields: { gathers: '$gathered' }, in: '$root' },
           { $id: 'lonely', entity: 'SignalType' },
         ],
         landmarks: { canvas: '$canvas' },
@@ -332,7 +332,7 @@ describe('checking a starter', () => {
       expect(new Set(states.map((s) => s.slug)).size).toBe(states.length);
     });
 
-    it('names the states the extraction hint offers a model, so what it extracts lands in a column', () => {
+    it('names the states the interpretation hint offers a model, so what it extracts lands in a column', () => {
       const status = CORE_MANIFEST.entities.TaskBlock.properties.status as { options?: string[] };
       expect(states.map((s) => s.slug).sort()).toEqual([...(status.options ?? [])].sort());
     });

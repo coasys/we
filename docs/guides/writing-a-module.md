@@ -110,6 +110,13 @@ for what a person made or kept. Pair it with `manifest.scope: 'agent'` (the pock
 personal space carries the ordinary space schema, so its records can be core content too: a note is a
 post there, written through `agentData.documents`.
 
+**A write of several records is a declared operation**, not a store method doing them one by one.
+Put it in `operations` beside `entities` in the same manifest: it registers under your module's id
+while the module does (`polls.vote`), `lintModule` runs the operations' static checks against your
+entities and WE's, a template invokes it as `ops.<id>.<name>` (classified by what it writes, never by
+hand), and your store runs it with `deps.operations.run('<id>.<name>', args)`. See "A write of
+several records" in `docs/architecture/capabilities-and-surfaces.md`.
+
 **Own the container, never the content.** A note is a core composition — a post nobody else can see —
 and what the notes module owns is only where one was shared. A vote names its poll by id and is read
 back by a query. Two nouns for one thing means records that can never meet.
@@ -220,7 +227,17 @@ createStore: ({ signal, state, action, kernels, selfId, notify }) => {
 
 Reactivity is **injected** — `signal`, `effect` — so a store never imports a framework. That is not
 tidiness: a module bundle importing its own copy of a reactive framework gets a second runtime, and
-reactivity silently stops crossing the boundary.
+reactivity silently stops crossing the boundary. Both come from the host's `ReactivityPort`
+(`@we/reactivity`), the same port the host's own stores and the renderer take; its README lists the
+three timing guarantees a store may rely on, and nothing else is promised. A setter takes a value,
+never an updater.
+
+**"Me" is two questions.** `deps.selfId()` is this device's key — the `author` of what it writes, the
+peer it is in a call. `deps.selfIds()` is every id that is this person, this device first: what one of
+my other computers wrote is mine too. Anything that is one per _person_ — a vote, an answer — may stand
+once per device, so a reader keeps each person's newest (`newestWritten`, `newestPerPerson` in
+`@we/optimism`). A module function is handed the host's `personOf` as its second argument
+(`FunctionHost`), which is how the polls module's `tally` counts every voter once.
 
 **Members are private by default.** `deps.state(accessor, doc)` and `deps.action(fn, doc)` publish a
 member with a required one-sentence description; everything else is visible only to your own panels
@@ -294,7 +311,7 @@ yet, deliberately; see `docs/architecture/capabilities-and-surfaces.md`.
 ### Drawing on somebody else's surface
 
 `view.decorate(() => marks)` is how a module puts something at a _place_ — a peer's cursor, a pin on a
-card, a highlight on a record an extraction pass touched. A mark is `{ id, at, node }`: the node is a
+card, a highlight on a record an interpretation pass touched. A mark is `{ id, at, node }`: the node is a
 `SchemaNode`, so what it looks like stays data, and the host owns positioning and easing, because only
 the host can turn a frame into pixels.
 
@@ -351,7 +368,9 @@ in your chrome; another module contributes a slot to it). A bare `{ $: 'modules.
 is the one permitted reference to another module by name: it asks whether it is installed.
 
 A **template** that reaches your module by name says so — `meta.requires.modules: ['polls']` — so a
-deployment without it sees the reason instead of a blank panel.
+deployment without it sees the reason instead of a blank panel. One that uses your module where it
+is present and does without it elsewhere lists it in `meta.requires.optionalModules` instead, which
+neither refuses an install without it nor keeps it switched on.
 
 ## Testing
 
@@ -364,6 +383,9 @@ await store.vote('poll-1', 'tea');
 expect(records.rows).toHaveLength(1);
 expect(lintModule(pollsModule).problems).toEqual([]);
 ```
+
+A store that runs operations takes `fakeDeps({ operations: fakeOperations({ 'polls.vote': (args) => … }).access })`;
+each answer is what the operation returns, and every call is recorded with its target.
 
 `buildStore` hands the store only the kernels the manifest names, as the registry does, so a test
 cannot pass while the manifest forgets one. `lintModule` is the registry's own judgement, pure.

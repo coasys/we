@@ -23,7 +23,7 @@ import type { QueryStateField, SchemaNode, SchemaProp } from '@we/schema-shared'
 export interface MediaGridOptions {
   /** `CollectionBlock.kind` to draw from. Usually `'post'`. */
   kind: string;
-  /** Restrict to one author — a profile grid. Omit for everything in the space. */
+  /** Restrict to one author, or any of a list (`identity.ownDids`) — a profile grid. Omit for everything in the space. */
   author?: SchemaProp;
   /** Id of a parent collection whose children to draw from — a playlist, an album. */
   anchorId?: AnchorId;
@@ -51,9 +51,10 @@ export function mediaGrid(opts: MediaGridOptions): SchemaNode {
         // The mute filter, as unconditional here as in `collectionFeed` — a grid is a feed with a
         // different arrangement, and a block list that works in one view and not the other is
         // worse than none.
-        not: { $: 'spaceStore.mutedDids' },
-        ...(opts.author !== undefined && { eq: opts.author }),
+        not: { $: 'identity.mutedDids' },
       },
+      // Its own clause: beside `not` on one key it was never read. A list (`identity.ownDids`) matches any.
+      ...(opts.author !== undefined && { AND: [{ author: opts.author }] }),
     },
     order: { createdAt: 'desc' },
     limit: 60,

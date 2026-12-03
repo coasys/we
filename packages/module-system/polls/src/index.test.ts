@@ -10,13 +10,13 @@ import { pollOptions, tally } from './functions';
 import { createModule, pollsModule } from './index';
 
 describe('the polls module', () => {
-  it('is backend- and framework-agnostic, and asks for one kernel', () => {
+  it('is backend- and framework-agnostic, and asks for no kernel', () => {
     expect(pollsModule.manifest.requires?.backends).toBeUndefined();
     expect(pollsModule.manifest.requires?.frameworks).toBeUndefined();
-    expect(pollsModule.manifest.requires?.kernels).toEqual(['records']);
+    expect(pollsModule.manifest.requires?.kernels).toBeUndefined();
     expect(checkModuleCompatibility(pollsModule, { backend: 'inmemory', framework: 'react' }).compatible).toBe(true);
     expect(checkModuleCompatibility(pollsModule, { backend: 'ad4m', framework: 'solid', kernels: [] }).compatible).toBe(
-      false,
+      true,
     );
   });
 
@@ -38,7 +38,7 @@ describe('the polls module', () => {
   });
 
   it('is described to a person as storage in the space and nothing else alarming', () => {
-    expect(moduleCapabilities(pollsModule)).toEqual(['kernel:records', 'storage:space']);
+    expect(moduleCapabilities(pollsModule)).toEqual(['storage:space']);
   });
 
   it('publishes what its card reads and keeps nothing hidden it does not need to', () => {
@@ -49,6 +49,7 @@ describe('the polls module', () => {
       },
       state: markState,
       action: markAction,
+      selfIds: () => [],
       kernels: {},
     });
     const surface = storeSurface(store);
@@ -60,54 +61,6 @@ describe('the polls module', () => {
 
   it('exports the one factory shape the generated registry imports', () => {
     expect(createModule({ components: {} })).toBe(pollsModule);
-  });
-});
-
-describe('tally with a vote still in flight', () => {
-  const mine = { poll: 'p1', author: 'did:me', option: 'coffee' };
-
-  it('counts the held vote, so the bars move on the press', () => {
-    // Without it the bars sit still for a round trip and the press reads as having failed — the
-    // vote is written, and the tally beside it is the only thing that could say so.
-    const rows = tally({ votes: [], options: 'tea,coffee', pending: mine });
-    expect(rows.find((row) => row.option === 'coffee')?.count).toBe(1);
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(0);
-  });
-
-  it('counts it in PLACE of this agent’s stored vote, never as well', () => {
-    /*
-      The case a naive overlay gets wrong. Changing a vote from tea to coffee leaves the tea row in
-      the query result for a round trip; adding the held vote on top makes the total two for one
-      person, so every share is wrong and both bars are drawn from a number nobody voted for.
-    */
-    const rows = tally({
-      votes: [
-        { author: 'did:me', option: 'tea' },
-        { author: 'did:them', option: 'tea' },
-      ],
-      options: 'tea,coffee',
-      pending: mine,
-    });
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(1);
-    expect(rows.find((row) => row.option === 'coffee')?.count).toBe(1);
-    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(2);
-  });
-
-  it('leaves everybody else alone', () => {
-    const rows = tally({
-      votes: [
-        { author: 'did:a', option: 'tea' },
-        { author: 'did:b', option: 'tea' },
-      ],
-      options: 'tea,coffee',
-      pending: mine,
-    });
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(2);
-  });
-
-  it('ignores a pending that is not a vote — pure and total, like the rest', () => {
-    const rows = tally({ votes: [{ author: 'did:a', option: 'tea' }], options: 'tea', pending: { poll: 'p1' } });
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(1);
   });
 });
 
@@ -141,5 +94,92 @@ describe('tally', () => {
     expect(pollOptions(' a , b,,c ')).toEqual(['a', 'b', 'c']);
     expect(pollOptions(['a', ' b '])).toEqual(['a', 'b']);
     expect(pollOptions(3)).toEqual([]);
+  });
+});
+
+describe('tally across one person’s computers', () => {
+  const me = ['did:phone', 'did:laptop', 'did:scid:me'];
+
+  it('reads the vote my other computer cast as mine', () => {
+    const rows = tally({ votes: [{ id: 'v1', author: 'did:laptop', option: 'tea' }], options: 'tea,coffee', me });
+    expect(rows.find((row) => row.mine)?.option).toBe('tea');
+    expect(rows.find((row) => row.option === 'tea')?.count).toBe(1);
+  });
+
+  it('counts two of mine once, as the newest', () => {
+    // A change on one computer whose removal of the other's the space refused: both stand.
+    const votes = [
+      { id: 'v1', author: 'did:laptop', option: 'tea', createdAt: '2026-11-01T10:00:00.000Z' },
+      { id: 'v2', author: 'did:phone', option: 'coffee', createdAt: '2026-11-01T11:00:00.000Z' },
+      { id: 'v3', author: 'did:them', option: 'tea', createdAt: '2026-11-01T09:00:00.000Z' },
+    ];
+    const rows = tally({ votes, options: 'tea,coffee', me });
+    expect(rows.map((row) => [row.option, row.count, row.mine])).toEqual([
+      ['tea', 1, false],
+      ['coffee', 1, true],
+    ]);
+  });
+
+  it('resolves two of mine written at the same moment the same, whichever is listed first', () => {
+    const at = '2026-11-01T10:00:00.000Z';
+    const a = { id: 'v1', author: 'did:laptop', option: 'tea', createdAt: at };
+    const b = { id: 'v2', author: 'did:phone', option: 'coffee', createdAt: at };
+    const forwards = tally({ votes: [a, b], options: 'tea,coffee', me });
+    const backwards = tally({ votes: [b, a], options: 'tea,coffee', me });
+    expect(forwards).toEqual(backwards);
+    // The larger id.
+    expect(forwards.find((row) => row.mine)?.option).toBe('coffee');
+    expect(forwards.reduce((sum, row) => sum + row.count, 0)).toBe(1);
+  });
+
+  it('marks nothing mine for a reader who has not voted, and counts everyone without `me`', () => {
+    const votes = [
+      { id: 'v1', author: 'did:laptop', option: 'tea' },
+      { id: 'v2', author: 'did:phone', option: 'tea' },
+    ];
+    expect(tally({ votes, options: 'tea', me: ['did:someone-else'] }).some((row) => row.mine)).toBe(false);
+    expect(tally({ votes, options: 'tea' })[0].count).toBe(2);
+  });
+});
+
+describe('tally across everybody’s computers', () => {
+  // Ana votes from two computers and both votes stand; Ben votes once. The host knows whose each
+  // device is.
+  const personOfDevice: Record<string, string> = {
+    'did:ana-phone': 'did:scid:ana',
+    'did:ana-laptop': 'did:scid:ana',
+    'did:ben-desktop': 'did:scid:ben',
+  };
+  const host = { personOf: (did: string) => personOfDevice[did] ?? did };
+  const votes = [
+    { id: 'v1', author: 'did:ana-laptop', option: 'tea', createdAt: '2026-11-01T10:00:00.000Z' },
+    { id: 'v2', author: 'did:ana-phone', option: 'coffee', createdAt: '2026-11-01T11:00:00.000Z' },
+    { id: 'v3', author: 'did:ben-desktop', option: 'tea', createdAt: '2026-11-01T09:00:00.000Z' },
+  ];
+  const counts = (me: string[]) =>
+    tally({ votes, options: 'tea,coffee', me }, host).map((row) => [row.option, row.count]);
+
+  it('counts somebody else’s two computers once, as their newest', () => {
+    expect(counts(['did:ben-desktop', 'did:scid:ben'])).toEqual([
+      ['tea', 1],
+      ['coffee', 1],
+    ]);
+  });
+
+  it('gives two readers the same totals', () => {
+    const asAna = counts(['did:ana-phone', 'did:ana-laptop', 'did:scid:ana']);
+    const asBen = counts(['did:ben-desktop', 'did:scid:ben']);
+    const asNobody = counts(['did:carol']);
+    expect(asBen).toEqual(asAna);
+    expect(asNobody).toEqual(asAna);
+  });
+
+  it('counts a DID the host knows no person for as its own person', () => {
+    const benOnly = { personOf: (did: string) => (did === 'did:ben-desktop' ? 'did:scid:ben' : did) };
+    const rows = tally({ votes, options: 'tea,coffee', me: ['did:carol'] }, benOnly);
+    expect(rows.map((row) => [row.option, row.count])).toEqual([
+      ['tea', 2],
+      ['coffee', 1],
+    ]);
   });
 });

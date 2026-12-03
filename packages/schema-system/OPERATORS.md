@@ -1,7 +1,9 @@
 # Schema Operators Reference
 
 What a schema may write besides components, and how the pieces relate. The full authoring reference
-— with every function, store and pattern — is the generated `CLAUDE.md`; this page is the map.
+is generated: operators and functions in [AGENTS.md](./AGENTS.md), with
+[stores](../app-shell/src/shared/stores/AGENTS.md) and [patterns](../templates/AGENTS.md) beside the
+code they describe. This page is the map.
 
 ## Four layers, and which ones are tokens
 
@@ -25,7 +27,7 @@ accreted, and it is now a language with a closed grammar and an open function li
 { "$": "<expression>" }
 ```
 
-**References** start from a store (`spaceStore.members`, `modules.notes.open`), `local` (a
+**References** start from a store (`identity.memberDids`, `modules.notes.open`), `local` (a
 `$localState`/`$queries` field), a name bound by `$each`/`$single`/`$agent` (`post.title`; the
 default is `item`), `index`/`prev`, `me`/`currentDataset`, `surface`, or `event`/`arg`/`result`
 inside a handler. A plain string is always a literal. A store's actions are unreachable.
@@ -38,7 +40,7 @@ membership), `! && ||` (answering with booleans), `??` (fallback value), `a ? b 
 `.find(x, …)`, `.exists(x, …)`, `.all(x, …)`.
 
 **Functions** — `f(a, b)` and `a.f(b)` are the same call; a value's own methods are never callable.
-The library is in [`shared/src/expressions/functions.ts`](shared/src/expressions/functions.ts) and
+The library is in [`expressions/src/functions.ts`](expressions/src/functions.ts) and
 is listed in the generated reference from that registry. Host-registered sources
 (`packages/app-shell/src/shared/sources/index.ts`) are callable the same way.
 

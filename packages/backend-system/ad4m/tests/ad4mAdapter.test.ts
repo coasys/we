@@ -5,7 +5,7 @@
 
 import type { EntityManifestEntry } from '@we/backend-ad4m';
 import { ad4mCapabilities, createAd4mQueryAdapter } from '@we/backend-ad4m';
-import { CONTAINMENT_PREDICATE, type QueryIR, type Scope } from '@we/backend-shared';
+import { CONTAINMENT_PREDICATE, type Filter, type IncludeMap, type QueryIR, type Scope } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 // A minimal perspective manifest: Conversation has a `subgroupEntities` relation bound to a predicate.
@@ -96,6 +96,61 @@ describe('adapter.plan — AD4M conditional degradations', () => {
     const ir = base({ sort: [{ by: 'location.country', dir: 'asc' }] });
     const features = adapter.plan(ir).gaps.map((g) => g.feature);
     expect(features).toContain('sort:needs-limit');
+  });
+
+  it('a projection with a select, at any depth → refused, not sent with the select dropped', () => {
+    const projection = { over: 'replies', select: ['body'] };
+    const includes: IncludeMap[] = [{ $latest: projection }, { children: { include: { $latest: projection } } }];
+    for (const include of includes) {
+      const plan = adapter.plan(base({ include }));
+      expect(plan.gaps.map((g) => g.feature)).toContain('projection:select');
+      expect(plan.runnable).toBe(false);
+    }
+    expect(adapter.plan(base({ include: { children: { select: ['body'] } } })).gaps).toEqual([]);
+  });
+
+  it("a projection's or a count's where beyond equality, at any depth → refused, not sent with it dropped", () => {
+    const beyond: Filter[] = [
+      { field: 'stars', op: 'gt', value: 3 },
+      { field: 'stars', op: 'ne', value: 1 },
+      { field: 'body', op: 'contains', value: 'x' },
+      {
+        or: [
+          { field: 'stars', op: 'eq', value: 1 },
+          { field: 'stars', op: 'eq', value: 5 },
+        ],
+      },
+      { not: { field: 'stars', op: 'eq', value: 1 } },
+      { rel: 'author', op: 'some', where: { field: 'name', op: 'eq', value: 'a' } },
+    ];
+    for (const filter of beyond) {
+      const shapes: Partial<QueryIR>[] = [
+        { include: { $good: { over: 'replies', filter } } },
+        { aggregate: [{ as: '$good', over: 'replies', fn: 'count', filter }] },
+        { include: { children: { aggregate: [{ as: '$good', over: 'replies', fn: 'count', filter }] } } },
+      ];
+      for (const shape of shapes) {
+        const plan = adapter.plan(base(shape));
+        expect(
+          plan.gaps.map((g) => g.feature),
+          JSON.stringify(shape),
+        ).toContain('projection:where');
+        expect(plan.runnable).toBe(false);
+      }
+    }
+    // Equality, a list, and several fields named once each compile.
+    const equality: Filter = {
+      and: [
+        { field: 'kind', op: 'eq', value: 'reply' },
+        { field: 'author', op: 'in', value: ['a', 'b'] },
+      ],
+    };
+    expect(adapter.plan(base({ include: { $mine: { over: 'replies', filter: equality } } })).gaps).toEqual([]);
+    expect(
+      adapter.plan(base({ aggregate: [{ as: '$n', over: 'replies', fn: 'count', filter: equality }] })).gaps,
+    ).toEqual([]);
+    // A sub-query include is not a projection: its where is the top-level grammar.
+    expect(adapter.plan(base({ include: { children: { filter: beyond[0] } } })).gaps).toEqual([]);
   });
 
   it('no sort → no degradation gaps even under OR', () => {
@@ -220,6 +275,164 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
     });
   });
 
+  it('asks incoming links for a reverse relation — a belongsTo’s children point at the anchor', () => {
+    /*
+      `Author.posts` is declared `belongsToMany`: the link lives on the post (`post.author →
+      author`), so the author's posts arrive over the anchor's *incoming* links. The plain
+      `{ id, predicate }` form walks only the outgoing ones and would answer every belongsTo
+      drill with nothing — which is exactly what a relation tree pulling `Author.posts`
+      children saw on AD4M. The traverse form carries `direction: 'in'`.
+    */
+    const withReverse = createAd4mQueryAdapter(() => [
+      {
+        name: 'Author',
+        targetClass: 'flux://author',
+        properties: [
+          {
+            name: 'posts',
+            predicate: 'flux://wrote',
+            type: 'uri',
+            isCollection: true,
+            required: false,
+            writable: true,
+            relatedEntity: 'Post',
+            reverse: true,
+          },
+        ],
+      },
+    ]);
+    const opts = withReverse.lower({
+      irVersion: 1,
+      entity: 'Post',
+      scope: { anchor: 'Author', via: 'posts', anchorId: 'a1' },
+    });
+    expect(opts).toMatchObject({ parent: { ids: ['a1'], predicate: 'flux://wrote', direction: 'in' } });
+  });
+
+  it('reads an inbound scope through the result’s own relation when the anchor does not declare it', () => {
+    /*
+      "What points at this topic through `about`": `about` is the position's field, not the topic's.
+      `direction: 'in'` reads `result --via--> anchor`, so `via` belongs to the entity being read —
+      looked up on the anchor alone, the graph's backward read (`entityExpander`) threw for every
+      relation a class holds toward another. A to-many here: through a to-one the read is a filter
+      instead (below).
+    */
+    const inbound = createAd4mQueryAdapter(() => [
+      { name: 'Topic', targetClass: 'x://topic', properties: [] },
+      {
+        name: 'Position',
+        targetClass: 'x://position',
+        properties: [
+          {
+            name: 'about',
+            predicate: 'x://about',
+            type: 'uri',
+            isCollection: true,
+            required: false,
+            writable: true,
+            relatedEntity: 'Topic',
+          },
+        ],
+      },
+    ]);
+    const opts = inbound.lower({
+      irVersion: 1,
+      entity: 'Position',
+      scope: { anchor: 'Topic', via: 'about', anchorId: ['t1', 't2'], direction: 'in' },
+    });
+    expect(opts).toMatchObject({ parent: { ids: ['t1', 't2'], predicate: 'x://about', direction: 'in' } });
+  });
+
+  it('reads an inbound scope through the result’s relation when anchor and result both declare the name', () => {
+    // Both classes hold an `about`, over different predicates. `result --about--> anchor` is the result's.
+    const prop = (predicate: string, relatedEntity: string) => ({
+      name: 'about',
+      predicate,
+      type: 'uri' as const,
+      // To-many, so the read stays a traversal; through a to-one it is a filter (below).
+      isCollection: true,
+      required: false,
+      writable: true,
+      relatedEntity,
+    });
+    const both = createAd4mQueryAdapter(() => [
+      { name: 'Topic', targetClass: 'x://topic', properties: [prop('x://topic_about', 'Topic')] },
+      { name: 'Position', targetClass: 'x://position', properties: [prop('x://position_about', 'Topic')] },
+    ]);
+    const opts = both.lower({
+      irVersion: 1,
+      entity: 'Position',
+      scope: { anchor: 'Topic', via: 'about', anchorId: ['t1'], direction: 'in' },
+    });
+    expect(opts).toMatchObject({ parent: { predicate: 'x://position_about', direction: 'in' } });
+  });
+
+  it('reads, for a scope naming no anchor, the relation called `via` that holds the query entity', () => {
+    const rel = (predicate: string, relatedEntity: string) => ({
+      name: 'sections',
+      predicate,
+      type: 'uri' as const,
+      isCollection: true,
+      required: false,
+      writable: true,
+      relatedEntity,
+    });
+    const models = (...entries: Array<[string, ReturnType<typeof rel>]>) =>
+      createAd4mQueryAdapter(() =>
+        entries.map(([name, property]) => ({ name, targetClass: `x://${name}`, properties: [property] })),
+      );
+    const scoped = (scope: Partial<Scope> = {}): QueryIR => ({
+      irVersion: 1,
+      entity: 'Section',
+      scope: { via: 'sections', anchorId: 'r1', ...scope },
+    });
+
+    // One entity's `sections` holds sections; another's of the same name holds something else.
+    const one = models(['Book', rel('x://book_sections', 'Section')], ['Shelf', rel('x://shelf_sections', 'Shelf')]);
+    expect(one.lower(scoped())).toMatchObject({ parent: { id: 'r1', predicate: 'x://book_sections' } });
+    // Two that agree on the predicate are one relation.
+    const agree = models(['Book', rel('x://sections', 'Section')], ['Part', rel('x://sections', 'Section')]);
+    expect(agree.lower(scoped())).toMatchObject({ parent: { predicate: 'x://sections' } });
+    // Two that disagree are ambiguous, and refused rather than read along the first found.
+    const disagree = models(
+      ['Book', rel('x://book_sections', 'Section')],
+      ['Part', rel('x://part_sections', 'Section')],
+    );
+    expect(() => disagree.lower(scoped())).toThrow(/ambiguous/);
+    // A named anchor still decides, whatever else declares the name.
+    expect(disagree.lower(scoped({ anchor: 'Part' }))).toMatchObject({ parent: { predicate: 'x://part_sections' } });
+  });
+
+  it('refuses a scope naming no anchor where a forward and a reverse relation share the predicate', () => {
+    // `Folder.items` writes `x://holds`; `Note.items` reads the same link from the other end. Asked
+    // which Notes are in `r1`'s items, one reading looks at r1's outgoing links and the other at its
+    // incoming ones.
+    const rel = (reverse: boolean) => ({
+      name: 'items',
+      predicate: 'x://holds',
+      type: 'uri' as const,
+      isCollection: true,
+      required: false,
+      writable: !reverse,
+      relatedEntity: 'Note',
+      ...(reverse ? { reverse: true, reverseOf: 'folder' } : {}),
+    });
+    const both = createAd4mQueryAdapter(() => [
+      { name: 'Folder', targetClass: 'x://Folder', properties: [rel(false)] },
+      { name: 'Note', targetClass: 'x://Note', properties: [rel(true)] },
+    ]);
+    const ir: QueryIR = { irVersion: 1, entity: 'Note', scope: { via: 'items', anchorId: 'r1' } };
+    expect(() => both.lower(ir)).toThrow(/ambiguous.*opposite ends/);
+    // One direction alone reads that direction.
+    const forward = createAd4mQueryAdapter(() => [
+      { name: 'Folder', targetClass: 'x://Folder', properties: [rel(false)] },
+      { name: 'Binder', targetClass: 'x://Binder', properties: [rel(false)] },
+    ]);
+    expect(forward.lower(ir)).toMatchObject({ parent: { id: 'r1', predicate: 'x://holds' } });
+    const backward = createAd4mQueryAdapter(() => [{ name: 'Note', targetClass: 'x://Note', properties: [rel(true)] }]);
+    expect(backward.lower(ir)).toMatchObject({ parent: { ids: ['r1'], predicate: 'x://holds', direction: 'in' } });
+  });
+
   it('throws (surfaced, not silent) when the relation is not in the manifest', () => {
     const ir: QueryIR = {
       irVersion: 1,
@@ -227,6 +440,76 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
       scope: { anchor: 'Conversation', via: 'nope', anchorId: 'c1' },
     };
     expect(() => adapter.lower(ir)).toThrow(/cannot resolve scope/);
+  });
+});
+
+/*
+  "What points at these through `via`", where `via` is a to-one on the result's own class, is a
+  condition on the record's own field. The graph's host made this rewrite for its own reads; in the
+  adapter it applies to every read, and the cases it must not touch are the ones it moved with.
+*/
+describe('adapter.lower — an inbound scope through the result’s own to-one is a filter', () => {
+  const prop = (name: string, extra: Partial<EntityManifestEntry['properties'][number]> = {}) => ({
+    name,
+    predicate: `x://${name}`,
+    type: 'uri' as const,
+    isCollection: false,
+    required: false,
+    writable: true,
+    ...extra,
+  });
+  const positions = createAd4mQueryAdapter(() => [
+    { name: 'Topic', targetClass: 'x://Topic', properties: [] },
+    {
+      name: 'Position',
+      targetClass: 'x://Position',
+      properties: [
+        prop('about', { relatedEntity: 'Topic' }),
+        prop('tags', { relatedEntity: 'Tag', isCollection: true }),
+        prop('topic', { relatedEntity: 'Topic', reverse: true }),
+      ],
+    },
+  ]);
+  const inbound = (via: string, extra: Record<string, unknown> = {}) =>
+    positions.lower({
+      irVersion: 1,
+      entity: 'Position',
+      scope: { anchor: 'Topic', via, anchorId: ['t1', 't2'], direction: 'in', ...extra },
+    }) as Record<string, unknown>;
+
+  it('reads the anchors as a condition on the field, with no traversal', () => {
+    const opts = inbound('about');
+    expect(opts.where).toEqual({ about: ['t1', 't2'] });
+    expect(opts).not.toHaveProperty('parent');
+  });
+
+  it('narrows by a where on the same field rather than replacing it', () => {
+    const opts = positions.lower({
+      irVersion: 1,
+      entity: 'Position',
+      filter: { field: 'about', op: 'in', value: ['t1', 't9'] },
+      scope: { anchor: 'Topic', via: 'about', anchorId: ['t1', 't2'], direction: 'in' },
+    }) as Record<string, unknown>;
+    expect(JSON.stringify(opts.where)).toContain('t9');
+    expect(JSON.stringify(opts.where)).toContain('t2');
+  });
+
+  it('leaves a to-many, a reverse relation, a walk and a per-anchor bound as a traversal', () => {
+    expect(inbound('tags')).toHaveProperty('parent');
+    expect(inbound('topic')).toHaveProperty('parent');
+    expect(inbound('about', { transitive: true })).toHaveProperty('parent');
+    expect(inbound('about', { levels: [3] })).toHaveProperty('parent');
+    expect(inbound('about', { limitPerAnchor: 2 })).toHaveProperty('parent');
+  });
+
+  it('leaves an outward scope alone', () => {
+    const opts = positions.lower({
+      irVersion: 1,
+      entity: 'Tag',
+      scope: { anchor: 'Position', via: 'tags', anchorId: 'p1' },
+    }) as Record<string, unknown>;
+    expect(opts).toHaveProperty('parent');
+    expect(opts).not.toHaveProperty('where');
   });
 });
 

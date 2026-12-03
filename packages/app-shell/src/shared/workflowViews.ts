@@ -17,8 +17,11 @@ import type {
 import { allowedMoves, approvalsFor, evidenceFor } from '@we/backend-shared';
 
 import { subjectOfEvidence } from './evidenceSubjects';
+import { selfDids } from './personProfile';
+import { modelLabel } from './shapes/recordDisplay';
 import { stateLabelOf } from './workflowDraft';
 import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './workflowLanes';
+import { subjectLabel, type SubjectName } from './workflowSubjects';
 
 /** The role task states and the workflow editor both write: holders of an involvement kind on the record. */
 export function involvementRole(kind: string): AgentQuery {
@@ -250,8 +253,13 @@ export function editorView(
 }
 
 export interface RecordView {
+  /** The record's id again, as `id`: a row with one keeps its place in a list as the list is rebuilt. */
+  id: string;
   record: string;
+  /** What the record is called: its name, else its kind and a short id. Never empty. */
   title: string;
+  /** What kind of record it is ("Task"), or empty where that is not known yet. */
+  kind: string;
   /** When it entered the workflow, as an ISO date for a timestamp; empty where the backend cannot say. */
   startedAt: string;
   state: string | null;
@@ -264,7 +272,7 @@ export interface RecordView {
     approvers: string[];
     needs: number;
     note: string;
-    /** The viewer has asked for it. */
+    /** The viewer has asked for it, from any of their devices. */
     mine: boolean;
   }[];
   walk: { name: string; label: string; at: 'done' | 'current' | 'ahead' }[];
@@ -293,14 +301,18 @@ export function recordView(
   definition: WorkflowDefinition,
   model: WorkflowLanes,
   item: WorkflowItem,
-  title: string,
-  me: string | undefined,
+  subject: SubjectName,
+  /** Every DID that is the viewer (`identity.ownDids`), or one: an ask from their other computer is theirs. */
+  me: string | readonly string[] | undefined,
   labels: WorkflowLabels = defaultLabels,
 ): RecordView {
   const walk = walkOf(definition, model, item.state);
+  const selves = selfDids(me);
   return {
+    id: item.record,
     record: item.record,
-    title,
+    title: subjectLabel(subject, item.record),
+    kind: subject.entity ? modelLabel(subject.entity) : '',
     startedAt: isoOf(item.since),
     state: item.state,
     stateLabel: item.state ? labels.state(item.state) : '',
@@ -311,7 +323,7 @@ export function recordView(
       approvers: move.approvers,
       needs: approvalsFor(definition.states.find((s) => s.name === move.to)).count,
       note: move.note ?? '',
-      mine: Boolean(me && move.approvers.includes(me)),
+      mine: move.approvers.some((did) => selves.has(did)),
     })),
     walk: walk.steps.map((step) => ({ ...step, label: labels.state(step.name) })),
     next: walk.next.map((name) => ({ name, label: labels.state(name) })),

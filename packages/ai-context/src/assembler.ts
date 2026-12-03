@@ -1,77 +1,87 @@
+import { describeEffects } from '@we/entities';
+
 import type {
   AssembledContext,
   ComponentEntry,
   EntityEntry,
   ForeignElementEntry,
   ModuleCatalogEntry,
+  OperationEntry,
   PluginCatalog,
   PrimitiveEntry,
   TokenCategory,
 } from './types.js';
 
 /**
+ * The reference as its separate sections, each formatted and ready to place. The generate script
+ * puts each in the file of the folder it describes (`layout.ts`); `assembleReference` joins them
+ * into the one text the in-app AI is handed. A section a deployment has nothing for is empty.
+ */
+export function referenceSections(context: AssembledContext) {
+  const { fragments } = context;
+  return {
+    // Structure, dynamic logic, block structures
+    schemaOperators: fragments.schemaOperators.trim(),
+    componentRegistry: formatComponentRegistry(context.primitives, context.components),
+    foreignElements: context.foreignElements?.length ? formatForeignElements(context.foreignElements) : '',
+    // Sub-registries a component resolves by name: the props above are unusable without them, since
+    // `layout.type` is documented as a string and the names that string may hold live here.
+    pluginRegistryIntro: context.pluginCatalogs?.length ? PLUGIN_REGISTRY_INTRO : '',
+    pluginCatalogs: (context.pluginCatalogs ?? []).map((catalog) => ({
+      component: catalog.component,
+      text: formatPluginCatalog(catalog),
+    })),
+    designSystemProps: fragments.designSystemProps.trim(),
+    tokens: formatTokens(context.tokens),
+    models: context.models.length > 0 ? formatEntities(context.models) : '',
+    stores: fragments.stores.trim(),
+    modules: context.modules?.length ? formatModules(context.modules) : '',
+    operations: formatOperations(context.operations ?? []),
+    storePatterns: fragments.storePatterns.trim(),
+    patterns: fragments.patterns.trim(),
+    routing: fragments.routing.trim(),
+    panels: fragments.panels.trim(),
+    rules: fragments.rules.trim(),
+  };
+}
+
+/**
  * Assemble a formatted text reference from structured context.
  * Returns facts only — no framing or persona instructions.
- * Consumers add their own intent (generate script adds instruction-file framing,
- * in-app AI adds chat framing).
+ * Consumers add their own intent (in-app AI adds chat framing).
  */
-export function assembleReference(ctx: AssembledContext): string {
-  const context = ctx;
-  const sections: string[] = [];
+export function assembleReference(context: AssembledContext): string {
+  const s = referenceSections(context);
+  const pluginRegistries = [s.pluginRegistryIntro, ...s.pluginCatalogs.map((c) => c.text)].filter(Boolean);
 
-  // Schema operators (structure, dynamic logic, block structures)
-  sections.push(context.fragments.schemaOperators.trim());
-
-  // Component registry
-  sections.push(formatComponentRegistry(context.primitives, context.components));
-  if (context.foreignElements?.length) sections.push(formatForeignElements(context.foreignElements));
-
-  // Sub-registries a component resolves by name. Immediately after the component registry, because
-  // the props above are unusable without them: `layout.type` is documented as a string, and the names
-  // that string may hold live here.
-  if (context.pluginCatalogs?.length) {
-    sections.push(formatPluginCatalogs(context.pluginCatalogs));
-  }
-
-  // Design system props (inherited by all primitives)
-  sections.push(context.fragments.designSystemProps.trim());
-
-  // Design tokens
-  sections.push(formatTokens(context.tokens));
-
-  // Models
-  if (context.models.length > 0) {
-    sections.push(formatEntities(context.models));
-  }
-
-  // Stores
-  sections.push(context.fragments.stores.trim());
-
-  // Feature modules — the deployment's, with everything a schema may name of each. After the stores,
-  // since `modules.<id>.*` reads like one more store, and before the patterns that place their parts.
-  if (context.modules?.length) {
-    sections.push(formatModules(context.modules));
-  }
-
-  // Store patterns
-  sections.push(context.fragments.storePatterns.trim());
-
-  // Ready-made shapes. After the stores and their patterns — a recipe names both, so it only reads
-  // once the vocabulary underneath it has been introduced — and before the rules, which are the
-  // short prohibitions a reader should meet last.
-  sections.push(context.fragments.patterns.trim());
-
-  // Routing
-  sections.push(context.fragments.routing.trim());
-
-  // Panels. After routing, because a section's own layout is read against the routes it renders at,
-  // and before the rules — the panel-versus-flow test is guidance rather than a prohibition.
-  sections.push(context.fragments.panels.trim());
-
-  // Rules
-  sections.push(context.fragments.rules.trim());
-
-  return sections.join('\n\n---\n\n');
+  return [
+    s.schemaOperators,
+    s.componentRegistry,
+    s.foreignElements,
+    pluginRegistries.join('\n\n'),
+    s.designSystemProps,
+    s.tokens,
+    s.models,
+    s.stores,
+    // Feature modules — the deployment's, with everything a schema may name of each. After the stores,
+    // since `modules.<id>.*` reads like one more store, and before the patterns that place their parts.
+    s.modules,
+    // Declared operations — after the stores and modules, since an operation is one more thing a
+    // handler invokes, and before the patterns that would use one.
+    s.operations,
+    s.storePatterns,
+    // Ready-made shapes. After the stores and their patterns — a recipe names both, so it only reads
+    // once the vocabulary underneath it has been introduced — and before the rules, which are the
+    // short prohibitions a reader should meet last.
+    s.patterns,
+    s.routing,
+    // Panels. After routing, because a section's own layout is read against the routes it renders at,
+    // and before the rules — the panel-versus-flow test is guidance rather than a prohibition.
+    s.panels,
+    s.rules,
+  ]
+    .filter(Boolean)
+    .join('\n\n---\n\n');
 }
 
 /**
@@ -80,7 +90,7 @@ export function assembleReference(ctx: AssembledContext): string {
  * A primitive's docblock is prose written for whoever opens the file, and several of them use `##`
  * to organise a long explanation. Emitted verbatim into this reference those become **top-level
  * headings of the reference itself**: `we-draggable` and `we-drop-zone` alone contributed fifteen,
- * so `AGENTS.md` claimed sections called "Keyboard", "One element, not two" and "It emits intent,
+ * so the generated reference claimed sections called "Keyboard", "One element, not two" and "It emits intent,
  * it never mutates" between "Component Registry" and "Design System Props". Anything reading the
  * document by heading — a person scanning it, a tool chunking it — reads that as structure.
  *
@@ -129,7 +139,7 @@ function formatComponentRegistry(primitives: PrimitiveEntry[], components: Compo
   const lines: string[] = [
     '## Component Registry',
     '',
-    'Most @we/primitives also accept Design System Props (see next section for details and exceptions).',
+    'Most @we/primitives also accept Design System Props (see Design System Props for details and exceptions).',
   ];
 
   // Primitives
@@ -198,31 +208,34 @@ function formatComponentRegistry(primitives: PrimitiveEntry[], components: Compo
  * Grouped by category rather than listed flat because the question an author has is always
  * "what can `layout.type` be?", never "what plugins exist?".
  */
-function formatPluginCatalogs(catalogs: PluginCatalog[]): string {
-  const lines: string[] = ['## Component Plugin Registries', ''];
-  lines.push(
-    'Some components resolve named plugins from their props. These are the names each accepts —',
-    'a name not listed here does not exist, and the component will warn rather than render.',
-    '',
-  );
+const PLUGIN_REGISTRY_INTRO = [
+  '## Component Plugin Registries',
+  '',
+  'Some components resolve named plugins from their props. These are the names each accepts —',
+  'a name not listed here does not exist, and the component will warn rather than render.',
+].join('\n');
 
-  for (const catalog of catalogs) {
-    lines.push(`### ${catalog.component}`);
-    if (catalog.description) lines.push('', catalog.description);
+/**
+ * One component's plugin registry, grouped by the slot a name plugs into.
+ *
+ * Grouped by category rather than listed flat because the question an author has is always
+ * "what can `layout.type` be?", never "what plugins exist?".
+ */
+function formatPluginCatalog(catalog: PluginCatalog): string {
+  const lines: string[] = [`### ${catalog.component}`];
+  if (catalog.description) lines.push('', catalog.description);
 
-    const categories = [...new Set(catalog.plugins.map((p) => p.category))];
-    for (const category of categories) {
-      lines.push('', `**${category}**`, '');
-      for (const plugin of catalog.plugins.filter((p) => p.category === category)) {
-        lines.push(`- \`${plugin.id}\`${plugin.description ? ` — ${plugin.description}` : ''}`);
-        for (const option of plugin.options ?? []) {
-          const note = option.description ? ` — ${option.description}` : '';
-          lines.push(`  - ${option.name}: ${option.type}${note}`);
-        }
-        if (plugin.example) lines.push(`  - Example: \`${plugin.example}\``);
+  const categories = [...new Set(catalog.plugins.map((p) => p.category))];
+  for (const category of categories) {
+    lines.push('', `**${category}**`, '');
+    for (const plugin of catalog.plugins.filter((p) => p.category === category)) {
+      lines.push(`- \`${plugin.id}\`${plugin.description ? ` — ${plugin.description}` : ''}`);
+      for (const option of plugin.options ?? []) {
+        const note = option.description ? ` — ${option.description}` : '';
+        lines.push(`  - ${option.name}: ${option.type}${note}`);
       }
+      if (plugin.example) lines.push(`  - Example: \`${plugin.example}\``);
     }
-    lines.push('');
   }
 
   return lines.join('\n').trim();
@@ -258,8 +271,10 @@ function formatEntities(models: EntityEntry[]): string {
       meaning nothing. It is the field a text block's entire inline structure lives in, so a schema
       author reading this had a name, a type of `json`, and no way to find out what is in it.
     */
-    'A `json` field is a stored blob rather than a queryable value. `TextBlock.marks` is the one worth',
-    'knowing: it holds inline structure over `text` as standoff annotations — a JSON array of',
+    'A `json` field holds a structured value — a list or an object, read and written as one, never as',
+    'text to parse — and is not a queryable value. The space settings among them (`Space.enabledViews`,',
+    '`Space.moduleSettings`, …) are read through the spaceStore members that resolve them. `TextBlock.marks` is the',
+    'one worth knowing: it holds inline structure over `text` as standoff annotations — a list of',
     '`{ start, end, type, ...data }` ranges, offsets in Unicode **code points** — with types `strong`,',
     '`em`, `underline`, `strike`, `code`, `link` (`href`), `nodeLink` and `mention` (`did`). A block',
     'with `text` and no `marks` is one unmarked span, which is why a transcriber can write a',
@@ -303,6 +318,61 @@ function formatEntities(models: EntityEntry[]): string {
  * and a hand-kept list would be a second source that drifts. Members carry the sentence they were
  * marked with, so a store member reaches an author with its meaning, as host store members do.
  */
+/**
+ * The declared operations this build registers, from the registry — never written by hand, so what
+ * the reference says an operation takes and writes is what its definition says.
+ */
+function formatOperations(operations: OperationEntry[]): string {
+  const lines: string[] = [
+    '## Declared Operations',
+    '',
+    'An operation is a named write of several records, or a read deciding a write, declared as data and',
+    'run as one transaction: everything it writes lands together or not at all. Reach for one where it',
+    'exists rather than chaining record.create calls through onSuccess — a chain that fails half way',
+    'leaves half its records behind.',
+    '',
+    'Invoke one as ops.<namespace>.<name>, with ONE argument, its params as an object:',
+    '{ "$invoke": "ops.core.example", "args": [{ "title": { "$": "local.title" } }] }',
+    'A second argument { "dataset": "datasetStore.rootDataset" } targets another dataset, exactly as',
+    'record.create takes one; without it the operation runs in the space on screen, as the signed-in',
+    'person. onSuccess reads what it returns as result. A failure reaches onError with result.message',
+    '(said for the person) and result.code (notFound, refused, a check the operation names, …), and',
+    'the person is told in a toast either way.',
+    '',
+    'An operation that writes is a write for the rule above: it runs only when somebody asked for it.',
+    'One that deletes or takes records out of a relation is confirmed by the host first, as',
+    'record.delete is — do not put a confirmation of your own in front of it. A template reaches an',
+    'operation only where it could make the same writes one at a time. One that writes a record of a',
+    'type chosen when it is called (any record type, any block type) is judged on each call by the',
+    'record it is handed: the same call may delete a post and be refused a task state, failing with',
+    'result.code notGranted.',
+    '',
+    'The namespace is who declared it: core for WE, a module id for a module, a bundle id for an app.',
+    'An app installed at runtime brings its own, which this list does not show.',
+  ];
+  if (!operations.length) {
+    lines.push('', 'This build registers no operations yet.');
+    return lines.join('\n');
+  }
+  for (const entry of operations) {
+    lines.push('', `- ops.${entry.name} — ${entry.description}`);
+    const params = Object.entries(entry.params);
+    lines.push(
+      params.length
+        ? `  Params: ${params
+            .map(
+              ([name, param]) =>
+                `${name}: ${param.type}${param.required ? ' (required)' : ''}${param.description ? ` — ${param.description}` : ''}`,
+            )
+            .join('; ')}`
+        : '  Params: none',
+    );
+    lines.push(`  Returns: ${entry.returns ? 'a value, read in onSuccess as result' : 'nothing'}`);
+    lines.push(`  Writes: ${describeEffects(entry.effects as Parameters<typeof describeEffects>[0])}`);
+  }
+  return lines.join('\n');
+}
+
 function formatModules(modules: ModuleCatalogEntry[]): string {
   const lines: string[] = [
     '## Feature Modules',
@@ -311,8 +381,9 @@ function formatModules(modules: ModuleCatalogEntry[]): string {
     'parts a template places with `{ "type": "$part", "props": { "id": "<id>.<part>" } }`, panels a',
     'template places or supplies through `meta.panels` (`{ "module": "<id>", "dock": "<panel>" }`), and',
     'functions expressions call like the host functions above. A template that reaches a module by name',
-    'declares it: `meta.requires.modules: ["<id>"]`. Reading `{ "$": "modules.<id>" }` bare is how a template',
-    'depends on a module that may not be installed.',
+    'declares it: `meta.requires.modules: ["<id>"]`, or `meta.requires.optionalModules: ["<id>"]` when it does',
+    'without the module where it is absent. Reading `{ "$": "modules.<id>" }` bare is how a template asks',
+    'whether a module it uses optionally is installed.',
   ];
 
   for (const mod of modules) {

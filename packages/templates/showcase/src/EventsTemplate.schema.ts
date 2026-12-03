@@ -23,7 +23,7 @@ import { agentByline, collectionFeed, emptyState, peopleRow } from '@we/template
 import { composerModal, KIND } from './shared.ts';
 
 /** Am I on this roster? `in` over the DID list — membership, not a scan. */
-const isAttending = (as: string) => ({ $: `me.did in ${as}.participants` });
+const isAttending = (as: string) => ({ $: `${as}.participants.exists(p, p in identity.ownDids)` });
 
 const rsvpButton = (as: string): SchemaNode => ({
   type: '$if',
@@ -97,6 +97,7 @@ const eventCard: SchemaNode = {
 };
 
 export const eventsTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: {
     name: 'Events',
     description: 'Events with RSVPs, built from participants, event blocks and the calendar.',

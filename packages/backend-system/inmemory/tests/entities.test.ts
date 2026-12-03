@@ -165,22 +165,76 @@ describe('relations', () => {
   });
 });
 
-describe('live queries', () => {
-  it('pushes the current results, then again on every write to that dataset', async () => {
-    const seen = vi.fn();
-    const live = Space.query(dataset, { order: { name: 'asc' } });
+/*
+  A key this backend does not read used to be dropped without a word, so a read meant for another
+  backend's names answered a different question — the way a field list sent as `select` to a backend
+  reading `properties` brought back every field, and tests here passed. Refused now, with where it was.
+*/
+describe('what a read may say', () => {
+  async function templateWithShot() {
+    const template = await Template.create(dataset, { name: 'Docs' });
+    const shot = await ImageBlock.create(dataset, { src: 'inmemory://shot.png', altText: 'A shot' });
+    await (template as unknown as { addScreenshots(i: unknown): Promise<void> }).addScreenshots(shot);
+  }
 
-    const initial = await live.subscribe(seen);
-    expect(initial).toHaveLength(0);
-    expect(seen).toHaveBeenCalledTimes(1);
+  it('refuses a key it does not read, at the top of a read and inside an include', async () => {
+    await expect(Space.findAll(dataset, { deepQuery: true })).rejects.toThrow(/does not read deepQuery/);
+    await expect(Template.findAll(dataset, { include: { screenshots: { linkStatus: 'shared' } } })).rejects.toThrow(
+      /does not read include\.screenshots\.linkStatus/,
+    );
+    await expect(
+      Template.findAll(dataset, { include: { $shotCount: { from: 'screenshots', count: true, offset: 2 } } }),
+    ).rejects.toThrow(/does not read include\.\$shotCount\.offset/);
+  });
+
+  it('reads `properties` inside an include as it does at the top of a read', async () => {
+    await templateWithShot();
+    for (const screenshots of [{ select: ['src'] }, { properties: ['src'] }]) {
+      const [loaded] = await Template.findAll(dataset, { include: { screenshots } });
+      const [shot] = loaded.screenshots as Record<string, unknown>[];
+      expect(shot.src).toBe('inmemory://shot.png');
+      expect(shot).not.toHaveProperty('altText');
+    }
+  });
+
+  it('accepts what a lowered read and the record contract carry that changes nothing here', async () => {
+    await templateWithShot();
+    // `subscribe` is in every lowered read; `polymorphic` asks for how this engine always reads.
+    const [loaded] = await Template.findAll(dataset, {
+      subscribe: false,
+      include: { screenshots: { polymorphic: true } },
+    });
+    expect(loaded.screenshots as unknown[]).toHaveLength(1);
+  });
+});
+
+describe('live queries', () => {
+  it('opens on the current results, then makes a snapshot per change to that dataset', async () => {
+    const live = Space.query(dataset, { order: { name: 'asc' } });
+    const seen: { names: string[]; initial: boolean }[] = [];
+    live.subscribe((s) => seen.push({ names: s.data!.results.map((r) => r.name as string), initial: s.initial }));
+
+    expect((await live.first).results).toHaveLength(0);
+    expect(seen).toEqual([{ names: [], initial: true }]);
 
     await Space.create(dataset, { name: 'New' });
-    expect(seen).toHaveBeenCalledTimes(2);
-    expect((seen.mock.lastCall?.[0] as { name: string }[])[0].name).toBe('New');
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen[1]).toEqual({ names: ['New'], initial: false });
 
     live.dispose();
     await Space.create(dataset, { name: 'Later' });
-    expect(seen).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    expect(seen).toHaveLength(2);
+  });
+
+  it('makes no new snapshot for a write that leaves the result as it was', async () => {
+    const live = Space.query(dataset, { where: { name: 'Nobody' } });
+    await live.first;
+    const opened = live.getSnapshot();
+    await Space.create(dataset, { name: 'Somebody' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(live.getSnapshot()).toBe(opened);
+    live.dispose();
   });
 });
 
@@ -209,31 +263,31 @@ describe("'' means empty, on this backend and in production", () => {
     reference implementation does is the definition, and a change to it has to be a deliberate one.
   */
   it('clears a property written as an empty string', async () => {
-    const space = await Space.create(dataset, { name: 'Test', description: 'Something' });
+    const space = await Space.create(dataset, { name: 'Test', defaultTemplateId: 'Something' });
 
-    await Space.update(dataset, space.id, { description: '' });
+    await Space.update(dataset, space.id, { defaultTemplateId: '' });
 
     const [read] = await Space.findAll(dataset);
-    expect(read.description).toBe('');
+    expect(read.defaultTemplateId).toBe('');
   });
 
   it('clears through an instance save as well as through update', async () => {
     // Two write paths, one contract. `save()` is what the block layer's reconcile uses.
-    await Space.create(dataset, { name: 'Test', description: 'Something' });
+    await Space.create(dataset, { name: 'Test', defaultTemplateId: 'Something' });
 
     const [instance] = await Space.findAll(dataset);
-    instance.description = '';
+    instance.defaultTemplateId = '';
     await instance.save();
 
     const [read] = await Space.findAll(dataset);
-    expect(read.description).toBe('');
+    expect(read.defaultTemplateId).toBe('');
   });
 
   it('leaves a field the update did not name alone', async () => {
     // The other half: clearing one property is not clearing the record.
-    const space = await Space.create(dataset, { name: 'Test', description: 'Something' });
+    const space = await Space.create(dataset, { name: 'Test', defaultTemplateId: 'Something' });
 
-    await Space.update(dataset, space.id, { description: '' });
+    await Space.update(dataset, space.id, { defaultTemplateId: '' });
 
     const [read] = await Space.findAll(dataset);
     expect(read.name).toBe('Test');
@@ -361,5 +415,39 @@ describe('an absent property, and what the two backends do with it', () => {
       where: { OR: [{ avatar: '' }, { avatar: { exists: false } }] },
     });
     expect(found.map((s) => s.name)).toEqual(['Bare']);
+  });
+});
+
+describe('json properties', () => {
+  it('keeps its own copy of a value, so changing one in hand changes nothing until it is saved', async () => {
+    const views = ['posts', 'board'];
+    const space = await Space.create(dataset, { name: 'Copy', enabledViews: views });
+    views.push('calendar');
+    (space.enabledViews as string[]).push('map');
+    const [read] = await Space.findAll(dataset, { where: { id: space.id } });
+    expect(read.enabledViews).toEqual(['posts', 'board']);
+
+    (read.enabledViews as string[]).push('calendar');
+    await read.save();
+    const [saved] = await Space.findAll(dataset, { where: { id: space.id } });
+    expect(saved.enabledViews).toEqual(['posts', 'board', 'calendar']);
+  });
+
+  it('takes text as JSON, and refuses text that is not JSON or a value that is text', async () => {
+    const space = await Space.create(dataset, { name: 'Text', moduleSettings: '{"call":{"on":true}}' });
+    expect(space.moduleSettings).toEqual({ call: { on: true } });
+    await expect(Space.create(dataset, { name: 'Bad', enabledViews: 'posts,board' })).rejects.toThrow(/not JSON/);
+    await expect(Space.create(dataset, { name: 'Bad', enabledViews: '"posts"' })).rejects.toThrow(/not text/);
+  });
+
+  it('reads a stored value that is text and not JSON as absent, reporting it once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const space = await Space.create(dataset, { name: 'Old' });
+    (dataset.tables.Space[0] as Record<string, unknown>).archivedWorkflows = 'not json';
+    const [read] = await Space.findAll(dataset, { where: { id: space.id } });
+    expect(read.archivedWorkflows).toBeUndefined();
+    await Space.findAll(dataset, { where: { id: space.id } });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

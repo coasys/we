@@ -1,0 +1,145 @@
+/**
+ * V1 — Space. Alice makes a shared space from the Coasys starter; Bob opens her invite link and joins.
+ */
+import assert from 'node:assert/strict';
+
+import { createSpace } from '../steps/space.mjs';
+import { until, vertical, world } from './context.mjs';
+import { shaclNames, spacePerspective } from './dna.mjs';
+import { joinButton, openSpaceSettings, treeRow } from './steps.mjs';
+
+const SPACE = 'Coasys team';
+
+vertical('V1 space: create, invite, join', (v) => {
+  let alice, bob, shared, perspective, bobPerspective;
+
+  v.step('Alice creates a shared space from the starter', async () => {
+    alice = await v.person('Alice');
+    shared = await createSpace(alice.page, alice.account, SPACE);
+    assert.match(shared, /^neighbourhood:\/\//, 'the space is a neighbourhood');
+    perspective = await spacePerspective(alice.client, shared);
+  });
+
+  v.step('the empty space shows its starting state and its tree', async () => {
+    const { page } = alice;
+    await page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
+    await page.getByText('A space starts with a conversation').first().waitFor();
+    await page.getByText('Nothing said here yet.', { exact: false }).first().waitFor();
+    // Active flows at the top is what is running; the flows written are under Social DNA.
+    for (const row of [/^Feed/, /^Calls/, /^Active flows/, /^People 1/, /^Social DNA \d+/]) {
+      await treeRow(page, row).first().waitFor({ timeout: 30_000 });
+    }
+    await page.getByRole('button', { name: 'Send to the space' }).waitFor();
+  });
+
+  v.step('the starter records exist in the space', async () => {
+    const names = await until(
+      () => shaclNames(perspective),
+      (n) => n.includes('TaskBlock'),
+      {
+        timeout: 120_000,
+        what: 'the starter SHACL shapes',
+      },
+    );
+    for (const shape of ['TaskBlock', 'CollectionBlock', 'TextBlock', 'EventBlock']) {
+      assert.ok(names.includes(shape), `${shape} is a shape of the space (has: ${names.join(', ')})`);
+    }
+    // Made from Coasys's kit, the space is set up for Coasys: its conversation types, in its own vocabulary.
+    const coasys = await until(
+      () => shaclNames(perspective),
+      (n) => ['AgendaItem', 'DiscussionTopic', 'Position', 'Question'].every((name) => n.includes(name)),
+      { timeout: 60_000, what: 'Coasys’s conversation record types, set up with the space' },
+    );
+    assert.ok(coasys.includes('Question'), `the space has Coasys's record types (has: ${coasys.join(', ')})`);
+    const workflows = await until(
+      () => alice.ports.workflows.list(perspective),
+      (rows) => rows.some((w) => w.name === 'ConversationTopic'),
+      { timeout: 60_000, what: 'the ConversationTopic workflow, installed with the space' },
+    );
+    assert.ok(workflows.some((w) => w.name === 'ConversationTopic'));
+    // Social DNA lists the classes; a class's records are on its own page, opened from its tile.
+    await alice.page.goto(`${(await world()).app.url}/space/${shared.replace('neighbourhood://', '')}/dna`);
+    await alice.page.getByRole('button', { name: 'Task TaskBlock' }).waitFor({ timeout: 60_000 });
+    await alice.page.getByRole('button', { name: 'Task states TaskState' }).click();
+    for (const row of ['To do', 'Doing', 'Done']) {
+      await alice.page
+        .getByRole('button', { name: new RegExp(`^${row}\\b`) })
+        .first()
+        .waitFor({ timeout: 60_000 });
+    }
+  });
+
+  v.step('Space settings show the invite link', async () => {
+    const { page } = alice;
+    await openSpaceSettings(page, 'About');
+    await page.getByText('Anyone with this link can open the space and choose to join it.').waitFor();
+    await page
+      .getByText(`/space/${shared.replace('neighbourhood://', '')}`)
+      .first()
+      .waitFor();
+  });
+
+  v.step('Bob opens the invite link and joins', async () => {
+    bob = await v.person('Bob');
+    const { app } = await world();
+    await bob.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}`);
+    await joinButton(bob.page).click({ timeout: 120_000 });
+    bobPerspective = await spacePerspective(bob.client, shared);
+    await bob.page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
+  });
+
+  /**
+   * What each executor says of the space when the members do not show (we#609): the perspective's
+   * sync state and who the neighbourhood lists, for both people. The screen alone says only that a
+   * row never came, and the cause may be a link language that did not sync.
+   */
+  async function membershipFacts() {
+    const facts = {};
+    // Each executor has its own local perspective for the space, with its own UUID.
+    for (const [name, who, own] of [
+      ['alice', alice, perspective],
+      ['bob', bob, bobPerspective],
+    ]) {
+      facts[name] = {
+        state: await who.client.perspective
+          .byUUID(own?.uuid)
+          .then((p) => p?.state ?? null)
+          .catch((e) => `unreadable: ${e.message}`),
+        otherAgents: await who.client.neighbourhood.otherAgents(own?.uuid).catch((e) => `unreadable: ${e.message}`),
+      };
+    }
+    return facts;
+  }
+
+  async function bothSeeTwoMembers() {
+    for (const who of [alice, bob]) {
+      const { app } = await world();
+      await who.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}/people`);
+      await treeRow(who.page, /^People 2/).waitFor({ timeout: 180_000 });
+      for (const name of ['Alice', 'Bob']) {
+        await who.page
+          .getByRole('button', { name: new RegExp(`${name}$`) })
+          .first()
+          .waitFor({ timeout: 120_000 });
+      }
+    }
+    const others = await until(
+      () => alice.client.neighbourhood.otherAgents(perspective.uuid),
+      (dids) => dids.includes(bob.did),
+      { timeout: 120_000, what: "Bob among the space's other agents" },
+    );
+    assert.ok(others.includes(bob.did));
+  }
+
+  v.step('both see two members', async () => {
+    try {
+      await bothSeeTwoMembers();
+    } catch (error) {
+      error.message += `\nThe executors' view of the space: ${JSON.stringify(await membershipFacts(), null, 2)}`;
+      throw error;
+    }
+  });
+
+  v.todo('"+ Invite" in the tree: invite people from the space tree');
+  v.todo('the agent badge: an agent shows as a member of the space, marked as an agent');
+});

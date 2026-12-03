@@ -4,6 +4,8 @@
   without a document.
 */
 import { tallyEverything, tallySignals } from '@we/components/signals';
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+import { compareWritten } from '@we/optimism';
 
 /**
  * What a record's reactions say, as one number.
@@ -33,65 +35,35 @@ import { tallyEverything, tallySignals } from '@we/components/signals';
  * Retired types count toward that total, which is a decision: somebody reacted, and a number that
  * fell when a community tidied its vocabulary would be reporting the tidying.
  *
+ * ## One reaction per person
+ *
+ * A person may react from two devices, each signing under its own DID, and both reactions can stand:
+ * each device's `core.upsertSignal` replaces only what that device gave. Only a person's newest counts
+ * — by who the host says each DID speaks for (`host.personOf`), and `compareWritten`'s order — so
+ * every reader counts the same people the same way.
+ *
  * Total, like every function an expression can call — anything that is not a list of signals
  * answers 0 rather than throwing.
  */
-export function signalTally(options: unknown): number {
+export function signalTally(options: unknown, host: FunctionHost = NO_FUNCTION_HOST): number {
   const { signals, type } = (options ?? {}) as { signals?: unknown; type?: unknown };
   if (!Array.isArray(signals)) return 0;
-  const rows = signals.filter(
-    (s) => s && typeof s === 'object' && typeof (s as { value?: unknown }).value === 'number',
+  type Row = { value: number; author?: unknown; id?: unknown; createdAt?: unknown; signalTypeId?: unknown };
+  const valued = signals.filter(
+    (s): s is Row => !!s && typeof s === 'object' && typeof (s as { value?: unknown }).value === 'number',
   );
+  // Per type as well as per person: without a type the total is of people per type, summed.
+  const newest = new Map<string, Row>();
+  valued.forEach((row, i) => {
+    const who =
+      typeof row.author === 'string' && row.author ? host.personOf(row.author) || row.author : `\u0000row:${i}`;
+    const key = `${typeof row.signalTypeId === 'string' ? row.signalTypeId : ''}\u0000${who}`;
+    const best = newest.get(key);
+    if (!best || compareWritten(row, best) > 0) newest.set(key, row);
+  });
+  const rows = [...newest.values()];
   if (!type || typeof type !== 'object' || typeof (type as { mode?: unknown }).mode !== 'string') {
     return tallyEverything(rows as never);
   }
   return tallySignals(type as never, rows as never);
-}
-
-/**
- * A record's reactions with this agent's own newest answer in place, whether or not it has been read
- * back yet.
- *
- * The overlay every reaction surface draws through. A reaction is a press-and-see control, and the
- * write it makes is answered by a subscription a second later — so without this the glyph stays
- * unfilled, the count stays put, and the press reads as having failed. `signalOptimism` holds what
- * was written; this is where the holds meet the list.
- *
- * The **list**, rather than the count, because everything a surface draws comes off it: the tally
- * reads it for the number, the mark reads it for whether the reaction is yours, and the control
- * reads it for which star to fill. Overlaying the list is what makes all three agree by
- * construction — overlay the count alone and the heart sits unfilled beside a number that moved,
- * which reads as somebody else's reaction arriving rather than as your own registering.
- *
- * Returns the **same array** when nothing is held for this record and type, which is the ordinary
- * case on every frame: a fresh array per call would defeat every identity check downstream and
- * re-render each mark on every push.
- *
- * Total, like every function an expression can call.
- */
-export function reactions(options: unknown): unknown[] {
-  const { signals, record, type, me, pending } = (options ?? {}) as {
-    signals?: unknown;
-    record?: unknown;
-    type?: unknown;
-    me?: unknown;
-    pending?: unknown;
-  };
-  const rows: unknown[] = Array.isArray(signals) ? signals : [];
-  if (!Array.isArray(pending) || typeof record !== 'string' || typeof type !== 'string' || typeof me !== 'string') {
-    return rows;
-  }
-  const held = (pending as { record?: unknown; type?: unknown; value?: unknown }[]).find(
-    (entry) => entry?.record === record && entry?.type === type,
-  );
-  // `null` is a held WITHDRAWAL and has to reach the branch below; only an entry holding neither a
-  // number nor a withdrawal is nothing to apply.
-  if (!held || (typeof held.value !== 'number' && held.value !== null)) return rows;
-
-  // This agent's stored reaction of this type goes, whatever it says — the held one stands in for
-  // it, so changing a rating does not count twice and withdrawing one does not leave it behind.
-  const others = rows.filter((row) => (row as { author?: unknown } | null)?.author !== me);
-  // A withdrawal is `null`, not a zero: a zero is an ordinary reaction and is put back like any
-  // other. See `upsertSignal` for why the two stopped being the same thing.
-  return held.value === null ? others : [...others, { author: me, signalTypeId: type, value: held.value }];
 }

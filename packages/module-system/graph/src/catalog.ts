@@ -8,7 +8,7 @@
  * generated context — until it got one (`GLOBE_LAYER_CATALOG` in `@we/module-globe`).
  *
  * So the catalog is declared here and picked up by `@we/ai-context` (`context: { type: 'plugins' }` in
- * this package's `package.json`), landing in CLAUDE.md alongside the component registry. A module
+ * this package's `package.json`), landing in `packages/graph-system/AGENTS.md`. A module
  * contributing its own expander adds to its own catalog and is documented the same way — which is what
  * makes "describe the graph you want" keep working for plugins that did not exist when the engine was
  * written.
@@ -93,7 +93,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'pending',
           type: 'string[]',
           description:
-            'Record ids whose card stands for a suggestion nobody has agreed to yet — an extraction pass can stage a whole record, so it is on the canvas and answers every query the accepted ones do. Read onto the matching node as `data.pending`, for a style rule or a node action to pick up with `{ when: { "data.pending": true } }` — the `data.` prefix is required, since a bare key reads a node field rather than seeded data, and matches nothing here. Ids rather than a query because only the capability that staged them knows which they are.',
+            'Record ids whose card stands for a suggestion nobody has agreed to yet — an interpretation pass can stage a whole record, so it is on the canvas and answers every query the accepted ones do. Read onto the matching node as `data.pending`, for a style rule or a node action to pick up with `{ when: { "data.pending": true } }` — the `data.` prefix is required, since a bare key reads a node field rather than seeded data, and matches nothing here. Ids rather than a query because only the capability that staged them knows which they are.',
         },
         {
           name: 'changed',
@@ -117,7 +117,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'weigh',
           type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string }',
           description:
-            "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
+            "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
         },
         {
           name: 'weights',

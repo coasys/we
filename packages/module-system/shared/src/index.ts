@@ -19,9 +19,18 @@ export type {
 } from './call';
 export { coalesceByKey } from './coalesce';
 export { DEV_FEATURES } from './devFeatures';
-export { DEV_TOOLS_KEY, devToolsEnabled, setDevToolsMuted } from './devTools';
+export {
+  DEV_TOOLS_KEY,
+  devToolsEnabled,
+  setDevToolsMuted,
+  setTestPeopleOn,
+  TEST_PEOPLE_KEY,
+  testPeopleEnabled,
+} from './devTools';
 export type { InterpretationActivitySummary, InterpretationKernel } from './interpretation';
 export { KERNEL_NAMES } from './kernels';
+export { latest } from './latest';
+export type { Latest } from './latest';
 export { lintModule } from './lint';
 export type { ModuleLint } from './lint';
 export type {
@@ -53,6 +62,7 @@ export {
   moduleCapabilities,
   modulePredicatePrefix,
   modulePredicateViolations,
+  NO_FUNCTION_HOST,
   seedCapabilityToModule,
 } from './module';
 export type {
@@ -66,6 +76,7 @@ export type {
   DockEdge,
   DockMin,
   DockSize,
+  FunctionHost,
   ModuleCompatibility,
   ModuleContributions,
   ModuleDataset,
@@ -81,6 +92,7 @@ export type {
   ModuleIdentityAccess,
   ModuleLauncher,
   ModuleManifest,
+  ModuleOperations,
   ModulePart,
   PartInput,
   ModulePermission,

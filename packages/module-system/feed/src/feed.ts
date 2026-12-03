@@ -54,18 +54,20 @@ export interface FeedLine {
   updatedAt: string;
   author: string;
   text: string;
-  marks: string;
+  marks: unknown[];
   /** `spoken`, `typed`, `corrected`, or `''` — which, for a line WE did not write, is a bot's. */
   source: string;
   /** The call it was said in, or `''` for a message typed straight into the space. */
   call: string;
   callTitle: string;
   replyTo: { id: string; author: string; text: string } | null;
-  /** The line as one block for a renderer, when it has marks — see `lineContent`. */
+  /** The line as the blocks a renderer draws, or `null` for a line with no words — see `lineContent`. */
   content: Record<string, unknown>[] | null;
+  /** Sent from here and not yet read back — drawn at once, dimmed, until a read of the window has it. */
+  sending: boolean;
 }
 
-/** One thing extracted or made, grouped — see the module comment. */
+/** One thing interpretation found or somebody made, grouped — see the module comment. */
 export interface FeedActivity {
   kind: 'activity';
   id: string;
@@ -87,8 +89,19 @@ export type FeedRow = FeedLine | FeedActivity;
 export type FeedFind = (entity: string, query: RecordQuery) => Promise<Row[]>;
 
 export interface FeedWindowOptions {
-  /** The space collection. */
+  /**
+   * The collection the window is of: the space collection, or one call's. A call holds every line
+   * said and typed in it, and no calls of its own, so the same read is that call's Feed.
+   */
   root: string;
+  /**
+   * Where what extraction found is kept, when that is not `root` — the space collection, for the
+   * Feed of one call. Then only what was interpreted from `root` is drawn: the same groups the space's
+   * Feed draws for that call, read by the ids the call's own `extracted` names.
+   */
+  activityRoot?: string;
+  /** What an activity row calls `root` — "the space", or "this call". */
+  rootTitle?: string;
   /** How many rows the window holds. */
   shown: number;
   /** Anchored at the oldest end rather than the newest. */
@@ -110,6 +123,11 @@ export interface FeedWindowOptions {
    * {@link FeedReadStopped}.
    */
   stopped?: () => boolean;
+  /**
+   * The person an author speaks for (`ModuleIdentity.person`), so what one person made from two
+   * computers is one activity row rather than two. Each author is their own person without it.
+   */
+  personOf?: (author: string) => string;
 }
 
 /** What {@link readFeedWindow} rejects with when `stopped` says its answer is no longer wanted. */
@@ -161,12 +179,13 @@ function toLine(row: Row, call: string, callTitle: string): FeedLine {
     updatedAt: text(row.updatedAt),
     author: text(row.author),
     text: text(row.text),
-    marks: text(row.marks),
+    marks: Array.isArray(row.marks) ? row.marks : [],
     source: text(row.source),
     call,
     callTitle,
     replyTo: (row.replyTo as FeedLine['replyTo']) ?? null,
     content: lineContent(row),
+    sending: false,
   };
 }
 
@@ -175,12 +194,13 @@ export function groupActivity(
   records: { row: Row; entity: string }[],
   titles: ReadonlyMap<string, string>,
   pending: ReadonlySet<string> = new Set(),
+  personOf: (author: string) => string = (author) => author,
 ): FeedActivity[] {
   const sorted = [...records].sort((a, b) => timeOf(a.row) - timeOf(b.row));
   const groups: { key: string; last: number; rows: { row: Row; entity: string }[] }[] = [];
   for (const record of sorted) {
     const origin = idOf(record.row.extractedFrom);
-    const key = origin ? `from:${origin}` : `by:${text(record.row.author)}`;
+    const key = origin ? `from:${origin}` : `by:${personOf(text(record.row.author))}`;
     const at = timeOf(record.row);
     const open = groups.find((g) => g.key === key && at - g.last <= ACTIVITY_GROUP_MS);
     if (open) {
@@ -238,17 +258,34 @@ export const CALL_FIELDS = ['title', 'createdAt'];
 export async function readFeedWindow(
   find: FeedFind,
   options: FeedWindowOptions,
-): Promise<{ rows: FeedRow[]; hasMore: boolean }> {
+): Promise<{ rows: FeedRow[]; hasMore: boolean; parts?: FeedWindowParts }> {
   const { root, shown, fromStart } = options;
   if (!root) return { rows: [], hasMore: false };
+  const activityRoot = options.activityRoot || root;
   const order: 'asc' | 'desc' = fromStart ? 'asc' : 'desc';
-  const before = (a: number, b: number) => (fromStart ? a < b : a > b);
   const page = (within: string): RecordQuery => ({
     within,
     order: { createdAt: order },
     limit: shown,
     include: repliesInclude(),
   });
+
+  /*
+    Of one call, what its passes wrote, by id — the call's own `extracted`, which each record's
+    `extractedFrom` reads backwards. Asked of the call rather than kept from the space's newest page:
+    that page is the newest records of every call, so an older call's were behind a later one's and
+    never reached the window. `null` for the space's own window, which reads them all.
+  */
+  const foundIn: Promise<string[] | null> =
+    activityRoot === root || !options.activityTypes.length
+      ? Promise.resolve(null)
+      : find('CollectionBlock', { where: { id: root }, select: ['extracted'], limit: 1 }).then(
+          ([call]) => [call?.extracted ?? []].flat().map(idOf).filter(Boolean),
+          (error: unknown) => {
+            console.warn('[feed] could not read what the call found', error);
+            return [];
+          },
+        );
 
   const [loose, calls, ...extracted] = await Promise.all([
     find('TextBlock', page(root)),
@@ -274,7 +311,15 @@ export async function readFeedWindow(
       in it: about 18 KB a row, near a megabyte a page, re-read on every refresh.
     */
     ...options.activityTypes.map((entity) =>
-      find(entity, { within: root, order: { createdAt: order }, limit: shown })
+      foundIn
+        // Of one call, only what was found in it — the rows the space's Feed groups under that call.
+        .then((ids) =>
+          ids === null
+            ? find(entity, { within: activityRoot, order: { createdAt: order }, limit: shown })
+            : ids.length
+              ? find(entity, { within: activityRoot, where: { id: ids }, order: { createdAt: order }, limit: shown })
+              : [],
+        )
         .then((rows) => rows.map((row) => ({ row, entity })))
         /*
           One kind that cannot be read drops only its own rows. A class the space lists as an
@@ -295,10 +340,13 @@ export async function readFeedWindow(
   };
   stop();
   const titles = new Map<string, string>(calls.map((call) => [text(call.id), text(call.title) || 'A call']));
-  titles.set(root, 'the space');
+  titles.set(root, options.rootTitle ?? 'the space');
 
-  // A source that filled its page may hold more than it answered with.
-  let filled = loose.length >= shown;
+  /*
+    A source that filled its page may hold more than it answered with — a kind of record too: a
+    pass's records draw as one row, so a full page of them leaves the window looking roomy.
+  */
+  let filled = loose.length >= shown || extracted.some((kind) => kind.length >= shown);
   /*
     A spoken line this reader keeps hidden goes here, before the cut — only what the window can
     draw counts toward filling it (and toward a later call being out of reach). A reply stays: its
@@ -331,8 +379,41 @@ export async function readFeedWindow(
     );
   }
 
-  const activity = groupActivity(extracted.flat(), titles, options.pending);
+  const parts: FeedWindowParts = {
+    lines,
+    records: extracted.flat(),
+    titles,
+    shown,
+    fromStart: !!fromStart,
+    more: filled || reachedCalls < calls.length || calls.length >= CALL_WINDOW,
+  };
+  return { ...arrangeFeedWindow(parts, options.pending, options.personOf), parts };
+}
+
+/**
+ * What one read of the window found, before it was grouped and cut to size — kept so the window can
+ * be arranged again (a person arriving for two devices' records) without asking the backend again.
+ */
+export interface FeedWindowParts {
+  lines: FeedLine[];
+  /** The extracted and hand-made records, ungrouped. */
+  records: { row: Row; entity: string }[];
+  titles: ReadonlyMap<string, string>;
+  shown: number;
+  fromStart: boolean;
+  /** A source held more than the read took, whatever the arrangement. */
+  more: boolean;
+}
+
+/** The rows a read's parts draw as: activity grouped, merged with the lines, in window order, cut to `shown`. */
+export function arrangeFeedWindow(
+  parts: FeedWindowParts,
+  pending?: ReadonlySet<string>,
+  personOf?: (author: string) => string,
+): { rows: FeedRow[]; hasMore: boolean } {
+  const { lines, records, titles, shown, fromStart } = parts;
+  const before = (a: number, b: number) => (fromStart ? a < b : a > b);
+  const activity = groupActivity(records, titles, pending, personOf);
   const merged: FeedRow[] = [...lines, ...activity].sort((a, b) => (before(timeOf(a), timeOf(b)) ? -1 : 1));
-  const hasMore = merged.length > shown || filled || reachedCalls < calls.length || calls.length >= CALL_WINDOW;
-  return { rows: merged.slice(0, shown), hasMore };
+  return { rows: merged.slice(0, shown), hasMore: merged.length > shown || parts.more };
 }

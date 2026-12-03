@@ -65,11 +65,29 @@ version. The one in force is worked out by `policyInForce`:
 A policy carries a `format`. One written in a newer format than this code reads refuses every write
 in the space, with a message asking the person to update, rather than being guessed at.
 
+A policy that cannot be read refuses every write in the space too (`unreadable`), rather than reading
+as `open`: no versions means `open`, so a failed read must not count as none. The space store marks
+the policy loaded only once its versions are in. Until then the write check reads them for each write,
+and the write goes through as soon as a read succeeds.
+
+The same holds for what the policy is judged with. A space whose roles or grants cannot be read
+refuses the write as `unreadable`, since no roles would leave the space with no admins and its
+creator's word. So does a dataset known to be a space (the one on screen, or one the agent holds a
+`Space` record of) whose own `Space` record cannot be read. Any other dataset whose record cannot be
+read cannot be told from one that is not a space, and its write is not judged.
+
 ## Where it is enforced
 
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
 remove. A refused write rejects with a `PolicyRefusal` and writes nothing.
+
+An add to a single-valued relation (a `@HasOne`, `maxCount` 1) replaces its member, so it needs both
+`<Entity>.<relation>.add` and `.remove`, even when the relation is empty: the model's snapshot does not
+move on a relation write, so it cannot rule a replacement out. A role that may fill such a relation
+needs both permissions. (The in-memory backend has no add on a to-one relation: it sets the link
+through the record, which is an edit.) For the same reason, setting a relation's whole list needs
+`.remove`, and `.add` too unless the list is empty.
 
 - **The backends.** The in-memory backend asks in each write method. The production adapter installs
   the check on its model base class (`backend-ad4m/src/writeChecks.ts`), so every model class,
@@ -86,6 +104,33 @@ remove. A refused write rejects with a `PolicyRefusal` and writes nothing.
   `can({ policy: spaceStore.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
 
+## Operations and the write check
+
+A declared operation (see "Declaring an operation" in `packages/entities/CONVENTIONS.md`) is many
+writes made as one, and **each of its writes is judged by the write check on its own**, as if the
+invoker had made it alone. The runner in `@we/entities` adds no permission of its own and skips none:
+it makes every write through the backend's own write path, so the check is asked exactly where it is
+asked for a store's write. An operation can therefore do nothing its invoker could not do one write at
+a time. What it adds is reach (one press, many writes), and that is what its capability group, worked
+out from what it writes, is for.
+
+- **A refused write fails the whole operation.** The refusal reaches the caller as an `OperationError`
+  of class `precondition` and code `refused`, carrying the check's reason as its message and the
+  `Refusal` itself as `refusal`, and none of the operation's writes land, the ones before the refused
+  write included. Rules that cannot be read refuse an operation's writes as they refuse any other
+  (`unreadable`).
+- **Operations may not write `Policy`, `Role` or `RoleGrant`.** Refused when the manifest is validated
+  (`validateOperations`) and again when the operation runs, whatever the policy says. Changing the rules
+  or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
+  and never a step inside something else. Reading them is allowed, so a `check` may ask what the
+  policy says.
+- **A second write to a record made earlier in the same operation** must be judged against the record
+  as the operation has staged it, with its real author, on every backend. That is a rule each backend
+  keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"
+  would be a way round the policy. It holds for any transaction, not only an operation's — see
+  `EntityWrite.record` in `@we/entities` — and the conformance suite's `stagedChecks` cases hold
+  every backend to it.
+
 ## Presets
 
 | Preset      | What it allows                                                                                                                                                                                                                                                                       |
@@ -99,7 +144,7 @@ joiner never writes one. Two first versions would compete, and an unsynced joine
 one already exists. Admins choose `community` in People.
 
 `community` is not the default yet because some shared work is edited by members who did not make
-it, and `community` keeps editing to a record's author and the space's admins. A call's extraction
+it, and `community` keeps editing to a record's author and the space's admins. A call's interpretation
 switch, a transcript line from another participant's device, a suggested change to somebody else's
 record, and a board's columns are each refused to such a member there. Which of those count as shared
 work any member may edit, as a task card's state and the canvas already do, is the decision before it
@@ -121,5 +166,7 @@ closed names its actions.
   space's data, or by a version from before policies, is not judged. Counting only permitted writes
   when reading is the next step for the production adapter.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
-  `PersonPort`. `can()` compares a record's author with the viewer directly, which is exact wherever a
-  person is one key.
+  `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
+  a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
+  directly, which is exact wherever a person is one key; a template's own "is this mine" reads
+  `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").

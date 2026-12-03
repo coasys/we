@@ -10,7 +10,7 @@
  *   • Signal controls row
  *   • Close button
  */
-import { OFFERED_SIGNAL_TYPES } from '@we/template-kit';
+import { giveSignal, OFFERED_SIGNAL_TYPES } from '@we/template-kit';
 
 export const agentModal = {
   type: 'we-modal',
@@ -99,11 +99,8 @@ export const agentModal = {
                       props: {
                         signalType: { $: 'sig' },
                         signals: [],
-                        myDid: { $: 'me.did' },
-                        onSignal: {
-                          $invoke: 'spaceStore.upsertSignal',
-                          args: [{ $: 'agent.did' }, { $: 'sig.id' }, { $: 'arg' }],
-                        },
+                        myDids: { $: 'identity.ownDids' },
+                        onSignal: giveSignal('agent.did', 'sig.id'),
                       },
                     },
                   ],

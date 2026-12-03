@@ -27,7 +27,9 @@
     "dist"
   ],
   "dependencies": {
-    "@we/backend-shared": "workspace:*"
+    "@we/backend-shared": "workspace:*",
+    "@we/expressions": "workspace:*",
+    "@we/optimism": "workspace:*"
   },
   "peerDependencies": {},
   "devDependencies": {
@@ -42,5 +44,8 @@
   },
   "context": {
     "type": "models"
+  },
+  "we": {
+    "neutral": true
   }
 }

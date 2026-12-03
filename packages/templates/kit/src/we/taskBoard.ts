@@ -75,7 +75,13 @@ const BOARD = 'first(local.board)';
   before the board is worked out rather than after, so every count, the Unplaced column and the people
   filter agree about what is on the board.
 */
-const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: me.did, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
+const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: identity.ownDids, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
+
+/**
+ * The states a column's heading is read against, as the column operations take them: a bound column
+ * given its state's own name stores no title, so its heading follows the vocabulary.
+ */
+const COLUMN_STATES = 'spaceStore.offeredTaskStates.map(s, { slug: s.slug, name: s.name })';
 
 /**
  * Who is on each card — the `involvement` host function over the board's own involvement query.
@@ -83,7 +89,7 @@ const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns,
  * Read by the card for its faces and its assign menu. The board's filtering reads the same rows
  * through `arrangedBoard`, so a card is never dimmed for somebody its faces say is on it.
  */
-const PEOPLE = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did })';
+const PEOPLE = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids })';
 
 /** What the card in scope carries of it: `{ people, responsible, reviewing, pairs, … }`, or nothing. */
 const ON = (as: string) => `${PEOPLE}.byNode[${as}.id]`;
@@ -99,7 +105,7 @@ const CELL = `${VIEW}.contents[col.id]`;
  * that gathers nothing has no anchor, and its pool is the whole space so the add-card picker can
  * bring anything in. An empty anchor is what the renderer reads as "do not narrow".
  */
-const ANCHOR = `(${BOARD}.gathers && ${BOARD}.gathers != spaceStore.currentSpace.id) ? ${BOARD}.gathers : ''`;
+const ANCHOR = `(${BOARD}.gathers && ${BOARD}.gathers != spaceSettings.currentSpace.id) ? ${BOARD}.gathers : ''`;
 
 export interface TaskCardOptions {
   /** Controls shown at the end of the card's meta row — usually {@link moveTaskMenu}. */
@@ -195,7 +201,7 @@ export interface TaskCardOptions {
 
 /** How a card is selected: which card is, and what pressing one does. */
 export interface CardSelection {
-  /** An expression for the id of the selected card, or empty — `routeStore.params.card`. */
+  /** An expression for the id of the selected card, or empty — `navigation.params.card`. */
   selected: string;
   /**
    * What pressing a card does, with the card in scope under its context key. Usually writes where
@@ -276,7 +282,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
               condition: { $: pending },
               then: {
                 type: 'we-tooltip',
-                props: { content: 'Extraction proposed this — pending acceptance' },
+                props: { content: 'Interpretation proposed this — pending acceptance' },
                 children: [
                   {
                     type: 'we-badge',
@@ -498,14 +504,14 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
  * A face alone names a person and not why they are there. Each stack has its own hovercard — the
  * assignees' lists who is doing it, the reviewers' who is checking it — rather than one card over
  * both, so what a reader points at is what they are told about. Where the card came from is not here:
- * that is about the card, and is on its extracted mark.
+ * that is about the card, and is on its interpreted mark.
  */
 function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
   const on = ON(as);
   const faces = `${on}.people.filter(p, !p.reflexive)`;
   const doing = `${on}.people.filter(p, !p.reflexive && p.semantic != 'reviewing')`;
   const checking = `${on}.people.filter(p, !p.reflexive && p.semantic == 'reviewing')`;
-  const face = (did: string) => `find(profileStore.profiles, { did: ${did} })`;
+  const face = (did: string) => `find(identity.profiles, { did: ${did} })`;
 
   /** A tooltip whose content is nodes — see `peopleTooltip` for why the slot is on a native div. */
   const hovercard = (content: SchemaNode[], trigger: SchemaNode): SchemaNode => ({
@@ -554,7 +560,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
                     type: 'we-text',
                     props: {
                       fontSize: '200',
-                      text: { $: `holder.did == me.did ? 'You' : ${face('holder.did')}.name` },
+                      text: { $: `holder.did in identity.ownDids ? 'You' : ${face('holder.did')}.name` },
                     },
                   },
                 ],
@@ -592,7 +598,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
       searchable: true,
       searchPlaceholder: 'Find a member',
       items: {
-        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: spaceStore.members, profiles: profileStore.profiles, me: me.did, said: ${as}.assignee })`,
+        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
       },
       // A toggle reports the state it had before the press; "Assign to me" carries none, which reads as on.
       onSelect: {
@@ -668,7 +674,7 @@ export function moveTaskMenu(from: string, as = 'card'): SchemaNode {
       items: { $: `${VIEW}.choices.map(k, { id: k.id, label: \`Move to \${k.label}\` })` },
       onSelect: {
         $invoke: 'spaceStore.moveCardToColumn',
-        args: [{ $: from }, { $: 'arg.id' }, { $: `${as}.id` }, [], { $: `${VIEW}.contents[arg.id].slug` }],
+        args: [{ $: from }, { $: 'arg.id' }, { $: `${as}.id` }, []],
       },
     },
   };
@@ -693,7 +699,7 @@ export interface TaskBoardOptions {
   controls?: SchemaNode[];
   /** Shown when there is no work here at all. */
   empty: SchemaNode;
-  /** Whether a card was extracted from a conversation, as an expression over `card` — see {@link TaskCardOptions.extracted}. */
+  /** Whether a card was interpreted from a conversation, as an expression over `card` — see {@link TaskCardOptions.extracted}. */
   extracted?: string;
   /** Each card's fill, as an expression over `card` — see {@link TaskCardOptions.bg}. */
   bg?: SchemaProp;
@@ -831,7 +837,7 @@ const addTaskModal: SchemaNode = formModal({
       condition: { $: 'local.addExisting' },
       then: {
         $invoke: 'spaceStore.moveCardToColumn',
-        args: ['', { $: 'col.id' }, { $: 'local.addExisting' }, [], { $: `${CELL}.slug` }],
+        args: ['', { $: 'col.id' }, { $: 'local.addExisting' }, []],
       },
       else: {
         $invoke: 'spaceStore.addTaskToColumn',
@@ -849,11 +855,11 @@ const renameModal: SchemaNode = formModal({
   size: 'sm',
   localState: { renameTitle: { type: 'string', initial: { $: `${CELL}.label` } } },
   children: [field({ name: 'renameTitle', label: 'Column name', placeholder: 'In review' })],
-  disabled: { $: '!local.renameTitle' },
+  disabled: { $: '!trim(local.renameTitle)' },
   submitLabel: 'Rename',
   submit: {
-    $invoke: 'spaceStore.renameBoardColumn',
-    args: [{ $: 'col.id' }, { $: 'local.renameTitle' }],
+    $invoke: 'ops.core.renameBoardColumn',
+    args: [{ column: { $: 'col.id' }, name: { $: 'local.renameTitle' }, states: { $: COLUMN_STATES } }],
     onSuccess: [{ $setLocal: 'renameOpen', value: false }],
   },
 });
@@ -956,7 +962,7 @@ function waitingLine(waiting: string, as: string): SchemaNode {
             type: 'AvatarStack',
             props: {
               avatars: {
-                $: 'wait.approvers.map(d, { image: find(profileStore.profiles, { did: d }).avatar, hash: d })',
+                $: 'wait.approvers.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d })',
               },
               max: 3,
               size: 'xs',
@@ -1044,27 +1050,19 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
       flex: '1',
       width: '100%',
       /*
-        The column's whole order goes with the drop, as the third argument. A column showing all of
+        The column's whole order goes with the drop, as `order`. A column showing all of
         itself hands over the same list and nothing changes; one showing part — people hidden, or one
         person's row — would otherwise send every card it is not showing to the bottom, for everybody.
       */
       onReorder: {
-        $invoke: 'spaceStore.arrangeColumn',
-        args: [{ $: 'col.id' }, { $: 'arg.detail' }, { $: `${VIEW}.contents[col.id].order` }],
+        $invoke: 'ops.core.arrangeColumn',
+        args: [{ $: `{ column: col.id, ids: arg.detail, order: ${VIEW}.contents[col.id].order }` }],
       },
       /*
         `ids` is the target column's whole new order, with the card already at the index it was
         dropped at — so a cross-column drop seats it where the pointer put it. Without it the store
         can only append, which is what "move to that column" means from the menu and not what a drag
         means.
-      */
-      /*
-        The fifth argument is the state the target column stands for, and it is there for the
-        *drawing* rather than for the write. A drop writes an order and a state; the store cannot
-        know the state without reading the column, and until it does the card cannot be drawn in the
-        column it was dropped into — the stale-hint rule would throw it straight back out. The board
-        has the slug on screen already, so it says so and the card lands instantly. The store still
-        reads the column for the write itself, so a stale hint costs a frame and never a wrong write.
       */
       onMoved: {
         $invoke: 'spaceStore.moveCardToColumn',
@@ -1073,7 +1071,6 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
           { $: 'arg.detail.to' },
           { $: 'arg.detail.id' },
           { $: 'arg.detail.ids' },
-          { $: `${VIEW}.contents[arg.detail.to].slug` },
           { $: `${VIEW}.contents[arg.detail.to].order` },
         ],
       },
@@ -1317,8 +1314,15 @@ function unplacedColumn(opts: TaskBoardOptions): SchemaNode {
                   size: 'xs',
                   width: '100%',
                   onClick: {
-                    $invoke: 'spaceStore.addBoardColumn',
-                    args: [opts.boardId, { $: 'state.name' }, { $: 'state.slug' }],
+                    $invoke: 'ops.core.addBoardColumn',
+                    args: [
+                      {
+                        board: opts.boardId,
+                        name: { $: 'state.name' },
+                        slug: { $: 'state.slug' },
+                        states: { $: COLUMN_STATES },
+                      },
+                    ],
                   },
                 },
                 children: [
@@ -1364,7 +1368,6 @@ function unplacedColumn(opts: TaskBoardOptions): SchemaNode {
                   { $: 'arg.detail.to' },
                   { $: 'arg.detail.id' },
                   { $: 'arg.detail.ids' },
-                  { $: `${VIEW}.contents[arg.detail.to].slug` },
                   { $: `${VIEW}.contents[arg.detail.to].order` },
                 ],
               },
@@ -1461,7 +1464,7 @@ const NOBODY = "'nobody'";
  */
 function personRows(opts: TaskBoardOptions): SchemaNode {
   const gutter = '180px';
-  const name = 'find(profileStore.profiles, { did: person }).name';
+  const name = 'find(identity.profiles, { did: person }).name';
   return {
     type: 'Column',
     props: { gap: '300', ay: 'start' },
@@ -1479,7 +1482,10 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
               group: 'board-columns',
               gap: 'var(--we-space-400)',
               ay: 'start',
-              onReorder: { $invoke: 'spaceStore.reorderBoardColumns', args: [opts.boardId, { $: 'arg.detail' }] },
+              onReorder: {
+                $invoke: 'ops.core.reorderBoardColumns',
+                args: [{ board: opts.boardId, ids: { $: 'arg.detail' } }],
+              },
             },
             children: [
               { type: '$each', props: { items: { $: `${VIEW}.columns` }, as: 'col' }, children: [columnHead(opts)] },
@@ -1509,7 +1515,7 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
                         type: 'we-avatar',
                         props: {
                           size: 'sm',
-                          image: { $: 'find(profileStore.profiles, { did: person }).avatar' },
+                          image: { $: 'find(identity.profiles, { did: person }).avatar' },
                           hash: { $: 'person' },
                         },
                       },
@@ -1525,7 +1531,7 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
                           fontWeight: 'semibold',
                           truncate: true,
                           text: {
-                            $: `person == ${NOBODY} ? 'Nobody yet' : person == me.did ? ${name} + ' (you)' : ${name}`,
+                            $: `person == ${NOBODY} ? 'Nobody yet' : person in identity.ownDids ? ${name} + ' (you)' : ${name}`,
                           },
                         },
                       },
@@ -1667,11 +1673,19 @@ function addColumnModal(opts: TaskBoardOptions): SchemaNode {
         placeholder: opts.lanesOnly ? 'In progress' : 'Waiting on Ana',
       }),
     ],
-    disabled: { $: '!local.columnName' },
+    disabled: { $: '!trim(local.columnName)' },
     submitLabel: 'Add column',
     submit: {
-      $invoke: 'spaceStore.addBoardColumn',
-      args: [opts.boardId, { $: 'local.columnName' }, { $: 'local.columnSlug' }],
+      $invoke: 'ops.core.addBoardColumn',
+      args: [
+        {
+          board: opts.boardId,
+          name: { $: 'local.columnName' },
+          // No slug is a lane; an empty one is sent as none rather than stored.
+          slug: { $: 'local.columnSlug ? local.columnSlug : null' },
+          states: { $: COLUMN_STATES },
+        },
+      ],
       onSuccess: [{ $setLocal: 'addColumnOpen', value: false }],
     },
   });
@@ -1883,8 +1897,8 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
                           gap: 'var(--we-space-400)',
                           ay: 'start',
                           onReorder: {
-                            $invoke: 'spaceStore.reorderBoardColumns',
-                            args: [opts.boardId, { $: 'arg.detail' }],
+                            $invoke: 'ops.core.reorderBoardColumns',
+                            args: [{ board: opts.boardId, ids: { $: 'arg.detail' } }],
                           },
                         },
                         children: [

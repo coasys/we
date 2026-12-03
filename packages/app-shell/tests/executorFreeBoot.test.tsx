@@ -1,6 +1,6 @@
 /**
  * The executor-free boot suite: the REAL session/dataset/profile/space stores, the real
- * BootController, and real entities — no AD4M executor anywhere.
+ * boot sequence (`startBoot`), and real entities — no AD4M executor anywhere.
  *
  * Boot (already-unlocked and lock→login flows), system-dataset creation, dataset switching, and
  * space create/publish/join/remove all run as vitest tests. Entities used to be stubbed here,
@@ -10,14 +10,38 @@
  * suite can read data back the way the app does — and a store that writes the wrong field, or
  * writes nothing at all, fails here rather than in a browser.
  */
-import { render } from '@solidjs/testing-library';
+import { cleanup, render } from '@solidjs/testing-library';
 import { createInMemoryBackendPorts, type InMemoryAgentOptions, type InMemoryLifecycle } from '@we/backend-inmemory';
-import { createBlocks, registerCoreBlocks } from '@we/block-shared';
+import { type EntityManifest, type LivePage, type LiveQuery, ModuleSchemasRefused } from '@we/backend-shared';
+import { type ContentInput, registerCoreBlocks, writePost } from '@we/block-shared';
 import { toastService } from '@we/components/solid';
-import { AgentSettings, CollectionBlock, getEntity, Policy, Space, SpaceLandmark } from '@we/entities';
+import { provideFileSaver } from '@we/design-utils';
+import {
+  AgentSettings,
+  CollectionBlock,
+  deriveIdentityId,
+  getEntity,
+  getEntityForDataset,
+  identityDomainOf,
+  ModelRun,
+  Policy,
+  registerOperations,
+  Space,
+  SpaceLandmark,
+  unregisterEntity,
+  unregisterOperations,
+} from '@we/entities';
 import { type FeedFind, readFeedWindow } from '@we/module-feed';
-import { createEffect, createRoot, createSignal } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { notesModule } from '@we/module-notes';
+import { pocketModule } from '@we/module-pocket';
+import { solidReactivity } from '@we/reactivity-solid';
+import { createEffect, createRoot } from 'solid-js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { shellHost, spaceHost } from '../src/frameworks/solid/stores/hostState';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
+import { isSpaceSelf, spaceSelfWhere } from '../src/shared/spaceSync';
+import { heldLive } from './liveRows';
 
 // ── Module mocks ──────────────────────────────────────────────────────────────
 // The platform provider supplies the in-memory backend; the template/theme/route stores (not
@@ -40,13 +64,58 @@ let executorHost:
   | { getSettings: () => Promise<unknown>; setSettings: () => Promise<unknown>; restart: () => Promise<void> }
   | undefined;
 
+/**
+ * Set by a test that boots twice against one backend: a reload, with what the first boot wrote still
+ * there. Absent, every boot gets a backend of its own.
+ */
+let keepBackend = false;
+let keptPorts: ReturnType<typeof createInMemoryBackendPorts> | undefined;
+
+/**
+ * The first-screen gate, made new for each test rather than once for the file.
+ *
+ * The real one is a module singleton that holds once per app, so in this file the first test to boot
+ * held it and every test after ran beneath a gate nothing opened but the eight-second ceiling — the
+ * harness mounts no Feed and no layout to say the screen is up. Here it holds only when a test sets
+ * `gate.holds` before mounting, and that test opens it with `gate.current.answered()`, as the Feed's
+ * first page does. Every other test boots with it open.
+ */
+const gate = vi.hoisted(() => ({
+  holds: false,
+  current: undefined as unknown as import('../src/shared/firstScreen').FirstScreen,
+  reset: () => {},
+}));
+vi.mock('../src/frameworks/solid/firstScreen', async () => {
+  const { createFirstScreen } = await import('../src/shared/firstScreen');
+  const { solidReactivity } = await import('@we/reactivity-solid');
+  gate.reset = () => {
+    gate.current = createFirstScreen({ signal: solidReactivity.signal });
+  };
+  gate.reset();
+  return {
+    firstScreen: {
+      open: () => gate.current.open(),
+      whenOpen: () => gate.current.whenOpen(),
+      hold: () => {
+        if (gate.holds) gate.current.hold();
+      },
+      waiting: () => gate.current.waiting(),
+      answered: () => gate.current.answered(),
+      drawn: () => gate.current.drawn(),
+    },
+  };
+});
+
 vi.mock('../src/frameworks/solid/providers/PlatformProvider', () => ({
   usePlatform: () => ({ isDesktop: false, isDevelopment: true, executor: executorHost }),
   useBackend: () => ({
     // The real in-memory bundle — the same thing a backend-less host would supply.
     initialize: async (ctx: { selfId(): string | undefined }) => {
       if (connectFailure) throw new Error(connectFailure);
-      const ports = createInMemoryBackendPorts(ctx, { agent: agentOptions, datasets: seededDatasets });
+      const ports =
+        (keepBackend && keptPorts) ||
+        createInMemoryBackendPorts(ctx, { agent: agentOptions, datasets: seededDatasets });
+      keptPorts = ports;
       onPorts?.(ports);
       lifecycle = ports.lifecycle;
       return { client: {}, ports, ...(disconnect ? { disconnect } : {}) };
@@ -61,13 +130,13 @@ const navigate = vi.fn();
  * would be asserting what the route effect made of it.
  */
 const route = vi.hoisted(() => ({ go: (_to: string) => {} }));
-vi.mock('../src/frameworks/solid/stores/RouteStore', async () => {
+vi.mock('../src/shared/stores/RouteStore', async () => {
   const { createSignal } = await import('solid-js');
   const [href, setHref] = createSignal('/');
   route.go = setHref;
   const url = () => new URL(href(), 'http://we.test');
   return {
-    useRouteStore: () => ({
+    createRouteStore: () => ({
       navigate,
       segments: () => url().pathname.split('/').filter(Boolean),
       currentPath: () => url().pathname,
@@ -78,31 +147,118 @@ vi.mock('../src/frameworks/solid/stores/RouteStore', async () => {
 
 // Stubbed rather than mounted: these two pull in the whole template and theme registries, and this
 // file is about the boot and dataset flow. The cost is that they must carry every member SpaceStore
-// reads — a missing one is a `not a function` at provider construction, which fails every test in
+// reads — a missing one is a `not a function` when SpaceStore is built, which fails every test in
 // the file at once rather than the one that cares.
 /** The app in use, as the stub hands it out: WE's own unless a test puts the agent in another. */
 type AppInUse = { id: string; source?: { bundle: string } };
-const app = vi.hoisted(() => ({ use: (_app: AppInUse) => {} }));
+const app = vi.hoisted(() => ({
+  use: (_app: AppInUse) => {},
+  /*
+    The template registry and the template on screen, so a test can put one up and watch what a
+    save swaps in and rolls back. `put`/`shown` are rebound to each store built — the mock
+    owns the signal — and `list` is cleared in `beforeEach`.
+  */
+  templates: {
+    list: [] as { id: string; _fromSpace?: boolean }[],
+    put: (_t: unknown) => {},
+    shown: (): Record<string, unknown> => ({}),
+    /** Every id painted, in order — whether a repaint happened is as testable as what it painted. */
+    repaints: [] as string[],
+  },
+}));
 
-vi.mock('../src/frameworks/solid/stores/TemplateStore', async () => {
-  const { createSignal } = await import('solid-js');
+vi.mock('../src/shared/stores/TemplateStore', async () => {
+  const { createSignal, createEffect } = await import('solid-js');
+  const { SpacePreference, AGENT_DEFAULT, FOLLOW_SPACE } = await import('@we/entities');
+  const { latestPerSpace } = await import('../src/shared/stores/latestPerSpace');
   const [inUse, setInUse] = createSignal<AppInUse>({ id: 'we-app' });
   app.use = setInUse;
   return {
-    useTemplateStore: () => ({
-      appTemplate: inUse,
-      provideSpaceLookup: () => {},
-      preloadSpaceTemplates: async () => {},
-      allTemplates: () => [],
-      currentTemplate: () => undefined,
-      defaultTemplateId: () => 'default',
-      replaceTemplate: () => {},
-    }),
+    createTemplateStore: ({ datasetStore: datasets }: { datasetStore: DatasetStore }) => {
+      /*
+        A signal behind the property, so a template put up and one repainted both read — the
+        real store is a Solid store for the same reason.
+      */
+      const [current, setCurrentRaw] = createSignal<Record<string, unknown>>({});
+      const setCurrent = (t: never) => {
+        app.templates.repaints.push((t as { id?: string }).id ?? '');
+        setCurrentRaw(t);
+      };
+      app.templates.put = (t) => setCurrent(t as never);
+      app.templates.shown = current;
+
+      /*
+        The real store's space-template follow, modelled rather than stubbed: when the record the
+        space lookup serves names a different `defaultTemplateId` for the dataset on screen, its
+        template is chosen again — through this agent's `SpacePreference` where one is written,
+        because a named choice or `AGENT_DEFAULT` outranks the record. A default set through its
+        operation paints only through this path, so a double that could not follow would hide the
+        publish-to-repaint contract from every test below.
+      */
+      let appearance: {
+        spaces: () => { uuid?: string; url?: string; defaultTemplateId?: string }[];
+        setOverride: (datasetId: string, which: 'template' | 'theme', id: string) => Promise<void>;
+      } = { spaces: () => [], setOverride: async () => {} };
+      let followed: { id: string; named: string | undefined } | null = null;
+      // The real choose sequences overlapping follows, through the same per-space tracker, and
+      // re-reads the record after the preference read — a stale choose must not paint an older
+      // record over a newer follow's answer.
+      const chooseLatestFor = latestPerSpace();
+      const namedNow = (ds: { id: string; sharedId?: string | null }) =>
+        appearance.spaces().find((s) => (ds.sharedId ? s.url === ds.sharedId : s.uuid === ds.id))?.defaultTemplateId;
+      createEffect(() => {
+        const ds = datasets.currentDataset() as { id: string; sharedId?: string | null } | undefined;
+        const named = ds ? namedNow(ds) : undefined;
+        const previous = followed;
+        followed = ds ? { id: ds.id, named } : null;
+        if (!ds || previous?.id !== ds.id || previous.named === named) return;
+        void (async () => {
+          const still = chooseLatestFor(ds.id).begin();
+          const root = datasets.rootDataset()?.handle;
+          const [preference] = (
+            root ? await SpacePreference.findAll(root, { where: { spaceUuid: ds.id } }).catch(() => []) : []
+          ) as { templateId?: string }[];
+          if (!still()) return;
+          const override = preference?.templateId;
+          // `AGENT_DEFAULT` leaves the agent's own choice on screen, as the real choose does; a
+          // named override paints it, and with no override the space's default does — re-read off
+          // the record after the await, the way the real choose does.
+          const wants =
+            override === AGENT_DEFAULT ? undefined : override && override !== FOLLOW_SPACE ? override : namedNow(ds);
+          const template = wants ? app.templates.list.find((t) => t.id === wants) : undefined;
+          // Still the space on screen — the real store guards the same way before replacing.
+          if (template && datasets.currentDataset()?.id === ds.id) setCurrent(template as never);
+        })();
+      });
+
+      return {
+        appTemplate: inUse,
+        provideSpaceAppearance: (lent: never) => {
+          appearance = lent;
+        },
+        /*
+          The real store's override, modelled: written through the space store's lent writer, and a
+          named template painted at once while its space is on screen.
+        */
+        setSpaceTemplateOverride: async (id: string, datasetId: string) => {
+          await appearance.setOverride(datasetId, 'template', id);
+          const template = app.templates.list.find((t) => t.id === id);
+          if (template && datasets.currentDataset()?.id === datasetId) setCurrent(template as never);
+        },
+        preloadSpaceTemplates: async () => {},
+        allTemplates: () => app.templates.list,
+        get currentTemplate() {
+          return current();
+        },
+        defaultTemplateId: () => 'default',
+        replaceTemplate: (t: never) => setCurrent(t),
+      };
+    },
   };
 });
 
-vi.mock('../src/frameworks/solid/stores/ThemeStore', () => ({
-  useThemeStore: () => ({
+vi.mock('../src/shared/stores/ThemeStore', () => ({
+  createThemeStore: () => ({
     allThemes: () => [],
     defaultThemeId: () => 'default',
     // Templates may suggest a theme; the boot suite has none, so the value only has to exist.
@@ -110,32 +266,41 @@ vi.mock('../src/frameworks/solid/stores/ThemeStore', () => ({
     replaceTheme: () => {},
     restorePersonalTheme: () => {},
     clearSpaceTheme: () => {},
+    provideSpaceAppearance: () => {},
   }),
 }));
 
 // ── Harness ───────────────────────────────────────────────────────────────────
-import { completeResponse } from '@we/entities';
-import { withExtractionDefaults } from '@we/entities';
+import { completeResponse, runOperation } from '@we/entities';
+import { withInterpretationDefaults } from '@we/entities';
 
 import { credential } from '../src/frameworks/solid/credential';
-import { BootController } from '../src/frameworks/solid/providers/BootController';
-import { AccountStoreProvider } from '../src/frameworks/solid/stores/AccountStore';
-import { AppStoreProvider } from '../src/frameworks/solid/stores/AppStore';
-import { ChatStoreProvider } from '../src/frameworks/solid/stores/ChatStore';
-import { type DatasetStore, DatasetStoreProvider, useDatasetStore } from '../src/frameworks/solid/stores/DatasetStore';
-import { type ProfileStore, ProfileStoreProvider, useProfileStore } from '../src/frameworks/solid/stores/ProfileStore';
-import { type RecordStore, RecordStoreProvider, useRecordStore } from '../src/frameworks/solid/stores/RecordStore';
-import { type RuntimeStore, RuntimeStoreProvider, useRuntimeStore } from '../src/frameworks/solid/stores/RuntimeStore';
-import { type SessionStore, SessionStoreProvider, useSessionStore } from '../src/frameworks/solid/stores/SessionStore';
-import { type ShapeStore, ShapeStoreProvider, useShapeStore } from '../src/frameworks/solid/stores/ShapeStore';
-import { ShellStoreProvider } from '../src/frameworks/solid/stores/ShellStore';
-import { type SpaceStore, SpaceStoreProvider, useSpaceStore } from '../src/frameworks/solid/stores/SpaceStore';
+import { firstScreen } from '../src/frameworks/solid/firstScreen';
+import { useBackend, usePlatform } from '../src/frameworks/solid/providers/PlatformProvider';
+import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
+import { agentDataKernel } from '../src/shared/agentData';
 import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
-import { createModuleStoreDeps } from '../src/shared/registries/moduleHostServices';
-import { moduleRegistry } from '../src/shared/registries/moduleRegistry';
+import { startBoot } from '../src/shared/composeStores';
+import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
+import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { writeSpaceLandmark } from '../src/shared/spaceLandmarks';
 import { COMMUNITY_POLICY } from '../src/shared/spacePolicy';
+import { createAccountStore } from '../src/shared/stores/AccountStore';
+import { createAppStore } from '../src/shared/stores/AppStore';
+import { createChatStore } from '../src/shared/stores/ChatStore';
+import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
+import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
+import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
+import { createRouteStore } from '../src/shared/stores/RouteStore';
+import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
+import { createSessionStore, type SessionStore } from '../src/shared/stores/SessionStore';
+import { createShapeStore, type ShapeStore } from '../src/shared/stores/ShapeStore';
+import { createShellStore } from '../src/shared/stores/ShellStore';
+import { createSpaceStore, type SpaceStore } from '../src/shared/stores/SpaceStore';
+import { createTemplateStore } from '../src/shared/stores/TemplateStore';
+import { createThemeStore } from '../src/shared/stores/ThemeStore';
+import { testOperations, testPredictions } from './support/operations';
 
 provideSeed({ name: 'test', modules: [] } as never);
 
@@ -143,6 +308,7 @@ interface Stores {
   session: SessionStore;
   datasets: DatasetStore;
   spaces: SpaceStore;
+  templates: { setSpaceTemplateOverride: (id: string, datasetId: string) => Promise<void> };
   records: RecordStore;
   shapes: ShapeStore;
   profiles: ProfileStore;
@@ -151,55 +317,139 @@ interface Stores {
 
 function mountShell(): Stores {
   const out = {} as Stores;
-  function Capture() {
-    out.profiles = useProfileStore();
-    out.runtime = useRuntimeStore();
-    out.session = useSessionStore();
-    out.datasets = useDatasetStore();
-    out.spaces = useSpaceStore();
-    out.records = useRecordStore();
-    out.shapes = useShapeStore();
+  /*
+    The stores this suite is about, composed in `composeStores`'s order with the stores they read
+    passed in — the route, template and theme stores as the fakes above. Built inside the render so
+    their effects and cleanups belong to the tree `cleanup()` takes down.
+  */
+  function Shell() {
+    // The mocked host adapter, in the window the suite runs in.
+    const platform = { ...createBrowserPlatform(), ...usePlatform() };
+    const backend = useBackend();
+    const routeStore = createRouteStore({ reactivity: solidReactivity, platform });
+    const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost });
+    // Session hands the signed-in DID down to Chat as well as Shell, so the chat store is built where
+    // the composition builds it.
+    const chatStore = createChatStore({ reactivity: solidReactivity, platform, shellStore });
+    // The mocked platform supplies no `accounts`, so this is built in its web-degraded form — which
+    // is what the profile write-through has to tolerate.
+    const accountStore = createAccountStore({ reactivity: solidReactivity, platform });
+    const sessionStore = createSessionStore({
+      reactivity: solidReactivity,
+      platform,
+      backend,
+      credential,
+      firstScreen,
+      shellStore,
+      chatStore,
+      accountStore,
+    });
+    // Setting up an account asks it whether there is an AI question, as the real order has it.
+    const runtimeStore = createRuntimeStore({
+      reactivity: solidReactivity,
+      toasts: toastService,
+      platform,
+      sessionStore,
+      shellStore,
+    });
+    const datasetStore = createDatasetStore({
+      reactivity: solidReactivity,
+      firstScreen,
+      toasts: toastService,
+      sessionStore,
+    });
+    // SpaceStore reads the interpretation candidates off ShapeStore and hands the wizard back an
+    // enroller, and hands the record layer the vocabularies this community owns — a task's own
+    // states — so these are built in the order the composition uses.
+    const shapeStore = createShapeStore({
+      reactivity: solidReactivity,
+      toasts: toastService,
+      sessionStore,
+      datasetStore,
+    });
+    const recordStore = createRecordStore({
+      operations: testOperations,
+      reactivity: solidReactivity,
+      toasts: toastService,
+      sessionStore,
+      datasetStore,
+      shapeStore,
+      platform,
+    });
+    const profileStore = createProfileStore({
+      reactivity: solidReactivity,
+      firstScreen,
+      credential,
+      toasts: toastService,
+      sessionStore,
+      runtimeStore,
+      accountStore,
+      platform,
+    });
+    const themeStore = createThemeStore({
+      predictions: testPredictions,
+      reactivity: solidReactivity,
+      platform,
+      toasts: toastService,
+      sessionStore,
+      datasetStore,
+    });
+    const templateStore = createTemplateStore({
+      reactivity: solidReactivity,
+      platform,
+      toasts: toastService,
+      liveTemplates: solidLiveTemplates,
+      sessionStore,
+      datasetStore,
+      themeStore,
+      routeStore,
+    });
+    const appStore = createAppStore({ reactivity: solidReactivity });
+    const { store: spaceStore, lends } = createSpaceStore({
+      operations: testOperations,
+      reactivity: solidReactivity,
+      platform,
+      toasts: toastService,
+      firstScreen,
+      host: spaceHost,
+      sessionStore,
+      datasetStore,
+      shapeStore,
+      recordStore,
+      profileStore,
+      routeStore,
+      templateStore,
+      shellStore,
+    });
+    // Handed over as `composeStores` does.
+    templateStore.provideSpaceAppearance(lends.appearance);
+    themeStore.provideSpaceAppearance(lends.appearance);
+    appStore.provideInstalledModules(lends.installedModules);
+    shellStore.provideTemplateSaver({
+      current: () => templateStore.currentTemplate,
+      save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
+    });
+    startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
+    Object.assign(out, {
+      profiles: profileStore,
+      runtime: runtimeStore,
+      session: sessionStore,
+      datasets: datasetStore,
+      spaces: spaceStore,
+      templates: templateStore,
+      records: recordStore,
+      shapes: shapeStore,
+    });
     return null;
   }
-  render(() => (
-    <ShellStoreProvider>
-      {/* Session hands the signed-in DID down to Chat as well as Shell — the same wiring the real
-          StoreProvider makes, so the chat store mounts where it mounts there. */}
-      <ChatStoreProvider>
-        {/* The mocked platform supplies no `accounts`, so this mounts in its web-degraded form —
-          which is what the profile write-through has to tolerate. */}
-        <AccountStoreProvider>
-          <SessionStoreProvider>
-            {/* Setting up an account asks it whether there is an AI question, as the real order has it. */}
-            <RuntimeStoreProvider>
-              <DatasetStoreProvider>
-                {/* SpaceStore reads the extraction candidates off ShapeStore and hands the wizard back
-                an enroller, so the two mount in the order the real StoreProvider uses. */}
-                <ShapeStoreProvider>
-                  {/* SpaceStore hands the record layer the vocabularies this community owns — a task's
-                  own states — so the two mount in the order the real StoreProvider uses. */}
-                  <RecordStoreProvider>
-                    <ProfileStoreProvider>
-                      {/* SpaceStore hands the installed-module set down to AppStore, so it must mount
-                  inside one — the same nesting the real StoreProvider uses. */}
-                      <AppStoreProvider>
-                        <SpaceStoreProvider>
-                          <BootController />
-                          <Capture />
-                        </SpaceStoreProvider>
-                      </AppStoreProvider>
-                    </ProfileStoreProvider>
-                  </RecordStoreProvider>
-                </ShapeStoreProvider>
-              </DatasetStoreProvider>
-            </RuntimeStoreProvider>
-          </SessionStoreProvider>
-        </AccountStoreProvider>
-      </ChatStoreProvider>
-    </ShellStoreProvider>
-  ));
+  render(() => <Shell />);
   return out;
 }
+
+/** A post written as this agent, through `core.createPost`, as the composer writes one. */
+const composed = async (handle: unknown, blocks: ContentInput, kind: string) => ({
+  id: await writePost(handle as never, blocks, { invoker: 'did:test:james', kind }),
+});
 
 const ready = (stores: Stores) => vi.waitFor(() => expect(stores.session.bootState()).toBe('ready'), { timeout: 5000 });
 
@@ -210,9 +460,61 @@ beforeEach(() => {
   seededDatasets = [];
   connectFailure = null;
   disconnect = undefined;
+  keepBackend = false;
+  keptPorts = undefined;
+  gate.holds = false;
+  gate.reset();
   navigate.mockClear();
+  app.templates.list = [];
+  app.templates.repaints = [];
   route.go('/');
 });
+
+/**
+ * An agent who already has these spaces: boot, make them, and take the shell down, leaving the
+ * backend as a reload finds it. Answers each space's dataset id by its name.
+ */
+async function agentWithSpaces(names: string[]): Promise<Record<string, string>> {
+  keepBackend = true;
+  const stores = mountShell();
+  await ready(stores);
+  for (const name of names) await stores.spaces.createSpace(name, 'x', 'personal', 'hidden');
+  const made = (await lifecycle.list()).filter((d) => names.includes(d.name));
+  cleanup();
+  navigate.mockClear();
+  return Object.fromEntries(made.map((d) => [d.name, d.id]));
+}
+
+type SpaceFindOne = (handle: unknown, options?: { where?: { uuid?: string; url?: string } }) => Promise<unknown>;
+
+/**
+ * Hand every read of a space record whose dataset is in `others` to `answer` instead; the rest read
+ * as they do. Spied when boot lists the datasets — see the root's settings test for why then.
+ */
+function divertSpaceReads(
+  others: () => string[],
+  answer: (read: () => Promise<unknown>) => Promise<unknown>,
+): { spy?: ReturnType<typeof vi.spyOn>; asked: string[] } {
+  const out: { spy?: ReturnType<typeof vi.spyOn>; asked: string[] } = { asked: [] };
+  onPorts = (ports) => {
+    const list = ports.lifecycle.list.bind(ports.lifecycle);
+    ports.lifecycle.list = async () => {
+      if (!out.spy) {
+        const Entity = getEntity('Space') as unknown as { findOne: SpaceFindOne };
+        const findOne = Entity.findOne.bind(Entity);
+        out.spy = vi.spyOn(Entity, 'findOne').mockImplementation((handle, options) => {
+          const which = options?.where?.uuid ?? options?.where?.url;
+          if (which) out.asked.push(which);
+          return which && others().includes(which)
+            ? (answer(() => findOne(handle, options)) as never)
+            : (findOne(handle, options) as never);
+        });
+      }
+      return list();
+    };
+  };
+  return out;
+}
 
 // ── The suite ─────────────────────────────────────────────────────────────────
 
@@ -229,9 +531,9 @@ describe('boot', () => {
   });
 
   /*
-    A dataset listing can cost a backend a handle per dataset, and some keep resources behind each
-    one nothing releases — so boot reads the list once, and publishes what it read plus
-    what it made. Answering from the first read must still include a system dataset created after it.
+    A dataset listing can be a round trip to the backend, so boot reads the list once, and publishes
+    what it read plus what it made. Answering from the first read must still include a system dataset
+    created after it.
   */
   it('reads the dataset list once, and publishes the system datasets it created', async () => {
     let listed = 0;
@@ -254,31 +556,190 @@ describe('boot', () => {
     ).toEqual(['we-personal', 'we-root', 'we-test']);
   });
 
-  /*
-    The root and the personal space share nothing but the list, and each is several round trips to
-    a remote backend. One after the other they were most of the wait before a space could open.
-  */
-  it('brings the root and the personal space up side by side', async () => {
-    let releaseRoot!: () => void;
-    const rootHeld = new Promise<void>((resolve) => (releaseRoot = resolve));
-    const started: string[] = [];
+  it('keeps a dataset the backend added just after the boot read the list', async () => {
     onPorts = (ports) => {
-      const { installRoot, installSpace } = ports.schemas;
-      ports.schemas.installRoot = async (dataset) => {
-        started.push('root');
-        await rootHeld;
-        return installRoot(dataset);
+      const list = ports.lifecycle.list.bind(ports.lifecycle);
+      let arrived = false;
+      ports.lifecycle.list = async () => {
+        const read = await list();
+        // Joined on another device, say: in no answer the boot has, only in the change it announces.
+        if (!arrived) {
+          arrived = true;
+          await ports.lifecycle.create('Arrived');
+        }
+        return read;
       };
+    };
+    const stores = mountShell();
+    await ready(stores);
+
+    expect(stores.datasets.datasets().map((d) => d.name)).toContain('Arrived');
+  });
+
+  /*
+    The personal space's schema is several round trips to a remote backend, and the space on screen
+    reads nothing from it. It used to be on the way to ready; now the app is ready without it, and
+    the personal space comes up after — made on a first run before ready, so it is in the list.
+  */
+  it('is ready before the personal space’s schema is up, and brings it up after', async () => {
+    let releasePersonal!: () => void;
+    const personalHeld = new Promise<void>((resolve) => (releasePersonal = resolve));
+    onPorts = (ports) => {
+      const { installSpace } = ports.schemas;
       ports.schemas.installSpace = async (dataset, modules) => {
-        started.push('personal');
+        if ((dataset as { name?: string }).name === 'we-personal') await personalHeld;
         return installSpace(dataset, modules);
       };
     };
     const stores = mountShell();
-
-    await vi.waitFor(() => expect(started).toEqual(expect.arrayContaining(['root', 'personal'])));
-    releaseRoot();
     await ready(stores);
+
+    expect(stores.datasets.personalDataset()).toBeNull();
+    expect(stores.datasets.datasets().map((d) => d.name)).toContain('we-personal');
+
+    releasePersonal();
+    await vi.waitFor(() => expect(stores.datasets.personalDataset()?.name).toBe('we-personal'));
+  });
+
+  it('is ready, and logs, when the personal space’s schema fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onPorts = (ports) => {
+      const { installSpace } = ports.schemas;
+      ports.schemas.installSpace = async (dataset, modules) => {
+        if ((dataset as { name?: string }).name === 'we-personal') throw new Error('schema refused');
+        return installSpace(dataset, modules);
+      };
+    };
+    try {
+      const stores = mountShell();
+      await ready(stores);
+
+      await vi.waitFor(() =>
+        expect(error).toHaveBeenCalledWith('DatasetStore: personal dataset error', expect.any(Error)),
+      );
+      expect(stores.datasets.personalDataset()).toBeNull();
+      expect(stores.datasets.rootDataset()?.name).toBe('we-root');
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  /*
+    The app is ready before the personal space's schema is in, so a gather or a note can be asked for
+    in between. The kernel said it was not ready and every write returned nothing: a drag into the
+    Pocket in the first seconds did nothing, with no error. A write in that window waits for the
+    schema and lands; if the schema fails, the write says so.
+  */
+  describe('a write to the personal space before its schema is up', () => {
+    const host = { backend: 'inmemory', framework: 'solid' };
+    type Model = {
+      create(d: unknown, f: Record<string, unknown>, o?: Record<string, unknown>): Promise<{ id?: string }>;
+      findAll(d: unknown, q?: unknown): Promise<Record<string, unknown>[]>;
+      update(d: unknown, id: string, f: Record<string, unknown>): Promise<unknown>;
+      delete(d: unknown, id: string): Promise<void>;
+    };
+    const model = (entity: string) => getEntity(entity) as unknown as Model;
+    let unbind: (() => void) | undefined;
+
+    /** The personal space's schema install, held until `release`, and refused with `fail`. */
+    function holdPersonalSchema(options: { fail?: boolean } = {}): () => void {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      onPorts = (ports) => {
+        const { installSpace } = ports.schemas;
+        ports.schemas.installSpace = async (dataset, modules) => {
+          if ((dataset as { name?: string }).name === 'we-personal') {
+            await held;
+            if (options.fail) throw new Error('schema refused');
+          }
+          return installSpace(dataset, modules);
+        };
+      };
+      return release;
+    }
+
+    /** The module stores, over the agent-data kernel the host builds from the dataset store. */
+    function modulesOver(stores: Stores) {
+      unbind = provideModuleHostServices({
+        agentData: agentDataKernel(stores.datasets, {
+          create: (handle, entity, fields, options) =>
+            model(entity).create(handle, fields, Object.keys(options).length ? options : undefined),
+          find: (handle, entity, query) => model(entity).findAll(handle, query),
+          update: (handle, entity, id, fields) => model(entity).update(handle, id, fields),
+          remove: (handle, entity, id) => model(entity).delete(handle, id),
+          run: (handle, name, args) => runOperation(name, args, { dataset: handle, invoker: 'did:test:james' }),
+          invoker: () => 'did:test:james',
+        }),
+      });
+      return {
+        pocket: moduleStores.pocket as unknown as {
+          gather: (input: { entity: string; id: string; ref: string; label: string }) => Promise<void>;
+          lastError: () => string;
+        },
+        notes: moduleStores.notes as unknown as {
+          create: (document: unknown) => Promise<string>;
+          lastError: () => string;
+        },
+      };
+    }
+
+    const gathered = { entity: 'Post', id: 'p1', ref: 'we:n:somewhere/Post/p1', label: 'A post' };
+
+    beforeEach(() => {
+      const deps = createModuleStoreDeps(solidReactivity);
+      moduleRegistry.register(pocketModule, host, deps);
+      moduleRegistry.register(notesModule, host, deps);
+      registerCoreBlocks();
+    });
+
+    afterEach(() => {
+      unbind?.();
+      unbind = undefined;
+      moduleRegistry.unregister('pocket');
+      moduleRegistry.unregister('notes');
+    });
+
+    it('holds a gather and a note until the schema is in, then writes both', async () => {
+      const release = holdPersonalSchema();
+      const stores = mountShell();
+      await ready(stores);
+      const { pocket, notes } = modulesOver(stores);
+      expect(stores.datasets.personalDataset()).toBeNull();
+
+      const gathering = pocket.gather(gathered);
+      const noting = notes.create({ _type: 'document', blocks: [{ _type: 'block', text: 'kept early' }] });
+      release();
+      await gathering;
+      const noteId = await noting;
+
+      await vi.waitFor(() => expect(stores.datasets.personalDataset()?.name).toBe('we-personal'));
+      const personal = stores.datasets.personalDataset()!;
+      const items = await model('PocketItem').findAll(personal.handle);
+      expect(items.map((item) => item.ref)).toEqual([gathered.ref]);
+      expect(noteId).not.toBe('');
+      const kept = await CollectionBlock.findAll(personal.handle as never, { where: { kind: 'post' } });
+      expect(kept.map((note) => note.id)).toEqual([noteId]);
+      expect(pocket.lastError()).toBe('');
+      expect(notes.lastError()).toBe('');
+    }, 15000);
+
+    it('reports a gather, rather than dropping it, when the schema fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const release = holdPersonalSchema({ fail: true });
+        const stores = mountShell();
+        await ready(stores);
+        const { pocket } = modulesOver(stores);
+
+        const gathering = pocket.gather(gathered);
+        release();
+        await gathering;
+
+        expect(pocket.lastError()).toMatch(/personal space/i);
+      } finally {
+        error.mockRestore();
+      }
+    }, 15000);
   });
 
   /*
@@ -293,12 +754,12 @@ describe('boot', () => {
     // up yet. Any earlier and the spy sits on a class that registration replaces.
     onPorts = (ports) => {
       const list = ports.lifecycle.list.bind(ports.lifecycle);
-      ports.lifecycle.list = async (options) => {
+      ports.lifecycle.list = async () => {
         // The registered class itself: a spy defined on the neutral stand-in never sees a call.
         findOne ??= vi
           .spyOn(getEntity('AgentSettings') as unknown as { findOne: () => Promise<unknown> }, 'findOne')
           .mockRejectedValueOnce(new Error('No SHACL shape'));
-        return list(options);
+        return list();
       };
     };
     try {
@@ -314,38 +775,322 @@ describe('boot', () => {
 
   /*
     A reload on a space's address waited for the whole boot before that space began to load, then
-    read its templates, then its schema, one after another. Its templates and schema reads now start
-    as soon as the list names it, and the agent's spaces are read beside the system datasets.
+    read its templates, then its schema, one after another. Its templates and its own record now
+    start as soon as the list names it, beside the root.
   */
-  it('starts the addressed space, and reads spaces, while the system datasets come up', async () => {
-    seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
-    window.history.replaceState({}, '', '/space/garden-1/canvas');
+  it('starts the addressed space, and reads its record, while the system datasets come up', async () => {
+    const ids = await agentWithSpaces(['Garden']);
+    window.history.replaceState({}, '', `/space/${ids.Garden}/canvas`);
     let releaseRoot!: () => void;
     const rootHeld = new Promise<void>((resolve) => (releaseRoot = resolve));
-    const prepared: unknown[] = [];
+    const reads = divertSpaceReads(
+      () => [],
+      (read) => read(),
+    );
+    const wrap = onPorts!;
     onPorts = (ports) => {
+      wrap(ports);
       const { installRoot } = ports.schemas;
       ports.schemas.installRoot = async (dataset) => {
         await rootHeld;
         return installRoot(dataset);
       };
-      ports.schemas.prepare = (dataset) => prepared.push(dataset);
     };
     try {
       const stores = mountShell();
-      const loadSpaces = vi.spyOn(stores.spaces, 'loadSpaces');
 
-      await vi.waitFor(() => expect(prepared).toHaveLength(1));
-      await vi.waitFor(() =>
-        expect(loadSpaces).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'garden-1' })])),
-      );
+      await vi.waitFor(() => expect(reads.asked).toContain(ids.Garden));
       expect(stores.session.bootState()).not.toBe('ready');
 
       releaseRoot();
       await ready(stores);
+      expect(stores.spaces.mySpaces().map((s) => s.name)).toContain('Garden');
     } finally {
+      reads.spy?.mockRestore();
       window.history.replaceState({}, '', '/');
     }
+  });
+
+  /*
+    The longest step of a reload was the agent's other spaces: one record read per space, each going
+    to the same backend as the Feed's first page, all of them before the app was ready. The space on
+    screen needs none of them. It is ready, and its collection known, with those reads still out; the
+    rows they are for show the dataset's name and say they are loading until they land.
+  */
+  describe('the space on screen, before the agent’s other spaces', () => {
+    it('is ready, with its own record and collection, while the other spaces are still being read', async () => {
+      const ids = await agentWithSpaces(['Garden', 'Kitchen', 'Library']);
+      const others = [ids.Kitchen, ids.Library];
+      window.history.replaceState({}, '', `/space/${ids.Garden}`);
+      route.go(`/space/${ids.Garden}`);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reads = divertSpaceReads(
+        () => others,
+        async (read) => {
+          await held;
+          return read();
+        },
+      );
+      try {
+        const stores = mountShell();
+        await ready(stores);
+
+        expect(stores.spaces.mySpaces().map((s) => s.name)).toEqual(['Garden']);
+        // What the Feed reads first: the space's collection.
+        await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+        await vi.waitFor(() => expect(reads.asked).toEqual(expect.arrayContaining(others)));
+        const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
+        expect(row('Kitchen')).toMatchObject({ loading: true });
+        expect(row('Garden')).toMatchObject({ loading: false, isWeSpace: true });
+
+        release();
+        await vi.waitFor(() =>
+          expect(
+            stores.spaces
+              .mySpaces()
+              .map((s) => s.name)
+              .sort(),
+          ).toEqual(['Garden', 'Kitchen', 'Library']),
+        );
+        expect(row('Kitchen')).toMatchObject({ loading: false, isWeSpace: true });
+        // The open space is not read a second time.
+        expect(reads.asked.filter((id) => id === ids.Garden)).toHaveLength(1);
+      } finally {
+        reads.spy?.mockRestore();
+        window.history.replaceState({}, '', '/');
+      }
+    }, 15000);
+
+    it('reads the other spaces, and the personal space’s schema, only once the first screen is up', async () => {
+      const ids = await agentWithSpaces(['Garden', 'Kitchen']);
+      window.history.replaceState({}, '', `/space/${ids.Garden}`);
+      route.go(`/space/${ids.Garden}`);
+      gate.holds = true;
+      gate.reset();
+      const reads = divertSpaceReads(
+        () => [ids.Kitchen],
+        (read) => read(),
+      );
+      try {
+        const stores = mountShell();
+        await ready(stores);
+        await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+
+        expect(reads.asked).not.toContain(ids.Kitchen);
+        expect(stores.datasets.personalDataset()).toBeNull();
+        expect(stores.spaces.mySpaces().map((s) => s.name)).toEqual(['Garden']);
+
+        // The Feed's first page has landed.
+        gate.current.answered();
+        await vi.waitFor(() =>
+          expect(
+            stores.spaces
+              .mySpaces()
+              .map((s) => s.name)
+              .sort(),
+          ).toEqual(['Garden', 'Kitchen']),
+        );
+        await vi.waitFor(() => expect(stores.datasets.personalDataset()?.name).toBe('we-personal'));
+      } finally {
+        reads.spy?.mockRestore();
+        window.history.replaceState({}, '', '/');
+      }
+    }, 15000);
+
+    it('is ready, and stays up, when the other spaces cannot be read', async () => {
+      const ids = await agentWithSpaces(['Garden', 'Kitchen']);
+      window.history.replaceState({}, '', `/space/${ids.Garden}`);
+      route.go(`/space/${ids.Garden}`);
+      const reads = divertSpaceReads(
+        () => [ids.Kitchen],
+        () => Promise.reject(new Error('backend gone')),
+      );
+      try {
+        const stores = mountShell();
+        await ready(stores);
+        await vi.waitFor(() => expect(reads.asked).toContain(ids.Kitchen));
+
+        const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
+        // Not loading for ever: the read is over, and the row says what it knows.
+        await vi.waitFor(() => expect(row('Kitchen')).toMatchObject({ loading: false }));
+        expect(stores.spaces.mySpaces().map((s) => s.name)).toEqual(['Garden']);
+        expect(stores.session.bootState()).toBe('ready');
+      } finally {
+        reads.spy?.mockRestore();
+        window.history.replaceState({}, '', '/');
+      }
+    }, 15000);
+
+    it('opens home without reading any space before ready, then lists them all', async () => {
+      const ids = await agentWithSpaces(['Garden', 'Kitchen']);
+      const reads = divertSpaceReads(
+        () => [],
+        (read) => read(),
+      );
+      let readyAfter = -1;
+      try {
+        const stores = mountShell();
+        createRoot(() =>
+          createEffect(() => {
+            if (stores.session.bootState() === 'ready' && readyAfter < 0) readyAfter = reads.asked.length;
+          }),
+        );
+        await ready(stores);
+
+        expect(readyAfter).toBe(0);
+        expect(navigate).toHaveBeenCalledWith('/');
+        await vi.waitFor(() =>
+          expect(
+            stores.spaces
+              .mySpaces()
+              .map((s) => s.name)
+              .sort(),
+          ).toEqual(['Garden', 'Kitchen']),
+        );
+        expect(reads.asked.sort()).toEqual([ids.Garden, ids.Kitchen].sort());
+      } finally {
+        reads.spy?.mockRestore();
+      }
+    }, 15000);
+
+    /*
+      The other spaces are read once the first screen is up, which can be seconds after the list was
+      read. A space that arrived in between is in the list then, and is read with the rest.
+    */
+    it('reads a space that arrived before the first screen was up', async () => {
+      const ids = await agentWithSpaces(['Garden']);
+      gate.holds = true;
+      gate.reset();
+      const reads = divertSpaceReads(
+        () => [],
+        (read) => read(),
+      );
+      try {
+        const stores = mountShell();
+        await ready(stores);
+
+        const orchard = await lifecycle.create('Orchard');
+        await Space.create(orchard.handle as never, { name: 'Orchard', uuid: orchard.id } as never);
+        await vi.waitFor(() => expect(stores.datasets.datasets().map((d) => d.name)).toContain('Orchard'));
+
+        gate.current.answered();
+        await vi.waitFor(() =>
+          expect(
+            stores.spaces
+              .mySpaces()
+              .map((s) => s.name)
+              .sort(),
+          ).toEqual(['Garden', 'Orchard']),
+        );
+        expect(reads.asked.filter((id) => id === ids.Garden)).toHaveLength(1);
+      } finally {
+        reads.spy?.mockRestore();
+      }
+    }, 15000);
+
+    /*
+      A read that throws before it answers is not caught per space, so the whole list read fails.
+      The rows must still stop saying they are loading.
+    */
+    it('stops loading the rows when the list read throws', async () => {
+      const ids = await agentWithSpaces(['Garden', 'Kitchen']);
+      window.history.replaceState({}, '', `/space/${ids.Garden}`);
+      route.go(`/space/${ids.Garden}`);
+      const reads = divertSpaceReads(
+        () => [ids.Kitchen],
+        () => {
+          throw new Error('backend gone');
+        },
+      );
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const stores = mountShell();
+        await ready(stores);
+        await vi.waitFor(() => expect(reads.asked).toContain(ids.Kitchen));
+
+        const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
+        await vi.waitFor(() => expect(row('Kitchen')).toMatchObject({ loading: false }));
+        expect(error).toHaveBeenCalledWith('SpaceStore: loadSpaces error', expect.any(Error));
+      } finally {
+        error.mockRestore();
+        reads.spy?.mockRestore();
+        window.history.replaceState({}, '', '/');
+      }
+    }, 15000);
+
+    /*
+      The share picker's options are one backend call, and nothing about them depends on the spaces.
+      They are asked for beside the space reads, not after the slowest one.
+    */
+    it('reads the sharing options while the other spaces are still being read', async () => {
+      const ids = await agentWithSpaces(['Garden', 'Kitchen']);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reads = divertSpaceReads(
+        () => [ids.Kitchen],
+        async (read) => {
+          await held;
+          return read();
+        },
+      );
+      const divert = onPorts!;
+      onPorts = (ports) => {
+        divert(ports);
+        ports.lifecycle.sharingOptions = async () => [{ id: 'p2p', name: 'p2p', kind: 'peer-to-peer' }];
+      };
+      try {
+        const stores = mountShell();
+        await ready(stores);
+        await vi.waitFor(() => expect(reads.asked).toContain(ids.Kitchen));
+
+        await vi.waitFor(() => expect(stores.spaces.sharingOptions().map((o) => o.value)).toEqual(['p2p']));
+        expect(stores.spaces.mySpaces().map((s) => s.name)).not.toContain('Kitchen');
+        release();
+      } finally {
+        release();
+        reads.spy?.mockRestore();
+      }
+    }, 15000);
+
+    /*
+      A guest's invite names a space the agent has not joined, so there is no record to read first.
+      The join happens after ready, and the other spaces' read — landing after it — must not take the
+      joined space away again.
+    */
+    it('joins a guest’s space after ready, and keeps it when the other spaces land', async () => {
+      const ids = await agentWithSpaces(['Garden']);
+      const { writeGuestBootTarget } = await import('../src/shared/guestLink');
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reads = divertSpaceReads(
+        () => [ids.Garden],
+        async (read) => {
+          await held;
+          return read();
+        },
+      );
+      const divert = onPorts!;
+      onPorts = (ports) => {
+        divert(ports);
+        ports.lifecycle.seedShared({ id: 'peer-ds', name: 'Peer Space', sharedUri: 'inmemory://peer-ds' });
+      };
+      writeGuestBootTarget({ spaceId: 'inmemory://peer-ds', autoJoin: true });
+      try {
+        const stores = mountShell();
+        await ready(stores);
+
+        await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/space/inmemory://peer-ds', { replace: true }));
+        expect((await lifecycle.list()).some((d) => d.id === 'peer-ds')).toBe(true);
+        await vi.waitFor(() => expect(stores.datasets.currentDataset()?.name).toBe('Peer Space'));
+
+        release();
+        await vi.waitFor(() => expect(stores.spaces.mySpaces().map((s) => s.name)).toContain('Garden'));
+        expect(stores.datasets.datasets().some((d) => d.id === 'peer-ds')).toBe(true);
+      } finally {
+        reads.spy?.mockRestore();
+      }
+    }, 15000);
   });
 
   it('walks the lock → login flow, including a failed password', async () => {
@@ -361,6 +1106,93 @@ describe('boot', () => {
 
     await stores.session.login('secret');
     await ready(stores);
+  });
+
+  /*
+    The other spaces and the personal space's schema are read after the app appears, so either can
+    still be out when the agent locks and signs in again. What a read started by the session before
+    finds must not land in the session after.
+  */
+  describe('a read still out when the agent locks and signs in again', () => {
+    async function signedIn(): Promise<Stores> {
+      agentOptions = { unlocked: false, password: 'secret' };
+      const stores = mountShell();
+      await vi.waitFor(() => expect(stores.session.bootState()).toBe('login'));
+      await stores.session.login('secret');
+      await ready(stores);
+      return stores;
+    }
+
+    async function signInAgain(stores: Stores): Promise<void> {
+      await stores.session.logout();
+      expect(stores.session.bootState()).toBe('login');
+      await stores.session.login('secret');
+      await ready(stores);
+    }
+
+    it('drops the spaces the last session read', async () => {
+      let kitchen = '';
+      let answered = 0;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const reads = divertSpaceReads(
+        () => [kitchen],
+        async (read) => {
+          // The first session's read waits; the next session's fails, so only the first can find it.
+          if (answered++ === 0) {
+            await held;
+            return read();
+          }
+          throw new Error('backend gone');
+        },
+      );
+      try {
+        const stores = await signedIn();
+        await stores.spaces.createSpace('Kitchen', 'x', 'personal', 'hidden');
+        kitchen = stores.datasets.datasets().find((d) => d.name === 'Kitchen')!.id;
+
+        await signInAgain(stores);
+        await vi.waitFor(() => expect(answered).toBe(1));
+        await signInAgain(stores);
+        await vi.waitFor(() => expect(answered).toBe(2));
+        const row = () => stores.spaces.spaceList().find((r) => r.name === 'Kitchen');
+        await vi.waitFor(() => expect(row()).toMatchObject({ loading: false, isWeSpace: false }));
+
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(stores.spaces.mySpaces().map((s) => s.name)).not.toContain('Kitchen');
+      } finally {
+        release();
+        reads.spy?.mockRestore();
+      }
+    }, 15000);
+
+    it('drops the personal space the last session brought up', async () => {
+      let installs = 0;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const stores = await signedIn();
+      // Its schema is in from the first sign-in, so each later one brings its modules up to date.
+      const { installModules } = keptPorts!.schemas;
+      keptPorts!.schemas.installModules = async (dataset, modules) => {
+        // The first session's install lands after the next session's.
+        if ((dataset as { name?: string }).name === 'we-personal' && installs++ === 0) await held;
+        return installModules(dataset, modules);
+      };
+
+      await signInAgain(stores);
+      await vi.waitFor(() => expect(installs).toBe(1));
+      await signInAgain(stores);
+      await vi.waitFor(() => expect(installs).toBe(2));
+      await vi.waitFor(() => expect(stores.datasets.personalDataset()?.name).toBe('we-personal'));
+      const current = stores.datasets.datasets().find((d) => d.name === 'we-personal');
+      expect(stores.datasets.personalDataset()).toBe(current);
+
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(stores.datasets.personalDataset()).toBe(current);
+      expect(await stores.datasets.whenPersonalDataset()).toBe(current);
+    }, 15000);
   });
 
   it('does not blame the password for a failure that happened after it was accepted', async () => {
@@ -628,6 +1460,54 @@ describe('what the backend can do with an identity', () => {
     // The next person to sign in on this screen is not owed the last one's answer.
     expect(stores.session.identityCapabilities().devices).toBe(false);
   }, 10000);
+
+  it('keeps who I am across my devices when the key log cannot be read for a moment', async () => {
+    const PERSON = 'did:scid:coasys:1:QmTestPerson';
+    let storeDown = false;
+    onPorts = (ports) => {
+      ports.identity = {
+        capabilities: async () => ({ devices: true }) as never,
+        status: async () => {
+          if (storeDown) throw new Error('identity store unavailable');
+          return { did: PERSON } as never;
+        },
+        devices: async () => [
+          {
+            keyId: 'k1',
+            sign: 'z6MkTestThisDevice',
+            author: 'did:key:z6MkTestThisDevice',
+            thisDevice: true,
+            addedSeq: 0,
+            unlinkedSeq: null,
+            revokedSeq: null,
+          },
+          {
+            keyId: 'k2',
+            sign: 'z6MkTestOtherDevice',
+            author: 'did:key:z6MkTestOtherDevice',
+            thisDevice: false,
+            addedSeq: 1,
+            unlinkedSeq: null,
+            revokedSeq: null,
+          },
+        ],
+      } as never;
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const did = 'did:test:james';
+    await vi.waitFor(() => expect(stores.session.me()?.person).toBe(PERSON));
+    const mine = [did, 'did:key:z6MkTestThisDevice', 'did:key:z6MkTestOtherDevice', PERSON];
+    expect(stores.session.me()?.dids).toEqual(mine);
+
+    storeDown = true;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await stores.session.refreshMe();
+    warn.mockRestore();
+    // Still the person, and my other device's posts still mine.
+    expect(stores.session.me()?.person).toBe(PERSON);
+    expect(stores.session.me()?.dids).toEqual(mine);
+  }, 10000);
 });
 
 describe('a boot that cannot reach the backend', () => {
@@ -678,7 +1558,9 @@ describe('dataset lifecycle through the real stores', () => {
       // In the starter's own words, with its own glyph and what it writes counted from its records.
       expect(kit).toMatchObject({ app: 'Coasys', name: "Coasys's starter kit", icon: 'dna' });
       expect(kit.description).toContain('Social DNA');
-      expect(kit.includes).toBe('1 reaction · 3 task states · 5 ways to be involved · a canvas · a board');
+      expect(kit.includes).toBe(
+        '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board · 4 record types · 1 workflow',
+      );
       // A template chooses by id; the records stay in the store.
       expect(kit).not.toHaveProperty('starter');
       expect(rest.map((c) => c.id)).toEqual([NO_STARTER]);
@@ -708,8 +1590,8 @@ describe('dataset lifecycle through the real stores', () => {
 
     const rowOf = async (name: string) => {
       const uuid = (await lifecycle.list()).find((d) => d.name === name)!.id;
-      await vi.waitFor(() => expect(stores.spaces.spaceList().find((r) => r.uuid === uuid)?.isWeSpace).toBe(true));
-      return stores.spaces.spaceList().find((r) => r.uuid === uuid)!;
+      await vi.waitFor(() => expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.isWeSpace).toBe(true));
+      return stores.spaces.spaceList().find((r) => r.id === uuid)!;
     };
     expect((await rowOf('In Coasys')).defaultThemeId).toBe('coasys--glow');
     expect((await rowOf('Bare in Coasys')).defaultThemeId).not.toBe('coasys--glow');
@@ -718,29 +1600,493 @@ describe('dataset lifecycle through the real stores', () => {
   }, 10000);
 
   /*
-    `$each` keys by reference, so a row rebuilt as a new object remounts everything under it — in the
-    space-settings page that was the scroll position, thrown back to the top by setting a default.
+    A row is kept on screen by its `id` (the renderer's keepRows): a row whose id moved would be drawn
+    again, and in the space-settings page that was the scroll position, thrown back to the top by
+    setting a default. The rows themselves are plain and rebuilt; the browser harness's
+    space-settings case shows the page keeping them.
   */
-  it('keeps a space’s row the same object when one of its settings changes', async () => {
+  /*
+    A space's default template and theme are its record's, written by the space's operations as the
+    settings page and a template invoke them: through the host's one way of running an operation, so
+    the choice is drawn the moment it is asked for, on the space on screen and on every held row, and
+    taken back if the write fails. `before` holds or fails the real run, standing in for a backend
+    that is slow or refuses, while the drawing runs as it would.
+  */
+  async function setDefault(
+    stores: Stores,
+    which: 'Template' | 'Theme',
+    value: string,
+    uuid: string,
+    before?: () => Promise<unknown>,
+  ): Promise<unknown> {
+    const ds = stores.datasets.datasets().find((d) => d.id === uuid)!;
+    const record =
+      stores.spaces.mySpaces().find((s) => isSpaceSelf(s, ds)) ??
+      (await Space.findAll(ds.handle as never, { where: spaceSelfWhere(ds) }))[0];
+    return testOperations.invoke(
+      `core.setSpaceDefault${which}`,
+      { space: record.id, [which.toLowerCase()]: value },
+      {
+        dataset: ds.handle,
+        invoker: stores.session.me()?.did ?? '',
+        notify: (message) => toastService.error(message),
+        ...(before ? { before } : {}),
+      },
+    );
+  }
+
+  /** A real run held until released, or failed. */
+  function heldRun() {
+    let release!: () => void;
+    let fail!: () => void;
+    const held = new Promise<void>((resolve, reject) => {
+      release = resolve;
+      fail = () => reject(new Error('disk full'));
+    });
+    return { before: () => held, release, fail };
+  }
+
+  it('keeps a space’s row under its dataset’s id when an operation changes one of its settings', async () => {
     const stores = mountShell();
     await ready(stores);
     await stores.spaces.createSpace('Row Space', '', 'personal', 'hidden');
     const uuid = (await lifecycle.list()).find((d) => d.name === 'Row Space')!.id;
-    const rowOf = () => stores.spaces.spaceList().find((r) => r.uuid === uuid);
+    const rowOf = () => stores.spaces.spaceList().find((r) => r.id === uuid);
     await vi.waitFor(() => expect(rowOf()?.isWeSpace).toBe(true));
-    const before = rowOf();
+    expect(rowOf()?.recordId).toBe(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.id);
 
-    await stores.spaces.setSpaceDefaultTheme('retro', uuid);
+    await setDefault(stores, 'Theme', 'retro', uuid);
 
     expect(rowOf()?.defaultThemeId).toBe('retro');
-    expect(rowOf()).toBe(before);
+    expect(rowOf()?.id).toBe(uuid);
+  }, 10000);
+
+  it('shows a space default before it is stored, on the space on screen and on its row', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Default Space', '', 'personal', 'hidden');
+    const uuid = (await lifecycle.list()).find((d) => d.name === 'Default Space')!.id;
+    await stores.datasets.switchDataset(uuid);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
+
+    const run = heldRun();
+    const writing = setDefault(stores, 'Theme', 'retro', uuid, run.before);
+    // Before the write has been stored: what is on screen, and the row a settings page reads, say so.
+    await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('retro'));
+    expect(stores.spaces.currentSpace()?.defaultThemeId).toBe('retro');
+    expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.defaultThemeId).toBe('retro');
+    run.release();
+    await writing;
+
+    await setDefault(stores, 'Template', 'some-template', uuid);
+    expect(stores.spaces.spaceDefaultTemplateId()).toBe('some-template');
+    expect(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.defaultTemplateId).toBe('some-template');
   }, 10000);
 
   /*
-    The same for a module's setting rows, which are rebuilt on every write: pressing one switch on a
-    settings screen redrew every row under it and threw the page's scroll.
+    Only the space on screen is followed live: another space's row is the record as it was read. A
+    default an operation writes there is drawn on the row while it is out and kept there once the
+    record has taken it — the settings page for a space nobody is standing in shows its own change.
   */
-  it('keeps a module setting’s row the same object when it changes', async () => {
+  it('keeps a default written to a space not on screen on its row once it is stored', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Elsewhere', '', 'personal', 'hidden');
+    await stores.spaces.createSpace('Here', '', 'personal', 'hidden');
+    const refs = await lifecycle.list();
+    const elsewhere = refs.find((d) => d.name === 'Elsewhere')!;
+    await stores.datasets.switchDataset(refs.find((d) => d.name === 'Here')!.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Here'));
+    const rowOf = () => stores.spaces.spaceList().find((r) => r.id === elsewhere.id);
+
+    const run = heldRun();
+    const writing = setDefault(stores, 'Template', 'garden', elsewhere.id, run.before);
+    await vi.waitFor(() => expect(rowOf()?.defaultTemplateId).toBe('garden'));
+    run.release();
+    await writing;
+    // Past the run and past the prediction's own lifetime: the row reads what the record took.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(rowOf()?.defaultTemplateId).toBe('garden');
+    expect((await Space.findAll(elsewhere.handle as never))[0]?.defaultTemplateId).toBe('garden');
+  }, 10000);
+
+  /*
+    The record on screen lags a switch: for a moment the dataset is the new space's while the record
+    is still the old one's. A default written to the space being switched to is its own record's, so
+    it is drawn on that space's row and never on the record still on screen.
+  */
+  it('does not draw a default for the space being switched to on the record still on screen', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('From', '', 'personal', 'hidden');
+    await stores.spaces.createSpace('To', '', 'personal', 'hidden');
+    const refs = await lifecycle.list();
+    const from = refs.find((d) => d.name === 'From')!.id;
+    const to = refs.find((d) => d.name === 'To')!.id;
+    await stores.datasets.switchDataset(from);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(from));
+    await vi.waitFor(() => expect(stores.spaces.mySpaces().map((s) => s.uuid)).toContain(to));
+
+    // Hold To's record read — the live query that sets `currentSpace` — so the dataset moves while
+    // the record on screen stays From's.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let toRead = false;
+    const Entity = getEntity('Space') as unknown as {
+      query: (handle: unknown, q?: { where?: { uuid?: string; url?: string } }) => LiveQuery<LivePage<unknown>>;
+    };
+    const query = Entity.query.bind(Entity);
+    const spy = vi.spyOn(Entity, 'query').mockImplementation((handle, q) => {
+      const which = q?.where?.uuid ?? q?.where?.url;
+      const live = query(handle, q);
+      if (which !== to) return live;
+      return heldLive(live, held, () => (toRead = true));
+    });
+    try {
+      await stores.datasets.switchDataset(to);
+      await vi.waitFor(() => expect(toRead).toBe(true));
+      expect(stores.spaces.currentSpace()?.uuid).toBe(from);
+
+      await setDefault(stores, 'Theme', 'retro', to);
+
+      // To's own row carries it; From's — its row, and its record if still on screen — does not.
+      expect(stores.spaces.mySpaces().find((s) => s.uuid === to)?.defaultThemeId).toBe('retro');
+      expect(stores.spaces.mySpaces().find((s) => s.uuid === from)?.defaultThemeId).not.toBe('retro');
+      const shown = stores.spaces.currentSpace();
+      if (shown?.uuid === from) expect(shown.defaultThemeId).not.toBe('retro');
+
+      release();
+      await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(to));
+      expect(stores.spaces.currentSpace()?.defaultThemeId).toBe('retro');
+      expect(stores.spaces.spaceDefaultThemeId()).toBe('retro');
+    } finally {
+      spy.mockRestore();
+    }
+  }, 10000);
+
+  it('stores a space default for a space whose row is not held yet', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    // A space whose record is stored but was never read into the list, as one that synced in after boot.
+    const ref = await lifecycle.create('Unheld Space');
+    await Space.create(ref.handle as never, { name: 'Unheld Space', uuid: ref.id } as never);
+    await vi.waitFor(() => expect(stores.datasets.datasets().map((d) => d.id)).toContain(ref.id));
+    expect(stores.spaces.mySpaces().some((s) => s.uuid === ref.id)).toBe(false);
+
+    await setDefault(stores, 'Theme', 'retro', ref.id);
+    await setDefault(stores, 'Template', 'some-template', ref.id);
+
+    const [stored] = await Space.findAll(ref.handle as never);
+    expect(stored?.defaultThemeId).toBe('retro');
+    expect(stored?.defaultTemplateId).toBe('some-template');
+  }, 10000);
+
+  // Two presses before the first has landed: the operation's `serial` key queues the second behind it.
+  it('stores the newer of two defaults last, and shows it throughout', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Two Saves', '', 'personal', 'hidden');
+    const ref = (await lifecycle.list()).find((d) => d.name === 'Two Saves')!;
+    await stores.datasets.switchDataset(ref.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(ref.id));
+
+    const run = heldRun();
+    const first = setDefault(stores, 'Theme', 'neon', ref.id, run.before);
+    const second = setDefault(stores, 'Theme', 'moss', ref.id);
+    await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('moss'));
+    run.release();
+    await Promise.all([first, second]);
+    expect(stores.spaces.spaceDefaultThemeId()).toBe('moss');
+    expect((await Space.findAll(ref.handle as never))[0]?.defaultThemeId).toBe('moss');
+  }, 10000);
+
+  it('stores a space setting, and shows it on the cached space and the space on screen', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Setting Space', '', 'personal', 'hidden');
+    const ref = (await lifecycle.list()).find((d) => d.name === 'Setting Space')!;
+    const uuid = ref.id;
+    await stores.datasets.switchDataset(uuid);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
+    const shownBefore = stores.spaces.currentSpace();
+
+    await stores.spaces.setThreadMode('flat', uuid);
+
+    const held = stores.spaces.mySpaces().find((s) => s.uuid === uuid);
+    expect(held?.threadMode).toBe('flat');
+    // A new object, so everything reading the space on screen hears the change.
+    expect(stores.spaces.currentSpace()).not.toBe(shownBefore);
+    expect(stores.spaces.currentSpace()?.threadMode).toBe('flat');
+    const [stored] = await Space.findAll(ref.handle as never);
+    expect(stored?.threadMode).toBe('flat');
+  }, 10000);
+
+  it('says so, and changes nothing on screen, when a space setting cannot be stored', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Failing Space', '', 'personal', 'hidden');
+    const uuid = (await lifecycle.list()).find((d) => d.name === 'Failing Space')!.id;
+    await vi.waitFor(() => expect(stores.spaces.mySpaces().some((s) => s.uuid === uuid)).toBe(true));
+    const refused = vi.spyOn(toastService, 'error');
+    const update = vi
+      .spyOn(getEntity('Space') as unknown as { update: (...a: unknown[]) => Promise<unknown> }, 'update')
+      .mockRejectedValueOnce(new Error('disk full'));
+    try {
+      await expect(stores.spaces.setThreadMode('flat', uuid)).rejects.toThrow('disk full');
+      expect(refused).toHaveBeenCalledWith('Could not save this change for the space.');
+      expect(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.threadMode).not.toBe('flat');
+    } finally {
+      update.mockRestore();
+      refused.mockRestore();
+    }
+  }, 10000);
+
+  /*
+    A default is shown before it is stored. A write that fails takes its drawing back — a default
+    that reads as saved while the record kept the old one is the setting that lies until the next
+    visit — and says so, once.
+  */
+  it('takes a space default back, and says so, when its write fails', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Defaults', '', 'personal', 'hidden');
+    const ref = (await lifecycle.list()).find((d) => d.name === 'Defaults')!;
+    const uuid = ref.id;
+    await stores.datasets.switchDataset(uuid);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
+    await setDefault(stores, 'Theme', 'retro', uuid);
+
+    const refused = vi.spyOn(toastService, 'error');
+    try {
+      const run = heldRun();
+      const saving = setDefault(stores, 'Theme', 'neon', uuid, run.before);
+      await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('neon'));
+      expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.defaultThemeId).toBe('neon');
+      run.fail();
+      await expect(saving).rejects.toThrow('disk full');
+      expect(refused).toHaveBeenCalledTimes(1);
+    } finally {
+      refused.mockRestore();
+    }
+
+    // The stored default is what stands, on screen and in the row the picker reads.
+    await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('retro'));
+    expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.defaultThemeId).toBe('retro');
+    expect((await Space.findAll(ref.handle as never))[0]?.defaultThemeId).toBe('retro');
+  }, 10000);
+
+  it('keeps a later default standing when an earlier one fails, and the stored one when both do', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Overlapping', '', 'personal', 'hidden');
+    const ref = (await lifecycle.list()).find((d) => d.name === 'Overlapping')!;
+    const uuid = ref.id;
+    await stores.datasets.switchDataset(uuid);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
+    await setDefault(stores, 'Theme', 'retro', uuid);
+
+    const earlier = heldRun();
+    const later = heldRun();
+    const neon = setDefault(stores, 'Theme', 'neon', uuid, earlier.before);
+    const jade = setDefault(stores, 'Theme', 'jade', uuid, later.before);
+    await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('jade'));
+
+    earlier.fail();
+    await expect(neon).rejects.toThrow('disk full');
+    expect(stores.spaces.spaceDefaultThemeId()).toBe('jade');
+
+    later.fail();
+    await expect(jade).rejects.toThrow('disk full');
+    await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('retro'));
+    expect(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.defaultThemeId).toBe('retro');
+    expect((await Space.findAll(ref.handle as never))[0]?.defaultThemeId).toBe('retro');
+  }, 10000);
+
+  /*
+    A personal template choice is not the default's to take back. Chosen while the default's write
+    is out, it is this agent's `SpacePreference`; when the write fails and the space reads its stored
+    default again, the follow chooses through that preference and the override stays up.
+  */
+  it('keeps a personal template override chosen while its space default’s write fails', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Defaults', '', 'personal', 'hidden');
+    const ref = (await lifecycle.list()).find((d) => d.name === 'Defaults')!;
+    const uuid = ref.id;
+    await stores.datasets.switchDataset(uuid);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
+    app.templates.list = [{ id: 'first' }, { id: 'second' }, { id: 'mine' }];
+    await setDefault(stores, 'Template', 'first', uuid);
+    await vi.waitFor(() => expect(app.templates.shown().id).toBe('first'));
+
+    const run = heldRun();
+    const saving = setDefault(stores, 'Template', 'second', uuid, run.before);
+    await vi.waitFor(() => expect(app.templates.shown().id).toBe('second'));
+
+    await stores.templates.setSpaceTemplateOverride('mine', uuid);
+    expect(app.templates.shown().id).toBe('mine');
+
+    run.fail();
+    await expect(saving).rejects.toThrow('disk full');
+    await vi.waitFor(() => expect(stores.spaces.spaceDefaultTemplateId()).toBe('first'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(app.templates.shown().id).toBe('mine');
+    expect((await Space.findAll(ref.handle as never))[0]?.defaultTemplateId).toBe('first');
+  }, 10000);
+
+  /*
+    The template on screen belongs to the record on screen, so a default-template write touches no
+    template itself: it is drawn on the record, and the space-template follow repaints from it. A
+    failed write is withdrawn the same way, and the follow paints what the record holds — so a
+    template the record itself brought in meanwhile is never rolled back over, where a snapshot taken
+    while the other space's record was still up would have replayed *that* into the new space. The
+    record read stays held below, which is exactly the window.
+  */
+  it('does not roll the space still on screen’s template into the space switched to', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('From', '', 'personal', 'hidden');
+    await stores.spaces.createSpace('To', '', 'personal', 'hidden');
+    const refs = await lifecycle.list();
+    const from = refs.find((d) => d.name === 'From')!.id;
+    const to = refs.find((d) => d.name === 'To')!.id;
+    await stores.datasets.switchDataset(from);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(from));
+    await vi.waitFor(() => expect(stores.spaces.mySpaces().map((s) => s.uuid)).toContain(to));
+
+    // From's template is up; To's own default is stored first, so there is an exact value to go back to.
+    app.templates.list = [{ id: 'from-tpl' }, { id: 'to-default' }, { id: 'to-new' }];
+    await setDefault(stores, 'Template', 'to-default', to);
+    app.templates.put({ id: 'from-tpl' });
+
+    // Hold To's record read, so the dataset moves while the record on screen stays From's.
+    let release!: () => void;
+    const heldRead = new Promise<void>((resolve) => (release = resolve));
+    let toRead = false;
+    const Entity = getEntity('Space') as unknown as {
+      query: (handle: unknown, q?: { where?: { uuid?: string; url?: string } }) => LiveQuery<LivePage<unknown>>;
+    };
+    const query = Entity.query.bind(Entity);
+    const querySpy = vi.spyOn(Entity, 'query').mockImplementation((handle, q) => {
+      const which = q?.where?.uuid ?? q?.where?.url;
+      const live = query(handle, q);
+      if (which !== to) return live;
+      return heldLive(live, heldRead, () => (toRead = true));
+    });
+    try {
+      await stores.datasets.switchDataset(to);
+      await vi.waitFor(() => expect(toRead).toBe(true));
+      expect(stores.spaces.currentSpace()?.uuid).toBe(from);
+
+      // The write is held at its real run, so it is still out when To's own template arrives.
+      const run = heldRun();
+      const saving = setDefault(stores, 'Template', 'to-new', to, run.before);
+      await vi.waitFor(() =>
+        expect(stores.spaces.mySpaces().find((s) => s.uuid === to)?.defaultTemplateId).toBe('to-new'),
+      );
+      // To's own template lands in the window, the record read still held. Then the write fails.
+      app.templates.put({ id: 'to-default' });
+      run.fail();
+      await expect(saving).rejects.toThrow('disk full');
+
+      // To's own template stayed up — From's was not replayed into it — and To's row is back to
+      // what it stored, not the choice that failed.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(app.templates.shown().id).toBe('to-default');
+      expect(stores.spaces.mySpaces().find((s) => s.uuid === to)?.defaultTemplateId).toBe('to-default');
+    } finally {
+      release();
+      querySpy.mockRestore();
+    }
+
+    const [stored] = await Space.findAll(refs.find((d) => d.name === 'To')!.handle as never);
+    expect(stored?.defaultTemplateId).toBe('to-default');
+  }, 10000);
+
+  /*
+    A write's drawing starts the space-template follow, and its withdrawal starts another. The first
+    can still be inside its preference read when the second paints the stored default — and its
+    record was read before the withdrawal, so left to run it would paint the failed write's template
+    back over what the record holds. The choose is sequenced so only the newest paints, and the record
+    is re-read after the wait.
+  */
+  it('does not let a follow still reading paint the failed write’s template over the stored one', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    await stores.spaces.createSpace('Defaults', '', 'personal', 'hidden');
+    const ref = (await lifecycle.list()).find((d) => d.name === 'Defaults')!;
+    const uuid = ref.id;
+    await stores.datasets.switchDataset(uuid);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
+    app.templates.list = [{ id: 'first' }, { id: 'second' }];
+    await setDefault(stores, 'Template', 'first', uuid);
+    await vi.waitFor(() => expect(app.templates.shown().id).toBe('first'));
+
+    // The first follow's preference read is held — the follow the write's drawing started.
+    let releaseRead!: () => void;
+    const heldRead = new Promise<void>((resolve) => (releaseRead = resolve));
+    let holding = true;
+    const Preference = getEntity('SpacePreference') as unknown as {
+      findAll: (...a: unknown[]) => Promise<unknown[]>;
+    };
+    const findAll = Preference.findAll.bind(Preference);
+    const preference = vi.spyOn(Preference, 'findAll').mockImplementation(async (...args: unknown[]) => {
+      if (holding) {
+        holding = false;
+        await heldRead;
+      }
+      return findAll(...args);
+    });
+    const run = heldRun();
+    const paintsBefore = app.templates.repaints.length;
+    try {
+      const saving = setDefault(stores, 'Template', 'second', uuid, run.before);
+      await vi.waitFor(() => expect(stores.spaces.spaceDefaultTemplateId()).toBe('second'));
+      await vi.waitFor(() => expect(preference).toHaveBeenCalled());
+      run.fail();
+      await expect(saving).rejects.toThrow('disk full');
+      // Withdrawn: the record's own default is drawn again, and its follow is free to paint it.
+      await vi.waitFor(() => expect(stores.spaces.spaceDefaultTemplateId()).toBe('first'));
+      await vi.waitFor(() => expect(app.templates.repaints.length).toBeGreaterThan(paintsBefore));
+      expect(app.templates.repaints.at(-1)).toBe('first');
+
+      releaseRead();
+      // The held follow's answer must not land: the screen keeps the stored default.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(app.templates.shown().id).toBe('first');
+      expect(app.templates.repaints.at(-1)).toBe('first');
+    } finally {
+      releaseRead();
+      preference.mockRestore();
+    }
+  }, 10000);
+
+  it('refuses a default for a space that has no record, and says so', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    const ref = await lifecycle.create('No Record');
+    await vi.waitFor(() => expect(stores.datasets.datasets().map((d) => d.id)).toContain(ref.id));
+
+    const refused = vi.spyOn(toastService, 'error');
+    try {
+      await expect(
+        testOperations.invoke(
+          'core.setSpaceDefaultTheme',
+          { space: 'urn:nothing', theme: 'neon' },
+          {
+            dataset: ref.handle,
+            invoker: stores.session.me()?.did ?? '',
+            notify: (message) => toastService.error(message),
+          },
+        ),
+      ).rejects.toThrow();
+      expect(refused).toHaveBeenCalledTimes(1);
+    } finally {
+      refused.mockRestore();
+    }
+  }, 10000);
+
+  it('keeps a module setting’s row under the same id when it changes', async () => {
     moduleRegistry.register(
       {
         manifest: { id: 'rowtest', name: 'Row test' },
@@ -752,13 +2098,12 @@ describe('dataset lifecycle through the real stores', () => {
       const stores = mountShell();
       await ready(stores);
       const rowOf = () => stores.spaces.agentModuleSettings().find((r) => r.id === 'rowtest.loud');
-      const before = rowOf();
-      expect(before?.value).toBe(true);
+      expect(rowOf()?.value).toBe(true);
 
       await stores.spaces.setAgentModuleSetting('rowtest', 'loud', false);
 
       await vi.waitFor(() => expect(rowOf()?.value).toBe(false));
-      expect(rowOf()).toBe(before);
+      expect(stores.spaces.agentModuleSettings().filter((r) => r.id === 'rowtest.loud')).toHaveLength(1);
     } finally {
       moduleRegistry.unregister('rowtest');
     }
@@ -1061,6 +2406,149 @@ describe('what the stores actually wrote', () => {
     }
   }, 10000);
 
+  it('refuses an identity create in a space whose own record has not arrived, rather than derive without it', async () => {
+    /*
+      A member who joined before the space's record synced has no domain to derive a task state's id
+      within. The create waits for the record, briefly, and lands within it when the record comes;
+      past the wait it is refused as spaceNotReady, and nothing is written under a domain-less id.
+    */
+    registerOperations('identitytest', {
+      nameState: {
+        description: 'Name a task state by its slug.',
+        params: { slug: { type: 'string', required: true, description: 'The slug.' } },
+        steps: [
+          {
+            create: {
+              as: 'made',
+              entity: 'TaskState',
+              identity: ['slug'],
+              fields: { name: { $: 'slug' }, slug: { $: 'slug' } },
+            },
+          },
+        ],
+        returns: { $: 'made' },
+      },
+    });
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      // A dataset holding WE's schema and no Space record: a space joined before its record synced.
+      const joined = await lifecycle.create('Joined');
+      await vi.waitFor(() => expect(stores.datasets.datasets().map((d) => d.id)).toContain(joined.id));
+      const name = (slug: string) =>
+        runOperation('identitytest.nameState', { slug }, { dataset: joined.handle, invoker: 'did:test:me' });
+
+      expect(await identityDomainOf(joined.handle)).toEqual({ arriving: true });
+      await expect(name('done')).rejects.toMatchObject({
+        name: 'OperationError',
+        class: 'precondition',
+        code: 'spaceNotReady',
+      });
+      expect(await getEntityForDataset('TaskState', joined.handle)!.findAll(joined.handle)).toEqual([]);
+
+      // The record lands while a create waits for it: the create derives within it.
+      const pending = name('doing');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const space = await Space.create(joined.handle as never, { name: 'Joined', uuid: joined.id } as never);
+      const made = (await pending) as { id: string };
+      expect(made.id).toBe(await deriveIdentityId('TaskState', [['slug', 'doing']], space.id));
+    } finally {
+      unregisterOperations('identitytest');
+    }
+  }, 15000);
+
+  it('seeds a new space’s vocabulary within its own record, so the same slug made after sharing is the same record', async () => {
+    /*
+      A task state's id derives from what it is (its slug) within the space's own record, which is
+      written before the vocabulary and is the same on every member. So the starter's "done" and a
+      "done" made after the space is shared, here or by a member who joined, are one record: the
+      second create is refused as recordExists. A starter naming one twice writes one.
+    */
+    provideSeed({
+      name: 'test',
+      modules: [],
+      spaceStarters: [
+        {
+          id: 'test',
+          records: [
+            { entity: 'TaskState', fields: { name: 'Doing', slug: 'doing' } },
+            { entity: 'TaskState', fields: { name: 'Done', slug: 'done' } },
+            { entity: 'TaskState', fields: { name: 'Done again', slug: 'done' } },
+          ],
+        },
+      ],
+    } as never);
+    // A create keyed by the slug and nothing else: what a member's create comes to when its find
+    // has not yet seen the state, as on a member who has not synced it.
+    registerOperations('identitytest', {
+      nameState: {
+        description: 'Name a task state by its slug.',
+        params: { slug: { type: 'string', required: true, description: 'The slug.' } },
+        steps: [
+          {
+            create: {
+              as: 'made',
+              entity: 'TaskState',
+              identity: ['slug'],
+              fields: { name: { $: 'slug' }, slug: { $: 'slug' } },
+            },
+          },
+        ],
+        returns: { $: 'made' },
+      },
+    });
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      const id = (await stores.spaces.createSpace('Vocabulary', 'x', 'personal', 'hidden'))!;
+      const ref = (await lifecycle.list()).find((d) => d.id === id)!;
+      const [space] = await Space.findAll(ref.handle, { where: { uuid: id } });
+      expect(await identityDomainOf(ref.handle)).toBe(space.id);
+      const states = (await getEntityForDataset('TaskState', ref.handle)!.findAll(ref.handle)) as unknown as {
+        id: string;
+        slug: string;
+        name: string;
+      }[];
+      expect(states.map((s) => [s.slug, s.name]).sort()).toEqual([
+        ['doing', 'Doing'],
+        ['done', 'Done'],
+      ]);
+      for (const state of states)
+        expect(state.id).toBe(await deriveIdentityId('TaskState', [['slug', state.slug]], space.id));
+
+      await stores.spaces.shareSpace(id);
+      const shared = await vi.waitFor(async () => {
+        const now = (await lifecycle.list()).find((d) => d.id === id)!;
+        expect(now.sharedId).toBeTruthy();
+        return now;
+      });
+      // The record a member who joins reads the space by (its address) is the one the domain is.
+      const joinerReads = await Space.findOne(shared.handle, { where: { url: shared.sharedId } });
+      expect(joinerReads?.id).toBe(space.id);
+      expect(await identityDomainOf(shared.handle)).toBe(space.id);
+
+      const done = states.find((s) => s.slug === 'done')!;
+      await expect(
+        runOperation('identitytest.nameState', { slug: 'done' }, { dataset: shared.handle, invoker: 'did:test:me' }),
+      ).rejects.toMatchObject({ name: 'OperationError', code: 'recordExists' });
+      // The vocabulary operation itself finds the state first and refuses the name it already has.
+      await expect(
+        runOperation('core.createTaskState', { name: 'Done' }, { dataset: shared.handle, invoker: 'did:test:me' }),
+      ).rejects.toMatchObject({ name: 'OperationError' });
+      // A slug nobody made yet lands, at the id every member derives for it.
+      const blocked = await runOperation(
+        'identitytest.nameState',
+        { slug: 'blocked' },
+        { dataset: shared.handle, invoker: 'did:test:me' },
+      );
+      expect((blocked as { id: string }).id).toBe(await deriveIdentityId('TaskState', [['slug', 'blocked']], space.id));
+      expect(done.id).not.toBe(await deriveIdentityId('TaskState', [['slug', 'done']]));
+    } finally {
+      unregisterOperations('identitytest');
+      provideSeed({ name: 'test', modules: [] } as never);
+    }
+  }, 10000);
+
   it('hears a landmark written after the space was entered', async () => {
     /*
       Landmarks were read once, on entering. A space entered while its starter was still writing — or
@@ -1136,7 +2624,12 @@ describe('what the stores actually wrote', () => {
 
     await stores.spaces.createRole({ name: 'Moderator', description: 'Looks after posts' });
     await stores.spaces.grantRole('moderator', 'did:test:ben');
-    await vi.waitFor(() => expect(stores.spaces.memberRoles()['did:test:ben']).toEqual(['moderator']));
+    const held = (did: string) =>
+      stores.spaces
+        .roles()
+        .filter((r) => r.holders.includes(did))
+        .map((r) => r.slug);
+    await vi.waitFor(() => expect(held('did:test:ben')).toEqual(['moderator']));
     expect(stores.spaces.roles().find((r) => r.slug === 'moderator')).toMatchObject({
       name: 'Moderator',
       description: 'Looks after posts',
@@ -1147,7 +2640,7 @@ describe('what the stores actually wrote', () => {
     expect(stores.spaces.myRoles()).toEqual(['admin']);
 
     await stores.spaces.revokeRole('moderator', 'did:test:ben');
-    await vi.waitFor(() => expect(stores.spaces.memberRoles()['did:test:ben']).toBeUndefined());
+    await vi.waitFor(() => expect(held('did:test:ben')).toEqual([]));
   }, 10000);
 
   it('answers who administers a shared space from its roles, not from who made it', async () => {
@@ -1192,11 +2685,17 @@ describe('what the stores actually wrote', () => {
     expect(stores.spaces.policy().roles).toEqual(['admin']);
 
     // An admin may change the rules; choosing what is in force already writes nothing.
+    // Versions are ordered by when they were made, so each is made a moment after the last: two in
+    // the same millisecond would leave which is in force to chance.
+    const later = () => new Promise((resolve) => setTimeout(resolve, 5));
     await stores.spaces.setPolicyPreset('open');
+    await later();
     await stores.spaces.setPolicyPreset('community');
     await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
+    await later();
     await stores.spaces.setPolicyPreset('open');
     await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('open'));
+    await later();
     await stores.spaces.setPolicyPreset('community');
     await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
     expect(await Policy.count(handle as never)).toBe(3);
@@ -1317,7 +2816,7 @@ describe('creating a shared space in stages', () => {
     expect(stores.spaces.mySpaces().map((s) => s.name)).toContain('Workbench');
     expect(row(stores, 'Workbench')).toMatchObject({ kind: 'personal', shareLink: '' });
 
-    const retry = stores.spaces.shareSpace(row(stores, 'Workbench').uuid);
+    const retry = stores.spaces.shareSpace(row(stores, 'Workbench').id);
     await vi.waitFor(() => expect(row(stores, 'Workbench').sharing).toBe('sharing'));
     publish[1].resolve();
     await retry;
@@ -1346,7 +2845,7 @@ describe('creating a shared space in stages', () => {
     publish[0].reject(new Error('the network said no'));
     await vi.waitFor(() => expect(row(stores, 'Orchard').sharing).toBe('failed'));
 
-    const retry = stores.spaces.shareSpace(row(stores, 'Orchard').uuid);
+    const retry = stores.spaces.shareSpace(row(stores, 'Orchard').id);
     await vi.waitFor(() => expect(publish).toHaveLength(2));
     publish[1].resolve();
     await retry;
@@ -1394,7 +2893,7 @@ describe('creating a shared space in stages', () => {
     await stores.spaces.createSpace('Kiln', 'x', 'shared', 'hidden');
     await vi.waitFor(() => expect(row(stores, 'Kiln').sharing).toBe('failed'));
 
-    await stores.spaces.shareSpace(row(stores, 'Kiln').uuid);
+    await stores.spaces.shareSpace(row(stores, 'Kiln').id);
 
     expect(publishes).toBe(1);
     expect(row(stores, 'Kiln')).toMatchObject({ sharing: '', kind: 'shared' });
@@ -1457,7 +2956,7 @@ describe('the personal space', () => {
     // The composer registers these when it mounts; this suite mounts no renderer.
     registerCoreBlocks();
 
-    const root = await createBlocks(personal.handle, [{ _type: 'block', text: 'only mine' }], { kind: 'post' });
+    const root = await composed(personal.handle, [{ _type: 'block', text: 'only mine' }], 'post');
 
     const notes = await CollectionBlock.findAll(personal.handle as never, { where: { kind: 'post' } });
     expect(notes.map((note) => note.id)).toEqual([root!.id]);
@@ -1562,6 +3061,24 @@ describe('following a space from the rows its live queries push', () => {
     reads.mockRestore();
   }, 10000);
 
+  it('reads the landmarks once when their watch fails to open', async () => {
+    // The watch's first result is what answers for the landmarks; without it they stayed loading.
+    let failing!: ReturnType<typeof vi.spyOn>;
+    const { stores } = await openSpace('Landmark Watch Fails', () => {
+      failing = vi
+        .spyOn(getEntity('SpaceLandmark') as unknown as { query: (...a: unknown[]) => unknown }, 'query')
+        .mockImplementation(() => ({
+          first: Promise.reject(new Error('executor unreachable')),
+          getSnapshot: () => ({ status: 'error', initial: false }),
+          subscribe: () => () => undefined,
+          dispose: () => undefined,
+        }));
+    });
+    await vi.waitFor(() => expect(stores.spaces.landmarksLoaded()).toBe(true));
+    expect(failing).toHaveBeenCalled();
+    failing.mockRestore();
+  }, 10000);
+
   it('hears a new task state without reading the states again', async () => {
     const { stores, handle } = await openSpace('Pushed States');
     const reads = spyFindAll('TaskState');
@@ -1619,11 +3136,262 @@ describe('following a space from the rows its live queries push', () => {
     const { stores, handle } = await openSpace('Pushed Policy');
     expect(stores.spaces.policy().preset).not.toBe('community');
     const reads = spyFindAll('Policy');
-    await Policy.create(handle, { document: JSON.stringify(COMMUNITY_POLICY) } as never);
+    await Policy.create(handle, { document: COMMUNITY_POLICY } as never);
     await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
     expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
   }, 10000);
+
+  it('keeps the stored policy in force when the policy watch fails to open', async () => {
+    /*
+      The watch's first result is the only read of the versions. When it failed, the policy was marked
+      loaded with no versions, and an empty list is the open policy: writes were judged by it instead
+      of by the policy the space stores.
+    */
+    const { stores, handle } = await openSpace('Policy Watch Fails');
+    const here = stores.datasets.currentDataset()!.id;
+    await Policy.create(handle, { document: COMMUNITY_POLICY } as never);
+    await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
+
+    await stores.spaces.createSpace('Policy Elsewhere', 'x', 'personal', 'hidden');
+    const elsewhere = (await lifecycle.list()).find((d) => d.name === 'Policy Elsewhere')!;
+    await stores.datasets.switchDataset(elsewhere.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Policy Elsewhere'));
+
+    const failing = vi
+      .spyOn(getEntity('Policy') as unknown as { query: (...a: unknown[]) => unknown }, 'query')
+      .mockImplementation(() => ({
+        first: Promise.reject(new Error('executor unreachable')),
+        getSnapshot: () => ({ status: 'error', initial: false }),
+        subscribe: () => () => undefined,
+        dispose: () => undefined,
+      }));
+    await stores.datasets.switchDataset(here);
+    await vi.waitFor(() => expect(stores.spaces.policy()).toMatchObject({ loaded: true, preset: 'community' }));
+    expect(failing).toHaveBeenCalled();
+    failing.mockRestore();
+  }, 15000);
+
+  it('refuses writes while the space’s policy cannot be read at all', async () => {
+    const { stores, handle } = await openSpace('Policy Unreadable');
+    const here = stores.datasets.currentDataset()!.id;
+    await stores.spaces.createSpace('Policy Unreadable Elsewhere', 'x', 'personal', 'hidden');
+    const elsewhere = (await lifecycle.list()).find((d) => d.name === 'Policy Unreadable Elsewhere')!;
+    await stores.datasets.switchDataset(elsewhere.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Policy Unreadable Elsewhere'));
+
+    const model = getEntity('Policy') as unknown as {
+      query: (...a: unknown[]) => unknown;
+      findAll: (...a: unknown[]) => Promise<unknown>;
+    };
+    const failingWatch = vi.spyOn(model, 'query').mockImplementation(() => ({
+      first: Promise.reject(new Error('executor unreachable')),
+      getSnapshot: () => ({ status: 'error', initial: false }),
+      subscribe: () => () => undefined,
+      dispose: () => undefined,
+    }));
+    const failingRead = vi.spyOn(model, 'findAll').mockRejectedValue(new Error('executor unreachable'));
+    await stores.datasets.switchDataset(here);
+    await vi.waitFor(() => expect(failingWatch).toHaveBeenCalled());
+    await vi.waitFor(() => expect(failingRead).toHaveBeenCalled());
+    // Not the open policy standing in for rules nobody could read.
+    expect(stores.spaces.policy().loaded).toBe(false);
+    // Past the few seconds a successful read of a space's rules is kept for.
+    const later = Date.now() + 10_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    await expect(CollectionBlock.create(handle, { kind: 'board', title: 'Board' } as never)).rejects.toMatchObject({
+      refusal: { reason: 'unreadable' },
+    });
+
+    // Once the rules can be read, writes are judged by them again.
+    failingRead.mockRestore();
+    await expect(CollectionBlock.create(handle, { kind: 'board', title: 'Board' } as never)).resolves.toBeTruthy();
+    clock.mockRestore();
+    failingWatch.mockRestore();
+  }, 15000);
+
+  it('refuses an operation’s writes while the space’s policy cannot be read', async () => {
+    const { stores, handle } = await openSpace('Operation Unreadable');
+    const here = stores.datasets.currentDataset()!.id;
+    await stores.spaces.createSpace('Operation Unreadable Elsewhere', 'x', 'personal', 'hidden');
+    const elsewhere = (await lifecycle.list()).find((d) => d.name === 'Operation Unreadable Elsewhere')!;
+    await stores.datasets.switchDataset(elsewhere.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Operation Unreadable Elsewhere'));
+
+    const model = getEntity('Policy') as unknown as {
+      query: (...a: unknown[]) => unknown;
+      findAll: (...a: unknown[]) => Promise<unknown>;
+    };
+    const failingWatch = vi.spyOn(model, 'query').mockImplementation(() => ({
+      first: Promise.reject(new Error('executor unreachable')),
+      getSnapshot: () => ({ status: 'error', initial: false }),
+      subscribe: () => () => undefined,
+      dispose: () => undefined,
+    }));
+    const failingRead = vi.spyOn(model, 'findAll').mockRejectedValue(new Error('executor unreachable'));
+    await stores.datasets.switchDataset(here);
+    await vi.waitFor(() => expect(failingRead).toHaveBeenCalled());
+    expect(stores.spaces.policy().loaded).toBe(false);
+    const later = Date.now() + 10_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    const boards = () => CollectionBlock.findAll(handle, { where: { kind: 'board' } } as never);
+    const before = (await boards()).length;
+
+    // An operation's writes pass the same check as any other write, so the rules nobody could read
+    // refuse it as they refuse a single write, and nothing of it lands.
+    const run = () =>
+      runOperation(
+        'core.createBoard',
+        { title: 'Board', states: ['todo', 'done'] },
+        {
+          dataset: handle,
+          invoker: 'did:test:james',
+        },
+      );
+    await expect(run()).rejects.toMatchObject({
+      name: 'OperationError',
+      code: 'refused',
+      refusal: { reason: 'unreadable' },
+    });
+    expect((await boards()).length).toBe(before);
+
+    failingRead.mockRestore();
+    await expect(run()).resolves.toBeTruthy();
+    expect((await boards()).length).toBe(before + 1);
+    clock.mockRestore();
+    failingWatch.mockRestore();
+  }, 15000);
+
+  it('marks the policy loaded when a push brings its versions after the opening read gave none', async () => {
+    const { stores } = await openSpace('Policy Comes Back');
+    const here = stores.datasets.currentDataset()!.id;
+    await stores.spaces.createSpace('Policy Comes Back Elsewhere', 'x', 'personal', 'hidden');
+    const elsewhere = (await lifecycle.list()).find((d) => d.name === 'Policy Comes Back Elsewhere')!;
+    await stores.datasets.switchDataset(elsewhere.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Policy Comes Back Elsewhere'));
+
+    // The watch opens on nothing it can apply, and the stored read fails: not loaded.
+    let push: ((s: unknown) => void) | undefined;
+    const model = getEntity('Policy') as unknown as {
+      query: (...a: unknown[]) => unknown;
+      findAll: (...a: unknown[]) => Promise<unknown>;
+    };
+    const watch = vi.spyOn(model, 'query').mockImplementation(() => ({
+      first: Promise.resolve({ results: [] }),
+      getSnapshot: () => ({ status: 'loading', initial: false }),
+      subscribe: (fn: (s: unknown) => void) => {
+        push = fn;
+        return () => undefined;
+      },
+      dispose: () => undefined,
+    }));
+    const failingRead = vi.spyOn(model, 'findAll').mockRejectedValue(new Error('executor unreachable'));
+    await stores.datasets.switchDataset(here);
+    await vi.waitFor(() => expect(failingRead).toHaveBeenCalled());
+    expect(stores.spaces.policy().loaded).toBe(false);
+
+    // The connection is back: the watch pushes the versions.
+    push!({ status: 'ready', data: { results: [] }, initial: false });
+    await vi.waitFor(() => expect(stores.spaces.policy()).toMatchObject({ loaded: true, preset: 'open' }));
+    failingRead.mockRestore();
+    watch.mockRestore();
+  }, 15000);
+
+  /** Leaves the open space and comes back, with `entity`'s watch (when `only` accepts the query) failing to open. */
+  async function reenterWithFailingWatch(
+    stores: Awaited<ReturnType<typeof openSpace>>['stores'],
+    entity: string,
+    only: (query: unknown) => boolean = () => true,
+  ) {
+    const here = stores.datasets.currentDataset()!.id;
+    const name = `${entity} Elsewhere`;
+    await stores.spaces.createSpace(name, 'x', 'personal', 'hidden');
+    const elsewhere = (await lifecycle.list()).find((d) => d.name === name)!;
+    await stores.datasets.switchDataset(elsewhere.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe(name));
+    const model = getEntity(entity) as unknown as { query: (...a: unknown[]) => unknown };
+    const real = model.query.bind(model);
+    const failing = vi.spyOn(model, 'query').mockImplementation((...args: unknown[]) =>
+      only(args[1])
+        ? {
+            first: Promise.reject(new Error('executor unreachable')),
+            getSnapshot: () => ({ status: 'error', initial: false }),
+            subscribe: () => () => undefined,
+            dispose: () => undefined,
+          }
+        : real(...args),
+    );
+    await stores.datasets.switchDataset(here);
+    return failing;
+  }
+
+  it('keeps the task states when their watch fails to open', async () => {
+    const { stores, handle } = await openSpace('Task State Watch Fails');
+    await getEntity('TaskState').create(handle, { name: 'Blocked', slug: 'blocked', semantic: 'blocked' } as never);
+    await vi.waitFor(() => expect(stores.spaces.taskStates().map((s) => s.slug)).toContain('blocked'));
+    const failing = await reenterWithFailingWatch(stores, 'TaskState');
+    await vi.waitFor(() => expect(stores.spaces.taskStatesLoaded()).toBe(true));
+    expect(failing).toHaveBeenCalled();
+    expect(stores.spaces.taskStates().map((s) => s.slug)).toContain('blocked');
+    failing.mockRestore();
+  }, 15000);
+
+  it("does not show the last space's task states when the next space cannot read its own", async () => {
+    const { stores, handle } = await openSpace('Task States Before');
+    await getEntity('TaskState').create(handle, { name: 'Parked', slug: 'parked', semantic: 'blocked' } as never);
+    await vi.waitFor(() => expect(stores.spaces.taskStates().map((s) => s.slug)).toContain('parked'));
+    await stores.spaces.createSpace('Task States Unreadable', 'x', 'personal', 'hidden');
+    const next = (await lifecycle.list()).find((d) => d.name === 'Task States Unreadable')!;
+    const model = getEntity('TaskState') as unknown as {
+      query: (...a: unknown[]) => unknown;
+      findAll: (...a: unknown[]) => Promise<unknown>;
+    };
+    const failingWatch = vi.spyOn(model, 'query').mockImplementation(() => ({
+      first: Promise.reject(new Error('executor unreachable')),
+      getSnapshot: () => ({ status: 'error', initial: false }),
+      subscribe: () => () => undefined,
+      dispose: () => undefined,
+    }));
+    const failingRead = vi.spyOn(model, 'findAll').mockRejectedValue(new Error('executor unreachable'));
+    await stores.datasets.switchDataset(next.id);
+    await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Task States Unreadable'));
+    await vi.waitFor(() => expect(failingWatch).toHaveBeenCalled());
+    await vi.waitFor(() => expect(stores.spaces.taskStatesLoaded()).toBe(true));
+    expect(stores.spaces.taskStates().map((s) => s.slug)).not.toContain('parked');
+    failingWatch.mockRestore();
+    failingRead.mockRestore();
+  }, 15000);
+
+  it('does not mark the roles loaded without the grants when their watch fails to open', async () => {
+    const { stores, handle } = await openSpace('Grant Watch Fails');
+    await getEntity('Role').create(handle, { slug: 'steward', name: 'Steward' } as never);
+    await getEntity('RoleGrant').create(handle, { role: 'steward', agent: 'did:key:steward' } as never);
+    await vi.waitFor(() =>
+      expect(stores.spaces.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']),
+    );
+    const failing = await reenterWithFailingWatch(stores, 'RoleGrant');
+    await vi.waitFor(() => expect(stores.spaces.rolesLoaded()).toBe(true));
+    expect(failing).toHaveBeenCalled();
+    // Loaded with the grants the space stores, not with that half empty.
+    expect(stores.spaces.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']);
+    failing.mockRestore();
+  }, 15000);
+
+  it('reads what a collection extracts once when the settings watch fails to open', async () => {
+    const { stores, handle } = await openSpace('Settings Watch Fails');
+    const root = stores.spaces.root();
+    // The space's default is on; this collection is stored off.
+    await CollectionBlock.update(handle, root, { autoExtract: false } as never);
+    const isSettings = (query: unknown) => Array.isArray((query as { where?: { id?: unknown } })?.where?.id);
+    const failing = await reenterWithFailingWatch(stores, 'CollectionBlock', isSettings);
+    await vi.waitFor(() => expect(stores.spaces.root()).toBe(root));
+    await vi.waitFor(() => expect(failing.mock.calls.some((call) => isSettings(call[1]))).toBe(true));
+    expect(stores.spaces.autoInterpret()).toBe(true);
+    // Answered from the stored setting, never from the default standing in for it.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(stores.spaces.autoInterpretFor(root)).toBe(false);
+    failing.mockRestore();
+  }, 15000);
 
   it('hears a collection switched off without reading it again, and never hydrates its contents', async () => {
     // The space's own collection is asked about on entering, so watch from before that.
@@ -1631,15 +3399,15 @@ describe('following a space from the rows its live queries push', () => {
     let reads!: FindAllSpy;
     const isSettingsRead = (call: unknown[]) =>
       Array.isArray((call[1] as { where?: { id?: unknown } } | undefined)?.where?.id);
-    const { stores, handle } = await openSpace('Pushed Extraction', () => {
+    const { stores, handle } = await openSpace('Pushed Interpretation', () => {
       asked = vi.spyOn(getEntity('CollectionBlock') as unknown as { query: (...a: unknown[]) => unknown }, 'query');
       reads = spyFindAll('CollectionBlock');
     });
     const root = stores.spaces.root();
     // Ask, and wait for the first answer and the watch behind it.
-    stores.spaces.autoExtractFor(root);
+    stores.spaces.autoInterpretFor(root);
     await vi.waitFor(() => expect(asked.mock.calls.some(isSettingsRead)).toBe(true));
-    const before = stores.spaces.autoExtractFor(root);
+    const before = stores.spaces.autoInterpretFor(root);
     // Only the two fields the settings are made of: a collection's children are the whole space.
     for (const call of [...reads.mock.calls, ...asked.mock.calls].filter(isSettingsRead)) {
       expect((call[1] as { properties?: string[] }).properties).toEqual(['autoExtract', 'extractionTargets']);
@@ -1648,7 +3416,7 @@ describe('following a space from the rows its live queries push', () => {
     const readsBefore = settingsReads();
 
     await CollectionBlock.update(handle, root, { autoExtract: !before } as never);
-    await vi.waitFor(() => expect(stores.spaces.autoExtractFor(root)).toBe(!before));
+    await vi.waitFor(() => expect(stores.spaces.autoInterpretFor(root)).toBe(!before));
     expect(settingsReads()).toBe(readsBefore);
     reads.mockRestore();
     asked.mockRestore();
@@ -1684,11 +3452,28 @@ describe('entering a space: its collection and its landmarks', () => {
   */
   type Held<T> = { release: () => void; promise: Promise<T> };
   /** Holds every call to `entity.method` until released, passing it on to the real one then. */
-  function hold(entity: string, method: 'findAll' | 'findOne') {
+  function hold(entity: string, method: 'findAll' | 'findOne' | 'query') {
     const target = getEntity(entity) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     const real = target[method].bind(target);
     const held: Held<unknown>[] = [];
     let open = false;
+    if (method === 'query') {
+      // A live query is returned at once; what is held is its first result and its subscribers.
+      const gates: (() => void)[] = [];
+      const spy = vi.spyOn(target, method).mockImplementation(((...args: unknown[]) => {
+        const live = real(...args) as unknown as LiveQuery<unknown>;
+        if (open) return live;
+        const gate = new Promise<void>((resolve) => gates.push(resolve));
+        return heldLive(live, gate);
+      }) as never);
+      return {
+        spy,
+        release: () => {
+          open = true;
+          for (const g of gates.splice(0)) g();
+        },
+      };
+    }
     const spy = vi.spyOn(target, method).mockImplementation((...args: unknown[]) => {
       if (open) return real(...args);
       let release!: () => void;
@@ -1735,7 +3520,7 @@ describe('entering a space: its collection and its landmarks', () => {
     const [space] = await Space.findAll(ref.handle as never);
     const board = await CollectionBlock.create(ref.handle as never, { kind: 'board', title: 'Board' } as never);
     await writeSpaceLandmark(ref.handle as never, space.id, 'board', board.id);
-    const landmarks = hold('SpaceLandmark', 'findAll');
+    const landmarks = hold('SpaceLandmark', 'query');
 
     await stores.datasets.switchDataset(ref.id);
     await vi.waitFor(() => expect(landmarks.spy).toHaveBeenCalled());
@@ -1778,7 +3563,7 @@ describe('entering a space: its collection and its landmarks', () => {
     const carried = spaceRow.root;
     spaceRow.root = undefined;
     const spaceReads = hold('Space', 'findOne');
-    const landmarks = hold('SpaceLandmark', 'findAll');
+    const landmarks = hold('SpaceLandmark', 'query');
 
     await stores.datasets.switchDataset(ref.id);
     // Both issued while neither has answered.
@@ -1846,7 +3631,7 @@ describe('bringing a note into a space', () => {
     await vi.waitFor(() => expect(stores.datasets.personalDataset()).not.toBeNull());
     registerCoreBlocks();
     const personal = stores.datasets.personalDataset()!;
-    const note = await createBlocks(personal.handle, [{ _type: 'block', text: 'ready to post' }], { kind: 'post' });
+    const note = await composed(personal.handle, [{ _type: 'block', text: 'ready to post' }], 'post');
 
     await stores.spaces.createSpace('Gardeners', 'x', 'personal', 'hidden');
     const space = (await lifecycle.list()).find((d) => d.name === 'Gardeners')!;
@@ -1882,13 +3667,13 @@ describe('bringing a note into a space', () => {
     await vi.waitFor(() => expect(stores.datasets.personalDataset()).not.toBeNull());
     registerCoreBlocks();
     const personal = stores.datasets.personalDataset()!;
-    const note = await createBlocks(
+    const note = await composed(
       personal.handle,
       [
         { _type: 'block', text: 'the heading' },
         { _type: 'block', text: 'just this paragraph' },
       ],
-      { kind: 'post' },
+      'post',
     );
     const [, paragraph] = (await CollectionBlock.findOne(personal.handle as never, { where: { id: note!.id } }))!
       .children as string[];
@@ -1897,7 +3682,7 @@ describe('bringing a note into a space', () => {
     const space = (await lifecycle.list()).find((d) => d.name === 'Workshop')!;
     await stores.spaces.navigateToSpace(space.id);
     await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(space.id));
-    const canvas = await createBlocks(space.handle, [], { kind: 'canvas' });
+    const canvas = await composed(space.handle, [], 'canvas');
 
     await stores.records.dropOnCanvas(canvas!.id, {
       entity: 'TextBlock',
@@ -1932,7 +3717,7 @@ describe('bringing a note into a space', () => {
     const space = (await lifecycle.list()).find((d) => d.name === 'Here')!;
     await stores.spaces.navigateToSpace(space.id);
     await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(space.id));
-    const post = await createBlocks(space.handle, [{ _type: 'block', text: 'already here' }], { kind: 'post' });
+    const post = await composed(space.handle, [{ _type: 'block', text: 'already here' }], 'post');
 
     await stores.records.bringIn({ items: [{ ref: { entity: 'CollectionBlock', id: post!.id } }] });
 
@@ -1959,7 +3744,7 @@ describe('sidebar ordering', () => {
     // ...and it must have been written, or the order is lost on the next boot.
     const root = (await lifecycle.list()).find((d) => d.name === 'we-root')!;
     const settings = await AgentSettings.findOne(root.handle as never);
-    expect(JSON.parse(settings!.datasetOrder as string)).toEqual([before[1], before[0]]);
+    expect(settings!.datasetOrder).toEqual([before[1], before[0]]);
   }, 10000);
 });
 
@@ -2038,12 +3823,19 @@ describe('changing a reaction', () => {
         where: { signalTypeId: stars.id, author: 'did:test:james' },
       } as never)) as unknown as { id: string; value: number }[];
 
-    await stores.spaces.upsertSignal(subject.id, stars.id, 3);
+    // As a template invokes them: through the host's one way to run an operation.
+    const give = (value: number | null) =>
+      testOperations.invoke(
+        value === null ? 'core.withdrawSignal' : 'core.upsertSignal',
+        { node: subject.id, signalType: stars.id, ...(value === null ? {} : { value }) },
+        { dataset: handle, invoker: 'did:test:james' },
+      );
+    await give(3);
     const first = await mine();
     expect(first).toHaveLength(1);
     expect(first[0].value).toBe(3);
 
-    await stores.spaces.upsertSignal(subject.id, stars.id, 4);
+    await give(4);
     const second = await mine();
     // One reaction, the new value — not two rows where the reader finds the stale one first.
     expect(second).toHaveLength(1);
@@ -2058,7 +3850,7 @@ describe('changing a reaction', () => {
       { parent: { id: subject.id, relation: 'signals' } } as never,
     );
     expect(await mine()).toHaveLength(2);
-    await stores.spaces.upsertSignal(subject.id, stars.id, 5);
+    await give(5);
     const healed = await mine();
     expect(healed).toHaveLength(1);
     expect(healed[0].value).toBe(5);
@@ -2070,66 +3862,20 @@ describe('changing a reaction', () => {
       0–100 slider dragged to the bottom was written as "did not answer". The two acts are spelled
       apart: a number is a reaction, `null` takes it back.
     */
-    await stores.spaces.upsertSignal(subject.id, stars.id, 0);
+    await give(0);
     const zeroed = await mine();
     expect(zeroed).toHaveLength(1);
     expect(zeroed[0].value).toBe(0);
 
     // And withdrawing is its own act, which removes the record rather than storing anything.
-    await stores.spaces.withdrawSignal(subject.id, stars.id);
+    await give(null);
     expect(await mine()).toHaveLength(0);
   }, 10000);
 });
 
-describe('a card’s presentation, drawn before it is stored', () => {
-  it('holds each field on its own, so one settling does not retire the other', async () => {
-    /*
-      The improvement consolidating on `@we/optimism` bought the canvas.
+// ── Interpretation settings, on the collection ───────────────────────────────
 
-      A colour and a size are written by different gestures and answered by different pushes. Held
-      together as one patch per record, the first to come back retired the other — so recolouring a
-      card you had just resized snapped it back to its old size for the rest of that round trip.
-      Keyed per field, each answers for itself.
-
-      `previewCardStyle` is used because it is synchronous and holds exactly as a write does; what is
-      under test is the holding and the settling, not the round trip.
-    */
-    const stores = mountShell();
-    await ready(stores);
-
-    stores.records.previewCardStyle('card-1', 'color', 'danger-100');
-    stores.records.previewCardStyle('card-1', 'rotation', 15);
-    expect(stores.records.pendingCardStyle()['card-1']).toEqual({ color: 'danger-100', rotation: 15 });
-
-    // The graph reports the records whose own data now says what was written. Only the colour has
-    // landed, but the report is per record — so the rotation must survive it on its own terms.
-    stores.records.confirmPending(['card-1']);
-    expect(stores.records.pendingCardStyle()['card-1']).toBeUndefined();
-
-    // And a second card's holds are untouched by a report about the first.
-    stores.records.previewCardStyle('card-2', 'color', 'warning-100');
-    stores.records.confirmPending(['card-1']);
-    expect(stores.records.pendingCardStyle()['card-2']).toEqual({ color: 'warning-100' });
-  }, 10000);
-
-  it('a preview is not a write, so it settles rather than standing until the backstop', async () => {
-    // A slider emits continuously as it is dragged. Counted as writes those holds would never be
-    // judged — nothing returns to decrement them — and the card would show its last dragged frame
-    // for ten seconds after the real value had landed.
-    const stores = mountShell();
-    await ready(stores);
-
-    for (const degrees of [5, 10, 15, 20]) stores.records.previewCardStyle('card-3', 'rotation', degrees);
-    expect(stores.records.pendingCardStyle()['card-3']).toEqual({ rotation: 20 });
-
-    stores.records.confirmPending(['card-3']);
-    expect(stores.records.pendingCardStyle()['card-3']).toBeUndefined();
-  }, 10000);
-});
-
-// ── Extraction settings, on the collection ────────────────────────────────────
-
-describe('what a collection extracts', () => {
+describe('what a collection interprets', () => {
   /**
    * The interpretation port's standing-watch half, recording what was registered and removed.
    *
@@ -2140,18 +3886,20 @@ describe('what a collection extracts', () => {
   function watchPort() {
     const watched: string[] = [];
     const removed: string[] = [];
+    const registrations: { dataset: unknown; watchId: string; classes: string[] }[] = [];
 
     onPorts = (ports) => {
       (ports as unknown as { interpretation: unknown }).interpretation = {
-        watch: async (_dataset: unknown, args: { watchId: string; classes: string[] }) => {
+        watch: async (dataset: unknown, args: { watchId: string; classes: string[] }) => {
           watched.push(args.watchId);
+          registrations.push({ dataset, watchId: args.watchId, classes: [...args.classes] });
         },
         unwatch: async (_dataset: unknown, watchId: string) => {
           removed.push(watchId);
         },
       };
     };
-    return { watched, removed };
+    return { watched, removed, registrations };
   }
   /** Installed after boot: the backend registers its classes afresh each time it starts. */
   function standInContainmentShape() {
@@ -2164,8 +3912,8 @@ describe('what a collection extracts', () => {
   function kernel() {
     const deps = createRoot(() =>
       createModuleStoreDeps({
-        signal: <T,>(initial: T) => createSignal(initial) as unknown as [() => T, (next: T) => void],
-        effect: createEffect,
+        signal: solidReactivity.signal,
+        effect: solidReactivity.effect,
       }),
     );
     return deps.kernels.interpretation!;
@@ -2202,16 +3950,16 @@ describe('what a collection extracts', () => {
     await vi.waitFor(() => expect(port.watched).toContain(watchId(root)));
 
     // Off, for this collection: stored on it, and the watch removed.
-    await stores.spaces.setAutoExtractFor(root, false);
+    await stores.spaces.setAutoInterpretFor(root, false);
     expect((await stored(handle, root)).autoExtract).toBe(false);
     await vi.waitFor(() => expect(port.removed).toContain(watchId(root)));
-    expect(stores.spaces.autoExtractFor(root)).toBe(false);
+    expect(stores.spaces.autoInterpretFor(root)).toBe(false);
     // The space's default — what the next collection starts with — is untouched.
     expect(stores.spaces.autoInterpret()).toBe(true);
 
     // And back on.
     port.watched.length = 0;
-    await stores.spaces.setAutoExtractFor(root, true);
+    await stores.spaces.setAutoInterpretFor(root, true);
     await vi.waitFor(() => expect(port.watched).toContain(watchId(root)));
   }, 15000);
 
@@ -2255,16 +4003,16 @@ describe('what a collection extracts', () => {
 
     // Wanted, and not registered: what the space can extract is still being read.
     await vi.waitFor(() => expect(release).toBeDefined());
-    expect(stores.spaces.autoExtractFor(root)).toBe(true);
+    expect(stores.spaces.autoInterpretFor(root)).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mine()).toEqual([]);
-    expect(stores.shapes.extractionCandidatesLoaded()).toBe(false);
+    expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
 
     release!();
     await vi.waitFor(() => expect(mine()).toHaveLength(1));
     // The list as decided once everything was read — the space's class is now a candidate, and this
     // collection's own list (copied from the defaults when it was made) chooses from that.
-    expect(stores.shapes.extractionCandidates()).toContain('Sighting');
+    expect(stores.shapes.interpretationCandidates()).toContain('Sighting');
     const decided = kernel()
       .targets(root)
       .filter((t) => t.selected)
@@ -2275,13 +4023,13 @@ describe('what a collection extracts', () => {
     expect(removed).not.toContain(watchId(root));
 
     // Off still stops it.
-    await stores.spaces.setAutoExtractFor(root, false);
+    await stores.spaces.setAutoInterpretFor(root, false);
     await vi.waitFor(() => expect(removed).toContain(watchId(root)));
   }, 15000);
 
   it('shows a call’s picker the core classes while the space’s own are read, and says the list is not whole yet', async () => {
     // The reader side of the wait above. Only the registrars wait for the whole list: the picker,
-    // its chips and the Extract button read the list as it arrives, so the panel never says there is
+    // its chips and the Interpret button read the list as it arrives, so the panel never says there is
     // nothing to extract for the few round trips before the space's own classes come.
     let release: (() => void) | undefined;
     let hold = false;
@@ -2316,6 +4064,30 @@ describe('what a collection extracts', () => {
     for (const entity of partial) expect(whole).toContain(entity);
   }, 15000);
 
+  /*
+    What a list of the space's DNA reads to list another app's classes, as a template expression: the
+    classes by name, so a flat list of them is in order, and WE's plumbing, the one thing a template
+    cannot name for itself. Each of those classes is drawn by the generic display; the plumbing is not.
+  */
+  it("publishes another app's classes by name, and WE's plumbing for a list of the space's DNA to leave out", async () => {
+    onPorts = (ports) => {
+      ports.schemas.foreignSchemas = async () => [
+        { name: 'Question', targetClass: 'conv://Question', properties: [] },
+        { name: 'Space', targetClass: 'old://Space', properties: [] },
+        { name: 'Channel', targetClass: 'flux://Channel', properties: [] },
+      ];
+    };
+    const stores = mountShell();
+    await ready(stores);
+    await enterSpace(stores, 'Classes');
+    await vi.waitFor(() => expect(stores.datasets.currentDatasetEntitiesLoaded()).toBe(true));
+
+    expect(stores.datasets.currentDatasetEntities().map((e) => e.name)).toEqual(['Channel', 'Question', 'Space']);
+    expect(stores.records.plumbingClasses()).toEqual(expect.arrayContaining(['Space', 'SignalType', 'Placement']));
+    expect(stores.records.displays().Question).toMatchObject({ label: 'Question', icon: 'cube' });
+    expect(stores.records.displays().Space).toBeUndefined();
+  }, 15000);
+
   it('removes the space collection’s watch when extraction is switched off before this visit registers it', async () => {
     // The watch is one row in the shared graph, so it can be there from an earlier visit while this
     // visit waits for the class list. Switched off in that wait, it must still be removed.
@@ -2344,15 +4116,15 @@ describe('what a collection extracts', () => {
     await enterSpace(stores, 'Earlier');
     const root = stores.spaces.root();
     await vi.waitFor(() => expect(release).toBeDefined());
-    expect(stores.spaces.autoExtractFor(root)).toBe(true);
-    expect(stores.shapes.extractionCandidatesLoaded()).toBe(false);
+    expect(stores.spaces.autoInterpretFor(root)).toBe(true);
+    expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
 
-    await stores.spaces.setAutoExtractFor(root, false);
+    await stores.spaces.setAutoInterpretFor(root, false);
     await vi.waitFor(() => expect(removed).toContain(watchId(root)));
 
     // And the list arriving afterwards registers nothing: it is off.
     release!();
-    await vi.waitFor(() => expect(stores.shapes.extractionCandidatesLoaded()).toBe(true));
+    await vi.waitFor(() => expect(stores.shapes.interpretationCandidatesLoaded()).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(registered).not.toContain(watchId(root));
   }, 15000);
@@ -2449,7 +4221,7 @@ describe('what a collection extracts', () => {
     pending[0]();
     await first;
     expect(stores.shapes.shapesLoaded()).toBe(false);
-    expect(stores.shapes.extractionCandidatesLoaded()).toBe(false);
+    expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
 
     pending[1]();
     await second;
@@ -2469,19 +4241,84 @@ describe('what a collection extracts', () => {
     await stores.spaces.revokeRole('admin', stores.session.me()?.did ?? '');
     await vi.waitFor(() => expect(stores.spaces.canAdministerCurrentSpace()).toBe(false));
 
-    expect(stores.spaces.canSetExtractionFor(root)).toBe(false);
-    expect(stores.spaces.canSetExtractionFor(call.id)).toBe(true);
+    expect(stores.spaces.canSetInterpretationFor(root)).toBe(false);
+    expect(stores.spaces.canSetInterpretationFor(call.id)).toBe(true);
 
     const refused = vi.spyOn(toastService, 'error');
-    await stores.spaces.setAutoExtractFor(root, false);
+    await stores.spaces.setAutoInterpretFor(root, false);
     expect(refused).toHaveBeenCalled();
     // Refused before anything was written.
     expect((await stored(handle, root)).autoExtract).toBe(true);
 
     // A call is its participants' to decide.
-    await stores.spaces.setAutoExtractFor(call.id, false);
+    await stores.spaces.setAutoInterpretFor(call.id, false);
     expect((await stored(handle, call.id)).autoExtract).toBe(false);
     refused.mockRestore();
+  }, 15000);
+
+  /*
+    Two switches each add one class to the list the record holds when the write is made
+    (`setSpaceInterpretationTarget`). Nightly V5 turned Decision on, saw that write stored, then
+    turned Task on and read back a list that had Task and not Decision: the second write had taken
+    the list from a copy that was out of date (we#608). The operations are held here and the older
+    one is released last.
+  */
+  it('keeps every class two overlapping extraction switches turned on, even when the older write finishes last', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    const handle = await enterSpace(stores, 'Overlapping');
+    const storedBefore = (await Space.findAll(handle))[0]?.extractionTargets;
+    const before = (Array.isArray(storedBefore) ? (storedBefore as string[]) : ['TaskBlock', 'EventBlock']).slice();
+
+    const writes: { released: boolean; release: () => void }[] = [];
+    const invoke = testOperations.invoke.bind(testOperations);
+    const spy = vi.spyOn(testOperations, 'invoke').mockImplementation(async (...args: Parameters<typeof invoke>) => {
+      if (args[0] !== 'core.setSpaceInterpretationTarget') return invoke(...args);
+      await new Promise<void>((resolve) => {
+        const write = {
+          released: false,
+          release: () => {
+            write.released = true;
+            resolve();
+          },
+        };
+        writes.push(write);
+      });
+      return invoke(...args);
+    });
+
+    const saving = Promise.all([
+      stores.spaces.setInterpretationTarget('Decision', true),
+      stores.spaces.setInterpretationTarget('Task', true),
+    ]).then(
+      () => ({}),
+      (error: unknown) => ({ error }),
+    );
+    try {
+      await vi.waitFor(() => expect(writes.length).toBeGreaterThan(0));
+      for (
+        let attempt = 0;
+        attempt < 200 && (await Promise.race([saving, Promise.resolve()])) === undefined;
+        attempt++
+      ) {
+        writes
+          .filter((write) => !write.released)
+          .at(-1)
+          ?.release();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    } finally {
+      for (const write of writes) write.release();
+      spy.mockRestore();
+    }
+
+    expect(await saving).toEqual({});
+    const stored = ((await Space.findAll(handle))[0]?.extractionTargets ?? []) as string[];
+    const wanted = [...new Set([...before, 'Decision', 'Task'])];
+    expect(stored).toEqual(expect.arrayContaining(wanted));
+    expect(stored).toHaveLength(wanted.length);
+    const shown = (stores.spaces.currentSpace()?.extractionTargets ?? []) as string[];
+    expect(shown).toEqual(expect.arrayContaining(['Decision', 'Task']));
   }, 15000);
 
   it('gives a new call the defaults as they stand, and leaves a call already made with its own', async () => {
@@ -2493,22 +4330,30 @@ describe('what a collection extracts', () => {
     // Made the way the host makes a new feed: the space's defaults as they stand, copied in.
     const before = await CollectionBlock.create(
       handle,
-      withExtractionDefaults('CollectionBlock', { kind: 'call', mode: 'feed' }, stores.spaces.currentSpace()) as never,
+      withInterpretationDefaults(
+        'CollectionBlock',
+        { kind: 'call', mode: 'feed' },
+        stores.spaces.currentSpace(),
+      ) as never,
     );
     await vi.waitFor(() => expect(looksFor(k, before.id, 'TaskBlock')).toBe(true));
 
     // The community changes its defaults.
     await stores.spaces.setAutoInterpret(false);
-    await stores.spaces.setExtractionTarget('TaskBlock', false);
+    await stores.spaces.setInterpretationTarget('TaskBlock', false);
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.autoInterpret).toBe(false));
 
     const after = await CollectionBlock.create(
       handle,
-      withExtractionDefaults('CollectionBlock', { kind: 'call', mode: 'feed' }, stores.spaces.currentSpace()) as never,
+      withInterpretationDefaults(
+        'CollectionBlock',
+        { kind: 'call', mode: 'feed' },
+        stores.spaces.currentSpace(),
+      ) as never,
     );
 
-    await vi.waitFor(() => expect(stores.spaces.autoExtractFor(before.id)).toBe(true));
-    await vi.waitFor(() => expect(stores.spaces.autoExtractFor(after.id)).toBe(false));
+    await vi.waitFor(() => expect(stores.spaces.autoInterpretFor(before.id)).toBe(true));
+    await vi.waitFor(() => expect(stores.spaces.autoInterpretFor(after.id)).toBe(false));
     // The one already made keeps what it started with; the new one starts with the new list.
     await vi.waitFor(() => expect(looksFor(k, after.id, 'TaskBlock')).toBe(false));
     expect(looksFor(k, before.id, 'TaskBlock')).toBe(true);
@@ -2522,7 +4367,7 @@ describe('what a collection extracts', () => {
     const make = () =>
       CollectionBlock.create(
         handle,
-        withExtractionDefaults(
+        withInterpretationDefaults(
           'CollectionBlock',
           { kind: 'call', mode: 'feed' },
           stores.spaces.currentSpace(),
@@ -2539,16 +4384,1025 @@ describe('what a collection extracts', () => {
       expect(interpretation.targets(a.id).find((t) => t.entity === 'TaskBlock')?.selected).toBe(false),
     );
     expect(interpretation.targets(b.id).find((t) => t.entity === 'TaskBlock')?.selected).toBe(true);
-    expect(stores.spaces.extractionTargets()).toContain('TaskBlock');
+    expect(stores.spaces.interpretationTargets()).toContain('TaskBlock');
 
     // The switch: call A off. Its watch is refused from then on; call B's is still registered.
     await interpretation.setAuto(a.id, false);
-    await vi.waitFor(() => expect(stores.spaces.autoExtractFor(a.id)).toBe(false));
-    await expect(interpretation.watchCollection(a.id)).rejects.toThrow('automatic extraction is off');
+    await vi.waitFor(() => expect(stores.spaces.autoInterpretFor(a.id)).toBe(false));
+    await expect(interpretation.watchCollection(a.id)).rejects.toThrow('automatic interpretation is off');
     await interpretation.watchCollection(b.id);
     expect(port.watched).toContain(watchId(b.id));
     expect(port.watched).not.toContain(watchId(a.id));
-    expect(stores.spaces.autoExtractFor(b.id)).toBe(true);
+    expect(stores.spaces.autoInterpretFor(b.id)).toBe(true);
+  }, 15000);
+
+  /*
+    A watch for a call in a space nobody is looking at is decided by that call's own collection —
+    its switch and its class list live in its own dataset. The live reads answer for the space on
+    screen: left to them, a call in another space is either refused on a switch that is not its
+    own, or registered carrying the other space's classes.
+  */
+  it('registers a call in another space on that call’s own switch and class list', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    // The call's own answers: watched as it grows, looking for tasks only.
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['TaskBlock'],
+    } as never);
+
+    // Elsewhere's answers differ on both counts — off for the space, events for the list.
+    await enterSpace(stores, 'Elsewhere');
+    await stores.spaces.setAutoInterpret(false);
+    await stores.spaces.setInterpretationTarget('TaskBlock', false);
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    await kernel().watchCollection(call.id, { dataset: a });
+
+    // Registered on Here's dataset, with Here's call's own list — not Elsewhere's.
+    const registered = port.registrations.find((r) => r.watchId === watchId(call.id));
+    expect(registered?.dataset).toBe(handleA);
+    expect(registered?.classes).toEqual(['TaskBlock']);
+  }, 15000);
+
+  it('refuses a call whose own switch is off, though the space on screen’s is on', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: false,
+      extractionTargets: ['TaskBlock'],
+    } as never);
+
+    await enterSpace(stores, 'Elsewhere');
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+    /*
+      Waited on so the ask about this collection has been read — against the space on screen, which
+      is the bug. From then on the live gate answers for Elsewhere: on, where Here's call is off.
+      A gate that reads the live answers registers this watch instead of refusing it.
+    */
+    await vi.waitFor(() => expect(stores.spaces.autoInterpretFor(call.id)).toBe(true));
+
+    await expect(kernel().watchCollection(call.id, { dataset: a })).rejects.toThrow('automatic interpretation is off');
+    expect(port.registrations.some((r) => r.watchId === watchId(call.id))).toBe(false);
+  }, 15000);
+
+  /*
+    A call whose record cannot be read has said nothing about automatic interpretation, which is not the
+    same as saying nothing *yet to override*: the space's default must not start a watch the call's
+    own stored switch may turn out to forbid, and nothing re-registers it when the record arrives.
+  */
+  it('refuses a call whose record cannot be read, though the space default is on', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    await stores.spaces.setAutoInterpret(true);
+
+    await enterSpace(stores, 'Elsewhere');
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    await expect(kernel().watchCollection('call-not-yet-synced', { dataset: a })).rejects.toThrow(
+      'automatic interpretation is off',
+    );
+    expect(port.registrations.some((r) => r.watchId === watchId('call-not-yet-synced'))).toBe(false);
+  }, 15000);
+
+  /*
+    Leaving a call does not wait on the reads a start makes first, so a stop can land while its
+    start is still resolving. Serialised per (dataset, watch id), the stop runs *after* the start
+    it supersedes: the start registers and the stop removes it, where a stop that raced past left
+    a processor registered with nothing ever coming back for it.
+  */
+  it('leaves nothing registered when a call’s watch is stopped while its start is still resolving', async () => {
+    const events: string[] = [];
+    onPorts = (ports) => {
+      (ports as unknown as { interpretation: unknown }).interpretation = {
+        watch: async (_dataset: unknown, args: { watchId: string }) => {
+          events.push(`watch:${args.watchId}`);
+        },
+        unwatch: async (_dataset: unknown, id: string) => {
+          events.push(`unwatch:${id}`);
+        },
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['TaskBlock'],
+    } as never);
+    const other = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['TaskBlock'],
+    } as never);
+
+    await enterSpace(stores, 'Elsewhere');
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    // Hold the read a start makes of the call's own settings — the await a stop lands inside.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holding = false;
+    let answersHeld = false;
+    const Collection = getEntity('CollectionBlock') as unknown as {
+      findAll: (
+        handle: unknown,
+        q?: { where?: { id?: string[] }; properties?: readonly string[] },
+      ) => Promise<unknown[]>;
+    };
+    const findAll = Collection.findAll.bind(Collection);
+    const spy = vi.spyOn(Collection, 'findAll').mockImplementation(async (handle, q) => {
+      if (holding && handle === handleA && q?.properties && q.where?.id?.includes(call.id)) {
+        answersHeld = true;
+        await held;
+      }
+      return findAll(handle, q as never);
+    });
+    const interpretation = kernel();
+    try {
+      holding = true;
+      const starting = interpretation.watchCollection(call.id, { dataset: a });
+      await vi.waitFor(() => expect(answersHeld).toBe(true));
+      // Another collection's start is a different key: it registers without waiting on this one's.
+      await interpretation.watchCollection(other.id, { dataset: a });
+
+      // The stop, issued while the start is still resolving — what leaving the call does.
+      const stopping = interpretation.unwatchCollection(call.id, { dataset: a });
+      release();
+      await starting;
+      await stopping;
+    } finally {
+      spy.mockRestore();
+    }
+
+    // Started, then removed — in that order, which is the whole point: the reverse is the leak.
+    // Each entered space's own loose-message watch registers on the same port, so only the events
+    // naming one of these two calls are the trace.
+    const these = events.filter((e) => e.endsWith(watchId(call.id)) || e.endsWith(watchId(other.id)));
+    expect(these).toEqual([`watch:${watchId(other.id)}`, `watch:${watchId(call.id)}`, `unwatch:${watchId(call.id)}`]);
+  }, 15000);
+
+  /*
+    A refused start is still an op on the watch's key, and its entry must not outlive it: the
+    queue forgets a failed op the way it forgets a finished one, or a call whose start was once
+    refused would carry a dead chain head for the rest of the session. What shows is that the key
+    still works — the stop and the retry behind it run, in order.
+  */
+  it('runs a call’s stop and retry in order after its start was refused', async () => {
+    const events: string[] = [];
+    let callId = '';
+    let refusing = true;
+    onPorts = (ports) => {
+      (ports as unknown as { interpretation: unknown }).interpretation = {
+        watch: async (_dataset: unknown, args: { watchId: string }) => {
+          if (refusing && args.watchId === watchId(callId)) throw new Error('the processor refused');
+          events.push(`watch:${args.watchId}`);
+        },
+        unwatch: async (_dataset: unknown, id: string) => {
+          events.push(`unwatch:${id}`);
+        },
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['TaskBlock'],
+    } as never);
+    callId = call.id;
+    const interpretation = kernel();
+
+    await expect(interpretation.watchCollection(call.id)).rejects.toThrow('the processor refused');
+    refusing = false;
+    await interpretation.unwatchCollection(call.id);
+    await interpretation.watchCollection(call.id);
+
+    const these = events.filter((e) => e.endsWith(watchId(call.id)));
+    expect(these).toEqual([`unwatch:${watchId(call.id)}`, `watch:${watchId(call.id)}`]);
+  }, 15000);
+
+  /*
+    The sidebar cache follows the space on screen: for a dataset nobody is looking at it says what
+    the record said when this client last visited. A peer switching automatic extraction off after
+    that leaves the cache saying on while the stored record says off — and a watch decided by the
+    cache registers on a community that already turned it off. The space's answer is read off its
+    own record through the call's dataset, not the cache.
+  */
+  it('does not register an off-screen call when the stored record says extraction is off but the cache says on', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    // No switch of its own — made before the convention of copying the space's answers in, so the
+    // call defers to the space's record.
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      extractionTargets: ['TaskBlock'],
+    } as never);
+
+    await enterSpace(stores, 'Elsewhere');
+    // A peer's write lands on the stored record while nobody here is looking: the cache keeps
+    // what it said when this client left.
+    const [record] = await Space.findAll(handleA, { where: { uuid: a } });
+    await Space.update(handleA, record.id, { autoInterpret: false });
+    // The stored record says off; the sidebar cache still says what it said when this client left.
+    expect(stores.spaces.mySpaces().find((s) => s.uuid === a)?.autoInterpret).toBe(true);
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    await expect(kernel().watchCollection(call.id, { dataset: a })).rejects.toThrow('automatic interpretation is off');
+    expect(port.registrations.some((r) => r.watchId === watchId(call.id))).toBe(false);
+  }, 15000);
+
+  /*
+    The live list stands in for a collection whose settings have not been read yet — answering
+    with the space's default, not the call's own — so a pass that asked it would extract the wrong
+    classes into a call whose own list was already stored. `interpretCollection` reads the classes
+    off the call's own row, before the gather.
+  */
+  it('runs a pass on the call’s own stored classes while its settings are not yet loaded live', async () => {
+    const requests: { classes: string[] }[] = [];
+    onPorts = (ports) => {
+      (ports as unknown as { interpretation: unknown }).interpretation = {
+        interpret: async (_dataset: unknown, _turns: unknown, request: { classes: string[] }) => {
+          requests.push({ classes: [...request.classes] });
+          return { turns: 0, ids: [], proposed: [] };
+        },
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    // Events only, where the space's default is the wider list — and nobody has asked about this
+    // call live, so the live list would answer with the space's.
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['EventBlock'],
+    } as never);
+
+    await kernel().runOnCollection(call.id);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].classes).toEqual(['EventBlock']);
+  }, 15000);
+
+  /*
+    A pass that cannot read its settings never reaches the model, and is still an attempt: without
+    a failed run on the call, the log cannot tell it from a call nobody processed. No classes are
+    guessed for it — it names none.
+  */
+  it('records a manual pass whose settings cannot be read as a failed run', async () => {
+    const requests: unknown[] = [];
+    onPorts = (ports) => {
+      (ports as unknown as { interpretation: unknown }).interpretation = {
+        interpret: async (...args: unknown[]) => {
+          requests.push(args);
+          return { turns: 0, ids: [], proposed: [] };
+        },
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['EventBlock'],
+    } as never);
+    const Entity = getEntity('CollectionBlock') as unknown as {
+      findAll: (handle: unknown, q?: { properties?: readonly string[] }) => Promise<unknown[]>;
+    };
+    const findAll = Entity.findAll.bind(Entity);
+    const spy = vi.spyOn(Entity, 'findAll').mockImplementation(async (handle, q) => {
+      if (q?.properties) throw new Error('settings unreadable');
+      return findAll(handle, q as never);
+    });
+    try {
+      await expect(kernel().runOnCollection(call.id)).rejects.toThrow('settings unreadable');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(requests).toHaveLength(0);
+    const [row] = (await CollectionBlock.findAll(handleA, {
+      where: { id: [call.id] },
+      include: { runs: { where: { kind: 'extraction' } } },
+    } as never)) as unknown as { runs?: { outcome?: string; error?: string; detail?: unknown }[] }[];
+    expect(row.runs).toHaveLength(1);
+    expect(row.runs![0]).toMatchObject({ outcome: 'failed', error: 'settings unreadable', detail: { targets: [] } });
+  }, 15000);
+
+  it('asks for the call’s own classes when the space moves on mid-gather', async () => {
+    const requests: { dataset: unknown; classes: string[] }[] = [];
+    onPorts = (ports) => {
+      (ports as unknown as { interpretation: unknown }).interpretation = {
+        interpret: async (dataset: unknown, _turns: unknown, request: { classes: string[] }) => {
+          requests.push({ dataset, classes: [...request.classes] });
+          return { turns: 0, ids: [], proposed: [] };
+        },
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['TaskBlock'],
+    } as never);
+    // The call's own list — tasks only — is what a caller's open picker would already have read.
+    const interpretation = kernel();
+    await vi.waitFor(() => expect(looksFor(interpretation, call.id, 'EventBlock')).toBe(false));
+    expect(looksFor(interpretation, call.id, 'TaskBlock')).toBe(true);
+
+    // Elsewhere starts calls on events; the pass that follows must still ask for Here's tasks.
+    await enterSpace(stores, 'Elsewhere');
+    await stores.spaces.setInterpretationTarget('TaskBlock', false);
+    const b = stores.datasets.currentDataset()!.id;
+    await stores.spaces.navigateToSpace(a);
+    await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
+    // The switch reset what is loaded: the call's own list again, as the picker shows it.
+    await vi.waitFor(() => expect(looksFor(interpretation, call.id, 'EventBlock')).toBe(false));
+
+    // The gather is held while the screen moves to Elsewhere — the window the class list raced.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const Text = getEntity('TextBlock') as unknown as {
+      findAll: (handle: unknown, options?: unknown) => Promise<unknown[]>;
+    };
+    const findAll = Text.findAll.bind(Text);
+    const spy = vi.spyOn(Text, 'findAll').mockImplementation(async (handle, options) => {
+      await held;
+      return findAll(handle, options);
+    });
+    try {
+      const pass = interpretation.runOnCollection(call.id);
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      await stores.spaces.navigateToSpace(b);
+      await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(b));
+      release();
+      await pass;
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].dataset).toBe(handleA);
+    expect(requests[0].classes).toEqual(['TaskBlock']);
+  }, 15000);
+
+  /*
+    An export laid out after the save can outlast the space it was started in: what names the file —
+    the space's name, what the call looks for, the space's defaults — is the exporting space's, read
+    for the call's own dataset rather than whatever is on screen when the content lands.
+  */
+  it('labels an export with the space it was started in, not the space on screen when it lands', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let proposalsAsked = false;
+    onPorts = (ports) => {
+      (ports as unknown as { interpretation: unknown }).interpretation = {
+        proposals: async () => {
+          proposalsAsked = true;
+          await held;
+          return [];
+        },
+      };
+    };
+    const saved: { name: string; text: string }[] = [];
+    const unbindSaver = provideFileSaver(async ({ name, bytes }) => {
+      saved.push({ name, text: new TextDecoder().decode(bytes) });
+      return true;
+    });
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      const handleA = await enterSpace(stores, 'Made in');
+      const a = stores.datasets.currentDataset()!.id;
+      const call = await CollectionBlock.create(handleA, {
+        kind: 'call',
+        mode: 'feed',
+        title: 'the call',
+        autoExtract: true,
+        extractionTargets: ['TaskBlock'],
+      } as never);
+      // A pass, or the log is empty and nothing is written.
+      await ModelRun.create(
+        handleA,
+        {
+          kind: 'extraction',
+          outcome: 'done',
+          recordCount: 0,
+          detail: { targets: ['TaskBlock'] },
+          error: '',
+          trigger: 'auto',
+          prompt: 'p',
+          output: 'o',
+        } as never,
+        { parent: { id: call.id, relation: 'runs', entity: 'CollectionBlock' } } as never,
+      );
+
+      // Elsewhere answers every one of the exported fields differently.
+      await enterSpace(stores, 'Moved to');
+      await stores.spaces.setAutoInterpret(false);
+      await stores.spaces.setInterpretationTarget('TaskBlock', false);
+      const b = stores.datasets.currentDataset()!.id;
+      await stores.spaces.navigateToSpace(a);
+      await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
+
+      // Started in Here; held in the gather while the screen moves to Elsewhere.
+      const exporting = stores.spaces.exportInterpretationLog(call.id);
+      await vi.waitFor(() => expect(proposalsAsked).toBe(true));
+      await stores.spaces.navigateToSpace(b);
+      await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(b));
+      release();
+      await exporting;
+    } finally {
+      unbindSaver();
+    }
+
+    expect(saved).toHaveLength(1);
+    const log = saved[0].text;
+    expect(log).toContain('- Space: Made in');
+    expect(log).toContain('- Looking for, on this call: TaskBlock\n');
+    // Candidate order, the way the picker's list reads — the export resolves by the same rule.
+    expect(log).toContain('- Space default: EventBlock, TaskBlock');
+    expect(log).toContain('- Interprets automatically as the call happens: yes');
+  }, 15000);
+
+  /*
+    A browser opens the save dialog only while it is still handling the click that asked for it, so
+    the picker cannot wait on the export's settings read — only on the title that names the file.
+    The settings are read inside the content callback instead, still through the call's own
+    dataset: the picker is already open, the space can change underneath, and the log is still
+    labelled by the space it was started in.
+  */
+  it('opens the save picker before the export’s settings resolve, still naming the space it started in', async () => {
+    // Held at the collection-settings read the export's settings start with — opened below, moved,
+    // released. The collection's own row is the one read it always makes: the space record and the
+    // candidates come from the live signals while its space is on screen.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holding = false;
+    let metaRead = false;
+    let heldHandle: unknown;
+    let heldCall = '';
+    let settingsReads: ReturnType<typeof vi.spyOn> | undefined;
+    const pickerCalls: string[] = [];
+    let written = '';
+    (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker = async (options: {
+      suggestedName?: string;
+    }) => {
+      pickerCalls.push(options.suggestedName ?? '');
+      return {
+        createWritable: async () => ({
+          write: async (data: Blob) => {
+            written = await data.text();
+          },
+          close: async () => {},
+        }),
+      };
+    };
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      const handleA = await enterSpace(stores, 'Made in');
+      heldHandle = handleA;
+      const a = stores.datasets.currentDataset()!.id;
+      const call = await CollectionBlock.create(handleA, {
+        kind: 'call',
+        mode: 'feed',
+        title: 'the call',
+        autoExtract: true,
+        extractionTargets: ['TaskBlock'],
+      } as never);
+      heldCall = call.id;
+      const Entity = getEntity('CollectionBlock') as unknown as {
+        findAll: (
+          handle: unknown,
+          q?: { where?: { id?: string[] }; properties?: readonly string[] },
+        ) => Promise<unknown[]>;
+      };
+      const findAll = Entity.findAll.bind(Entity);
+      settingsReads = vi.spyOn(Entity, 'findAll').mockImplementation(async (handle, q) => {
+        if (holding && handle === heldHandle && q?.properties && q.where?.id?.includes(heldCall)) {
+          metaRead = true;
+          await held;
+        }
+        return findAll(handle, q as never);
+      });
+      await ModelRun.create(
+        handleA,
+        {
+          kind: 'extraction',
+          outcome: 'done',
+          recordCount: 0,
+          detail: { targets: ['TaskBlock'] },
+          error: '',
+          trigger: 'auto',
+          prompt: 'p',
+          output: 'o',
+        } as never,
+        { parent: { id: call.id, relation: 'runs', entity: 'CollectionBlock' } } as never,
+      );
+
+      await enterSpace(stores, 'Moved to');
+      const b = stores.datasets.currentDataset()!.id;
+      await stores.spaces.navigateToSpace(a);
+      await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
+
+      holding = true;
+      const exporting = stores.spaces.exportInterpretationLog(call.id);
+      // The settings read is still out — and the picker is already open, inside the click's window.
+      await vi.waitFor(() => expect(metaRead).toBe(true));
+      expect(pickerCalls).toHaveLength(1);
+      expect(pickerCalls[0]).toContain('the-call');
+
+      await stores.spaces.navigateToSpace(b);
+      await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(b));
+      release();
+      await exporting;
+    } finally {
+      holding = false;
+      settingsReads?.mockRestore();
+      delete (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    }
+
+    expect(written).toContain('- Space: Made in');
+  }, 15000);
+
+  /*
+    The settings head the log and are not its substance, so a call with no passes says so without
+    waiting on them.
+  */
+  it('says no extraction has run without waiting on the export’s settings', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let metaRead = false;
+    let spy: ReturnType<typeof vi.spyOn> | undefined;
+    const warned = vi.spyOn(toastService, 'warning');
+    (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker = async () => ({
+      createWritable: async () => ({ write: async () => {}, close: async () => {} }),
+    });
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      const handleA = await enterSpace(stores, 'Quiet');
+      const call = await CollectionBlock.create(handleA, { kind: 'call', mode: 'feed', title: 'quiet' } as never);
+      const Entity = getEntity('CollectionBlock') as unknown as {
+        findAll: (handle: unknown, q?: { properties?: readonly string[] }) => Promise<unknown[]>;
+      };
+      const findAll = Entity.findAll.bind(Entity);
+      spy = vi.spyOn(Entity, 'findAll').mockImplementation(async (handle, q) => {
+        if (q?.properties) {
+          metaRead = true;
+          await held;
+        }
+        return findAll(handle, q as never);
+      });
+
+      await stores.spaces.exportInterpretationLog(call.id);
+      // The settings read is still out, and the answer is already given.
+      expect(metaRead).toBe(true);
+      expect(warned).toHaveBeenCalledWith('No interpretation has run on this call yet.');
+      release();
+    } finally {
+      release();
+      spy?.mockRestore();
+      warned.mockRestore();
+      delete (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    }
+  }, 15000);
+
+  /*
+    Back on a space, the shape list still held is the one for the space just left until this
+    space's own load publishes. A call asked about in that window narrows by this space's own
+    candidates, not the stale list — which lacks the models only this space adopted.
+  */
+  it('narrows an on-screen call by its own space’s candidates while that space’s shapes still load', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Sighting: { extractable: true, properties: { note: { type: 'string' } }, relations: {} },
+      },
+    };
+    expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
+    await vi.waitFor(() => expect(stores.shapes.interpretationCandidates()).toContain('Sighting'));
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['Sighting'],
+    } as never);
+    await enterSpace(stores, 'Elsewhere');
+    expect(stores.shapes.interpretationCandidates()).not.toContain('Sighting');
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    // Here's own shape load is held, so what is published is still Elsewhere's list.
+    const shapes = stores.session.backendPorts()!.schemas.shapes!;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holdNext = true;
+    const list = shapes.list.bind(shapes);
+    const spy = vi.spyOn(shapes, 'list').mockImplementation(async (handle) => {
+      if (holdNext && handle === handleA) {
+        holdNext = false;
+        await held;
+      }
+      return list(handle);
+    });
+    try {
+      await stores.spaces.navigateToSpace(a);
+      await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
+      await vi.waitFor(() => expect(holdNext).toBe(false));
+      expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
+
+      await kernel().watchCollection(call.id, { dataset: a });
+      expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Sighting']);
+    } finally {
+      release();
+      spy.mockRestore();
+    }
+  }, 15000);
+
+  /*
+    A class the dataset already had is installed whether or not this session has registered it —
+    only the switch registers, and an off-screen ask must not. A call extracting into one is
+    resolved by the executor from the class's own shape, so the read must keep it.
+  */
+  it('keeps an installed foreign class a call interprets into when its space is off screen', async () => {
+    const port = watchPort();
+    const withWatch = onPorts!;
+    onPorts = (ports) => {
+      withWatch(ports);
+      ports.schemas.foreignEntries = async () => [
+        { name: 'Heron', targetClass: 'test://Heron', properties: [], interpretationHint: 'something seen' },
+      ];
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    expect(getEntityForDataset('Heron', handleA)).toBeUndefined();
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['Heron'],
+    } as never);
+    await enterSpace(stores, 'Elsewhere');
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    await kernel().watchCollection(call.id, { dataset: a });
+    expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Heron']);
+  }, 15000);
+
+  /*
+    The settings are a header on the log, not its substance: a read of them that fails must not
+    take the history with it when the passes themselves are readable.
+  */
+  it('still exports the extraction history when the settings cannot be read', async () => {
+    let written = '';
+    (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker = async () => ({
+      createWritable: async () => ({
+        write: async (data: Blob) => {
+          written = await data.text();
+        },
+        close: async () => {},
+      }),
+    });
+    let settingsReads: ReturnType<typeof vi.spyOn> | undefined;
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      const handleA = await enterSpace(stores, 'Made in');
+      const call = await CollectionBlock.create(handleA, {
+        kind: 'call',
+        mode: 'feed',
+        title: 'the call',
+        autoExtract: true,
+        extractionTargets: ['TaskBlock'],
+      } as never);
+      await ModelRun.create(
+        handleA,
+        {
+          kind: 'extraction',
+          outcome: 'done',
+          recordCount: 0,
+          detail: { targets: ['TaskBlock'] },
+          error: '',
+          trigger: 'auto',
+          prompt: 'the prompt',
+          output: 'o',
+        } as never,
+        { parent: { id: call.id, relation: 'runs', entity: 'CollectionBlock' } } as never,
+      );
+      const Entity = getEntity('CollectionBlock') as unknown as {
+        findAll: (handle: unknown, q?: { properties?: readonly string[] }) => Promise<unknown[]>;
+      };
+      const findAll = Entity.findAll.bind(Entity);
+      settingsReads = vi.spyOn(Entity, 'findAll').mockImplementation(async (handle, q) => {
+        if (q?.properties) throw new Error('settings unreadable');
+        return findAll(handle, q as never);
+      });
+      await stores.spaces.exportInterpretationLog(call.id);
+    } finally {
+      settingsReads?.mockRestore();
+      delete (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    }
+    expect(written).toContain('the prompt');
+    expect(written).toContain('Looking for, on this call: (unavailable)');
+  }, 15000);
+
+  /*
+    Resolvable is not extractable: an adopted model whose manifest does not say it may be extracted
+    into still registers a class in the dataset, so a check that only asks "does the name resolve"
+    keeps it — where the live list, which intersects the candidates, does not. A call that kept such
+    a class in its stored list registers it when its space is off screen, and extracts noise into a
+    model its author never offered.
+  */
+  it('does not register a call’s non-candidate class when the call’s space is off screen', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    const interpretation = kernel();
+
+    // A model this space carries that nothing may extract into — adopted, so the name resolves.
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Ledger: {
+          properties: { entry: { type: 'string' } },
+          relations: {},
+        },
+      },
+    };
+    expect(await stores.shapes.addRecordTypes('test', [{ name: 'Ledger', manifest }])).toEqual([]);
+    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Ledger'));
+    // Not a candidate on screen either — the call's stored list is the thing out of step.
+    expect(stores.shapes.interpretationCandidates()).not.toContain('Ledger');
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['Ledger'],
+    } as never);
+    await vi.waitFor(() => expect(looksFor(interpretation, call.id, 'Ledger')).not.toBe(true));
+
+    await enterSpace(stores, 'Elsewhere');
+    provideModuleHostServices({
+      datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+    });
+
+    // The off-screen read narrows by the same rule the live one does: no candidates left, so the
+    // watch is refused rather than registered carrying a name the registry happens to resolve.
+    await expect(interpretation.watchCollection(call.id, { dataset: a })).rejects.toThrow(
+      'nothing in this space is marked',
+    );
+    expect(port.registrations.some((r) => r.watchId === watchId(call.id))).toBe(false);
+  }, 15000);
+
+  /*
+    Asking what an off-screen space can extract is a read, not an adoption: the answer comes off
+    the dataset's shape records and a read of the classes it already had — not the registering
+    read the switch uses, which on AD4M replaces the dataset's synthesised-class registry
+    wholesale, adopted shapes' compiled classes included. A watch or an export asking the question
+    would otherwise leave the dataset's own models rebuilt from SHACL, short of the compiled
+    behaviour their classes carried.
+  */
+  it('asks an off-screen space’s classes without re-registering the dataset’s own', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Sighting: { extractable: true, properties: { note: { type: 'string' } }, relations: {} },
+      },
+    };
+    expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
+    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    const compiled = getEntityForDataset('Sighting', handleA);
+    expect(compiled).toBeDefined();
+
+    await enterSpace(stores, 'Elsewhere');
+
+    const schemas = stores.session.backendPorts()!.schemas;
+    const registering = vi.spyOn(schemas, 'foreignSchemas');
+    const reading = vi.spyOn(schemas, 'foreignEntries');
+
+    const { candidates } = await stores.shapes.interpretationCandidatesFor(handleA);
+    expect(candidates).toContain('Sighting');
+    // The read answered, and nothing was registered for it: the dataset's registry still holds
+    // the class its shape compiled to.
+    expect(reading).toHaveBeenCalledWith(handleA);
+    expect(registering).not.toHaveBeenCalled();
+    expect(getEntityForDataset('Sighting', handleA)).toBe(compiled);
+  }, 15000);
+
+  /*
+    The live list publishes no adopted shapes for a dataset that is not a WE space, so the same
+    dataset asked about from elsewhere must not offer a stored shape document either.
+  */
+  it('offers no stored shapes for an off-screen dataset that is not a WE space', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Sighting: { extractable: true, properties: { note: { type: 'string' } }, relations: {} },
+      },
+    };
+    expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
+    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await enterSpace(stores, 'Elsewhere');
+
+    const schemas = stores.session.backendPorts()!.schemas;
+    expect((await stores.shapes.interpretationCandidatesFor(handleA)).candidates).toContain('Sighting');
+    const core = vi.spyOn(schemas, 'hasCoreSchema').mockResolvedValue(false);
+    try {
+      expect((await stores.shapes.interpretationCandidatesFor(handleA)).candidates).not.toContain('Sighting');
+    } finally {
+      core.mockRestore();
+    }
+  }, 15000);
+
+  /*
+    The foreign read answers every SHACL class that is not registered in the session — a WE-authored
+    model whose shape document is stored included. Where there is no core schema that class is no
+    candidate, though a genuinely foreign one still is.
+  */
+  it('keeps a stored WE model out of the foreign candidates of a dataset that is not a WE space', async () => {
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Sighting: { extractable: true, properties: { note: { type: 'string' } }, relations: {} },
+      },
+    };
+    expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
+    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    // The class WE registered for it is gone, as it is for a model the session never compiled.
+    unregisterEntity('Sighting');
+    await enterSpace(stores, 'Elsewhere');
+
+    const schemas = stores.session.backendPorts()!.schemas;
+    const core = vi.spyOn(schemas, 'hasCoreSchema').mockResolvedValue(false);
+    const reading = vi.spyOn(schemas, 'foreignEntries').mockResolvedValue([
+      { name: 'Sighting', manifest },
+      { name: 'Heron', manifest },
+    ] as never);
+    try {
+      const { candidates } = await stores.shapes.interpretationCandidatesFor(handleA);
+      expect(candidates).not.toContain('Sighting');
+      expect(candidates).toContain('Heron');
+    } finally {
+      reading.mockRestore();
+      core.mockRestore();
+    }
+  }, 15000);
+
+  /*
+    An on-screen collection's answers come from the live reads — the freshest — but the space's
+    own record is still read through the handle when the record on screen cannot answer for it,
+    and that read can outlive the space on screen. A switch landing inside it leaves the live
+    signals answering for the space that replaced this one — another space's candidates narrowing
+    this one's class list to nothing. The live answers are taken before the read begins, so the
+    space being left's own answers survive it.
+  */
+  it('answers a call in the space just left from that space’s own answers, not the one now showing', async () => {
+    const port = watchPort();
+    const stores = mountShell();
+    await ready(stores);
+    const handleA = await enterSpace(stores, 'Here');
+    const a = stores.datasets.currentDataset()!.id;
+    // Here's own extractable model — a candidate here and in no other space's list.
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Sighting: { extractable: true, properties: { note: { type: 'string' } }, relations: {} },
+      },
+    };
+    expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
+    await vi.waitFor(() => expect(stores.shapes.interpretationCandidates()).toContain('Sighting'));
+    const call = await CollectionBlock.create(handleA, {
+      kind: 'call',
+      mode: 'feed',
+      autoExtract: true,
+      extractionTargets: ['Sighting'],
+    } as never);
+
+    // From is on screen, so switching to Here leaves its record up: Here's own record read is
+    // held, and the record on screen stays From's — which is what sends the collection's space
+    // question to the stored-record read the watch's answer then outlives.
+    await enterSpace(stores, 'From');
+    const Entity = getEntity('Space') as unknown as {
+      query: (handle: unknown, q?: { where?: { uuid?: string; url?: string } }) => LiveQuery<LivePage<unknown>>;
+      findAll: (handle: unknown, q?: { where?: { uuid?: string; url?: string } }) => Promise<Space[]>;
+    };
+    let releaseRecord!: () => void;
+    const heldRecord = new Promise<void>((resolve) => (releaseRecord = resolve));
+    const query = Entity.query.bind(Entity);
+    const querySpy = vi.spyOn(Entity, 'query').mockImplementation((handle, q) => {
+      const which = q?.where?.uuid ?? q?.where?.url;
+      const live = query(handle, q);
+      if (which !== a) return live;
+      return heldLive(live, heldRecord);
+    });
+    // The stored space read inside the collection's answers, held so the switch lands inside it.
+    let releaseSpace!: () => void;
+    const heldSpace = new Promise<void>((resolve) => (releaseSpace = resolve));
+    let holding = false;
+    let spaceReadHeld = false;
+    const findAll = Entity.findAll.bind(Entity);
+    const spaceSpy = vi.spyOn(Entity, 'findAll').mockImplementation(async (handle, q) => {
+      if (holding && handle === handleA && q?.where?.uuid === a) {
+        spaceReadHeld = true;
+        await heldSpace;
+      }
+      return findAll(handle, q);
+    });
+    try {
+      await stores.datasets.switchDataset(a);
+      await vi.waitFor(() => expect(stores.shapes.interpretationCandidatesLoaded()).toBe(true));
+      expect(stores.spaces.currentSpace()?.uuid).not.toBe(a);
+      provideModuleHostServices({
+        datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
+      });
+
+      holding = true;
+      const starting = kernel().watchCollection(call.id, { dataset: a });
+      await vi.waitFor(() => expect(spaceReadHeld).toBe(true));
+
+      // The switch lands inside the space read: From's live answers now, with Here's row and
+      // handle still in hand.
+      const from = stores.datasets
+        .datasets()
+        .find((d) => d.id !== a && !stores.datasets.systemDatasetUuids().includes(d.id))!;
+      await stores.datasets.switchDataset(from.id);
+      await vi.waitFor(() => expect(stores.shapes.interpretationCandidatesLoaded()).toBe(true));
+      expect(stores.shapes.interpretationCandidates()).not.toContain('Sighting');
+
+      releaseSpace();
+      await starting;
+    } finally {
+      releaseRecord();
+      spaceSpy.mockRestore();
+      querySpy.mockRestore();
+    }
+
+    const registered = port.registrations.find((r) => r.watchId === watchId(call.id));
+    expect(registered?.dataset).toBe(handleA);
+    expect(registered?.classes).toEqual(['Sighting']);
   }, 15000);
 });
 
@@ -2725,4 +5579,163 @@ describe('where a response was said', () => {
     expect(rows.find((r) => r.id === said.id)).toMatchObject({ call: standup.id, callTitle: 'Standup' });
     expect(ids).not.toContain(aside.id);
   }, 15000);
+});
+
+describe('a schema install the backend refuses', () => {
+  /** The class names in an install, as the in-memory backend is handed them. */
+  const classNames = (schemas: readonly unknown[]) => schemas.map((cls) => (cls as { name: string }).name);
+
+  it('reports a refused module, and the space still opens', async () => {
+    seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
+    const refusal = new ModuleSchemasRefused([
+      { moduleId: 'clashing', reason: 'Shape garden://ClashShape already belongs to class other-app://Clash' },
+    ]);
+    onPorts = (ports) => {
+      ports.schemas.installModules = async () => {
+        throw refusal;
+      };
+    };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const toasted = vi.spyOn(toastService, 'error');
+    try {
+      const stores = mountShell();
+      await ready(stores);
+
+      await stores.datasets.switchDataset('garden-1');
+
+      expect(stores.datasets.currentDataset()?.id).toBe('garden-1');
+      expect(stores.datasets.isWeSpace()).toBe(true);
+      expect(toasted).not.toHaveBeenCalledWith('Could not open that space');
+      // Reported where the refresh is, naming the module.
+      expect(logged).toHaveBeenCalledWith('DatasetStore: module schema install failed', refusal);
+      expect(refusal.message).toContain('clashing');
+    } finally {
+      logged.mockRestore();
+      toasted.mockRestore();
+    }
+  });
+
+  it('reports a refused refresh, and the switch carries on', async () => {
+    seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
+    const refusal = new Error('Shape we://SpaceShape already belongs to class other-app://Space');
+    let refreshed = 0;
+    onPorts = (ports) => {
+      ports.schemas.refreshSpace = async () => {
+        refreshed++;
+        throw refusal;
+      };
+    };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const toasted = vi.spyOn(toastService, 'error');
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      const before = refreshed;
+
+      await stores.datasets.switchDataset('garden-1');
+
+      expect(refreshed).toBe(before + 1);
+      expect(stores.datasets.currentDataset()?.id).toBe('garden-1');
+      expect(toasted).not.toHaveBeenCalledWith('Could not open that space');
+      expect(logged).toHaveBeenCalledWith('DatasetStore: space schema refresh failed', refusal);
+    } finally {
+      logged.mockRestore();
+      toasted.mockRestore();
+    }
+  });
+
+  it("shows a refused record type as a problem, and writes none of the app's record types", async () => {
+    seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
+    let shapes!: NonNullable<ReturnType<typeof createInMemoryBackendPorts>['schemas']['shapes']>;
+    onPorts = (ports) => {
+      shapes = ports.schemas.shapes!;
+      const { installModules } = ports.schemas;
+      ports.schemas.installModules = async (dataset, schemas) => {
+        if (classNames(schemas).includes('Clash')) {
+          throw new ModuleSchemasRefused([
+            {
+              moduleId: 'shape/bundle/garden-app/Clash',
+              reason: 'Shape garden://ClashShape already belongs to class other-app://Clash',
+            },
+          ]);
+        }
+        return installModules(dataset, schemas);
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    await stores.datasets.switchDataset('garden-1');
+    const handle = stores.datasets.currentDataset()!.handle;
+    // A space with its record, so a write to it is judged rather than refused as still arriving.
+    await Space.create(handle as never, { name: 'Garden', uuid: 'garden-1' } as never);
+    const type = (name: string) => ({
+      name,
+      manifest: { version: '1', entities: { [name]: { properties: { label: { type: 'string' } }, relations: {} } } },
+    });
+
+    const problems = await stores.shapes.addRecordTypes('garden-app', [type('Plant'), type('Clash')] as never);
+
+    expect(problems).toEqual([
+      '"Clash" could not be added — Shape garden://ClashShape already belongs to class other-app://Clash',
+    ]);
+    expect(await shapes.list(handle)).toEqual([]);
+    expect(stores.shapes.spaceShapes()).toEqual([]);
+
+    // Once nothing refuses, the same call adds both.
+    expect(await stores.shapes.addRecordTypes('garden-app', [type('Plant')] as never)).toEqual([]);
+    expect((await shapes.list(handle)).map((s) => s.name)).toEqual(['Plant']);
+  });
+
+  it('declares a stored model it cannot edit without reinstalling its schema', async () => {
+    // `editable: false` means the stored shape says more than the manifest can (another tool wrote
+    // to it). Installing the compiled manifest would write the reduced schema back over it.
+    seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
+    const manifest = {
+      version: '1',
+      entities: { Sighting: { properties: { label: { type: 'string' } }, relations: {} } },
+    };
+    const installs: string[][] = [];
+    const declared: string[] = [];
+    onPorts = (ports) => {
+      ports.schemas.shapes = {
+        list: async () => [
+          {
+            id: 'sighting-1',
+            name: 'Sighting',
+            description: '',
+            icon: 'cube',
+            shapeId: 'we://shapes/sighting',
+            version: 1,
+            forkedFrom: '',
+            manifest: manifest as never,
+            editable: false,
+          },
+        ],
+        save: async () => {
+          throw new Error('unreachable');
+        },
+        remove: async () => {},
+      };
+      const { installModules, declareInDataset } = ports.schemas;
+      ports.schemas.installModules = async (dataset, schemas) => {
+        installs.push(classNames(schemas));
+        return installModules(dataset, schemas);
+      };
+      ports.schemas.declareInDataset = (dataset, m, opts) => {
+        declared.push(...Object.keys(m.entities));
+        return declareInDataset(dataset, m, opts);
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    await stores.datasets.switchDataset('garden-1');
+    await vi.waitFor(() => expect(stores.shapes.shapesLoaded()).toBe(true));
+
+    // Listed, adopted for queries — and never re-registered.
+    expect(stores.shapes.spaceShapes()).toEqual([
+      expect.objectContaining({ name: 'Sighting', editable: false, problems: [] }),
+    ]);
+    expect(declared).toContain('Sighting');
+    expect(installs.flat()).not.toContain('Sighting');
+  });
 });

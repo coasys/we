@@ -25,6 +25,7 @@ import {
   registerFileStore,
   registerTransactionRunner,
 } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { createAd4mDataBindings } from './ad4mAdapter';
 import { createAd4mEphemeralPort } from './ad4mEphemeralAdapter';
@@ -35,26 +36,28 @@ import {
   publishProfileToPublicPerspective,
 } from './agentHelpers';
 import { createAd4mAgentPort } from './agentPort';
+import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
-import { installClearOnEmpty } from './clearOnEmpty';
 import { installContainmentPredicate } from './containment';
 import { Space } from './entities';
 import { type Ad4mCustodyHost, createAd4mIdentityPort } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
+import { installJsonValues } from './jsonValues';
 import { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
 import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLifecycle } from './lifecycleAdapter';
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
 import { createAd4mShapeStore } from './nativeShapes';
+import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
+import { createAd4mPersonPort } from './personPort';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
 import { createAd4mReferencePort } from './referencePort';
 import { registerDeclaredRelations } from './relationPredicates';
 import { installRelationWrites } from './relationWrites';
 import { type Ad4mRuntimeOptions, createAd4mRuntimeAdmin } from './runtimeAdminAdapter';
 import {
-  deduplicateSpaceSdna,
   ensureEntityRegistered,
   installModuleSdna,
   installRootSdna,
@@ -63,9 +66,11 @@ import {
   refreshSpaceSdna,
   ROOT_MODELS,
   SPACE_MODELS,
-  warmSchemaReads,
-  warmStoredShapes,
 } from './sdnaEntities';
+import { installSideBySideAuthor } from './sideBySideAuthor';
+import { installStagedRecords } from './stagedRecords';
+import { installToOneValues } from './toOneValues';
+import { runAd4mTransaction } from './transactions';
 import { createAd4mTranscriptionPort } from './transcriptionAdapter';
 import { createAd4mWorkflowPort } from './workflowPort';
 import { installWriteChecks } from './writeChecks';
@@ -82,13 +87,15 @@ export function createAd4mSchemaPort(backendClient: unknown): SchemaPort {
     installModules: (dataset, moduleSchemas) => installModuleSdna(proxy(dataset), moduleSchemas),
     refreshSpace: (dataset) => refreshSpaceSdna(proxy(dataset)),
     ensure: (dataset, schema) => ensureEntityRegistered(proxy(dataset), schema as never),
-    hasCoreSchema: (dataset) => {
-      // A switch reads the stored shapes next if this answers yes — start that read alongside.
-      warmStoredShapes(proxy(dataset));
-      return isEntityRegistered(proxy(dataset), Space);
+    hasCoreSchema: (dataset) => isEntityRegistered(proxy(dataset), Space),
+    hasAnySchema: async (dataset) => (await proxy(dataset).shapes()).length > 0,
+
+    async foreignEntries(dataset): Promise<EntityManifestEntry[]> {
+      // The read half of `foreignSchemas` — registering is the switch's to do, because it
+      // *replaces* the dataset's synthesised-class registry, adopted shapes' compiled classes
+      // included. A candidacy ask only reads.
+      return buildEntityManifest(await getForeignShacl(proxy(dataset)));
     },
-    prepare: (dataset) => warmSchemaReads(proxy(dataset)),
-    hasAnySchema: async (dataset) => (await proxy(dataset).getShaclNames()).length > 0,
 
     async foreignSchemas(dataset): Promise<EntityManifestEntry[]> {
       const shapes = await getForeignShacl(proxy(dataset));
@@ -140,8 +147,6 @@ export function createAd4mSchemaPort(backendClient: unknown): SchemaPort {
     interpretationHints: (dataset, entity) => readInterpretationHints(proxy(dataset), entity),
     setInterpretationHints: (dataset, entity, hints) => writeInterpretationHints(proxy(dataset), entity, hints),
     resetInterpretationHints: (dataset, entity) => resetInterpretationHints(proxy(dataset), entity),
-
-    dedupe: (dataset) => deduplicateSpaceSdna(proxy(dataset)),
   };
   // A space's own models are kept as their SHACL, installed the way this port installs any entity.
   port.shapes = createAd4mShapeStore({
@@ -188,23 +193,39 @@ export function createAd4mBackendPorts(
   // infrastructure (`Ad4mLifecycleOptions`).
   options: Ad4mRuntimeOptions & Ad4mLifecycleOptions & Ad4mConnectionOptions = {},
 ): BackendPorts {
-  // `''` clears a property, which is what four separate call sites in WE already assumed and none
-  // of them got. Installed before any model is registered so every class inherits it — generated,
-  // manifest-compiled or built from foreign SHACL. See `clearOnEmpty.ts` for what it repairs.
-  installClearOnEmpty(Ad4mModel);
-  // And the relation writes, for the same reason and in the same place: the contract can say
+  // The relation writes, installed before any model is registered so every class inherits them: the contract can say
   // "this relation's membership is now that list", and every model class — generated, compiled
   // or built from foreign SHACL — inherits the ability to carry it out. See `relationWrites.ts`.
   installRelationWrites(Ad4mModel);
+  // And `json` properties as values: written as a list or an object and read back as one, swapped
+  // for their stored form around each save. Before the write check, so the check sees the values.
+  // See `jsonValues.ts`.
+  installJsonValues(Ad4mModel, CORE_MANIFEST);
+  // And what each open batch has written, as the batch would leave it — the records a relation write
+  // and the write check reach before any read can see them. After the json values, so it holds
+  // values; before the write check, so a check sees the batch as it stood. See `stagedRecords.ts`.
+  installStagedRecords(Ad4mModel, ctx.selfId);
   // And the host's write check, asked before every create, edit, delete and relation write any model
   // makes — the one place none of them can go around. See `writeChecks.ts`.
   installWriteChecks(Ad4mModel);
+  // And a to-one relation held as the one id it reads back as, from the moment it is written.
+  // Outside the write check, so the check sees the id. See `toOneValues.ts`.
+  installToOneValues(Ad4mModel);
   // And containment: AD4M stores it as `has_child`, so a `parent` scope that names the neutral key
   // is translated before any model sees it. See `containment.ts`.
   installContainmentPredicate(Ad4mModel);
   // And a parent named by the relation it joins, which is how the contract names one — translated to
   // the predicate AD4M stores it under before any model sees it. See `parentByRelation.ts`.
   installParentByRelation(Ad4mModel);
+  // And a `where` naming `author` beside a property, sent in the form the executor answers rather
+  // than the one it times out on. See `sideBySideAuthor.ts`.
+  installSideBySideAuthor(Ad4mModel);
+  // And a property stored under a predicate holding the word `value`, written so the executor does
+  // not substitute into the predicate. See `parameterNames.ts`.
+  installParameterNames(Ad4mModel);
+  // And a create under an id the caller chose, refused when that id is already held. See
+  // `callerIds.ts`.
+  installCallerIds(Ad4mModel);
   // Register the native model classes for name-based $query resolution. Previously a module-load
   // side effect in the shell; it belongs to the backend choice. Use .className (set by @Model)
   // rather than .name — bundlers mangle the native .name in production builds.
@@ -212,10 +233,9 @@ export function createAd4mBackendPorts(
     registerEntity((M as { className?: string }).className ?? M.name, M);
   }
   // Batching, registered beside the models it batches: the neutral runEntityTransaction resolves
-  // to AD4M's own transaction here, and to individual writes on a backend without one.
-  registerTransactionRunner((dataset, run) =>
-    Ad4mModel.transaction(dataset as PerspectiveProxy, (tx) => run({ batchId: tx.batchId })),
-  );
+  // to AD4M's own transaction here, and to individual writes on a backend without one. See
+  // `transactions.ts`.
+  registerTransactionRunner(runAd4mTransaction);
   // File storage the same way: format:'file' properties resolve their bytes through this backend's
   // file-storage language, and the address shape is this backend's own.
   registerFileStore({
@@ -260,6 +280,8 @@ export function createAd4mBackendPorts(
     // The key log and the device list, as the executor's identity module holds them, and changes to
     // them through the host's custody service where it runs one.
     identity: createAd4mIdentityPort(backendClient, options.custody),
+    // Who each device key speaks for: a person's posts from every computer they use are one author.
+    persons: createAd4mPersonPort(backendClient),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,

@@ -46,8 +46,9 @@ function docBodies(source: string): string[] {
   return [...source.matchAll(/\/\*\*((?:[^*]|\*(?!\/))*)\*\//g)].map((m) => normalise(m[1]));
 }
 
-// Every authored entity module, less the shared machinery that declares no entity of its own.
-const SUPPORT = new Set(['base.ts', 'defs.ts', 'index.ts', 'shared.ts', 'types.ts']);
+// Every authored entity module, less the shared machinery that declares no entity of its own (and
+// the core operations, which sit beside the entities in the manifest but are not one).
+const SUPPORT = new Set(['base.ts', 'defs.ts', 'index.ts', 'operations.ts', 'shared.ts', 'types.ts']);
 const cases = readdirSync(MANIFEST)
   .filter((file) => file.endsWith('.ts') && !SUPPORT.has(file))
   .map((file) => ({ name: file.replace('.ts', '') }));
@@ -95,7 +96,7 @@ describe('generated classes carry the manifest prose', () => {
  * The provenance a pass leaves on what it wrote.
  *
  * A second link beside containment, and the reason for both halves is worth pinning. Containment is
- * what makes the call's board gather an extracted task, so a record that stopped being a child would
+ * what makes the call's board gather an interpreted task, so a record that stopped being a child would
  * vanish from the surface it exists to appear on. Provenance is the other fact about the same
  * record — a model proposed it from the conversation — and it is the only way to ask "what did this
  * call produce" in one read: an untyped `include` carries no class constraint, so through `children`

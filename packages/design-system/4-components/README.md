@@ -46,9 +46,9 @@ import { Card, Column, Row } from '@we/components/solid';
 ```
 
 The full component list and per-component props are documented in the
-generated registry (`CLAUDE.md`, "Component Registry" — `@we/components`
-section); the DS props (`gap`, `p`, `bg`, `r`, `hoverProps`, …) are the
-"Design System Props" section of the same reference.
+generated [Component Registry](../AGENTS.md) (its `@we/components` section);
+the DS props (`gap`, `p`, `bg`, `r`, `hoverProps`, …) are in
+[Design System Props](../utils/AGENTS.md).
 
 ## Styling
 
