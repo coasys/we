@@ -415,7 +415,7 @@ the row:
   }]
 }
 Pair it with recordStore.displays[target] to draw the rows, and the group renders a model a
-community defined this morning with no template change (see "A record of any type").
+community defined this morning with no template change (see "A record of any type" in Common Patterns).
 USE A LITERAL WHEREVER THE TYPE IS KNOWN. The validator cannot check a name it only sees at
 runtime, so a typo fails as a silently empty list rather than as an error — and a name that has not
 resolved yet reads as "not ready", so the query simply waits. Note the counts of such a set cannot

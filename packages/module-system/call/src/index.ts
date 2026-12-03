@@ -18,8 +18,9 @@
  *
  * ## What it does not do
  *
- * - **No TURN server.** Peers behind symmetric NAT will not connect. TURN is infrastructure someone
- *   has to run, so it is a deployment decision rather than a module one.
+ * - **No TURN server.** TURN is infrastructure someone has to run, so a deployment configures it on
+ *   its backend, which the backend's session reads. The module's own mesh has public STUN only, and
+ *   peers behind symmetric NAT will not connect over it.
  * - **Session backend.** Where the `call` kernel says the backend can run a call, the call is a
  *   {@link CallBackend} session the backend runs, and it delegates topology, signalling and roster
  *   management to it.
@@ -340,11 +341,11 @@ const tileLabel = expr`tile.isSelf ? 'You'
  * The one diagnostic that separates the two failures that look identical from outside: a pair whose
  * handshake was lost, and a pair that cannot traverse its NAT. Nothing in the app could tell them
  * apart before, which is why "it doesn't connect" had no next question — and the second one has a
- * fix (a relay, in the `iceServers` setting) that the first one does not.
+ * fix (a relay, configured on the backend) that the first one does not.
  *
  * `relay` is the interesting word: it means this pair only works *because* a TURN server is carrying
  * it, so a deployment seeing it everywhere is a deployment whose relay is load-bearing. Nothing at
- * all means no route was ever selected, which is the case where the setting is worth reading about.
+ * all means no route was ever selected, which is the case where a relay is worth checking.
  */
 const transportTip = expr`${stateOf('transport')}
   ? 'Connected over ' + ${stateOf('transport')} + (${stateOf('attempts')} ? ' · retried ' + ${stateOf('attempts')} : '')
@@ -2510,45 +2511,6 @@ export const callModule = defineModule({
         topology: 'object',
       },
     },
-
-    /**
-     * Where to find NAT traversal.
-     *
-     * The module ships public STUN and no TURN, and that is a real ceiling rather than a
-     * conservative default: two peers behind symmetric NAT — ordinary on mobile carriers and
-     * corporate networks — cannot reach each other without a relay, however healthy the signalling
-     * is. It is also invisible, because a pair that cannot traverse looks exactly like a pair whose
-     * handshake was lost. (`modules.call.tileTransport` is what tells them apart.)
-     *
-     * A module still must not *require* infrastructure, so it does not ship a relay. What it had no
-     * business doing was making one unreachable. Flux had this right and WE lost it on the way over:
-     * Flux shipped `turn:relay.ad4m.dev` as a default and let anybody add their own in settings. That
-     * relay is decommissioned now, which argues against shipping a default and not at all against the
-     * setting — a deployment that runs a relay declares it in its seed, and a community or a person
-     * who has one can say so without waiting for a release.
-     *
-     * Three levels and no `agent-in-space`: which relay reaches you is a fact about your network, not
-     * about the room you are in.
-     *
-     * Deliberately `string` rather than `secret`. TURN credentials are commonly ephemeral and
-     * shared — Flux's were literally `openrelay`/`openrelay` in a constants file — and a `secret` is
-     * agent-level only, which would take the deployment and space levels away. A relay whose
-     * credentials are worth protecting should mint short-lived ones, which is a property of the
-     * relay rather than of this field.
-     */
-    settings: [
-      {
-        key: 'iceServers',
-        label: 'ICE servers',
-        description:
-          'Where calls look for NAT traversal, one per line — stun:host:port, or ' +
-          'turn:user:password@host:port for a relay. Empty uses public STUN, which cannot connect ' +
-          'every pair of networks. A JSON array of RTCIceServer objects is also accepted.',
-        type: 'string',
-        default: '',
-        levels: ['deployment', 'space', 'agent'],
-      },
-    ],
   },
 
   // ── The one piece that is code ───────────────────────────────────────────

@@ -427,26 +427,6 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
     */
     watchCollection: watchConversation,
 
-    /*
-      Repair anything a standing pass minted without an edge.
-
-      Runs when a call is opened rather than on a timer, because that is the moment somebody is
-      about to look: the records exist either way, and what is missing is only their place in the
-      call. Returns the count so a caller can say nothing when there was nothing to do.
-    */
-    reconcileCollection: async (collectionId) => {
-      const port = deps.port();
-      const handle = deps.dataset();
-      if (!port?.reconcile || !handle) return 0;
-
-      return port.reconcile(handle, {
-        classes: targetsForCollection(collectionId),
-        parent: await filedUnder(handle, collectionId),
-        provenance: extractedFrom(collectionId),
-        recognised: recognisedBy(collectionId),
-      });
-    },
-
     unwatchCollection: unwatchConversation,
   };
 

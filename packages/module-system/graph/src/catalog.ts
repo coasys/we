@@ -8,7 +8,7 @@
  * generated context — until it got one (`GLOBE_LAYER_CATALOG` in `@we/module-globe`).
  *
  * So the catalog is declared here and picked up by `@we/ai-context` (`context: { type: 'plugins' }` in
- * this package's `package.json`), landing in CLAUDE.md alongside the component registry. A module
+ * this package's `package.json`), landing in `packages/graph-system/AGENTS.md`. A module
  * contributing its own expander adds to its own catalog and is documented the same way — which is what
  * makes "describe the graph you want" keep working for plugins that did not exist when the engine was
  * written.

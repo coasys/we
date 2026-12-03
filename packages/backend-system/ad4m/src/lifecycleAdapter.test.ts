@@ -482,36 +482,40 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(executor.count('perspective.all')).toBe(2);
   });
 
-  // The answer to the first read is sent before the event, so it is what `list` gets and lacks the change.
+  // The answer to the first read is sent before the event. The SDK reads again when an event
+  // overtakes an answer, so `list` gets the list with the change, and no event repeats it.
   it.each([
     {
       change: 'a removal',
       happen: (executor: Executor) => executor.announceRemoval('b'),
-      announced: ['removed', 'b'],
+      listed: ['a'],
     },
     {
       change: 'an addition',
       happen: (executor: Executor) => executor.announce('perspective-added', wirePerspective('c', 'Gamma')),
-      announced: ['added', 'c', 'Gamma'],
+      listed: ['a', 'b', 'c'],
     },
-  ])('announces $change that lands while the first list is being read', async ({ happen, announced }) => {
-    let first = true;
-    const { executor, lifecycle } = connect({
-      'perspective.all': () => {
-        const answer = [...executor.perspectives.values()];
-        if (first) queueMicrotask(() => happen(executor));
-        first = false;
-        return answer;
-      },
-    });
-    const { heard, handlers } = recorder();
-    lifecycle.subscribe(handlers);
+  ])(
+    'lists $change that lands while the first list is being read, and announces nothing more',
+    async ({ happen, listed }) => {
+      let first = true;
+      const { executor, lifecycle } = connect({
+        'perspective.all': () => {
+          const answer = [...executor.perspectives.values()];
+          if (first) queueMicrotask(() => happen(executor));
+          first = false;
+          return answer;
+        },
+      });
+      const { heard, handlers } = recorder();
+      lifecycle.subscribe(handlers);
 
-    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['a', 'b']);
-    await settle();
+      expect((await lifecycle.list()).map((d) => d.id)).toEqual(listed);
+      await settle();
 
-    expect(heard).toEqual([announced]);
-  });
+      expect(heard).toEqual([]);
+    },
+  );
 
   it('announces the first list read after a failed first read in full, then goes on following it', async () => {
     let refusals = 1;

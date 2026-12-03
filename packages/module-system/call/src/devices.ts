@@ -13,9 +13,7 @@
  * And the levels a setting may be decided at — deployment, space, agent — are all "travels with
  * you". A `deviceId` is scoped to one origin on one physical machine: carried to another laptop it
  * names nothing, and the honest result of applying it there is either silence or the wrong device.
- * The call module's own `iceServers` docblock draws the line in the same place — *"which relay
- * reaches you is a fact about your network, not about the room you are in"* — and a microphone is
- * one step further out again, a fact about the machine rather than the person.
+ * A microphone is a fact about the machine rather than the person.
  *
  * So: `localStorage`, which is per-machine by construction, with the id validated against what is
  * actually present every time it is used.
