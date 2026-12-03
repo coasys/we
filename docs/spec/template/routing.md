@@ -52,7 +52,7 @@ When more than one route of a list matches, the more specific wins: a literal se
 param over the rest of the address.
 
 **Params** are readable by expressions through the
-[navigation profile](../profiles/members.md#navigation) (`navigation.params.<name>`), with the
+[navigation contract](../host-contracts/members.md#navigation) (`navigation.params.<name>`), with the
 address's query parameters beside them, as text.
 
 **A record's id belongs in the query, not the path.** A writer SHOULD put a record's id in a query
@@ -124,11 +124,11 @@ alike:
 **A link is the renderer's to resolve.** A relative `href` on any element (`we-link`, `we-button`, an
 `a`) is drawn as the address the rule above gives, so a link and a press on it lead to the same
 place. The renderer computes it itself, from the path, the depth of the route the node is drawn in,
-and three members of the [navigation profile](../profiles/members.md#navigation): `currentPath`,
+and three members of the [navigation contract](../host-contracts/members.md#navigation): `currentPath`,
 `segments` and `templateSegments`. The template's root is the segments on screen less the template's
 own; a node outside every route resolves from that root. Nothing of the host's router is asked, so a
-host that provides the navigation profile draws a template's links as WE does. A renderer with no
-navigation profile draws the `href` as written. While `currentPath` is empty — the host's router has
+host that provides the navigation contract draws a template's links as WE does. A renderer with no
+navigation contract draws the `href` as written. While `currentPath` is empty — the host's router has
 not told the profile where it is yet — a host MAY give the renderer its own address and template
 root (`$routeParams.address()`), and the link resolves from those, as a press would; without them it
 resolves from `/`.

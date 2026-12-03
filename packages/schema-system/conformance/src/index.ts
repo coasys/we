@@ -25,6 +25,7 @@ import {
   recordStyle,
   recordValidate,
 } from './record';
+import { recordSurface } from './surface';
 
 export const VECTOR_FILES = [
   'expressions.json',
@@ -39,6 +40,7 @@ export const VECTOR_FILES = [
   'render.json',
   'safety.json',
   'rdf.json',
+  'surface.json',
 ] as const;
 
 export const TOKEN_THEMES = ['light', 'dark', 'black', 'retro', 'cyberpunk', 'glow'] as const;
@@ -59,6 +61,7 @@ export interface Vectors {
   render: unknown;
   safety: unknown;
   rdf: unknown;
+  surface: unknown;
 }
 
 /** Read one committed vector file (or a token table) relative to the vectors directory. */
@@ -81,6 +84,7 @@ export function recordAll(): Omit<Vectors, 'navigation' | 'render' | 'safety' | 
     style: recordStyle(),
     validate: recordValidate(),
     panels: recordPanels(),
+    surface: recordSurface(),
   };
 }
 
@@ -101,3 +105,4 @@ export { fromNQuads, recordRdf, TEMPLATE_CONTEXT_PATH, toNQuads } from './rdf';
 export { RDF_CASES } from './cases/rdf';
 export { resolveStyleCase, substituteVars, type TokenTable } from './styleResolve';
 export { recordStyle } from './record';
+export { recordSurface, type SurfaceFile, type SurfaceMember } from './surface';

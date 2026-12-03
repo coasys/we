@@ -4,21 +4,21 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { renderProfileSpec } from '../src/profiles/spec';
+import { renderContractSpec } from '../src/contracts/spec';
 
-const specDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../docs/spec/profiles');
+const specDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../docs/spec/host-contracts');
 
 /*
   The build regenerates these, and CI fails on a tracked file the build changed. This says the same
   thing sooner, in the package's own tests, and names the command.
 */
-describe('the profiles spec listing', () => {
-  const { json, markdown } = renderProfileSpec();
+describe('the contracts spec listing', () => {
+  const { json, markdown } = renderContractSpec();
 
   it.each([
-    ['profiles.json', json],
+    ['contracts.json', json],
     ['members.md', markdown],
-  ])('%s is what the definitions print — run pnpm --filter @we/schema-shared generate:profiles', (file, expected) => {
+  ])('%s is what the definitions print — run pnpm --filter @we/schema-shared generate:contracts', (file, expected) => {
     expect(readFileSync(resolve(specDir, file), 'utf-8')).toBe(expected);
   });
 });

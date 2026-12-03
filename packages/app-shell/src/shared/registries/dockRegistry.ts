@@ -1560,7 +1560,7 @@ function snapTargets(id: string): SchemaNode {
                 than none, since the rule it is teaching looks intermittent.
               */
               zIndex: 'chrome',
-              border: { $: `${SNAP_IS_ACTIVE} ? '2px solid accent-500' : '2px dashed neutral-300'` },
+              border: { $: `${SNAP_IS_ACTIVE} ? '2px solid accent' : '2px dashed border-strong'` },
               bg: { $: `${SNAP_IS_ACTIVE} ? 'accent-soft' : 'transparent'` },
               opacity: { $: `${SNAP_IS_ACTIVE} ? 0.9 : 0.5` },
             },

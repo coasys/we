@@ -54,6 +54,7 @@ import { decodeValue, encodeValue } from './encode';
 import { envFor } from './evalEnv';
 import { recordRdf } from './rdf';
 import { resolveStyleCase, type TokenTable } from './styleResolve';
+import { recordSurface } from './surface';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VECTORS = join(HERE, '..', 'vectors');
@@ -337,5 +338,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   write('style.json', recordStyle());
   write('validate.json', recordValidate());
   write('panels.json', recordPanels());
+  write('surface.json', recordSurface());
   write('rdf.json', await recordRdf());
 }

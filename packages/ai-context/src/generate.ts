@@ -23,6 +23,7 @@ import { format, resolveConfig } from 'prettier';
 
 import { aggregateFragments } from './aggregate.js';
 import { assembleReference, referenceSections } from './assembler.js';
+import { contractNamespaces } from './contractNamespaces.js';
 import {
   extractAmbientMembers,
   extractDestructiveMembers,
@@ -50,7 +51,6 @@ import { schemaOperators } from './fragments/schema-operators.js';
 import { storePatterns } from './fragments/store-patterns.js';
 import { actionsNeedingArgs, generateStoresText, storeEntries } from './fragments/stores.js';
 import { layoutFiles } from './layout.js';
-import { profileNamespaces } from './profileNamespaces.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // From src/generate.ts: up to ai-context/, up to packages/, up to repo root
@@ -277,9 +277,9 @@ async function main() {
   const undescribedMembers: string[] = [];
 
   // Names come from the source, meaning comes from the fragment. See `extractors/appShell.ts`.
-  // Then the profile members move to their namespaces, which is the only place the bag puts them.
+  // Then the contract members move to their namespaces, which is the only place the bag puts them.
   const surfaceFile = resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts');
-  contextData.storeEntries = profileNamespaces(
+  contextData.storeEntries = contractNamespaces(
     mergeStoreEntries(
       extractStores([resolve(repoRoot, 'packages/app-shell/src/shared/stores')]),
       storeEntries,

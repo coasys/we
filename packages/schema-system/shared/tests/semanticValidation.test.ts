@@ -96,7 +96,7 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
         state: { themes: { type: 'array' }, currentTheme: { type: 'string' } },
         actions: ['setThemes', 'setCurrentTheme'],
       },
-      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: [] },
+      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: ['setWorkflowArchived'] },
     ],
     ...overrides,
   };
@@ -1135,7 +1135,7 @@ describe('WE-host-only store members', () => {
     expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'info')).toEqual([]);
   });
 
-  it('says nothing about a member written under its profile namespace', () => {
+  it('says nothing about a member written under its contract namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'navigation.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } } },
@@ -1146,17 +1146,23 @@ describe('WE-host-only store members', () => {
   it('reports the rest once for the schema, counted, naming a neutral equivalent where there is one', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
-      { type: 'we-text', children: [{ $: "sessionStore.bootState == 'ready' ? count(spaceStore.taskStates) : 0" }] },
+      {
+        type: 'we-button',
+        props: {
+          disabled: { $: "sessionStore.bootState != 'ready'" },
+          onClick: { $invoke: 'spaceStore.setWorkflowArchived', args: ['Review', true] },
+        },
+      },
     ]);
     const found = notes(schema);
     expect(found).toHaveLength(1);
     expect(found[0].path).toBe('');
     expect(found[0].message).toContain('3 uses of 2 store members');
-    expect(found[0].message).toContain("spaceStore.taskStates → a $query of 'TaskState'");
+    expect(found[0].message).toContain('spaceStore.setWorkflowArchived → ops.core.setWorkflowArchived');
     expect(found[0].message).toContain('sessionStore.bootState ×2');
   });
 
-  it('refuses a profile member named under the store that holds it, naming the namespace', () => {
+  it('refuses a contract member named under the store that holds it, naming the namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'routeStore.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['~/'] } } },
@@ -1164,10 +1170,10 @@ describe('WE-host-only store members', () => {
     const errors = validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error');
     expect(errors.map((e) => e.message)).toEqual([
       expect.stringContaining(
-        'routeStore.currentPath is not reachable under its store: it is a profile member, written navigation.currentPath',
+        'routeStore.currentPath is not reachable under its store: it is a contract member, written navigation.currentPath',
       ),
       expect.stringContaining(
-        'routeStore.navigate is not reachable under its store: it is a profile member, written navigation.navigate',
+        'routeStore.navigate is not reachable under its store: it is a contract member, written navigation.navigate',
       ),
     ]);
   });

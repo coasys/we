@@ -294,37 +294,37 @@ export const VALIDATE_CASES: ValidateCase[] = [
     requiring({ modules: [], optionalModules: ['flux'] }, [text({ $: 'modules.flux.active' })]),
   ),
   C(
-    'validate.requires.profile-unlisted',
-    'with profiles written, a profile namespace the template names and does not list is an error',
-    requiring({ profiles: [] }, [text({ $: 'navigation.params.tab' })]),
+    'validate.requires.contract-unlisted',
+    'with contracts written, a contract namespace the template names and does not list is an error',
+    requiring({ contracts: [] }, [text({ $: 'navigation.params.tab' })]),
   ),
   C(
-    'validate.requires.profile-listed',
-    'a profile the template names and lists, by id, is valid',
-    requiring({ profiles: ['navigation', 'view-state'] }, [
+    'validate.requires.contract-listed',
+    'a contract the template names and lists, by id, is valid',
+    requiring({ contracts: ['navigation', 'view-state'] }, [
       text({ $: 'navigation.params.tab' }),
       { type: 'we-button', props: { onClick: { $invoke: 'viewState.closePanel', args: ['side'] } }, children: ['x'] },
     ]),
   ),
   C(
-    'validate.requires.profile-unknown',
-    'a listed profile that is not a capability profile is an error',
-    requiring({ profiles: ['navigation', 'nowhere'] }, [text({ $: 'navigation.params.tab' })]),
+    'validate.requires.contract-unknown',
+    'a listed contract that is not a host contract is an error',
+    requiring({ contracts: ['navigation', 'nowhere'] }, [text({ $: 'navigation.params.tab' })]),
   ),
   C(
     'validate.requires.modules-only-not-portable',
-    'modules alone do not declare a template portable: profiles it names need not be listed',
+    'modules alone do not declare a template portable: contracts it names need not be listed',
     requiring({ modules: [] }, [text({ $: 'navigation.params.tab' })]),
   ),
   C(
     'validate.requires.host-only-warned',
-    'a template that writes profiles declares itself portable, so a member only its first host has is warned about',
-    requiring({ profiles: [] }, [text({ $: 'spaceStore.root.name' })]),
+    'a template that writes contracts declares itself portable, so a member only its first host has is warned about',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.root.name' })]),
     { warnings: true },
   ),
   C(
     'validate.requires.unknown-key',
-    'meta.requires holds profiles, modules and optionalModules only; another key is an error, not something a host may skip',
-    requiring({ profiles: [], engines: ['forest'] }, [text('x')]),
+    'meta.requires holds contracts, modules and optionalModules only; another key is an error, not something a host may skip',
+    requiring({ contracts: [], engines: ['forest'] }, [text('x')]),
   ),
 ];

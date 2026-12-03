@@ -18,6 +18,13 @@ import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const CANVAS = 'canvas-1';
 type Row = Record<string, unknown> & { id: string };
 const model = (name: string) =>
@@ -72,7 +79,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   afterEach(() => {
-    registerEntityWriteCheck(null);
+    releaseWriteCheck();
     testPredictions.clear();
     for (const dispose of disposers.splice(0)) dispose();
   });
@@ -124,7 +131,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('lets go of a look whose write failed, and says so', async () => {
     const canvas = build();
     await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.entity === 'Placement' && write.kind === 'edit')
         throw Object.assign(new Error('refused'), { name: 'PolicyRefusal' });
     });

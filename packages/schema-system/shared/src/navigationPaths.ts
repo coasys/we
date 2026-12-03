@@ -86,7 +86,7 @@ export function resolvePath(to: string, current: string, base: PathBase): string
 }
 
 /**
- * Where a link is drawn from: the address on screen as the navigation profile says it, and the route
+ * Where a link is drawn from: the address on screen as the navigation contract says it, and the route
  * the node is in. Nothing here is one host's — every field is a `navigation` member or the renderer's
  * own knowledge of its routes — so any renderer resolves a template's links the same way.
  */
@@ -101,7 +101,7 @@ export interface LinkRoute {
   depth?: number;
   /**
    * The host's own address and its template's root depth, read only while `currentPath` is empty —
-   * before the host's router has told the navigation profile where it is. Without it such a link
+   * before the host's router has told the navigation contract where it is. Without it such a link
    * resolves from `/`.
    */
   hostAddress?: { path: string; root: number };
@@ -109,11 +109,11 @@ export interface LinkRoute {
 
 /**
  * The address a link's `href` leads to — the renderer's own rule, the one `resolvePath` states,
- * fed from the navigation profile rather than from a host's router.
+ * fed from the navigation contract rather than from a host's router.
  *
  * The template's root is what the host mounts it under: the segments on screen less the template's
  * own. A node outside every route resolves from that root, as template chrome does. Until the
- * profile has heard the address (`currentPath` empty), the link resolves from the host's own
+ * contract has heard the address (`currentPath` empty), the link resolves from the host's own
  * (`hostAddress`), as a press would be — not from `/`.
  */
 export function resolveHref(to: string, route: LinkRoute): string {

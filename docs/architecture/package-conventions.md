@@ -340,8 +340,8 @@ the first, and the shape the rest copy:
   builds every store once, in dependency order, passing the reactivity port, the platform and the
   stores already built, and registers the boot sequence; a store needing a later one is lent it
   through a method afterwards (`provideSpaceLookup`), never by reordering. `BootController` calls it
-  with `solidReactivity` and the app's host state; the profile vectors call it with the test port and
-  the test platform, no framework at all (`tests/support/profileHost.ts`).
+  with `solidReactivity` and the app's host state; the contract vectors call it with the test port and
+  the test platform, no framework at all (`tests/support/contractHost.ts`).
 - The composed set is typed twice, both in `shared/stores/`: `StoreRegistry` (`storeRegistry.ts`),
   what components ask of by name, and `Stores` (`storeBag.ts`), the bag a template renders against.
   Components reach the registry through `useStore('xStore')` (`frameworks/solid/stores/useStore.ts`).
@@ -363,7 +363,7 @@ the first, and the shape the rest copy:
   (`createSpaceRoles(deps)`, `createShellDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one
-  namespace (`spaceStore.x`, or a profile's, `spaceSettings.x`) and the template surface and profiles
+  namespace (`spaceStore.x`, or a contract's, `spaceSettings.x`) and the template surface and contracts
   do not change when a job moves.
   A part takes the earlier parts it reads as narrow `Pick`s, never a closure over a later one. Where
   two parts genuinely need each other, the earlier one exposes a `provide*` call (a `hostSlot`, whose
@@ -406,8 +406,8 @@ module's capability kernels in `@we/module-shared`, which are ports a module is 
 Not every kernel binds. Board arrangement and tree ranks answer with data other members see — which
 cards a column shows, where a card sits — so every host that draws a board or a tree must give the
 same answers, and their vectors are a contract. The dock kernel is WE's reference arrangement: what a
-template may ask of a host about panels is the `layout` capability profile
-(`docs/spec/profiles/`), and a host conforms to that without adopting WE's docks. Its twenty-five
+template may ask of a host about panels is the `layout` host contract
+(`docs/spec/host-contracts/`), and a host conforms to that without adopting WE's docks. Its twenty-five
 entry points and their vectors are for a host that wants WE's arrangement, not a rule for one that
 does not.
 

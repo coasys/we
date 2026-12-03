@@ -331,12 +331,12 @@ export type TemplateMeta = {
    * the module off. Only `modules` does those, so a module belongs there only when the template cannot
    * work without it.
    *
-   * `profiles` names the capability profiles it reaches, by id (`navigation`, `view-state`), and
-   * writing it is what declares the template portable: it runs on any host providing those profiles
-   * and modules. The validator errs on a profile namespace the template names but does not list, and
+   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`), and
+   * writing it is what declares the template portable: it runs on any host providing those contracts
+   * and modules. The validator errs on a contract namespace the template names but does not list, and
    * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
    */
-  requires?: { profiles?: string[]; modules?: string[]; optionalModules?: string[] };
+  requires?: { contracts?: string[]; modules?: string[]; optionalModules?: string[] };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };
@@ -352,6 +352,14 @@ export type TemplateSchema = SchemaNode & {
   schemaVersion: number;
   meta: TemplateMeta;
   _fromSpace?: boolean;
+  /**
+   * Read into the person's library from outside it — the marketplace — rather than made here or
+   * brought by a bundle they installed. Set by the library from the record's `origin` each time it
+   * reads one, and taken away from every other: never what the template's own JSON says. A template
+   * that has it is drawn at the space tier wherever it is drawn, an app included, and its `source` is
+   * dropped as it is read.
+   */
+  _fromStranger?: boolean;
   /**
    * The bundle this template came from: its id, the version installed, and the piece's own id in
    * it. Absent for a template somebody made here. Written by every install so a later version of
@@ -658,7 +666,7 @@ export interface RouteParamsBinding {
   /**
    * Where the host is — its own address's path, and how many of its segments the template is
    * mounted under — for the renderer to resolve a link from while `navigation.currentPath` is still
-   * empty, before the host's router has told the navigation profile the address. Optional: a host
+   * empty, before the host's router has told the navigation contract the address. Optional: a host
    * without one resolves such a link from `/`.
    */
   address?(): { path: string; root: number };

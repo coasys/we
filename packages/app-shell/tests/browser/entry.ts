@@ -26,7 +26,7 @@ import {
 } from '@shared/registries/dockRegistry';
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, PROFILE_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
+import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
 import { hostSourceBag } from '@shared/sources';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
@@ -34,7 +34,7 @@ import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
 import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
 import { injectDSInteropStyles } from '@solid/dsInterop';
-import { componentRegistry } from '@solid/registries/componentRegistry';
+import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
 import { shellHost } from '@solid/stores/hostState';
 import { StoreRegistryContext } from '@solid/stores/useStore';
 import { createInMemoryBackend } from '@we/backend-inmemory';
@@ -128,7 +128,7 @@ function defaultStores(): Record<string, unknown> {
  */
 function underTemplateNames(stores: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...stores };
-  for (const [namespace, homes] of Object.entries(PROFILE_HOMES)) {
+  for (const [namespace, homes] of Object.entries(CONTRACT_HOMES)) {
     const members: Record<string, unknown> = {};
     for (const [store, names] of Object.entries(homes)) {
       const source = stores[store] as Record<string, unknown> | undefined;
@@ -155,8 +155,13 @@ let mountedBackend: ReturnType<typeof createInMemoryBackend> | undefined;
 /** What the mounted scenario lets a profiled interaction do to it — see `Scenario.actions`. */
 let mountedActions: Scenario['actions'];
 
+/** The chrome bag lent for the mounted scenario, when it draws WE's own parts — see `Scenario.registry`. */
+let releaseChromeBag: (() => void) | undefined;
+
 function mount(name: string, width: number, scale?: number): void {
   disposeMount?.();
+  releaseChromeBag?.();
+  releaseChromeBag = undefined;
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
@@ -216,12 +221,16 @@ function mount(name: string, width: number, scale?: number): void {
     const known = identityOf[did] as { name?: string; avatar?: string } | undefined;
     return known ? { name: known.name, avatar: known.avatar } : undefined;
   };
+  // A placed part of WE's own (`HostPartBody`) draws with the chrome bag, as the app lends it.
+  const chrome = scenario.registry === 'chrome';
+  if (chrome) releaseChromeBag = provideChromeBag(buildTemplateBag(stores, { grants: CHROME_TIER }) as never);
+  const registry = chrome ? chromeComponentRegistry : componentRegistry;
   disposeMount = render(
     () =>
       createComponent(BlockHostProvider, {
         person,
         get children() {
-          return RenderSchema({ node: scenario.node, stores: bag, registry: componentRegistry } as never) as never;
+          return RenderSchema({ node: scenario.node, stores: bag, registry } as never) as never;
         },
       }),
     host,

@@ -1,43 +1,43 @@
-import type { CapabilityProfile } from './types';
+import type { HostContract } from './types';
 
 /**
- * The capability profiles: the host state and actions a template may rely on beyond records,
+ * The host contracts: the host state and actions a template may rely on beyond records,
  * `$query` and declared operations, as named, versioned member lists.
  *
- * ## What is in a profile, and what is not
+ * ## What is in a contract, and what is not
  *
  * A member is here when a second host could reasonably provide it and built-in templates use it: the
  * address, what is on screen, who is around, who people are, and the settings of the space a
  * template is drawn in. Three kinds of member are left out on purpose:
  *
  * - **Data reads and writes with a neutral equivalent.** A space's task states are its `TaskState`
- *   records, so a `$query` reads them; a post is written by `ops.core.createPost`. A profile that
+ *   records, so a `$query` reads them; a post is written by `ops.core.createPost`. A contract that
  *   carried them would make every host restate the data layer. See `HOST_ONLY_EQUIVALENTS`.
  * - **View models that are template work.** A sidebar's ordered rows or a picker's option list are
- *   arrangement, which a template expresses over the profile's plain state.
+ *   arrangement, which a template expresses over the contract's plain state.
  * - **WE's own chrome.** Accounts, the runtime, the library, the editor, the shell's own overlays:
  *   members a host's own surfaces need and a portable template has no business naming.
  *
- * Everything outside every profile is WE-host-only: it still works in WE, and the validator says so
+ * Everything outside every contract is WE-host-only: it still works in WE, and the validator says so
  * wherever a template uses one.
  *
  * ## Groups stay the grant
  *
- * A profile says what a host provides; the capability group on each member still decides whether a
- * template may have it. A profile can hold members of several groups (navigation reads the address,
+ * A contract says what a host provides; the capability group on each member still decides whether a
+ * template may have it. A contract can hold members of several groups (navigation reads the address,
  * which is `view-state`), and the bag is built from groups exactly as before.
  *
  * ## Names
  *
- * A member is written under its profile's namespace — `navigation.params`, `viewState.openPanel`,
+ * A member is written under its contract's namespace — `navigation.params`, `viewState.openPanel`,
  * `spaceSettings.currentSpace` — never under the store a host keeps it in. Stores are how one host is built
- * and may be split or merged; the profile is the contract. So the first segment of a name says
- * whether it travels: a profile namespace does, a store name (`spaceStore.policy`) is WE's alone.
+ * and may be split or merged; the contract is what a template relies on. So the first segment of a name says
+ * whether it travels: a contract namespace does, a store name (`spaceStore.policy`) is WE's alone.
  *
  * Every member here must be classified in the host's template surface with the same group, kind and
  * `ambient` — the app shell's tests hold the two together.
  */
-export const CAPABILITY_PROFILES: readonly CapabilityProfile[] = [
+export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'navigation',
     namespace: 'navigation',
@@ -376,7 +376,7 @@ export const CAPABILITY_PROFILES: readonly CapabilityProfile[] = [
     version: '0.1.0',
     title: 'Layout',
     description:
-      'How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this profile out and still provides view-state.',
+      'How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.',
     members: [
       {
         path: 'layout.layoutDirty',
@@ -623,7 +623,7 @@ export const CAPABILITY_PROFILES: readonly CapabilityProfile[] = [
     version: '0.1.0',
     title: 'Space settings',
     description:
-      'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this profile’s.',
+      'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.',
     members: [
       {
         path: 'spaceSettings.currentSpace',
@@ -702,7 +702,7 @@ export const CAPABILITY_PROFILES: readonly CapabilityProfile[] = [
           { name: 'visible', type: 'boolean' },
         ],
         description:
-          'Shows or hides a module for this person only, without changing what the community runs. Nothing else in a profile reads which modules this person hides, so no event follows.',
+          'Shows or hides a module for this person only, without changing what the community runs. Nothing else in a contract reads which modules this person hides, so no event follows.',
         events: [],
       },
       {

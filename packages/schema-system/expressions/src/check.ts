@@ -19,7 +19,7 @@ export interface ExpressionScope {
   storeMembers: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * Members a host keeps in a store but a template reaches only under another name, by the store
-   * path — a capability profile's member, `routeStore.params` → `navigation.params`. Named under the
+   * path — a host contract's member, `routeStore.params` → `navigation.params`. Named under the
    * store, the member is absent, so it is an error that says what to write.
    */
   movedMembers?: ReadonlyMap<string, string>;
@@ -59,10 +59,10 @@ export interface ExpressionIssue {
 
 /**
  * What a template is told when it names a member under a store that holds it but does not expose it
- * there — a capability profile's member, written under its profile's namespace only.
+ * there — a host contract's member, written under its contract's namespace only.
  */
 export function movedMessage(written: string, name: string): string {
-  return `${written} is not reachable under its store: it is a profile member, written ${name}`;
+  return `${written} is not reachable under its store: it is a contract member, written ${name}`;
 }
 
 export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionIssue[] {

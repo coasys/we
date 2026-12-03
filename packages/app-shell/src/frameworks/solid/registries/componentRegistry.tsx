@@ -88,6 +88,14 @@ const PanelLaneOnDemand = lazy(() => import('../components/PanelLane'));
 */
 const PartFrameOnDemand = lazy(() => import('../components/PartFrame'));
 
+/*
+  WE's own part placed by an app, drawn with WE's own grants; and an installed app's sign-in screen,
+  drawn with the pre-sign-in bag. Both switch bags inside one tree, so both are components. See
+  `HostPartBody.tsx` and `AppSignInScreen.tsx`.
+*/
+const HostPartBodyOnDemand = lazy(() => import('../components/HostPartBody'));
+const AppSignInScreenOnDemand = lazy(() => import('../components/AppSignInScreen'));
+
 /** One decorative component, and `three` behind it. */
 const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
 
@@ -237,6 +245,12 @@ export const chromeComponentRegistry: ComponentRegistry = {
   ...componentRegistry,
   AgentChat: AgentChatOnDemand,
   AgentChatSheet: AgentChatSheetOnDemand,
+  /*
+    Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
+    an app places one, and `resolveParts` writes this for it.
+  */
+  HostPartBody: HostPartBodyOnDemand,
+  AppSignInScreen: AppSignInScreenOnDemand,
 };
 
 /**

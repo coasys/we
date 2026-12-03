@@ -1611,7 +1611,7 @@ function RenderNode(
     A relative `href` is resolved by the renderer's own rule (`resolveHref`), from the route this node
     is in (`$nav`) or from the template's root for `~/`, so a link a template draws goes where a press
     on it would. Left alone, the browser resolved it against the address bar, a rule no other path in
-    a template follows. The address comes from the navigation profile, never from one host's router,
+    a template follows. The address comes from the navigation contract, never from one host's router,
     so any host providing the profile draws the same links — and the memo reads it, so the link
     follows the address.
   */
@@ -1835,6 +1835,19 @@ function RenderNode(
           attrs[key] = isEventProp(key) ? asThisNode(resolved) : permitted(key, resolved, native);
         }
       }
+    }
+    /*
+      A template's native form never submits. Submitting sends every field to a URL — the page's own,
+      when the form names none — and that is a way out for whatever the template drew into a field,
+      past every check on what it may name. Its own onSubmit still runs: pressing Enter in a field is
+      a press like any other.
+    */
+    if (node.type === 'form') {
+      const own = attrs.onSubmit;
+      attrs.onSubmit = (event: Event) => {
+        event.preventDefault();
+        return typeof own === 'function' ? (own as (e: Event) => unknown)(event) : undefined;
+      };
     }
     return attrs;
   });

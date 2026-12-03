@@ -234,7 +234,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
         fragment('stores'),
         'packages/app-shell/src/shared/stores',
         'packages/app-shell/src/shared/registries/templateSurface.ts',
-        'packages/schema-system/shared/src/profiles',
+        'packages/schema-system/shared/src/contracts',
       ],
       related: [TEMPLATES],
       parts: [sections.stores],

@@ -48,6 +48,13 @@ import { createRecordStore, type RecordStore } from '../src/shared/stores/Record
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 /*
   Run once under each engine (Solid, the test port, Vue). Each store is built in a root of its own
   and disposed after its case.
@@ -130,7 +137,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  registerEntityWriteCheck(null);
+  releaseWriteCheck();
   registerTransactionRunner(runInMemoryTransaction);
   testPredictions.clear();
 });
@@ -328,7 +335,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('never draws a line whose write is refused', async () => {
       const store = mount();
-      registerEntityWriteCheck((write) => {
+      useWriteCheck((write) => {
         if (write.entity === 'Relationship' && write.kind === 'create')
           throw Object.assign(new Error('refused'), { name: 'PolicyRefusal' });
       });

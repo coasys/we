@@ -91,6 +91,8 @@ const SOLID_TESTS = [
   'tests/liveSchema.test.tsx',
   // Mounts a part's frame and changes its subject under it: real Solid effects and cleanups.
   'tests/partWhileShown.test.tsx',
+  // An installed app's sign-in screen drawn through the real renderer, its host part with the chrome bag.
+  'tests/appTier.test.tsx',
   'tests/executorFreeBoot.test.tsx',
   /*
     Store tests that still need a DOM. Each store is on the platform port; what these reach is not:

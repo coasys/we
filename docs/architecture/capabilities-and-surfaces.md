@@ -273,7 +273,10 @@ other.
 
 What a node may name is decided by **who wrote it**. Repo-authored chrome gets chrome grants
 wherever it renders; a template's node gets template grants wherever it renders — including inside a
-dock frame, which is itself chrome and needs `host-layout` members the template must not have.
+dock frame, which is itself chrome and needs `host-layout` members the template must not have. The
+same holds the other way round: WE's own part placed inside an installed app (`host.signIn.form`) is
+drawn with chrome grants, though the app around it is drawn at the narrower app tier (see
+`apps-as-data.md`, "What an installed app may do").
 
 ## What is refused, and why
 

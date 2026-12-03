@@ -1,4 +1,5 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
+import { buildStrangerBag } from '@shared/bundles/appTier';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { collectionFacts } from '@shared/destructiveFacts';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
@@ -9,8 +10,15 @@ import { provideModuleHostServices } from '@shared/registries/moduleHostServices
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
-import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
-import { buildTemplateBag, CHROME_TIER, type OperationHost, SPACE_TIER } from '@shared/registries/templateSurface';
+import { provideChromeBag, provideSignInBag, provideTemplateBag } from '@shared/registries/templateBag';
+import {
+  buildTemplateBag,
+  type CapabilityGroup,
+  CHROME_TIER,
+  type OperationHost,
+  PRE_SIGN_IN_TIER,
+  SPACE_TIER,
+} from '@shared/registries/templateSurface';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
 import { readSpaceRoot } from '@shared/spaceLandmarks';
@@ -769,32 +777,53 @@ export default function TemplateProvider() {
   onCleanup(installRenderSettleOnExit(window));
   const chromeBag = buildTemplateBag(stores, { grants: CHROME_TIER, gesture: 'report' });
   /*
-    The space bag, with the host's own confirmation in front of every destructive action.
+    The bags for a stranger's work — a space template, an installed app — with the host's own
+    confirmation in front of every destructive action.
 
-    Only this bag. Chrome is authored here, in this repo, and asks its own questions where it needs
-    to — `removeAccountModal`, the account-removal flow, the editor's discard guards — so guarding
-    it too would put two dialogs in front of one click. A space template is the case the flag was
-    invented for: it arrives from a stranger, so whether it asks before deleting is the stranger's
-    decision, and this takes that decision away from them.
+    Not the chrome bag. Chrome is authored here, in this repo, and asks its own questions where it
+    needs to — `removeAccountModal`, the account-removal flow, the editor's discard guards — so
+    guarding it too would put two dialogs in front of one click. A stranger's template is the case the
+    flag was invented for: whether it asks before deleting is the stranger's decision, and this takes
+    that decision away from them.
   */
   /*
     Lent to `TemplatePanelBody`, which renders a template's panel contents inside a chrome-authored
     frame. Grants follow authorship, not render site — see `shared/registries/templateBag.ts`.
   */
-  const templateBag = buildTemplateBag(stores, {
-    grants: SPACE_TIER,
-    // What a delete takes with it is counted by the host, from the data, while it asks.
-    onDestructive: (path, args) =>
-      shellStore.requestDestructive(
-        path,
-        args,
-        path === 'spaceStore.deleteCollection'
-          ? collectionFacts(datasetStore.currentDataset()?.handle, typeof args[0] === 'string' ? args[0] : '')
-          : undefined,
-      ),
-    // Enforced: this is the bag a stranger's template renders against.
-    gesture: 'enforce',
+  /*
+    The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
+    template, an installed app, its sign-in screen. What a delete takes with it is counted by the host,
+    from the data, while it asks.
+  */
+  const confirmDestructive = (path: string, args: unknown[]) =>
+    shellStore.requestDestructive(
+      path,
+      args,
+      path === 'spaceStore.deleteCollection'
+        ? collectionFacts(datasetStore.currentDataset()?.handle, typeof args[0] === 'string' ? args[0] : '')
+        : undefined,
+    );
+  const strangerBag = (grants: readonly CapabilityGroup[]) => buildStrangerBag(stores, grants, confirmDestructive);
+
+  const templateBag = strangerBag(SPACE_TIER);
+
+  /*
+    The app around every space, drawn with the bag its source earns — see `bundles/appTier.ts`. WE's
+    own app, and one made here, are chrome. An installed app is a stranger's work, so it gets the
+    stranger's bag at what was agreed for it: gestures enforced, and the host asking before anything
+    destructive. Rebuilt only when that answer changes, which remounts the app.
+  */
+  const appBag = createMemo(() => {
+    const grants = templateStore.appGrants();
+    return grants ? strangerBag(grants) : chromeBag;
   });
+  /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
+  const pageTier = (page: TemplateSchema) => {
+    const grants = templateStore.grantsOf(page);
+    return grants ? { bag: strangerBag(grants), grants } : { bag: chromeBag, grants: CHROME_TIER };
+  };
+  // An installed app's own sign-in screen, at the fixed tier every such screen gets. See `AppSignInScreen`.
+  onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
   // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
@@ -1395,6 +1424,7 @@ export default function TemplateProvider() {
     return TemplateLayout({
       stores: templateBag,
       chromeStores: chromeBag,
+      pageTier,
       hostStores: stores,
       get children() {
         outlet ??= { value: untrack(() => props.children) };
@@ -1558,7 +1588,7 @@ export default function TemplateProvider() {
           {/* Everything but the safety prompts, made inert while one is open. A box-less wrapper, so
            nothing below lays out any differently for being inside it. */}
           <div ref={appLayer} style={{ display: 'contents' }}>
-            {/* Shell chrome — stable, never remounts. Chrome tier: this is host-authored. */}
+            {/* The app — WE's own, at the chrome tier; or an installed one, at what it was granted. */}
             <div
               style={{ display: 'contents' }}
               data-we-app-chrome=""
@@ -1568,7 +1598,9 @@ export default function TemplateProvider() {
                 )
               }
             >
-              <RenderSchema node={appSchema} stores={chromeBag} registry={chromeComponentRegistry} />
+              <Show when={appBag()} keyed>
+                {(bag) => <RenderSchema node={appSchema} stores={bag} registry={chromeComponentRegistry} />}
+              </Show>
             </div>
             <RenderSchema node={shellSchema} stores={chromeBag} registry={chromeComponentRegistry} />
             {/* The lanes pushing the content aside at the window's edges. */}

@@ -59,8 +59,6 @@ export interface IdentityStore {
   did: Accessor<string>;
   /** This device's id in the log (`d1`), or empty. */
   keyId: Accessor<string>;
-  /** The log names this computer's key revoked. */
-  thisDeviceRevoked: Accessor<boolean>;
   /** The key log, newest first, as Settings → Security → Key log draws it. */
   keyLog: Accessor<KeyLogRow[]>;
   keyLogLoaded: Accessor<boolean>;
@@ -282,7 +280,6 @@ export function createIdentityStore({
     statusLoaded,
     did,
     keyId,
-    thisDeviceRevoked: () => status()?.revoked != null,
     keyLog: memo(() => keyLogRows(events(), keyId() || null)),
     keyLogLoaded,
     forked: () => fork() !== null,

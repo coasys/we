@@ -23,6 +23,8 @@ import { type Accessor, createResource } from 'solid-js';
 
 export type ShellViewEntry = {
   schema: TemplateSchema;
+  /** A bundle's page rather than WE's own view: drawn with that bundle's grants, not chrome's. */
+  page?: true;
   stores?: (base: Stores, shellRouteStore: RouteStore) => Partial<Stores> & { $schema?: TemplateSchema };
 };
 
@@ -70,7 +72,7 @@ export interface BundlePages {
  */
 export function resolveShellView(id: string, bundles: BundlePages = {}): Accessor<ShellViewEntry | undefined> | null {
   const page = bundles.page?.(id === 'landing-page' && bundles.aboutPage ? bundles.aboutPage : id);
-  if (page) return () => ({ schema: page });
+  if (page) return () => ({ schema: page, page: true });
   const eager = shellViews[id];
   if (eager) return () => eager;
   const load = lazyShellViews[id];

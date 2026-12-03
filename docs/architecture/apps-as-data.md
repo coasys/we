@@ -39,8 +39,8 @@ holds what it carries (`bundleFormatVersionFor`), so a bundle without operations
 and the older host still reads it; a file claiming format 1 and carrying operations is refused.
 
 **What a bundle needs and what it can do are not in it.** `judgeBundle`
-(`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app at the
-chrome tier it is drawn with, and its pages with it, everything else at the space tier — and validates its record types and its operations (against WE's vocabulary and those record types). A
+(`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app and its pages at the app tier, its sign-in screen at the
+pre-sign-in tier, everything else at the space tier (see "What an installed app may do") — and validates its record types and its operations (against WE's vocabulary and those record types). A
 list an author writes is a claim; an install prompt shows only what the walk found.
 
 `bundles/` at the repository root holds the two checked in, the field guide and the tool library,
@@ -155,8 +155,8 @@ It is a template with `meta.role: 'page'`, listed in `pages`, and it opens above
 host's own settings and profile do — `shellStore.openShellView('<bundle id>--<page id>')`, from any
 template — with its own router inside, so one page can hold sub-pages at paths of its own.
 
-- **It is the app's chrome.** Judged and drawn at the chrome tier, as the app is; never offered as a
-  space's template; never drawn in safe mode, where the id opens nothing.
+- **It is the app's chrome.** Judged and drawn with its bundle's grants, as the app is; never offered
+  as a space's template; never drawn in safe mode, where the id opens nothing.
 - **Its id carries the bundle's**, so a page can never take one of the host's views.
 - **`brand.aboutPage`** names the one the host's "About" opens (`landing-page`), in place of WE's
   About page or the brand's Markdown `about`. Give both and `about` is what a build without pages
@@ -177,8 +177,8 @@ template (a toast, the failure screen) reads `currentProductName()` from `shared
   still refuses an SVG with script, event handlers, foreign HTML or a reference outside itself.
 - **A sign-in screen of the app's own** (`bootScreen`) replaces `core:bootScreen`, in any layout,
   provided it has a way to type the password: the host's `CredentialField`, or WE's sign-in form,
-  which holds it (see `protected-pieces.md`). `judgeBundle` judges it at the chrome tier, as the app
-  is, and refuses one with neither. Like the app's chrome, it can be taken at three depths:
+  which holds it (see `protected-pieces.md`). `judgeBundle` judges it at the pre-sign-in tier it is
+  drawn with, and refuses one with neither. Like the app's chrome, it can be taken at three depths:
   - **WE's, whole** — bring no `bootScreen`, and the app's theme and brand dress WE's screen.
   - **WE's parts in a frame of the app's own** — place `host.signIn.form` (whoever is signing in and
     the step they are on) and `host.signIn.accounts` (the other accounts on this device), with the
@@ -237,9 +237,50 @@ A built-in bundle's record types are not built in, so its starter may only write
 space's own schema; the app shell's starter tests check every built-in starter the way `validate:seed` checks
 a seed's.
 
+## What an installed app may do
+
+An app somebody installed is drawn around every space, but it is a stranger's work, so it is not drawn
+as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice between them in
+`shared/bundles/appTier.ts`:
+
+- **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
+  AI endpoint and its key) and `editor`. The most an install can grant. An app, its pages and its
+  space templates are judged against it, and the install prompt lists what they reach inside it.
+- **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
+  to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
+  finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and
+  nobody was asked. An installed bundle with no grant on record — an install from before grants were
+  kept, or a fork whose bundle has been removed — is drawn at the space tier; installing it again
+  records what it reaches.
+- **`PRE_SIGN_IN_TIER`** — an app's own sign-in screen: `session`, `appearance` and `navigation`,
+  fixed, since what somebody agreed to is in their settings, which open only after sign-in.
+
+Which tier is chosen by where the app came from, at the render site — never by anything the app says
+about itself. The library record it was read from says that: its `origin`. An app installed from the
+marketplace (any origin but made here or `bundle`) is a stranger's, drawn at the space tier, which is
+also what its install showed the person. The library marks it so as it reads the record
+(`TemplateSchema._fromStranger`) and drops any `source` it carries, so a listing naming a bundle's id
+gets nothing of that bundle's; installing one keeps no `source` either, since only a bundle install
+writes it. For the rest, the bundle the record says brought it (`TemplateSchema.source.bundle`) picks
+between the tiers above. A fork keeps both, so a fork of an installed app is still drawn as that app's,
+and a fork of a stranger's is still a stranger's. WE's own apps, and one somebody made here, stay
+chrome.
+
+The bag an installed app is drawn with is the one a space template gets, apart from the groups:
+actions other than ambient ones run only while somebody is doing something, and a destructive one
+waits for the host's own question (`buildStrangerBag`).
+
+**WE's parts inside an app are WE's.** `host.sidebar`, `host.rail`, `host.signIn.form` and
+`host.signIn.accounts` are drawn by `HostPartBody` with the chrome bag, not spliced into the app's
+tree — grants follow authorship (`capabilities-and-surfaces.md`). So Coasys's sign-in screen, which
+places WE's sign-in form, keeps the form's AI setup step though neither the screen nor the app could
+name one member of it. A placement's inputs are worked out with the placing tree's bag and reach the
+part only as values. An app's own sign-in screen is drawn by `AppSignInScreen`, with the pre-sign-in
+bag, in the boot-screen slot.
+
 ## Not yet
 
 Bundles from the marketplace, with an author behind them, and updates that reach a subscriber
-without a file being installed again. Subscribed versus forked. Grants narrower than
-a tier. Bundles at the space-template and section layer — the format leaves room, since an app is
+without a file being installed again. Subscribed versus forked. A grant per group the person
+can refuse at install, rather than all or nothing. Bundles at the space-template and section layer — the format leaves room, since an app is
 optional.

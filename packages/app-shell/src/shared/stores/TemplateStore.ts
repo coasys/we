@@ -1,3 +1,4 @@
+import { appGrants } from '@shared/bundles/appTier';
 import { forgetBootSnapshot, readBootSnapshot } from '@shared/bundles/bootSnapshot';
 import {
   type AppFace,
@@ -57,7 +58,13 @@ import { followLive } from '../followLive';
 import type { LiveTemplates } from '../liveTemplate';
 import { selfDids } from '../personProfile';
 import type { PlatformPort } from '../platform/port';
-import { CHROME_TIER, SPACE_TIER } from '../registries/templateSurface';
+import {
+  APP_TIER,
+  type CapabilityGroup,
+  CHROME_TIER,
+  PRE_SIGN_IN_TIER,
+  SPACE_TIER,
+} from '../registries/templateSurface';
 import { beginRender, leaveSafeMode, safeMode, type SafeModeState } from '../safeMode';
 import { overrideOptions, overrideTemplateId, type SpaceAppearance } from '../spaceAppearance';
 import {
@@ -191,7 +198,6 @@ export interface TemplateStore {
    */
   setSpaceTemplateOverride: (templateId: string, spaceUuid?: string) => Promise<void>;
   // State
-  personalTemplates: Accessor<TemplateSchema[]>;
   spaceTemplates: Accessor<TemplateSchema[]>;
   builtInTemplates: Accessor<TemplateSchema[]>;
   myTemplates: Accessor<TemplateSchema[]>;
@@ -212,7 +218,6 @@ export interface TemplateStore {
   updateTemplate: (newTemplate: TemplateSchema) => void;
   replaceTemplate: (newTemplate: TemplateSchema) => void;
   switchTemplate: (newTemplateId: string) => void;
-  removeTemplate: () => Promise<void>;
   deleteTemplate: (templateId: string) => Promise<void>;
   /**
    * Write templates into the agent's library under the ids they carry, updating any already there,
@@ -252,9 +257,19 @@ export interface TemplateStore {
   /**
    * A bundle's page by the id it is opened at (`coasys--about`), or undefined — for an id no bundle
    * here brings, and for every id in safe mode, since a page is the app's own chrome. A seed bundle's
-   * pages are built in; an installed bundle's are in the library, accepted at the chrome tier.
+   * pages are built in; an installed bundle's are in the library, accepted at the app tier.
    */
   bundlePage: (id: string) => TemplateSchema | undefined;
+  /**
+   * The groups the app in use is drawn with, or `null` for chrome — WE's own app, or one made here.
+   * An installed app's is the app tier cut to what was agreed at install, and one from the
+   * marketplace gets the space tier. See `bundles/appTier.ts`.
+   */
+  appGrants: Accessor<readonly CapabilityGroup[] | null>;
+  /** The same answer for any template — a bundle's page is drawn with its own bundle's grants. */
+  grantsOf: (template: Pick<TemplateSchema, 'source' | '_fromStranger'>) => readonly CapabilityGroup[] | null;
+  /** The app's own sign-in screen, accepted at the pre-sign-in tier, or `null` when WE's is in use. */
+  appBootScreen: Accessor<SchemaNode | null>;
   saveTemplate: (name: string) => Promise<void>;
   /**
    * Save a schema as a template of its own, in the agent's library or the current space. By default it
@@ -411,6 +426,49 @@ export interface TemplateStoreDeps {
   themeStore: Pick<ThemeStore, 'allThemes' | 'provideTemplates' | 'setDefaultTheme'>;
 }
 
+/**
+ * The `origin`s of a library record that are not a stranger's: made here (`custom`, or none, for a
+ * record written before origins were kept) and brought by a bundle somebody installed (`bundle`).
+ * Anything else — the marketplace's — came in from outside.
+ */
+const NOT_A_STRANGERS = new Set(['', 'custom', 'bundle']);
+
+/**
+ * A template as read from a library record, marked by where the record says it came from and by
+ * nothing the template says about itself. Whatever it claims is taken away (`_fromStranger`), and a
+ * stranger's is marked and loses any `source` it carries, which only a bundle install writes — so a
+ * marketplace template naming a built-in bundle is not that bundle's app.
+ */
+function readFromRecord(raw: unknown, origin: string | undefined): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const { _fromStranger: _claimed, ...rest } = raw as Record<string, unknown>;
+  if (NOT_A_STRANGERS.has(origin ?? '')) return rest;
+  const { source: _dropped, ...stranger } = rest;
+  return { ...stranger, _fromStranger: true };
+}
+
+/**
+ * The `origin` a record of a template saved here is written with. A copy of a stranger's stays a
+ * stranger's, as a copy of a bundle's keeps its `source`: forking a marketplace app does not make it
+ * one somebody made here.
+ */
+const savedOrigin = (schema: Pick<TemplateSchema, '_fromStranger'>) =>
+  schema._fromStranger ? 'marketplace' : 'custom';
+
+/**
+ * The tier a template in the person's own library is accepted at: the space tier for a stranger's,
+ * the app tier for one an installed bundle brought (`source`), which is the most that bundle can be
+ * drawn with, and the chrome tier for one made here. Read off the raw value as `readFromRecord` left
+ * it, before it has been judged to be a template at all — or as the boot snapshot kept it, which
+ * this device wrote from the library.
+ */
+function libraryTier(raw: unknown): readonly CapabilityGroup[] {
+  const read =
+    raw && typeof raw === 'object' ? (raw as { source?: { bundle?: unknown }; _fromStranger?: unknown }) : {};
+  if (read._fromStranger === true) return SPACE_TIER;
+  return typeof read.source?.bundle === 'string' ? APP_TIER : CHROME_TIER;
+}
+
 export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   const { reactivity, toasts, platform } = deps;
   const { memo, effect, untrack } = reactivity;
@@ -558,7 +616,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     const snapshot = bootSnapshot();
     if (!snapshot?.templates.length) return;
     const accepted = snapshot.templates.flatMap((raw) => {
-      const result = acceptTemplate(raw, { origin: 'your library', grants: CHROME_TIER });
+      const result = acceptTemplate(raw, { origin: 'your library', grants: libraryTier(raw) });
       return result.schema ? [{ ...result.schema, id: raw.id }] : [];
     });
     const ids = new Set(accepted.map((t) => t.id));
@@ -576,7 +634,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   };
   const [installedIds, setInstalledIds] = signal<Set<string>>(new Set());
   const changeInstalled = (next: (now: Set<string>) => Set<string>) => setInstalledIds(next(untrack(installedIds)));
-  const [spaceTemplateIdSet, setSpaceTemplateIdSet] = signal<Set<string>>(new Set());
   const [loading, setLoading] = signal(true);
   /** The template on screen: a live document the renderer lends, edited in place. */
   const live = deps.liveTemplates(initialTemplate);
@@ -611,14 +668,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       devOnlyTemplateIds,
     );
 
-  const personalTemplates = () => {
-    const installed = installedIds();
-    const spaceIds = spaceTemplateIdSet();
-    return spaceChoosable().filter(
-      (t) => !spaceIds.has(t.id || '') && (isBuiltInTemplateId(t.id || '') || installed.has(t.id || '')),
-    );
-  };
-
   const spaceTemplates = () => spaceChoosable().filter((t) => t._fromSpace);
 
   const builtInTemplatesAccessor = () => spaceChoosable().filter((t) => isBuiltInTemplateId(t.id || ''));
@@ -636,8 +685,9 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
 
     Their own choice, else the deployment's (the seed's `host.ui.app`, else its first bundle's app),
     else WE's. Only WE's apps and
-    the agent's own copies are honoured — an app is drawn with the chrome tier, so one from a
-    stranger waits for an install that asks first. Safe mode always draws WE's, so an app that hides
+    the agent's own copies are honoured — an app is drawn around every space, so one from a
+    stranger waits for an install that asks first, and is then drawn with what that install agreed
+    to (`appGrants`). Safe mode always draws WE's, so an app that hides
     every way out is never the only way in. While the app is being edited, its working copy is drawn.
   */
   const ownApps = () => allTemplates().filter((t) => isApp(t) && !t._fromSpace && !!t.id);
@@ -772,27 +822,54 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   });
 
   /*
-    The sign-in screen: the app's own when it brings one that still passes — accepted at the chrome
-    tier, as its app is, and placing the host's password field — else whatever was there before (the
+    The sign-in screen: the app's own when it brings one that still passes — accepted at the fixed
+    pre-sign-in tier, and placing the host's password field — else whatever was there before (the
     seed's, or WE's). The slot is replaced rather than drawn around, so the boot screen is one thing
     whoever drew it.
+
+    An app's own screen is not put in the slot itself: the slot is drawn with the chrome bag, and this
+    screen is a stranger's. The slot holds `AppSignInScreen`, which draws `appBootScreen` with the
+    pre-sign-in bag; the seed's and WE's are chrome and go in as they are.
   */
   let baseBootScreen: SchemaNode | undefined;
+  const [appBootScreen, setAppBootScreen] = signal<SchemaNode | null>(null);
+  const appSignInScreen: SchemaNode = { type: 'AppSignInScreen' };
   effect(() => {
     const own = face().bootScreen;
     baseBootScreen ??= slotRegistry.get('core:bootScreen')?.node;
     let node = baseBootScreen;
+    let screen: SchemaNode | null = null;
     if (own && placesCredentialField(own)) {
       const accepted = acceptTemplate(bootScreenTemplate({ bootScreen: own, name: brand().name }), {
         origin: `the app “${brand().name}”`,
-        grants: CHROME_TIER,
+        grants: PRE_SIGN_IN_TIER,
       });
       if (accepted.schema) {
-        const { meta: _meta, ...screen } = accepted.schema;
-        node = screen;
+        const { meta: _meta, ...rest } = accepted.schema;
+        screen = rest;
+        node = appSignInScreen;
       }
     }
+    setAppBootScreen(screen);
     if (node && slotRegistry.get('core:bootScreen')?.node !== node) slotRegistry.replace('core:bootScreen', node);
+  });
+
+  /*
+    What the app in use is drawn with — see `bundles/appTier.ts`. `null` is chrome: WE's own app, or
+    one somebody made here. Settled by value, so the bag the host builds from it is rebuilt only when
+    the answer changes rather than whenever the settings are rewritten.
+  */
+  const grantsOf = (template: Pick<TemplateSchema, 'source' | '_fromStranger'>) =>
+    appGrants(template, {
+      builtIn: (id) => seedBundlePieces.some((pieces) => pieces.bundleId === id),
+      granted: (id) => rememberedBundles().find((entry) => entry.id === id)?.granted,
+    });
+  let lastGrants: readonly CapabilityGroup[] | null = null;
+  const appGrantsOf = memo<readonly CapabilityGroup[] | null>(() => {
+    const next = grantsOf(appTemplate());
+    if (next && lastGrants && next.join() === lastGrants.join()) return lastGrants;
+    lastGrants = next;
+    return next;
   });
 
   const toSwitcherItems = (templates: TemplateSchema[], prefix = ''): TemplateSwitcherItem[] =>
@@ -841,14 +918,15 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       const refused: RefusedTemplate[] = [];
 
       for (const template of allDbTemplates) {
-        const raw = decodeTemplateFile<TemplateSchema>(template.schema);
+        const raw = readFromRecord(decodeTemplateFile<TemplateSchema>(template.schema), template.origin);
         if (!raw) continue;
 
         // Your own installed templates, at the chrome tier — this is the agent's own library, and
-        // one of these may legitimately be a chrome template. Checked all the same: a template
-        // installed six months ago from a marketplace is not more trustworthy for having aged, and
-        // a structurally broken one blanks the app just as thoroughly.
-        const accepted = acceptTemplate(raw, { origin: 'your library', grants: CHROME_TIER });
+        // one of these may legitimately be a chrome template — at the app tier, for one an installed
+        // bundle brought, or at the space tier, for one from the marketplace. Checked all the same: a
+        // template installed six months ago from a marketplace is not more trustworthy for having
+        // aged, and a structurally broken one blanks the app just as thoroughly.
+        const accepted = acceptTemplate(raw, { origin: 'your library', grants: libraryTier(raw) });
         if (!accepted.schema) {
           console.warn(describeAcceptance(accepted, 'your library').join('\n'));
           refusedRecords.set(template.id, template);
@@ -892,7 +970,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   function clearSpaceTemplates() {
     const spaceIds = new Set(spaceTemplateMap.keys());
     spaceTemplateMap.clear();
-    setSpaceTemplateIdSet(new Set<string>());
     if (spaceIds.size === 0) return;
     // Remove only _fromSpace entries — personal templates with the same slug must stay
     changeAll((prev) => prev.filter((t) => !t._fromSpace));
@@ -961,7 +1038,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       read.schemas.forEach((t) => t.id && next.add(t.id));
       return next;
     });
-    setSpaceTemplateIdSet(read.ids);
   }
 
   /**
@@ -1023,7 +1099,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
           cached.ids.forEach((id) => next.add(id));
           return next;
         });
-        setSpaceTemplateIdSet(cached.ids);
       }
       return;
     }
@@ -1388,8 +1463,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
    *
    * There were six setters and three of them forgot. `saveTemplateAs` was the one that mattered:
    * it is how both "Start fresh" and "Fork" arrive, and `starterTemplate` is hand-written with no
-   * ids, so a brand-new template was inert to the first click anybody gave it. `removeTemplate`
-   * dropped to a raw `emptyTemplate` the same way.
+   * ids, so a brand-new template was inert to the first click anybody gave it.
    *
    * So there is one committer and `setCurrentTemplate` is not called anywhere else. Ensuring at the
    * point of commit rather than at each call site is what makes "did this path remember?" a question
@@ -1504,28 +1578,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     } else {
       console.error(`TemplateStore: switchTemplate - Invalid templateId "${newTemplateId}"`);
     }
-  }
-
-  async function removeTemplate() {
-    const templateId = onScreen().id;
-
-    // If it's a saved template, delete its record
-    if (templateId && savedTemplateMap.has(templateId)) {
-      const template = savedTemplateMap.get(templateId)!;
-      savedTemplateMap.delete(templateId);
-      setAllTemplates(allTemplates().filter((t) => t.id !== templateId));
-      changeInstalled((prev) => {
-        const next = new Set(prev);
-        next.delete(templateId);
-        return next;
-      });
-      // Unlink from AgentSettings and delete template
-      const prefs = datasetStore.agentSettings();
-      if (prefs) await prefs.removeHiddenTemplates(template).catch(() => {});
-      template.delete?.().catch((err: unknown) => console.error('TemplateStore: delete error', err));
-    }
-
-    commitTemplate(emptyTemplate);
   }
 
   /** Delete a template by ID (does not need to be the current template) */
@@ -1719,6 +1771,15 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     if (onScreen) await loadSpaceTemplates(dataset);
   }
 
+  /**
+   * A listing's template as it is installed: nothing it says about where it came from is kept. Only a
+   * bundle install writes `source`, and the record's `origin` is what says this one is a stranger's.
+   */
+  const asListed = (schema: TemplateSchema): TemplateSchema => {
+    const { source: _source, _fromStranger: _claimed, ...listed } = deepClone(schema);
+    return listed;
+  };
+
   /** Write a confirmed marketplace template into the agent's own library. */
   async function applyPersonalInstall(request: PendingInstall): Promise<void> {
     const library = datasetStore.rootDataset()?.handle;
@@ -1728,7 +1789,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     );
     const newVersion = request.version;
     const schemaToInstall: TemplateSchema = {
-      ...deepClone(request.schema),
+      ...asListed(request.schema),
       id: templateId,
       templateVersion: newVersion,
     };
@@ -1926,7 +1987,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     const templateId = reserveTemplateId(
       request.schema.id || request.name.toLowerCase().replace(/\s+/g, '-') || request.marketplaceId,
     );
-    const schemaToInstall: TemplateSchema = { ...deepClone(request.schema), id: templateId };
+    const schemaToInstall: TemplateSchema = { ...asListed(request.schema), id: templateId };
     noteOwnWrite(
       await Template.create(spaceDs.handle, {
         name: schemaToInstall.meta.name,
@@ -2062,7 +2123,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       } else {
         const newTemplate = await createLibraryTemplate(library, {
           name,
-          origin: 'custom',
+          origin: savedOrigin(schemaToSave),
           slug: templateId,
           version: 1,
           schema: asFileField(schemaBlob),
@@ -2144,7 +2205,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       } else {
         const data = {
           name: schemaToSave.meta.name,
-          origin: isSpace ? 'shared' : 'custom',
+          origin: isSpace ? 'shared' : savedOrigin(schemaToSave),
           slug: templateId,
           version: 1,
           schema: asFileField(schemaBlob),
@@ -2457,7 +2518,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     templateOverrideOptions,
     setSpaceTemplateOverride,
     // State
-    personalTemplates,
     spaceTemplates,
     builtInTemplates: builtInTemplatesAccessor,
     myTemplates,
@@ -2476,7 +2536,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     updateTemplate,
     replaceTemplate,
     switchTemplate,
-    removeTemplate,
     deleteTemplate,
     writeLibraryTemplates,
     writeSpaceTemplates,
@@ -2509,6 +2568,9 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     setAppTemplate,
     brand,
     bundlePage,
+    appGrants: appGrantsOf,
+    grantsOf,
+    appBootScreen,
     openDraft,
     updateDraft,
     closeDraft,

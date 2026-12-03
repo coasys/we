@@ -1,6 +1,6 @@
 /**
- * The profile vectors' host as the app is: Solid's port, the browser platform over jsdom's window,
- * and the app's own module-level host state, toasts and gates. See `profileHost.ts` for the runner;
+ * The contract vectors' host as the app is: Solid's port, the browser platform over jsdom's window,
+ * and the app's own module-level host state, toasts and gates. See `contractHost.ts` for the runner;
  * this is the kit it runs the stores on in the app's own shape.
  */
 import { toastService } from '@we/components/solid';
@@ -11,7 +11,7 @@ import { firstScreen } from '../../src/frameworks/solid/firstScreen';
 import { shellHost, spaceHost } from '../../src/frameworks/solid/stores/hostState';
 import { solidLiveTemplates } from '../../src/frameworks/solid/stores/liveTemplate';
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
-import { asAdapter, type ProfileHostKit } from './profileHost';
+import { asAdapter, type ContractHostKit } from './contractHost';
 
 /**
  * A small PNG, for the canvas jsdom does not have: what an image compressed for storage comes out
@@ -52,7 +52,7 @@ function provideBrowserGaps(): () => void {
   };
 }
 
-export const solidProfileHost: ProfileHostKit = {
+export const solidContractHost: ContractHostKit = {
   open(entries) {
     const restoreGaps = provideBrowserGaps();
     localStorage.clear();

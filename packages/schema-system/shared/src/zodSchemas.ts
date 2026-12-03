@@ -517,10 +517,10 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     segment: z.string().optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
-    /** The profiles and modules (required and optional) this interface names. See `TemplateMeta.requires`. */
+    /** The contracts and modules (required and optional) this interface names. See `TemplateMeta.requires`. */
     requires: z
       .object({
-        profiles: z.array(z.string()).optional(),
+        contracts: z.array(z.string()).optional(),
         modules: z.array(z.string()).optional(),
         optionalModules: z.array(z.string()).optional(),
       })
@@ -625,6 +625,7 @@ export const zTemplateSchema: z.ZodType<TemplateSchema> = z
     schemaVersion: z.number().int().positive(),
     meta: zTemplateMeta,
     _fromSpace: z.boolean().optional(),
+    _fromStranger: z.boolean().optional(),
     source: z.object({ bundle: z.string(), version: z.string(), piece: z.string() }).strict().optional(),
   })
   .strict();

@@ -123,7 +123,6 @@ export interface InterpretationStore {
    */
   runningPasses: Accessor<InterpretationActivityView[]>;
   settledPasses: Accessor<InterpretationActivityView[]>;
-  settledCount: Accessor<number>;
   /**
    * Whether this node can interpret at all — as distinct from being able to and having no model
    * configured. False means no rebuild-free fix exists, so a UI should say so rather than offering
@@ -503,7 +502,6 @@ export function createInterpretationStore({
   const hasActivity = memo(() => activity().length > 0);
   const runningPasses = memo(() => activity().filter((row) => row.running));
   const settledPasses = memo(() => activity().filter((row) => !row.running));
-  const settledCount = memo(() => activity().filter((row) => !row.running).length);
 
   const store: InterpretationStore = {
     activity,
@@ -512,7 +510,6 @@ export function createInterpretationStore({
     hasActivity,
     runningPasses,
     settledPasses,
-    settledCount,
     // Only the settled ones, and only from this view: a running pass is not this agent's to
     // dismiss, and the rows themselves belong to whoever is running them.
     dismissSettled: () =>

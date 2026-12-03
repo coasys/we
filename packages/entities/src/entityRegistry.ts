@@ -289,9 +289,39 @@ export interface EntityWrite {
 /** Throws when a write is not allowed, and returns when it is. */
 export type EntityWriteCheck = (write: EntityWrite) => Promise<void> | void;
 
-const WRITE_CHECK_KEY = Symbol.for('we.models.writeCheck');
-type GlobalWriteCheck = { [WRITE_CHECK_KEY]?: EntityWriteCheck | null };
-const globalWriteCheck = globalThis as unknown as GlobalWriteCheck;
+/*
+  Registrations a composition makes, held as a stack on the global — so a second copy of this module
+  sees what the host registered — and taken away by the composition that made them.
+
+  A stack rather than one slot, for the reason `bindPredictions` is one: compositions do not end in the
+  order they began. With one slot, an older composition's cleanup cleared it after a newer one had
+  registered its own, and every write after that went unchecked. Here each registration removes only
+  itself, wherever it is, and the newest one still alive is the one asked.
+*/
+function stackAt<T>(key: symbol): T[] {
+  const global = globalThis as unknown as Record<symbol, T[] | undefined>;
+  return (global[key] ??= []);
+}
+
+function pushOnto<T>(key: symbol, value: T): () => void {
+  const stack = stackAt<T>(key);
+  stack.push(value);
+  let alive = true;
+  return () => {
+    // Once: a second call must not take away another registration of the same value.
+    if (!alive) return;
+    alive = false;
+    const at = stack.lastIndexOf(value);
+    if (at >= 0) stack.splice(at, 1);
+  };
+}
+
+function newestOn<T>(key: symbol): T | undefined {
+  const stack = stackAt<T>(key);
+  return stack[stack.length - 1];
+}
+
+const WRITE_CHECKS_KEY = Symbol.for('we.models.writeChecks');
 
 /**
  * The host registers what decides whether a write is allowed; every backend asks it before writing.
@@ -302,16 +332,16 @@ const globalWriteCheck = globalThis as unknown as GlobalWriteCheck;
  * caller cannot reach a write that skips it, and nothing above the backend has to remember to.
  *
  * The decision itself is the host's, because it needs what only the host knows: which space a
- * dataset is, who is signed in, which roles they hold. One check at a time; registering replaces,
- * and `null` removes it.
+ * dataset is, who is signed in, which roles they hold. One check is asked at a time: the newest one
+ * registered and not yet taken away. Returns the taking away, which removes this check and no other.
  */
-export function registerEntityWriteCheck(check: EntityWriteCheck | null): void {
-  globalWriteCheck[WRITE_CHECK_KEY] = check;
+export function registerEntityWriteCheck(check: EntityWriteCheck): () => void {
+  return pushOnto(WRITE_CHECKS_KEY, check);
 }
 
 /** What a backend calls before a write. Resolves when the write may go ahead; rejects with why not. */
 export async function checkEntityWrite(write: EntityWrite): Promise<void> {
-  await globalWriteCheck[WRITE_CHECK_KEY]?.(write);
+  await newestOn<EntityWriteCheck>(WRITE_CHECKS_KEY)?.(write);
 }
 
 // ─── A dataset's identity domain ──────────────────────────────────────────────
@@ -339,17 +369,17 @@ export const isDomainArriving = (domain: unknown): domain is DomainArriving =>
   typeof domain === 'object' && domain !== null && (domain as { arriving?: unknown }).arriving === true;
 
 // On the global, as the write check is, so a second copy of this module sees what the host registered.
-const DOMAIN_KEY = Symbol.for('we.models.identityDomain');
-const globalDomain = globalThis as unknown as { [DOMAIN_KEY]?: IdentityDomainOf | null };
+const DOMAINS_KEY = Symbol.for('we.models.identityDomains');
 
 /**
  * The host registers how a dataset's identity domain is found from its handle (see
- * `deriveIdentityId`). Registered once, by whoever knows which record names each dataset, so no
- * caller of an operation has to remember to pass it: one that forgot would make a space's vocabulary
- * with the ids a personal dataset gives, and every other member's with the space's. `null` removes it.
+ * `deriveIdentityId`). Registered by whoever knows which record names each dataset, so no caller of
+ * an operation has to remember to pass it: one that forgot would make a space's vocabulary with the
+ * ids a personal dataset gives, and every other member's with the space's. The newest registration
+ * still in place answers; returns the taking away, which removes this one and no other.
  */
-export function registerIdentityDomain(of: IdentityDomainOf | null): void {
-  globalDomain[DOMAIN_KEY] = of;
+export function registerIdentityDomain(of: IdentityDomainOf): () => void {
+  return pushOnto(DOMAINS_KEY, of);
 }
 
 /**
@@ -357,7 +387,7 @@ export function registerIdentityDomain(of: IdentityDomainOf | null): void {
  * registered can say.
  */
 export async function identityDomainOf(dataset: unknown): Promise<IdentityDomain> {
-  const domain = await globalDomain[DOMAIN_KEY]?.(dataset);
+  const domain = await newestOn<IdentityDomainOf>(DOMAINS_KEY)?.(dataset);
   return isDomainArriving(domain) ? domain : domain || null;
 }
 

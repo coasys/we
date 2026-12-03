@@ -63,8 +63,8 @@ root name is looked up in this order, the first that answers winning:
 2. **A name the context binds** — `$each`'s item, `index` and `prev`; `$single`'s, `$agent`'s and
    `$surface`'s `as` names; a `$part`'s inputs; and, inside a handler, the call-time roots.
 3. **A host value** the host provides by name. In this version: `me`, the person viewing, and
-   `currentDataset`, the dataset on screen. What each holds is a profile's
-   ([Catalogs](catalogs.md#profiles)).
+   `currentDataset`, the dataset on screen. What each holds is a contract's
+   ([Catalogs](catalogs.md#contracts)).
 4. **A store** in the bag — a [namespace](#namespaces) over its granted members — including
    `modules`, whose members are the module stores by module id.
 
@@ -91,7 +91,7 @@ field, which is how a component hands a template something to call later
 
 ### Namespaces
 
-A store, a profile's namespace ([Capability profiles](../profiles/README.md)) and `local` are
+A store, a contract's namespace ([Host contracts](../host-contracts/README.md)) and `local` are
 namespaces: values whose members are read with `.` (or `[ ]`) and which are not values themselves. A namespace read as a whole (`spaceStore`, or `local` alone) is no value. A
 store member the bag does not grant is no value ([Capability grants](safety.md#capability-grants)),
 exactly as an unknown member is. A store's actions are not readable: `spaceStore.createPost` read in

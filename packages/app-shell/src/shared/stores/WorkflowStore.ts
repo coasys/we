@@ -225,7 +225,6 @@ export interface WorkflowStore {
   setRule: (rule: WorkflowSequenceRule) => void;
   addException: (from: string, to: string) => void;
   removeException: (from: string, to: string) => void;
-  setApprovals: (name: string, count: number, kind?: string) => void;
   addEvidence: (name: string, entity: string, via?: string, min?: number) => Promise<void>;
   removeEvidence: (name: string, index: number) => void;
 }
@@ -965,12 +964,6 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     setRule: (rule) => edit((d) => draftEdits.setRule(d, rule)),
     addException: (from, to) => edit((d) => draftEdits.addException(d, from, to)),
     removeException: (from, to) => edit((d) => draftEdits.removeException(d, from, to)),
-    setApprovals: (name, count, kind = '') =>
-      edit((d) => {
-        const rule = approvalsRule(count, kind);
-        const rest = requirementsOf(d, name).filter((r) => r.kind !== 'approvals');
-        return draftEdits.setRequirements(d, name, rule ? [rule, ...rest] : rest);
-      }),
     addEvidence: (name, entity, via, min = 1) =>
       submitted((d) => {
         if (!entity) return { refused: 'Say what kind of record has to be there.' };

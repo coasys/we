@@ -25,7 +25,12 @@ import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, PROFILE_HOMES } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  type CapabilityGroup,
+  CHROME_TIER,
+  CONTRACT_HOMES,
+} from '@shared/registries/templateSurface';
 import { isValidThemeKey } from '@shared/registries/themeRegistry';
 import { createShellRouteStore } from '@shared/stores/ShellRouteStore';
 import type { Stores } from '@shared/stores/storeBag';
@@ -39,7 +44,7 @@ import { MemoryRouter, Route, useLocation, useNavigate } from '@solidjs/router';
 import { Column } from '@we/components/solid';
 import { panelResizing } from '@we/editor/runtime';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   applyThemeVars,
   clearThemeVars,
@@ -111,8 +116,13 @@ export function computeBottomOffset(stores: Stores): string {
 function ShellOverlayInner(props: {
   /** The host's own handle. A view's store factory is host code and reads wiring through it. */
   stores: Stores;
-  /** What the overlay's schema renders against — chrome tier, because these views are chrome. */
+  /**
+   * What the overlay's schema renders against — the chrome bag for WE's own views, and for a bundle's
+   * page the bag its bundle was granted, since a page is the app's and the app may be a stranger's.
+   */
   chromeStores: Stores;
+  /** The groups that bag holds, for the overlay's own navigation namespace. */
+  grants: readonly CapabilityGroup[];
   view: ShellViewEntry;
 }) {
   // The overlay's own router state, for this overlay's life: another view is another overlay.
@@ -140,14 +150,19 @@ function ShellOverlayInner(props: {
     all. The bag also drops `setCurrentPath`/`setNavigateFunction`, which are ShellRouterRoot's to
     call and no schema's.
 
-    The address is the navigation profile's, which also holds the spaces, so the namespace is built
+    The address is the navigation contract's, which also holds the spaces, so the namespace is built
     again over the host's stores with this router in the route store's place: the overlay's
     `navigation.params` is its own address, and `navigation.mySpaces` the same list as anywhere.
   */
   const navigationStores = untrack(() =>
-    Object.fromEntries(Object.keys(PROFILE_HOMES.navigation).map((store) => [store, props.stores[store]])),
+    Object.fromEntries(Object.keys(CONTRACT_HOMES.navigation).map((store) => [store, props.stores[store]])),
   );
-  const shellBag = buildTemplateBag({ ...navigationStores, routeStore: shellRouteStore }, { grants: CHROME_TIER });
+  // A bundle's page is a stranger's work, so its address is gated on gestures as the rest of its bag is.
+  const grants = untrack(() => props.grants);
+  const shellBag = buildTemplateBag(
+    { ...navigationStores, routeStore: shellRouteStore },
+    grants === CHROME_TIER ? { grants } : { grants, gesture: 'enforce' },
+  );
   const shellStores: Stores = {
     ...untrack(() => props.chromeStores),
     navigation: shellBag.navigation,
@@ -234,6 +249,8 @@ export function TemplateLayout(
     stores: Stores;
     /** The chrome bag, for the shell overlays this layout also mounts. */
     chromeStores: Stores;
+    /** The bag and grants a bundle's page is drawn with — its bundle's, never chrome's unless it is WE's. */
+    pageTier: (page: TemplateSchema) => { bag: Stores; grants: readonly CapabilityGroup[] };
     /** The host's own handle, for this layout's own wiring and layout arithmetic. */
     hostStores: Stores;
   },
@@ -635,7 +652,38 @@ export function TemplateLayout(
                   {/* Keyed: the overlay is built for one view, so another view is a new overlay rather than
                       the last one's schema and stores under a new name. */}
                   <Show when={view()} keyed>
-                    {(entry) => <ShellOverlayInner stores={stores} chromeStores={props.chromeStores} view={entry} />}
+                    {(entry) => {
+                      if (!entry.page)
+                        return (
+                          <ShellOverlayInner
+                            stores={stores}
+                            chromeStores={props.chromeStores}
+                            grants={CHROME_TIER}
+                            view={entry}
+                          />
+                        );
+                      /*
+                        A page is drawn with its bundle's grants as they are now: narrowed or taken
+                        away while it is open, it is drawn again with what is agreed, rather than
+                        keeping what it was opened with. Compared as the groups, so a settings write
+                        that leaves them as they were draws nothing again.
+                      */
+                      const tier = createMemo(() => props.pageTier(entry.schema), undefined, {
+                        equals: (a, b) => a.grants.join() === b.grants.join(),
+                      });
+                      return (
+                        <Show when={tier()} keyed>
+                          {(drawn) => (
+                            <ShellOverlayInner
+                              stores={stores}
+                              chromeStores={drawn.bag}
+                              grants={drawn.grants}
+                              view={entry}
+                            />
+                          )}
+                        </Show>
+                      );
+                    }}
                   </Show>
                 </TemplateBoundary>
               </Column>

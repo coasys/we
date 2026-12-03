@@ -67,6 +67,11 @@ export interface Scenario {
    */
   bag?: 'space';
   /**
+   * `chrome` renders with the chrome registry, and lends the chrome bag over the scenario's stores as
+   * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
+   */
+  registry?: 'chrome';
+  /**
    * What a profiled interaction can do to this scenario beyond writing a row — for a surface whose
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
@@ -2163,6 +2168,8 @@ const signInScenario = (
   return {
     node: theme ? { type: 'Column', theme, props: { width: '100%', height: '100%' }, children: [node] } : node,
     tables: {},
+    // The form and the other accounts are WE's own parts, drawn with the chrome bag the app lends.
+    registry: 'chrome',
     stores: {
       sessionStore: {
         signInStep: 'unlock',

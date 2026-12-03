@@ -316,6 +316,19 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
   };
 }
 
+/**
+ * The chrome a module's panel is drawn in: its frame, the interface's composition or the module's
+ * own inside it, and the gate that keeps it to spaces running the module. Exported so what the host
+ * builds here can be measured with the rest of WE's chrome (`schemas/hostBuilt.schema.ts`).
+ */
+export function moduleDockNode(entry: DockEntry, dock: string, holds?: string): SchemaNode {
+  return gateOnSpace(
+    entry.moduleId,
+    dockFrame(entry, suppliedOrOwn(entry.moduleId, entry.id, dock, entry.node, dockTitle(entry))),
+    holds,
+  );
+}
+
 /** A signal for a host that lent none — tests, and a module registered before any framework exists. */
 function plainSignal<T>(initial: T): [() => T, (next: T) => void] {
   let value = initial;
@@ -650,11 +663,7 @@ export const moduleRegistry = {
         anchor: 'dock-right',
         order: panel.order,
         id: `dock:${dockId}`,
-        node: gateOnSpace(
-          id,
-          dockFrame(entry, suppliedOrOwn(id, dockId, panel.name, panel.node, dockTitle(entry))),
-          holds,
-        ),
+        node: moduleDockNode(entry, panel.name, holds),
       });
     }
 

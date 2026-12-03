@@ -199,15 +199,15 @@ export function extractMemberGroups(surfaceFile: string): Map<string, Map<string
 }
 
 /**
- * Where the host keeps each capability profile member, read from `PROFILE_HOMES` in
+ * Where the host keeps each host contract member, read from `CONTRACT_HOMES` in
  * `templateSurface.ts`: by namespace, the store holding each member. The bag reaches those members
  * under the namespace only, so the generated context moves them there from their stores.
  */
 export function extractProfileHomes(surfaceFile: string): Map<string, Map<string, string>> {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
   const file = project.addSourceFileAtPath(surfaceFile);
-  const table = file.getVariableDeclaration('PROFILE_HOMES')?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
-  if (!table) throw new Error(`could not read PROFILE_HOMES from ${surfaceFile}`);
+  const table = file.getVariableDeclaration('CONTRACT_HOMES')?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+  if (!table) throw new Error(`could not read CONTRACT_HOMES from ${surfaceFile}`);
 
   const homes = new Map<string, Map<string, string>>();
   for (const namespace of table.getProperties()) {

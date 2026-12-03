@@ -1,21 +1,21 @@
 /**
- * Runs one capability-profile vector against WE's real stores: every store composed by
+ * Runs one host-contract vector against WE's real stores: every store composed by
  * `composeStores`, as the app composes them, on the in-memory backend, booted for real, with the
  * world the vector describes written into that backend first.
  *
- * The stores run on whatever a {@link ProfileHostKit} supplies: an engine, a platform and the host
- * state. {@link neutralProfileHost} is the test port and the test platform, with no framework and no
- * DOM; `profileHostSolid.ts` is the app's own (Solid, the browser platform, jsdom). The same file
- * passing on both says the profiles are the stores' behaviour, not Solid's or the browser's.
+ * The stores run on whatever a {@link ContractHostKit} supplies: an engine, a platform and the host
+ * state. {@link neutralContractHost} is the test port and the test platform, with no framework and no
+ * DOM; `contractHostSolid.ts` is the app's own (Solid, the browser platform, jsdom). The same file
+ * passing on both says the contracts are the stores' behaviour, not Solid's or the browser's.
  *
  * Lives in app-shell, not in the conformance package, for the reason `recordNavigation.ts` does: it
- * needs the stores themselves. `@we/template-conformance` calls {@link runProfileCase}, to record the
+ * needs the stores themselves. `@we/template-conformance` calls {@link runContractCase}, to record the
  * vectors and to check that they still say what WE does.
  *
- * What a vector says is only profile members and plain values. Everything that turns those into WE
+ * What a vector says is only contract members and plain values. Everything that turns those into WE
  * — dataset ids, the Space record's link to its dataset, the router, the presence channel, a module
  * that declares settings — is done here, so none of it is in the file. The rules a second host needs
- * to run the same file are in `docs/spec/profiles/README.md`.
+ * to run the same file are in `docs/spec/host-contracts/README.md`.
  *
  * The router is a stand-in, as in `recordNavigation.ts`: `navigate` writes the platform's history and
  * reports the location back through `setCurrentPath`, and Back reports it from `popstate`, which is
@@ -26,7 +26,7 @@ import { getEntity } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
-import { CAPABILITY_PROFILES } from '@we/schema-shared';
+import { HOST_CONTRACTS } from '@we/schema-shared';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -45,7 +45,7 @@ import { provideSeed } from '../../src/shared/seedRegistry';
 import { signalOrder } from '../../src/shared/signalOrder';
 import { createTaskWorkflowLive } from '../../src/shared/taskWorkflowLive';
 
-const SEED = { name: 'profile-vectors', modules: [] };
+const SEED = { name: 'contract-vectors', modules: [] };
 provideSeed(SEED as never);
 
 /** A record the world holds, in the operations vectors' shape. */
@@ -93,7 +93,7 @@ export interface WorldModule {
 }
 
 /** Everything a case's host starts with. */
-export interface ProfileWorld {
+export interface ContractWorld {
   /** The viewing person. */
   me: string;
   profiles?: WorldProfile[];
@@ -118,8 +118,8 @@ export interface ProfileWorld {
   persons?: Record<string, string>;
 }
 
-/** A call of a profile action: the member and its arguments, as JSON. */
-export interface ProfileCall {
+/** A call of a contract action: the member and its arguments, as JSON. */
+export interface ContractCall {
   action: string;
   args: unknown[];
 }
@@ -128,26 +128,26 @@ export interface ProfileCall {
  * What a case asks: where the host starts, anything done first, then one action — or, for a case
  * about what the host reads out of its world, no action at all.
  */
-export interface ProfileCaseInput extends Partial<ProfileCall> {
+export interface ContractCaseInput extends Partial<ContractCall> {
   id: string;
-  world: ProfileWorld;
+  world: ContractWorld;
   /** The address the host opens on. */
   address: string;
   /** Addresses visited before it, oldest first, so Back has somewhere to go. */
   history?: string[];
   /** Actions taken before the state is first read, to reach the state the case starts from. */
-  setup?: ProfileCall[];
+  setup?: ContractCall[];
   /** The members whose values the case records, before and after. */
   observe: string[];
 }
 
 /** What a host produced for a case: what it read, or what an action changed. */
-export type ProfileOutcome =
+export type ContractOutcome =
   | { state: Record<string, unknown> }
   | {
       before: Record<string, unknown>;
       after: Record<string, unknown>;
-      /** Per profile, the events the action caused, in the order the profile lists them. */
+      /** Per contract, the events the action caused, in the order the contract lists them. */
       events: Record<string, string[]>;
     };
 
@@ -174,13 +174,13 @@ export function worldEntities(names: readonly string[]): Record<string, { proper
   );
 }
 
-/** Every state member of every profile, with the profile and events naming it. */
-const STATE_MEMBERS = CAPABILITY_PROFILES.flatMap((profile) =>
-  profile.members.filter((member) => member.kind === 'state').map((member) => member.path),
+/** Every state member of every contract, with the contract and events naming it. */
+const STATE_MEMBERS = HOST_CONTRACTS.flatMap((contract) =>
+  contract.members.filter((member) => member.kind === 'state').map((member) => member.path),
 );
 const STATE_SET = new Set(STATE_MEMBERS);
 const ACTION_SET = new Set(
-  CAPABILITY_PROFILES.flatMap((p) => p.members.filter((m) => m.kind === 'action').map((m) => m.path)),
+  HOST_CONTRACTS.flatMap((p) => p.members.filter((m) => m.kind === 'action').map((m) => m.path)),
 );
 
 // ── Values as the file holds them ────────────────────────────────────────────
@@ -220,7 +220,7 @@ const HOST = { $host: true };
  */
 let worldMade = new Set<string>();
 
-function madeBy(world: ProfileWorld): Set<string> {
+function madeBy(world: ContractWorld): Set<string> {
   const made = new Set<string>();
   for (const record of [...(world.own ?? []), ...(world.spaces ?? []).flatMap((s) => s.records ?? [])]) {
     made.add(record.id);
@@ -277,8 +277,8 @@ const PROFILE_KEYS = [
 ] as const;
 
 /**
- * Each member's value as the profile's shape describes it: the fields the shape names and no
- * others. A store row carries more than the profile promises, and what it does not promise is not
+ * Each member's value as the contract's shape describes it: the fields the shape names and no
+ * others. A store row carries more than the contract promises, and what it does not promise is not
  * compared — another host's row need not have it.
  */
 function projected(path: string, value: unknown): unknown {
@@ -295,7 +295,7 @@ function projected(path: string, value: unknown): unknown {
         Object.entries(value as Record<string, unknown>).map(([name, view]) => [name, pick(view, CLOCK_KEYS)]),
       );
     case 'navigation.viewNav':
-      // A section's label and icon are the host's names for it; what the profile fixes is which
+      // A section's label and icon are the host's names for it; what the contract fixes is which
       // sections there are, in which order, and where each goes.
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['id', 'segment', 'path']));
     case 'spaceSettings.currentSpace': {
@@ -379,7 +379,7 @@ type Stores = Record<string, Record<string, unknown>>;
 
 /**
  * The composed stores, the bag a space template renders against over them, and the engine they run
- * on. Every profile member is read and called through the bag, under the name a template writes, so
+ * on. Every contract member is read and called through the bag, under the name a template writes, so
  * a vector pins what a template sees — a member the bag left out, or put under another name, fails
  * as surely as one that behaves wrongly.
  */
@@ -409,7 +409,7 @@ const snapshot = (host: Host, path: string): string =>
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Wait until nothing any profile reads has changed for a while: the host has finished answering.
+ * Wait until nothing any contract reads has changed for a while: the host has finished answering.
  * A store's write lands on its own time — a backend round trip, a live query pushing — so there is
  * no promise to wait on that means "done", only the state staying where it is.
  */
@@ -432,15 +432,15 @@ async function settle(host: Host, quietMs = 400, ceilingMs = 8000): Promise<void
  * What a host runs the stores on for one case: everything `composeStores` takes but the backend,
  * on a platform already holding the case's history, and how to put the environment back after.
  */
-export interface ProfileHostEnvironment extends Omit<StoreCompositionDeps, 'backend'> {
+export interface ContractHostEnvironment extends Omit<StoreCompositionDeps, 'backend'> {
   firstScreen: FirstScreen;
   close(): void;
 }
 
 /** A way of hosting the stores: Solid in a browser, or no framework and no DOM. */
-export interface ProfileHostKit {
+export interface ContractHostKit {
   /** The environment for a case whose history is `entries`, the last being where it opens. */
-  open(entries: readonly string[]): ProfileHostEnvironment;
+  open(entries: readonly string[]): ContractHostEnvironment;
 }
 
 /** The deployment's platform answers the stores read beyond the port. */
@@ -449,12 +449,12 @@ export const asAdapter = <T extends object>(platform: T): PlatformAdapter =>
 
 /**
  * The stores on the test port and the test platform: no framework, no DOM, no window. Toasts are
- * dropped — no profile member reads them.
+ * dropped — no contract member reads them.
  *
  * Time does not pass in a case, so a playing clock is read before it has moved: the app's clocks
  * play on the platform's frames, and nothing here runs the test platform's.
  */
-export const neutralProfileHost: ProfileHostKit = {
+export const neutralContractHost: ContractHostKit = {
   open(entries) {
     const reactivity = createTestReactivity();
     const [first, ...rest] = entries;
@@ -479,7 +479,7 @@ export const neutralProfileHost: ProfileHostKit = {
 };
 
 /** Write the world into a fresh in-memory backend. */
-async function backendFor(world: ProfileWorld) {
+async function backendFor(world: ContractWorld) {
   const spaces = world.spaces ?? [];
   const ports = createInMemoryBackendPorts(
     { selfId: () => world.me },
@@ -561,7 +561,7 @@ async function backendFor(world: ProfileWorld) {
 }
 
 function compose(
-  env: ProfileHostEnvironment,
+  env: ContractHostEnvironment,
   ports: ReturnType<typeof createInMemoryBackendPorts>,
 ): { host: Host; dispose: () => void } {
   const { reactivity, platform } = env;
@@ -595,8 +595,8 @@ function compose(
   };
 }
 
-async function call(host: Host, { action, args }: ProfileCall): Promise<void> {
-  if (!ACTION_SET.has(action)) throw new Error(`${action} is not an action of any profile`);
+async function call(host: Host, { action, args }: ContractCall): Promise<void> {
+  if (!ACTION_SET.has(action)) throw new Error(`${action} is not an action of any contract`);
   const [namespace, member] = action.split('.');
   const fn = host.bag[namespace]?.[member];
   if (typeof fn !== 'function') throw new Error(`${action} is not an action this host provides`);
@@ -608,7 +608,7 @@ async function call(host: Host, { action, args }: ProfileCall): Promise<void> {
  * presence arrives on its own heartbeat, after the host starts listening, so without this a case
  * would read the roster at whatever moment the first beat happened to land.
  */
-async function peersArrived(host: Host, input: ProfileCaseInput): Promise<void> {
+async function peersArrived(host: Host, input: ContractCaseInput): Promise<void> {
   const here = (read(host.bag, 'navigation.spacePath') as string).split('/')[2];
   const expected = (input.world.peers ?? []).filter((peer) => peer.focus.space === here).map((peer) => peer.did);
   const started = Date.now();
@@ -621,9 +621,9 @@ async function peersArrived(host: Host, input: ProfileCaseInput): Promise<void> 
 }
 
 /** Run one case: build its world, open the host where it says, act, and report what changed. */
-export async function runProfileCase(input: ProfileCaseInput, kit: ProfileHostKit): Promise<ProfileOutcome> {
+export async function runContractCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
   for (const path of input.observe) {
-    if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any profile`);
+    if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
   }
   worldMade = madeBy(input.world);
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
@@ -690,9 +690,9 @@ export async function runProfileCase(input: ProfileCaseInput, kit: ProfileHostKi
     const after = observed();
 
     const events: Record<string, string[]> = {};
-    for (const profile of CAPABILITY_PROFILES) {
-      const fired = profile.events.filter((event) => event.changes.some((path) => changed.has(path)));
-      if (fired.length) events[profile.id] = fired.map((event) => event.name);
+    for (const contract of HOST_CONTRACTS) {
+      const fired = contract.events.filter((event) => event.changes.some((path) => changed.has(path)));
+      if (fired.length) events[contract.id] = fired.map((event) => event.name);
     }
     return { before, after, events };
   } finally {
