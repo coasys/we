@@ -31,7 +31,8 @@ Sources, from the repository root:
 | `@we/expressions` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (`CORE_FUNCTIONS`); depends only on the backend contract | **Agnostic** |
 | `@we/schema-shared` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types | **Agnostic** |
 | `@we/schema-solid` | schema-system/frameworks/solid | The schema renderer (walks the tree, mounts components) | Solid (thin adapter) |
-| `@we/backend-shared` | backend-system/shared | The backend contract: `DataSource`, query IR + engine, ephemeral, presence & transcription ports, model manifest | **Agnostic** |
+| `@we/query` | packages/query | The query language: the IR, the flat syntax and its compiler, capability planning, routing (`routeQuery`), `where` semantics, the reference engine, live queries. No runtime dependencies, so a graph seed or a store can name a read without the backend contract | **Agnostic** |
+| `@we/backend-shared` | backend-system/shared | The backend contract: `DataSource`, model handles, ephemeral, presence & transcription ports, model manifest; re-exports `@we/query` | **Agnostic** |
 | `@we/backend-ad4m` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/models) | Agnostic |
 | `@we/backend-inmemory` | backend-system/inmemory | In-memory adapter — the reference implementation, and how stores test without an executor | Agnostic |
 | `@we/backend-conformance` | backend-system/conformance | One suite of the contract's behaviour every backend runs, with each backend's known gaps listed and run inverted | Agnostic |
@@ -48,7 +49,7 @@ Sources, from the repository root:
 | `@we/drag` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | `@we/entities` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | `@we/app-shell` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| `@we/identity-window` | packages/identity-window | The desktop identity window's screens (make an identity, add or revoke a device) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (`crates/custody`) | Vanilla DOM |
+| `@we/identity-window` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (`crates/custody`) | Vanilla DOM |
 | `@we/ai-context` | packages/ai-context | Generates the AGENTS.md files and the in-app schema reference from code + fragments | Build tool |
 | `@we/e2e` | packages/e2e | What every live test shares: a fresh multi-user executor and its accounts, a build served under the production CSP, Chrome, waits and failure artifacts (docs/testing/e2e.md) | Test tool |
 | `@we/agent-tools` | packages/agent-tools | What a model can do with WE: templates and themes as tools for any host, a space's records and WE's conventions for a conversation WE runs itself, and a single-file bundle for agent hosts | **Agnostic** |
@@ -117,14 +118,16 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
 - App shell / registries → `packages/app-shell/src/`.
 - Built-in templates (data) → `packages/templates/`.
 - The editing surface → `packages/editor/src/`.
-- The backend contract (ports, query IR) → `packages/backend-system/shared/src/`.
+- The query language (IR, compiler, planning, routing, live queries) → `packages/query/src/`.
+- The backend contract (ports, model handles) → `packages/backend-system/shared/src/`.
 - AD4M wiring (query adapter, SDNA install, agent identity) → `packages/backend-system/ad4m/src/`.
 - The feature-module contract → `packages/module-system/shared/src/module.ts`; a module → `packages/module-system/<id>/`.
 - Data models (Space, blocks) → `packages/entities/src/` (see packages/entities/CONVENTIONS.md).
 - A space's sections (views) → `packages/templates/views/`; how they resolve →
   `packages/app-shell/src/shared/viewResolution.ts` (see docs/architecture/views.md).
 - Graph engine (expanders, layouts, expansion state) → `packages/graph-system/` (see its README);
-  its data binding lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`.
+  its data binding lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`, and its reads go
+  through `createGraphDataHost`, routed to the backend like any `$query`.
 - App chrome and module panels (the sidebar, the module rail, floating vs displacing, who moves for
   whom) → `packages/app-shell/src/shared/dockGeometry.ts` (see docs/architecture/chrome-and-panels.md).
 - A whole app as data — a bundle's format, building one into a deployment, installing one from a

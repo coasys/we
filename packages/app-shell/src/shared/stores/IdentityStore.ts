@@ -38,6 +38,8 @@ export interface IdentitySession {
   backendPorts: Accessor<Pick<BackendPorts, 'identity'> | null>;
   bootState: Accessor<string>;
   identityCapabilities: Accessor<IdentityCapabilities>;
+  /** Read who this device speaks for again — a device added or removed changes which authors are this person's. */
+  refreshMe: () => Promise<void>;
 }
 
 export interface IdentityStore {
@@ -265,6 +267,8 @@ export function createIdentityStore({
     }
     setLastOutcome(outcome);
     await refresh();
+    // A device added or removed changes which authors are this person's (`identity.ownDids`).
+    if (outcome === 'done') void session.refreshMe();
     // After the read, which clears `error` when it succeeds: why the change failed outlives it.
     if (reason) setError(reason);
     return outcome;

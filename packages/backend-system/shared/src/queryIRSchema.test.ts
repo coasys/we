@@ -1,6 +1,7 @@
+import { compileQuery, type QueryIR } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
-import { type QueryIR, validateQueryIR } from './queryIR';
+import { validateQueryIR } from './queryIRSchema';
 
 // The worked example from the IR spec: a post feed — text filter (title OR content), most-liked
 // first, live, with the author hydrated and a per-row like count.
@@ -100,5 +101,22 @@ describe('QueryIR', () => {
       },
     };
     expect(validateQueryIR(q).valid).toBe(true);
+  });
+});
+
+// The IR types are written by hand, not inferred from the schema: what the compiler produces has to
+// pass it, or the two have drifted apart.
+describe('the compiler and the schema agree', () => {
+  it('validates what the compiler makes of a feed query and of a pair of bounds', () => {
+    const feed = compileQuery({
+      entity: 'Post',
+      where: { OR: [{ title: { contains: 'graph' } }, { content: { contains: 'graph' } }] },
+      order: { createdAt: 'desc' },
+      limit: 20,
+      include: { author: true, comments: { where: { hidden: false }, order: { createdAt: 'asc' } } },
+    });
+    const bounds = compileQuery({ entity: 'Listing', where: { price: { gte: 10, lt: 50 } } });
+    expect(validateQueryIR(feed.ir).valid).toBe(true);
+    expect(validateQueryIR(bounds.ir).valid).toBe(true);
   });
 });

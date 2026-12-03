@@ -12,13 +12,24 @@ import { CollectionBlock, MutedAgent, ReadMarker } from '@we/entities';
 import {
   CONTAINER_ACTIVITY_QUERY,
   type ContainerActivity,
+  type MentionRow,
   mentionsOf,
+  mergeMentions,
   unreadContainerIds,
 } from '../../containerActivity';
+import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
 import { type SpaceContext, withRow } from './context';
 
-export function createSpaceUnread(deps: SpaceContext) {
+export interface SpaceUnreadDeps extends SpaceContext {
+  /**
+   * Who each DID speaks for, so a muted person is muted under every DID the host knows them by.
+   * Without it each DID is its own person.
+   */
+  persons?: Pick<ProfileStore, 'personOf' | 'didsOf'>;
+}
+
+export function createSpaceUnread(deps: SpaceUnreadDeps) {
   const { reactivity, toasts, sessionStore: session, datasetStore, runCore } = deps;
   const { memo, effect, untrack } = reactivity;
 
@@ -31,9 +42,7 @@ export function createSpaceUnread(deps: SpaceContext) {
    * set is recomputed from these rows rather than by reading the space again.
    */
   const [activityRows, setActivityRows] = reactivity.signal<ContainerActivity[]>([]);
-  const [mentionRows, setMentionRows] = reactivity.signal<{ id: string; author: string; createdAt: number }[] | null>(
-    null,
-  );
+  const [mentionRows, setMentionRows] = reactivity.signal<MentionRow[] | null>(null);
 
   effect(() => {
     const root = datasetStore.rootDataset();
@@ -103,30 +112,67 @@ export function createSpaceUnread(deps: SpaceContext) {
     the next. A backend that cannot answer falls back to filtering the container read, which is what
     this was.
   */
+  /*
+    Every DID a mention of this agent can name: this device, the person's other devices (a mention
+    written before they were linked, or picked from a list keyed by device), and the person. One
+    lookup each, merged.
+  */
+  // Held as one string, so a `me` replaced with the same DIDs does not read the mentions again.
+  const myMentionKey = memo(() => {
+    const me = session.me();
+    return (me?.dids?.length ? me.dids : me?.did ? [me.did] : []).join('\n');
+  });
+  const myMentionDids = (): string[] => {
+    const key = myMentionKey();
+    return key ? key.split('\n') : [];
+  };
   effect(() => {
     const ds = datasetStore.currentDataset();
-    const did = session.me()?.did;
+    const dids = myMentionDids();
     const references = session.backendPorts()?.references;
     void activityRows();
     setMentionRows(null);
-    if (!ds || !did || !references) return;
-    void references
-      .referrers(ds.handle, { relation: 'mentions' }, did, { limit: 50 })
-      .then((rows) => {
+    if (!ds || !dids.length || !references) return;
+    void Promise.all(dids.map((did) => references.referrers(ds.handle, { relation: 'mentions' }, did, { limit: 50 })))
+      .then((answers) => {
         if (datasetStore.currentDataset() !== ds) return;
-        setMentionRows(rows.map((row) => ({ id: row.id, author: row.author, createdAt: Date.parse(row.at) || 0 })));
+        setMentionRows(
+          mergeMentions(
+            answers.map((rows) =>
+              rows.map((row) => ({
+                id: row.id,
+                author: row.author,
+                createdAt: Date.parse(row.at) || 0,
+                ...(row.verdict ? { verdict: row.verdict } : {}),
+              })),
+            ),
+          ),
+        );
       })
       .catch((error: unknown) => console.warn('SpaceStore: could not read who mentions this agent', error));
   });
   const myMentions = memo(() => {
-    const did = session.me()?.did;
     const found = mentionRows();
     if (found) return found;
-    return did ? mentionsOf(activityRows(), did) : [];
+    const dids = myMentionDids();
+    return dids.length ? mentionsOf(activityRows(), dids) : [];
   });
 
-  /** Just the DIDs — what a feed filter wants, without every consumer mapping the records. */
-  const mutedDids = memo(() => mutedAgents().map((m) => m.did));
+  /**
+   * Just the DIDs — what a feed filter wants, without every consumer mapping the records. A muted
+   * person is listed under every DID the host knows them by: the one muted, the person, and each of
+   * their devices resolved so far, so what any of their devices wrote is hidden.
+   */
+  const mutedDids = memo(() => {
+    const persons = deps.persons;
+    const dids = new Set<string>();
+    for (const { did } of mutedAgents()) {
+      if (!did) continue;
+      dids.add(did);
+      if (persons) for (const key of persons.didsOf(persons.personOf(did))) dids.add(key);
+    }
+    return [...dids];
+  });
 
   /**
    * Markers as `{ nodeId, lastReadAt }` rows.
@@ -153,13 +199,19 @@ export function createSpaceUnread(deps: SpaceContext) {
     const root = datasetStore.rootDataset();
     if (!root || !did) return;
     try {
-      await runCore('setAgentMuted', { did, muted, description }, root.handle);
-      // What the operation leaves: one record while muted, none after. Its id is not needed to read it.
       const rows = untrack(mutedAgents);
+      // A mute covers the person, so an unmute does too: whichever of their DIDs was muted, unmuting
+      // them through any other one clears it, or it would be listed again under every DID.
+      const persons = deps.persons;
+      const person = persons?.personOf(did);
+      const covered = (other: string) => other === did || (!!persons && persons.personOf(other) === person);
+      const targets = muted ? [did] : [...new Set([did, ...rows.map((m) => m.did).filter((d) => d && covered(d))])];
+      for (const target of targets) await runCore('setAgentMuted', { did: target, muted, description }, root.handle);
+      // What the operation leaves: one record while muted, none after. Its id is not needed to read it.
       if (muted) {
         if (!rows.some((m) => m.did === did)) setMutedAgents([...rows, { did, description } as MutedAgent]);
-      } else if (rows.some((m) => m.did === did)) {
-        setMutedAgents(rows.filter((m) => m.did !== did));
+      } else if (rows.some((m) => covered(m.did))) {
+        setMutedAgents(rows.filter((m) => !covered(m.did)));
       }
     } catch (error) {
       console.error('SpaceStore: could not update mute list', error);

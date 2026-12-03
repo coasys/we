@@ -11,7 +11,7 @@ import { joinButton, openSpaceSettings, treeRow } from './steps.mjs';
 const SPACE = 'Coasys team';
 
 vertical('V1 space: create, invite, join', (v) => {
-  let alice, bob, shared, perspective;
+  let alice, bob, shared, perspective, bobPerspective;
 
   v.step('Alice creates a shared space from the starter', async () => {
     alice = await v.person('Alice');
@@ -84,11 +84,34 @@ vertical('V1 space: create, invite, join', (v) => {
     const { app } = await world();
     await bob.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}`);
     await joinButton(bob.page).click({ timeout: 120_000 });
-    await spacePerspective(bob.client, shared);
+    bobPerspective = await spacePerspective(bob.client, shared);
     await bob.page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
   });
 
-  v.step('both see two members', async () => {
+  /**
+   * What each executor says of the space when the members do not show (we#609): the perspective's
+   * sync state and who the neighbourhood lists, for both people. The screen alone says only that a
+   * row never came, and the cause may be a link language that did not sync.
+   */
+  async function membershipFacts() {
+    const facts = {};
+    // Each executor has its own local perspective for the space, with its own UUID.
+    for (const [name, who, own] of [
+      ['alice', alice, perspective],
+      ['bob', bob, bobPerspective],
+    ]) {
+      facts[name] = {
+        state: await who.client.perspective
+          .byUUID(own?.uuid)
+          .then((p) => p?.state ?? null)
+          .catch((e) => `unreadable: ${e.message}`),
+        otherAgents: await who.client.neighbourhood.otherAgents(own?.uuid).catch((e) => `unreadable: ${e.message}`),
+      };
+    }
+    return facts;
+  }
+
+  async function bothSeeTwoMembers() {
     for (const who of [alice, bob]) {
       const { app } = await world();
       await who.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}/people`);
@@ -106,6 +129,15 @@ vertical('V1 space: create, invite, join', (v) => {
       { timeout: 120_000, what: "Bob among the space's other agents" },
     );
     assert.ok(others.includes(bob.did));
+  }
+
+  v.step('both see two members', async () => {
+    try {
+      await bothSeeTwoMembers();
+    } catch (error) {
+      error.message += `\nThe executors' view of the space: ${JSON.stringify(await membershipFacts(), null, 2)}`;
+      throw error;
+    }
   });
 
   v.todo('"+ Invite" in the tree: invite people from the space tree');
