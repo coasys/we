@@ -257,6 +257,28 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
   const C = expressionOf(canvas);
   const KEY = canvasUndoKey(canvas);
   const undo = canvasUndo(canvas, treeOn);
+  /*
+    Deleting records, for everyone, as one act — `ops.core.deleteRecords`, destructive, so the host
+    asks once for the whole selection rather than a dialog per card. Under the canvas's undo key: a
+    delete is not undoable, and a run that deletes what it cannot put back forgets the key it was
+    asked to record under, since an older entry there may name a card that is gone — undo would pop
+    it, refuse it, and change nothing. While the canvas is read as a tree, undo is the record store's
+    own stack, which its `deleteRecords` forgets instead.
+  */
+  const deleteNow = (records: string): SchemaProp => {
+    const keyed = {
+      $invoke: 'ops.core.deleteRecords',
+      args: [
+        {
+          $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
+        },
+        { $: `{ history: ${KEY}, label: 'delete' }` },
+      ],
+    };
+    if (!treeOn) return keyed;
+    const store = { $invoke: 'recordStore.deleteRecords', args: [{ $: records }] };
+    return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
+  };
   /** A card's look, previewed while a control moves and written once it settles, under one key per card and field. */
   const STYLE_FIELDS_OF = (nodes: string, field: string, value: string) =>
     `{ canvas: ${C}, nodes: ${nodes}, fields: put({}, ${field}, ${value} ? ${value} : null) }`;
@@ -329,23 +351,20 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
     // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
     onDrop: { $invoke: 'recordStore.dropOnCanvas', args: [canvas, { $: 'event' }] },
     /*
-      Delete on whatever is selected. Cards through `deleteRecords`, which asks once for the whole
-      selection rather than a dialog per card; a line the same way, so it vanishes on the press.
+      Delete on whatever is selected — see `deleteNow`. A line the same way, so it vanishes on the
+      press.
     */
     onDeleteSelection: [
       {
         $if: {
           condition: { $: 'count(event.records)' },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: deleteNow('event.records'),
         },
       },
       {
         $if: {
           condition: { $: "event.kind == 'edge' && event.recordId" },
-          then: {
-            $invoke: 'recordStore.deleteRecords',
-            args: [{ $: '[{ recordId: event.recordId, recordType: event.recordType }]' }],
-          },
+          then: deleteNow('[{ recordId: event.recordId, recordType: event.recordType }]'),
         },
       },
     ],
@@ -366,7 +385,7 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: deleteNow('event.records'),
         },
       },
       // Previewed as the colour is browsed and written once on Apply — never a write per card per frame.

@@ -54,6 +54,9 @@ const shapeStub = {
   shapesLoaded: () => true,
 };
 
+import { canvasEditing, canvasUndoKey } from '@we/template-kit';
+
+import { createHistoryStore } from '../src/shared/stores/HistoryStore';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
 import { runTestOperationsAs, testOperations } from './support/operations';
@@ -132,5 +135,61 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
       expect(await model('TaskBlock').findAll(handle)).toHaveLength(1);
     });
+  });
+});
+
+/*
+  The canvas's undo is a key in the history contract (`canvas:<id>`), recorded by the operations its
+  gestures invoke. Deleting a card is not undoable, so the delete must leave that key empty: an entry
+  about the card it deleted would be popped by the next undo, refused, and nothing would change.
+*/
+describe('deleting from a canvas, and its undo', () => {
+  const editing = canvasEditing({ canvas: CANVAS, onReview: [] });
+  const KEY = `canvas:${CANVAS}`;
+
+  it('deletes under the canvas’s own undo key', () => {
+    const press = JSON.stringify(editing.onDeleteSelection);
+    expect(press).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(press).toContain(`history: ${canvasUndoKey(CANVAS)}`);
+    expect(press).not.toContain('recordStore.deleteRecords');
+    expect(JSON.stringify(editing.onSelectionAction)).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+  });
+
+  it('still deletes through the record store while the canvas is a tree, whose undo that store holds', () => {
+    const tree = JSON.stringify(
+      canvasEditing({ canvas: CANVAS, onReview: [], treeOn: 'local.tree' }).onDeleteSelection,
+    );
+    expect(tree).toContain('recordStore.deleteRecords');
+    expect(tree).toContain('ops.core.deleteRecords');
+  });
+
+  it('leaves nothing to undo once a card a move named is deleted', async () => {
+    const reactivity = reactivityPorts[0][1]();
+    let history!: ReturnType<typeof createHistoryStore>;
+    const dispose = reactivity.root(() => {
+      history = createHistoryStore({
+        reactivity,
+        operations: testOperations,
+        toasts: { info: () => undefined },
+        datasetStore: {
+          datasets: () => [{ id: 'ds', handle }] as never,
+          currentDataset: () => ({ id: 'ds', handle }) as never,
+        },
+        sessionStore: sessionStub as never,
+      });
+    });
+    const run = async (name: string, params: Record<string, unknown>) => {
+      const recordUndo = history.recorder({ owner: 'template:t', key: KEY }, { dataset: handle }, name);
+      await testOperations.invoke(name, params, { dataset: handle, ...(recordUndo ? { recordUndo } : {}) });
+    };
+    const full = history.fullKey('template:t', KEY, handle);
+    await model('TaskBlock').create(handle, { title: 'One' }, { id: 'card-1' });
+
+    await run('core.placeCards', { canvas: CANVAS, cards: [{ node: 'card-1', nodeType: 'TaskBlock', x: 10, y: 20 }] });
+    expect(history.of()[full]?.canUndo).toBe(true);
+
+    await run('core.deleteRecords', { records: [{ entity: 'TaskBlock', id: 'card-1' }] });
+    expect(history.of()[full]?.canUndo ?? false).toBe(false);
+    dispose();
   });
 });
