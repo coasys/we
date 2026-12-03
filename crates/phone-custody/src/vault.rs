@@ -72,6 +72,7 @@
 //! agreed to keep it at the level the phone has ([`PhoneVault::allow_weak_protection`]): an
 //! emulator's Keystore is software, which anything that can read the app's files can open.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -271,6 +272,11 @@ struct MasterFile {
     /// which had none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ids: Vec<IdEntry>,
+    /// The identities the person made or restored on this phone ([`PhoneVault::choose`]),
+    /// never dropped: the only ones a key file that names none may be given back
+    /// (`identity::rejoin`). Absent in a file that has none.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    chosen: BTreeSet<String>,
 }
 
 /// This vault's id for one identity.
@@ -406,6 +412,30 @@ fn lost_epoch(scid: &str) -> VaultError {
         "{scid}'s custody epoch was written in this folder and is gone; \
          it is not counted again from nothing"
     ))
+}
+
+/// Whether `e` says a custody epoch was written here and is gone: this identity's entry
+/// ([`lost_epoch`]) or the whole master-key file ([`lost_file`]).
+fn is_lost_epoch(e: &VaultError) -> bool {
+    matches!(e, VaultError::Unavailable(why)
+        if why.contains("custody epoch was written in this folder and is gone")
+            || why.contains(LOST_FILE))
+}
+
+/// The words-gated way back from a lost custody epoch that a replace and a restore take
+/// (`we-identity-steps`), over [`PhoneVault::recover_custody_epoch`].
+impl we_identity_steps::EpochRecovery for PhoneVault {
+    fn custody_epoch(&self, scid: &str) -> Result<u64, VaultError> {
+        Vault::custody_epoch(self, scid)
+    }
+
+    fn recover_custody_epoch(&self, scid: &str) -> Result<u64, VaultError> {
+        PhoneVault::recover_custody_epoch(self, scid)
+    }
+
+    fn is_lost_epoch(&self, error: &VaultError) -> bool {
+        is_lost_epoch(error)
+    }
 }
 
 fn lost_mark(scid: &str) -> VaultError {
@@ -577,6 +607,8 @@ pub struct PhoneVault {
     device: Arc<dyn Sealer>,
     lock: Mutex<()>,
     allow_weak: AtomicBool,
+    /// The publishes of this vault's pending incepts: one at a time, a refusal for good remembered.
+    publishing: we_identity_steps::PublishGate,
 }
 
 impl PhoneVault {
@@ -593,7 +625,31 @@ impl PhoneVault {
             device,
             lock: Mutex::new(()),
             allow_weak: AtomicBool::new(false),
+            publishing: we_identity_steps::PublishGate::new(),
         })
+    }
+
+    /// Keeps that the person chose `scid` on this phone, before anything of a restore of it is
+    /// published. A make's identity is kept with its pending incept
+    /// ([`Vault::store_pending_incept`]).
+    pub(crate) fn choose(&self, scid: &str) -> Result<(), VaultError> {
+        let mut held = self.held(false)?;
+        if held.file.chosen.contains(scid) {
+            return Ok(());
+        }
+        let mut next = held.file.clone();
+        next.chosen.insert(scid.to_string());
+        self.save(&mut held, next)
+    }
+
+    /// The identities the person chose on this phone.
+    pub(crate) fn chosen(&self) -> Result<Vec<String>, VaultError> {
+        Ok(self.held(false)?.file.chosen.iter().cloned().collect())
+    }
+
+    /// The gate this vault's pending incepts are published through.
+    pub fn publishing(&self) -> &we_identity_steps::PublishGate {
+        &self.publishing
     }
 
     /// The person agreed to keep a master key at the protection the phone has, below StrongBox
@@ -1104,6 +1160,7 @@ impl Vault for PhoneVault {
         next.incepts
             .retain(|kept| kept["scid"].as_str() != Some(incept.scid.as_str()));
         next.incepts.push(value);
+        next.chosen.insert(incept.scid.clone());
         self.save(&mut held, next)
     }
 

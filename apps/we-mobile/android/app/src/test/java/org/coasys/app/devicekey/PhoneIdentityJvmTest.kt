@@ -239,6 +239,10 @@ class PhoneIdentityJvmTest {
     assertEquals(before, seen.size)
   }
 
+  /**
+   * A key file that names no identity, on a phone where the person made and restored none, is in
+   * no identity: the store is not asked which log lists this phone's key.
+   */
   @Test
   fun aPhoneInNoIdentityHasNoIdentityToShow() {
     val keys = DeviceKeys.open(dir.absolutePath, AesGcmSealer { key })
@@ -246,7 +250,7 @@ class PhoneIdentityJvmTest {
     val identity = PhoneIdentity(keys, StoreHttp.Transport, SoftMaster(), StoreConfig(store, emptyList()))
     assertThrows(PhoneKeyException.NoIdentity::class.java) { identity.status() }
     assertThrows(PhoneKeyException.NoIdentity::class.java) { identity.askForMaster() }
-    assertTrue(seen.isEmpty())
+    assertEquals(0, seen.size)
   }
 
   /** A phone with a device key, joined to an identity at [store] by the 2a claim. */
@@ -268,14 +272,15 @@ class PhoneIdentityJvmTest {
 
   /**
    * The app's master sealer without the Keystore and the prompt: the same sealed form, a list of
-   * the prompts it would have shown, and a refusal to answer with.
+   * the prompts it would have shown, and a refusal to answer with. [protection] is the word the
+   * Keystore would report (`tee`, `strongbox`, or `software` for an emulator's).
    */
-  private class SoftMaster : MasterSealer {
+  internal class SoftMaster(private val protection: String = "tee") : MasterSealer {
     private val key = DeviceKeysJvmTest.aesKey()
     val prompts = Collections.synchronizedList(mutableListOf<String>())
     @Volatile var refuse: MasterSealException? = null
 
-    override fun protection(): String = "tee"
+    override fun protection(): String = protection
 
     override fun seal(label: String, plaintext: ByteArray, prompt: String): ByteArray {
       prompts.add(prompt)
