@@ -260,10 +260,13 @@ describe('canvasCard flows', () => {
   it('falls back to the space task states, then to the slug with no colour', () => {
     const card = canvasCard({
       ...base,
-      flows: [{ flow: 'f2', name: 'Tasks', states: [] }],
+      flows: [
+        { flow: 'f2', name: 'A tasks', states: [] },
+        { flow: 'f3', name: 'B old', states: [] },
+      ],
       runs: [
         { id: 'a', flow: 'f2', state: 'in-review' },
-        { id: 'b', flow: 'f2', state: 'gone' },
+        { id: 'b', flow: 'f3', state: 'gone' },
       ],
     });
     expect(card.flows.map((f) => [f.state, f.swatch, f.swatchRadius])).toEqual([
@@ -311,7 +314,8 @@ describe('canvasCard flows', () => {
         { id: 'r2', flow: 'other', state: 'x', scope: ['b', 'c', 'self'] },
       ],
     });
-    expect(flowScopeChildren(card, 'self')).toEqual(['a', 'b', 'c']);
+    // Badge order is by flow name: "other" before "Review".
+    expect(flowScopeChildren(card, 'self')).toEqual(['b', 'c', 'a']);
     expect(flowScopeChildren(canvasCard(base), 'self')).toEqual([]);
   });
 
