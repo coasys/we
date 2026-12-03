@@ -3,8 +3,15 @@ import {
   askWhatGoesHere,
   BACK_TO_CHOOSER,
   CANVAS_MAX_CARDS,
+  CANVAS_VIEW_ACTION,
+  CANVAS_VIEW_CENTRE,
+  CANVAS_VIEW_FOCUS,
+  CANVAS_VIEW_LOCALS,
+  CANVAS_VIEW_SEED,
+  CANVAS_VIEW_STYLE,
   canvasEditing,
   canvasSeedOptions,
+  canvasViewDoubleClick,
   CARD_LOCALS,
   focusDimWhere,
   heldRecordForm,
@@ -264,6 +271,46 @@ const othersControl: SchemaNode = {
   },
 };
 
+/** Every editing gesture on the space's canvas — see `canvasEditing` in the kit. */
+const EDITING = canvasEditing({
+  canvas: CANVAS,
+  treeOn: TREE_ON,
+  // Read old against new in the inspector beside the canvas, as the workshop does.
+  onReview: inspect('event.recordId', { $: 'event.recordType' }),
+});
+
+/**
+ * How the cards are drawn — sized by what they hold, empty ones as dots — and a way back out of every
+ * fold at once. Always in the bar on the content canvas: these are the reader's, not a lens's.
+ */
+const viewControl: SchemaNode = {
+  type: 'DropdownMenu',
+  props: {
+    triggerIcon: 'sliders-horizontal',
+    triggerLabel: 'View',
+    triggerTitle: 'How the cards are drawn',
+    triggerVariant: 'ghost',
+    items: {
+      $:
+        `[{ type: 'group', id: 'draw', label: 'Cards', items: [` +
+        `{ id: 'size', label: 'Size by what they hold', icon: 'arrows-out-simple', selected: local.sizeByWeight }, ` +
+        `{ id: 'dots', label: 'Empty cards as dots', icon: 'dot-outline', selected: local.dots }, ` +
+        `{ id: 'expand', label: 'Expand everything', icon: 'arrows-out', disabled: count(local.collapsed) == 0 }` +
+        `] }]`,
+    },
+    onSelect: [
+      {
+        $if: {
+          condition: { $: "arg.id == 'size'" },
+          then: { $setLocal: 'sizeByWeight', value: { $: '!local.sizeByWeight' } },
+        },
+      },
+      { $if: { condition: { $: "arg.id == 'dots'" }, then: { $setLocal: 'dots', value: { $: '!local.dots' } } } },
+      { $if: { condition: { $: "arg.id == 'expand'" }, then: { $setLocal: 'collapsed', value: { $: '[]' } } } },
+    ],
+  },
+};
+
 export const canvasPane: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%' },
@@ -279,6 +326,11 @@ export const canvasPane: SchemaNode = {
       Declared here rather than on the graph, because the strip that sets them is a sibling of it.
     */
     ...TREE_LOCALS,
+    /*
+      The view: which cards are folded and which one is focused into (in the address), and whether
+      cards are sized by what they hold or drawn as dots (on the device). See `canvasViewWiring` in the kit.
+    */
+    ...CANVAS_VIEW_LOCALS,
   },
   $queries: {
     // The vocabularies the strip's pickers offer — the connection kinds a spine is chosen from, the
@@ -307,6 +359,8 @@ export const canvasPane: SchemaNode = {
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
       { type: '$if', props: { condition: { $: ON_DNA }, then: editDna } },
       { type: '$if', props: { condition: { $: `!(${ON_DNA}) && (${SCOPED})` }, then: othersControl } },
+      // Not in the tree, which gives every card one box: sizes and dots say nothing there.
+      { type: '$if', props: { condition: { $: `!(${ON_DNA}) && !${TREE_ON}` }, then: viewControl } },
     ]),
     {
       type: 'Column',
@@ -338,6 +392,8 @@ export const canvasPane: SchemaNode = {
                 relations: TREE_RELATIONS,
                 // The lens, hiding: the cards it dims, put away instead. See `LENS`.
                 hideWhere: LENS.hideWhere,
+                // Sizes, dots, what is folded away and what is focused into — see `CANVAS_VIEW_SEED`.
+                view: CANVAS_VIEW_SEED,
               },
             },
             /*
@@ -356,6 +412,8 @@ export const canvasPane: SchemaNode = {
               { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } },
               // Each kind in its colour; a card somebody coloured keeps its own, over it.
               KIND_CARD_RULES,
+              // Sized by what a card holds, with its "+N" — before a placement's own box, which wins.
+              ...CANVAS_VIEW_STYLE,
               { style: PLACED_CARD_STYLE },
               /*
                 In the tree every card gets one box — a rank reads as significance, so a size somebody
@@ -366,6 +424,8 @@ export const canvasPane: SchemaNode = {
               ...SUGGESTION_STYLES,
               // The focus, after the suggestions: a suggestion out of focus is dimmed with the rest.
               ...LENS.dimmed,
+              // A card double-clicked into: the rest dimmed, the way the lens dims.
+              CANVAS_VIEW_FOCUS,
             ],
             /*
               The connections the tree is not following, faint — the honest counterpart of placing each
@@ -392,22 +452,21 @@ export const canvasPane: SchemaNode = {
             },
             emptyIcon: 'squares-four',
             emptyGradient: 'accent',
-            ...canvasEditing({
-              canvas: CANVAS,
-              treeOn: TREE_ON,
-              // Read old against new in the inspector beside the canvas, as the workshop does.
-              onReview: inspect('event.recordId', { $: 'event.recordType' }),
-            }),
+            ...EDITING,
+            // The editing toolbar's actions, and the "+N" badge's press folding a card.
+            onNodeAction: [...EDITING.onNodeAction, CANVAS_VIEW_ACTION],
             // A drag in the tree writes the structure the layout reads, not a coordinate it then
             // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
             onNodeArrange: treeArrange(CANVAS),
             // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
             onSeedSummary: TREE_VOICE_SUMMARY,
             onCanvasDoubleClick: askWhatGoesHere(CANVAS),
-            onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }] },
+            // Into a card that holds others; a card that holds nothing opens its page.
+            onNodeDoubleClick: canvasViewDoubleClick({ $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }] }),
             // A card opens in the inspector beside the canvas, which selects what the inspector shows.
             onNodeClick: OPEN_IN_INSPECTOR,
-            focus: { $: 'navigation.params.card' },
+            // The card focused into, or the one the address names.
+            focus: CANVAS_VIEW_CENTRE,
           },
         },
         // Social DNA, over the canvas, which stays mounted beneath so coming back to it is instant.

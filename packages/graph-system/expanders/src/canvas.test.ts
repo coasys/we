@@ -2221,3 +2221,75 @@ describe('canvasSeed — a level of the relation pull is one read per relation',
     expect(forPositions[0].scope?.anchorId).toEqual(expect.arrayContaining(['t1', 't2']));
   });
 });
+
+/**
+ * The view over a canvas — `view` in the options: size by what a card holds, a dot for one that holds
+ * nothing, a collapsed card's subtree left off and counted on it, and a focus marking one subtree. A
+ * card's parent is its `origin` when that is on the canvas too, so a call's finds sit under the call.
+ */
+describe('canvasSeed — the view', () => {
+  const note = (id: string) => `we-graph://entity/ds/CollectionBlock/${id}`;
+  const tables = () => ({
+    Placement: [
+      { id: 'p1', node: 'call', nodeType: 'CollectionBlock', x: 0, y: 0 },
+      { id: 'p2', node: 'a', nodeType: 'CollectionBlock', x: 300, y: 0 },
+      { id: 'p3', node: 'b', nodeType: 'CollectionBlock', x: 600, y: 0 },
+      { id: 'p4', node: 'loose', nodeType: 'CollectionBlock', x: 900, y: 0 },
+    ],
+    CollectionBlock: [
+      { id: 'call', title: 'Monday' },
+      { id: 'a', title: 'A', origin: 'call' },
+      { id: 'b', title: 'B', origin: 'call' },
+      { id: 'loose', title: 'Loose', origin: 'elsewhere' },
+    ],
+  });
+  const base = { canvas: 'b1', origin: 'origin' };
+
+  it('draws nothing differently without a view', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasSeed().seed(base, ctx);
+    expect(nodes.every((n) => n.data?.viewWidth === undefined)).toBe(true);
+  });
+
+  it('sizes a card by what it holds and draws a card that holds nothing as a dot', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasSeed().seed({ ...base, view: {} }, ctx);
+    const by = Object.fromEntries(nodes.map((n) => [n.id, n.data]));
+    expect(by[note('call')]).toMatchObject({ viewForm: 'card', childCount: 2, hiddenCount: 0 });
+    expect(Number(by[note('call')]!.viewWidth)).toBeGreaterThan(180);
+    // An origin that is not on the canvas makes no parent: `loose` is a leaf, as `a` is.
+    expect(by[note('loose')]).toMatchObject({ viewForm: 'dot', childCount: 0 });
+    expect(by[note('a')]).toMatchObject({ viewForm: 'dot' });
+  });
+
+  it('leaves a collapsed card’s subtree off, with its lines, and counts it on the card', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasSeed().seed({ ...base, view: { collapsed: ['call'] } }, ctx);
+    expect(nodes.map((n) => n.id)).toEqual([note('call'), note('loose')]);
+    expect(nodes[0]!.data).toMatchObject({ hiddenCount: 2, collapsed: true });
+  });
+
+  it('keeps every placement as it was: collapsing never moves a card', async () => {
+    const { context: ctx } = context(tables());
+    const open = await canvasSeed().seed({ ...base, view: {} }, ctx);
+    const shut = await canvasSeed().seed({ ...base, view: { collapsed: ['call'] } }, ctx);
+    const at = (ns: typeof open.nodes) => Object.fromEntries(ns.map((n) => [n.id, [n.data?.x, n.data?.y]]));
+    expect(at(shut.nodes)).toEqual({ [note('call')]: at(open.nodes)[note('call')], [note('loose')]: [900, 0] });
+  });
+
+  it('ignores the collapsed set when collapse is switched off', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasSeed().seed(
+      { ...base, view: { collapsed: ['call'], config: { collapse: false } } },
+      ctx,
+    );
+    expect(nodes).toHaveLength(4);
+  });
+
+  it('marks a focused card and everything under it, and nothing else', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasSeed().seed({ ...base, view: { focus: 'call' } }, ctx);
+    const inFocus = nodes.filter((n) => n.data?.inFocus === true).map((n) => n.id);
+    expect(inFocus).toEqual([note('call'), note('a'), note('b')]);
+  });
+});

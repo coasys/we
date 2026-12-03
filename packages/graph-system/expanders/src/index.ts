@@ -56,6 +56,17 @@ export {
   type ReifiedEdgeSpec,
   reifiedEdgeFrom,
 } from './reified';
+export {
+  applyView,
+  type CanvasViewConfig,
+  canvasView,
+  cardShape,
+  childCounts,
+  DEFAULT_CANVAS_VIEW,
+  toggleCollapsed,
+  type ViewCard,
+  visibleCards,
+} from './canvasView';
 export { canvasSeed, type CanvasSeedOptions, PLACEMENT_UNSET, placementPosition, placementStyle } from './canvas';
 export {
   type Aggregate,
