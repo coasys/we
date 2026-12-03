@@ -203,6 +203,26 @@ pub(crate) fn phone_error(e: ClientError) -> PhoneKeyError {
         ClientError::OfferEnded(reason) => ended(reason),
         ClientError::NotAKeeper(key) => PhoneKeyError::NotAKeeper { key },
         ClientError::NeedsWords => PhoneKeyError::NeedsWords,
+        // The same sentences as the desktop's custody service; the client's text is not for
+        // the person.
+        ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => PhoneKeyError::Refused {
+            reason: "This phone got an old copy of your key log. Nothing was signed. Try again \
+                     in a moment."
+                .into(),
+        },
+        ClientError::ForkedLog { .. } => PhoneKeyError::Refused {
+            reason: "Your key log doesn't match the one this phone saw before. Nothing was \
+                     signed."
+                .into(),
+        },
+        ClientError::WriteReceipt(_) => PhoneKeyError::Refused {
+            reason: "Saved, but this phone could not confirm it. Try again.".into(),
+        },
+        ClientError::Record(ad4m_identity_core::record::RecordError::StaleHolderFact {
+            ..
+        }) => PhoneKeyError::Refused {
+            reason: "This phone got an old copy of your device list. Try again in a moment.".into(),
+        },
         other => PhoneKeyError::Refused {
             reason: other.to_string(),
         },

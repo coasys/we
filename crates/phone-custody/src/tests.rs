@@ -626,3 +626,35 @@ fn the_enc_key_opens_a_pre_join_message_only_with_its_r() {
         ));
     }
 }
+
+/// A stale or forked log, an unproven write and an old device list reach the person as plain
+/// sentences, never as the client's text.
+#[test]
+fn stale_logs_and_unproven_writes_are_said_in_plain_words() {
+    use ad4m_identity_client::ClientError;
+    use ad4m_identity_core::record::RecordError;
+    let said = |e: ClientError| match identity::phone_error(e) {
+        PhoneKeyError::Refused { reason } => reason,
+        other => panic!("{other:?}"),
+    };
+    let behind =
+        "This phone got an old copy of your key log. Nothing was signed. Try again in a moment.";
+    assert_eq!(said(ClientError::ServedLog { served: 1, used: 2 }), behind);
+    assert_eq!(said(ClientError::LogBehind { index: 2 }), behind);
+    assert_eq!(
+        said(ClientError::ForkedLog { seq: 2 }),
+        "Your key log doesn't match the one this phone saw before. Nothing was signed."
+    );
+    assert_eq!(
+        said(ClientError::WriteReceipt(RecordError::NoEntry("d1".into()))),
+        "Saved, but this phone could not confirm it. Try again."
+    );
+    assert_eq!(
+        said(ClientError::Record(RecordError::StaleHolderFact {
+            key_id: "d2".into(),
+            n: 1,
+            min: 2,
+        })),
+        "This phone got an old copy of your device list. Try again in a moment."
+    );
+}
