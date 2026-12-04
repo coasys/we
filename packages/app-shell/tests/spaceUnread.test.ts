@@ -1,7 +1,7 @@
 /**
- * The space store's unread part: the containers holding something newer than this agent's marker,
- * marking one read, the messages naming this agent, and the accounts it has muted — kept in the root
- * dataset, so they follow the agent from space to space.
+ * The space store's unread part: marking a container read, and the accounts this agent has muted —
+ * kept in the root dataset, so they follow the agent from space to space; the markers read are the
+ * space on screen's.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -10,7 +10,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSpaceUnread, type SpaceUnread } from '../src/shared/stores/space/unread';
 import { reactivityPorts } from './support/engines';
-import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { testPredictions } from './support/operations';
+import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const SOMEBODY = 'did:key:z6MkSomebodyElse';
 const STRANGER = 'did:key:z6MkStranger';
@@ -20,6 +21,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    // What one case's operations drew belongs to that case's backend.
+    testPredictions.clear();
   });
 
   async function build(persons?: {
@@ -38,40 +41,28 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { h, unread };
   }
 
-  /** A channel in the space with one post in it, the post naming whoever `mentions` lists. */
-  async function channelWithPost(h: SpaceHarness, mentions: string[] = []) {
+  /** A channel in the space with one post in it. */
+  async function channelWithPost(h: SpaceHarness) {
     const handle = (await h.datasets.get('ds-a')).handle;
-    const post = await CollectionBlock.create(handle, { kind: 'post', mentions });
+    const post = await CollectionBlock.create(handle, { kind: 'post' });
     const channel = await CollectionBlock.create(handle, { kind: 'channel', children: [post.id] });
     return { channel: channel.id, post: post.id };
   }
 
-  it('says which containers hold something unread, and stops once one is marked read', async () => {
+  it('marks a container read, and reads back only the space on screen’s markers', async () => {
     const { h, unread } = await build();
     const { channel } = await channelWithPost(h);
     h.datasets.show('ds-a');
     await flush();
-    expect(unread.members.unreadNodeIds()).toEqual([channel]);
     await unread.members.markRead(channel);
     expect(unread.members.readMarkers().map((m) => m.nodeId)).toEqual([channel]);
-    expect(unread.members.unreadNodeIds()).toEqual([]);
-    // Another space's containers are its own read.
+    // Another space's markers are its own.
     h.datasets.show('ds-b');
     await flush();
-    expect(unread.members.unreadNodeIds()).toEqual([]);
-    expect(unread.members.readMarkers().map((m) => m.nodeId)).toEqual([channel]);
-  });
-
-  it('finds the messages naming this agent', async () => {
-    const { h, unread } = await build();
-    const { post } = await channelWithPost(h, [ME]);
-    await channelWithPost(h, [SOMEBODY]);
+    expect(unread.members.readMarkers()).toEqual([]);
     h.datasets.show('ds-a');
     await flush();
-    expect(unread.members.myMentions().map((m) => m.id)).toEqual([post]);
-    h.datasets.show(null);
-    await flush();
-    expect(unread.members.myMentions()).toEqual([]);
+    expect(unread.members.readMarkers().map((m) => m.nodeId)).toEqual([channel]);
   });
 
   it('mutes and unmutes an account, in the root dataset', async () => {
@@ -147,30 +138,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(String(unread.members.readMarkers()[0].lastReadAt) > String(first)).toBe(true);
   });
 
-  it('counts a container unread again when something lands in it after the marker', async () => {
+  it('marks a container of the space on screen, under that space', async () => {
     const { h, unread } = await build();
     const { channel } = await channelWithPost(h);
     h.datasets.show('ds-a');
     await flush();
     await unread.members.markRead(channel);
-    expect(unread.members.unreadNodeIds()).toEqual([]);
-    await later();
-    const handle = (await h.datasets.get('ds-a')).handle;
-    const reply = await CollectionBlock.create(handle, { kind: 'post' });
-    const held = await CollectionBlock.findOne(handle, { where: { id: channel } });
-    await CollectionBlock.update(handle, channel, { children: [...(held?.children ?? []), reply.id] });
-    // The containers are read once per space: entering it again reads them afresh.
-    h.datasets.show('ds-b');
-    await flush();
-    h.datasets.show('ds-a');
-    await flush();
-    expect(unread.members.unreadNodeIds()).toEqual([channel]);
-  });
-
-  it('marks a container in a space other than the one on screen, by name', async () => {
-    const { h, unread } = await build();
-    const { channel } = await channelWithPost(h);
-    await unread.members.markRead(channel, 'ds-a');
     const root = (await h.datasets.get('ds-root')).handle;
     expect((await ReadMarker.findAll(root)).map((m) => [m.nodeId, m.spaceUuid])).toEqual([[channel, 'ds-a']]);
   });
@@ -179,7 +152,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, unread } = await build();
     h.datasets.setRoot(null);
     await flush();
-    await unread.members.markRead('channel-1', 'ds-a');
+    await unread.members.markRead('channel-1');
     await unread.members.setAgentMuted(SOMEBODY, true);
     expect(unread.members.readMarkers()).toEqual([]);
     expect(unread.members.mutedDids()).toEqual([]);

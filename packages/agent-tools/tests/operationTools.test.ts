@@ -4,7 +4,7 @@
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { OperationDefinition } from '@we/backend-shared';
-import { getEntity, registerOperations, unregisterOperations } from '@we/entities';
+import { getEntity, registerOperations, runOperation, unregisterOperations } from '@we/entities';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createDataToolset } from '../src/data/dataToolset';
@@ -57,7 +57,7 @@ beforeEach(async () => {
 
 afterEach(() => unregisterOperations('demo'));
 
-const tools = () => createDataToolset({ dataset, invoker: 'did:test:me' });
+const tools = () => createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation });
 
 describe('the operation tools', () => {
   it('are offered beside the record tools', () => {
@@ -137,6 +137,33 @@ describe('a record whose creation has rules', () => {
       entity: 'TaskState',
       fields: { name: 'Later', retired: true },
     });
-    expect(extra.text).toMatch(/^Error: A TaskState is made from name, semantic, icon, color — not retired\./);
+    expect(extra.text).toMatch(/^Error: A TaskState is made from space, name, semantic, icon, color — not retired\./);
+  });
+});
+
+describe('asking for a move', () => {
+  const asked: unknown[][] = [];
+  const withMoves = () =>
+    createDataToolset({
+      dataset,
+      invoker: 'did:test:me',
+      invoke: runOperation,
+      moveRecord: (...args) => (asked.push(args), Promise.resolve('waiting')),
+    });
+
+  it('is offered only where the host can ask, and asks the person first, since it is their vote', () => {
+    expect(tools().tools.map((t) => t.name)).not.toContain('move_record');
+    const tool = withMoves().tools.find((t) => t.name === 'move_record');
+    expect(tool?.writes).toBe(true);
+    expect(tool?.confirm?.({ workflow: 'TaskStates', record: 'task-1', to: 'done' })).toBe(
+      'Ask for task-1 to move to done? This counts as your vote.',
+    );
+  });
+
+  it('asks through the host, and says what the ask came to', async () => {
+    asked.length = 0;
+    const { text } = await withMoves().call('move_record', { workflow: 'TaskStates', record: 'task-1', to: 'done' });
+    expect(asked).toEqual([['TaskStates', 'task-1', { to: 'done' }]]);
+    expect(text).toBe('Asked for task-1 to move to done: waiting.');
   });
 });

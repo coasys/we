@@ -39,7 +39,7 @@ export const personRoute: RouteSchema = {
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                    onClick: { $invoke: 'shell.openView', args: ['profile'] },
                   },
                   children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit profile'],
                 },

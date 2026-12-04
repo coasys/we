@@ -85,11 +85,21 @@ export function tally(
 /** The reader's own group in a tally: none of a voter's ids can collide with it. */
 const SELF = '\u0000me';
 
-/** The function as the module lends it to expressions — catalogued beside the host's own. */
-export const tallyFunction: ModuleFunction = {
-  name: 'tally',
-  params: ['options'],
-  doc: 'Votes counted per choice — { option, count, share, leading, mine }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices), me (identity.ownDids — the reader’s votes from any of their devices count once, as the newest, and that choice is the row marked mine). Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals.',
-  example: 'tally({ votes: local.votes, options: block.options, me: identity.ownDids })',
+/** The function as the module lends it to expressions, named with the module's id first. */
+export const pollsTallyFunction: ModuleFunction = {
+  name: 'pollsTally',
+  options: [
+    { name: 'votes', type: 'Vote[]', doc: 'The poll’s votes, from a query.' },
+    { name: 'options', type: 'string', doc: 'The poll’s choices, comma-separated.' },
+    {
+      name: 'me',
+      type: 'string[]',
+      optional: true,
+      doc: 'Every DID that is the reader (`identity.ownDids`): their votes from any of their devices count once, as the newest, and that choice is the row marked `mine`.',
+    },
+  ],
+  answers: '{ option, count, share, leading, mine }[]',
+  doc: 'Votes counted per choice: one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals.',
+  example: 'pollsTally({ votes: local.votes, options: block.options, me: identity.ownDids })',
   fn: tally,
 };

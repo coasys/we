@@ -30,6 +30,22 @@ describe('props a template may hand an element', () => {
     expect(refusedProp('href', 'data:text/html,x', true)).toBeTruthy();
   });
 
+  it('checks a picture the design system loads, and each of a video’s tracks, as it checks a src', () => {
+    expect(refusedProp('image', 'javascript:alert(1)', false)).toBeTruthy();
+    expect(refusedProp('image', 'data:text/html,x', false)).toBeTruthy();
+    expect(refusedProp('image', 'https://example.org/face.png', false)).toBeNull();
+    expect(refusedProp('tracks', [{ src: '/captions.vtt' }, { src: 'javascript:x' }], false)).toBeTruthy();
+    expect(refusedProp('tracks', [{ src: '/captions.vtt', kind: 'captions' }], false)).toBeNull();
+  });
+
+  it('refuses where a native form would send its fields, and a field joining a form elsewhere', () => {
+    for (const key of ['action', 'formAction', 'method', 'formMethod', 'enctype', 'formTarget', 'form'])
+      expect(refusedProp(key, 'https://example.org/collect', true), key).toBeTruthy();
+    // A component's prop of the same name is its own, and a link's target is not a form's.
+    expect(refusedProp('form', 'compact', false)).toBeNull();
+    expect(refusedProp('target', '_blank', true)).toBeNull();
+  });
+
   it('leaves ordinary URLs and non-URL props alone', () => {
     expect(refusedProp('href', 'https://example.org/page', true)).toBeNull();
     expect(refusedProp('href', '/space/abc', true)).toBeNull();

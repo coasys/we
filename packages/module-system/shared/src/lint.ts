@@ -16,7 +16,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { freeNames } from '@we/schema-shared';
 
 import type { ModuleDefinition } from './module';
-import { modulePredicatePrefix, modulePredicateViolations } from './module';
+import { isModuleFunctionName, moduleFunctionPrefix, modulePredicatePrefix, modulePredicateViolations } from './module';
 
 export interface ModuleLint {
   problems: string[];
@@ -110,6 +110,20 @@ export function lintModule(
         `panel "${panel.name}" names show/close without open; the host holds the flag, so they are never called`,
       );
     }
+  }
+
+  /*
+    A function's name carries the module's id, so no two modules, and no module and a function
+    catalog, lend the same name: a call has no namespace to tell them apart by.
+  */
+  const lent = new Set<string>();
+  for (const fn of contributes?.functions ?? []) {
+    if (manifest?.id && !isModuleFunctionName(manifest.id, fn.name))
+      problems.push(
+        `function "${fn.name}" must be named with the module's id first, as ${moduleFunctionPrefix(manifest.id)}<Name> — a call has no namespace, so the prefix is what keeps two modules from lending one name`,
+      );
+    if (lent.has(fn.name)) problems.push(`two functions are named "${fn.name}"`);
+    lent.add(fn.name);
   }
 
   if (

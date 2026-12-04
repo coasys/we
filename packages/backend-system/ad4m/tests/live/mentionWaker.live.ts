@@ -15,8 +15,8 @@
  *   relation): woken, naming the line;
  * - the bot's own feed line naming itself: not woken, while the same kind of line by someone else
  *   is;
- * - a post into a channel through WE's own create path (`writePost`, which is what
- *   `spaceStore.createPost` calls): woken, naming the post's root. Its mention link is on the root,
+ * - a post into a channel through WE's own create path (`writePost`, `core.createPost` as the
+ *   composer runs it): woken, naming the post's root. Its mention link is on the root,
  *   which has no text of its own, so only the waker's `Mentioning` query finds it (`via: 'mentions'`).
  *
  * The name in the text is made up for the run, so it is in no profile the executor could know the

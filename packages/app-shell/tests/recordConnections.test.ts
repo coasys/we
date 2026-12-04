@@ -13,7 +13,14 @@ import { createRecordConnections, type RecordConnections } from '../src/shared/s
 import { operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
+
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
 
 /** Hold every write until `land`, as a round trip would; put back after each test. */
 function holdWrites(): () => void {
@@ -38,6 +45,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function build(): RecordConnections {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let connections!: RecordConnections;
     disposers.push(
       reactivity.root(() => {
@@ -48,12 +56,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => ({ id: 'ds', handle, name: 'Space' }),
             currentDatasetEntities: () => [],
+            currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
-        const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [] } });
+        const kinds = createRecordKinds({
+          ...context,
+          shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
+        });
         connections = createRecordConnections({ ...context, kinds });
       }),
     );
@@ -72,7 +84,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   afterEach(() => {
-    registerEntityWriteCheck(null);
+    releaseWriteCheck();
     registerTransactionRunner(runInMemoryTransaction);
     testPredictions.clear();
     for (const dispose of disposers.splice(0)) dispose();
@@ -80,19 +92,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   const ends = { source: 't1', sourceType: 'TaskBlock', target: 't2', targetType: 'TaskBlock' };
 
-  it('keys a connection by its ends’ titles and its label', async () => {
+  it('reads the titles a connection is keyed by, and an id for a record of no kind here', async () => {
     const connections = build();
-    const key = await connections.keyFor(
-      handle,
-      { id: 't1', type: 'TaskBlock' },
-      { id: 't2', type: 'TaskBlock' },
-      'blocks',
-    );
-    expect(key).toBe('Launch → Guide: blocks');
-    // A record of no kind this space has is named by its id.
-    expect(await connections.keyFor(handle, { id: 'x', type: 'Nothing' }, { id: 't2', type: 'TaskBlock' })).toBe(
-      'x → Guide',
-    );
+    expect(
+      await connections.titlesFor(handle, { id: 't1', type: 'TaskBlock' }, { id: 't2', type: 'TaskBlock' }),
+    ).toEqual({
+      sourceTitle: 'Launch',
+      targetTitle: 'Guide',
+    });
+    expect(await connections.titlesFor(handle, { id: 'x', type: 'Nothing' }, { id: 't2', type: 'TaskBlock' })).toEqual({
+      sourceTitle: 'x',
+      targetTitle: 'Guide',
+    });
   });
 
   it('draws a line from the gesture, with the id the write then gives it', async () => {
@@ -108,7 +119,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('never draws a line whose write is refused, and says so to the caller', async () => {
     const connections = build();
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.entity === 'Relationship' && write.kind === 'create')
         throw Object.assign(new Error('refused'), { name: 'PolicyRefusal' });
     });
@@ -118,7 +129,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('rekeys a connection after a record it joins is renamed', async () => {
     const connections = build();
-    const id = await connections.connect(handle, ends, { key: 'Launch → Guide' });
+    const id = await connections.connect(handle, ends, { sourceTitle: 'Launch', targetTitle: 'Guide' });
     const task = (await model('TaskBlock').findOne(handle, { where: { id: 't1' } })) as Row & { save(): Promise<void> };
     task.title = 'Lift-off';
     await task.save();

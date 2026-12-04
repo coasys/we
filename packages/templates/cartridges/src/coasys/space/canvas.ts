@@ -7,6 +7,7 @@ import {
   canvasSeedOptions,
   CARD_LOCALS,
   focusDimWhere,
+  heldRecordForm,
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindGlyph,
@@ -15,7 +16,6 @@ import {
   newNoteModal,
   newThingChooser,
   PLACED_CARD_STYLE,
-  recordFormModal,
   scopeLens,
   SUGGESTION_STYLES,
   TREE_BEHAVIOURS,
@@ -33,6 +33,7 @@ import {
   treeLayout,
   treeStrip,
   vocabularyMap,
+  WORKFLOW,
 } from '@we/template-kit';
 
 import { type Crumb, viewBar } from './bar.ts';
@@ -75,7 +76,7 @@ import { callPath, DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, withView
  */
 export const CALL = `(${PAGE_EXPR}) == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''`;
 const PERSON = `(${PAGE_EXPR}) == 'person' ? navigation.params.did : ''`;
-const WORKFLOW = `(${PAGE_EXPR}) == 'workflows' && workflowStore.open`;
+const WORKFLOW_SHOWN = `(${PAGE_EXPR}) == 'workflows' && ${WORKFLOW('navigation.params.flow')}`;
 /** The Calls group, chosen as a whole. */
 const CALLS = `(${PAGE_EXPR}) == 'calls'`;
 
@@ -98,13 +99,16 @@ const LENS = scopeLens({
   mode: OTHERS,
   scopes: [
     { on: CALL, rest: [`{ 'data.origin': { not: (${CALL}) } }`] },
-    { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceStore.root }"] },
+    { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceSettings.currentSpace.root }"] },
     { on: PERSON, rest: [`{ 'data.author': { not: (${PERSON}) } }`] },
-    { on: WORKFLOW, rest: ["{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }"] },
+    {
+      on: WORKFLOW_SHOWN,
+      rest: [`{ 'data.recordId': { not: ${WORKFLOW('navigation.params.flow')}.records.map(r, r.record) } }`],
+    },
   ],
 });
 /** Something is chosen that the lens can scope to. */
-const SCOPED = `(${CALL}) || (${CALLS}) || (${PERSON}) || (${WORKFLOW})`;
+const SCOPED = `(${CALL}) || (${CALLS}) || (${PERSON}) || (${WORKFLOW_SHOWN})`;
 
 /** The space's canvas — its `canvas` landmark, whose placements are its children. */
 const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
@@ -209,7 +213,7 @@ const GROUPS: Record<string, string> = {
 const GROUP = `(${CALL}) ? 'calls' : (${PERSON}) ? 'people' : ({ ${Object.keys(GROUPS)
   .map((g) => `${g}: '${g}'`)
   .join(', ')} }[${PAGE_EXPR}] ?? '')`;
-const ITEM = `(${CALL}) || (${PERSON}) || ${WORKFLOW}`;
+const ITEM = `(${CALL}) || (${PERSON}) || (${WORKFLOW_SHOWN})`;
 
 /**
  * Where the bar says this is: the Social DNA in focus, or what the tree chose and the group it is in —
@@ -223,10 +227,7 @@ const CRUMBS: Crumb[] = [
         .map(([g, label]) => `${g}: '${label}'`)
         .join(', ')} }[${GROUP}]`,
     },
-    onClick: [
-      { $if: { condition: { $: `(${GROUP}) == 'workflows'` }, then: { $invoke: 'workflowStore.closeWorkflow' } } },
-      { $invoke: 'navigation.navigate', args: [{ $: withView(`navigation.spacePath + '/' + (${GROUP})`) }] },
-    ],
+    onClick: [{ $invoke: 'navigation.navigate', args: [{ $: withView(`navigation.spacePath + '/' + (${GROUP})`) }] }],
     when: `!(${ON_DNA}) && (${GROUP}) != ''`,
   },
   {
@@ -234,7 +235,7 @@ const CRUMBS: Crumb[] = [
       $: [
         `(${CALL}) ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call')`,
         `: (${PERSON}) ? (identity.profiles.find(p, p.did == (${PERSON})).name ?? 'A person')`,
-        `: workflowStore.open.label`,
+        `: ${WORKFLOW('navigation.params.flow')}.label`,
       ].join(' '),
     },
     when: `!(${ON_DNA}) && (${ITEM})`,
@@ -328,7 +329,7 @@ export const canvasPane: SchemaNode = {
               options: {
                 ...canvasSeedOptions({
                   canvas: CANVAS,
-                  members: { id: { $: 'spaceStore.root' }, via: 'children' },
+                  members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
                 }),
                 /*
                   What each card weighs, whenever the tree is shown or the order is a reaction — read
@@ -419,6 +420,7 @@ export const canvasPane: SchemaNode = {
             emptyGradient: 'accent',
             ...canvasEditing({
               canvas: CANVAS,
+              treeOn: TREE_ON,
               // Read old against new in the inspector beside the canvas, as the workshop does.
               onReview: inspect('event.recordId', { $: 'event.recordType' }),
             }),
@@ -455,7 +457,8 @@ export const canvasPane: SchemaNode = {
         { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
       ],
     },
-    recordFormModal({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    // The record form the chooser opens on a kind: the kit's held form, for its Back to the chooser.
+    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     newThingChooser(CANVAS),
     newNoteModal(CANVAS),
   ],

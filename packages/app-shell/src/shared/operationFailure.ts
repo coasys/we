@@ -1,5 +1,7 @@
 import { isOperationError } from '@we/entities';
 
+import { isFileUnavailable } from './fileTable';
+
 /**
  * What a person is told when an operation they asked for did nothing, or `null` when it was said
  * already.
@@ -9,7 +11,8 @@ import { isOperationError } from '@we/entities';
  * words, which are written for the person who pressed. A record the interface on screen may not
  * change, chosen when the operation ran, is said as that: the press reached something the interface
  * was not granted. A space whose own record has not reached this device yet is said as that: the
- * same press succeeds once it has. Anything else (a malformed call, a record that was not there, a backend that
+ * same press succeeds once it has. A file it was handed that this host no longer holds is said as
+ * that: picking it again is the way on. Anything else (a malformed call, a record that was not there, a backend that
  * failed) is said in the host's words, `fallback`: what the runner's own errors say is for whoever
  * wrote the call.
  */
@@ -19,5 +22,6 @@ export function operationFailureMessage(error: unknown, fallback = 'Could not sa
   if (isOperationError(error) && error.code === 'spaceNotReady')
     return 'This space is still arriving. Try again in a moment.';
   if (isOperationError(error) && error.declared) return error.message;
+  if (isFileUnavailable(error)) return (error as Error).message;
   return fallback;
 }

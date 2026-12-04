@@ -47,7 +47,7 @@ function routeContext(baseDepth: number): Record<string, unknown> {
  * The address's segments, as the bag the routes render against names them.
  *
  * Every caller hands this a template's bag, never the raw stores, and in a bag the address is the
- * navigation profile's: `navigation.segments`. Under `routeStore` it is absent, so reading it there
+ * navigation contract's: `navigation.segments`. Under `routeStore` it is absent, so reading it there
  * threw as soon as a template had a keepAlive route, and the section never drew. A tagged accessor
  * is called; a plain list (a test's fake) is read as it is.
  */

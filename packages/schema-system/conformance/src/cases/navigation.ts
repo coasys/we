@@ -233,7 +233,7 @@ export const NAVIGATION_CASES: NavigationScriptCase[] = [
     '/space/abc/board',
     [{ op: 'navigate', args: { to: '~/wall', options: { replace: true } } }, { op: 'back' }],
   ),
-  /* links: an href is drawn where a press on it goes, from the navigation profile alone */
+  /* links: an href is drawn where a press on it goes, from the navigation contract alone */
   S(
     'nav.link-relative',
     "a link to './cards' in a route three segments deep is drawn as the page below that route, and a press goes there",

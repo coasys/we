@@ -5,8 +5,8 @@ is routed to it, and the reference engine that answers one in memory. No backend
 dependencies.
 
 It is WE's implementation of the query semantics in
-[`docs/spec/template/query.md`](../../docs/spec/template/query.md). `@we/backend-shared` re-exports all
-of it, so a backend or the shell reaches it through the contract as before.
+[`docs/spec/query/`](../../docs/spec/query/README.md). Everything that speaks the query language imports
+it from here, the backend contract included: `@we/backend-shared` re-exports none of it.
 
 ## Why it is its own package
 
@@ -36,9 +36,13 @@ describes a read, and the one route into a backend (`routeQuery`) is beside it.
   each change), `getSnapshot` and `dispose`. A snapshot says `initial` for the value the handle opened
   on, and results come as a `LivePage` (`{ results, totalCount? }`). A backend with no live query of
   its own builds one with `createLiveQuery` (a read plus a way to hear changes), `combineLiveQueries`
-  (several into one) or `mapLiveQuery` (a result passed through a function). The conformance suite
+  (several into one) or `mapLiveQuery` (a result passed through a function); `createLiveView` is a
+  handle its holder feeds, one reader's view of something shared. The conformance suite
   holds every backend to the same behaviour: a first result, `initial` only on that one, a snapshot for
-  a later change, and no updates after `dispose`.
+  a later change, and no updates after `dispose`. A failed open is final for a handle; a view from a
+  backend's pool of live reads (`@we/backend-shared`'s `livePool`) may recover from `error` to `ready`.
+- `canonicalJson` — a value as JSON with every object's keys sorted, a Map or a Set by its contents:
+  the text a question is known by when two readers share one subscription.
 
 ## What doesn't
 

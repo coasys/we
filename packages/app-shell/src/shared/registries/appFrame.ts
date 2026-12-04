@@ -5,7 +5,7 @@
  * geometry (its `viewport` reads this), the content viewport's offsets, and the CSS variables that
  * chrome outside the shell's arithmetic reads (`--we-sidebar-width`, `--we-chrome-rail-width`).
  */
-import { type AppFrame, DEFAULT_APP_FRAME } from '@shared/dockGeometry';
+import { type AppFrame, DEFAULT_APP_FRAME } from '@shared/kernels/dockLayout';
 import type { ReactivityPort } from '@we/reactivity';
 import type { PanelFrame, TemplateMeta } from '@we/schema-shared';
 

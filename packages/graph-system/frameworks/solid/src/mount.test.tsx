@@ -951,6 +951,98 @@ describe('carrying a card off the canvas', () => {
     cleanup();
   });
 
+  it('reports the cards a move carried, each once, the dragged one at its own place', async () => {
+    const { surface, dropped, cleanup } = await canvas();
+
+    drag(surface, 120, 90);
+
+    const [end] = dropped as {
+      recordId: string;
+      x: number;
+      y: number;
+      cards: { recordId: string; x: number; y: number }[];
+    }[];
+    expect(end.cards[0]).toMatchObject({ recordId: end.recordId, x: end.x, y: end.y });
+    expect(new Set(end.cards.map((card) => card.recordId)).size).toBe(end.cards.length);
+    cleanup();
+  });
+
+  // A canvas writes its placements from `cards`, and a card inside a call's node is still the canvas's.
+  it('lists a card of the canvas that was dragged out of an opened group', async () => {
+    const tables: Record<string, Record<string, unknown>[]> = {
+      Placement: [
+        { id: 'p1', node: 'found', nodeType: 'TaskBlock', x: 0, y: 0 },
+        { id: 'p2', node: 'call1', nodeType: 'CollectionBlock', x: 600, y: 600 },
+      ],
+      CollectionBlock: [{ id: 'call1', kind: 'call', title: 'Weekly sync' }],
+      TaskBlock: [{ id: 'found', title: 'Found', extractedFrom: 'call1' }],
+    };
+    const { host, surface, dropped, cleanup } = await canvas({
+      host: {
+        query: async (request: {
+          entity: string | string[];
+          where?: Record<string, unknown>;
+          include?: { node?: unknown };
+        }) => {
+          const several = Array.isArray(request.entity);
+          return [request.entity].flat().flatMap((entity) => {
+            let rows = (tables[entity] ?? []).filter((row) =>
+              Object.entries(request.where ?? {}).every(([field, v]) => [v].flat().includes(row[field])),
+            );
+            // A placement read with its `node` included carries the card itself.
+            if (entity === 'Placement' && request.include?.node) {
+              rows = rows.map((row) => {
+                const kind = row.nodeType as string;
+                const card = tables[kind].find((candidate) => candidate.id === row.node);
+                return { ...row, node: { ...card, __subjectClass: kind } };
+              });
+            }
+            return several ? rows.map((row) => ({ ...row, __subjectClass: entity })) : rows;
+          });
+        },
+        models: () => [
+          { name: 'CollectionBlock', identityProperty: 'title', properties: [], relations: [] },
+          { name: 'TaskBlock', identityProperty: 'title', properties: [], relations: [] },
+          {
+            name: 'Placement',
+            properties: [
+              { name: 'nodeType', type: 'string' },
+              { name: 'x', type: 'number' },
+              { name: 'y', type: 'number' },
+            ],
+            relations: [{ name: 'node', target: '', cardinality: 'one' }],
+          },
+        ],
+        defaultDataset: () => 'ds',
+      } as never,
+      seeds: {
+        source: 'canvas',
+        options: {
+          canvas: 'b1',
+          contains: ['TaskBlock'],
+          origin: 'extractedFrom',
+          group: { entity: 'CollectionBlock', where: { kind: 'call' } },
+        },
+      },
+      expansion: { expanders: ['canvas-group'] },
+      open: [entityAddress('ds', 'CollectionBlock', 'call1')],
+    });
+    // The opened card travels out of the call's node: the press below lands on it once it has arrived.
+    const found = () =>
+      [...host.querySelectorAll<HTMLElement>('.we-graph__node')].find((node) => node.textContent?.trim() === 'Found');
+    const arrived = () => /^translate\(0px, 0px\)( scale\(1\))?$/.test(found()?.style.transform ?? '');
+    await until(arrived, 300);
+    expect(arrived()).toBe(true);
+
+    drag(surface, 120, 90);
+
+    const [end] = dropped as { recordId: string; opened?: boolean; cards: { recordId: string }[] }[];
+    expect(end.recordId).toBe('found');
+    expect(end.opened).toBeUndefined();
+    expect(end.cards.map((card) => card.recordId)).toEqual(['found']);
+    cleanup();
+  });
+
   it('hands the cards to a zone the release lands in, and reports no move', async () => {
     const { surface, gathered, dropped, cleanup } = await canvas();
 

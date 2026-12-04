@@ -38,6 +38,8 @@ imports one.
 - **`BackendPorts`** (`shared/src/backendPorts.ts`) — what a host's `BackendConnector.initialize()`
   returns and stores consume through `sessionStore.backendPorts()`. Records are reached through the
   entity proxies in `@we/entities`, which resolve to whatever the adapter registered at connect time.
+  Its `livePool` is the backend's live reads, one subscription per distinct question (see
+  `shared/README.md`).
 - **`RendererDataBindings`** (`shared/src/dataSource.ts`) — the exact `$`-bindings the schema
   renderer reads. `inmemory/tests/portsConformance.test.ts` pins that both adapters expose the same
   surface, so a missing binding is a named test failure rather than a backend that only boots.

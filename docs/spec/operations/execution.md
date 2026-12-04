@@ -8,20 +8,39 @@ here applies whichever it is.
 
 An operation is run by an **invocation**:
 
-| Field          | Value                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| `operation`    | The qualified name, `<namespace>.<name>`.                                                  |
-| `version`      | Optional. The version of the declaring manifest the caller wrote against.                  |
-| `args`         | A JSON object of param name to value. Absent means `{}`.                                   |
-| `invoker`      | The id of the agent the operation acts as. Bound as `invoker`.                             |
-| `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.               |
-| `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)). |
-| `dataset`      | The dataset every step reads and writes.                                                   |
+| Field          | Value                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `operation`    | The qualified name, `<namespace>.<name>`.                                                                 |
+| `version`      | Optional. The version of the declaring manifest the caller wrote against.                                 |
+| `args`         | A JSON object of param name to value. Absent means `{}`.                                                  |
+| `invoker`      | The id of the key the operation acts as. Bound as `invoker`.                                              |
+| `invokerDids`  | Optional. Every id that is the invoker, as a list. Bound as `invokerDids` ([below](#who-the-invoker-is)). |
+| `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.                              |
+| `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)).                |
+| `dataset`      | The dataset every step reads and writes.                                                                  |
 
-For a live call the host MUST fill `invoker` with the agent actually making the call (never a value
-the caller chose), `invokedAt` with the current time, and `invocationId` with a fresh value that no
-other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply that
-invocation's original `invoker`, `invokedAt` and `invocationId`.
+For a live call the host MUST fill `invoker` with the key actually making the call (never a value
+the caller chose), `invokerDids` with what the host knows of whose key it is (never a value the
+caller chose either), `invokedAt` with the current time, and `invocationId` with a fresh value that
+no other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply
+that invocation's original `invoker`, `invokedAt` and `invocationId`.
+
+### Who the invoker is
+
+`invoker` is the key the operation's writes are signed with. A person may speak from several keys
+(one per device), so a record the person wrote on another device names another key as its
+`author`. `invokerDids` is every id that is the invoker, in this order: `invoker` first, then the
+person's other keys, then the id of the person itself, last. Where a host knows no more, or the
+invocation leaves it out, it is `[invoker]`. A list given without `invoker` in it has `invoker` put
+first; a list holding anything but non-empty text fails with static `malformed`.
+
+The two answer different questions:
+
+- **Authorship** is matched against the whole list: a record is the invoker's when its `author` is
+  any of `invokerDids` ([`delete`](#delete) with `own`; `author: { not: { "$": "invokerDids" } }` in a
+  find, for "by somebody else"). What a key wrote while it spoke for the person stays theirs.
+- **Roles** are matched against the person alone, `last(invokerDids)`: a grant names a person, and a
+  grant under one of their keys is not the person holding the role.
 
 An operation reads no clock: `invokedAt` is the only time it knows, so a replay computes the same
 values.
@@ -46,7 +65,7 @@ Before any step runs, `args` is checked against the operation's `params`:
 An expression may read only these names, and nothing else (no host state, no viewer, no clock):
 
 - each declared param, by name;
-- `invoker` and `invokedAt`;
+- `invoker`, `invokerDids` and `invokedAt`;
 - the `as` of every step before it in the same list of steps, or in an enclosing list;
 - inside a `forEach` body, the loop's `as`, and the names bound earlier in the same iteration;
 - inside a comprehension, its variable ([Comprehensions](expressions.md#comprehensions)).
@@ -55,8 +74,8 @@ A name bound inside a `forEach` body is scoped to its iteration and is not visib
 step's own `as` is not visible in its own `when` or body. `returns` sees the names visible after the
 last top-level step.
 
-A called operation runs with its own names: its params (from the call's `args`), `invoker` and
-`invokedAt` (the same as the caller's), and its own steps' names. It sees none of the caller's.
+A called operation runs with its own names: its params (from the call's `args`), `invoker`,
+`invokerDids` and `invokedAt` (the same as the caller's), and its own steps' names. It sees none of the caller's.
 
 Reading a name that is not bound is caught statically ([Static checks](format.md#static-checks)); a
 runner MUST also refuse it at run time, with static `unboundName`, since an operation may reach a
@@ -80,7 +99,7 @@ and one that reads an unbound name is static `unboundName`.
 properties, its relations as the backend reads them, its `id`), never anything a backend uses to
 represent it. An expression reads values, never methods.
 
-**Ids from values.** Where a step takes "a value giving a record or its id" (`id`, `target`,
+**Ids from values.** Where a step takes "a value giving a record or its id" (`id`, `target`, `moveTo`,
 `parent.id`, `scope.anchorId`), the value is read as: a non-empty string is the id; an object with a
 non-empty string `id` is that id; anything else fails with static `malformed` (except where a rule
 below says what no value means). Where it takes a list of records or ids (`targets`, a to-many field),
@@ -131,6 +150,9 @@ the read widened. So the runner rewrites the evaluated where first:
    exists, the operation fails with precondition `recordExists`.
 6. Result: an object of the fields as evaluated in step 2, plus `id`.
 
+With `inverse`, an entity that is not a [leaf](format.md#leaves) among the manifests registered when
+the step runs fails with static `notLeaf`, before anything is written; so does a delete's.
+
 ### `update`
 
 1. The entity is resolved, and `id` is evaluated to an id.
@@ -147,9 +169,24 @@ the read widened. So the runner rewrites the evaluated where first:
 1. The entity is resolved, and `id` is evaluated to an id.
 2. If the record exists (made or read by this operation, or committed), it is deleted in the
    operation's transaction. If it does not, the step does nothing: the state asked for already holds.
-   With `own`, a record that exists, that this operation did not create, and whose `author` is not
-   `invoker` fails with precondition `notOwn` instead.
+   With `own`, a record that exists, that this operation did not create, and that is not the
+   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is none of
+   `invokerDids`; with a field's name, one whose value of that field is none of them.
+
+   With `duplicateOf`, which is evaluated to an id, a record that exists is deleted only when that
+   id names a different record, both are found by a read of the entity under `under` (its `anchorId`
+   evaluated), and the two hold the same value in every `same` field (no value, `''` and `null`
+   alike); otherwise the operation fails with precondition `notDuplicate`.
+
+   With `unanswered`, a record that exists and holds any member in a relation the list names fails
+   with precondition `answered`.
+
 3. Result: no value.
+
+A record a step binds carries `updatedAt` as a number of milliseconds since the epoch: a number is
+kept, text that is wholly a number is read as that number, ISO text as the moment it names, and
+anything else is no value. So an expression ordering
+records by when they were written orders them the same on every backend, whatever each stores.
 
 ### `link` and `unlink`
 
@@ -166,6 +203,22 @@ the read widened. So the runner rewrites the evaluated where first:
 5. Otherwise the target is added (appended, on an ordered relation) or removed, in the operation's
    transaction.
 6. Result: no value.
+
+An `unlink` with `moveTo` runs as one move instead:
+
+1. The entity and `relation` are resolved as above; `target` and `moveTo` are evaluated to ids. A
+   `moveTo` that gives no value fails with static `malformed`: read as "nowhere" it would be a plain
+   `unlink`, which the effect summary did not count. `id` is evaluated, and MAY give no value.
+2. When `id` gives a record other than `moveTo`, the target is taken out of `id`'s relation as a
+   lenient or strict `unlink` would (steps 2 to 5 above). When `id` gives no value, or gives
+   `moveTo`, nothing is taken out, and `strict` asserts nothing.
+3. Then, if `moveTo`'s membership of the relation (as step 2 above defines it, so including what
+   earlier steps of the operation wrote) does not hold the target, the target is added to it
+   (appended, on an ordered relation). If it does, nothing changes: a place an earlier step gave it,
+   such as an ordered `setRelation` with `keep`, is kept.
+4. Both writes are in the operation's transaction, and each is judged by the write check as the
+   `unlink` and the `link` it amounts to would be.
+5. Result: no value.
 
 The backend judges the relation itself: a relation the record's entity does not declare, or a to-one
 relation, is refused by the backend.
@@ -325,19 +378,19 @@ SHA-256 colliding. A runner MUST refuse an empty `invocationId` (static `malform
 
 **The dataset's identity domain.** A dataset that stands for one thing (a space) holds a record
 naming that thing (the space's own `Space` record). Its id is the dataset's **identity domain**: the
-record is written first, before anything else in the dataset, reaches every agent that holds the
+record is written first, before anything else in the dataset, reaches everyone who holds the
 dataset, and never changes. A dataset that names nothing (a personal one, one the host keeps for its
 own configuration) has no domain. The host says which record names a dataset; the runner takes the
 domain from the invocation's dataset, it is not an argument, and no expression reads it. With it,
 an identity names a record within that space and nowhere else: two spaces' `done` are two records,
-as they are two things, while every agent holding one space derives the same id for its `done`. A
+as they are two things, while everyone holding one space derives the same id for its `done`. A
 dataset without a domain keeps the shorter framing, and the same identity in two such datasets gives
 the same id in each, which the data model allows (ids are unique within a dataset).
 
-**A domain that has not arrived.** An agent can hold a dataset that names itself before it holds
+**A domain that has not arrived.** A person can hold a dataset that names itself before it holds
 the record that names it: a member who has joined a space whose own record has not synced to them
 yet. Its domain is then **arriving**. A runner MUST NOT derive an identity id in such a dataset
-without the domain: that id would name another record than every agent holding the record names. An
+without the domain: that id would name another record than everyone holding the record names. An
 identity-keyed `create` there fails with precondition `spaceNotReady`, and nothing the operation
 wrote lands; run again once the record is held, it succeeds. A host that knows the record is coming
 MAY wait for it, briefly, before saying the domain is arriving. Which datasets name themselves is the
@@ -347,7 +400,7 @@ host's to say, as their domain is: a dataset that names nothing is never arrivin
 > states, its roles) is written when the space is made, before it is shared, and an address exists
 > only once it is. Ids derived within the address would differ from the ones the vocabulary was
 > seeded with, so the same slug made after sharing would name a second record. The space's own
-> record exists before the vocabulary and is the same on every agent, shared or not.
+> record exists before the vocabulary and is the same for everyone, shared or not.
 
 > **Why the two never collide.** Without a domain the list has an even number of elements (the
 > empty string, the entity, then a field and a value per field); with one it has an odd number. The
@@ -385,8 +438,8 @@ through the write check.
 
 Preconditions (`find` with `one`, `check`, strict `link`/`unlink`, `expect`) hold **on this replica,
 at the time they are evaluated** (or, for `expect`, at commit). They are not serialisable across
-agents: two agents on two replicas can each pass a check that their writes together break. An
-operation that needs a guarantee across agents cannot get it from this version of the format.
+people: two people on two replicas can each pass a check that their writes together break. An
+operation that needs a guarantee across people cannot get it from this version of the format.
 
 > **Why.** "All or nothing, here" is what every backend can promise, and is what a person pressing a
 > button needs; agreement across replicas is a property of the network beneath, not of the
@@ -402,7 +455,7 @@ ordered by this. An invocation whose args fail the [args check](#args) has no ke
 anyway.
 
 The key orders the runs **one host** starts, and nothing more. It is a queue in that host, not a
-lock in the dataset: another agent's runs, and the same agent's runs on another device, are not in
+lock in the dataset: another person's runs, and the same person's runs on another device, are not in
 it, and [Atomicity](#atomicity)'s rule on preconditions is all that covers them. Two devices pressing
 "react" at once can each find no reaction and each make one.
 
@@ -435,9 +488,12 @@ before they land by running it twice with **one invocation**: first speculativel
 - **The speculative run** is the same runner over a view of the dataset that answers each `find`
   from what the host currently sees — the committed records, with the host's own pending predictions
   laid over them — and records each write instead of making it. It asks the [write check](#the-write-check)
-  as the real run will. What it recorded is the **prediction**.
-- **The real run** is the invocation as this spec describes it, with the same `invocationId` and
-  `invokedAt`.
+  as the real run will, telling it the write is speculative, so a check that reports a refusal to
+  the person reports the real run's and not the speculation's as well. What it recorded is the
+  **prediction**.
+- **The real run** is the invocation as this spec describes it, with the same `invocationId`,
+  `invokedAt`, `invoker` and `invokerDids`. A speculation given fewer of the invoker's ids than the
+  real run would refuse what the real run allows, and draw nothing for a press that works.
 
 Because a created record's id derives from the invocation and the step ([Ids](#ids)), and an
 identity id from the entity and the identity, the records the prediction draws have exactly the ids
@@ -451,7 +507,7 @@ the real run gives them. Reconciling is therefore a matter of ids, not of resemb
 3. When the real run fails, the prediction is withdrawn.
 4. When it succeeds, each read keeps the prediction until that read's answer has moved: its records
    now say what was predicted (the real rows have arrived), or say something else than they did
-   when the run returned (another agent's write landed, and the real rows win). A backstop retires
+   when the run returned (another person's write landed, and the real rows win). A backstop retires
    a prediction no read ever answers.
 5. Predictions are about a dataset, and a host drops them when it stops showing that dataset.
 
@@ -472,6 +528,28 @@ Pinned by: [`backend-inmemory/tests/speculativeRun.test.ts`](../../../packages/b
 [`entities/tests/predictions.test.ts`](../../../packages/entities/tests/predictions.test.ts),
 [`app-shell/tests/invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts).
 
+### Previewing
+
+**Previewing.** A host MAY run an invocation's speculative run alone, to show the one surface that
+asked what it would write while somebody is still choosing — a colour under the pointer, a card
+mid-drag. A preview is never written, has no real run, and is drawn only for the caller that asked
+for it, never into what other surfaces or other speculative runs read. A later preview under the
+same key replaces it; a real invocation that names the key replaces it in the same change that
+draws its own prediction; the caller may end it; a backstop retires it. A preview casts nothing
+and writes nothing, so a host need not confirm one, and it does not report a refusal.
+
+> **Why only the caller's.** A prediction is drawn everywhere because the write is on its way; a
+> preview's writes are not, and drawn everywhere they would be state nobody wrote on every surface,
+> put there by whoever asked. And a real invocation speculated over its own preview would read the
+> previewed value: a write guarded on the value differing would predict nothing, and the surface
+> would show the old value until the real rows arrived.
+
+Implemented by: [`predictions/previews.ts`](../../../packages/entities/src/predictions/previews.ts)
+(one surface's preview layer), [`invokeOperation.ts`](../../../packages/app-shell/src/shared/invokeOperation.ts)
+(`preview`, `replacesPreview`).
+Pinned by: [`app-shell/tests/invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts),
+[`entities/tests/predictions.test.ts`](../../../packages/entities/tests/predictions.test.ts).
+
 ## The write check
 
 Every primitive write an operation makes (each create, edit, delete, relation add and remove) MUST
@@ -481,7 +559,7 @@ A write the check refuses fails the operation with precondition `refused`, carry
 reason as its message, and (by [atomicity](#atomicity)) leaves nothing behind.
 
 **The check sees the transaction's own staged writes.** A write to a record the operation created
-earlier is judged against that staged record, with the agent who wrote it as its author; a write to a record it
+earlier is judged against that staged record, with the key that wrote it as its author; a write to a record it
 edited or deleted earlier is judged against the edit or the absence. Reads (`find`) do not see staged
 writes; the check does.
 
@@ -539,7 +617,7 @@ way; the fault is in the definition or the call.
 | `ambiguous`       | A `find` with `one` matched more than one record.                                                                  |
 | `alreadyLinked`   | A strict `link`'s target is already a member.                                                                      |
 | `notLinked`       | A strict `unlink`'s target is not a member.                                                                        |
-| `notOwn`          | A `delete` with `own` named a record somebody other than the invoker made.                                         |
+| `notOwn`          | A `delete` with `own` named a record that is not the invoker's: made by somebody else, or about somebody else.     |
 | `recordExists`    | A `create`'s derived id is already held: most often a replay, or the same identity made again.                     |
 | `expectChanged`   | An `expect` find's answer changed before commit.                                                                   |
 | `refused`         | The write check refused a write.                                                                                   |
@@ -577,24 +655,30 @@ Walk every step of the operation, through every `forEach` body and into every ca
 (each callee once per path), **ignoring `when`**: the summary says what the operation could write,
 not what one run will. Record, per entity:
 
-| Step                               | Verbs recorded                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `create`                           | `create` on its entity; with a `parent`, `add:<parent.relation>` on `parent.entity`, or on `*` when the parent names no entity. |
-| `update`                           | `edit`                                                                                                                          |
-| `delete`                           | `delete`; `deleteOwn` with `own`                                                                                                |
-| `link`                             | `add:<relation>`                                                                                                                |
-| `unlink`                           | `remove:<relation>`                                                                                                             |
-| `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                    |
-| `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                              |
+| Step                               | Verbs recorded                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `create`                           | `create` on its entity; with a `parent`, `add:<parent.relation>` on `parent.entity`, or on `*` when the parent names no entity.       |
+| `update`                           | `edit`                                                                                                                                |
+| `delete`                           | `delete`; `deleteOwn` with `own`; `deleteRestorable` with `inverse`; `deleteDuplicate` with `duplicateOf`; `detach` with `unanswered` |
+| `link`                             | `add:<relation>`                                                                                                                      |
+| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                                  |
+| `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                          |
+| `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                                    |
 
 - A literal `entity` records under its name. A chosen entity records under each name in its `oneOf`,
   and under each category in `oneOf` in `categories`, as the category itself, never expanded into its
   members.
-- A `relation` given as an expression is recorded as `*` (`add:*`, `remove:*`).
+- A `relation` given as an expression is recorded as `*` (`add:*`, `remove:*`, `move:*`).
 - `bulk` is true when any write sits inside a `forEach`, directly or through a call made from one.
-- `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink`, and every
-  `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot reach beyond the
-  invoker's own records with it, and taking back what one gave destroys nothing of anybody else's.
+- `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink` without
+  `moveTo`, and every `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot
+  reach beyond the invoker's own records with it, and taking back what one gave destroys nothing of
+  anybody else's. `deleteRestorable` is not destructive: it removes only a [leaf](format.md#leaves),
+  which nothing points at, and the run keeps how to make it again. `deleteDuplicate` is not
+  destructive: the run deletes only a record another one, which stays, says again. `detach` is not
+  destructive: the run deletes only a record holding nothing at all, which nobody has answered or
+  reacted to. `move:` is not destructive either: the run cannot end with the target held by
+  neither holder, so what it takes out of one it puts in the other, and destroys nothing.
 - Entity and category keys, and each list of verbs, are sorted by code point.
 
 An operation **writes** when `entities` or `categories` is non-empty. One that writes nothing (only
@@ -608,6 +692,105 @@ reads and checks) is not a write.
 > make a generic write (delete these records, edit this record) need settings permission to delete
 > a post, and give anyone who holds it every entity the category reaches. Judging the entity passed
 > gives each call exactly what the same write made on its own would need.
+
+## Inverses
+
+A caller MAY ask a run for its **inverse**: the writes that undo it, each guarded by what the run left.
+An implementation that offers undo MUST record it as this section says, and a host that replays one
+MUST check it as [Replaying an inverse](#replaying-an-inverse) says. Only a real run records one: it
+reads what is committed, which is what the undo's guards compare with.
+
+```json
+{
+  "groups": [
+    {
+      "writes": [
+        { "set": { "entity": "Item", "id": "a", "expect": { "title": "second" }, "fields": { "title": "start" } } },
+        {
+          "remove": {
+            "entity": "Card",
+            "id": "c",
+            "expect": { "title": "Fresh" },
+            "parent": { "id": "p", "relation": "children" }
+          }
+        },
+        {
+          "make": {
+            "entity": "Card",
+            "id": "old",
+            "fields": { "title": "Old" },
+            "parent": { "id": "p", "relation": "children" },
+            "unless": { "title": "Old" }
+          }
+        },
+        { "link": { "entity": "Item", "id": "from", "relation": "contents", "target": "x" } },
+        { "unlink": { "entity": "Item", "id": "to", "relation": "contents", "target": "x" } },
+        { "relate": { "entity": "Item", "id": "h", "relation": "cites", "expect": ["a"], "targets": ["c"] } }
+      ]
+    }
+  ]
+}
+```
+
+One run is one group. Its writes are the reverse of the order the run made them:
+
+| Forward write                                          | Recorded                                                                                                                                                         |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update`                                               | `set`: `expect` the fields as written, `fields` what each held before. A record updated twice keeps the first before-value and the last written value per field. |
+| `create` with `inverse`                                | `remove`, with `expect` the fields as created and as any later `update` in the run left them, and the create's evaluated `parent`.                               |
+| `delete` with `inverse`                                | `make`, from the `fields` the step names, the `id` the record had, and its evaluated `parent` and `unless`.                                                      |
+| `delete` with `duplicateOf`                            | Nothing: the record that stays says what it did, and an undo must not bring a duplicate back.                                                                    |
+| `link` (one that added)                                | `unlink` of the same target.                                                                                                                                     |
+| `unlink` (one that removed)                            | `link` of the same target. An `unlink` with `moveTo` records both: the `unlink` from `moveTo` and the `link` back to `id`.                                       |
+| `setRelation`                                          | `relate`: `expect` the members written, `targets` the members before.                                                                                            |
+| `create` without `inverse`, `delete` without `inverse` | Nothing can undo the run: its inverse is `null`.                                                                                                                 |
+
+- **Values.** No value, `''` and `null` are recorded as `null`, which a write takes as "no value".
+  Every other value is recorded as the backend stored it, raw: a guard compares stored values with
+  recorded ones, and nothing is normalised on either side. A relation's members are recorded as ids.
+- **The field budget.** When a delete's kept fields are over 16 KB as JSON, the run records no
+  inverse (`null`). The delete still happens.
+- **Destroyed.** A run whose inverse is `null` because of a delete (without `inverse`, or over the
+  budget) says so, so a host forgets any older undo that may name the record it deleted. One that is
+  `null` because of a create destroyed nothing.
+
+The format's operations vectors pin it: the cases whose `inverse` is true record the run's inverse in
+their outcome ([Conformance](conformance.md)).
+
+### Replaying an inverse
+
+A host replays an inverse to undo a run, and the inverse a replay answers with to redo it. The replay
+is the host's own code, never an operation a template or a bundle can invoke or hand an inverse to:
+its deletes are judged by its guards, not confirmed. It MUST:
+
+1. Refuse the whole replay, writing nothing, when the caller pressing undo may not write an entity a
+   write names, or the entity is an access-control one.
+2. Take the groups last first, and each group's writes in order. Check every write's guard before
+   making any write, each against what is committed with the replay's earlier writes laid over it:
+   - `set`: the record exists, and every `expect` field equals the stored value (raw values; no value,
+     `''` and `null` equal; lists entry by entry).
+   - `remove`: the same, and the record holds nothing in any to-many relation, and no relation of
+     any registered entity whose `target` is the record's entity holds it: nothing has been put in it
+     or pointed at it since it was made.
+   - `make`: with `unless`, no record of the entity matching it (under `parent`, when given) exists:
+     it is back already.
+   - `link`: the target is not in the relation; `unlink`: it is. `relate`: the relation holds exactly
+     `expect`, in any order.
+3. If any guard fails, write nothing and answer **not applied**. Half an undo is worse than none.
+4. Otherwise make every write in one transaction, each through the backend's write check. A `make`
+   creates the record with an id derived from the replay's own invocation id and the write's position
+   in the replay (as a top-level step's would be, [Ids](#ids)), and the replay answers the id the
+   record had (the `make`'s `id`) beside the one it has now, so a host can rename it in older undos.
+5. Answer **applied**, with the inverse of what it wrote: a `set` with `expect` and `fields` swapped,
+   a `remove` for each `make` (the new id, `expect` the fields made, the same `parent`), a `make` for
+   each `remove` (with its `parent`), a `link` for each `unlink` and the reverse, and a `relate` with
+   `expect` and `targets` swapped, in the reverse order.
+
+A host SHOULD draw a replay before it lands as it draws an operation, from a speculative replay over
+what it holds.
+
+The format's operations vectors pin it: a case with `revert` replays that inverse and records whether
+it applied ([Conformance](conformance.md)).
 
 ### Permission and confirmation
 
@@ -634,6 +817,8 @@ anything written beside the operation:
 ---
 
 Implemented by: [`run.ts`](../../../packages/entities/src/operations/run.ts) (`runOperation`),
+[`inverse.ts`](../../../packages/entities/src/operations/inverse.ts) (what a run records, the leaf rule),
+[`revert.ts`](../../../packages/entities/src/operations/revert.ts) (`revertInverse`),
 [`ids.ts`](../../../packages/entities/src/operations/ids.ts) (`deriveRecordId`),
 [`errors.ts`](../../../packages/entities/src/operations/errors.ts),
 [`effects.ts`](../../../packages/entities/src/operations/effects.ts) (`effectSummary`),

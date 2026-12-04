@@ -1,9 +1,8 @@
 import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared';
 import { field } from '@we/template-kit';
 
-import { aiForms, aiModelsSection, aiSetupFlow, aiSetupHeading } from './AiSettings.schema.ts';
+import { aiForms, aiModelsSection, aiSetupFlow, aiSetupHeading, modelAdminError } from './AiSettings.schema.ts';
 import { brandMark } from './brandMark';
-import { runtimeError } from './RuntimeSettings.schema.ts';
 
 /**
  * A scale step, rotated off the primary hue.
@@ -533,7 +532,7 @@ const settingUpState: SchemaNode = {
 /**
  * A first run's last step: where the new account's AI runs. Asked once the identity exists and its
  * profile is published, while the app waits behind this screen — and only where there is something
- * to choose (`runtimeStore.openAiStep`): a node with a model already, or a connection that may not
+ * to choose (`modelAdminStore.openAiStep`): a node with a model already, or a connection that may not
  * change the node's AI, goes straight on to the app.
  *
  * The choice and what each answer opens are the AI settings' own (`aiSetupFlow`), so the step and
@@ -553,7 +552,7 @@ const aiSetupStep: SchemaNode = {
       props: { width: '100%', maxWidth: '680px', gap: '500', px: '400' },
       $localState: {
         // The first card offered is chosen to begin with: this device where it can be used.
-        aiSetup: { type: 'string', initial: { $: 'first(runtimeStore.aiSetupOptions)' } },
+        aiSetup: { type: 'string', initial: { $: 'first(modelAdminStore.aiSetupOptions)' } },
       },
       children: [
         aiSetupHeading('step'),
@@ -574,9 +573,9 @@ const aiSetupStep: SchemaNode = {
             },
           ],
         },
-        // The step's own error slot, as every page with a runtime section has: an install refused, or
+        // The step's own error slot, as every page with an AI section has: an install refused, or
         // this device that could not be read, says so here rather than nowhere.
-        runtimeError,
+        modelAdminError,
         {
           type: 'Row',
           props: { gap: '300', ay: 'center', ax: 'end', wrap: true },
@@ -584,7 +583,7 @@ const aiSetupStep: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.localAi.installing' },
+                condition: { $: 'modelAdminStore.localAi.installing' },
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted', flex: '1 1 200px' },
@@ -598,7 +597,7 @@ const aiSetupStep: SchemaNode = {
                 condition: { $: "local.aiSetup == 'skip'" },
                 then: {
                   type: 'we-button',
-                  props: { variant: 'solid', onClick: { $invoke: 'runtimeStore.skipAiSetup' } },
+                  props: { variant: 'solid', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
                   children: ['Continue without AI'],
                 },
                 else: {
@@ -607,7 +606,7 @@ const aiSetupStep: SchemaNode = {
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'runtimeStore.skipAiSetup' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
                       children: ['Skip for now'],
                     },
                     {
@@ -616,9 +615,9 @@ const aiSetupStep: SchemaNode = {
                         variant: 'solid',
                         // Something to continue with: a model, or local AI on its way.
                         disabled: {
-                          $: '!(count(runtimeStore.aiModels) || runtimeStore.localAi.installing || runtimeStore.localAi.installed)',
+                          $: '!(count(modelAdminStore.aiModels) || modelAdminStore.localAi.installing || modelAdminStore.localAi.installed)',
                         },
-                        onClick: { $invoke: 'runtimeStore.finishAiSetup' },
+                        onClick: { $invoke: 'modelAdminStore.finishAiSetup' },
                       },
                       children: ['Continue'],
                     },
@@ -685,9 +684,7 @@ const bootFailure: SchemaNode = {
         {
           type: 'we-text',
           props: { color: 'text-muted', textAlign: 'center' },
-          children: [
-            { $: '`${templateStore.brand.name} could not connect to the data layer that holds your account.`' },
-          ],
+          children: [{ $: '`${appearance.brand.name} could not connect to the data layer that holds your account.`' }],
         },
         {
           type: '$if',

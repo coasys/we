@@ -45,7 +45,7 @@ export const profileEditor: SchemaNode = {
                 placeholder: 'First name',
                 value: { $: 'identity.ownProfile.firstName' },
                 onChange: {
-                  $invoke: 'profileStore.updateOwnProfile',
+                  $invoke: 'identity.updateOwnProfile',
                   args: [{ firstName: { $: 'arg.detail' } }],
                 },
               },
@@ -62,7 +62,7 @@ export const profileEditor: SchemaNode = {
                 placeholder: 'Last name',
                 value: { $: 'identity.ownProfile.lastName' },
                 onChange: {
-                  $invoke: 'profileStore.updateOwnProfile',
+                  $invoke: 'identity.updateOwnProfile',
                   args: [{ lastName: { $: 'arg.detail' } }],
                 },
               },
@@ -81,7 +81,7 @@ export const profileEditor: SchemaNode = {
             placeholder: 'yourhandle',
             value: { $: 'identity.ownProfile.handle' },
             onChange: {
-              $invoke: 'profileStore.updateOwnProfile',
+              $invoke: 'identity.updateOwnProfile',
               args: [{ handle: { $: 'arg.detail' } }],
             },
           },
@@ -98,7 +98,7 @@ export const profileEditor: SchemaNode = {
             placeholder: 'Tell us about yourself...',
             value: { $: 'identity.ownProfile.bio' },
             onChange: {
-              $invoke: 'profileStore.updateOwnProfile',
+              $invoke: 'identity.updateOwnProfile',
               args: [{ bio: { $: 'arg.detail' } }],
             },
           },
@@ -116,7 +116,7 @@ export const profileEditor: SchemaNode = {
             longitude: { $: 'identity.ownProfile.location.longitude' },
             placeholder: 'Pin your location on the globe…',
             onChange: {
-              $invoke: 'profileStore.updateOwnLocation',
+              $invoke: 'identity.updateOwnLocation',
               args: [
                 {
                   latitude: { $: 'arg.detail.latitude' },
@@ -149,7 +149,7 @@ export const profileEditor: SchemaNode = {
                     placeholder: 'City',
                     value: { $: 'identity.ownProfile.location.city' },
                     onChange: {
-                      $invoke: 'profileStore.updateOwnLocation',
+                      $invoke: 'identity.updateOwnLocation',
                       args: [{ city: { $: 'arg.detail' } }],
                     },
                   },
@@ -166,7 +166,7 @@ export const profileEditor: SchemaNode = {
                     placeholder: 'Country',
                     value: { $: 'identity.ownProfile.location.country' },
                     onChange: {
-                      $invoke: 'profileStore.updateOwnLocation',
+                      $invoke: 'identity.updateOwnLocation',
                       args: [{ country: { $: 'arg.detail' } }],
                     },
                   },
@@ -232,8 +232,8 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
             placeholderIcon: 'panorama',
             uploadLabel: 'Upload cover image',
             editLabel: 'Change cover image',
-            onImageChange: { $invoke: 'profileStore.updateProfileImage', args: ['coverImage', { $: 'arg' }] },
-            onImageRemove: { $invoke: 'profileStore.clearProfileImage', args: ['coverImage'] },
+            onImageChange: { $invoke: 'identity.setOwnProfileImage', args: ['coverImage', { $: 'arg' }] },
+            onImageRemove: { $invoke: 'identity.setOwnProfileImage', args: ['coverImage', null] },
           },
         },
       ),
@@ -275,8 +275,8 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
                 uploadLabel: 'Add photo',
                 editLabel: 'Change photo',
                 fontSize: '200',
-                onImageChange: { $invoke: 'profileStore.updateProfileImage', args: ['avatar', { $: 'arg' }] },
-                onImageRemove: { $invoke: 'profileStore.clearProfileImage', args: ['avatar'] },
+                onImageChange: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', { $: 'arg' }] },
+                onImageRemove: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', null] },
               },
             },
           ),

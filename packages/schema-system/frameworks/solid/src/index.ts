@@ -1,6 +1,5 @@
-export { RenderSchema } from './SchemaRenderer';
+export { RenderSchema, useEnclosingBag } from './SchemaRenderer';
 export type { PassScope } from './SchemaRenderer';
-export { resetSubscriptionPool, subscriptionPoolConfig } from './subscriptionPool';
 
 /*
   The measuring half of a surface, for hosts.

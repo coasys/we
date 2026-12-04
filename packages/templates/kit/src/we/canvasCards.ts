@@ -5,24 +5,28 @@
  * Shared by every canvas that makes things — the workshop's and the Coasys space's — so the chooser,
  * the composer and where the new card lands are one behaviour. A canvas route declares `CARD_LOCALS`
  * and the space's colours by kind (`typeStyles`, `KIND_STYLES_QUERY`), binds `onCanvasDoubleClick` to
- * `askWhatGoesHere`, and places `newThingChooser` and `newNoteModal`. Each kind is drawn in its colour
+ * `askWhatGoesHere`, and places `newThingChooser`, `newNoteModal` and the kit's `heldRecordForm`
+ * (with `back: BACK_TO_CHOOSER`), which the chooser opens on the kind picked. Each kind is drawn in its colour
  * (`kindColour.ts`), as its cards on the canvas are.
  */
 import { composerModal } from '@we/schema-kit';
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { LocalStateField, SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { openRecordForm, recordFormLocals } from './heldRecordForm.ts';
 import { kindDisc, kindGlyph } from './kindColour.ts';
 import { typePicker } from './typePicker.ts';
 
 /** The locals a canvas route declares for these. All ephemeral: nothing here survives a reload. */
-export const CARD_LOCALS = {
+export const CARD_LOCALS: Record<string, LocalStateField> = {
   /** Where a double-click landed, in world units — where whatever is made next goes. */
   newAt: { type: 'object', initial: null },
   chooserOpen: { type: 'boolean', initial: false },
   newNoteOpen: { type: 'boolean', initial: false },
   /** The composer over the selected note. Reads the selection rather than copying an id. */
   noteOpen: { type: 'boolean', initial: false },
-} as const;
+  /** The record form the chooser opens on a kind — see `heldRecordForm`. */
+  ...recordFormLocals(),
+};
 
 /**
  * What a double-click on empty canvas does: remember the point, and ask what goes there.
@@ -74,10 +78,9 @@ export const BACK_TO_CHOOSER: SchemaProp[] = [{ $setLocal: 'chooserOpen', value:
  * tasks and events. Each card's glyph is drawn in its kind's colour, on its kind's tint, as the
  * kind's cards are on the canvas.
  *
- * A composed kind opens the composer. Anything else opens the generic form through `createOnCanvas`,
- * which remembers the canvas and the point, and then switches the form to the chosen model — two
- * actions, because the first opens on whatever model comes first and the second is the one that says
- * which. Nothing is written until the form or the composer is saved.
+ * A composed kind opens the composer. Anything else opens the record form held in the route's locals
+ * (`openRecordForm`) on the kind picked, aimed at the canvas and the point. Nothing is written until
+ * the form or the composer is saved.
  */
 export function newThingChooser(canvas: SchemaProp): SchemaNode {
   const close: SchemaProp = { $setLocal: 'chooserOpen', value: false };
@@ -104,13 +107,7 @@ export function newThingChooser(canvas: SchemaProp): SchemaNode {
                 $if: {
                   condition: { $: `${kind}.via == 'composer'` },
                   then: { $setLocal: 'newNoteOpen', value: true },
-                  else: [
-                    {
-                      $invoke: 'recordStore.createOnCanvas',
-                      args: [canvas, { $: 'local.newAt.x' }, { $: 'local.newAt.y' }],
-                    },
-                    { $invoke: 'recordStore.setRecordEntity', args: [{ $: `${kind}.value` }] },
-                  ],
+                  else: openRecordForm({ entity: { $: `${kind}.value` }, canvas, at: { $: 'local.newAt' } }),
                 },
               },
             ],

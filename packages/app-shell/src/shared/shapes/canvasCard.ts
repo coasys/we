@@ -6,7 +6,7 @@
  * content. Everything else used to draw its label and nothing more, so a task on the workshop's
  * canvas was a title on a coloured square: no state, no due date, and no sign that it was a task at
  * all rather than a note that happened to be short. This is the rest, derived from the model's own
- * declaration (`recordStore.displays`), so a model a community defined this morning gets a full card
+ * declaration (`entities.displays`), so a model a community defined this morning gets a full card
  * with nothing written for it.
  *
  * Two halves, split where the data/code line falls. {@link canvasCard} is computation the expression
@@ -83,7 +83,7 @@ export interface CanvasCardInput {
   label: string;
   /** The record's scalar properties, as the canvas seed read them. */
   data: Record<string, unknown> | undefined;
-  /** `recordStore.displays[type]`, or undefined for a model the store does not know. */
+  /** `entities.displays[type]`, or undefined for a model the store does not know. */
   display: RecordDisplay | undefined;
   /** The space's task states, for a value from that vocabulary. */
   states: readonly CanvasCardState[];

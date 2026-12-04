@@ -114,7 +114,7 @@ export const TaskBlock: CoreEntityDef = {
         predicate: 'we://status',
         options: ['todo', 'doing', 'done'],
         // And the space's own states are the real list, where a host can resolve one — see
-        // `vocabulary` on the declaration, and `spaceStore.offeredTaskStates`, which is where the
+        // `vocabulary` on the declaration, and `vocabulary.offeredTaskStates`, which is where the
         // community's `TaskState` records are resolved against these defaults.
         vocabulary: 'taskState',
         interpretationHint:
