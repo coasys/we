@@ -53,7 +53,8 @@ export interface IdentitySession {
   identityStatusError: Accessor<string>;
   /**
    * Read who this device speaks for again, the status with it — a device added or removed changes
-   * which authors are this person's.
+   * which authors are this person's, and an unlink re-keys the agent, whose DID the shell compares
+   * against.
    */
   refreshMe: () => Promise<void>;
 }
@@ -75,6 +76,10 @@ export interface IdentityStore {
   did: Accessor<string>;
   /** This device's id in the log (`d1`), or empty. */
   keyId: Accessor<string>;
+  /** The log names this computer's key revoked. */
+  thisDeviceRevoked: Accessor<boolean>;
+  /** The log names this computer's key unlinked, here or from another device: it no longer speaks for the person. */
+  thisDeviceUnlinked: Accessor<boolean>;
   /** The key log, newest first, as Settings → Security → Key log draws it. */
   keyLog: Accessor<KeyLogRow[]>;
   keyLogLoaded: Accessor<boolean>;
@@ -136,7 +141,8 @@ export function createIdentityStore({
 }: {
   reactivity: ReactivityPort;
   /** Where "start without an identity" is remembered for this device. */
-  platform: Pick<PlatformPort, 'storage'>;
+  /** Its storage, and the window's focus: what another device did meanwhile is read on coming back. */
+  platform: Pick<PlatformPort, 'storage' | 'listen'>;
   sessionStore: IdentitySession;
 }): IdentityStore {
   const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
@@ -263,6 +269,19 @@ export function createIdentityStore({
     untrack(() => void readLog(identity, person));
   });
 
+  /*
+    And when the person comes back to the app: what another device did meanwhile (asked for the master
+    key, sent it here, named a device) reaches this computer only by reading again. Not while a
+    change runs, whose own end reads everything.
+  */
+  effect(() => {
+    if (!ready() || !port()) return;
+    const again = () => {
+      if (!untrack(busy)) void refresh();
+    };
+    onCleanup(platform.listen('focus', again));
+  });
+
   effect(() => {
     const identity = port();
     if (!identity?.onFork) return;
@@ -315,6 +334,8 @@ export function createIdentityStore({
     statusLoaded,
     did,
     keyId,
+    thisDeviceRevoked: () => status()?.revoked != null,
+    thisDeviceUnlinked: () => status()?.unlinked != null,
     keyLog: memo(() => keyLogRows(events(), keyId() || null)),
     keyLogLoaded,
     forked: () => fork() !== null,

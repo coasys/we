@@ -3,6 +3,7 @@
  * degrades on an executor that predates them.
  */
 import type { DeviceView, IdentityLog, IdentityStatus, SignedHead } from '@coasys/ad4m';
+import { UnlinkUncertainError } from '@we/backend-shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Ad4mCustodyState, createAd4mIdentityPort, readKeyLog } from './identityPort';
@@ -96,7 +97,7 @@ describe('the AD4M identity port', () => {
           head,
           fork: null,
           storeBehind: { since: 1_700_000_000, seq: 0 },
-          store: null,
+          store: { url: 'https://store.example', trusted: true },
         } satisfies IdentityStatus,
         devices: [
           {
@@ -115,18 +116,8 @@ describe('the AD4M identity port', () => {
             bot: null,
             expires: null,
             addedSeq: 1,
-            unlinkedSeq: null,
-            revokedSeq: 2,
-            thisDevice: false,
-          },
-          {
-            keyId: 'd3',
-            sign: 'z6MkThree',
-            bot: null,
-            expires: null,
-            addedSeq: 3,
-            unlinkedSeq: 4,
-            revokedSeq: null,
+            unlinkedSeq: 2,
+            revokedSeq: 3,
             thisDevice: false,
           },
         ] satisfies DeviceView[],
@@ -141,11 +132,10 @@ describe('the AD4M identity port', () => {
     const devices = await port.devices!();
     expect(devices.map((d) => [d.keyId, d.thisDevice, d.unlinkedSeq, d.revokedSeq])).toEqual([
       ['d1', true, null, null],
-      ['d2', false, null, 2],
-      ['d3', false, 4, null],
+      ['d2', false, 2, 3],
     ]);
     // Each device carries the DID its links are authored under, so the shell never builds one.
-    expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo', 'did:key:z6MkThree']);
+    expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
   });
 
   it('turns the key log and devices on against an executor that answers', async () => {
@@ -170,6 +160,54 @@ describe('the AD4M identity port', () => {
     expect(log.events.map((e) => e.op)).toEqual(['incept', 'unknown']);
   });
 
+  it('unlinks this computer through the executor, with no custody service', async () => {
+    const c = client({});
+    const unlinkSelf = vi.fn(async () => head);
+    const port = createAd4mIdentityPort({ identity: { ...c.identity, unlinkSelf } });
+    await expect(port.unlinkSelf()).resolves.toBeUndefined();
+    expect(unlinkSelf).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [Object.assign(new Error('no-identity: this agent has none'), { status: 409 }), /not linked to an identity/],
+    [Object.assign(new Error('not-listed: d9'), { status: 409 }), /doesn't list this computer/],
+    [Object.assign(new Error('key-dead: d1'), { status: 409 }), /already unlinked/],
+    [
+      Object.assign(new Error('cannot-retire-key: the wallet said no'), { status: 409 }),
+      /could not be taken out of use/,
+    ],
+    [Object.assign(new Error('forbidden'), { status: 403 }), /not allowed/],
+  ])('says why the executor refused to unlink this computer (%#)', async (refusal, words) => {
+    const c = client({});
+    const port = createAd4mIdentityPort({
+      identity: {
+        ...c.identity,
+        unlinkSelf: async () => {
+          throw refusal;
+        },
+      },
+    });
+    await expect(port.unlinkSelf()).rejects.toThrow(words);
+  });
+
+  it.each([
+    [new Error('socket closed')],
+    [Object.assign(new Error('the key is unlinked but still in the wallet'), { status: 500 })],
+  ])('says an unlink with no definite answer may have happened (%#)', async (failure) => {
+    const c = client({});
+    const port = createAd4mIdentityPort({
+      identity: {
+        ...c.identity,
+        unlinkSelf: async () => {
+          throw failure;
+        },
+      },
+    });
+    const error = await port.unlinkSelf().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnlinkUncertainError);
+    expect((error as Error).message).toBe('This computer may already be unlinked. Check again, or try again.');
+  });
+
   it('passes forks on', () => {
     let handler: ((event: unknown) => void) | undefined;
     const c = { ...client({}), on: (_type: 'identity-fork', h: (event: unknown) => void) => ((handler = h), () => {}) };
@@ -184,7 +222,8 @@ describe('the AD4M identity port with a custody service', () => {
   const custody = (state: Partial<Ad4mCustodyState> = {}) => ({
     open: vi.fn(async () => 'done' as const),
     publicState: vi.fn(
-      async () => ({ did: DID, holdsMaster: { index: 0 }, unlock: 'os', ...state }) as Ad4mCustodyState,
+      async () =>
+        ({ did: DID, holdsMaster: { index: 0 }, unlock: 'os', encMismatch: false, ...state }) as Ad4mCustodyState,
     ),
   });
 
@@ -201,10 +240,81 @@ describe('the AD4M identity port with a custody service', () => {
     expect(await port.capabilities()).toMatchObject({ masterKey: true, linkDevice: true });
     expect(await port.change!({ kind: 'revoke', keyId: 'd2' })).toBe('done');
     expect(host.open).toHaveBeenCalledWith({ kind: 'revoke', keyId: 'd2' });
-    expect(await port.change!({ kind: 'unlink', keyId: 'd2' })).toBe('done');
-    expect(host.open).toHaveBeenCalledWith({ kind: 'unlink', keyId: 'd2' });
     // An empty reason is no reason: nothing blocks the change.
-    expect(await port.custody!()).toEqual({ did: DID, holdsMaster: true, unlock: 'os', blocked: null });
+    expect(await port.custody!()).toEqual({
+      did: DID,
+      holdsMaster: true,
+      unlock: 'os',
+      blocked: null,
+      devices: [],
+      endedHolders: [],
+      requests: [],
+      masterWaiting: false,
+      encMismatch: false,
+    });
+  });
+
+  it('carries the custody service’s word that this computer lost its enc key', async () => {
+    const port = createAd4mIdentityPort(client({ status: {} }), custody({ holdsMaster: null, encMismatch: true }));
+    const view = await port.custody!();
+    expect(view.encMismatch).toBe(true);
+    expect(view.holdsMaster).toBe(false);
+  });
+
+  it('reads a custody service that predates the enc-key check as no mismatch', async () => {
+    const older = custody();
+    older.publicState.mockResolvedValue({ did: DID, holdsMaster: { index: 0 }, unlock: 'os' } as Ad4mCustodyState);
+    const view = await createAd4mIdentityPort(client({ status: {} }), older).custody!();
+    expect(view.encMismatch).toBe(false);
+  });
+
+  it('reads the private record’s names, the waiting requests and a master key waiting here', async () => {
+    const port = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({
+        devices: [
+          { keyId: 'd1', name: 'Desktop', kind: 'desktop-app', holdsMaster: true },
+          { keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'offered' },
+          { keyId: 'd3', name: 'Box', kind: 'server', holdsMaster: false },
+        ],
+        requests: [
+          { id: 'r1', kind: 'send-master', by: 'd2', keyIds: [], expires: 99 },
+          { id: 'r2', kind: 'confirm-revoke', by: 'd2', keyIds: ['d3'], expires: 99 },
+          // A kind this app cannot answer is left for one that can.
+          { id: 'r3', kind: 'rotate-everything', by: 'd2', keyIds: [], expires: 99 },
+        ],
+        endedHolders: ['d4'],
+        masterWaiting: true,
+      }),
+    );
+    const view = await port.custody!();
+    expect(view.devices.map((d) => [d.name, d.kind, d.holdsMaster])).toEqual([
+      ['Desktop', 'desktop-app', 'yes'],
+      ['Laptop', 'desktop-app', 'offered'],
+      ['Box', 'server', 'no'],
+    ]);
+    expect(view.requests).toEqual([
+      { id: 'r1', kind: 'send-master', by: 'd2', keyIds: [], expires: 99 },
+      { id: 'r2', kind: 'confirm-revoke', by: 'd2', keyIds: ['d3'], expires: 99 },
+    ]);
+    expect(view.masterWaiting).toBe(true);
+    expect(view.endedHolders).toEqual(['d4']);
+  });
+
+  it('opens each device step in the custody service as asked', async () => {
+    const host = custody();
+    const port = createAd4mIdentityPort(client({ status: {} }), host);
+    for (const change of [
+      { kind: 'scan-device' },
+      { kind: 'show-code' },
+      { kind: 'take-master' },
+      { kind: 'ask-master' },
+      { kind: 'answer-request', id: 'r1' },
+      { kind: 'rename', keyId: 'd2' },
+    ] as const) {
+      await port.change!(change);
+      expect(host.open).toHaveBeenLastCalledWith(change);
+    }
   });
 
   it('says why changes are blocked', async () => {

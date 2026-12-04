@@ -49,6 +49,8 @@ export interface PlatformMediaQuery {
 /** The window's input events the stores listen for, and what each carries. */
 export interface PlatformEvents {
   resize: Event;
+  /** The window came to the front again. */
+  focus: FocusEvent;
   popstate: PopStateEvent;
   keydown: KeyboardEvent;
   pointermove: PointerEvent;

@@ -10,20 +10,184 @@
 //! whole through a temp file so a crash leaves the previous list. The file is removed when the list
 //! empties.
 //!
+//! Beside it, the same way, the **retry list of master-key pushes** (`<dir>/pending-pushes.json`):
+//! a master key this computer is putting into another device's inbox (the person chose "Keep the
+//! master key on this device" while linking it, or said yes to its request) is listed here before
+//! the put and forgotten once the store answers it (takes it, or refuses it for good: any refusal
+//! but a 5xx or 429), so a push the app did not see through is tried
+//! again at the next start and unlock (`flows::master::retry_pushes`). Each entry is an identity and
+//! a device key id: no secret — every try seals the master key current then.
+//!
+//! And each **signed key-log event not yet seen in a served log** (`<dir>/pending-publishes.json`,
+//! [`Vault::keep_publish`]), one per identity, so a publish whose answer was lost is sent again
+//! rather than signed over. Keeping is a compare-and-set against that slot and the head mark
+//! below, so of two flows that signed on the same log only one publishes. Public data. An event
+//! whose publish the store refused ([`Vault::mark_publish_refused`]) stays kept with
+//! `"refused": true` beside its own members, so that no later start sends it again; the member is
+//! absent otherwise, and keeping an event again clears it.
+//!
+//! And the **high-water marks**: for each identity the newest key-log head a use of its master key
+//! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
+//! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]), so an executor
+//! or a store serving back an older one is refused. Public numbers and hashes, no secret. Noting a
+//! head is a compare-and-set under the exclusive folder lock ([`Vault::mark_head_used`]): another
+//! hash at the marked seq changes nothing and is answered `false`, so of two flows that read two
+//! different events at one seq only the first to note its head goes on.
+//!
+//! Those two are not lists that may empty: what they hold is what a missing one would undo (a
+//! rolled-back record or log taken as the first). So each file is never removed once written, an
+//! identity's entry in it never leaves (a reset record mark is kept as a reset), and the folder
+//! notes the file in `<dir>/custody-metadata.json` before it is first written. A noted file that
+//! is gone has been lost, not never written: reading it is an error, never an empty start. The
+//! metadata notes each identity too, before its entry in a file is first written, so an entry
+//! missing for a noted identity is the same loss, one entry at a time, while an identity never
+//! noted simply has none yet: its entry is made with its first mark.
+//!
 //! The folder is shared by every desktop app and build on this computer, and two can run at once (a
 //! WE build and a white-labelled one each hold their own single-instance lock). So each read and
 //! each read-modify-write holds an advisory lock on `<dir>/pending-incepts.lock` for its length,
 //! across processes — the in-process mutex alone let two services each write back a list without
-//! the other's incept.
+//! the other's incept. Every list takes that one lock.
+//!
+//! [`Vault::keep_publish`]: ad4m_identity_client::Vault::keep_publish
+//! [`Vault::mark_publish_refused`]: ad4m_identity_client::Vault::mark_publish_refused
+//! [`Vault::head_used`]: ad4m_identity_client::Vault::head_used
+//! [`Vault::mark_head_used`]: ad4m_identity_client::Vault::mark_head_used
+//! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use ad4m_identity_client::VaultError;
-use ad4m_identity_core::Event;
+use ad4m_identity_client::{Head, PendingPush, VaultError};
+use ad4m_identity_core::record::Seen;
+use ad4m_identity_core::{event_hash, Event};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 /// The file's name inside the custody folder.
 pub const FILE_NAME: &str = "pending-incepts.json";
+
+/// The retry list's file inside the custody folder.
+pub const PUSHES_FILE_NAME: &str = "pending-pushes.json";
+
+/// The record high-water marks' file inside the custody folder.
+pub const SEEN_FILE_NAME: &str = "record-seen.json";
+
+/// The file of the newest key-log head used per identity, inside the custody folder.
+pub const HEAD_USED_FILE_NAME: &str = "head-used.json";
+
+/// The file of signed events not yet seen in a served log, inside the custody folder.
+pub const PUBLISHES_FILE_NAME: &str = "pending-publishes.json";
+
+/// The file in the custody folder that notes which of the files that must not go missing
+/// (the high-water marks) have been written.
+pub const METADATA_FILE_NAME: &str = "custody-metadata.json";
+
+/// What [`METADATA_FILE_NAME`] holds.
+#[derive(Default, Serialize, Deserialize)]
+struct Metadata {
+    version: u32,
+    /// The files written in this folder that must exist from then on.
+    written: Vec<String>,
+    /// Per file of [`written`](Self::written), the identities an entry was made for in it,
+    /// noted before the entry is written: an entry missing for one of them has been lost; one
+    /// missing for an identity never noted was never made. Absent in metadata written before
+    /// identities were noted (an identity whose entry is in the file is found there all the
+    /// same, and is noted with the file's next change).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    entries: BTreeMap<String, Vec<String>>,
+}
+
+/// The format of [`METADATA_FILE_NAME`].
+const FORMAT: u32 = 1;
+
+/// What this computer has accepted of one identity's private record.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordMark {
+    pub scid: String,
+    /// `None` after [`PendingIncepts::record_seen_reset`]: the reset is kept, not the entry
+    /// dropped, so a reset is never confused with marks lost.
+    pub seen: Option<Seen>,
+}
+
+/// The newest key-log head a use of one identity's master key was served with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeadMark {
+    pub scid: String,
+    pub head: Head,
+}
+
+/// An entry of a file that must not go missing: one per identity.
+pub trait Mark: Serialize + DeserializeOwned {
+    fn scid(&self) -> &str;
+}
+
+impl Mark for RecordMark {
+    fn scid(&self) -> &str {
+        &self.scid
+    }
+}
+
+impl Mark for HeadMark {
+    fn scid(&self) -> &str {
+        &self.scid
+    }
+}
+
+/// A file that must not go missing, as read, with the identities noted as having an entry in it
+/// ([`Metadata::entries`]).
+enum Noted<T> {
+    Read(T, Vec<String>),
+    /// Never written in this folder.
+    Never,
+    /// Written, and gone.
+    Lost(Vec<String>),
+}
+
+/// A kept publish: the event in its wire form and, in the same object, whether the store refused
+/// it.
+#[derive(Clone, Serialize, Deserialize)]
+struct KeptPublish {
+    #[serde(flatten)]
+    event: Event,
+    /// Written only when set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    refused: bool,
+}
+
+impl KeptPublish {
+    /// Whether this is the event of `scid` at `place` (its seq and event hash).
+    fn is_at(&self, scid: &str, place: &Head) -> bool {
+        self.event.scid == scid
+            && self.event.seq == place.seq
+            && event_hash(&self.event).ok().as_ref() == Some(&place.hash)
+    }
+}
+
+/// The lists a memory store keeps (tests).
+#[derive(Default)]
+pub struct Lists {
+    incepts: Vec<Event>,
+    pushes: Vec<PendingPush>,
+    publishes: Vec<KeptPublish>,
+    seen: Vec<RecordMark>,
+    heads: Vec<HeadMark>,
+}
+
+/// What a lost file's error says after its name.
+const LOST_FILE: &str = "was written in this custody folder and is gone";
+
+fn lost_file(file: &str) -> VaultError {
+    unavailable(format!("{file} {LOST_FILE}; it is not started again empty"))
+}
+
+fn lost_mark(scid: &str, file: &str) -> VaultError {
+    unavailable(format!(
+        "the mark of {scid} in {file} was made in this custody folder and is gone; it is not \
+         started again empty"
+    ))
+}
 
 /// The lock every process holds while it reads or changes the file.
 const LOCK_NAME: &str = "pending-incepts.lock";
@@ -45,12 +209,12 @@ fn lock_folder(dir: &std::path::Path, exclusive: bool) -> Result<std::fs::File, 
     Ok(file)
 }
 
-/// Where the pending incepts are kept.
+/// Where the pending incepts, and the retry list of master-key pushes, are kept.
 pub enum PendingIncepts {
-    /// `<dir>/pending-incepts.json`: what the app uses.
+    /// `<dir>/pending-incepts.json` and `<dir>/pending-pushes.json`: what the app uses.
     File { dir: PathBuf, lock: Mutex<()> },
     /// Kept only as long as the value (tests).
-    Memory(Mutex<Vec<Event>>),
+    Memory(Mutex<Lists>),
 }
 
 fn unavailable(why: impl std::fmt::Display) -> VaultError {
@@ -67,79 +231,467 @@ impl PendingIncepts {
     }
 
     pub fn memory() -> Self {
-        PendingIncepts::Memory(Mutex::new(Vec::new()))
+        PendingIncepts::Memory(Mutex::new(Lists::default()))
     }
 
     /// The kept incepts.
     pub fn list(&self) -> Result<Vec<Event>, VaultError> {
-        match self {
-            PendingIncepts::File { dir, lock } => {
-                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
-                let _shared = lock_folder(dir, false)?;
-                read(dir)
-            }
-            PendingIncepts::Memory(events) => Ok(events
-                .lock()
-                .map_err(|_| unavailable("lock poisoned"))?
-                .clone()),
-        }
+        self.read_one(FILE_NAME, |m| m.incepts.clone())
     }
 
     /// Keeps `incept`, replacing a kept incept of the same identity.
     pub fn keep(&self, incept: &Event) -> Result<(), VaultError> {
-        self.change(|events| {
-            events.retain(|e| e.scid != incept.scid);
-            events.push(incept.clone());
-        })
+        self.change(
+            FILE_NAME,
+            |m| &mut m.incepts,
+            |events: &mut Vec<Event>| {
+                events.retain(|e| e.scid != incept.scid);
+                events.push(incept.clone());
+            },
+        )
     }
 
     /// Forgets the incept of `scid`; nothing to do when none is kept.
     pub fn forget(&self, scid: &str) -> Result<(), VaultError> {
-        self.change(|events| events.retain(|e| e.scid != scid))
+        self.change(
+            FILE_NAME,
+            |m| &mut m.incepts,
+            |events: &mut Vec<Event>| events.retain(|e| e.scid != scid),
+        )
     }
 
-    fn change(&self, edit: impl FnOnce(&mut Vec<Event>)) -> Result<(), VaultError> {
+    /// The master-key pushes kept and not yet confirmed sent.
+    pub fn pushes(&self) -> Result<Vec<PendingPush>, VaultError> {
+        self.read_one(PUSHES_FILE_NAME, |m| m.pushes.clone())
+    }
+
+    /// Keeps `push` on the retry list; keeping one already listed is no change.
+    pub fn keep_push(&self, push: &PendingPush) -> Result<(), VaultError> {
+        self.change(
+            PUSHES_FILE_NAME,
+            |m| &mut m.pushes,
+            |pushes: &mut Vec<PendingPush>| {
+                if !pushes.contains(push) {
+                    pushes.push(push.clone());
+                }
+            },
+        )
+    }
+
+    /// Forgets `push`; nothing to do when it is not listed.
+    pub fn push_done(&self, push: &PendingPush) -> Result<(), VaultError> {
+        self.change(
+            PUSHES_FILE_NAME,
+            |m| &mut m.pushes,
+            |pushes: &mut Vec<PendingPush>| pushes.retain(|p| p != push),
+        )
+    }
+
+    /// Keeps `event` until a served log shows it, in the one slot of its identity, not marked
+    /// refused (also when it is the event the slot held). A compare-and-set: it keeps nothing and
+    /// answers `false` when another flow signed first, that is when the head mark
+    /// ([`head_used`](Self::head_used)) is at `event.seq` or past it with another event, or the
+    /// slot holds another event at `event.seq` or past it that is not at `replaces`. The mark is
+    /// read and the slot written under one lock. A lost mark is an error.
+    pub fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
+        let offered = KeptPublish {
+            event: event.clone(),
+            refused: false,
+        };
+        let keep = |mark: Option<HeadMark>, kept: &mut Vec<KeptPublish>| {
+            let marked = mark.is_some_and(|mark| {
+                mark.head.seq >= event.seq && !offered.is_at(&event.scid, &mark.head)
+            });
+            let taken = kept.iter().any(|k| {
+                k.event.scid == event.scid
+                    && k.event.seq >= event.seq
+                    && k.event != *event
+                    && !replaces.is_some_and(|place| k.is_at(&event.scid, place))
+            });
+            if marked || taken {
+                return false;
+            }
+            kept.retain(|k| k.event.scid != event.scid);
+            kept.push(offered.clone());
+            true
+        };
         match self {
             PendingIncepts::File { dir, lock } => {
                 let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
                 let _exclusive = lock_folder(dir, true)?;
-                let mut events = read(dir)?;
-                edit(&mut events);
-                write(dir, &events)
+                let mark = noted_mark(dir, HEAD_USED_FILE_NAME, &event.scid)?;
+                let mut kept = read(dir, PUBLISHES_FILE_NAME)?;
+                let answer = keep(mark, &mut kept);
+                if answer {
+                    write(dir, PUBLISHES_FILE_NAME, &kept)?;
+                }
+                Ok(answer)
             }
-            PendingIncepts::Memory(events) => {
-                edit(&mut *events.lock().map_err(|_| unavailable("lock poisoned"))?);
+            PendingIncepts::Memory(lists) => {
+                let mut lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let mark = lists.heads.iter().find(|m| m.scid == event.scid).cloned();
+                Ok(keep(mark, &mut lists.publishes))
+            }
+        }
+    }
+
+    /// The kept event of `scid`.
+    pub fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
+        let kept = self.read_one(PUBLISHES_FILE_NAME, |m| m.publishes.clone())?;
+        Ok(kept
+            .into_iter()
+            .map(|k: KeptPublish| k.event)
+            .find(|e| e.scid == scid))
+    }
+
+    /// Forgets the kept event of `scid` when it is the one at `done` (its seq and event hash);
+    /// another kept there stays, and none kept is no error.
+    pub fn publish_done(&self, scid: &str, done: &Head) -> Result<(), VaultError> {
+        self.change(
+            PUBLISHES_FILE_NAME,
+            |m| &mut m.publishes,
+            |kept: &mut Vec<KeptPublish>| kept.retain(|k| !k.is_at(scid, done)),
+        )
+    }
+
+    /// Marks the kept event of `scid` refused when it is the one at `refused`; it stays kept.
+    /// Another kept there is not marked, and none kept is no error.
+    pub fn mark_publish_refused(&self, scid: &str, refused: &Head) -> Result<(), VaultError> {
+        self.change(
+            PUBLISHES_FILE_NAME,
+            |m| &mut m.publishes,
+            |kept: &mut Vec<KeptPublish>| {
+                for k in kept.iter_mut().filter(|k| k.is_at(scid, refused)) {
+                    k.refused = true;
+                }
+            },
+        )
+    }
+
+    /// Whether the event of `scid` kept at `place` is marked refused.
+    pub fn publish_refused(&self, scid: &str, place: &Head) -> Result<bool, VaultError> {
+        let kept: Vec<KeptPublish> = self.read_one(PUBLISHES_FILE_NAME, |m| m.publishes.clone())?;
+        Ok(kept.iter().any(|k| k.refused && k.is_at(scid, place)))
+    }
+
+    /// The marks of `scid`'s record, the default before the first and after a reset.
+    ///
+    /// Marks this folder wrote and lost (the file gone, or unreadable, or the entry of an
+    /// identity the folder noted as marked gone from it) are an error, never the default: an
+    /// older record that still verifies would be taken as the first.
+    pub fn record_seen(&self, scid: &str) -> Result<Seen, VaultError> {
+        let mark = self.mark_of(SEEN_FILE_NAME, scid, |m| &m.seen)?;
+        Ok(mark.and_then(|m| m.seen).unwrap_or_default())
+    }
+
+    /// Raises the marks of `scid`'s record to those of `seen`: they only rise. One
+    /// read-modify-write under the lock, so two apps noting at once keep the higher. Lost marks
+    /// are an error, as [`record_seen`](Self::record_seen) has it.
+    pub fn mark_record_seen(&self, scid: &str, seen: &Seen) -> Result<(), VaultError> {
+        self.change_noted(
+            SEEN_FILE_NAME,
+            false,
+            |m| &mut m.seen,
+            |marks: &mut Vec<RecordMark>, noted: &[String]| {
+                match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) => mark.seen.get_or_insert_with(Seen::default).raise(seen),
+                    None if noted.iter().any(|s| s == scid) => {
+                        return Err(lost_mark(scid, SEEN_FILE_NAME))
+                    }
+                    None => marks.push(RecordMark {
+                        scid: scid.to_string(),
+                        seen: Some(seen.clone()),
+                    }),
+                }
                 Ok(())
+            },
+        )
+    }
+
+    /// Forgets the marks of `scid`'s record. Kept as a reset ([`RecordMark::seen`] `None`), so
+    /// the next [`record_seen`](Self::record_seen) answers the default on purpose.
+    ///
+    /// Also the way back from marks lost (the file gone, or `scid`'s entry): the file is
+    /// written again with this reset in it. Only `scid`'s: another identity's mark that went
+    /// with the file stays lost until it is reset too.
+    pub fn record_seen_reset(&self, scid: &str) -> Result<(), VaultError> {
+        self.change_noted(
+            SEEN_FILE_NAME,
+            true,
+            |m| &mut m.seen,
+            |marks: &mut Vec<RecordMark>, _: &[String]| {
+                match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) => mark.seen = None,
+                    None => marks.push(RecordMark {
+                        scid: scid.to_string(),
+                        seen: None,
+                    }),
+                }
+                Ok(())
+            },
+        )
+    }
+
+    /// The newest key-log head noted for `scid` (`None` before the first). A lost mark is an
+    /// error, as [`record_seen`](Self::record_seen) has it.
+    pub fn head_used(&self, scid: &str) -> Result<Option<Head>, VaultError> {
+        let mark = self.mark_of(HEAD_USED_FILE_NAME, scid, |m| &m.heads)?;
+        Ok(mark.map(|m| m.head))
+    }
+
+    /// Notes `head` for `scid`. A compare-and-set, read and written under one lock: it changes
+    /// nothing and answers `false` when the mark holds another hash at `head.seq`. Else it answers
+    /// `true`; the mark only rises, so a head below its seq leaves it. A lost mark is an error.
+    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
+        self.change_noted(
+            HEAD_USED_FILE_NAME,
+            false,
+            |m| &mut m.heads,
+            |marks: &mut Vec<HeadMark>, noted: &[String]| {
+                match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) if mark.head.seq == head.seq => {
+                        return Ok(mark.head.hash == head.hash)
+                    }
+                    Some(mark) if mark.head.seq < head.seq => mark.head = head.clone(),
+                    Some(_) => {}
+                    None if noted.iter().any(|s| s == scid) => {
+                        return Err(lost_mark(scid, HEAD_USED_FILE_NAME))
+                    }
+                    None => marks.push(HeadMark {
+                        scid: scid.to_string(),
+                        head: head.clone(),
+                    }),
+                }
+                Ok(true)
+            },
+        )
+    }
+
+    /// `scid`'s entry of a file that must not go missing, read without writing: an error when
+    /// the file, or the entry of a noted identity, is gone.
+    fn mark_of<M: Mark + Clone>(
+        &self,
+        file: &str,
+        scid: &str,
+        memory: impl FnOnce(&Lists) -> &Vec<M>,
+    ) -> Result<Option<M>, VaultError> {
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _shared = lock_folder(dir, false)?;
+                noted_mark(dir, file, scid)
+            }
+            PendingIncepts::Memory(lists) => {
+                let lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
+                Ok(memory(&lists).iter().find(|m| m.scid() == scid).cloned())
+            }
+        }
+    }
+
+    fn read_one<T: DeserializeOwned>(
+        &self,
+        file: &str,
+        memory: impl FnOnce(&Lists) -> Vec<T>,
+    ) -> Result<Vec<T>, VaultError> {
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _shared = lock_folder(dir, false)?;
+                read(dir, file)
+            }
+            PendingIncepts::Memory(lists) => Ok(memory(
+                &*lists.lock().map_err(|_| unavailable("lock poisoned"))?,
+            )),
+        }
+    }
+
+    fn change<T: Serialize + DeserializeOwned, R>(
+        &self,
+        file: &str,
+        memory: impl FnOnce(&mut Lists) -> &mut Vec<T>,
+        edit: impl FnOnce(&mut Vec<T>) -> R,
+    ) -> Result<R, VaultError> {
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _exclusive = lock_folder(dir, true)?;
+                let mut items = read(dir, file)?;
+                let answer = edit(&mut items);
+                write(dir, file, &items)?;
+                Ok(answer)
+            }
+            PendingIncepts::Memory(lists) => Ok(edit(memory(
+                &mut *lists.lock().map_err(|_| unavailable("lock poisoned"))?,
+            ))),
+        }
+    }
+
+    /// [`change`](Self::change) for the high-water marks, files that must not go missing
+    /// ([`read_noted`]): a lost one is an error (or, `recovering`, started again with nothing
+    /// in it), and the file is kept even when the list empties. `edit` is given the identities
+    /// the folder noted as marked, so it can tell a lost entry from one never made.
+    fn change_noted<M: Mark, R>(
+        &self,
+        file: &str,
+        recovering: bool,
+        memory: impl FnOnce(&mut Lists) -> &mut Vec<M>,
+        edit: impl FnOnce(&mut Vec<M>, &[String]) -> Result<R, VaultError>,
+    ) -> Result<R, VaultError> {
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _exclusive = lock_folder(dir, true)?;
+                let (mut items, noted) = match read_noted(dir, file)? {
+                    Noted::Read(items, noted) => (items, noted),
+                    Noted::Never => (Vec::new(), Vec::new()),
+                    Noted::Lost(noted) if recovering => (Vec::new(), noted),
+                    Noted::Lost(_) => return Err(lost_file(file)),
+                };
+                let answer = edit(&mut items, &noted)?;
+                let scids: Vec<String> = items.iter().map(|s| s.scid().to_string()).collect();
+                write_noted(dir, file, &scids, &items)?;
+                Ok(answer)
+            }
+            PendingIncepts::Memory(lists) => {
+                let mut lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let items = memory(&mut lists);
+                let noted: Vec<String> = items.iter().map(|s| s.scid().to_string()).collect();
+                edit(items, &noted)
             }
         }
     }
 }
 
-fn read(dir: &std::path::Path) -> Result<Vec<Event>, VaultError> {
-    match std::fs::read(dir.join(FILE_NAME)) {
+/// `scid`'s entry of `file`, one that must not go missing: `None` when none was ever made, an
+/// error when the file, or the entry of a noted identity, is gone. Read under the folder's lock.
+fn noted_mark<M: Mark>(
+    dir: &std::path::Path,
+    file: &str,
+    scid: &str,
+) -> Result<Option<M>, VaultError> {
+    let (items, noted): (Vec<M>, Vec<String>) = match read_noted(dir, file)? {
+        Noted::Read(items, noted) => (items, noted),
+        Noted::Never => return Ok(None),
+        Noted::Lost(_) => return Err(lost_file(file)),
+    };
+    match items.into_iter().find(|m| m.scid() == scid) {
+        Some(mark) => Ok(Some(mark)),
+        None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid, file)),
+        None => Ok(None),
+    }
+}
+
+/// `file`, one that must not go missing once written: [`Noted::Lost`] when the folder's
+/// metadata says it was written and it is not there. With it, the identities the metadata notes
+/// as having an entry in it. Read under the folder's lock; metadata that cannot be read is an
+/// error either way.
+fn read_noted<T: DeserializeOwned>(
+    dir: &std::path::Path,
+    file: &str,
+) -> Result<Noted<T>, VaultError> {
+    let noted = metadata(dir)?;
+    let entries = noted.entries.get(file).cloned().unwrap_or_default();
+    match std::fs::read(dir.join(file)) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map(|value| Noted::Read(value, entries))
+            .map_err(unavailable),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if noted.written.iter().any(|f| f == file) {
+                Ok(Noted::Lost(entries))
+            } else {
+                Ok(Noted::Never)
+            }
+        }
+        Err(e) => Err(unavailable(e)),
+    }
+}
+
+/// Writes `file`, one that must not go missing, holding entries for `scids`, noting the file and
+/// each identity in the folder's metadata first: noted and durable before the file is, so neither
+/// the file nor an entry in it is ever there unnoted (the metadata a file that predates it never
+/// had is written with its next change). A noted identity is never dropped from the metadata.
+fn write_noted<T: Serialize + ?Sized>(
+    dir: &std::path::Path,
+    file: &str,
+    scids: &[String],
+    value: &T,
+) -> Result<(), VaultError> {
+    let mut noted = metadata(dir)?;
+    let mut changed = false;
+    if !noted.written.iter().any(|f| f == file) {
+        noted.written.push(file.to_string());
+        changed = true;
+    }
+    let entries = noted.entries.entry(file.to_string()).or_default();
+    for scid in scids {
+        if !entries.contains(scid) {
+            entries.push(scid.clone());
+            changed = true;
+        }
+    }
+    if changed {
+        noted.version = FORMAT;
+        write_bytes(
+            dir,
+            METADATA_FILE_NAME,
+            &serde_json::to_vec(&noted).map_err(unavailable)?,
+        )?;
+    }
+    write_bytes(dir, file, &serde_json::to_vec(value).map_err(unavailable)?)
+}
+
+/// The folder's [`Metadata`]: none written yet when its file is absent; unreadable is an error.
+fn metadata(dir: &std::path::Path) -> Result<Metadata, VaultError> {
+    match std::fs::read(dir.join(METADATA_FILE_NAME)) {
+        Ok(bytes) => {
+            let metadata: Metadata = serde_json::from_slice(&bytes).map_err(unavailable)?;
+            if metadata.version != FORMAT {
+                return Err(unavailable(format!(
+                    "custody metadata in format {}, not {FORMAT}",
+                    metadata.version
+                )));
+            }
+            Ok(metadata)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Metadata::default()),
+        Err(e) => Err(unavailable(e)),
+    }
+}
+
+fn read<T: DeserializeOwned>(dir: &std::path::Path, file: &str) -> Result<Vec<T>, VaultError> {
+    match std::fs::read(dir.join(file)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(unavailable),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(unavailable(e)),
     }
 }
 
-fn write(dir: &std::path::Path, events: &[Event]) -> Result<(), VaultError> {
-    use std::io::Write;
-    let path = dir.join(FILE_NAME);
+fn write<T: Serialize>(dir: &std::path::Path, file: &str, events: &[T]) -> Result<(), VaultError> {
+    let path = dir.join(file);
     if events.is_empty() {
         return match std::fs::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(unavailable(e)),
-            _ => Ok(()),
+            Err(_) => Ok(()),
+            Ok(()) => crate::store::sync_dir(dir).map_err(unavailable),
         };
     }
+    write_bytes(dir, file, &serde_json::to_vec(events).map_err(unavailable)?)
+}
+
+/// Writes `bytes` as `<dir>/<file>`, whole through a temp file, durable when it answers.
+fn write_bytes(dir: &std::path::Path, file: &str, bytes: &[u8]) -> Result<(), VaultError> {
+    use std::io::Write;
+    let path = dir.join(file);
     std::fs::create_dir_all(dir).map_err(unavailable)?;
-    let bytes = serde_json::to_vec(events).map_err(unavailable)?;
     // Its own temp name per process, so two writers never share one half-written file.
     let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
     let mut file = std::fs::File::create(&tmp).map_err(unavailable)?;
-    file.write_all(&bytes).map_err(unavailable)?;
+    file.write_all(bytes).map_err(unavailable)?;
     file.sync_all().map_err(unavailable)?;
-    std::fs::rename(&tmp, &path).map_err(unavailable)
+    std::fs::rename(&tmp, &path).map_err(unavailable)?;
+    // The rename too, not only the bytes: a mark noted and answered must not come back lower
+    // after a power loss, or an older record would pass where a newer one was opened.
+    crate::store::sync_dir(dir).map_err(unavailable)
 }
 
 #[cfg(test)]
@@ -223,5 +775,466 @@ mod tests {
         let text = String::from_utf8(bytes.clone()).unwrap();
         assert!(!bytes.windows(32).any(|w| w == master.to_bytes()));
         assert!(!text.contains(&bs58::encode(master.to_bytes()).into_string()));
+    }
+
+    #[test]
+    fn the_retry_list_keeps_each_push_once_beside_the_incepts() {
+        let dir = tempfile::tempdir().unwrap();
+        let push = |key_id: &str| PendingPush {
+            scid: "QmA".into(),
+            key_id: key_id.into(),
+        };
+        let pending = PendingIncepts::file(dir.path());
+        pending.keep(&incept(4)).unwrap();
+        pending.keep_push(&push("d2")).unwrap();
+        pending.keep_push(&push("d3")).unwrap();
+        // Kept again before its put passed: still once.
+        pending.keep_push(&push("d2")).unwrap();
+        drop(pending);
+
+        let reopened = PendingIncepts::file(dir.path());
+        assert_eq!(reopened.pushes().unwrap(), vec![push("d2"), push("d3")]);
+        // The two lists are apart: forgetting a push leaves the incept, and the other way round.
+        reopened.push_done(&push("d2")).unwrap();
+        reopened.forget(&incept(4).scid).unwrap();
+        assert_eq!(reopened.pushes().unwrap(), vec![push("d3")]);
+        reopened.push_done(&push("d3")).unwrap();
+        reopened.push_done(&push("d3")).unwrap();
+        assert!(PendingIncepts::file(dir.path())
+            .pushes()
+            .unwrap()
+            .is_empty());
+        assert!(!dir.path().join(PUSHES_FILE_NAME).exists());
+
+        let memory = PendingIncepts::memory();
+        memory.keep_push(&push("d2")).unwrap();
+        memory.keep_push(&push("d2")).unwrap();
+        assert_eq!(memory.pushes().unwrap(), vec![push("d2")]);
+        assert!(memory.list().unwrap().is_empty());
+    }
+
+    /// Record marks of `version`, accepted at receipt `seq`, with master `m0`'s attestation `n`.
+    fn marks(version: u64, seq: u64, n: u64) -> Seen {
+        Seen {
+            version,
+            seq,
+            attestations: [("m0".to_string(), n)].into(),
+        }
+    }
+
+    #[test]
+    fn the_record_marks_rise_only_and_survive_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let pending = PendingIncepts::file(dir.path());
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
+        // Reading notes nothing.
+        assert!(!dir.path().join(SEEN_FILE_NAME).exists());
+        pending.mark_record_seen("QmA", &marks(3, 1, 2)).unwrap();
+        drop(pending);
+        let reopened = PendingIncepts::file(dir.path());
+        // Each mark rises by itself; none falls.
+        reopened.mark_record_seen("QmA", &marks(2, 4, 1)).unwrap();
+        assert_eq!(reopened.record_seen("QmA").unwrap(), marks(3, 4, 2));
+        assert_eq!(reopened.record_seen("QmB").unwrap(), Seen::default());
+        reopened.record_seen_reset("QmA").unwrap();
+        assert_eq!(reopened.record_seen("QmA").unwrap(), Seen::default());
+        // The other lists are apart.
+        assert!(reopened.list().unwrap().is_empty());
+        assert!(reopened.pushes().unwrap().is_empty());
+
+        let memory = PendingIncepts::memory();
+        memory.mark_record_seen("QmA", &marks(4, 1, 1)).unwrap();
+        memory.mark_record_seen("QmA", &marks(2, 1, 1)).unwrap();
+        assert_eq!(memory.record_seen("QmA").unwrap(), marks(4, 1, 1));
+    }
+
+    /// Lal's review of we#431: after version 20 was opened here, the marks' file disappears (a
+    /// partial clean-up, an incomplete restore of the folder). Read as no marks at all, an older
+    /// record that still verifies would be taken as the first ever opened. Lost marks are an
+    /// error; only a reset forgets one.
+    #[test]
+    fn lost_record_marks_are_an_error_and_only_a_reset_forgets_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let pending = PendingIncepts::file(dir.path());
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
+        std::fs::remove_file(dir.path().join(SEEN_FILE_NAME)).unwrap();
+        let rolled_back = pending.record_seen("QmA");
+        assert!(rolled_back.is_err(), "{rolled_back:?}");
+        assert!(pending.mark_record_seen("QmA", &marks(10, 1, 1)).is_err());
+        // A new handle (the next start) the same.
+        assert!(PendingIncepts::file(dir.path()).record_seen("QmA").is_err());
+        // And a file that cannot be read.
+        std::fs::write(dir.path().join(SEEN_FILE_NAME), b"not json").unwrap();
+        assert!(pending.record_seen("QmA").is_err());
+
+        // A reset is kept as a reset: what follows starts again, and the file stays.
+        let dir = tempfile::tempdir().unwrap();
+        let pending = PendingIncepts::file(dir.path());
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
+        pending.record_seen_reset("QmA").unwrap();
+        assert!(dir.path().join(SEEN_FILE_NAME).exists());
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
+        pending.mark_record_seen("QmA", &marks(10, 1, 1)).unwrap();
+        assert_eq!(pending.record_seen("QmA").unwrap(), marks(10, 1, 1));
+        // A folder that never kept marks has none to lose.
+        let fresh = tempfile::tempdir().unwrap();
+        assert_eq!(
+            PendingIncepts::file(fresh.path())
+                .record_seen("QmA")
+                .unwrap(),
+            Seen::default()
+        );
+    }
+
+    /// Lal's review of we#431 at 0d4501589: a reset is the way back from a lost marks file, so
+    /// it does not fail on the read that lost it. It writes the file again with its reset;
+    /// another identity's mark that went with the file is still lost, not a first opening.
+    #[test]
+    fn a_reset_repairs_a_lost_marks_file_for_its_identity_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let pending = PendingIncepts::file(dir.path());
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
+        pending.mark_record_seen("QmB", &marks(7, 1, 1)).unwrap();
+        std::fs::remove_file(dir.path().join(SEEN_FILE_NAME)).unwrap();
+        assert!(pending.record_seen("QmA").is_err());
+
+        pending.record_seen_reset("QmA").unwrap();
+        assert!(dir.path().join(SEEN_FILE_NAME).exists());
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
+        let other = pending.record_seen("QmB");
+        assert!(other.is_err(), "a lost mark taken as a first: {other:?}");
+        pending.record_seen_reset("QmB").unwrap();
+        assert_eq!(pending.record_seen("QmB").unwrap(), Seen::default());
+        // An identity never marked has nothing to lose.
+        assert_eq!(pending.record_seen("QmC").unwrap(), Seen::default());
+
+        // One entry gone from a file that is there: the same.
+        std::fs::write(
+            dir.path().join(SEEN_FILE_NAME),
+            serde_json::to_vec(&[RecordMark {
+                scid: "QmA".into(),
+                seen: Some(marks(10, 1, 1)),
+            }])
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(pending.record_seen("QmB").is_err());
+        pending.record_seen_reset("QmB").unwrap();
+        assert_eq!(pending.record_seen("QmB").unwrap(), Seen::default());
+    }
+
+    #[test]
+    fn the_head_mark_rises_only_and_a_lost_one_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let head = |event: &Event, seq| Head {
+            seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let (a, b) = (incept(1), incept(2));
+        let pending = PendingIncepts::file(dir.path());
+        assert_eq!(pending.head_used("QmA").unwrap(), None);
+        pending.mark_head_used("QmA", &head(&a, 3)).unwrap();
+        drop(pending);
+
+        let reopened = PendingIncepts::file(dir.path());
+        // At or below its seq, whatever the hash, the mark stays.
+        assert!(!reopened.mark_head_used("QmA", &head(&b, 3)).unwrap());
+        assert!(reopened.mark_head_used("QmA", &head(&b, 1)).unwrap());
+        assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&a, 3)));
+        reopened.mark_head_used("QmA", &head(&b, 4)).unwrap();
+        assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&b, 4)));
+        assert_eq!(reopened.head_used("QmB").unwrap(), None);
+
+        std::fs::remove_file(dir.path().join(HEAD_USED_FILE_NAME)).unwrap();
+        assert!(reopened.head_used("QmA").is_err());
+        assert!(reopened.mark_head_used("QmA", &head(&a, 1)).is_err());
+
+        let memory = PendingIncepts::memory();
+        memory.mark_head_used("QmA", &head(&a, 2)).unwrap();
+        memory.mark_head_used("QmA", &head(&b, 1)).unwrap();
+        assert_eq!(memory.head_used("QmA").unwrap(), Some(head(&a, 2)));
+    }
+
+    /// Every row of the compare-and-set, each call on what `open` answers: a reopened store for
+    /// the file, so what a row reads is what an earlier one left on disk.
+    fn head_mark_compare_and_set<P: std::ops::Deref<Target = PendingIncepts>>(
+        open: impl Fn() -> P,
+    ) {
+        let (a, b) = (incept(1), incept(2));
+        let head = |event: &Event, seq| Head {
+            seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let mark = |head: &Head| open().mark_head_used("QmA", head).unwrap();
+        let marked = || open().head_used("QmA").unwrap();
+
+        // None yet: stored.
+        assert!(mark(&head(&a, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // The same seq and hash: nothing to do.
+        assert!(mark(&head(&a, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // The same seq, another hash: refused, and the mark stays.
+        assert!(!mark(&head(&b, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A lower seq than the mark, whatever its hash: nothing to do.
+        assert!(mark(&head(&b, 1)));
+        assert!(mark(&head(&a, 1)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A higher seq: stored, and compared against from then on.
+        assert!(mark(&head(&b, 3)));
+        assert_eq!(marked(), Some(head(&b, 3)));
+        assert!(!mark(&head(&a, 3)));
+        assert_eq!(marked(), Some(head(&b, 3)));
+    }
+
+    #[test]
+    fn marking_a_head_is_a_compare_and_set_in_the_file_and_memory_stores() {
+        let dir = tempfile::tempdir().unwrap();
+        head_mark_compare_and_set(|| Box::new(PendingIncepts::file(dir.path())));
+        let memory = PendingIncepts::memory();
+        head_mark_compare_and_set(|| &memory);
+    }
+
+    #[test]
+    fn a_kept_publish_survives_reopening_and_only_its_own_place_ends_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (incept(1), incept(2));
+        let place = |event: &Event| Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let pending = PendingIncepts::file(dir.path());
+        assert!(pending.keep_publish(&a, None).unwrap());
+        assert!(pending.keep_publish(&b, None).unwrap());
+        drop(pending);
+
+        let reopened = PendingIncepts::file(dir.path());
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        // A late answer for another event at this identity leaves the kept one.
+        reopened.publish_done(&a.scid, &place(&b)).unwrap();
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        reopened.publish_done(&a.scid, &place(&a)).unwrap();
+        reopened.publish_done(&a.scid, &place(&a)).unwrap();
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), None);
+        assert_eq!(reopened.pending_publish(&b.scid).unwrap(), Some(b.clone()));
+        // Apart from the pending incepts.
+        assert!(reopened.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_refused_mark_is_only_for_the_kept_events_place_and_survives_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (incept(1), incept(2));
+        let place = |event: &Event| Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let later = Head {
+            seq: a.seq + 1,
+            ..place(&a)
+        };
+        for pending in [PendingIncepts::file(dir.path()), PendingIncepts::memory()] {
+            // None kept: no error, and nothing is made.
+            pending.mark_publish_refused(&a.scid, &place(&a)).unwrap();
+            assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            assert_eq!(pending.pending_publish(&a.scid).unwrap(), None);
+
+            assert!(pending.keep_publish(&a, None).unwrap());
+            assert!(pending.keep_publish(&b, None).unwrap());
+            assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            // Another hash, another seq, another identity: not the kept event's place.
+            pending.mark_publish_refused(&a.scid, &place(&b)).unwrap();
+            pending.mark_publish_refused(&a.scid, &later).unwrap();
+            pending.mark_publish_refused(&b.scid, &place(&a)).unwrap();
+            assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            assert!(!pending.publish_refused(&b.scid, &place(&b)).unwrap());
+
+            pending.mark_publish_refused(&a.scid, &place(&a)).unwrap();
+            assert!(pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            assert!(!pending.publish_refused(&a.scid, &place(&b)).unwrap());
+            assert!(!pending.publish_refused(&a.scid, &later).unwrap());
+            assert!(!pending.publish_refused(&b.scid, &place(&b)).unwrap());
+            // A later mark for another place leaves the one made.
+            pending.mark_publish_refused(&a.scid, &place(&b)).unwrap();
+            assert!(pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            // The refused event stays kept.
+            assert_eq!(pending.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        }
+
+        let reopened = PendingIncepts::file(dir.path());
+        assert!(reopened.publish_refused(&a.scid, &place(&a)).unwrap());
+        assert!(!reopened.publish_refused(&b.scid, &place(&b)).unwrap());
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+
+        // Keeping the same event again is a new keep: not refused.
+        assert!(reopened.keep_publish(&a, None).unwrap());
+        assert!(!reopened.publish_refused(&a.scid, &place(&a)).unwrap());
+
+        reopened.mark_publish_refused(&a.scid, &place(&a)).unwrap();
+        reopened.publish_done(&a.scid, &place(&a)).unwrap();
+        assert!(!reopened.publish_refused(&a.scid, &place(&a)).unwrap());
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), None);
+        assert_eq!(reopened.pending_publish(&b.scid).unwrap(), Some(b.clone()));
+    }
+
+    #[test]
+    fn a_kept_publish_written_without_the_mark_reads_as_not_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = incept(1);
+        let place = Head {
+            seq: a.seq,
+            hash: event_hash(&a).unwrap(),
+        };
+        // The file as it was written before the mark: the events alone, in their wire form.
+        let file = dir.path().join(PUBLISHES_FILE_NAME);
+        let bare = serde_json::to_vec(std::slice::from_ref(&a)).unwrap();
+        std::fs::write(&file, &bare).unwrap();
+
+        let pending = PendingIncepts::file(dir.path());
+        assert_eq!(pending.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        assert!(!pending.publish_refused(&a.scid, &place).unwrap());
+        // An unrefused keep writes that same form.
+        assert!(pending.keep_publish(&a, None).unwrap());
+        assert_eq!(std::fs::read(&file).unwrap(), bare);
+    }
+
+    /// An event of one identity at `seq`, its content set by `entropy`.
+    fn signed(entropy: u8, seq: u64) -> Event {
+        Event {
+            scid: "QmA".into(),
+            seq,
+            ..incept(entropy)
+        }
+    }
+
+    fn place_of(event: &Event) -> Head {
+        Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        }
+    }
+
+    /// The file store and the memory store, each in a state of its own, under `test`.
+    fn each_store(test: impl Fn(PendingIncepts)) {
+        let dir = tempfile::tempdir().unwrap();
+        test(PendingIncepts::file(dir.path()));
+        test(PendingIncepts::memory());
+    }
+
+    #[test]
+    fn a_head_mark_at_or_past_the_seq_with_another_event_keeps_nothing() {
+        for marked_seq in [2, 3] {
+            each_store(|pending| {
+                let first = signed(1, marked_seq);
+                pending.mark_head_used("QmA", &place_of(&first)).unwrap();
+                assert!(!pending.keep_publish(&signed(2, 2), None).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), None);
+                // Naming the marked event as replaced does not get past the mark.
+                let place = place_of(&first);
+                assert!(!pending.keep_publish(&signed(2, 2), Some(&place)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), None);
+                // The next seq is past the mark.
+                let next = signed(2, marked_seq + 1);
+                assert!(pending.keep_publish(&next, None).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(next));
+            });
+        }
+        // The marked event itself is taken.
+        each_store(|pending| {
+            let marked = signed(1, 2);
+            pending.mark_head_used("QmA", &place_of(&marked)).unwrap();
+            assert!(pending.keep_publish(&marked, None).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(marked));
+        });
+    }
+
+    #[test]
+    fn another_kept_event_at_or_past_the_seq_is_replaced_only_when_named() {
+        for held_seq in [2, 3] {
+            each_store(|pending| {
+                let (held, other) = (signed(1, held_seq), signed(2, 2));
+                assert!(pending.keep_publish(&held, None).unwrap());
+                pending
+                    .mark_publish_refused("QmA", &place_of(&held))
+                    .unwrap();
+                // Not named, or another place named: nothing is kept, the slot stays as it was.
+                assert!(!pending.keep_publish(&other, None).unwrap());
+                let elsewhere = place_of(&other);
+                assert!(!pending.keep_publish(&other, Some(&elsewhere)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(held.clone()));
+                assert!(pending.publish_refused("QmA", &place_of(&held)).unwrap());
+                // Named: replaced.
+                let place = place_of(&held);
+                assert!(pending.keep_publish(&other, Some(&place)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(other));
+            });
+        }
+        // An event under the new one's seq needs no naming.
+        each_store(|pending| {
+            assert!(pending.keep_publish(&signed(1, 1), None).unwrap());
+            assert!(pending.keep_publish(&signed(2, 2), None).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(signed(2, 2)));
+        });
+    }
+
+    #[test]
+    fn the_kept_event_is_taken_again_and_no_longer_refused() {
+        each_store(|pending| {
+            let event = signed(1, 2);
+            let place = place_of(&event);
+            assert!(pending.keep_publish(&event, None).unwrap());
+            pending.mark_publish_refused("QmA", &place).unwrap();
+            assert!(pending.keep_publish(&event, None).unwrap());
+            assert!(!pending.publish_refused("QmA", &place).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(event));
+        });
+    }
+
+    #[test]
+    fn the_compare_and_set_holds_after_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = || PendingIncepts::file(dir.path());
+        let (held, other) = (signed(1, 2), signed(2, 2));
+        assert!(open().keep_publish(&held, None).unwrap());
+        open()
+            .mark_publish_refused("QmA", &place_of(&held))
+            .unwrap();
+        assert!(!open().keep_publish(&other, None).unwrap());
+        assert_eq!(open().pending_publish("QmA").unwrap(), Some(held.clone()));
+        assert!(open().keep_publish(&held, None).unwrap());
+        assert!(!open().publish_refused("QmA", &place_of(&held)).unwrap());
+        assert!(open().keep_publish(&other, Some(&place_of(&held))).unwrap());
+        // The other flow's event landed: the mark alone refuses, with the slot empty.
+        open().publish_done("QmA", &place_of(&other)).unwrap();
+        open().mark_head_used("QmA", &place_of(&other)).unwrap();
+        assert!(!open().keep_publish(&held, None).unwrap());
+        assert_eq!(open().pending_publish("QmA").unwrap(), None);
+        // A lost marks file is an error, and nothing is kept over it.
+        std::fs::remove_file(dir.path().join(HEAD_USED_FILE_NAME)).unwrap();
+        assert!(open().keep_publish(&signed(1, 3), None).is_err());
+        assert_eq!(open().pending_publish("QmA").unwrap(), None);
+    }
+
+    #[test]
+    fn of_flows_signing_at_one_seq_at_once_one_keeps() {
+        // Each its own `PendingIncepts`, as two apps' custody services are.
+        let dir = tempfile::tempdir().unwrap();
+        let events: Vec<Event> = (10..18).map(|entropy| signed(entropy, 2)).collect();
+        let took: usize = std::thread::scope(|scope| {
+            let flows: Vec<_> = events
+                .iter()
+                .map(|event| {
+                    let dir = dir.path();
+                    scope
+                        .spawn(move || PendingIncepts::file(dir).keep_publish(event, None).unwrap())
+                })
+                .collect();
+            flows
+                .into_iter()
+                .map(|flow| usize::from(flow.join().unwrap()))
+                .sum()
+        });
+        assert_eq!(took, 1);
     }
 }

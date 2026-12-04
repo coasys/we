@@ -7102,7 +7102,10 @@
             "revoked",
             "status",
             "canUnlink",
-            "canRevoke"
+            "canRevoke",
+            "name",
+            "holdsMaster",
+            "master"
           ]
         },
         "devicesLoaded": {
@@ -7111,8 +7114,33 @@
         "canManage": {
           "type": "boolean"
         },
+        "canShowCode": {
+          "type": "boolean"
+        },
+        "canAskMaster": {
+          "type": "boolean"
+        },
+        "masterWaiting": {
+          "type": "boolean"
+        },
+        "encMismatch": {
+          "type": "boolean"
+        },
+        "requests": {
+          "type": "array",
+          "properties": ["id", "kind", "title", "detail"]
+        },
         "error": {
           "type": "string"
+        },
+        "confirmingUnlink": {
+          "type": "boolean"
+        },
+        "unlinkLeavesNoMaster": {
+          "type": "boolean"
+        },
+        "unlinking": {
+          "type": "boolean"
         },
         "canSwitch": {
           "type": "boolean"
@@ -7138,17 +7166,44 @@
           "type": "boolean"
         }
       },
-      "actions": ["addDevice", "unlink", "revoke", "setServerAddress", "addServer", "serveFrom", "removeServer"],
+      "actions": [
+        "addDevice",
+        "scanDevice",
+        "showCode",
+        "takeMaster",
+        "askMaster",
+        "answerRequest",
+        "rename",
+        "unlink",
+        "cancelUnlink",
+        "unlinkThisComputer",
+        "revoke",
+        "setServerAddress",
+        "addServer",
+        "serveFrom",
+        "removeServer"
+      ],
       "groups": {
         "addDevice": "devices",
         "addServer": "devices",
+        "answerRequest": "devices",
+        "askMaster": "devices",
+        "canAskMaster": "devices",
         "canManage": "devices",
+        "canShowCode": "devices",
         "canSwitch": "devices",
+        "cancelUnlink": "devices",
+        "confirmingUnlink": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
+        "encMismatch": "devices",
         "error": "devices",
+        "masterWaiting": "devices",
         "removeServer": "devices",
+        "rename": "devices",
+        "requests": "devices",
         "revoke": "devices",
+        "scanDevice": "devices",
         "serveFrom": "devices",
         "serverAddress": "devices",
         "serverBusy": "devices",
@@ -7157,10 +7212,15 @@
         "servingProblem": "devices",
         "sessionEnded": "devices",
         "setServerAddress": "devices",
-        "unlink": "devices"
+        "showCode": "devices",
+        "takeMaster": "devices",
+        "unlink": "devices",
+        "unlinkLeavesNoMaster": "devices",
+        "unlinkThisComputer": "devices",
+        "unlinking": "devices"
       },
-      "ambient": ["setServerAddress"],
-      "needsArgs": ["unlink", "revoke", "setServerAddress", "serveFrom", "removeServer"]
+      "ambient": ["cancelUnlink", "setServerAddress"],
+      "needsArgs": ["answerRequest", "rename", "unlink", "revoke", "setServerAddress", "serveFrom", "removeServer"]
     },
     {
       "name": "editorStore",
