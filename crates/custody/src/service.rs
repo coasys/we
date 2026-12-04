@@ -1111,6 +1111,7 @@ async fn link_on<R: ExecutorRpc>(
             &unlocking,
             &did,
             OfferKind::Node,
+            None,
             &store_url,
             clock,
             &RANDOM,
