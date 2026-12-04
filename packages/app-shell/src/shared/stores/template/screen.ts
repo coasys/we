@@ -9,7 +9,7 @@
 import { canonicalSpaceId } from '@shared/stores/DatasetStore';
 import { deepClone } from '@shared/utils';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
-import { ensureNodeIds, hasViewsMarker } from '@we/schema-shared';
+import { ensureNodeIds, hasViewsMarker, type RouteSchema, VIEWS_MARKER } from '@we/schema-shared';
 
 import type { LiveTemplates } from '../../liveTemplate';
 import { beginRender, leaveSafeMode, type SafeModeState } from '../../safeMode';
@@ -193,6 +193,20 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
     commitTemplate(newTemplate);
   }
 
+  /*
+    Whether a template's own routes name this address segment. A template can host the space's
+    sections and have pages of its own beside them; the sections are expanded from the marker
+    (`$views`) when the template is drawn, so a segment its written routes name is one of its own
+    pages, never a section.
+  */
+  function namesOwnPage(routes: RouteSchema[] | undefined, segment: string): boolean {
+    return (routes ?? []).some(
+      (route) =>
+        (route.path !== VIEWS_MARKER && (route.path ?? '').split('/').includes(segment)) ||
+        namesOwnPage(route.routes, segment),
+    );
+  }
+
   // Per-template last-view memory — remembers which view segment (e.g. 'globe', 'chat')
   // was active for each template. Intentionally stores only the view, not the space ID,
   // so that template switching and space selection remain independent.
@@ -214,7 +228,8 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
       this space" page. A link into such a page keeps it (see the section guard in
       `TemplateProvider`); a switch somebody made themselves does not.
     */
-    const onSection = hasViewsMarker(onScreen().routes ?? []);
+    const page = routeStore.segments()[2];
+    const onSection = hasViewsMarker(onScreen().routes ?? []) && !(page && namesOwnPage(onScreen().routes, page));
     if (leaving) {
       const segs = routeStore.segments();
       const view = segs[0] === 'space' && segs[2] ? segs[2] : null;

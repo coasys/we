@@ -194,6 +194,7 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     const sections = (id: string) => ({ ...shell(id, id), routes: [{ path: '$views' }] }) as TemplateSchema;
     await stored(handles.root, sections('sections-a'));
     await stored(handles.root, sections('sections-b'));
+    await stored(handles.root, sections('sections-c'));
     const { ctx } = context({ current: true });
     let segments = ['space', 'space', 'canvas'];
     const { screen } = await built(() => {
@@ -215,6 +216,20 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     expect(navigated.at(-1)).toBe('/space/space');
 
     // Between two templates hosting sections, the section being read is kept.
+    segments = ['space', 'space', 'events'];
+    screen.members.switchTemplate('sections-b');
+    expect(navigated.at(-1)).toBe('/space/space/events');
+
+    // A template hosting sections with a page of its own beside them: from that page, not carried.
+    const mixed = { ...shell('mixed', 'Mixed'), routes: [{ path: '$views' }, { path: 'canvas', type: 'we-text' }] };
+    screen.replaceTemplate(mixed as TemplateSchema);
+    segments = ['space', 'space', 'canvas'];
+    // One not visited before, so nothing it remembers decides where it lands.
+    screen.members.switchTemplate('sections-c');
+    expect(navigated.at(-1)).toBe('/space/space');
+
+    // And from one of its sections, the section is kept.
+    screen.replaceTemplate(mixed as TemplateSchema);
     segments = ['space', 'space', 'events'];
     screen.members.switchTemplate('sections-b');
     expect(navigated.at(-1)).toBe('/space/space/events');
