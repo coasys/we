@@ -111,16 +111,19 @@ step is cancelled and the process exits 0, so it never outlives its host; a bad 
 Log lines go to stderr and carry no secret.
 
 A request line is at most 64 KiB (`MAX_LINE`); a longer one is answered `"line too long"` with
-`"id": null`, and the line after it is read as usual.
+`"id": null`, and the line after it is read as usual. A last line of exactly that length, ended by
+the end of input rather than a newline, is read.
 
 **What is wiped, and what is not.** The master key, the seed and the words are held in `Secret`s and
 `Zeroizing` buffers inside this crate, wiped when the step that made them ends. A word or a passphrase
 the person types reaches the sidecar in a request line, and from there the copies this crate makes
-are wiped (the exceptions are listed below): the line is read into a buffer allocated once and wiped (`sidecar::Lines`), its params are
+are wiped (the exceptions are listed below): the line is read into a buffer allocated once (`sidecar::Lines`) and wiped as soon as its request
+has been read, before custody is asked to answer it; its params are
 read from the line's own text with no intermediate JSON value, and the step input holds each secret
 in a `TypedSecret`, which wipes itself when dropped — when the step reads it, refuses it, is
 cancelled before reading it, or the input is malformed. `tests/step_input_wipe.rs` replaces the
-allocator and checks that no block freed while the sidecar serves still holds the secret. The Tauri
+allocator and checks that no byte block (alignment 1: strings and byte buffers) freed while the
+sidecar serves still holds the secret; a copy inside a block of larger alignment is not seen. The Tauri
 app's command takes the same `StepInput`, so the copy custody keeps is wiped there too.
 
 The copies made before the sidecar have no such guarantee, and cannot be given one:
@@ -217,6 +220,15 @@ The two mark files are noted in `custody-metadata.json` and never removed. One t
 is an error, not an empty start, since an empty start would accept the older log or record. No step in
 the app resets a lost mark (`src/pending.rs`).
 
+One more list, `owed-marks.json`, names the identities whose holder fact the private record does not
+say yet: this computer took or promoted a master key, and writing the fact failed. Each
+`publicState` tries again from what the vault keeps then, with no key sent again and signed by the
+device key, so a later run of either app finishes it; the entry stays when the kept key changed
+during the write. A record whose recovery key waits for the master's attestation needs the master's
+signature: it is tried where the store unlocks itself, and where the key is sealed the entry stays
+until another write attests the record. A stop between keeping the key and noting the failed write
+still loses the mark, and a fact a rotation or a restore could not write is not listed here.
+
 ## Devices and the master key
 
 The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`:
@@ -296,14 +308,26 @@ write, is what the Devices page shows and decides neither.
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated
 data, so an item whose index was edited does not open. A keychain item has it as an attribute
 (`coasys-master-index:<n>`) written in the same `SecItemAdd` as the key. An item kept before the
-index was stored with the key answers `null`, and the log decides. `publicState` reports
-`holdsMaster: { index }`.
+index was stored with the key answers `null`; it still unlocks, and the log decides whether it signs.
+`publicState` reports `holdsMaster: { index }`.
+
+That index is not worked out afterwards: a key saved without one (by an earlier development build)
+is not replaced ("Also replace master key" on a revoke included), restored over or removed here. Each
+of those steps says so and changes nothing, and
+"Remove from this computer" reports the key removed only when the vault no longer holds it. To go on,
+delete the item by hand: `coasys.identity/<scid>` in the macOS keychain (service `org.coasys.app`) or
+the Linux Secret Service, or `<scid>.bin` in the custody folder. A keychain that cannot give an item's
+attributes without the person reads the same way.
 
 **A rotation stages the new key before it publishes.** The new master key goes to a staged slot
 beside the kept one (`coasys.identity.staged/<scid>`; `<scid>.staged.bin` in the folder), in the
 same store and sealed the same way. Once the `rotate` is published, the staged key is promoted over
-the kept one in one store operation: a rename of the file, one `SecItemUpdate`, or a copy and a
-delete in the Secret Service. If the publish is refused, the staged key is discarded — only the one
+the kept one: a rename of the file, or a copy and a delete in the Secret Service. The macOS keychain
+cannot rename over an item, so the kept item is first renamed `coasys.identity/<scid>.previous`, then
+the staged one takes its name, and the previous one is deleted; a move that fails puts it back. A stop
+between the first two leaves the kept slot empty until the next promote of the staged key, which
+finishes the switch. With nothing in the kept slot, the staged key is renamed in the store that holds
+it. If the publish is refused, the staged key is discarded — only the one
 that rotation staged. Each stage carries the staging flow's token beside its index, authenticated the
 same way: in a sealed item's header (`coasys-custody/3`), or after the index in the keychain comment
 (`coasys-master-index:<n>;owner:<hex>`). A rotation's discard names its token and leaves a key
@@ -318,10 +342,17 @@ another app's rotation in flight and stays for its owner. That rule is the ident
 
 **Every write and read of the slots is made under the custody folder's lock** (`pending-incepts.lock`,
 an advisory lock every current build takes): store, stage, promote, discard and forget, and the public
-reads `master_index`, `staged_index`, `holds` and `needs_passphrase_for`. A read on another handle
-therefore waits out a write under way rather than seeing it half done (the keychain replaces an item
-by delete, then add). The vault's own steps, which already hold the lock, read through lock-free
-helpers; the lock is never taken twice.
+reads `master_index`, `staged_index`, `holds` and `needs_passphrase_for`. Those reads on another
+handle therefore wait out a write under way rather than seeing it half done (the keychain replaces an
+item by delete, then add). The read of the key itself to unlock it takes no folder lock, so one made
+between that delete and add can find nothing. The vault's own steps, which already hold the lock, read
+through lock-free helpers; the lock is never taken twice.
+
+**Where the Secret Service keeps an item is noted beside the files** (`<scid>.platform`,
+`<scid>.staged.platform`), so that while the service cannot be reached an item it may hold is refused
+rather than taken for absent. The note is written before the service is asked to keep the item, and
+removed only once the service says the item is not there, under a lock of its own (`platform.lock`):
+a stop or a lost reply can leave a note with no item, never an item with no note.
 
 **A key prepared for one store is written only to that kind of store.** The Argon2id seal is slow, so
 the key is made ready — sealed, or kept as it is for a store that unlocks itself — before the lock is
@@ -361,8 +392,16 @@ nothing, and another identity's lost epoch stays lost. Any step that stops on a 
 happened and names both steps. Forgetting a record's high-water mark (`record_seen_reset`) is likewise explicit, and
 leaves a mark that it was reset rather than lost; it is also how a lost `record-seen.json` (or one
 identity's mark in it) is repaired, one identity at a time: another identity's mark that went with
-the file stays an error until it is reset too. A `record-seen.json` of another layout (one written by
-an earlier development build) fails the same way, never as a reset: delete it, or reset each identity.
+the file stays an error until it is reset too.
+
+A `record-seen.json` of another layout (one written by an earlier development build) fails the same
+way, never as a reset, and `record_seen_reset` cannot repair it: it reads the whole file first, and
+nothing in the app calls it. Repair it by hand with both apps closed. The file is a JSON array with
+one entry per identity: replace only the entry that does not read with
+`{"scid":"<scid>","seen":null}`, and keep the others. Every identity that
+`custody-metadata.json` lists under `entries` → `record-seen.json` must keep an entry. The next record
+served for a replaced identity is accepted as the first. Deleting the file instead makes every listed
+identity an error.
 
 The epoch is bumped, durably, **before** the key is written, under the same lock. A write that then
 fails may still have bumped it, so the epoch can change when the kept key did not. The client's
@@ -383,7 +422,11 @@ against tampering.
 
 Restore works the same way: the rotation is published first, then the lock-out is a `revoke` of the
 ticked devices from the `since` the person picked (the same "Missing since" wording as the revoke
-screen; empty is now). A failed revoke is `rotated-not-revoked` above. If adding this computer fails after
+screen; empty is now). A failed revoke is `rotated-not-revoked` above. When "Revoke now" itself fails
+for another reason (the log cannot be read or has moved), the step still says the master key was
+replaced, and to restore with the phrase again to revoke the devices. A computer not linked yet that
+already keeps a sealed key of this identity asks for that key's passphrase, once the words have named
+the identity, even where a new key would go to a store that asks for none. If adding this computer fails after
 that, the window says the identity is restored but this computer is not linked yet
 (`restore-not-linked`), and "Try again" adds it from the same flow. No screen after a publish says
 "Nothing changed". Neither screen is a step's last: closing the window cancels what is waiting, and
@@ -406,7 +449,7 @@ What did not happen yet is said on the last screen (`Linked.note`):
 
 On the device, a master key waiting in its inbox is taken by `publicState` without asking where the
 store unlocks itself (the macOS keychain): the key is then behind the OS unlock like any other, and
-the device marks itself a holder in the private record. A sealed store (a passphrase file, the Linux
+the device marks itself a holder in the private record (a mark that fails is owed, see Marks above). A sealed store (a passphrase file, the Linux
 Secret Service) needs the passphrase, so there the person takes it with `take-master`, which asks
 for one, or a new one when this computer keeps no master key yet.
 

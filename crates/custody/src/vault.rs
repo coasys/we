@@ -21,7 +21,7 @@
 //! until the key log shows it, and the marks of what it has accepted (the newest log head used and
 //! the private record) ([`PendingIncepts`]): public data, so in files rather than the secret store.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ad4m_identity_client::vault::KeySigner;
 use ad4m_identity_client::{
@@ -112,7 +112,7 @@ impl DesktopVault {
     pub fn unlocking<'a>(&'a self, passphrase: Option<Secret<String>>) -> Unlocking<'a> {
         Unlocking {
             vault: self,
-            passphrase,
+            passphrase: passphrase.map(OnceLock::from).unwrap_or_default(),
         }
     }
 
@@ -286,7 +286,9 @@ impl DesktopVault {
         match self.index_at(&name)? {
             Some(index) => Ok(Some(index)),
             None if self.store.contains(&name)? => Err(VaultError::Unavailable(
-                "the kept master key does not say its index".into(),
+                "the master key saved here doesn't say which key it is; delete it by hand \
+                 to keep another"
+                    .into(),
             )),
             None => Ok(None),
         }
@@ -330,6 +332,25 @@ impl DesktopVault {
         self.pending.exclusive()?.recover_epoch(scid)
     }
 
+    /// Whether the record is still to be told what this computer keeps of `scid`'s master key.
+    pub fn mark_owed(&self, scid: &str) -> Result<bool, VaultError> {
+        self.pending.mark_owed(scid)
+    }
+
+    /// Keeps that a `holdsMaster` write of `scid` did not land, for a later run to write.
+    pub fn owe_mark(&self, scid: &str) -> Result<(), VaultError> {
+        self.pending.owe_mark(scid)
+    }
+
+    /// The owed mark of `scid` landed, written from what was kept at custody `epoch`: it stays
+    /// owed when the kept key has changed since.
+    pub fn mark_landed(&self, scid: &str, epoch: u64) -> Result<(), VaultError> {
+        if self.custody_epoch(scid)? == epoch {
+            self.pending.mark_landed(scid)?;
+        }
+        Ok(())
+    }
+
     /// The compare-and-delete behind [`Vault::forget_master`] (`unchanged` is "still this
     /// index") and [`Vault::forget_master_at`] ("still this epoch"), under the custody folder's
     /// lock: the kept key is deleted only while `unchanged(lock, kept index)` holds, and the
@@ -359,12 +380,22 @@ impl DesktopVault {
 /// [`DesktopVault`] with one flow's passphrase: the [`Vault`] the client's flows are given.
 pub struct Unlocking<'a> {
     vault: &'a DesktopVault,
-    passphrase: Option<Secret<String>>,
+    /// Set when the value is built, or later by [`Unlocking::adopt`]; never replaced.
+    passphrase: OnceLock<Secret<String>>,
 }
 
 impl Unlocking<'_> {
     fn passphrase(&self) -> Option<&str> {
-        self.passphrase.as_ref().map(|p| p.expose().as_str())
+        self.passphrase.get().map(|p| p.expose().as_str())
+    }
+
+    /// Takes over the passphrase of `chosen`, where this one has none: for a flow that is given
+    /// its vault before it knows which identity, and so which item, it is for (a restore).
+    pub fn adopt(&self, chosen: Unlocking<'_>) {
+        if let Some(p) = chosen.passphrase.into_inner() {
+            // Already set: the first one stays.
+            let _ = self.passphrase.set(p);
+        }
     }
 }
 

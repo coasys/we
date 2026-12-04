@@ -84,6 +84,9 @@ pub const PUSHES_FILE_NAME: &str = "pending-pushes.json";
 /// The record high-water marks' file inside the custody folder.
 pub const SEEN_FILE_NAME: &str = "record-seen.json";
 
+/// The identities whose record is still to be told what this computer keeps of their master key.
+pub const OWED_FILE_NAME: &str = "owed-marks.json";
+
 /// The custody epochs' file inside the custody folder.
 pub const EPOCHS_FILE_NAME: &str = "custody-epochs.json";
 
@@ -287,6 +290,7 @@ pub struct Lists {
     seen: Vec<RecordMark>,
     heads: Vec<HeadMark>,
     epochs: Vec<Epoch>,
+    owed: Vec<String>,
 }
 
 /// The custody folder's lock, held exclusively until dropped ([`PendingIncepts::exclusive`]).
@@ -335,18 +339,24 @@ impl Exclusive<'_> {
     }
 
     /// Makes `scid`'s entry when none was ever made, in a fresh incarnation; one that is there
-    /// is left as it is (a stage does not change the kept key). Taken before a key of `scid` is
-    /// first staged, so the promote that follows finds the entry it bumps. A lost entry or file
+    /// keeps its value (a stage does not change the kept key), and is noted if a stop between its
+    /// first write and its note left it unnoted. Taken before a key of `scid` is first staged, so
+    /// the promote that follows finds the entry it bumps, or finds it lost. A lost entry or file
     /// is an error, as for [`epoch`](Self::epoch). Answers the epoch.
     pub fn establish_epoch(&mut self, scid: &str) -> Result<u64, VaultError> {
         let mut counted = self.epochs(false)?;
-        if let Some(epoch) = counted.find(scid)? {
-            return Ok(epoch.value());
+        let (value, noted) = match counted.find(scid)? {
+            Some(epoch) => (epoch.value(), counted.noted.iter().any(|s| s == scid)),
+            None => {
+                let epoch = Epoch::fresh(scid);
+                let value = epoch.value();
+                counted.epochs.push(epoch);
+                (value, false)
+            }
+        };
+        if !noted {
+            self.keep_epochs(counted.epochs)?;
         }
-        let epoch = Epoch::fresh(scid);
-        let value = epoch.value();
-        counted.epochs.push(epoch);
-        self.keep_epochs(counted.epochs)?;
         Ok(value)
     }
 
@@ -539,6 +549,35 @@ impl PendingIncepts {
             PUSHES_FILE_NAME,
             |m| &mut m.pushes,
             |pushes: &mut Vec<PendingPush>| pushes.retain(|p| p != push),
+        )
+    }
+
+    /// Whether the record is still to be told what this computer keeps of `scid`'s master key
+    /// ([`owe_mark`](Self::owe_mark)).
+    pub fn mark_owed(&self, scid: &str) -> Result<bool, VaultError> {
+        let owed = self.read_one(OWED_FILE_NAME, |m| m.owed.clone())?;
+        Ok(owed.iter().any(|s: &String| s == scid))
+    }
+
+    /// Keeps that a `holdsMaster` write of `scid` did not land, until one does.
+    pub fn owe_mark(&self, scid: &str) -> Result<(), VaultError> {
+        self.change(
+            OWED_FILE_NAME,
+            |m| &mut m.owed,
+            |owed: &mut Vec<String>| {
+                if !owed.iter().any(|s| s == scid) {
+                    owed.push(scid.to_string());
+                }
+            },
+        )
+    }
+
+    /// The owed mark of `scid` landed.
+    pub fn mark_landed(&self, scid: &str) -> Result<(), VaultError> {
+        self.change(
+            OWED_FILE_NAME,
+            |m| &mut m.owed,
+            |owed: &mut Vec<String>| owed.retain(|s| s != scid),
         )
     }
 
@@ -1230,6 +1269,38 @@ mod tests {
         let folder = pending.exclusive().unwrap();
         assert!(folder.epoch("QmA").as_ref().is_err_and(is_lost_epoch));
         assert!(folder.epoch("QmB").as_ref().is_err_and(is_lost_epoch));
+    }
+
+    /// A first stage stopped between the epoch and its note, then tried again: the retry notes
+    /// the epoch it found, so a file lost before the promote reads as lost, never as no epoch.
+    #[test]
+    fn a_retried_stage_notes_the_epoch_a_stop_left_unnoted() {
+        use ad4m_identity_client::Vault as _;
+        let dir = tempfile::tempdir().unwrap();
+        let vault = crate::vault::DesktopVault::new(
+            Box::new(crate::store::MemoryStore::as_kind(
+                crate::store::StoreKind::Keychain,
+            )),
+            PendingIncepts::file(dir.path()),
+        );
+        let flow = vault.unlocking(None);
+        let stage = || {
+            flow.stage_master(
+                "QmA",
+                1,
+                ad4m_identity_client::Secret::new([5u8; 32]),
+                &ad4m_identity_client::StageToken([1; 16]),
+            )
+        };
+        {
+            let _crash = Blocked::write_of(dir.path(), METADATA_FILE_NAME);
+            assert!(stage().is_err());
+        }
+        stage().unwrap();
+        assert_eq!(noted_epochs(dir.path()), ["QmA"]);
+        std::fs::remove_file(dir.path().join(EPOCHS_FILE_NAME)).unwrap();
+        let promoted = flow.promote_master("QmA", 1);
+        assert!(promoted.as_ref().is_err_and(is_lost_epoch), "{promoted:?}");
     }
 
     /// A change of an entry that is there, stopped before it is written, leaves the entry it

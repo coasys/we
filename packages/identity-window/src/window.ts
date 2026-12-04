@@ -89,18 +89,50 @@ function pickedSince(input: HTMLInputElement, key: string, again: () => void): n
 const HALF_TIME = 'Enter the whole date and time, or clear it to revoke from now.';
 
 /**
- * An error line a screen sets in place. A time not finished is said here and the form is never drawn
- * again for it: a redraw would rebuild every tick, the name and the passphrase from the screen the
- * service sent, and a device the person unticked would be ticked again.
+ * Names `line` as what is wrong with `input`, or takes that back for `null`. `aria-invalid` is a
+ * token, not a boolean attribute: present and empty would mean "true" to some readers and nothing to
+ * others, so a refused field says "true" and the others carry none.
  */
-function errorSlot(text: string | null): { line: HTMLParagraphElement; show: (message: string) => void } {
+function refuse(input: HTMLInputElement, line: HTMLElement | null) {
+  if (line) {
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', line.id);
+    input.setAttribute('aria-errormessage', line.id);
+  } else {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+    input.removeAttribute('aria-errormessage');
+  }
+}
+
+/**
+ * The error line under a form with a "missing since" picker, set in place. A time not finished is said
+ * here and the form is never drawn again for it: a redraw would rebuild every tick, the name and the
+ * passphrase from the screen the service sent, and a device the person unticked would be ticked again.
+ * The picker is marked invalid, described by the line and focused, until its time is whole or cleared.
+ */
+function errorSlot(
+  input: HTMLInputElement,
+  text: string | null,
+): { line: HTMLParagraphElement; show: (message: string) => void } {
   const line = el('p', { className: 'error', textContent: text ?? '' });
+  line.id = 'since-error';
   line.hidden = !text;
+  const recheck = () => {
+    if (!input.hasAttribute('aria-invalid') || sinceMs(input.value, input.validity.badInput) === null) return;
+    refuse(input, null);
+    line.hidden = true;
+    line.textContent = '';
+  };
+  // `keyup` and `blur` too: emptying a half-filled picker changes no value, so no `input` comes.
+  for (const event of ['input', 'change', 'keyup', 'blur']) input.addEventListener(event, recheck);
   return {
     line,
     show: (message) => {
       line.textContent = message;
       line.hidden = false;
+      refuse(input, line);
+      input.focus();
     },
   };
 }
@@ -240,7 +272,10 @@ function errorLine(error: string | null): Child[] {
  * spreads over the fields from there. The words never leave the fields but in the step that sends
  * them.
  */
-function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid: HTMLElement } {
+function wordsEntry(
+  position: number | null,
+  error: string | null,
+): { fields: HTMLInputElement[]; grid: HTMLElement; problem: Child[] } {
   const fields =
     wordFields ??
     Array.from({ length: 12 }, (_, i) => {
@@ -250,6 +285,8 @@ function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid
       input.setAttribute('aria-label', `Word ${i + 1}`);
       return input;
     });
+  const line = error ? el('p', { className: 'error', textContent: error }) : null;
+  if (line) line.id = 'words-error';
   fields.forEach((input, i) => {
     input.onpaste = (event) => {
       const spread = spreadWords(event.clipboardData?.getData('text') ?? '', i);
@@ -257,10 +294,7 @@ function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid
       event.preventDefault();
       for (const [at, word] of spread) fields[at].value = word;
     };
-    // `aria-invalid` is a token, not a boolean attribute: present and empty would mean "true" to some
-    // readers and nothing to others, so the refused field says "true" and the others carry none.
-    if (refusedField(position, i)) input.setAttribute('aria-invalid', 'true');
-    else input.removeAttribute('aria-invalid');
+    refuse(input, refusedField(position, i) ? line : null);
   });
   wordFields = fields;
   const grid = el(
@@ -270,7 +304,7 @@ function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid
       el('label', { className: 'word' }, el('span', { className: 'n', textContent: wordNumber(i) }), input),
     ),
   );
-  return { fields, grid };
+  return { fields, grid, problem: line ? [line] : [] };
 }
 
 /** Empties the word fields and lets them go. */
@@ -460,7 +494,7 @@ function body(screen: Screen): Child[] {
     case 'revoke-confirm': {
       const p = screen.passphrase ? secretField('Passphrase') : null;
       const since = sincePicker(devicesKey([screen.keyId]));
-      const problem = errorSlot(screen.error);
+      const problem = errorSlot(since.input, screen.error);
       const rotate = el('input', { type: 'checkbox' });
       rotate.checked = screen.rotate;
       // With "Also replace master key" the rotation comes first and the revoke follows it, from the
@@ -496,11 +530,11 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'enter-words': {
-      const { fields, grid } = wordsEntry(screen.position);
+      const { fields, grid, problem } = wordsEntry(screen.position, screen.error);
       const go = () => step({ kind: 'twelve-words', words: fields.map((f) => f.value.trim()).join(' ') });
       return [
         grid,
-        ...errorLine(screen.error),
+        ...problem,
         el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
       ];
     }
@@ -513,7 +547,7 @@ function body(screen: Screen): Child[] {
       const name = textField('Name for this computer', '', 'Home desktop');
       // Drawn for the devices ticked to start with, which is how the service sends the screen again.
       const since = sincePicker(devicesKey(screen.devices.filter((d) => d.lockOut).map((d) => d.keyId)));
-      const problem = errorSlot(null);
+      const problem = errorSlot(since.input, null);
       const go = () => {
         const keyIds = ticks.filter((t) => t.box.checked).map((t) => t.keyId);
         const at = pickedSince(since.input, devicesKey(keyIds), () => problem.show(HALF_TIME));
@@ -557,7 +591,7 @@ function body(screen: Screen): Child[] {
     case 'rotated-not-revoked': {
       // The rotation stands: closing leaves it; trying again publishes only the revoke.
       const since = sincePicker(devicesKey(screen.keyIds));
-      const problem = errorSlot(null);
+      const problem = errorSlot(since.input, null);
       const go = () => {
         const at = pickedSince(since.input, devicesKey(screen.keyIds), () => problem.show(HALF_TIME));
         if (at === null) return;
