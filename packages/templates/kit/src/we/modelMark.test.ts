@@ -4,24 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { modelMark } from './modelMark.ts';
 
 /**
- * The mark, checked by running its expressions. `generatedRun` is the host's (tested in
- * `@we/entities`); it stands in here by its rule — a record with a `generatedBy` was made by a run —
- * so what this checks is that the mark asks it about the right record, and what it then says.
+ * The mark, checked by running its expressions: a record with a `generatedBy`, as an id or as the
+ * included run, was made by a run, and the mark asks that of the right record.
  */
-const generatedRun = ([options]: unknown[]) => {
-  const record = (options as { record?: { generatedBy?: string } }).record;
-  return record?.generatedBy ? { by: 'run', run: record.generatedBy } : null;
-};
-
 const run = (source: string, roots: Record<string, unknown>) =>
   evaluateExpression(parseExpression(source), {
     root: (name: string) => ({ bound: name in roots, value: roots[name] }),
     call: (name: string, args: unknown[]) =>
-      name === 'generatedRun'
-        ? generatedRun(args)
-        : listFunctions()
-            .find((f) => f.name === name)
-            ?.impl(args, {} as never),
+      listFunctions()
+        .find((f) => f.name === name)
+        ?.impl(args, {} as never),
   } as never);
 
 type Node = { props: Record<string, { $: string }> & { then: unknown } };
@@ -42,6 +34,8 @@ describe('the model mark', () => {
     expect(run(condition({ as: 'card' }), { card: { generatedBy: 'run-1' } })).toBeTruthy();
     expect(run(condition({ as: 'card' }), { card: {} })).toBeFalsy();
     expect(run(condition({ as: 'event' }), { event: { generatedBy: 'run-1' } })).toBeTruthy();
+    expect(run(condition({ as: 'card' }), { card: { generatedBy: { id: 'run-1' } } })).toBeTruthy();
+    expect(run(condition({ as: 'card' }), { card: { generatedBy: '' } })).toBeFalsy();
   });
 
   it('takes a caller’s wider reading too, for what came out of a conversation with no run on it', () => {

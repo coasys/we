@@ -1,28 +1,34 @@
 /**
- * The space store's navigation part: the space on screen followed live and held in the list, what a
- * setting still being saved shows, its collection and landmarks, the address a space is reached at,
- * and going to one and back.
+ * The space store's navigation part: the space on screen — the list's row at once, then followed
+ * live — what a setting still being saved shows, its collection and landmarks, the address a space is
+ * reached at, and going to one and back.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createModuleStoreDeps, resetModuleHostServices } from '../src/shared/registries/moduleHostServices';
+import {
+  createModuleStoreDeps,
+  provideModuleHostServices,
+  resetModuleHostServices,
+} from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry } from '../src/shared/registries/moduleRegistry';
 import { writeSpaceLandmark } from '../src/shared/spaceLandmarks';
 import { createSpaceNavigation, type SpaceNavigation } from '../src/shared/stores/space/navigation';
 import { createSpaceOnScreen, type SpaceOnScreen } from '../src/shared/stores/space/onScreen';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
-import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { testPredictions } from './support/operations';
+import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     resetModuleHostServices();
+    testPredictions.clear();
   });
 
   interface Built {
@@ -32,7 +38,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     onScreen: SpaceOnScreen;
     go: (path: string) => void;
     navigated: string[];
-    pending: Record<string, unknown>;
   }
 
   async function build(): Promise<Built> {
@@ -45,7 +50,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await Space.create((await h.datasets.get(id)).handle, { uuid: id, name: `Space ${id}` });
     }
     const navigated: string[] = [];
-    const pending: Record<string, unknown> = {};
     const installed = ['flux'];
     let setPath!: Setter<string>;
     let setQuery!: Setter<Record<string, string>>;
@@ -81,9 +85,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setParam: () => {},
           },
           templateStore: { preloadSpaceTemplates: () => Promise.resolve(), currentTemplate: {} } as never,
-          shellStore: { activeShellView: () => null, closeShellView: () => {}, provideSpaceGate: () => {} } as never,
+          shellStore: { activeView: () => '', closeView: () => {} } as never,
           spaces,
-          writes: { pendingSaves: () => pending as never },
+          spaceRows: () =>
+            spaces.spaceRows(() => ({
+              canAdminister: false,
+              modules: [],
+              views: [],
+              usesSections: true,
+              templateOverride: '',
+              themeOverride: '',
+            })),
           onScreen,
           modules: {
             usesSectionsFor: () => true,
@@ -91,6 +103,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             members: { routableViews: () => [], spaceViews: () => [] },
           },
         });
+        // Lent to modules as the composition lends it (see `wireHost`).
+        reactivity.onCleanup(provideModuleHostServices(navigation.moduleHostServices));
       }),
     );
     const go = (to: string) => {
@@ -100,35 +114,75 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         setQuery(Object.fromEntries(new URLSearchParams(search)));
       });
     };
-    return { h, spaces, navigation, onScreen, go, navigated, pending };
+    return { h, spaces, navigation, onScreen, go, navigated };
   }
 
-  it('follows the record of the space on screen, and holds it in the list', async () => {
-    const { h, spaces, navigation, onScreen } = await build();
+  it('follows the record of the space on screen, and the list follows the same read', async () => {
+    const { h, spaces, navigation } = await build();
     h.datasets.show('ds-a');
     await flush();
     const ds = await h.datasets.get('ds-a');
     expect(navigation.members.currentSpace()?.name).toBe('Space ds-a');
-    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
 
     const [record] = await Space.findAll(ds.handle, {});
     await Space.update(ds.handle, record.id, { name: 'Renamed by a peer' });
     await flush();
     expect(navigation.members.currentSpace()?.name).toBe('Renamed by a peer');
-    expect(spaces.heldSpace(ds)).toBe(navigation.members.currentSpace());
+    expect(spaces.heldSpace(ds)?.name).toBe('Renamed by a peer');
 
     h.datasets.show(null);
     await flush();
     expect(navigation.members.currentSpace()).toBeNull();
   });
 
-  it('shows a setting still being saved over the record the live read brings', async () => {
-    const { h, navigation, onScreen, pending } = await build();
-    pending.defaultTemplateId = 'workshop';
+  it('draws a write to the space’s record from the moment it is pressed, through the live read', async () => {
+    const { h, navigation } = await build();
     h.datasets.show('ds-a');
     await flush();
-    expect(navigation.members.currentSpace()?.defaultTemplateId).toBe('workshop');
-    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
+    const ds = await h.datasets.get('ds-a');
+    let land!: () => void;
+    const landing = h.ctx.operations.invoke(
+      'core.setThreadMode',
+      { space: navigation.members.currentSpace()!.id, mode: 'flat' },
+      { dataset: ds.handle, invoker: ME, before: () => new Promise<void>((resolve) => (land = resolve)) },
+    );
+    await vi.waitFor(() => expect(navigation.members.currentSpace()?.threadMode).toBe('flat'));
+    land();
+    await landing;
+  });
+
+  it('shows the list’s row for a space the moment it comes on screen, its collection with it', async () => {
+    const { h, spaces, navigation } = await build();
+    const ds = await h.datasets.get('ds-b');
+    const [record] = await Space.findAll(ds.handle, {});
+    await Space.update(ds.handle, record.id, { root: 'collection-b' });
+    await spaces.members.loadSpaces();
+
+    // Nothing the backend holds answers from here: what shows is what the list already held.
+    const release = h.ports.holdReads();
+    h.datasets.show('ds-b');
+    expect(navigation.members.currentSpace()).toMatchObject({ name: 'Space ds-b' });
+    expect(navigation.root()).toBe('collection-b');
+    // What the Feed's first page is read from, lent to it as a module's `spaceRoot`.
+    expect(createModuleStoreDeps(h.reactivity).spaceRoot?.()).toBe('collection-b');
+
+    release();
+    await flush();
+    expect(navigation.root()).toBe('collection-b');
+  });
+
+  it('shows nothing for a space the list has not read, until the space’s own read answers', async () => {
+    const { h, navigation } = await build();
+    h.datasets.show('ds-a');
+    await flush();
+    const release = h.ports.holdReads();
+    h.datasets.show('ds-b');
+    // Never the space being left, under the new one's address.
+    expect(navigation.members.currentSpace()).toBeNull();
+    expect(navigation.root()).toBe('');
+    release();
+    await flush();
+    expect(navigation.members.currentSpace()).toMatchObject({ name: 'Space ds-b' });
   });
 
   it('reads the space’s landmarks on entering it, and says when they are in', async () => {
@@ -141,7 +195,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(navigation.members.landmarks()).toEqual({ board: 'board-1' });
     expect(navigation.members.landmarksLoaded()).toBe(true);
-    expect(navigation.members.rootLoaded()).toBe(true);
   });
 
   it('names a space’s path, and says when the address names one the agent has not joined', async () => {
@@ -152,6 +205,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(navigation.members.routeSpaceUnjoined()).toBe(false);
     go('/space/shared-elsewhere');
     expect(navigation.members.routeSpaceUnjoined()).toBe(true);
+  });
+
+  it('says what stands at a space’s address: nothing yet, the space, or the gate to join it', async () => {
+    const { go, navigation } = await build();
+    expect(navigation.members.spaceGate()).toBe(null);
+    go('/space/ds-a/about');
+    // Held, but not on screen yet: nothing is drawn, rather than a guess.
+    expect(navigation.members.spaceGate()).toBe('pending');
+    await flush();
+    expect(navigation.members.spaceGate()).toBe(null);
+    // A shared space's id, which nobody here holds: the space on screen is let go, and the gate stands.
+    go('/space/QmSharedElsewhere');
+    await flush();
+    expect(navigation.members.spaceGate()).toBe('join');
   });
 
   it('switches to the dataset the address names', async () => {

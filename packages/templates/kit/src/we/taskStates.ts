@@ -107,7 +107,7 @@ export function stateFillFor(semantic: string): string {
  * A state's fill: the colour the community picked for it, else the table above.
  *
  * `state` is an expression naming the state — `'state'` inside a `$each` over
- * `spaceStore.taskStates`, or any other name the caller bound.
+ * `vocabulary.taskStates`, or any other name the caller bound.
  *
  * The community's own colour is used **raw**, as it was picked, wherever it is read. A colour chosen
  * to be a card is not automatically a good foreground, and the day something needs a derivation it

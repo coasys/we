@@ -79,7 +79,7 @@ describe('committed vectors match the live implementation', () => {
       ['navigation.json', 15],
       ['render.json', 60],
       ['query-compile.json', 40],
-      ['host-functions.json', 45],
+      ['function-catalogs.json', 60],
       ['style.json', 150],
       ['validate.json', 30],
       ['panels.json', 15],

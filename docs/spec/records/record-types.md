@@ -1,0 +1,234 @@
+# Records: record types
+
+A **record type** says what its records hold. Record types are declared in a document, as JSON:
+
+```json
+{
+  "version": "1",
+  "namespace": "https://example.org/tasks#",
+  "entities": {
+    "Task": {
+      "description": "Something to do, with a status and someone on it",
+      "extends": "Node",
+      "properties": {
+        "title": { "type": "string", "required": true },
+        "status": { "type": "string", "options": ["todo", "doing", "done"], "default": "todo" },
+        "dueDate": { "type": "date" }
+      },
+      "relations": {
+        "assignee": { "target": "Person", "cardinality": "one" },
+        "subtasks": { "target": "Task", "cardinality": "many", "ordered": true },
+        "parent": { "target": "Task", "cardinality": "one", "reverseOf": "subtasks" }
+      }
+    }
+  }
+}
+```
+
+## The document
+
+| Key          | Value                                                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`    | REQUIRED. The document's own version, as text, chosen by its author.                                                                                                 |
+| `namespace`  | An IRI prefix for the document's record types and fields. A type `T` declared in it is the class `<namespace>T` ([RDF reading](rdf.md#iris)). Default: the reader's. |
+| `entities`   | REQUIRED. An object of record type name to [record type](#a-record-type).                                                                                            |
+| `operations` | Declared operations over these types ([Operations](../operations/format.md)).                                                                                        |
+
+A record type's **name** is its key: letters, digits and `_`, not starting with a digit. Names are
+for people and for writing queries; a type is identified by its **IRI**, so two documents may each
+declare a `Task` and both live in one dataset ([RDF reading](rdf.md#iris)).
+
+## A record type
+
+| Key           | Value                                                                  | Level      |
+| ------------- | ---------------------------------------------------------------------- | ---------- |
+| `properties`  | REQUIRED. An object of name to [property](#properties). May be `{}`.   | core       |
+| `relations`   | REQUIRED. An object of name to [relation](#relations). May be `{}`.    | core       |
+| `description` | One line saying what kind of thing a record of this type is.           | core       |
+| `namespace`   | An IRI prefix for this type alone, overriding the document's.          | core       |
+| `extends`     | The name of the type this one [extends](#inheritance).                 | core       |
+| `abstract`    | `true`: a [base type](#base-types).                                    | core       |
+| `implements`  | [Interfaces](#interfaces) this type fits, each with its field mapping. | interfaces |
+| `annotations` | What other specs say about this type ([Annotations](#annotations)).    | core       |
+
+A field's name is unique across a type's properties and relations, its inherited ones included, and
+is none of the [record metadata](README.md#record-metadata) names.
+
+## Properties
+
+| Key           | Value                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `type`        | REQUIRED. `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `json` or `file` ([Values](README.md#values)). |
+| `required`    | `true`: every record has a value, and no write may clear it.                                                           |
+| `default`     | The value a record is created with when a create gives none. Not for `json`.                                           |
+| `options`     | A closed list of the values allowed. A write of any other value is refused (`notAllowed`).                             |
+| `predicate`   | The property's IRI, where it is not the type's namespace and the property's name ([RDF reading](rdf.md#iris)).         |
+| `description` | One line saying what the property holds.                                                                               |
+| `annotations` | What other specs say about this property ([Annotations](#annotations)).                                                |
+
+A default is **written**: a create that gives no value for a property with a default writes the
+default, so the record holds it as if it had been given, and a query matches it. A default of `''`
+writes nothing ([The clearing rule](README.md#the-clearing-rule)). A property added to a type after
+records of it exist has no value on those records until one is written; its default is not applied
+to them.
+
+> **Why written, not read.** A default only read back would make a query and a read disagree: the
+> record would show `todo` and not match `{ status: 'todo' }`. Written, the two agree, and the record
+> means the same on a backend that has never seen the type's declaration.
+
+## Relations
+
+| Key           | Value                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| `target`      | REQUIRED. The name of the type of record the relation holds, or `""` for any record.                           |
+| `cardinality` | REQUIRED. `one` (a to-one relation) or `many` (a to-many relation).                                            |
+| `ordered`     | `true`: the members are a sequence ([Order](README.md#order)). Only with `many`.                               |
+| `reverseOf`   | The name of a relation on the target type: this relation reads it backwards ([below](#reverse-relations)).     |
+| `containment` | `true`: the members are this record's **parts** (a post's blocks, a board's columns), not things it points at. |
+| `polymorphic` | Whether each member is read as its own type ([below](#polymorphic-relations)).                                 |
+| `predicate`   | The relation's IRI, as for a property.                                                                         |
+| `description` | One line saying what the relation holds.                                                                       |
+| `annotations` | What other specs say about this relation ([Annotations](#annotations)).                                        |
+
+A relation's target need not be declared in the same document: it may be a type the dataset already
+has.
+
+### Reverse relations
+
+A relation with `reverseOf` stores nothing. It holds the records whose relation `reverseOf` holds
+this record: `parent` above holds the task whose `subtasks` include this one. It is read like any
+relation and queried like any relation, and a write to it is refused (`readOnly`); to change it, write
+the relation it reads.
+
+Its `target` is the type declaring the relation it reads, and its `cardinality` says how many records
+can hold this one: `one` where at most one can (a part has one container), `many` where several can.
+
+> **Why one stored link, read from both ends.** Two relations that each hold the other's members
+> (OWL's `inverseOf`) can disagree after two people edit them at once. One stored relation with a
+> declared reverse cannot.
+
+### Polymorphic relations
+
+A relation's members are read as records of its `target`. Where a relation holds records of several
+types (a collection holding text, images and tasks), each member must be read as the type it is, or a
+member read as the target alone has only the target's fields.
+
+- A relation with no target (`""`) is polymorphic unless it says `"polymorphic": false`.
+- A relation whose target is a [base type](#base-types) or has types extending it says
+  `"polymorphic": true` to have its members read as their own types.
+
+A polymorphic relation's members carry their type as `type` wherever they are read.
+
+### Containment
+
+`containment` marks a relation whose members are the record's parts. Every reader can rely on it to
+find a record's context: what a part belongs to is the record that holds it through a containment
+relation. A record SHOULD be held as a part by at most one record.
+
+> **Open for the shared version.** Whether deleting a record deletes its parts.
+
+## Inheritance
+
+A type that `extends` another has every field of that type, and of every type above it, as its own.
+It may declare more fields; it may not redeclare an inherited one. A record of a type is also a record
+of every type that type extends: a query for the type above finds it
+([Query: the query object](../query/core.md#the-query-object)).
+
+A type extends at most one other, and no type extends itself, directly or through others.
+
+### Base types
+
+A type with `"abstract": true` is a **base type**: no record is ever created as it, and a create
+naming it is refused (`abstract`). It exists to be extended, so its fields are declared once for every
+type extending it (every kind of content carries the same comments and reactions, say). A query for a
+base type finds the records of every type extending it.
+
+## Interfaces
+
+_Level: interfaces._
+
+An **interface** is a record type that states a shape for others to fit: "has text", "holds parts".
+It is declared like any type, usually as a base type, and other types **implement** it by mapping
+their own fields onto its fields:
+
+```json
+"Message": {
+  "properties": { "body": { "type": "string" } },
+  "relations": {},
+  "implements": { "TextContent": { "text": "body" } }
+}
+```
+
+`implements` is an object of interface name to field mapping: the interface's field name to the
+implementing type's field that holds it. Every required field of the interface is mapped; a mapped
+field has the interface field's type and cardinality.
+
+- A query for the interface finds the records of every type implementing it, and reads each mapped
+  field under the interface's name: `Message` records come back with their `body` as `text`.
+- A write through the interface's names is a write to the mapped fields.
+- A type may implement several interfaces; it extends at most one type.
+
+**A mapping may be declared by a third party.** A document may hold only `implements` declarations
+for types another document declares (`"Message": { "implements": { … } }` with no fields), so two
+applications that never coordinated can be read as one, without either changing its own types.
+
+> **Why declared, not matched by name.** Recognising a type by its field names finds a password's
+> `text` as text content, and misses a message whose text is its `body`. A declared mapping is
+> precise; finding records that merely look like an interface is a query a reader can ask for on
+> purpose, with the rows marked as inferred.
+
+## Annotations
+
+`annotations`, on a document's record type, property or relation, is an object of namespaced key to
+any JSON value: what another spec says about the thing it is on. How a form lays a type out, which
+field is a record's title, what a language model is told about a field: these are annotations, defined
+by the specs that need them ([Template format](../template/README.md) for the interface's).
+
+- A key is an IRI, or a prefix and a name (`ui:title`) whose prefix the document's annotations
+  declare.
+- An implementation MUST keep annotations it does not know, and give them back unchanged wherever it
+  gives the declaration back.
+- An annotation never changes what a record holds or what a write does. A rule that does belongs in
+  this spec.
+
+> **Why one place.** A declaration that grows a key for every concern that touches a type ends up
+> with a store's, a form's and a model's needs mixed into the data model, and every reader has to
+> know which keys it may ignore. In one namespaced object, a reader ignores what it does not know,
+> and nothing is lost on the way through.
+
+## Changing a record type
+
+A record type with records in a shared dataset changes **only by adding**: a new optional property,
+a new relation, a new `annotations` key, a looser `options` list. Records written under the old
+declaration stay valid under the new one.
+
+A change that would make existing records invalid or mean something else (a new required field, a
+narrower type, a removed field, a changed `extends`) MUST be made as a new record type, with its own
+IRI, and the records moved to it by writes. A reader that finds two declarations of one type IRI
+that differ other than by adding SHOULD report it.
+
+> **Why only adding.** In a shared dataset, a declaration and the records written under it arrive at
+> each replica in no fixed order. A change that only adds is safe whichever arrives first; one that
+> takes away would leave some replicas judging old records by new rules.
+
+## A valid document
+
+An implementation MUST refuse a document, writing none of it, that:
+
+- lacks `version` or `entities`, or holds a key outside `annotations` that neither this spec nor
+  another spec of the family defines (the [operations](../operations/README.md#the-data-model) spec's
+  `blockable`, say);
+- declares a field named like record metadata, or one name twice in one type with its inherited
+  fields;
+- has an `extends` naming a type it cannot find, or a cycle of `extends`;
+- has a relation with `ordered` and `cardinality: "one"`, or a `reverseOf` naming no relation of its
+  target;
+- has a `default` of the wrong type, outside `options`, or on a `json` property;
+- has an `implements` mapping an interface field to no field, or to a field of another type or
+  cardinality, or leaving a required interface field unmapped.
+
+---
+
+Implemented by: [`manifest.ts`](../../../packages/backend-system/shared/src/manifest.ts)
+(`EntitySchema`, `PropertySchema`, `RelationSchema`, `validateManifest`, `resolvesPolymorphically`).
+Pinned by: [`manifest.test.ts`](../../../packages/backend-system/shared/src/manifest.test.ts).

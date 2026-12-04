@@ -9,6 +9,7 @@ import { registerEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
 import type { BootState } from '../src/shared/stores/SessionStore';
@@ -82,8 +83,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const [bootState] = reactivity.signal<BootState>('ready');
     disposers.push(
       reactivity.root(() => {
-        store = createDatasetStore({
+        ({ store } = createDatasetStore({
           reactivity,
+          platform: createTestPlatform(),
           firstScreen: { whenOpen: () => Promise.resolve() },
           toasts: { error: (message) => toasts.push(message) },
           sessionStore: {
@@ -91,9 +93,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             lifecycle: () => b.lifecycle as never,
             backendPorts: () => ({ schemas: b.schemas }) as never,
             me: () => undefined,
+            ownDids: () => [],
             ephemeralPort: () => null,
           },
-        });
+        }));
       }),
     );
     return store;
@@ -140,7 +143,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const store = mount(b);
     await store.switchDataset('a');
     expect(store.currentDataset()?.id).toBe('a');
-    expect(store.currentDatasetCid()).toBe('QmA');
+    expect(store.currentDataset()?.sharedId).toBe('QmA');
     expect(store.isWeSpace()).toBe(true);
     await flush();
     expect(store.currentDatasetEntitiesLoaded()).toBe(true);
@@ -241,7 +244,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       b.emit().onRemoved!('b');
       await store.loadDatasets(read);
       expect(store.datasets().map((d) => d.id)).toEqual(['a', 'c']);
-      expect(store.joinedSpaceCids()).toEqual(['QmA']);
+      expect(store.datasets().flatMap((d) => (d.sharedId ? [d.sharedId] : []))).toEqual(['QmA']);
     }
   });
 
@@ -251,7 +254,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await store.trackDataset(ref('s', 'Space'));
     await store.trackDataset(ref('s', 'Space', 'neighbourhood://QmS'));
     expect(store.datasets()).toHaveLength(1);
-    expect(store.joinedSpaceCids()).toEqual(['QmS']);
+    expect(store.datasets().map((d) => d.sharedId)).toEqual(['QmS']);
   });
 
   it('brings the system datasets up, and every settings write wakes its readers though the record is the same', async () => {

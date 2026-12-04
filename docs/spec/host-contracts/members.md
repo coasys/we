@@ -1,0 +1,403 @@
+# Host contracts: members
+
+Every member of every contract, with its shape, its arguments, its capability group and the change
+events it is part of, and for state how fresh it is: `Own` for the person’s own change and `Peers`
+for somebody else’s ([Freshness](README.md#freshness)), `—` where the contract promises no timing.
+The normative rules for reading this listing are in [the README](README.md); the same data, for
+tooling, is [`contracts.json`](contracts.json).
+
+| Contract | Namespace | Version | Members |
+| --- | --- | --- | --- |
+| [Navigation](#navigation) | `navigation` | 0.4.0 | 12 |
+| [View state](#view-state) | `viewState` | 0.2.0 | 17 |
+| [Layout](#layout) | `layout` | 0.1.0 | 5 |
+| [Presence](#presence) | `presence` | 0.1.0 | 7 |
+| [Identity](#identity) | `identity` | 0.4.0 | 11 |
+| [Space settings](#space-settings) | `spaceSettings` | 0.3.0 | 10 |
+| [Appearance](#appearance) | `appearance` | 0.3.0 | 17 |
+| [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
+| [Entities](#entities) | `entities` | 0.3.0 | 6 |
+| [Workflows](#workflows) | `workflows` | 0.2.0 | 15 |
+| [History](#history) | `history` | 0.1.0 | 3 |
+| [Shell](#shell) | `shell` | 0.3.0 | 18 |
+
+## navigation
+
+**Navigation, version 0.4.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `navigation.currentPath` | `string` | `view-state` | `address` | — | — | The path on screen, without its query. |
+| `navigation.segments` | `string[]` | `view-state` | `address` | — | — | The path split at each "/", empty segments left out. |
+| `navigation.templateSegments` | `string[]` | `view-state` | `address` | — | — | The segments below the prefix the host mounts the template under: the template’s own coordinate space, the same wherever the host puts it. |
+| `navigation.params` | `Record<string, string>` | `view-state` | `address` | — | — | The address’s query parameters, by name, as text. A record’s id is one of these, never a segment. |
+| `navigation.spacePath` | `string` | `navigation` | `space` | — | — | The path the space on screen’s own pages hang off, empty outside a space. For a link that must reach the space from a surface whose "~/" is its own root. |
+| `navigation.viewNav` | `{ id: string, segment: string, label: string, icon: string, path: string }[]` | `navigation` | `space` | — | — | The sections of the space on screen, as a navigation strip reads them: those the community enabled, less those this person hid, in order. The same list the host builds the section routes from. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `navigation.navigate` | `to: string`, `options?: { query?: Record<string, string> }` | `navigation` | yes | `address`, `space` | Goes to a path, resolved against the route the calling node is in: "." is that route, ".." the one above, "./x" a page below, "~/x" from the template’s root, "?q" the page on screen with that query, and an absolute path leaves the template — and may leave the space, putting another one, or none, on screen. |
+| `navigation.setParam` | `name: string`, `value: string \| null`, `options?: { push?: boolean }` | `view-state` | yes | `address` | Writes one query parameter, or removes it with null. Replaces the history entry unless `push` asks for a new one. |
+| `navigation.back` | none | `navigation` | yes | `address` | Goes back one history entry. Does nothing at the start of the session’s history. |
+| `navigation.navigateToSpace` | `spaceId: string`, `view?: string` | `navigation` | yes | `address`, `space` | Goes to a space the person holds, by its dataset id or its shared id, and optionally to one of its sections. |
+| `navigation.openRecordRef` | `ref: string` | `navigation` | yes | `address`, `space` | Goes to whatever a record reference names: the space, and the record’s own page in it. A reference naming only a dataset opens the space; one naming a person does nothing. |
+| `navigation.joinSpace` | `link: string` | `navigation` | no | `space` | Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `address` | `navigation.currentPath`, `navigation.segments`, `navigation.templateSegments`, `navigation.params` | The address changed: a navigation, a query parameter written, or a step through history. |
+| `space` | `navigation.spacePath`, `navigation.viewNav` | A different space is on screen, or the sections of this one changed. |
+
+## view-state
+
+**View state, version 0.2.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `viewState.panelInstances` | `{ id: string, panel: string, inputs: object, title?: string }[]` | `view-state` | `panels` | — | — | The panel instances open on screen: which declared panel each is of, and what it was opened with. |
+| `viewState.clocks` | `Record<string, { at: number \| null, atIso: string, atLabel: string, from: number \| null, to: number \| null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>` | `view-state` | `clock` | — | — | Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". |
+| `viewState.reactionOrders` | `Record<string, string[]>` | `view-state` | `reactionOrders` | `held` | `on-visit` | By record id, the order its reaction types were settled into on a press, as type ids: what a template passes to `signalTypesByUse` as `order`, so the row the person pressed does not move under them. Emptied whenever the address changes or another space is on screen, so a record looked at again is drawn by use. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `viewState.openTemplatePanel` | `panelId: string` | `view-state` | yes | — | Puts back a declared panel that was closed. Not an instance of its own, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
+| `viewState.closeTemplatePanel` | `panelId: string` | `view-state` | yes | — | Closes a panel the template declared, by its id. Not an instance, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
+| `viewState.openPanel` | `panelId: string`, `inputs?: object`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Opens another instance of a declared panel with these inputs, or brings forward the one already open with the same inputs (or `key`). |
+| `viewState.closePanel` | `instanceId: string` | `view-state` | yes | `panels` | Closes an instance `openPanel` opened. |
+| `viewState.scrollToId` | `id: string` | `view-state` | yes | — | Scrolls the element with that id into view. |
+| `viewState.play` | `name: string` | `view-state` | yes | `clock` | Plays the clock from where it is, or from the start; does nothing with no range to cross. |
+| `viewState.pause` | `name: string` | `view-state` | yes | `clock` | Stops the clock where it is. |
+| `viewState.toggle` | `name: string` | `view-state` | yes | `clock` | Plays or pauses the clock. |
+| `viewState.seek` | `name: string`, `at: number \| string \| null` | `view-state` | yes | `clock` | Shows that moment, in milliseconds or as an ISO date; null shows everything again. |
+| `viewState.seekProgress` | `name: string`, `fraction: number` | `view-state` | yes | `clock` | Shows the moment that far through the clock’s range, from 0 to 1. |
+| `viewState.setSpeed` | `name: string`, `speed: number` | `view-state` | yes | `clock` | Plays faster or slower; 2 is twice as fast, and 1 the default. |
+| `viewState.setLoop` | `name: string`, `loop: boolean` | `view-state` | yes | `clock` | Starts again at the end rather than stopping. |
+| `viewState.configure` | `name: string`, `settings: { from?: number \| string, to?: number \| string, speed?: number, duration?: number \| string, rate?: number, loop?: boolean }` | `view-state` | yes | `clock` | Sets several things at once: a fixed range, how long the whole range takes to play, or a fixed pace (`rate` 1 is real time). |
+| `viewState.holdReactionOrder` | `record: string`, `ids: string[]` | `view-state` | yes | `reactionOrders` | Holds the order a record’s reaction types are drawn in now, as type ids, until the address changes. Called by a reaction’s own press, before the reaction is written. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `panels` | `viewState.panelInstances` | A panel instance opened or closed. |
+| `clock` | `viewState.clocks` | A clock moved, started, stopped or was reconfigured. A playing clock changes on every frame it moves. |
+| `reactionOrders` | `viewState.reactionOrders` | An order was held, or the address changed or another space came on screen and every order went. |
+
+## layout
+
+**Layout, version 0.1.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `layout.layoutDirty` | `boolean` | `view-state` | `layout` | — | — | One of the template’s declared panels has been moved, resized or closed, or a lane folded — what a "reset layout" control is gated on. False for a template declaring no panels. |
+| `layout.collapsedLanes` | `string[]` | `view-state` | `layout` | — | — | The lanes of the template on screen the person has folded away, by name. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `layout.toggleLane` | `lane: string` | `view-state` | yes | `layout` | Folds a lane away, or brings it back. Its contents stay mounted while folded. |
+| `layout.setLaneCollapsed` | `lane: string`, `collapsed: boolean` | `view-state` | yes | `layout` | Folds a lane away or brings it back, as said rather than flipped. |
+| `layout.resetTemplateLayout` | none | `view-state` | yes | `layout` | Puts every declared panel back as the template declared it, reopening the closed ones and unfolding every lane. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `layout` | `layout.layoutDirty`, `layout.collapsedLanes` | A declared panel moved, resized, closed or was put back, or a lane folded or unfolded. Closing or reopening a declared panel through view-state is one of these too. |
+
+## presence
+
+**Presence, version 0.1.0, written under `presence`.** Who else is in the space on screen right now, and what this person says about themselves to them. Nothing here is stored: it is said while the person is present and gone when they are not.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `presence.available` | `boolean` | `presence` | `roster` | — | — | There is anybody to be present to here. False in a personal space; gate presence on it rather than drawing an empty roster. |
+| `presence.peers` | `PresentAgent[]` | `presence` | `roster` | — | — | Every peer known in the space on screen, offline included, most recently seen first. A PresentAgent is { did, name, avatar, tone, focus, activities, availability }. |
+| `presence.online` | `PresentAgent[]` | `presence` | `roster` | — | — | The peers who are not offline: who is here. |
+| `presence.onlineHere` | `PresentAgent[]` | `presence` | `roster` | — | — | The peers on the same page as this person, for a presence strip on a page. It changes when they move and when this person does. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `presence.setAvailability` | `availability: 'available' \| 'busy' \| 'away' \| 'invisible'` | `presence` | no | `roster` | Sets the status said with this person’s presence. Invisible stops saying anything at all. |
+| `presence.setActivity` | `activity: { type: string, id?: string, nodeId?: string, [key: string]: unknown }` | `presence` | no | `roster` | Says or replaces what this person is doing — in a call, editing or typing into a record, claiming some work — keyed by its type and id. |
+| `presence.clearActivity` | `type: string`, `id?: string` | `presence` | no | `roster` | Withdraws an activity; with no id, every one of that type. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `roster` | `presence.available`, `presence.peers`, `presence.online`, `presence.onlineHere` | Somebody arrived, left, moved, or changed what they say about themselves — this person included, so their own move to another page, which changes who shares it, is one too. |
+
+## identity
+
+**Identity, version 0.4.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `identity.ownProfile` | `{ did: string, name: string, firstName?: string, lastName?: string, handle?: string, bio?: string, avatar?: string, coverImage?: string, location?: object } \| undefined` | `identity` | `profiles` | — | — | The viewing person’s own profile. `name` is assembled for display and never empty; ask firstName, lastName or handle whether they have set one. |
+| `identity.ownProfileLoaded` | `boolean` | `identity` | `profiles` | — | — | The own profile has answered, so an empty one is empty rather than not yet arrived. |
+| `identity.profiles` | `AgentProfileSummary[]` | `identity` | `profiles` | — | — | Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. A DID that one of a person’s devices writes under is answered with that person’s profile, here and in `$agent`, so a record’s author finds the person whichever device wrote it. |
+| `identity.memberDids` | `string[]` | `identity` | `members` | — | — | The DIDs of everybody in the space on screen, the viewing person included: one DID per person, however many of their devices joined. |
+| `identity.ownDids` | `string[]` | `identity` | `self` | — | — | Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. This device’s DID comes first and the one the person is listed under last, so `last(identity.ownDids)` is the same on every one of their devices. Never empty once somebody is signed in. |
+| `identity.mutedDids` | `string[]` | `content` | `muted` | `held` | `on-visit` | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
+| `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | `held` | `on-visit` | When the viewing person last read each node of the space on screen, one row per node they have opened there; no other space’s. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `identity.markRead` | `nodeId: string` | `content` | yes | `read` | Notes that the viewing person has read a node of the space on screen, now. Their own and nobody else’s, so it may run with nobody asking: opening a thread is reading it. |
+| `identity.updateOwnProfile` | `fields: { firstName?: string, lastName?: string, handle?: string, bio?: string }` | `agent` | no | `profiles` | Changes what the viewing person says about themselves: the fields given, and only those. |
+| `identity.setOwnProfileImage` | `field: 'avatar' \| 'coverImage'`, `image: File \| null` | `agent` | no | `profiles` | Sets the viewing person’s picture or cover image to an image they chose, or removes it with null. The host stores the image as it stores images. |
+| `identity.updateOwnLocation` | `update: { latitude?: number, longitude?: number, city?: string, country?: string }` | `agent` | no | `profiles` | Changes where the viewing person says they are. What is not given is kept from where they said before; with no latitude and longitude given or kept, nothing changes. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `profiles` | `identity.ownProfile`, `identity.ownProfileLoaded`, `identity.profiles` | A profile arrived or changed. |
+| `members` | `identity.memberDids` | Somebody joined or left the space on screen, or a different space is on screen. |
+| `self` | `identity.ownDids` | Somebody signed in or out, or the viewing person gained or lost a device. |
+| `muted` | `identity.mutedDids` | The viewing person muted or unmuted somebody. |
+| `read` | `identity.readMarkers` | The viewing person opened a node, so its read marker moved forward; or a different space is on screen, with its own markers. |
+
+## space-settings
+
+**Space settings, version 0.3.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `spaceSettings.currentSpace` | `Space \| null` | `content` | `space` | `held` | `live` | The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host holds, this reads the record the host already has at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read. |
+| `spaceSettings.canAdministerCurrentSpace` | `boolean` | `navigation` | `space` | — | — | Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record. |
+| `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | — | — | The template members see when they enter the space on screen; empty outside a space. |
+| `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | — | — | The theme members see when they enter the space on screen; empty outside a space. |
+| `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | `held` | `on-visit` | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
+| `spaceSettings.policy` | `{ loaded: boolean, preset: string \| null, format: number, permissions: object[], frozen: boolean, me: string \| null, roles: string[], sentences: string[] }` | `content` | `policy` | `landed` | `live` | The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `spaceSettings.prepareSpaceImage` | `field: 'avatar' \| 'coverImage'`, `image: File` | `space-settings` | no | — | Makes a picture the person chose into what the space’s record stores for that field — sized for it — and answers with it, for `ops.core.setSpaceImage` to write. Stores nothing itself. |
+| `spaceSettings.setViewVisible` | `viewId: string`, `visible: boolean` | `space-settings` | no | `space` | Shows or hides a section for this person only, without changing what the community has. The sections `navigation` lists follow (its `space` event). |
+| `spaceSettings.setModuleVisible` | `moduleId: string`, `visible: boolean` | `space-settings` | no | — | Shows or hides a module for this person only, without changing what the community runs. Nothing else in a contract reads which modules this person hides, so no event follows. |
+| `spaceSettings.setMyModuleSetting` | `group: string`, `key: string`, `value?: unknown` | `space-settings` | no | `settings` | Sets this person’s own value of one setting in the space on screen; with no value, clears it. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `space` | `spaceSettings.currentSpace`, `spaceSettings.canAdministerCurrentSpace`, `spaceSettings.spaceDefaultTemplateId`, `spaceSettings.spaceDefaultThemeId` | The space on screen changed, or a different one is on screen. |
+| `settings` | `spaceSettings.myModuleSettings` | A setting changed at any level this person’s value resolves through. |
+| `policy` | `spaceSettings.policy` | The space’s policy changed, or a different space is on screen. |
+
+## appearance
+
+**Appearance, version 0.3.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `appearance.switcherGroups` | `{ label: string, items: { id: string, name: string, icon: string, editable: boolean }[] }[]` | `appearance` | `templates` | — | — | The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. |
+| `appearance.currentSwitcherId` | `string` | `appearance` | `template` | — | — | The id of the switcher row for the template on screen. |
+| `appearance.templateOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `templates` | — | — | What this person may choose to see in the space on screen instead of its default template, as a picker lists it: following the space, following their own default, then every template they have. A `value` is what `setSpaceTemplateOverride` takes. |
+| `appearance.builtInThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes the host brings itself. A Theme is { id, name, … }. |
+| `appearance.installedThemes` | `Theme[]` | `appearance` | `themes` | `held` | `on-visit` | The themes this person keeps for themselves, which follow them into every space. |
+| `appearance.spaceThemes` | `Theme[]` | `appearance` | `themes` | `held` | `on-visit` | The themes the space on screen holds; empty outside a space. |
+| `appearance.themeOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `themes` | — | — | What this person may choose to see in the space on screen instead of its default theme, as `templateOverrideOptions` lists templates. A `value` is what `setSpaceThemeOverride` takes. |
+| `appearance.currentThemeId` | `string` | `view-state` | `theme` | — | — | The id of the theme on screen: this person’s choice for the space on screen where they made one; else the space’s default or a theme the template on screen brings, the space’s first when that template is the space’s own default; else their own default. |
+| `appearance.spaceThemePinned` | `boolean` | `appearance` | `theme` | — | — | This person has chosen a theme for the space on screen other than the one that would show anyway — whether a "use the space’s theme" control has anything to undo. |
+| `appearance.brand` | `{ active: boolean, name: string, mark: string, wordmark: string, about: string, aboutPage: string }` | `appearance` | `brand` | — | — | The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens. |
+| `appearance.themeMode` | `'light' \| 'dark' \| 'system'` | `appearance` | `theme` | `held` | `on-visit` | Whether this person sees the light side of themes, the dark one, or whichever their system asks for. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `appearance.switchTemplate` | `id: string` | `appearance` | no | `template`, `theme` | Shows the template a switcher row offers, by the row’s id, keeping the section on screen where the template has it — and the theme it brings, where it brings one. For now only: entering the space again shows what its default and this person’s choice say. |
+| `appearance.setSpaceTemplateOverride` | `value: string` | `appearance` | no | `template`, `templates`, `theme` | Chooses what this person sees in the space on screen instead of its default template, by a `templateOverrideOptions` value, and shows it, with the theme it brings where it brings one. Theirs alone: nobody else’s screen changes. |
+| `appearance.applyTheme` | `themeId: string` | `appearance` | no | `theme` | Shows a theme where this person is: chosen for the space on screen, or as their own default outside a space. |
+| `appearance.clearSpaceThemePin` | none | `appearance` | no | `theme` | Withdraws this person’s choice of theme for the space on screen, so its default shows again. |
+| `appearance.setSpaceThemeOverride` | `value: string` | `appearance` | no | `theme`, `themes` | Chooses what this person sees in the space on screen instead of its default theme, by a `themeOverrideOptions` value, and shows it. |
+| `appearance.setThemeMode` | `mode: 'light' \| 'dark' \| 'system'` | `agent` | no | `theme` | Chooses the light side, the dark one, or the system’s, for this person everywhere. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `templates` | `appearance.switcherGroups`, `appearance.templateOverrideOptions` | The templates on offer changed — a different space is on screen, or one was added or removed — or what the space and this person default to did. |
+| `template` | `appearance.currentSwitcherId` | A different template is on screen. |
+| `themes` | `appearance.builtInThemes`, `appearance.installedThemes`, `appearance.spaceThemes`, `appearance.themeOverrideOptions` | The themes on offer changed — a different space is on screen, or one was added or removed — or what the space and this person default to did. |
+| `theme` | `appearance.currentThemeId`, `appearance.spaceThemePinned`, `appearance.themeMode` | A different theme is on screen, or this person’s choice for the space on screen changed. |
+| `brand` | `appearance.brand` | A different app is in use, or the app in use changed how it names or draws itself. |
+
+## vocabulary
+
+**Vocabulary, version 0.1.0, written under `vocabulary`.** The words the space on screen has for its work: the states a task moves through and the kinds of part people have in a record, each in the community’s order and read the same way on every host, with the ones still offered. The `TaskState` and `InvolvementType` records stay the truth: they are changed through operations (`ops.core.*`), and a template may still `$query` them. A host providing this contract MUST order and normalise the rows by the rules its vectors record (`vectors/vocabularyOrder.json` in the reference host): task states by the community’s order (`Space.taskStates`), then by what each counts as (open, active, blocked, done, cancelled), then by slug, then by id; kinds by what each means (responsible, reviewing, committed, interested, declined), then by slug, then by id, leaving out a kind with no slug — slugs and ids compared by code point.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `vocabulary.taskStates` | `{ id: string, slug: string, name: string, semantic: 'open' \| 'active' \| 'blocked' \| 'done' \| 'cancelled', icon: string, color: string, retired: boolean, approvals: number, approverKind: string, evidence: { entity: string, where?: Record<string, string \| number \| boolean>, via: string, min: number }[] }[]` | `content` | `taskStates` | `held` | `live` | Every state the space’s tasks can be in, withdrawn ones included, in the order above; empty until `vocabularyLoaded`. `slug` is what `TaskBlock.status` holds, and a rename keeps it. A field a record does not hold reads as its default: a name as the slug, an unknown semantic as `open`, approvals as 1, an approver kind as anybody’s (empty). `evidence` is what must be there before a task enters the state, each requirement as stored: an entity, conditions on it, the relation the task holds it through (empty for anywhere) and how many; `requirementLabel` words one. |
+| `vocabulary.offeredTaskStates` | `{ id: string, slug: string, name: string, semantic: 'open' \| 'active' \| 'blocked' \| 'done' \| 'cancelled', icon: string, color: string, retired: boolean, approvals: number, approverKind: string, evidence: { entity: string, where?: Record<string, string \| number \| boolean>, via: string, min: number }[] }[]` | `content` | `taskStates` | `held` | `live` | The states a person should be offered: `taskStates` without the withdrawn ones. Work already in a withdrawn state keeps it. |
+| `vocabulary.involvementKinds` | `{ id: string, slug: string, name: string, semantic: 'responsible' \| 'reviewing' \| 'committed' \| 'interested' \| 'declined', reflexive: boolean, appliesTo: string[], icon: string, color: string, retired: boolean }[]` | `content` | `involvementKinds` | `held` | `live` | Every kind of part a person can have in a record here — assigned, reviewing, going — withdrawn ones included, in the order above; empty until `vocabularyLoaded`. `slug` is what `Involvement.kind` holds. A `reflexive` kind is one a person takes for themselves (an answer, such as going), rather than one somebody gives them. `appliesTo` lists the kinds of record it is offered on, empty for every kind; an unknown semantic reads as `responsible`. |
+| `vocabulary.offeredInvolvementKinds` | `{ id: string, slug: string, name: string, semantic: 'responsible' \| 'reviewing' \| 'committed' \| 'interested' \| 'declined', reflexive: boolean, appliesTo: string[], icon: string, color: string, retired: boolean }[]` | `content` | `involvementKinds` | `held` | `live` | The kinds a person should be offered: `involvementKinds` without the withdrawn ones. |
+| `vocabulary.taskFlow` | `string \| undefined` | `content` | `taskStates` | `landed` | `live` | The name of the workflow the host keeps from the space’s task states, where any of them asks for agreement before a task enters it (more than one approval, an approver kind, or something that must be there first); no value where none does, or where the host has no workflows. Moving a task into a state that asks is a move through this workflow, and its runs say which tasks are waiting. |
+| `vocabulary.vocabularyLoaded` | `boolean` | `content` | `taskStates`, `involvementKinds` | — | — | The space’s task states, its kinds and its order of states have all answered, so an empty list is empty rather than not yet arrived; true outside a space. Gate a board on it, and it never draws its columns in one order and then moves them. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `taskStates` | `vocabulary.taskStates`, `vocabulary.offeredTaskStates`, `vocabulary.taskFlow`, `vocabulary.vocabularyLoaded` | A task state was made, changed, withdrawn or brought back, or the community reordered them; or a different space is on screen. |
+| `involvementKinds` | `vocabulary.involvementKinds`, `vocabulary.offeredInvolvementKinds`, `vocabulary.vocabularyLoaded` | A kind of involvement was made, changed, withdrawn or brought back; or a different space is on screen. |
+
+## entities
+
+**Entities, version 0.3.0, written under `entities`.** The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `entities.displays` | `Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' \| 'summary' \| 'media' \| 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>` | `content` | `entities` | `landed` | `on-visit` | How a record of each kind is drawn, by entity name: the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a model declares. Index it by a row’s type: `entities.displays[row.__subjectClass]`. |
+| `entities.kinds` | `{ label: string, value: string, icon: string, hue: string, group: string }[]` | `content` | `entities` | `landed` | `on-visit` | Every kind that can be shown, each with its name, glyph and the palette hue it is drawn in where the community chose no colour: what can be made, then what can only be shown (a drawn connection, the space’s vocabulary, every built-in block). |
+| `entities.creatable` | `{ label: string, value: string, icon: string, hue: string, group: string, description: string, via: 'form' \| 'composer' }[]` | `content` | `entities` | `landed` | `on-visit` | What a person can make here, the community’s own models first, then the built-ins, each group by label. `via` says how one is made: a surface that can only host a form lists the `form` ones. |
+| `entities.declared` | `{ name: string, source: 'core' \| 'module' \| 'space' \| 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] \| null, fields: Record<string, { type: string, required?: boolean, default?: string \| number \| boolean \| null, options?: (string \| number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]` | `content` | `entities` | `landed` | `on-visit` | Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a model the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A model the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says. |
+| `entities.interpretable` | `string[]` | `content` | `entities` | `landed` | `on-visit` | The kinds a pass reading a conversation may write here: the built-ins that say they can be, the community’s models that say so, then the classes the space already held, those saying how to be read first. A held class named like one of the others is left out, since the name means the other. |
+| `entities.entitiesLoaded` | `boolean` | `content` | `entities` | — | — | The space’s own models and the classes it holds have answered, so a kind missing from these lists is missing rather than not yet arrived. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `entities` | `entities.displays`, `entities.kinds`, `entities.creatable`, `entities.declared`, `entities.interpretable`, `entities.entitiesLoaded` | A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen. |
+
+## workflows
+
+**Workflows, version 0.2.0, written under `workflows`.** The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `workflows.workflowsAvailable` | `boolean` | `content` | `workflows` | — | — | The space on screen has workflows at all: its backend offers them and the space is one this host keeps its own records in. False outside a space. Gate a workflow control on it. |
+| `workflows.capabilities` | `{ requirements: ('approvals' \| 'evidence')[], enforcement: 'server' \| 'peers', sealedEvidence: boolean, contention: 'stall' \| 'first' } \| null` | `content` | `workflows` | — | — | What the backend holding the space can enforce, and how: the kinds of requirement it holds a step to, whether a rule holds against software that ignores it (`server`) or only on screens that apply it (`peers`), whether a move’s evidence is sealed, and what happens when two moves out of a step are both agreed (`stall`: neither happens until somebody withdraws; `first`: the earlier wins). Null without workflows. Fixed for the backend, so it promises no freshness. |
+| `workflows.list` | `{ name: string, label: string, editable: boolean, records: number, running: number, archived: boolean, entities: string[], steps: { name: string, label: string, final: boolean }[], moves: { from: string, to: string }[] }[]` | `content` | `workflows`, `runs` | `landed` | `live` | Every workflow in the space, put-away ones included (`archived`), by label. `entities` are the kinds of record one may be started on, empty for any; `records` how many are going through it, `running` how many of those are not at a final step (one nothing leaves). `steps` and `moves` are empty until its definition has been read. `editable` says the host’s own editor can write it; the task workflow never is, since the task states write it. |
+| `workflows.listLoaded` | `boolean` | `content` | `workflows` | — | — | The backend has answered with the space’s workflows, so an empty `list` is empty rather than not yet arrived. Draw the list as loading until it is. |
+| `workflows.runs` | `Record<string, { record: string, state: string \| null, since?: number, lastActivity?: number, waiting: { to: string, approvers: string[], askedAt?: number, note?: string }[], stalled: boolean }[]>` | `content` | `runs` | `landed` | `live` | By workflow, every record going through each workflow not put away, as the backend reports it: where it stands (null where the backend cannot say yet), when it started and last saw activity (milliseconds since the epoch, where known), the moves asked for out of where it stands and who asked, and whether two agreed moves have left it stuck. A workflow is absent until its first answer. The task workflow’s runs are what `arrangedBoard` takes as `runs`. |
+| `workflows.byRecord` | `Record<string, { workflow: string, label: string, state: string \| null, stateLabel: string, waiting: number, stalled: boolean, next: { name: string, label: string }[], asks: { to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }[] }[]>` | `content` | `runs` | `landed` | `live` | By record id, every workflow not put away the record is going through — the task workflow included — and where it stands in each: the moves it may be asked to make from there (`next`, empty until the definition is read) and each move asked for, with whether this person asked (`mine`). What a card’s chips and an inspector read. |
+| `workflows.details` | `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' \| 'next-and-back' \| 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: { name: string, label: string, final: boolean, approvals: number, approverKind: string, approverLabel: string, evidence: { entity: string, via: string, min: number, max: number \| null, label: string }[], requires: string[], hint: string, alsoFrom: string[] }[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string \| null, stateLabel: string, stalled: boolean, waiting: { to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }[], walk: { name: string, label: string, at: 'done' \| 'current' \| 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>` | `content` | `workflows`, `runs` | `landed` | `live` | By name, every workflow not put away, once its definition is read: the definition as stored (what an editor opens it from, `workflowDraftOpen`), each step with what entering it takes in words, every move it allows (`transitions`), the sequence rule its moves follow (`next`: only forward, one step at a time; `next-and-back`: and one back; `any`: anywhere), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. How it is drawn as lanes is not state: `workflowLanes` lays a definition out. `recordsLoaded` says the records have answered. |
+| `workflows.active` | `{ id: string, workflow: string, label: string, record: string, title: string, kind: string, state: string \| null, stateLabel: string, lastActivity: string, waiting: number, stalled: boolean }[]` | `content` | `runs` | `landed` | `live` | What is going on: every record still going through a workflow it can be started on — not at a final step — across all of them, the one with the latest activity first (by when it started, where the backend cannot say), a record in two workflows two rows. `lastActivity` is an ISO date, empty where unknown. The task workflow is not among them: the board is where a task is. |
+| `workflows.moves` | `Record<string, Record<string, { from: string, to: string, fromLabel: string, toLabel: string, approvers: string[], at: number \| null, when: string, evidence: string[], note: string }[]>>` | `content` | `moves` | `landed` | `on-visit` | By workflow, then by record id, the moves a record has made, oldest first: from where to where, who agreed, when (`when` as an ISO date, empty where the backend cannot say), the records cited as evidence and any note. Read from the backend when `loadMoves` asks, so a record is absent until it has been asked for, and it is read again by asking again. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `workflows.start` | `workflow: string`, `record: string` | `content` | no | `workflows`, `runs` | Starts a record on a workflow, at its first step. Refused for the task workflow, which a task enters by its first move. |
+| `workflows.move` | `workflow: string`, `record: string`, `to: string`, `note?: string` | `content` | no | `workflows`, `runs` | Asks for a record to move to a step, and answers what the ask came to: `moved`, `already-there`, `waiting` (recorded, short of agreement), `already-approved` (this person had asked already), `not-allowed` (no move from where it stands to there), `unmet` (what the step asks to be there is not), `stalled` (stuck between two agreed moves) or `slow` (not answered in time; it usually carries on). The same call whether this person is first to ask or agreeing with somebody who did. A move through the task workflow that happens writes the task's state too; a board that also places the card chains `ops.core.moveCard` on `moved`. |
+| `workflows.withdraw` | `workflow: string`, `record: string` | `content` | no | `workflows`, `runs` | Takes back what this person asked for on the moves a record is waiting on. Never anybody else’s ask, nor a move that has happened. |
+| `workflows.loadMoves` | `workflow: string`, `record: string` | `content` | yes | `moves` | Reads the moves a record has made in a workflow into `moves`. Reads only, so it may run with nobody asking. |
+| `workflows.save` | `definition: WorkflowDefinition`, `isNew: boolean` | `space-settings` | no | `workflows`, `runs` | Writes a workflow — a new one, or an edit of one by its name — as `workflowDefinition` of a draft says it, answering its name. Refused, with nothing written, for anybody who does not administer the space (`spaceSettings.canAdministerCurrentSpace`), for the task workflow, which the task states write, for one `editable` says the host cannot write, for a new one named like another, and for anything the backend’s capabilities cannot hold. |
+| `workflows.remove` | `name: string` | `space-settings` | no | `workflows`, `runs` | Deletes a workflow nothing is going through. Refused as `save` is, and for one a record is still in: put that away instead (`ops.core.setWorkflowArchived`), which keeps its records. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `workflows` | `workflows.workflowsAvailable`, `workflows.capabilities`, `workflows.list`, `workflows.listLoaded`, `workflows.details` | A workflow was made, changed, put away, brought back or removed, or its definition was read; or a different space is on screen. |
+| `runs` | `workflows.list`, `workflows.runs`, `workflows.byRecord`, `workflows.details`, `workflows.active` | A record was started on a workflow, a move was asked for, agreed, withdrawn or made, or a record was named; or a different space is on screen. |
+| `moves` | `workflows.moves` | A record’s moves were read; or a different space is on screen. |
+
+## history
+
+**History, version 0.1.0, written under `history`.** Undo and redo by key, of this person’s own acts. A template records an act by invoking an operation with `{ history: key }` (and `label`, and `coalesce` for acts that are one, such as the steps of a drag), and the host remembers what undoes it: each write the run made, guarded by what it left. An undo is a new write of this person’s own, judged as the same writes made by hand would be, never a rollback of anybody else’s. It is replayed whole or not at all: where anything it would put back has changed since, nothing is written, the person is told, and nothing older is undone on that press. A key is the template’s own (`canvas:<id>`): another template cannot read or press it, and it is kept per space. A run that deletes something it cannot make again clears its key. Nothing here can replay an arbitrary set of writes; the host only ever replays what a run of this person’s recorded.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `history.of` | `Record<string, { canUndo: boolean, canRedo: boolean, undoLabel: string, redoLabel: string }>` | `content` | `history` | `held` | `live` | Each of this template’s keys holding anything, by the key it was recorded under: whether a press of undo or redo there would do something, and the label of the act it would undo or redo. A key holding nothing is absent, so read `history.of[key].canUndo ?? false`. Somebody else’s writes never change it. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `history.undo` | `key: string` | `content` | no | `history` | Puts back this person’s latest act under `key`, whole. Where it no longer applies as a whole it is dropped, the person is told, and nothing else is undone. |
+| `history.redo` | `key: string` | `content` | no | `history` | Does again the latest act undone under `key`, whole, or drops it as undo does. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `history` | `history.of` | An act was recorded, undone, redone, dropped or forgotten under one of the template’s keys. |
+
+## shell
+
+**Shell, version 0.3.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean \| null, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `spaces` | `spaces` | `landed` | `on-visit` | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. |
+| `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
+| `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | The panel of the space’s settings is open. |
+| `shell.moduleLaunchers` | `{ id: string, icon: string, label: string, active: boolean, busy: boolean, concealed: boolean }[]` | `navigation` | `modules` | `held` | `on-visit` | A launcher for each panel a module available here asks a button for, then each launcher a module declares beside its panels, in the order the modules are listed. `active` says its panel is open (or the module says it is doing what the launcher starts), `busy` that the module is working in the background, `concealed` that its panel is open where nobody can see it. Ordering or grouping them further is the template’s. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `shell.openView` | `view: string` | `navigation` | no | `view` | Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing. |
+| `shell.closeView` | none | `navigation` | yes | `view` | Closes the view open above everything, if one is. |
+| `shell.openSpaceSettings` | `section?: string`, `focus?: string` | `navigation` | no | `spaceSettings` | Opens the panel of the space’s settings at a section — `about`, `people`, `vocabulary`, `features` or `workflows` — and, where given, at one thing in it: a word of the vocabulary by its id, a workflow by its name. A section the host does not have opens the top one. What the panel then lets the person change is decided inside it, not by whoever opened it. |
+| `shell.closeSpaceSettings` | none | `navigation` | yes | `spaceSettings` | Closes the panel of the space’s settings. |
+| `shell.openCreateSpace` | none | `navigation` | no | — | Opens the host’s own dialog for making a space. Opening it makes nothing: the person fills it in and presses its button. |
+| `shell.openJoinSpace` | `link?: string` | `navigation` | no | — | Opens the host’s own dialog for joining a space, holding `link` where one is given. Opening it joins nothing: the person presses its button. |
+| `shell.reorderSpaces` | `ids: string[]` | `spaces` | no | `spaces` | Keeps the person’s spaces in a new order, by row `id`: the order `spaces` lists them in from then on. Ids it does not hold are left out, and spaces it holds that the list does not name keep their place after the ones it does. Private to the person: nobody else’s list changes. |
+| `shell.openChat` | `request?: { datasetId?: string, spaceName?: string, draft?: string, prefill?: string }` | `view-state` | no | — | Opens the host’s conversation with the assistant: the one about the space on screen, or the app’s own with no space named. Words a template gives (`draft` or `prefill`) are put in the composer for the person to read and send, never sent: a template asks, a person sends. From a space’s template the conversation is always the space on screen’s, whatever `datasetId` says or leaves out, so such a template names none; a host drawing app chrome may name another space, or none for the app’s own. |
+| `shell.startFork` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a copy of the template on screen. Opening it copies nothing: the person names the copy and presses its button. |
+| `shell.startFresh` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button. |
+| `shell.enterTemplateEditing` | `action?: 'edit' \| 'fork' \| 'fresh'` | `appearance` | no | — | Opens the host’s editor on the template on screen (`edit`, the default), or the dialog for a copy (`fork`) or a new one (`fresh`). Answers whether an editing session opened: asking to edit one the person may not change, a built-in, offers its copy instead. Saving is the editor’s own controls’. |
+| `shell.enterThemeEditing` | `themeId?: string` | `appearance` | no | — | Opens the host’s theme editor on a theme by its id, else on the one being edited, else on the theme on screen. Saving is the editor’s own controls’. |
+| `shell.startThemeFork` | `themeId?: string` | `appearance` | yes | — | Opens the host’s own dialog for naming a new theme, a copy of the one named, or of the theme on screen without one. Opening it makes nothing. |
+| `shell.launchModule` | `id: string` | `navigation` | no | `modules` | Presses a launcher, by its row’s id: opens its panel, closes it where it is open and in sight, brings it into sight where it is open and hidden, or does what the module’s own launcher does. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `spaces` | `shell.spaces` | A space was made, joined, left or put in another place in the person’s order, what a space says of itself was read or changed, or whether the person administers it was read. |
+| `view` | `shell.activeView` | A view above everything was opened or closed. |
+| `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
+| `modules` | `shell.moduleLaunchers` | A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen. |
+
+---
+
+Generated from [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts) by
+`pnpm --filter @we/schema-shared generate:contracts`, which the package build runs. Do not edit it by hand.

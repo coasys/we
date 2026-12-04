@@ -8,6 +8,7 @@
  * whatever is typed into it — and the edited node keeps its element, with only its text changed.
  */
 import { render } from '@solidjs/testing-library';
+import { createEditorSession, type EditorSession, type EditorTheme } from '@we/editor/session';
 import { solidReactivity } from '@we/reactivity-solid';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { ensureNodeIds } from '@we/schema-shared';
@@ -15,8 +16,8 @@ import { type ComponentRegistry, RenderSchema } from '@we/schema-solid';
 import { describe, expect, it } from 'vitest';
 
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
+import { editorSessionHost, type SessionTemplates } from '../src/shared/editorSessionHost';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
-import { createEditorStore } from '../src/shared/stores/EditorStore';
 import { createEditTarget } from '../src/shared/stores/editTarget';
 import { createTemplateDrafts } from '../src/shared/templateDrafts';
 import { deepClone } from '../src/shared/utils';
@@ -46,7 +47,7 @@ const page = (title: string): TemplateSchema =>
 describe('an edit in the editor, drawn by Solid', () => {
   it('redraws the edited node in place and leaves its sibling mounted', () => {
     const { reactivity } = { reactivity: solidReactivity };
-    let editor!: ReturnType<typeof createEditorStore>;
+    let editor!: EditorSession;
     let edit!: ReturnType<typeof createEditTarget>;
     const dispose = reactivity.root(() => {
       const live = solidLiveTemplates(page('Before'));
@@ -75,25 +76,32 @@ describe('an edit in the editor, drawn by Solid', () => {
       };
       edit = createEditTarget({ reactivity, templateStore });
       const quiet = () => undefined;
-      editor = createEditorStore({
+      const none = { id: '', name: '' } as EditorTheme;
+      editor = createEditorSession(
+        editorSessionHost({
+          reactivity,
+          platform: createTestPlatform(),
+          toasts: { info: quiet, success: quiet, warning: quiet, error: quiet },
+          firstScreen: { open: () => false },
+          sessionStore: { backendPorts: () => null as never },
+          datasetStore: { currentDataset: () => null, currentDatasetEntities: () => [], rootDataset: () => null },
+          shapeStore: { spaceShapes: () => [] },
+          templateStore: templateStore as unknown as SessionTemplates,
+          themes: {
+            allThemes: () => [],
+            currentTheme: () => none,
+            currentThemeId: () => '',
+            setCurrentTheme: () => {},
+            preview: () => {},
+            save: async () => null,
+            owned: () => false,
+            opened: (theme) => theme,
+            rebased: (theme) => theme,
+          },
+          editTarget: edit,
+        }),
         reactivity,
-        platform: createTestPlatform(),
-        toasts: { info: quiet, success: quiet, warning: quiet, error: quiet },
-        firstScreen: { open: () => false },
-        sessionStore: { backendPorts: () => null as never },
-        datasetStore: { currentDataset: () => null, currentDatasetEntities: () => [], rootDataset: () => null },
-        shapeStore: { spaceShapes: () => [] },
-        templateStore,
-        themeStore: {
-          editingTheme: () => null,
-          currentThemeId: () => '',
-          registerHistoryCallbacks: () => {},
-          applySnapshot: async () => {},
-          startEditing: () => {},
-          cancelEditing: () => {},
-        },
-        editTarget: edit,
-      });
+      );
     });
 
     const view = render(() => <RenderSchema node={edit.template()} stores={{}} registry={registry} />);

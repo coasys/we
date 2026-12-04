@@ -23,6 +23,8 @@
 import type { ThemeData } from '@we/entities';
 import { type TemplateSchema, templateThemeIds } from '@we/schema-shared';
 
+import { createPersisted, parsedOr } from '../persisted';
+import type { PlatformStorage } from '../platform/port';
 import type { InstalledBundle } from './installedBundles';
 
 const KEY_PREFIX = 'we:boot-snapshot:';
@@ -69,55 +71,45 @@ export function selectBootSnapshot(source: BootSnapshotSource): BootSnapshot {
   };
 }
 
-const storage = (): Storage | null => {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-};
+/**
+ * An agent's snapshot as kept on the device. Null for none, or for one this build cannot read; one
+ * with nothing in it worth drawing early is not kept at all.
+ */
+const keptSnapshot = (store: PlatformStorage, did: string) =>
+  createPersisted<BootSnapshot | null>(
+    store,
+    KEY_PREFIX + did,
+    (stored) => {
+      const parsed = parsedOr(stored, null) as Partial<BootSnapshot> | null;
+      if (
+        !parsed ||
+        parsed.v !== VERSION ||
+        typeof parsed.appTemplateId !== 'string' ||
+        !Array.isArray(parsed.installedBundles) ||
+        !Array.isArray(parsed.templates) ||
+        !Array.isArray(parsed.themes)
+      )
+        return null;
+      return parsed as BootSnapshot;
+    },
+    (snapshot) => (snapshot && (snapshot.appTemplateId || snapshot.templates.length) ? JSON.stringify(snapshot) : null),
+  );
 
 /** The snapshot for this agent, or null when there is none or it is not one this build can read. */
-export function readBootSnapshot(did: string | undefined): BootSnapshot | null {
-  const store = storage();
-  if (!did || !store) return null;
-  try {
-    const parsed = JSON.parse(store.getItem(KEY_PREFIX + did) ?? 'null') as Partial<BootSnapshot> | null;
-    if (
-      !parsed ||
-      parsed.v !== VERSION ||
-      typeof parsed.appTemplateId !== 'string' ||
-      !Array.isArray(parsed.installedBundles) ||
-      !Array.isArray(parsed.templates) ||
-      !Array.isArray(parsed.themes)
-    )
-      return null;
-    return parsed as BootSnapshot;
-  } catch {
-    return null;
-  }
+export function readBootSnapshot(store: PlatformStorage, did: string | undefined): BootSnapshot | null {
+  return did ? keptSnapshot(store, did).read() : null;
 }
 
-/** Drop this agent's snapshot, so the next reload draws nothing early. */
-export function forgetBootSnapshot(did: string | undefined): void {
-  const store = storage();
-  if (!did || !store) return;
-  try {
-    store.removeItem(KEY_PREFIX + did);
-  } catch {
-    // Refused: the snapshot is read back through the same acceptance as the library either way.
-  }
+/**
+ * Drop this agent's snapshot, so the next reload draws nothing early. Refused, the snapshot is read
+ * back through the same acceptance as the library either way.
+ */
+export function forgetBootSnapshot(store: PlatformStorage, did: string | undefined): void {
+  if (did) keptSnapshot(store, did).forget();
 }
 
 /** Keep the snapshot for next time, or drop it when there is nothing in it worth drawing early. */
-export function writeBootSnapshot(did: string | undefined, snapshot: BootSnapshot): void {
-  const store = storage();
-  if (!did || !store) return;
-  try {
-    if (!snapshot.appTemplateId && !snapshot.templates.length) store.removeItem(KEY_PREFIX + did);
-    else store.setItem(KEY_PREFIX + did, JSON.stringify(snapshot));
-  } catch (error) {
-    // Full, or refused: the next reload flashes as it did before, which is all this cache is for.
-    console.warn('Could not keep the app for the next reload', error);
-  }
+export function writeBootSnapshot(store: PlatformStorage, did: string | undefined, snapshot: BootSnapshot): void {
+  // Full, or refused: the next reload flashes as it did before, which is all this cache is for.
+  if (did && !keptSnapshot(store, did).write(snapshot)) console.warn('Could not keep the app for the next reload');
 }

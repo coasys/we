@@ -129,6 +129,10 @@ export class TaskBlock extends WeNode {
   })
   assignee: string = '';
 
-  @Property({ through: 'we://version', interpretationHint: 'Bookkeeping. Never set this — WE maintains it.' })
+  @Property({
+    through: 'we://version',
+    datatype: 'xsd://decimal',
+    interpretationHint: 'Bookkeeping. Never set this — WE maintains it.',
+  })
   version: number = 0;
 }

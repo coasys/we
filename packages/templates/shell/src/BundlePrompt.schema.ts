@@ -243,6 +243,19 @@ const missingModules: SchemaNode = {
   },
 };
 
+/** That it leans on WE: it installs and works here, and would not on another host. */
+const weOnly: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${pending}.weOnly` },
+    then: {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-muted' },
+      children: [{ $: `${pending}.weOnly` }],
+    },
+  },
+};
+
 /** References its tier does not grant: already inert, named so nobody is surprised a button is dead. */
 const blocked: SchemaNode = {
   type: '$if',
@@ -329,6 +342,7 @@ const changes: SchemaNode = {
     },
     listSection('It turns on', `${pending}.modulesToTurnOn`, 'toggle-right', 'text-muted'),
     missingModules,
+    weOnly,
     spaces,
     {
       type: '$if',

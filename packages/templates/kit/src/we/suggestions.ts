@@ -72,7 +72,7 @@ export const changesOf = (record: string) =>
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readable = (field: string, value: string) =>
-  `(${field} == 'status' ? (find(spaceStore.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
+  `(${field} == 'status' ? (find(vocabulary.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
 
 /** A round yes-or-no button in the success or danger role, the pair every suggestion is answered with. */
 export function answerButton(opts: { tone: 'success' | 'danger'; label: string; onClick: SchemaProp }): SchemaNode {

@@ -2,7 +2,7 @@
  * The query language: what a query is, how it compiles, what a backend says it can answer, and how
  * one is routed to it — with no backend in sight.
  *
- * WE's implementation of the query semantics specified in `docs/spec/template/query.md`. Everything
+ * WE's implementation of the query semantics specified in `docs/spec/query/`. Everything
  * here is neutral and has no runtime dependencies, so whatever describes a read — a template, a graph
  * seed, a store, an agent tool — can depend on it without depending on the backend contract.
  * `@we/backend-shared` re-exports all of it, beside the parts that need a backend: the model handle
@@ -36,5 +36,6 @@ export { rangeCompare, isRangeOp, RANGE_OPS } from './rangeCompare';
 export type { RangeOp } from './rangeCompare';
 export { executeQueryIR } from './queryEngine';
 export type { Row, InMemoryDataset, InMemoryRelation } from './queryEngine';
-export { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
+export { combineLiveQueries, createLiveQuery, createLiveView, mapLiveQuery } from './liveQuery';
+export { canonicalJson } from './canonicalJson';
 export type { LiveQuery, Page as LivePage, Snapshot } from './liveQuery';

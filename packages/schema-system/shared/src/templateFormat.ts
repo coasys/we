@@ -16,6 +16,8 @@
  * template's `templateVersion`, which counts its author's edits.
  */
 
+import type { TemplateSchema } from './types';
+
 /** The template format this build writes. */
 export const TEMPLATE_SCHEMA_VERSION = 1;
 
@@ -43,4 +45,16 @@ export function readTemplate<T extends object>(template: T): T & { schemaVersion
   return version === undefined
     ? { ...template, schemaVersion: TEMPLATE_SCHEMA_VERSION }
     : (template as T & { schemaVersion: number });
+}
+
+/**
+ * Whether two copies of a template are the same design, setting aside what saving stamps on — the
+ * version, the author, and where it was read from. A save that changed nothing else is not news.
+ */
+export function sameTemplateContent(a: TemplateSchema, b: TemplateSchema): boolean {
+  const bare = (t: TemplateSchema) => {
+    const { templateVersion: _v, author: _a, _fromSpace: _s, _fromStranger: _f, ...rest } = t;
+    return JSON.stringify(rest);
+  };
+  return bare(a) === bare(b);
 }

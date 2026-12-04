@@ -1,6 +1,6 @@
 # Declared operations
 
-**Spec version 1.0.** Operations format version: the declaring manifest's `version`
+**Spec version 1.3.** Operations format version: the declaring manifest's `version`
 ([Versioning](versioning.md)).
 
 A declared operation is a named, parameterised write of several records, declared as JSON data
@@ -21,71 +21,33 @@ the same ids everywhere.
 
 ## Contents
 
-| File                          | What it specifies                                                                                                                                        |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [This file](#the-data-model)  | The data model operations write (provisional): records, entities, fields, relations and their cardinality, order, categories, and the absent-value rule. |
-| [Format](format.md)           | An operation definition: names and namespaces, params, errors, values, every step and its fields, static checks.                                         |
-| [Execution](execution.md)     | How an operation runs: invocation, names and scope, each step's semantics, ids, atomicity, the write check, errors, the effect summary.                  |
-| [Expressions](expressions.md) | The expression subset: grammar, evaluation, the where-object, and the core function library.                                                             |
-| [Versioning](versioning.md)   | Compatible and incompatible changes to an operation, and how manifests and bundles signal format.                                                        |
-| [Conformance](conformance.md) | The vectors: their shape, how to run them, how results are compared, and which cases exist.                                                              |
-| [RDF reading](rdf.md)         | The JSON-LD [context](context.jsonld), the triples an operation and its effect summary denote, and the way back.                                         |
+| File                          | What it specifies                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [This file](#the-data-model)  | What operations add to the data model in [Records](../records/README.md): categories, ranks, and stored keys.                           |
+| [Format](format.md)           | An operation definition: names and namespaces, params, errors, values, every step and its fields, static checks.                        |
+| [Execution](execution.md)     | How an operation runs: invocation, names and scope, each step's semantics, ids, atomicity, the write check, errors, the effect summary. |
+| [Expressions](expressions.md) | The expression subset: grammar, evaluation, the where-object, and the core function library.                                            |
+| [Versioning](versioning.md)   | Compatible and incompatible changes to an operation, and how manifests and bundles signal format.                                       |
+| [Conformance](conformance.md) | The vectors: their shape, how to run them, how results are compared, and which cases exist.                                             |
+| [RDF reading](rdf.md)         | The JSON-LD [context](context.jsonld), the triples an operation and its effect summary denote, and the way back.                        |
 
 ## The data model
 
-Operations are written against a record model that any backend can hold. This section defines the
-terms the rest of the spec uses; it does not define how a backend stores anything.
+Operations write records as [Records](../records/README.md) defines them: record types and their
+properties and relations, records and their metadata, what each write does, the clearing rule, and
+ordered relations. This section adds only what operations need beyond that.
 
-> **Provisional.** This section stands in for the shared model spec of the Living Web family, which
-> does not exist yet, and gives way to it: once that spec is published this section shrinks to a
-> reference to it, and where the two differ the model spec wins. It is written in that spec's terms
-> so the move is a cut, not a rewrite: _classes_ (here, entities), _properties_, _relations_ with a
-> _cardinality_, the _write verbs_ (create, update, delete, and add, remove and set on a relation),
-> _ordered collections_, and the _clearing rule_. The clearing rule below ([The absent-value
-> rule](#the-absent-value-rule)) is WE's proposal for the shared rule, not a rule the family has
-> settled.
-
-**Dataset.** A set of records an operation reads and writes, chosen by the caller. An operation
-runs against exactly one dataset.
-
-**Record.** One stored thing. Every record has an `id`, a non-empty string unique within its
-dataset, and belongs to one entity. A record an operation creates has an id derived from the
-invocation, or from its identity where the create declares one ([Ids](execution.md#ids)). A backend MAY keep metadata on a record that no operation
-writes: `author`, `createdAt`, `updatedAt` and `timestamp` are readable in a `find`'s `where` and
-`order` and never written by an operation.
-
-**Entity.** A record type, declared by name in a manifest's `entities` map. An entity declares
-_properties_ (scalar fields) and _relations_ (fields holding other records), and MAY extend another
-entity, inheriting both. An entity MAY be _abstract_: a base no record is ever created as. An
-entity MAY be marked `blockable`, which places it in the `blockable` category.
-
-**Property.** A named field of type `string`, `number`, `boolean`, `datetime` or `json`. A property
-MAY be `required`, and MAY declare a `default`, the value a record reads back with when it has none.
-
-- A `json` property holds one structured value (a list, an object, a number or a boolean) and reads
-  back as the value written. It has no default. The whole value is the unit of writing: a write
-  replaces it.
-
-**Relation.** A named field whose values are other records, with a `cardinality` of `one` (to-one)
-or `many` (to-many) and optionally a `target` entity. A to-many relation MAY be `ordered`, in which
-case its members have an order that writes set and reads preserve ([Order](#order)).
-
-The cardinality decides the value's shape, the same way in every write and every read:
-
-- A **to-many** relation's value is a list of ids. It is written with `link`, `unlink` and
-  `setRelation`, or as a list of ids (or records with an `id`) in a `create`'s or `update`'s
-  fields. A read without `include` gives the list of ids; with `include`, the list of records.
-- A **to-one** relation's value is **one id**. It is written as a field on `create` or `update`,
-  never linked; the value written is that id, or a record with an `id`, which means its id. A
-  write giving a to-one a list MUST be refused, whatever the list holds. A read without `include`
-  gives the id itself, never a list holding it: as committed, as an `update` left it, as found by a
-  `find`, and as a record this same operation created. With `include`, the record. A `where` compares a
-  to-one with an id as it compares a property: `{ "node": { "$": "node" } }`.
-- `''` or `null` written to a to-one clears it ([The absent-value rule](#the-absent-value-rule)).
-
-> **Why one shape.** A to-one that read back as an id from one backend and as a list of one from
-> another made every reader compare both ways (`r.node == node || node in r.node`), and a reader that
-> forgot one form matched nothing on the backend that used it.
+- **Dataset.** An operation runs against exactly one dataset, chosen by the caller.
+- **Record types are entities here.** A manifest declares its record types under `entities`
+  ([Records: record types](../records/record-types.md)); this spec calls a record type an _entity_
+  where it names that key.
+- **Ids.** A record an operation creates has an id derived from the invocation, or from its identity
+  where the create declares one ([Ids](execution.md#ids)).
+- **Metadata.** `author`, `createdAt`, `updatedAt` and `timestamp` are readable in a `find`'s `where`
+  and `order`, and never written by an operation.
+- **The relation steps are the relation writes.** `link` is [add](../records/writes.md#add-remove-and-set),
+  `unlink` is remove, and `setRelation` is set. A to-one relation is written as a field on `create` or
+  `update`, never linked.
 
 **Category.** A closed set of names standing for "every entity of a kind", resolved against the
 entities registered when a step runs rather than when the operation was written:
@@ -99,19 +61,10 @@ No other category exists in this version. The access-control entities ([Protecte
 entities](execution.md#protected-entities)) are members of no category for writing: an operation
 can never write them.
 
-### Order
+### Ranks
 
-An order is part of the data, not of how one host draws it: two hosts reading the same records MUST
-put them in the same order, and a host writing a new position MUST write what another host will read
-as that position. There are two ways an order is held, and the model says which a relation uses.
-
-**An ordered relation.** A to-many relation declared `ordered` holds its members as a sequence. The
-sequence is the value: `setRelation` writes it whole, in the order given; `link` appends a member at
-the end; `unlink` removes a member and leaves the others in their order; a `create` or `update` that
-names the relation in its fields writes the list as given. Every read gives the members in that
-order. A to-many relation that is not ordered is a set: a read MAY give its members in any order, and
-nothing may depend on it. How a backend keeps the sequence (positions, a linked list, a CRDT) is its
-own; what it reads back is not.
+An ordered relation is the order of a sequence somebody made ([Records: order](../records/README.md#order)).
+Where the position belongs to a record of its own instead, the order is a rank.
 
 **A rank.** Where the position belongs to a record of its own rather than to a list (the place a card
 holds on one canvas, which another canvas holding the same card does not share), the order is a
@@ -141,7 +94,7 @@ rewrite each other's. The rule, which every host writing ranks MUST follow:
    screen: an unranked record's place depends on how the host shows it, and a midpoint computed
    against it would land somewhere the reader did not put it.
 
-> **Why two.** An ordered relation is the order of a thing somebody made as a sequence: a post's
+> **Why two kinds of order.** An ordered relation is the order of a thing somebody made as a sequence: a post's
 > blocks, a board's columns, the cards a column lists. A rank is an order somebody imposed on records
 > that belong to something else, per view, where rewriting a shared list on every move would make
 > concurrent moves lose each other.
@@ -158,30 +111,14 @@ already stored.
 
 ### The absent-value rule
 
-A field a record has never had written, and a field that was cleared, has **no value**. Three
-written values mean no value:
-
-- **Absent** — the field was not given.
-- **`null`.**
-- **`''`**, the empty string. An implementation MUST NOT store an empty string for a scalar field:
-  writing `''` at creation, as a declared default, or in an edit, clears the field, and the record
-  behaves exactly as if the field had never been written.
-
-A value of no value matches no comparison: not equality, not inequality, not membership in a list or
-out of one, not a range, and not a text match. The only test that matches it is `exists: false`
-([The where-object](expressions.md#the-where-object)). A `required` field cannot be cleared; a write
-that would clear one is refused.
-
-An empty list and an empty object are values, not absences, so "none" and "not decided" stay
-distinct.
-
-> **Why `''` is absent.** Several backends cannot tell an empty string from no value, and a format
-> that let the two differ would make a record mean different things on different backends.
+The clearing rule is [Records'](../records/README.md#the-clearing-rule): `''`, `null` and absent are
+no value, a value of no value matches no comparison but `exists: false`, and a required field cannot
+be cleared.
 
 ---
 
 Implemented by: [`manifest.ts`](../../../packages/backend-system/shared/src/manifest.ts) (entity
-schema, `OPERATION_CATEGORIES`, `inCategory`), the reference implementations of [Order](#order):
+schema, `OPERATION_CATEGORIES`, `inCategory`), the reference implementations of [Ranks](#ranks):
 [`treeRanks.ts`](../../../packages/app-shell/src/shared/kernels/treeRanks.ts) (`seatInRow`,
 `rowFor`, `isRank`: ranks) and
 [`boardArrangement.ts`](../../../packages/app-shell/src/shared/kernels/boardArrangement.ts)

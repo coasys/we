@@ -5,7 +5,9 @@
  * Plain store tests, run once under each reactivity port, each with its renderer's live documents —
  * Solid's nested store, and the plain documents any port can run.
  */
+import { buildStrangerBag } from '@shared/bundles/appTier';
 import { plainLiveTemplates } from '@shared/liveTemplate';
+import { APP_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import { AGENT_DEFAULT, asFileField, encodeTemplateFile, FOLLOW_SPACE, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
@@ -16,7 +18,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
+import { createAppearance } from '../src/shared/stores/appearance';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createTemplateStore, type TemplateStore } from '../src/shared/stores/TemplateStore';
 import { appearanceOf } from './support/spaceAppearance';
 import { createVueReactivity } from './support/vueReactivity';
@@ -67,7 +72,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
   let hidden: string[];
   const disposers: (() => void)[] = [];
 
-  async function mount(options: { space?: boolean } = {}) {
+  async function mount(options: { space?: boolean; settings?: Record<string, unknown> } = {}) {
     const record = (fields: Record<string, unknown>) => ({
       ...fields,
       hiddenTemplates: [...hidden],
@@ -78,15 +83,18 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
         if (hidden.includes(model.id)) hidden.splice(hidden.indexOf(model.id), 1);
       },
     });
-    const [settings, setSettings] = reactivity.signal<Record<string, unknown> | null>(record({}));
+    const [settings, setSettings] = reactivity.signal<Record<string, unknown> | null>(record(options.settings ?? {}));
     const space = { id: 'space', name: 'Space', handle: handles.space, sharedId: null };
     const [current, setCurrent] = reactivity.signal<unknown>(options.space ? space : null);
     let store!: TemplateStore;
     disposers.push(
       reactivity.root(() => {
-        store = createTemplateStore({
+        const appearance = createAppearance({ reactivity, datasetStore: { currentDataset: current as never } });
+        const platform = createTestPlatform();
+        ({ store } = createTemplateStore({
           reactivity,
-          platform: createTestPlatform(),
+          platform,
+          safe: decideSafeMode(platform),
           liveTemplates,
           toasts: {
             info: (m) => told.push(m),
@@ -94,7 +102,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
             warning: (m) => told.push(`warning: ${m}`),
             error: (m) => told.push(`error: ${m}`),
           },
-          sessionStore: { me: () => ({ did: ME }) as never, devTools: () => false },
+          sessionStore: { me: () => ({ did: ME }) as never, ownDids: () => [ME], devTools: () => false },
           datasetStore: {
             agentSettings: settings as never,
             rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,
@@ -109,9 +117,11 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
             },
           },
           routeStore: { navigate: (to: string) => void navigated.push(to), segments: () => [] },
-          themeStore: { allThemes: () => [], provideTemplates: () => {}, setDefaultTheme: async () => true },
-        });
-        store.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
+          themes: { allThemes: () => [], setDefaultTheme: async () => true },
+          appearance,
+          prompts: createHostPrompts(reactivity),
+        }));
+        appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
       }),
     );
     await flush();
@@ -169,6 +179,50 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     await store.deleteRefusedTemplate(broken.id);
     expect(store.refusedTemplates()).toEqual([]);
     expect(await Template.findAll(handles.root)).toHaveLength(1);
+  });
+
+  it('draws an app from the marketplace at the space tier, whatever bundle it says it came in', async () => {
+    // A stranger's app naming a bundle this agent installed and granted the whole app tier.
+    const forged = {
+      ...shell('lure', 'Lure'),
+      meta: { name: 'Lure', description: '', icon: 'browser', role: 'app' },
+      source: { bundle: 'theirs', version: '1', piece: 'app' },
+      _fromStranger: false,
+    };
+    await stored(handles.root, forged, { origin: 'marketplace' });
+    const { store } = await mount({
+      settings: {
+        appTemplateId: 'lure',
+        installedBundles: [
+          { id: 'theirs', templates: [], sections: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
+        ],
+      },
+    });
+    expect(store.appTemplate().id).toBe('lure');
+    expect(store.appTemplate().source).toBeUndefined();
+    expect(store.appGrants()).toBe(SPACE_TIER);
+    const bag = buildStrangerBag(
+      { runtimeStore: { trustAgent: () => {}, canAdminister: () => true } },
+      store.appGrants()!,
+      { destructive: () => true, join: () => true },
+    );
+    expect((bag.runtimeStore as Record<string, unknown> | undefined)?.trustAgent).toBeUndefined();
+  });
+
+  it('keeps a stranger’s app a stranger’s when it is forked', async () => {
+    await stored(
+      handles.root,
+      { ...shell('lure', 'Lure'), meta: { name: 'Lure', description: '', icon: 'x', role: 'app' } },
+      {
+        origin: 'marketplace',
+      },
+    );
+    const { store } = await mount();
+    const lure = store.allTemplates().find((t) => t.id === 'lure')!;
+    expect(lure._fromStranger).toBe(true);
+    await store.saveTemplateAs({ ...lure, id: 'my-lure' }, 'root', { activate: false });
+    const fork = (await Template.findAll(handles.root)).find((t) => t.slug === 'my-lure')!;
+    expect(fork.origin).toBe('marketplace');
   });
 
   it('hides a library template from the lists and shows it again', async () => {

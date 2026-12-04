@@ -15,6 +15,7 @@ import type {
   ProfileDirectoryPort,
   SchemaPort,
 } from '@we/backend-shared';
+import { createLivePool } from '@we/backend-shared';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import {
   type EntityClass,
@@ -40,7 +41,7 @@ import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
 import { Space } from './entities';
-import { type Ad4mCustodyHost, createAd4mIdentityPort } from './identityPort';
+import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
@@ -179,6 +180,17 @@ export interface Ad4mConnectionOptions {
    */
   custody?: Ad4mCustodyHost;
   /**
+   * Which device serves this session, where the host lets the person choose (see `keySession.ts`).
+   * The identity port then lists the devices and switches between them.
+   */
+  serving?: Ad4mServing;
+  /**
+   * The client the identity port reads through, when it is not `backendClient`: on a server, the
+   * key log and the device list are still this computer's executor's — it holds this device's key,
+   * and it is what signs the next login.
+   */
+  identityClient?: unknown;
+  /**
    * The connector's connection already found the agent unlocked — see `Ad4mAgentSessionOptions`.
    * Only a connector that waited for that answer may set it.
    */
@@ -259,7 +271,32 @@ export function createAd4mBackendPorts(
 
   const ephemeral = createAd4mEphemeralPort(ctx.selfId);
 
+  const livePool = createLivePool({
+    // Since the executor fix WE pins, disposing one holder no longer ends a shared subscription. Two
+    // things remain. A second client asking a question identical to one already open is answered
+    // from the same subscription, and its first read replaces the holder's last result; and a
+    // dispose and a subscribe for the same id can race. Within one WE client the pool means neither
+    // happens: a question is asked once, and kept this long after its last reader lets go, so a
+    // reader asking again a moment later finds it still open. Across clients on one executor (two
+    // tabs, desktop and web) nothing in-process can prevent the first; it is tracked as ad4m#1207.
+    //
+    // Nothing here calls `reopenAll` on a reconnect: the client's own live query opens a new
+    // subscription after one (the executor ends a socket's subscriptions when it closes) and keeps
+    // its last result meanwhile, so re-opening every question here as well would ask each twice.
+    releaseGraceMs: 1500,
+    // A perspective by its uuid: the client may hand out a new proxy for the same perspective.
+    datasetKey: (handle) => {
+      const uuid = (handle as { uuid?: unknown } | null | undefined)?.uuid;
+      return typeof uuid === 'string' ? uuid : (handle as object);
+    },
+    timers: ctx.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    },
+  });
+
   return {
+    livePool,
     agentSession: createAd4mAgentSession(backendClient, {
       unlockedAtConnect: options.unlockedAtConnect,
       afterFirstScreen: ctx.afterFirstScreen,
@@ -279,20 +316,23 @@ export function createAd4mBackendPorts(
     references: createAd4mReferencePort(),
     // The key log and the device list, as the executor's identity module holds them, and changes to
     // them through the host's custody service where it runs one.
-    identity: createAd4mIdentityPort(backendClient, options.custody),
+    identity: createAd4mIdentityPort(options.identityClient ?? backendClient, options.custody, options.serving),
     // Who each device key speaks for: a person's posts from every computer they use are one author.
     persons: createAd4mPersonPort(backendClient),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,
     dataBindings: (deps: DataBindingDeps) =>
-      createAd4mDataBindings({
-        currentPerspective: () => (deps.currentDataset() as PerspectiveProxy | null) ?? null,
-        currentPerspectiveEntities: deps.currentDatasetEntities,
-        agents: deps.profiles,
-        ...(deps.profileFor ? { agentFor: deps.profileFor } : {}),
-        fetchAgent: deps.fetchProfile,
-        ephemeralPort: deps.ephemeral,
-      }),
+      createAd4mDataBindings(
+        {
+          currentPerspective: () => (deps.currentDataset() as PerspectiveProxy | null) ?? null,
+          currentPerspectiveEntities: deps.currentDatasetEntities,
+          agents: deps.profiles,
+          ...(deps.profileFor ? { agentFor: deps.profileFor } : {}),
+          fetchAgent: deps.fetchProfile,
+          ephemeralPort: deps.ephemeral,
+        },
+        livePool,
+      ),
   };
 }

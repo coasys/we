@@ -229,7 +229,9 @@ function nameDialog(opts: {
  * Not deleted, because the blocker is testing and a deleted section cannot be tested. It stays
  * referenced below, so TypeScript keeps it compiling and a rename cannot leave it behind — the
  * trade being that the schema audits walk the composed tree and so no longer see it. Nothing it
- * paints is on screen to be wrong, and flipping this puts it back under all of them.
+ * paints is on screen to be wrong, and flipping this puts it back under all of them. The layout
+ * store members it names are wiring while nothing places it, so flipping it also classifies those in
+ * `templateSurface.ts` again; the validator names each one it reaches.
  */
 const LAYOUTS_READY = false;
 
@@ -287,11 +289,11 @@ function appsSection(): SchemaNode {
  * Not currently placed — see {@link LAYOUTS_READY}.
  */
 function layoutsSection(): SchemaNode {
-  const rows = { $: 'shellStore.layoutNames' };
+  const rows = { $: 'layoutStore.layoutNames' };
   return {
     type: '$if',
     props: {
-      condition: { $: 'count(shellStore.layoutNames) || layout.layoutDirty' },
+      condition: { $: 'count(layoutStore.layoutNames) || layout.layoutDirty' },
       then: {
         type: 'Column',
         props: { gap: '100' },
@@ -308,13 +310,13 @@ function layoutsSection(): SchemaNode {
               pickerRow({
                 icon: 'bookmark-simple',
                 label: { $: 'layout' },
-                selected: { $: 'layout == shellStore.activeLayout' },
-                select: { $invoke: 'shellStore.applyLayout', args: [{ $: 'layout' }] },
+                selected: { $: 'layout == layoutStore.activeLayout' },
+                select: { $invoke: 'layoutStore.applyLayout', args: [{ $: 'layout' }] },
                 actions: [
                   {
                     icon: 'trash',
                     tooltip: 'Forget this layout',
-                    onClick: { $invoke: 'shellStore.deleteLayout', args: [{ $: 'layout' }] },
+                    onClick: { $invoke: 'layoutStore.deleteLayout', args: [{ $: 'layout' }] },
                   },
                 ],
               }),
@@ -358,7 +360,7 @@ function layoutsSection(): SchemaNode {
                   width: '100%',
                   ax: 'start',
                   gap: '200',
-                  onClick: [{ $invoke: 'shellStore.saveArrangementAsTemplate' }, closeTemplatePicker],
+                  onClick: [{ $invoke: 'layoutStore.saveArrangementAsTemplate' }, closeTemplatePicker],
                 },
                 children: [
                   { type: 'we-icon', props: { name: 'git-fork' } },
@@ -397,7 +399,7 @@ function saveLayoutDialog(): SchemaNode {
                 props: {
                   size: 'sm',
                   disabled: { $: '!local.layoutName' },
-                  onClick: [{ $invoke: 'shellStore.saveLayout', args: [{ $: 'local.layoutName' }] }, close],
+                  onClick: [{ $invoke: 'layoutStore.saveLayout', args: [{ $: 'local.layoutName' }] }, close],
                 },
                 children: ['Save'],
               },
@@ -458,7 +460,7 @@ export function templatePicker(): SchemaNode {
             width: '100%',
             ax: 'start',
             gap: '200',
-            onClick: [{ $invoke: 'editorStore.startFresh' }, closeTemplatePicker],
+            onClick: [{ $invoke: 'shell.startFresh' }, closeTemplatePicker],
           },
           children: [
             { type: 'we-icon', props: { name: 'plus' } },
@@ -473,7 +475,7 @@ export function templatePicker(): SchemaNode {
 }
 
 /**
- * Naming a fork or a new template: the dialog `editorStore.startFork` and `startFresh` open.
+ * Naming a fork or a new template: the dialog `shell.startFork` and `startFresh` open.
  *
  * The host's, drawn as an overlay of its own (`core:templateNameDialog`) rather than inside the
  * template picker that opens it most often. The picker is in the module rail, which is a piece of the
@@ -603,7 +605,7 @@ export function themePicker(): SchemaNode {
                 width: '100%',
                 ax: 'start',
                 gap: '200',
-                onClick: [{ $invoke: 'themeStore.startThemeFork' }, closeThemePicker],
+                onClick: [{ $invoke: 'shell.startThemeFork' }, closeThemePicker],
               },
               children: [
                 { type: 'we-icon', props: { name: 'plus' } },
@@ -646,7 +648,7 @@ export function themePicker(): SchemaNode {
 }
 
 /**
- * Naming a new theme or a fork of one: the dialog `themeStore.startThemeFork` opens, from the rail's
+ * Naming a new theme or a fork of one: the dialog `shell.startThemeFork` opens, from the rail's
  * picker or from a space's own list of themes. The host's, as {@link templateNameDialog} is — so a
  * template can offer a fork without being able to make a theme: it is made by a press here.
  */
@@ -659,10 +661,11 @@ export const themeNameDialog: SchemaNode = nameDialog({
   showDestination: true,
   confirmLabel: { $: "themeStore.themeFork.source ? 'Fork' : 'Create'" },
   confirm: ({ name, icon, destination }) => ({
-    $invoke: 'themeStore.createAndStartEditing',
+    $invoke: 'themeStore.createTheme',
     args: [name, icon, { $: 'themeStore.themeFork.source' }, destination],
-    // Resolves `false` when the create failed rather than rejecting, so the close and the mode
-    // switch are guarded on the result — otherwise a failed create closes over its own error.
+    // Resolves to the new theme's id, or empty when the create failed rather than rejecting, so the
+    // close and the editor opening on it are guarded on the result — otherwise a failed create closes
+    // over its own error.
     onSuccess: [
       /*
         In a space, the new theme becomes this agent's choice there, as picking it would make it.
@@ -675,7 +678,12 @@ export const themeNameDialog: SchemaNode = nameDialog({
           then: { $invoke: 'appearance.applyTheme', args: [{ $: 'appearance.currentThemeId' }] },
         },
       },
-      { $if: { condition: { $: 'result' }, then: { $invoke: 'editorStore.enterThemeEditing' } } },
+      {
+        $if: {
+          condition: { $: 'result' },
+          then: { $invoke: 'shell.enterThemeEditing', args: [{ $: 'result' }] },
+        },
+      },
       { $if: { condition: { $: 'result' }, then: { $invoke: 'themeStore.cancelThemeFork' } } },
     ],
     onFinally: [{ $setLocal: 'saving', value: false }],

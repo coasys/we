@@ -7,8 +7,9 @@ import type { SchemaNode } from '@we/schema-shared';
  * than one WE writes, so a manual refresh is not a convenience here — nothing in the app changes
  * these, and there is no subscription to tell us when something else did.
  *
- * WE-domain rather than layout: the spinner reads `runtimeStore.pending` for the refresh action's
- * name, so a deployment without that store gets a control that never resolves.
+ * WE-domain rather than layout: the spinner reads the refreshing store's `pending` for the refresh
+ * action's name (`runtimeStore.pending`, `modelAdminStore.pending`), so a deployment without that store
+ * gets a control that never resolves.
  */
 export interface AdminSectionOptions {
   title: string;
@@ -51,7 +52,9 @@ export function adminSection(opts: AdminSectionOptions): SchemaNode {
                   onClick: { $invoke: refresh },
                   // Spins for this section's own reload. It read the store-wide flag once, and every
                   // heading on the page spun whenever anything anywhere was fetching.
-                  loading: { $: `'${refresh.slice(refresh.lastIndexOf('.') + 1)}' in runtimeStore.pending` },
+                  loading: {
+                    $: `'${refresh.slice(refresh.lastIndexOf('.') + 1)}' in ${refresh.slice(0, refresh.lastIndexOf('.'))}.pending`,
+                  },
                 },
                 children: [{ type: 'we-icon', props: { name: 'arrows-clockwise' } }],
               },

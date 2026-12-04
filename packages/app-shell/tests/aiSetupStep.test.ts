@@ -2,14 +2,14 @@
  * A first run's AI step: when it is asked, what it offers on each kind of node, and that an answer
  * keeps it from being asked again.
  */
+import { modelsForRoles } from '@shared/stores/runtime/aiModelDraft';
 import {
   type AiSetupAbilities,
   aiSetupOptions,
   offersAiStep,
   readAiSetupAnswer,
   recordAiSetupAnswer,
-} from '@shared/aiSetupStep';
-import { modelsForRoles } from '@shared/stores/aiModelDraft';
+} from '@shared/stores/runtime/aiSetupStep';
 import { describe, expect, it } from 'vitest';
 
 /** The node's operator: local AI, the servers and the models are all theirs to set up. */
@@ -67,6 +67,7 @@ describe('the account’s answer', () => {
     return {
       getItem: (key: string) => items.get(key) ?? null,
       setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
     };
   }
 

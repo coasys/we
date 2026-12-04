@@ -8,11 +8,13 @@
  * the inspector, the overlay, the cards, the code panel, the AI's patches, undo, saving — to go
  * through that name rather than through `currentTemplate`.
  *
- * Not members of the editor store, which is public API every template can reach: this is the
- * editor's own plumbing. It is composed with the stores by `composeStores` and reached the way
- * they are, as `editTarget` in the registry, which no template bag is built from.
+ * WE's side of the editing session's `EditTargetPort` (`@we/editor/session`, where the port and
+ * `EditTarget` are declared). Not members of the editor store, which is public API every template
+ * can reach: this is the editor's own plumbing. It is composed with the stores by `composeStores` and
+ * reached the way they are, as `editTarget` in the registry, which no template bag is built from.
  */
-import type { Accessor, ReactivityPort } from '@we/reactivity';
+import type { EditTarget, EditTargetPort } from '@we/editor/session';
+import type { ReactivityPort } from '@we/reactivity';
 import type { TemplateSchema } from '@we/schema-shared';
 
 import { appTemplateRegistry } from '../registries/appTemplates';
@@ -29,40 +31,6 @@ export type EditTargetTemplates = Pick<
   | 'persistTemplate'
   | 'isBuiltInTemplateId'
 >;
-
-/**
- * The template on screen, or a section the shell on screen draws — edited through its working copy,
- * which the shell draws in its place while it is the target (`TemplateStore.openDraft`).
- */
-export type EditTarget =
-  | { kind: 'screen' }
-  | { kind: 'section'; id: string; name: string; draft: TemplateSchema }
-  /** The app around every space — its working copy is what the chrome is drawn from while edited. */
-  | { kind: 'app'; draft: TemplateSchema };
-
-export interface EditTargetPort {
-  /** What is being edited. */
-  target: Accessor<EditTarget>;
-  /** Edit a section where its shell draws it, from the template the shell draws it from. */
-  enterSection: (id: string, saved: TemplateSchema) => void;
-  /** Edit the app the agent is in, where it is drawn: around everything. */
-  enterApp: (saved: TemplateSchema) => void;
-  /** Back to the template on screen. A section's working copy is dropped; its edits are saved already. */
-  leave: () => void;
-  /** Its working copy — a store, so the renderer and the editor read it finely. */
-  template: () => TemplateSchema;
-  /** Replace its working copy, keeping the store's identity. */
-  update: (next: TemplateSchema) => void;
-  /** Save its working copy to its own record. */
-  persist: () => Promise<void>;
-  /** It ships with the app, so editing it means forking it. */
-  isBuiltIn: () => boolean;
-  /**
-   * Which history it has. A space's template and an agent's can share an id, so the origin is part
-   * of the key: two templates' undo must never be one stack.
-   */
-  key: () => string;
-}
 
 export function createEditTarget({
   reactivity,
