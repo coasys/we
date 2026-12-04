@@ -17,14 +17,14 @@ const run = (source: string, roots: Record<string, unknown>) =>
         ?.impl(args, {} as never),
   } as never);
 
-const recordStore = {
+const entities = {
   kinds: [
     { value: 'TaskBlock', hue: 'blue' },
     { value: 'Proposal', hue: 'cyan' },
   ],
 };
 const roots = (typeStyles: { nodeType: string; color: string }[] = []) => ({
-  recordStore,
+  entities,
   local: { typeStyles },
   kind: 'TaskBlock',
 });

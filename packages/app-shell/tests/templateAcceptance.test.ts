@@ -91,7 +91,7 @@ describe('finding the references at all', () => {
             {
               type: 'we-button',
               props: {
-                disabled: { $: 'runtimeStore.loading ? true : null' },
+                disabled: { $: 'runtimeStore.pending ? true : null' },
                 onClick: [{ $setLocal: 'x', value: 1 }, { $invoke: 'runtimeStore.restartExecutor' }],
               },
             },
@@ -101,7 +101,7 @@ describe('finding the references at all', () => {
     };
 
     const { blocked } = inspectTemplateSurface(schema, SPACE_TIER);
-    expect(blocked.map((b) => b.path).sort()).toEqual(['runtimeStore.loading', 'runtimeStore.restartExecutor']);
+    expect(blocked.map((b) => b.path).sort()).toEqual(['runtimeStore.pending', 'runtimeStore.restartExecutor']);
   });
 
   it('reports each distinct reference once however many times it appears', () => {

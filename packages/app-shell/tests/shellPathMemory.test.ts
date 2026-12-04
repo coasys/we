@@ -31,7 +31,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('hands back the remembered path when the overlay remounts with nothing pending', () => {
       const shell = mountShellStore();
 
-      shell.openShellView('settings');
+      shell.openView('settings');
       expect(shell.takePendingPath()).toBe(null);
 
       // The overlay navigates to a space's settings and reports each move.
@@ -44,7 +44,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('answers more than once, because a remount can happen more than once', () => {
       const shell = mountShellStore();
-      shell.openShellView('settings');
+      shell.openView('settings');
       shell.rememberShellPath('/spaces/abc');
 
       expect(shell.takePendingPath()).toBe('/spaces/abc');
@@ -54,22 +54,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('lets an explicit path win over the remembered one', () => {
       // A gear naming a space must land on that space, not on wherever settings was left last.
       const shell = mountShellStore();
-      shell.openShellView('settings');
+      shell.openView('settings');
       shell.rememberShellPath('/spaces/abc');
-      shell.closeShellView();
+      shell.closeView();
 
-      shell.openShellView('settings', '/spaces/xyz');
+      shell.openView('settings', '/spaces/xyz');
 
       expect(shell.takePendingPath()).toBe('/spaces/xyz');
     });
 
     it('reopens a view where it was left when no path is named', () => {
       const shell = mountShellStore();
-      shell.openShellView('settings');
+      shell.openView('settings');
       shell.rememberShellPath('/spaces/abc');
-      shell.closeShellView();
+      shell.closeView();
 
-      shell.openShellView('settings');
+      shell.openView('settings');
 
       expect(shell.takePendingPath()).toBe('/spaces/abc');
     });
@@ -77,11 +77,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('keeps each view’s place separate', () => {
       // Profile and settings are different overlays; one reopening must not inherit the other's page.
       const shell = mountShellStore();
-      shell.openShellView('settings');
+      shell.openView('settings');
       shell.rememberShellPath('/spaces/abc');
-      shell.closeShellView();
+      shell.closeView();
 
-      shell.openShellView('profile');
+      shell.openView('profile');
 
       expect(shell.takePendingPath()).toBe(null);
     });

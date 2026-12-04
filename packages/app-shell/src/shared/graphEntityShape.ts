@@ -8,7 +8,7 @@
 import { type EntityManifestEntry, nameFromProperties } from '@we/backend-shared';
 import type { EntityShape } from '@we/graph-protocol';
 
-import { WE_PLUMBING_CLASSES } from './shapes/interpretationCandidates';
+import { WE_PLUMBING_CLASSES } from './kernels/recordCatalog';
 
 /** Translate a backend model manifest entry into the neutral shape the graph reads. */
 export function toEntityShape(entry: EntityManifestEntry): EntityShape {

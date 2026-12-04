@@ -631,7 +631,7 @@ export function GraphView(props: GraphViewProps) {
             ...node,
             // `recordType` beside `recordId`, as every other payload here carries them — a template
             // that wants to *do* something with the record needs its class: `$query` cannot ask what
-            // type an id is, and neither can `recordStore.displays`. Double-click and the node
+            // type an id is, and neither can `entities.displays`. Double-click and the node
             // actions both carried it already; this was the one that made a caller reach for the
             // double-click handler to answer a single click's question.
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
@@ -738,6 +738,19 @@ export function GraphView(props: GraphViewProps) {
               engine.foldedUnder(id).flatMap((row) => asRecord(row.id, row.x, row.y)),
             ),
           ];
+          /*
+            Every card the gesture moved, each once — the one under the pointer first and at its own
+            position, since a fold's contents can be in the selection too — for a consumer writing
+            them all in one go. An opened card's own position is the opening's, so it is left out.
+          */
+          const grabbed =
+            isRecordAddress(at) && at.id && !engine.expansion.heldOnlyByOpening(event.node.id)
+              ? [{ recordId: at.id, recordType: at.type ?? '', x: event.position.x, y: event.position.y }]
+              : [];
+          const seen = new Set<string>();
+          const cards = [...grabbed, ...carried].filter(
+            (card) => !seen.has(card.recordId) && !!seen.add(card.recordId),
+          );
           props.onNodeDragEnd?.({
             id: event.node.id,
             x: event.position.x,
@@ -745,6 +758,7 @@ export function GraphView(props: GraphViewProps) {
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
             ...(engine.expansion.heldOnlyByOpening(event.node.id) && { opened: true }),
             ...(carried.length ? { carried } : {}),
+            cards,
           });
           break;
         }

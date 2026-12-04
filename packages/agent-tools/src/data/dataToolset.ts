@@ -34,7 +34,6 @@ import {
   isOperationError,
   operationCatalog,
   type OperationCatalogEntry,
-  runOperation,
   withInterpretationDefaults,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -73,7 +72,6 @@ interface RecordModel {
   findOne(dataset: unknown, query: Record<string, unknown>): Promise<Record<string, unknown> | null>;
   findAll(dataset: unknown, query: Record<string, unknown>): Promise<Record<string, unknown>[]>;
   create(dataset: unknown, fields: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ id: string }>;
-  update(dataset: unknown, id: string, fields: Record<string, unknown>): Promise<unknown>;
   delete(dataset: unknown, id: string): Promise<unknown>;
 }
 
@@ -97,12 +95,33 @@ export interface DataToolsetOptions {
    */
   run?: string;
   /**
-   * The agent the conversation acts as — the person, by their id. Declared operations run as them —
-   * `run_operation`, a post, and a record whose creation has rules — through the same runner a
-   * template's press reaches, so the space's write check judges every write as it would theirs.
+   * The agent the conversation acts as — the person, by their id. Declared operations run as them,
+   * so the space's write check judges every write as it would theirs.
    */
   invoker: string;
+  /**
+   * How the host runs a declared operation — its own invocation, the one a template's press reaches:
+   * queued behind the person's own presses on the same `serial` key, drawn before it lands, its args
+   * prepared as every caller's are, and an entity chosen at call time judged as the host judges one.
+   * `run_operation`, `update_record` and a `create_record` whose creation has rules go through it.
+   */
+  invoke: DataToolsetInvoke;
+  /**
+   * Ask for a record to move through one of the space's workflows — the host's own ask, the one a
+   * person's drag or Agree press makes, answering what it came to (moved, waiting …). For a task it is
+   * how its state changes where a state asks for agreement: the task's status is written once the move
+   * has happened, and a write of it straight into such a state is refused. The ask counts as the
+   * person's vote, so the tool asks them first. Absent: the tool is not offered.
+   */
+  moveRecord?: (workflow: string, record: string, move: { to: string }) => Promise<string>;
 }
+
+/** The host's way to run a declared operation, as far as these tools call it. */
+export type DataToolsetInvoke = (
+  name: string,
+  args: Record<string, unknown>,
+  options: { dataset: unknown; invoker: string },
+) => Promise<unknown>;
 
 /**
  * Entities whose creation has rules a bare create would skip, and the declared operation that holds
@@ -395,7 +414,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const params = through.args(fields, on);
     if (typeof params === 'string') return { text: params };
     try {
-      const made = await runOperation(through.operation, params, { dataset, invoker: options.invoker });
+      const made = await options.invoke(through.operation, params, { dataset, invoker: options.invoker });
       // An operation answers with the id of what it made, or with the record.
       const id = typeof made === 'string' ? made : (made as { id?: unknown } | undefined)?.id;
       return typeof id === 'string'
@@ -419,7 +438,13 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const problem = fieldsProblem(entry, fields);
     if (problem) return { text: problem };
     const before = options.run ? await Model.findOne(dataset, { where: { id } }) : null;
-    await Model.update(dataset, id, fields);
+    try {
+      // The app's own edit, so the write is queued, drawn and judged as a person's edit is.
+      await options.invoke('core.editRecord', { entity: name, id, fields }, { dataset, invoker: options.invoker });
+    } catch (error) {
+      if (isOperationError(error)) return { text: `Error: The ${name} was not changed: ${error.message}` };
+      throw error;
+    }
     if (before) await recordAmendments(name, id, before, fields);
     return {
       text: `Changed ${name} ${id}: ${Object.keys(fields).join(', ')}.`,
@@ -480,6 +505,19 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     return { text: `Defined ${defined}. Records of it can be made once the space has taken it in.` };
   };
 
+  const moveRecord = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
+    const workflow = str(args.workflow);
+    const record = str(args.record);
+    const to = str(args.to);
+    if (!workflow || !record || !to) return { text: 'Error: `workflow`, `record` and `to` are all needed.' };
+    try {
+      const outcome = await options.moveRecord!(workflow, record, { to });
+      return { text: `Asked for ${record} to move to ${to}: ${outcome}.` };
+    } catch (error) {
+      return { text: `Error: The move was not asked for: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  };
+
   /** One operation as the model reads it: what it does, what it takes, what it may write. */
   const operationLines = (entry: OperationCatalogEntry): string[] => {
     const params = Object.entries(entry.params);
@@ -519,7 +557,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     if (args.args !== undefined && !isObject(args.args))
       return { text: 'Error: `args` is an object of the operation’s params.' };
     try {
-      const returned = await runOperation(name, isObject(args.args) ? args.args : {}, {
+      const returned = await options.invoke(name, isObject(args.args) ? args.args : {}, {
         dataset,
         invoker: options.invoker,
       });
@@ -665,6 +703,29 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       },
       run: runDeclared,
     },
+    ...(options.moveRecord
+      ? [
+          {
+            name: 'move_record',
+            description:
+              'Ask for a record to move to another state of a workflow — "TaskStates" for a task’s state. Where the state asks for several people to agree, this is the person’s vote and the record moves once enough have asked; it answers moved, waiting, not-allowed, unmet, stalled or slow. A task’s status written with update_record into such a state is refused, so move it with this. The person is asked first.',
+            parameters: {
+              type: 'object',
+              properties: {
+                workflow: { type: 'string', description: 'The workflow’s name; "TaskStates" for a task.' },
+                record: { type: 'string', description: 'The record, by id.' },
+                to: { type: 'string', description: 'The state to move it to, by its slug.' },
+              },
+              required: ['workflow', 'record', 'to'],
+            },
+            writes: true,
+            // A vote counts toward people agreeing, so it is cast only once the person says yes.
+            confirm: (args: Record<string, unknown>) =>
+              `Ask for ${str(args.record) || 'this record'} to move to ${str(args.to) || 'that state'}? This counts as your vote.`,
+            run: moveRecord,
+          },
+        ]
+      : []),
     ...(options.defineModel
       ? [
           {

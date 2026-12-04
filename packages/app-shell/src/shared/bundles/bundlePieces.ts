@@ -45,6 +45,8 @@ export interface BundlePieces {
   display?: { spaces: 'ours' | 'theirs'; template?: string };
   brand?: BundleBrand;
   bootScreen?: SchemaNode;
+  /** What stands at a space's address while the space cannot be drawn, while its app is in use. */
+  spaceGate?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
   starters: SpaceStarter[];
 }
@@ -107,6 +109,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
         }
       : {}),
     ...(bundle.bootScreen ? { bootScreen: bundle.bootScreen } : {}),
+    ...(bundle.spaceGate ? { spaceGate: bundle.spaceGate } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
   };
 }

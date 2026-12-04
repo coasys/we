@@ -19,10 +19,11 @@ export interface StepRequirementOptions {
   /** Whose agreement counts — an involvement kind's slug, or '' for anybody's. */
   kind: { value: SchemaProp; onChange: SchemaProp };
   /**
-   * What must be there first: `items` is an expression for the list, each with a `label`; `onRemove`
-   * takes away the one at `index`; `onAdd` opens the form for another (see {@link evidenceModal}).
+   * What must be there first: `items` is an expression for the list; `label` one saying a row, each
+   * read as `requirement` (its own `label` where none is given); `onRemove` takes away the one at
+   * `index`; `onAdd` opens the form for another (see {@link evidenceModal}).
    */
-  evidence: { items: string; onRemove: SchemaProp; onAdd: SchemaProp };
+  evidence: { items: string; label?: string; onRemove: SchemaProp; onAdd: SchemaProp };
 }
 
 /** The fields, in order: approvals, whose count, then what must be there. */
@@ -52,7 +53,7 @@ export function stepRequirementFields(opts: StepRequirementOptions): SchemaNode[
           type: 'we-select',
           props: {
             options: {
-              $: "distinct([{ label: 'Any member', value: '' }], spaceStore.offeredInvolvementTypes.filter(k, !k.reflexive).map(k, { label: k.name, value: k.slug }))",
+              $: "distinct([{ label: 'Any member', value: '' }], vocabulary.offeredInvolvementKinds.filter(k, !k.reflexive).map(k, { label: k.name, value: k.slug }))",
             },
             value: opts.kind.value,
             onChange: opts.kind.onChange,
@@ -73,7 +74,11 @@ export function stepRequirementFields(opts: StepRequirementOptions): SchemaNode[
               type: 'Row',
               props: { gap: '200', ay: 'center' },
               children: [
-                { type: 'we-text', props: { variant: 'footnote', flex: '1' }, children: [{ $: 'requirement.label' }] },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', flex: '1' },
+                  children: [{ $: opts.evidence.label ?? 'requirement.label' }],
+                },
                 {
                   type: 'we-button',
                   props: {
@@ -114,7 +119,11 @@ export interface EvidenceModalOptions {
   open: SchemaProp;
   close: SchemaProp;
   /** The action that adds the evidence requirement, given the form's three values as expressions. */
-  submit: (fields: { entity: SchemaProp; via: SchemaProp; min: SchemaProp }) => Record<string, unknown>;
+  submit: (fields: {
+    entity: SchemaProp;
+    via: SchemaProp;
+    min: SchemaProp;
+  }) => Record<string, unknown> | Record<string, unknown>[];
 }
 
 /**

@@ -647,9 +647,9 @@ interface FamilySample {
 // ─── ThemePanel ───────────────────────────────────────────────────────────────
 
 export function ThemePanel() {
-  const themeStore = useEditorHost().theme;
+  const session = useEditorHost().session;
 
-  const editing = () => themeStore.editingTheme();
+  const editing = () => session.editingTheme();
   /** The theme as stored: its base, and a `light` or `dark` block when it has two sides. */
   const stored = createMemo<ThemeOverrides>(() => parseOverrides(editing()?.overrides));
 
@@ -678,24 +678,24 @@ export function ThemePanel() {
 
   function saveTheme() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => void themeStore.saveEditingTheme(), SAVE_DEBOUNCE_MS);
+    saveTimer = setTimeout(() => void session.saveEditingTheme(), SAVE_DEBOUNCE_MS);
   }
 
   function saveThemeNow() {
     clearTimeout(saveTimer);
-    void themeStore.saveEditingTheme();
+    void session.saveEditingTheme();
   }
 
   onCleanup(() => {
     if (saveTimer !== undefined) {
       clearTimeout(saveTimer);
-      void themeStore.saveEditingTheme();
+      void session.saveEditingTheme();
     }
   });
 
   /** Write settings to whichever side is being edited — see `writePatch`. */
   function write(partial: Partial<ThemeOverrides>) {
-    themeStore.updateEditingOverrides(writePatch(stored(), editedBlock(), partial));
+    session.updateEditingOverrides(writePatch(stored(), editedBlock(), partial));
   }
 
   function setOverride<K extends keyof ThemeOverrides>(key: K, value: ThemeOverrides[K] | undefined) {
@@ -844,7 +844,7 @@ export function ThemePanel() {
   function chooseSides(choice: SidesChoice) {
     const patch = sidesPatch(stored(), choice);
     if (!patch) return;
-    themeStore.updateEditingOverrides(patch);
+    session.updateEditingOverrides(patch);
     // Adding a side opens it for editing; going back to one leaves nothing to choose between.
     setChosenSide(choice === 'both' ? otherSide() : null);
     saveTheme();
@@ -1681,7 +1681,7 @@ export function ThemePanel() {
   const [revealed, setRevealed] = createSignal<ThemeRole | null>(null);
 
   const requestedRole = createMemo<ThemeRole | null>(() => {
-    const kebab = themeStore.focusedRole();
+    const kebab = session.focusedRole();
     if (!kebab) return null;
     const camel = kebab.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()) as ThemeRole;
     return ROLE_GROUPS.some((g) => g.roles.some((r) => r.role === camel)) ? camel : null;
@@ -1776,7 +1776,7 @@ export function ThemePanel() {
   }
 
   function commitCssEdit() {
-    themeStore.updateEditingCss(cssValue());
+    session.updateEditingCss(cssValue());
     setCssEditing(false);
     saveThemeNow();
   }
@@ -1806,7 +1806,7 @@ export function ThemePanel() {
             <we-text fontSize="400" color="text-muted" textAlign="center">
               No theme selected for editing
             </we-text>
-            <we-button variant="soft" size="sm" onClick={() => themeStore.startEditing()}>
+            <we-button variant="soft" size="sm" onClick={() => session.startEditing()}>
               Edit current theme
             </we-button>
           </Column>
@@ -1835,7 +1835,7 @@ export function ThemePanel() {
                   value={editing()!.icon}
                   size="sm"
                   on:change={(e: CustomEvent<string>) => {
-                    themeStore.updateEditingMeta({ icon: e.detail });
+                    session.updateEditingMeta({ icon: e.detail });
                     saveTheme();
                   }}
                 />
@@ -1844,7 +1844,7 @@ export function ThemePanel() {
                   placeholder="Theme name"
                   size="sm"
                   flex="1"
-                  on:input={(e: CustomEvent<string>) => themeStore.updateEditingMeta({ name: e.detail })}
+                  on:input={(e: CustomEvent<string>) => session.updateEditingMeta({ name: e.detail })}
                   on:blur={() => saveTheme()}
                 />
               </Row>
@@ -2049,7 +2049,7 @@ export function ThemePanel() {
                 options={BASE_THEME_OPTIONS}
                 size="sm"
                 on:change={(e: CustomEvent) => {
-                  themeStore.changeBasePreset((e.detail as string) || undefined);
+                  session.changeBasePreset((e.detail as string) || undefined);
                   saveTheme();
                 }}
               />
@@ -2274,6 +2274,7 @@ export function ThemePanel() {
                   )}
                 </For>
                 <we-file-upload
+                  raw
                   accept=".woff2,.woff,.ttf,.otf"
                   on:change={(e: CustomEvent) => {
                     const file = (Array.isArray(e.detail) ? e.detail[0] : e.detail) as File | undefined;

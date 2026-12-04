@@ -15,7 +15,7 @@ import {
   reduceProgress,
   runtimeView,
   sizeText,
-} from '../src/shared/stores/localAiView';
+} from '../src/shared/stores/runtime/localAiView';
 
 const event = (overrides: Partial<LocalAiProgress> = {}): LocalAiProgress => ({
   phase: 'download',

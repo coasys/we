@@ -11,6 +11,9 @@ export type {
   TemplateSchema,
   TemplateSource,
   RouteParamsBinding,
+  LeaveGuard,
+  HeldLeaveGuard,
+  LeaveGuardsBinding,
   ThemeOverrides,
   ThemeRole,
   RouteSchema,
@@ -55,39 +58,49 @@ export type {
   PluginEntry,
   ModuleCatalogEntry,
   ForeignElementEntry,
-  SourceEntry,
   OperationEntry,
 } from './contextTypes';
 
-// What a host provides a template beyond records, queries and operations — see `profiles/profiles.ts`.
+// What a host provides a template beyond records, queries and operations — see `contracts/contracts.ts`.
 export {
-  CAPABILITY_PROFILES,
+  HOST_CONTRACTS,
   catalogsNamedBy,
   declaredModules,
   describeHostOnly,
   HOST_ONLY_EQUIVALENTS,
   hostOnlyUses,
   NEUTRAL_NAMESPACES,
-  PROFILE_MEMBERS,
-  PROFILE_NAMESPACES,
-  profileMemberNamed,
-  profileOf,
-} from './profiles';
+  CONTRACT_MEMBERS,
+  CONTRACT_NAMESPACES,
+  contractMemberNamed,
+  contractOf,
+} from './contracts';
 export type {
-  CapabilityProfile,
+  HostContract,
   HostOnlyUse,
   NamedCatalogs,
-  ProfileArg,
-  ProfileEvent,
-  ProfileMember,
-} from './profiles';
+  ContractArg,
+  ContractEvent,
+  ContractFreshness,
+  ContractMember,
+} from './contracts';
+
+// The renderer's own `formatJson`, which store code that lays out the same text calls too.
+export { formatJson } from './rendererFunctions';
+
+// Functions a host lends to expressions, in named, versioned catalogs — see `catalogs/functions.ts`.
+export { CATALOG_OF_FUNCTION, FUNCTION_CATALOG_OF, FUNCTION_CATALOGS, renderFunctionCatalogSpec } from './catalogs';
+export type { CatalogFunction, CatalogFunctionOption, FunctionCatalog } from './catalogs';
 
 export {
+  asBuiltIn,
   asHostChrome,
   buildValidationContext,
+  requiresIssues,
   validateSchema,
   validateSemantic,
   withEntities,
+  withHostOnlyBaseline,
   withHostOnlyReport,
   withOperations,
   controlShapedBoxes,
@@ -221,6 +234,7 @@ export {
 } from './bundle';
 export {
   readTemplate,
+  sameTemplateContent,
   TEMPLATE_SCHEMA_VERSION,
   TEMPLATE_SCHEMA_VERSIONS,
   templateVersionProblem,
@@ -238,6 +252,7 @@ export {
   resolveLocalInitial,
 } from './localStateSync';
 export { isTemplatePage } from './routeMatching';
+export { type SpaceGate, spaceGateFor, type SpaceGateInput } from './spaceGate';
 export {
   applyStarterRecords,
   defaultSpaceStarter,

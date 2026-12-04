@@ -25,7 +25,14 @@ import type {
   RendererDataBindings,
   SchemaPort,
 } from '@we/backend-shared';
-import { createInMemoryEphemeralPort, InMemoryBus, manifestEntries } from '@we/backend-shared';
+import {
+  createInMemoryEphemeralPort,
+  createLivePool,
+  frozenInDev,
+  InMemoryBus,
+  type LiveSource,
+  manifestEntries,
+} from '@we/backend-shared';
 import {
   createJsonShapeStore,
   getEntity,
@@ -35,6 +42,7 @@ import {
   registerTransactionRunner,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
 import { inMemoryQueryAdapter } from './queryAdapter';
@@ -500,13 +508,33 @@ function release(beats: Map<string, PresenceBeat>, key: string): void {
  * row-backed entities and the shared query engine, and `ephemeral` is the shared in-process bus.
  * That is what makes this bundle a conformance surface rather than a boot-only stub — a suite
  * running against these ports can exercise queries and mutations, not just lifecycle.
+ *
+ * Beside the ports, `holdReads()` is for tests alone: from the call, no read of records answers
+ * until the function it returns is called. Writes still land, and the reads waiting then answer
+ * with what the writes left.
  */
 export function createInMemoryBackendPorts(
   ctx: BackendPortsContext,
   opts: InMemoryBackendPortsOptions = {},
-): BackendPorts & { lifecycle: InMemoryLifecycle } {
+): BackendPorts & { lifecycle: InMemoryLifecycle; holdReads: () => () => void } {
   const lifecycle = createInMemoryLifecycle(opts.datasets);
-  const runtime: EntityRuntime = { selfId: () => ctx.selfId() };
+  /*
+    The reads a test is holding back, while it holds them: every read of records waits on this until
+    the test lets go. For a test that asks what the host shows before the backend has answered
+    anything — an operation drawn from what is already on screen, a space drawn from the row its list
+    holds. Nothing outside a test holds reads.
+  */
+  let held: Promise<void> | undefined;
+  const holdReads = (): (() => void) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    held = gate;
+    return () => {
+      if (held === gate) held = undefined;
+      release();
+    };
+  };
+  const runtime: EntityRuntime = { selfId: () => ctx.selfId(), readGate: () => held };
   const schemas = createInMemorySchemaPort(runtime);
 
   const manifest = opts.entities === undefined ? CORE_MANIFEST : opts.entities;
@@ -552,7 +580,41 @@ export function createInMemoryBackendPorts(
     return deps.currentDataset();
   };
 
+  // Nothing here races a dispose against a subscribe, so a question nobody holds is let go at once.
+  const livePool = createLivePool({
+    releaseGraceMs: 0,
+    // A dataset's handle is its table store, one object for as long as the dataset exists.
+    datasetKey: (handle) => (handle !== null && typeof handle === 'object' ? handle : String(handle)),
+    timers: ctx.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    },
+  });
+
+  /**
+   * A class as the renderer reads it: its live reads through the pool, so a template asking what a
+   * store asks shares the store's subscription, and its views frozen as they leave, in a development
+   * build. Everything else — `findAll`, the writes — is the class's own. One per class and name, so a
+   * lookup answers with the same object.
+   */
+  const rendererEntities = new WeakMap<object, unknown>();
+  const forRenderer = <C>(cls: C, name: string): C => {
+    if (!cls || (typeof cls !== 'object' && typeof cls !== 'function')) return cls;
+    const held = rendererEntities.get(cls);
+    if (held) return held as C;
+    const query = (dataset: unknown, options: QueryOptions) =>
+      frozenInDev(livePool.query(cls as unknown as LiveSource<unknown>, [name], dataset, options));
+    const handle = new Proxy(cls, {
+      get: (target, property, receiver) =>
+        property === 'query' ? query : (Reflect.get(target, property, receiver) as unknown),
+    });
+    rendererEntities.set(cls, handle);
+    return handle;
+  };
+
   return {
+    livePool,
+    holdReads,
     agentSession: createInMemoryAgentSession(opts.agent),
     lifecycle,
     schemas,
@@ -564,9 +626,12 @@ export function createInMemoryBackendPorts(
       $currentDataset: deps.currentDataset,
       // @we/entities' EntityClass and the contract's EntityClass<unknown> are structurally
       // compatible but declared separately; the cast bridges the two declarations.
-      $getEntity: (name) => getEntity(name) as unknown as ReturnType<NonNullable<RendererDataBindings['$getEntity']>>,
+      $getEntity: (name) =>
+        forRenderer(getEntity(name), name) as unknown as ReturnType<NonNullable<RendererDataBindings['$getEntity']>>,
       $getEntityForDataset: (name, dataset) =>
-        getEntityForDataset(name, dataset) as ReturnType<NonNullable<RendererDataBindings['$getEntityForDataset']>>,
+        forRenderer(getEntityForDataset(name, dataset), name) as ReturnType<
+          NonNullable<RendererDataBindings['$getEntityForDataset']>
+        >,
       $queryAdapter: inMemoryQueryAdapter,
       $identities: {
         get: (id) => (deps.profileFor ? deps.profileFor(id) : deps.profiles().find((p) => p.did === id)),

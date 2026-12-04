@@ -1,4 +1,4 @@
-import { designSystemKeys, filterProps, mergeProps } from '@we/design-utils';
+import { designSystemKeys, filterProps, mergeProps, requestFileHold } from '@we/design-utils';
 import { buildLayoutStyles, getBgImageAttrs, useStateProps } from '@we/design-utils/solid';
 import { createMemo, createSignal, onCleanup, Show, splitProps } from 'solid-js';
 
@@ -38,6 +38,7 @@ const componentKeys = [
   'fit',
   'placeholderIcon',
   'onImageChange',
+  'onImageHeld',
   'onImageRemove',
   'uploadLabel',
   'editLabel',
@@ -108,6 +109,8 @@ export function EditableImage(allProps: EditableImageProps) {
     dsProps.mdUpProps ||
     dsProps.lgUpProps;
   const { style, attrs, checkSurface } = useStateProps(baseStyle, dsProps, 'column');
+  /** The tile, which a hold request is asked from so it reaches the host above it. */
+  let tile: HTMLDivElement | undefined;
 
   /**
    * Straight to the OS file picker. Clicking used to open a modal whose only content was a
@@ -168,7 +171,14 @@ export function EditableImage(allProps: EditableImageProps) {
     if (!cropRef) return;
     try {
       const file = await cropRef.getCroppedFile();
-      props.onImageChange?.(file);
+      /*
+        Handed to the host to hold, where somebody asked for a token: a template keeping a picture in
+        its own state can hold only plain data, never a file. A page with no host answering reports
+        the file itself, as `onImageChange` always has.
+      */
+      const held = props.onImageHeld && tile ? requestFileHold(tile, file) : undefined;
+      if (held) props.onImageHeld?.(await held);
+      else props.onImageChange?.(file);
     } finally {
       closeModal();
     }
@@ -192,7 +202,10 @@ export function EditableImage(allProps: EditableImageProps) {
       <div
         class={`editable-image ${dragging() ? 'editable-image--dragging' : ''} ${props.class || ''}`}
         style={hasVariantProps() ? style() : baseStyle()}
-        ref={checkSurface}
+        ref={(el) => {
+          tile = el;
+          checkSurface(el);
+        }}
         role="button"
         tabIndex={0}
         /*

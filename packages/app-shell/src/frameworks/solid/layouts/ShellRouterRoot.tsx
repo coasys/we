@@ -3,17 +3,25 @@
  * fills the overlay's route store (`shared/stores/ShellRouteStore.ts`) from the router's location, as
  * `TemplateLayout` does for the main Router.
  */
+import type { LeaveGuards } from '@shared/leaveGuards';
 import type { ShellRouteStore } from '@shared/stores/ShellRouteStore';
 import { useLocation, useNavigate } from '@solidjs/router';
 import { createEffect, type JSX, onCleanup, onMount, type ParentProps, untrack } from 'solid-js';
 
 import { useStore } from '../stores/useStore';
+import { askBeforeLeaving } from './askBeforeLeaving';
 
 /**
  * Mount as the `root` prop of <MemoryRouter>. Calls useNavigate()/useLocation()
  * from inside the router context and wires them into the ShellRouteStore signals.
  */
-export function ShellRouterRoot(props: ParentProps<{ store: ShellRouteStore }>): JSX.Element {
+export function ShellRouterRoot(
+  props: ParentProps<{
+    store: ShellRouteStore;
+    /** The guards the overlay's pages hold — the overlay's own, not the composition's. */
+    leaveGuards: Pick<LeaveGuards, 'blocking'>;
+  }>,
+): JSX.Element {
   // The overlay's store for the overlay's life: another overlay is another ShellRouterRoot.
   const store = untrack(() => props.store);
   const shell = useStore('shellStore');
@@ -33,6 +41,15 @@ export function ShellRouterRoot(props: ParentProps<{ store: ShellRouteStore }>):
   // The overlay's own router, taken back when the overlay closes — see `RouteStore`, which had the
   // same slot and the same missing half.
   onCleanup(store.setNavigateFunction(navigate));
+  /*
+    Ask before a page in the overlay with a guard on it is left, as the main router does. Moves
+    inside the overlay only: closing the overlay is not a navigation of this router, and is not
+    asked about.
+  */
+  askBeforeLeaving(
+    untrack(() => props.leaveGuards),
+    (message) => shell.requestLeave(message),
+  );
   createEffect(() => {
     store.setCurrentPath(location.pathname);
     // Reported upwards on every move, because this store does not outlive the overlay and the
@@ -41,7 +58,7 @@ export function ShellRouterRoot(props: ParentProps<{ store: ShellRouteStore }>):
   });
   createEffect(() => store.setSearch(location.search));
 
-  // A control outside the overlay can ask for a page inside it — see `ShellStore.openShellView`.
+  // A control outside the overlay can ask for a page inside it — see `ShellStore.openView`.
   // Claimed here rather than by the opener because this is the first moment `navigate` exists, and
   // taken rather than read so a later open with no path does not replay the last one.
   //

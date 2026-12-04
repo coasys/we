@@ -693,6 +693,9 @@ importers:
       '@we/primitives':
         specifier: workspace:*
         version: link:../design-system/3-primitives
+      '@we/query':
+        specifier: workspace:*
+        version: link:../query
       '@we/reactivity':
         specifier: workspace:*
         version: link:../reactivity-system/shared
@@ -832,6 +835,9 @@ importers:
       '@we/entities':
         specifier: workspace:*
         version: link:../../entities
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -866,6 +872,9 @@ importers:
       '@we/entities':
         specifier: workspace:*
         version: link:../../entities
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
     devDependencies:
       '@types/jsonld':
         specifier: ^1.5.15
@@ -900,6 +909,9 @@ importers:
       '@we/entities':
         specifier: workspace:*
         version: link:../../entities
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -1448,9 +1460,21 @@ importers:
 
   packages/editor:
     dependencies:
+      '@we/agent-tools':
+        specifier: workspace:*
+        version: link:../agent-tools
+      '@we/backend-shared':
+        specifier: workspace:*
+        version: link:../backend-system/shared
       '@we/design-utils':
         specifier: workspace:*
         version: link:../design-system/utils
+      '@we/history':
+        specifier: workspace:*
+        version: link:../history
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../reactivity-system/shared
       '@we/schema-kit':
         specifier: workspace:*
         version: link:../schema-system/kit
@@ -1470,6 +1494,9 @@ importers:
       '@we/primitives':
         specifier: workspace:*
         version: link:../design-system/3-primitives
+      '@we/reactivity-solid':
+        specifier: workspace:*
+        version: link:../reactivity-system/frameworks/solid
       '@we/schema-solid':
         specifier: workspace:*
         version: link:../schema-system/frameworks/solid
@@ -1491,6 +1518,9 @@ importers:
       '@we/optimism':
         specifier: workspace:*
         version: link:../optimism
+      '@we/query':
+        specifier: workspace:*
+        version: link:../query
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -2154,6 +2184,9 @@ importers:
       '@we/module-shared':
         specifier: workspace:*
         version: link:../shared
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -2353,9 +2386,9 @@ importers:
 
   packages/schema-system/expressions:
     dependencies:
-      '@we/backend-shared':
+      '@we/query':
         specifier: workspace:*
-        version: link:../../backend-system/shared
+        version: link:../../query
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -2384,6 +2417,9 @@ importers:
       '@we/design-types':
         specifier: workspace:*
         version: link:../../../design-system/types
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../../query
       '@we/reactivity-solid':
         specifier: workspace:*
         version: link:../../../reactivity-system/frameworks/solid

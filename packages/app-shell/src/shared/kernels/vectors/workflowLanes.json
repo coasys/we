@@ -1,0 +1,1256 @@
+[
+  {
+    "name": "toDefinition: branches that rejoin and end, and an exception",
+    "fn": "toDefinition",
+    "input": {
+      "base": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed."
+      },
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "states": {
+        "approved": {
+          "hint": "Two people agree."
+        }
+      }
+    },
+    "output": {
+      "name": "Review",
+      "entities": ["TaskBlock"],
+      "states": [
+        {
+          "name": "draft"
+        },
+        {
+          "name": "review"
+        },
+        {
+          "name": "approved",
+          "hint": "Two people agree."
+        },
+        {
+          "name": "published"
+        },
+        {
+          "name": "changes"
+        },
+        {
+          "name": "withdrawn"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "draft",
+          "to": "review"
+        },
+        {
+          "from": "review",
+          "to": "approved"
+        },
+        {
+          "from": "approved",
+          "to": "published"
+        },
+        {
+          "from": "review",
+          "to": "changes"
+        },
+        {
+          "from": "changes",
+          "to": "review"
+        },
+        {
+          "from": "draft",
+          "to": "withdrawn"
+        },
+        {
+          "from": "published",
+          "to": "draft",
+          "name": "reopen"
+        }
+      ],
+      "hint": "How a change is reviewed."
+    }
+  },
+  {
+    "name": "toDefinition: every state to every other, whatever the lanes say",
+    "fn": "toDefinition",
+    "input": {
+      "base": {
+        "name": "Board",
+        "entities": ["TaskBlock"]
+      },
+      "model": {
+        "rule": "any",
+        "lanes": [
+          {
+            "states": ["a", "b", "c"]
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "a",
+            "to": "b",
+            "name": "duplicate"
+          }
+        ]
+      },
+      "states": {}
+    },
+    "output": {
+      "name": "Board",
+      "entities": ["TaskBlock"],
+      "states": [
+        {
+          "name": "a"
+        },
+        {
+          "name": "b"
+        },
+        {
+          "name": "c"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "from": "a",
+          "to": "c"
+        },
+        {
+          "from": "b",
+          "to": "a"
+        },
+        {
+          "from": "b",
+          "to": "c"
+        },
+        {
+          "from": "c",
+          "to": "a"
+        },
+        {
+          "from": "c",
+          "to": "b"
+        }
+      ]
+    }
+  },
+  {
+    "name": "toLanes: a straight line",
+    "fn": "toLanes",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "todo"
+          },
+          {
+            "name": "doing"
+          },
+          {
+            "name": "done"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "todo",
+            "to": "doing"
+          },
+          {
+            "from": "doing",
+            "to": "done"
+          }
+        ]
+      }
+    },
+    "output": {
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["todo", "doing", "done"]
+          }
+        ],
+        "exceptions": []
+      },
+      "fits": true
+    }
+  },
+  {
+    "name": "toLanes: a line with a way back",
+    "fn": "toLanes",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "todo"
+          },
+          {
+            "name": "doing"
+          },
+          {
+            "name": "done"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "todo",
+            "to": "doing"
+          },
+          {
+            "from": "doing",
+            "to": "done"
+          },
+          {
+            "from": "doing",
+            "to": "todo"
+          }
+        ]
+      }
+    },
+    "output": {
+      "model": {
+        "rule": "next-and-back",
+        "lanes": [
+          {
+            "states": ["todo", "doing", "done"]
+          }
+        ],
+        "exceptions": []
+      },
+      "fits": true
+    }
+  },
+  {
+    "name": "toLanes: every state to every other",
+    "fn": "toLanes",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b"
+          },
+          {
+            "name": "c"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "a",
+            "to": "c"
+          },
+          {
+            "from": "b",
+            "to": "a"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "c",
+            "to": "a"
+          },
+          {
+            "from": "c",
+            "to": "b"
+          }
+        ]
+      }
+    },
+    "output": {
+      "model": {
+        "rule": "any",
+        "lanes": [
+          {
+            "states": ["a", "b", "c"]
+          }
+        ],
+        "exceptions": []
+      },
+      "fits": true
+    }
+  },
+  {
+    "name": "toLanes: branches that rejoin and end, and an exception",
+    "fn": "toLanes",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved",
+            "hint": "Two people agree."
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      }
+    },
+    "output": {
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "fits": true
+    }
+  },
+  {
+    "name": "toLanes: a hand-written definition that does not read back as lanes",
+    "fn": "toLanes",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "b"
+          },
+          {
+            "name": "a"
+          },
+          {
+            "name": "c"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "c",
+            "to": "b"
+          }
+        ]
+      }
+    },
+    "output": {
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["b", "a", "c"]
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "c",
+            "to": "b"
+          }
+        ]
+      },
+      "fits": false
+    }
+  },
+  {
+    "name": "toLanes: no states at all",
+    "fn": "toLanes",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [],
+        "transitions": []
+      }
+    },
+    "output": {
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": []
+          }
+        ],
+        "exceptions": []
+      },
+      "fits": true
+    }
+  },
+  {
+    "name": "finalStates: a straight line",
+    "fn": "finalStates",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "todo"
+          },
+          {
+            "name": "doing"
+          },
+          {
+            "name": "done"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "todo",
+            "to": "doing"
+          },
+          {
+            "from": "doing",
+            "to": "done"
+          }
+        ]
+      }
+    },
+    "output": ["done"]
+  },
+  {
+    "name": "finalStates: a line with a way back",
+    "fn": "finalStates",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "todo"
+          },
+          {
+            "name": "doing"
+          },
+          {
+            "name": "done"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "todo",
+            "to": "doing"
+          },
+          {
+            "from": "doing",
+            "to": "done"
+          },
+          {
+            "from": "doing",
+            "to": "todo"
+          }
+        ]
+      }
+    },
+    "output": ["done"]
+  },
+  {
+    "name": "finalStates: every state to every other",
+    "fn": "finalStates",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b"
+          },
+          {
+            "name": "c"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "a",
+            "to": "c"
+          },
+          {
+            "from": "b",
+            "to": "a"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "c",
+            "to": "a"
+          },
+          {
+            "from": "c",
+            "to": "b"
+          }
+        ]
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "finalStates: branches that rejoin and end, and an exception",
+    "fn": "finalStates",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved",
+            "hint": "Two people agree."
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      }
+    },
+    "output": ["withdrawn"]
+  },
+  {
+    "name": "finalStates: a hand-written definition that does not read back as lanes",
+    "fn": "finalStates",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [
+          {
+            "name": "b"
+          },
+          {
+            "name": "a"
+          },
+          {
+            "name": "c"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "c",
+            "to": "b"
+          }
+        ]
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "finalStates: no states at all",
+    "fn": "finalStates",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "How a change is reviewed.",
+        "states": [],
+        "transitions": []
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "walkOf: not started",
+    "fn": "walkOf",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved"
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      },
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "state": null
+    },
+    "output": {
+      "steps": [
+        {
+          "name": "draft",
+          "at": "ahead"
+        },
+        {
+          "name": "review",
+          "at": "ahead"
+        },
+        {
+          "name": "approved",
+          "at": "ahead"
+        },
+        {
+          "name": "published",
+          "at": "ahead"
+        }
+      ],
+      "next": ["draft"]
+    }
+  },
+  {
+    "name": "walkOf: on the main line",
+    "fn": "walkOf",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved"
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      },
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "state": "approved"
+    },
+    "output": {
+      "steps": [
+        {
+          "name": "draft",
+          "at": "done"
+        },
+        {
+          "name": "review",
+          "at": "done"
+        },
+        {
+          "name": "approved",
+          "at": "current"
+        },
+        {
+          "name": "published",
+          "at": "ahead"
+        }
+      ],
+      "next": ["published"]
+    }
+  },
+  {
+    "name": "walkOf: on a branch that rejoins",
+    "fn": "walkOf",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved"
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      },
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "state": "changes"
+    },
+    "output": {
+      "steps": [
+        {
+          "name": "draft",
+          "at": "done"
+        },
+        {
+          "name": "review",
+          "at": "done"
+        },
+        {
+          "name": "changes",
+          "at": "current"
+        }
+      ],
+      "next": ["review"]
+    }
+  },
+  {
+    "name": "walkOf: on a branch that ends",
+    "fn": "walkOf",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved"
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      },
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "state": "withdrawn"
+    },
+    "output": {
+      "steps": [
+        {
+          "name": "draft",
+          "at": "done"
+        },
+        {
+          "name": "withdrawn",
+          "at": "current"
+        }
+      ],
+      "next": []
+    }
+  },
+  {
+    "name": "walkOf: in a state the definition no longer has",
+    "fn": "walkOf",
+    "input": {
+      "definition": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "approved"
+          },
+          {
+            "name": "published"
+          },
+          {
+            "name": "changes"
+          },
+          {
+            "name": "withdrawn"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved"
+          },
+          {
+            "from": "approved",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          },
+          {
+            "from": "draft",
+            "to": "withdrawn"
+          },
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ],
+        "hint": "How a change is reviewed."
+      },
+      "model": {
+        "rule": "next",
+        "lanes": [
+          {
+            "states": ["draft", "review", "approved", "published"]
+          },
+          {
+            "states": ["changes"],
+            "leaves": "review",
+            "rejoins": "review"
+          },
+          {
+            "states": ["withdrawn"],
+            "leaves": "draft"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "published",
+            "to": "draft",
+            "name": "reopen"
+          }
+        ]
+      },
+      "state": "gone"
+    },
+    "output": {
+      "steps": [
+        {
+          "name": "draft",
+          "at": "ahead"
+        },
+        {
+          "name": "review",
+          "at": "ahead"
+        },
+        {
+          "name": "approved",
+          "at": "ahead"
+        },
+        {
+          "name": "published",
+          "at": "ahead"
+        }
+      ],
+      "next": []
+    }
+  }
+]

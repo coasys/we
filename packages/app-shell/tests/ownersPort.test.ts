@@ -29,7 +29,6 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
   const port = createOwnersPort({
     space: {
       routableViews: () => [view],
-      canAdministerCurrentSpace: () => opts.admin ?? true,
       enabledViewIds: () => enabled,
       setViewEnabled: async (id: string, on: boolean) => {
         enabled = on ? [...enabled, id] : enabled.filter((v) => v !== id);
@@ -42,6 +41,7 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
       installedModules: () => [],
       enabledModules: () => [],
     } as never,
+    policy: { canAdministerCurrentSpace: () => opts.admin ?? true },
     shell: {} as never,
     dataset: { currentDataset: () => (opts.inSpace === false ? null : { id: 'ds' }) } as never,
     template: {

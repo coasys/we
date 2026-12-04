@@ -78,7 +78,7 @@ describe('the picker offers editing on every editable row', () => {
 
     // Order is the assertion: `enterTemplateEditing` opens a session over whatever is current, so a
     // switch afterwards — or none at all — edits the wrong template while looking entirely correct.
-    expect(steps).toEqual(['appearance.switchTemplate', 'editorStore.enterTemplateEditing']);
+    expect(steps).toEqual(['appearance.switchTemplate', 'shell.enterTemplateEditing']);
 
     const [switchStep] = clickOf(edit!) as { args?: unknown[] }[];
     expect(switchStep.args).toEqual([{ $: 'template.id' }]);
@@ -88,7 +88,7 @@ describe('the picker offers editing on every editable row', () => {
     // The shape the edit action now matches. If this ever stops being true the two have diverged
     // again, and one of them is wrong.
     const fork = actionFor(picker, 'Fork this template');
-    expect(actionNames(clickOf(fork!))).toEqual(['appearance.switchTemplate', 'editorStore.startFork']);
+    expect(actionNames(clickOf(fork!))).toEqual(['appearance.switchTemplate', 'shell.startFork']);
   });
 });
 

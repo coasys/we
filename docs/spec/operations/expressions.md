@@ -180,46 +180,22 @@ shadows any name of the same spelling within `body`.
 ## The where-object
 
 A where-object selects records. It is the `where` of a `find` ([Format](format.md#find)), read by
-the backend, and the `where` argument of `filter` and `find` below, read by the expression language;
-both MUST mean the same.
+the backend, and the `where` argument of `filter` and `find` below, read by the expression language.
+Its grammar and meaning are the query spec's ([Query: the where-object](../query/core.md#the-where-object)),
+and both uses MUST mean what that defines.
 
-Each key of a where-object is a field name or a combinator, and every key must hold for a record to
-match. For a field `f` holding a condition `c`:
+Two rules are the expression functions' own, since they select from values already read rather than
+from stored records:
 
-| `c`                               | Matches when the record's `f`…                                                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a scalar `v`                      | equals `v` (strict).                                                                                                                              |
-| a list `[v, …]`                   | equals one of them. `[]` matches nothing.                                                                                                         |
-| `{ "not": v }`                    | does not equal `v`.                                                                                                                               |
-| `{ "not": [v, …] }`               | equals none of them.                                                                                                                              |
-| `{ "contains": t }`               | contains `t`, ignoring case.                                                                                                                      |
-| `{ "startsWith": t }`             | starts with `t`, case-sensitively.                                                                                                                |
-| `{ "endsWith": t }`               | ends with `t`, case-sensitively.                                                                                                                  |
-| `{ "gt": v }`, `gte`, `lt`, `lte` | compares so with `v`: both numbers, or both text compared by UTF-16 code units. A mixed pair never matches. Several bounds on one field all hold. |
-| `{ "exists": false }`             | has no value. Any other `exists` operand: has a value.                                                                                            |
-| `{ "some": w }`                   | (a relation) has at least one member matching where-object `w`; `{}` is any.                                                                      |
-| `{ "none": w }`                   | (a relation) has no member matching `w`; `{ "none": {} }` is "has none".                                                                          |
-
-A condition object is read by the first operator it holds, in this order: `some`, `none`,
-`contains`, `startsWith`, `endsWith`, `exists`, the range bounds, `not`. An object holding none of
-them is compared as a value, and so matches nothing.
-
-Combinators: `{ "AND": [w, …] }` (all hold; `[]` always holds), `{ "OR": [w, …] }` (at least one
-holds; `[]` never holds), `{ "NOT": w }` (`w` does not hold, so `{ "NOT": { "f": "x" } }` matches a
-record with no `f`). An `AND` or `OR` that is not a list, or a `NOT` that is not an object, matches
-nothing.
-
-**No value matches nothing.** A field with no value (absent, `null` or `''`) matches no condition
-but `exists: false`: not `v`, not `{ not: v }`, not a list, not a range, not a text match. Text
-matches read a number, a boolean or a list as its text, and an object as having no text.
-
-In `filter` and `find` (the functions), a list item that is not an object has no fields, and a
-`some`/`none` condition matches nothing, since a plain value has no relations to follow.
+- A list item that is not an object has no fields, and a `some` or `none` condition matches nothing,
+  since a plain value has no relations to follow.
+- Nothing is refused: every operator works, and a malformed combinator (an `AND` or `OR` that is not
+  a list, a `NOT` that is not an object) matches nothing.
 
 > **Planned.** `exists`, `startsWith`, `endsWith` and text range bounds are not yet guaranteed by
-> every backend in a `find`'s where. A portable `find` SHOULD keep to equality, lists, `not`,
-> `contains`, numeric ranges, `some`/`none` and the combinators until a later version requires the
-> rest.
+> every backend in a `find`'s where ([Query: what a backend runs](../query/core.md#what-a-backend-runs)).
+> A portable `find` SHOULD keep to equality, lists, `not`, `contains`, numeric ranges, `some`/`none`
+> and the combinators until a later version requires the rest.
 
 ## Core functions
 

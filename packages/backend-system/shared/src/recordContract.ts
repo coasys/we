@@ -56,9 +56,6 @@ export const RECORD_BASE_FIELDS = ['id', 'author', 'createdAt', 'updatedAt'] as 
   'save' | 'delete'
 >[];
 
-// The key a polymorphic read names a record's entity under: the query language's, in `@we/query`.
-export { RECORD_TYPE_KEY, recordTypeOf } from '@we/query';
-
 // ── Field classification (structural, over the neutral interfaces) ─────────────────────────────
 
 /** T's data fields: everything that is not the base contract and not a method. */

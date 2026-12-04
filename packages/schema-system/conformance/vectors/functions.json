@@ -2866,6 +2866,267 @@
       "core": true,
       "args": ["7", [9]],
       "result": 7
+    },
+    {
+      "id": "error.215",
+      "note": "the error built-in with $localMeta context",
+      "fn": "error",
+      "core": false,
+      "args": [
+        "values",
+        "name",
+        [
+          {
+            "rule": "required",
+            "message": "Name is required."
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": true,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {
+              "name": ""
+            }
+          }
+        }
+      },
+      "result": "Name is required."
+    },
+    {
+      "id": "error.216",
+      "note": "the error built-in with $localMeta context",
+      "fn": "error",
+      "core": false,
+      "args": [
+        "values",
+        "name",
+        [
+          {
+            "rule": "required",
+            "message": "Name is required."
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": false,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {
+              "name": ""
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "error.217",
+      "note": "the error built-in with $localMeta context",
+      "fn": "error",
+      "core": false,
+      "args": [
+        "values",
+        "name",
+        [
+          {
+            "rule": "required"
+          },
+          {
+            "rule": "minLength",
+            "value": 5,
+            "message": "Too short"
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": true,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {
+              "name": "Ann"
+            }
+          }
+        }
+      },
+      "result": "Too short"
+    },
+    {
+      "id": "error.218",
+      "note": "the error built-in with $localMeta context",
+      "fn": "error",
+      "core": false,
+      "args": [
+        "values",
+        "name",
+        {
+          "$undefined": true
+        }
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": true,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {}
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "valid.219",
+      "note": "the valid built-in with $localMeta context",
+      "fn": "valid",
+      "core": false,
+      "args": [
+        "values",
+        "count",
+        [
+          {
+            "rule": "min",
+            "value": 0
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": false,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {
+              "count": "x"
+            }
+          }
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "valid.220",
+      "note": "the valid built-in with $localMeta context",
+      "fn": "valid",
+      "core": false,
+      "args": [
+        "values",
+        "count",
+        [
+          {
+            "rule": "min",
+            "value": 0
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": false,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {
+              "count": 3
+            }
+          }
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "valid.221",
+      "note": "the valid built-in with $localMeta context",
+      "fn": "valid",
+      "core": false,
+      "args": [
+        "values",
+        "name",
+        [
+          {
+            "rule": "required"
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": false,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": null
+          }
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "valid.222",
+      "note": "the valid built-in with $localMeta context",
+      "fn": "valid",
+      "core": false,
+      "args": [
+        "values",
+        "b",
+        [
+          {
+            "rule": "match",
+            "field": "a"
+          }
+        ]
+      ],
+      "context": {
+        "$localMeta": {
+          "values": {
+            "$localMetaEntry": true,
+            "touched": false,
+            "errors": []
+          }
+        },
+        "$local": {
+          "values": {
+            "$accessor": {
+              "a": "x",
+              "b": "y"
+            }
+          }
+        }
+      },
+      "result": false
     }
   ]
 }
