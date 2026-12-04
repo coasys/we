@@ -169,6 +169,30 @@ describe('judging a bundle', () => {
     expect(judgeBundle(other, deps).refusals.join(' ')).toMatch(/no password field/);
   });
 
+  it('judges a space gate of the app’s own as the app, placing WE’s parts for the steps', () => {
+    const gated = {
+      ...bundle(),
+      spaceGate: {
+        type: 'Column',
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: "spaceStore.spaceGate == 'join'" },
+              then: { type: '$part', props: { id: 'host.spaceGate.join' } },
+              else: { type: '$part', props: { id: 'host.spaceGate.initialize' } },
+            },
+          },
+        ],
+      },
+    } as Bundle;
+    const result = judgeBundle(gated, deps);
+    expect(result.refusals).toEqual([]);
+    expect(result.adds).toMatchObject({ spaceGate: true });
+    // Reading which case stands is chrome's, at the app tier: agreed to, and said.
+    expect(result.groups).toContain('space-admin');
+  });
+
   it('judges the app at the chrome tier and everything else at the space tier', () => {
     // The app reads the agent's library, which only chrome may; that is granted, and said.
     expect(judged.capabilities.join(' ')).toMatch(/templates/i);
@@ -199,6 +223,20 @@ describe('judging a bundle', () => {
   it('splits modules into those to turn on and those this build does not have', () => {
     expect(judged.modulesToTurnOn).toEqual([{ id: 'polls', name: 'Polls' }]);
     expect(judged.modulesNotInBuild).toEqual(['globe']);
+  });
+
+  it('labels a bundle naming members no other host has as working only in WE, and installs it', () => {
+    expect(judged.refusals).toEqual([]);
+    // `templateStore.appTemplateId` in the app and `runtimeStore.trustAgent` in a section.
+    expect(judged.weOnly).toBe('Works only in WE: uses 2 members no other host has');
+    const { app: _app, templates, ...rest } = bundle();
+    const neutral = templates!.map((t) => ({
+      ...t,
+      children: (t.children as { children?: { $?: string }[] }[]).filter(
+        (child) => !JSON.stringify(child).includes('Store.'),
+      ),
+    }));
+    expect(judgeBundle({ ...rest, templates: neutral } as unknown as Bundle, deps).weOnly).toBeUndefined();
   });
 
   it('refuses a template that declares a module this build does not have, naming it', () => {

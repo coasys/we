@@ -34,7 +34,7 @@ export function stepParts(step: OperationStep): { verb: OperationVerb; body: Rec
 export const PROTECTED_ENTITIES: ReadonlySet<string> = new Set(['Policy', 'Role', 'RoleGrant']);
 
 /** The names every operation reads besides its params and what its steps bound. */
-export const INVOCATION_NAMES: readonly string[] = ['invoker', 'invokedAt'];
+export const INVOCATION_NAMES: readonly string[] = ['invoker', 'invokerDids', 'invokedAt'];
 
 /** How deep `forEach` may nest inside one operation. */
 export const MAX_FOREACH_DEPTH = 3;

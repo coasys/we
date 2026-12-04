@@ -120,10 +120,10 @@ reachable from any template through an expression or \`$invoke\`, so name it for
 as breaking. Before \`templateSurface.ts\` existed, all 388 members were in the bag a template rendered
 against — including \`runtimeStore.trustAgent\` and the settings holding the API key — so a template
 that merely *painted* could trust an attacker's DID. Put a new member in the narrowest group that
-works. Then decide whether another host should provide it: if so it joins a capability profile
-(\`profiles/profiles.ts\` in \`@we/schema-shared\`, with the same group, and the build regenerates
-\`docs/spec/profiles/\`) and \`PROFILE_HOMES\` in \`templateSurface.ts\` names the store holding it —
-templates then write it under the profile's namespace (\`navigation.params\`), and it leaves its
+works. Then decide whether another host should provide it: if so it joins a host contract
+(\`contracts/contracts.ts\` in \`@we/schema-shared\`, with the same group, and the build regenerates
+\`docs/spec/host-contracts/\`) and \`CONTRACT_HOMES\` in \`templateSurface.ts\` names the store holding it —
+templates then write it under the contract's namespace (\`navigation.params\`), and it leaves its
 store's name in the bag; if not it is WE-host-only, which the validator reports wherever a template
 uses it, under its store's name. A member whose job a \`$query\`, \`record.*\` or a declared operation already does is not
 added at all.

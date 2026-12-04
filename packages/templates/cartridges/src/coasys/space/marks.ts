@@ -32,8 +32,8 @@ export const countPill = (expr: string, tone?: SchemaProp): SchemaNode => ({
 });
 
 /**
- * A call's transcript to take away, as a ghost square with a tooltip: at the end of a call's bar and
- * on each card of the Calls page. Offered whether the call is running or over, and to everyone: it
+ * A call's transcript to take away — the transcribe module's export — as a ghost square with a
+ * tooltip: at the end of a call's bar and on each card of the Calls page. Offered whether the call is running or over, and to everyone: it
  * reads the shared record and writes to the reader's own device, so there is nobody else's account
  * involved. `callId` is an expression for the call's record id. `md` stands the height of the bar's
  * Page / Canvas switch; a card takes `sm`, so it does not make the card taller or take its title's room.
@@ -51,7 +51,7 @@ export const exportTranscriptButton = (callId: string, size: 'sm' | 'md' = 'md',
         size,
         square: true,
         label: title ? { $: `'Export the transcript of ' + (${title})` } : 'Export the transcript',
-        onClick: { $invoke: 'spaceStore.exportCallTranscript', args: [{ $: callId }] },
+        onClick: { $invoke: 'modules.transcribe.exportTranscript', args: [{ $: callId }] },
       },
       children: [{ type: 'we-icon', props: { name: 'download-simple' } }],
     },

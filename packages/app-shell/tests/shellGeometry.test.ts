@@ -20,7 +20,7 @@ import {
   seatLanes,
   stackCandidates,
   TITLE_BAR_PX,
-} from '../src/shared/dockGeometry';
+} from '../src/shared/kernels/dockLayout';
 
 const viewport = { width: 1440, height: 900 };
 const chrome = { left: 0, right: 56, top: 0, bottom: 0 };

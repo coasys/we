@@ -428,6 +428,38 @@
         "_:c14n9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://we.example/ns/template#we-button> .",
         "_:c14n9 <https://we.example/ns/template#props> _:c14n4 ."
       ]
+    },
+    {
+      "id": "rdf.leave-guard",
+      "note": "a leaveGuard is one rdf:JSON literal holding the guard as written, its expression included",
+      "template": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "An RDF case",
+          "icon": "graph"
+        },
+        "type": "Column",
+        "$localState": {
+          "draft": {
+            "type": "string",
+            "initial": ""
+          }
+        },
+        "leaveGuard": {
+          "when": {
+            "$": "local.draft != ''"
+          },
+          "message": "Your note is not saved."
+        }
+      },
+      "nquads": [
+        "_:c14n0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://we.example/ns/template#Column> .",
+        "_:c14n0 <https://we.example/ns/template#leaveGuard> \"{\\\"message\\\":\\\"Your note is not saved.\\\",\\\"when\\\":{\\\"$\\\":\\\"local.draft != ''\\\"}}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:c14n0 <https://we.example/ns/template#localState> \"{\\\"draft\\\":{\\\"initial\\\":\\\"\\\",\\\"type\\\":\\\"string\\\"}}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:c14n0 <https://we.example/ns/template#meta> \"{\\\"description\\\":\\\"An RDF case\\\",\\\"icon\\\":\\\"graph\\\",\\\"name\\\":\\\"Case\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:c14n0 <https://we.example/ns/template#schemaVersion> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+      ]
     }
   ]
 }

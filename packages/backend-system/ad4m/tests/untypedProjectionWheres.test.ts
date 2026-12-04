@@ -3,7 +3,8 @@
  * list, the members asked again with the `where`, and each row's projection made from those that
  * matched.
  */
-import type { EntityClass, LiveQuery } from '@we/backend-shared';
+import type { EntityClass } from '@we/backend-shared';
+import type { LiveQuery } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 import { withUntypedProjectionWheres } from '../src/untypedProjectionWheres';

@@ -6,9 +6,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { FloatPlacement } from '../src/shared/dockGeometry';
+import type { FloatPlacement } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
+import { PLACEMENTS_KEY } from '../src/shared/stores/layout/storage';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
@@ -43,6 +44,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     arrangement.members.resetTemplateLayout();
     expect(Object.keys(arrangement.placements())).toEqual(['notes:panel']);
     expect(arrangement.members.layoutDirty()).toBe(false);
+  });
+
+  it('keeps each composition’s placements in its own storage, however close together they are written', async () => {
+    const elsewhere = createTestPlatform({ url: '/space/test' });
+    const here = build();
+    const there = buildParts(makePort(), elsewhere);
+    disposers.push(there.dispose);
+    // In the same turn: each write is held to the end of it, and one held write must not stand in
+    // for the other's.
+    here.writePlacement('notes:panel', card(20));
+    there.arrangement.writePlacement('notes:panel', card(30));
+    await Promise.resolve();
+    const kept = (storage: TestPlatform['storage']) =>
+      (JSON.parse(storage.getItem(PLACEMENTS_KEY) ?? '{}') as Record<string, FloatPlacement>)['notes:panel']?.x;
+    expect(kept(platform.storage)).toBe(20);
+    expect(kept(elsewhere.storage)).toBe(30);
   });
 
   it('raises a panel above the rest, and writes nothing for the one already on top', () => {
@@ -135,7 +152,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         opened: 1,
       },
     }));
-    arrangement.members.provideSpaceGate((uuid) => uuid === 'space-2');
+    arrangement.members.provideDatasetOnScreen((uuid) => uuid === 'space-2');
     expect(arrangement.members.panelInstances()).toEqual([]);
   });
 });

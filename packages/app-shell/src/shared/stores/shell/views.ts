@@ -19,18 +19,49 @@ import { type ShellStore } from '../ShellStore';
  * Anything other than `/` is a destination someone asked for, so the landing page would be in the
  * way rather than a starting point.
  */
-function initialShellView(platform: Pick<PlatformPort, 'location'>): string | null {
-  return platform.location().pathname === '/' ? 'landing-page' : null;
+function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
+  return platform.location().pathname === '/' ? 'about' : '';
+}
+
+/**
+ * The host's own views, by the id each opens at. `about` is WE's landing page, or the app's own About
+ * page where its brand names one; `schema-tests` is drawn only in a build that has the harness. An
+ * app's pages are the rest, which the template store answers for — see `provideAppPages`.
+ */
+export const HOST_VIEWS: ReadonlySet<string> = new Set(['about', 'settings', 'profile', 'marketplace', 'schema-tests']);
+
+/**
+ * The space-settings panel's sections, the first being where it opens when nothing, or something it
+ * does not have, is asked for.
+ */
+export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
+  'about',
+  'people',
+  'appearance',
+  'features',
+  'vocabulary',
+  'workflows',
+];
+
+/**
+ * The space whose settings page a view is standing at — Settings at `/spaces/space?id=<dataset id>`,
+ * where a space list's gear goes — or `null` anywhere else.
+ */
+export function spaceSettingsPageFor(view: string, path: string | null): string | null {
+  if (view !== 'settings' || !path) return null;
+  const [pathname, search = ''] = path.split('?');
+  if (pathname !== '/spaces/space') return null;
+  return new URLSearchParams(search).get('id') || null;
 }
 
 export function createShellViews(deps: {
   reactivity: ReactivityPort;
-  /** The address the app opened at, and the document a row is scrolled to in. */
-  platform: Pick<PlatformPort, 'location' | 'document'>;
+  /** The address the app opened at, the document a row is scrolled to in, and the timer that looks again. */
+  platform: Pick<PlatformPort, 'location' | 'document' | 'timers'>;
 }) {
   const { reactivity, platform } = deps;
-  const { untrack } = reactivity;
-  const [activeShellView, setActiveShellView] = distinctSignal<string | null>(reactivity, initialShellView(platform));
+  // The view up, `''` for none.
+  const [activeView, setActiveView] = distinctSignal<string>(reactivity, initialShellView(platform));
   const [pendingPath, setPendingPath] = distinctSignal<string | null>(reactivity, null);
   /**
    * Where each shell view was last standing, so it can be put back after a remount.
@@ -44,14 +75,29 @@ export function createShellViews(deps: {
    * making it reactive would only invite an effect to depend on it.
    */
   const lastShellPath: Record<string, string> = {};
-  /** Where the open overlay is now: the reactive half of `lastShellPath`, read by `shellPage`. */
+  /*
+    The page the open overlay is on, without the query: read by `shellPage`. Apart from `viewPath`
+    below, which keeps the query, so that a change of query alone is not a move to another page.
+  */
   const [standing, setStanding] = distinctSignal<string | null>(reactivity, null);
+  /*
+    Where the view up is standing, as its router last reported it (or as it was asked to open): what
+    the host reads to know which space's settings page is open. Nothing a template reads.
+  */
+  const [viewPath, setViewPath] = distinctSignal<string | null>(reactivity, null);
+  /*
+    Which ids are the app's own pages: the template store's answer, handed over by the composition,
+    since the shell is composed before it. Until then only the host's views open.
+  */
+  let isAppPage: (id: string) => boolean = () => false;
   const [createSpaceOpen, setCreateSpaceOpen] = distinctSignal(reactivity, false);
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
+  // The address the join dialog opens holding, from whoever opened it.
+  const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
   const [spaceSettingsOpen, setSpaceSettingsOpen] = distinctSignal(reactivity, false);
   // Where the panel starts, for a caller that knows which setting it is sending somebody to. Not a
   // controlled value — see `spaceSettingsTab`.
-  const [spaceSettingsTab, setSpaceSettingsTab] = distinctSignal(reactivity, 'about');
+  const [spaceSettingsTab, setSpaceSettingsTab] = distinctSignal(reactivity, SPACE_SETTINGS_SECTIONS[0]);
   const [spaceSettingsFocus, setSpaceSettingsFocus] = distinctSignal(reactivity, '');
 
   /**
@@ -59,62 +105,77 @@ export function createShellViews(deps: {
    * the press, so the element is not there yet when it is asked for; it is looked for until it is, for
    * a few seconds, and then given up on — a record that never draws a row has nowhere to scroll to.
    */
-  let focusSearch: ReturnType<typeof setTimeout> | undefined;
+  let focusSearch: unknown;
   function scrollWhenDrawn(id: string, tries = 40): void {
-    clearTimeout(focusSearch);
+    platform.timers.clearTimeout(focusSearch);
     if (platform.document.reveal(id, { block: 'center' })) return;
-    if (tries > 0) focusSearch = setTimeout(() => scrollWhenDrawn(id, tries - 1), 100);
+    if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, tries - 1), 100);
   }
 
   const members: Pick<
     ShellStore,
-    | 'activeShellView'
-    | 'openShellView'
-    | 'closeShellView'
+    | 'activeView'
+    | 'openView'
+    | 'closeView'
+    | 'provideAppPages'
     | 'createSpaceOpen'
     | 'setCreateSpaceOpen'
+    | 'openCreateSpace'
     | 'joinSpaceOpen'
+    | 'joinSpaceLink'
     | 'setJoinSpaceOpen'
+    | 'openJoinSpace'
     | 'spaceSettingsOpen'
     | 'spaceSettingsTab'
     | 'spaceSettingsEdge'
-    | 'toggleSpaceSettings'
     | 'openSpaceSettings'
     | 'closeSpaceSettings'
     | 'spaceSettingsFocus'
     | 'takePendingPath'
     | 'rememberShellPath'
     | 'shellPage'
+    | 'viewPath'
     | 'scrollToId'
   > = {
-    activeShellView,
-    openShellView: (id: string, path?: string) => {
+    activeView,
+    openView: (id: string, path?: string) => {
+      // Only a view there is: an id nothing answers to opens nothing, rather than an empty overlay.
+      if (typeof id !== 'string' || !(HOST_VIEWS.has(id) || isAppPage(id))) return;
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
       setPendingPath(path ?? lastShellPath[id] ?? null);
       setStanding(null);
-      setActiveShellView(id);
+      setViewPath(path ?? lastShellPath[id] ?? null);
+      setActiveView(id);
     },
-    closeShellView: () => setActiveShellView(null),
+    closeView: () => setActiveView(''),
+    provideAppPages: (answer) => {
+      isAppPage = answer;
+    },
     createSpaceOpen,
     setCreateSpaceOpen,
+    openCreateSpace: () => setCreateSpaceOpen(true),
     joinSpaceOpen,
+    joinSpaceLink,
     setJoinSpaceOpen,
+    openJoinSpace: (link?: string) => {
+      // Only text is an address. A button wired without `args` hands an action the click.
+      setJoinSpaceLink(typeof link === 'string' ? link : '');
+      setJoinSpaceOpen(true);
+    },
     spaceSettingsOpen,
     spaceSettingsTab,
     spaceSettingsEdge: () => (spaceSettingsOpen() ? 'right' : null),
-    toggleSpaceSettings: () => {
-      setSpaceSettingsFocus('');
-      setSpaceSettingsOpen(!untrack(spaceSettingsOpen));
-    },
-    openSpaceSettings: (tab?: string, focus?: string) => {
-      // Only a name is a tab. A button wired without `args` hands an action the click, and the About
-      // view's pencil did, so the panel was asked to open on a MouseEvent.
-      setSpaceSettingsTab(typeof tab === 'string' && tab ? tab : 'about');
+    openSpaceSettings: (section?: string, focus?: string) => {
+      // Only a section the panel has. A button wired without `args` hands an action the click, and
+      // the About view's pencil did, so the panel was asked to open on a MouseEvent.
+      const known = typeof section === 'string' && SPACE_SETTINGS_SECTIONS.includes(section);
+      setSpaceSettingsTab(known ? section : SPACE_SETTINGS_SECTIONS[0]);
       const about = typeof focus === 'string' ? focus : '';
       setSpaceSettingsFocus(about);
       setSpaceSettingsOpen(true);
-      if (about) scrollWhenDrawn(`vocab-${about}`);
+      // A word of the vocabulary is scrolled to; a workflow is opened by the section itself.
+      if (about && section === 'vocabulary') scrollWhenDrawn(`vocab-${about}`);
     },
     closeSpaceSettings: () => {
       setSpaceSettingsFocus('');
@@ -126,19 +187,21 @@ export function createShellViews(deps: {
       setPendingPath(null);
       // Not cleared from `lastShellPath`: a remount asks again with nothing pending, and the answer
       // has to survive to be given.
-      return path ?? lastShellPath[activeShellView() ?? ''] ?? null;
+      return path ?? lastShellPath[activeView()] ?? null;
     },
     rememberShellPath: (path: string) => {
-      const id = activeShellView();
+      const id = activeView();
       if (id) lastShellPath[id] = path;
       setStanding(path.split('?')[0]);
+      setViewPath(path);
     },
-    shellPage: () => (activeShellView() ? standing() : null),
+    shellPage: () => (activeView() ? standing() : null),
+    viewPath,
     scrollToId: (id: string) => {
       platform.document.reveal(id, { block: 'start' });
     },
   };
-  return { members, activeShellView, setActiveShellView };
+  return { members, activeView, setActiveView };
 }
 
 export type ShellViews = ReturnType<typeof createShellViews>;

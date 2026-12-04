@@ -11,6 +11,7 @@ import type {
   IdentityChangeOutcome,
   IdentityCustodyView,
   IdentityPort,
+  IdentityStatusView,
   KeyLogView,
   ServingSessionEnded,
   ServingView,
@@ -189,11 +190,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let me: Accessor<{ did: string }>;
   let setMe: Setter<{ did: string }>;
   let sessionStub: IdentitySession;
-  // Reads the session's own agent again, as the shell does: an unlink re-keys it.
-  const refreshMe = vi.fn(async () => {
-    if (refreshMeFails) throw refreshMeFails;
-    setMe({ did: agent.did });
-  });
+  let refreshMe: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  /** What the session does on its own: reads who this device speaks for once it can, and forgets it on another backend. */
+  let sessionReads: () => void;
   let platform: TestPlatform;
   let toasts: ReturnType<typeof recordToasts>;
   const disposers: (() => void)[] = [];
@@ -204,8 +203,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let deviceStore!: DeviceStore;
     disposers.push(
       reactivity.root(() => {
+        sessionReads();
         identity = createIdentityStore({ reactivity, platform, sessionStore: sessionStub });
-        deviceStore = createDeviceStore({ reactivity, toasts, sessionStore: sessionStub, identityStore: identity });
+        deviceStore = createDeviceStore({
+          reactivity,
+          platform,
+          toasts,
+          sessionStore: sessionStub,
+          identityStore: identity,
+        });
       }),
     );
     return { identity, devices: deviceStore };
@@ -218,9 +224,45 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [me, setMe] = reactivity.signal<{ did: string }>({ did: RETIRED_DID });
     setPorts = writePorts;
     setBootState = writeBootState;
+    /*
+      The session's half, as `SessionStore` does it: the status is read with `me` (boot's `refreshMe`,
+      before anything is drawn, and every `refreshMe` after), kept, and forgotten on another backend.
+      A reply from a backend the session has left is dropped. `me` is read again too, since an unlink
+      re-keys the agent.
+    */
+    const [identityStatus, setIdentityStatus] = reactivity.signal<IdentityStatusView | null>(null);
+    const [identityStatusError, setIdentityStatusError] = reactivity.signal('');
+    refreshMe = vi.fn(async () => {
+      if (refreshMeFails) throw refreshMeFails;
+      setMe({ did: agent.did });
+      const identity = reactivity.untrack(ports)?.identity;
+      if (!identity?.status) return;
+      try {
+        const read = await identity.status();
+        if (reactivity.untrack(ports)?.identity !== identity) return;
+        setIdentityStatus(read);
+        setIdentityStatusError('');
+      } catch (e) {
+        if (reactivity.untrack(ports)?.identity !== identity) return;
+        setIdentityStatusError(e instanceof Error ? e.message : String(e));
+      }
+    });
+    let seen: unknown;
+    sessionReads = () =>
+      reactivity.effect(() => {
+        const identity = ports()?.identity;
+        if (identity !== seen) {
+          seen = identity;
+          setIdentityStatus(null);
+          setIdentityStatusError('');
+        }
+        if (bootState() === 'ready' && identity) void reactivity.untrack(() => refreshMe());
+      });
     sessionStub = {
       backendPorts: ports,
       bootState,
+      identityStatus: identityStatus as Accessor<IdentityStatusView | null>,
+      identityStatusError,
       refreshMe,
       // As the session reads them from the port: linking a device needs a way to sign changes.
       identityCapabilities: () => ({
@@ -526,7 +568,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: true,
         status: 'Revoked',
       });
-      expect(deviceStore.validCount()).toBe(1);
       expect(identity.keyLog()[0].title).toBe('Revoked d2');
     });
 
@@ -560,7 +601,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canUnlink: false,
         canRevoke: true,
       });
-      expect(deviceStore.validCount()).toBe(1);
       expect(identity.keyLog()[0].title).toBe('Unlinked d2');
     });
 
@@ -624,7 +664,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: false,
         status: 'Unlinked',
       });
-      expect(deviceStore.validCount()).toBe(1);
       expect(identity.keyLog()[0].title).toBe('Unlinked d2');
     });
 
@@ -1135,7 +1174,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
     });
 
-    it('leaves a bot key out of the devices and their count: Bots manages it', async () => {
+    it('reads whether a key has ended against the host’s clock', async () => {
+      const END = 4_000_000_000;
+      platform = createTestPlatform({ now: () => (END + 60) * 1000 });
+      const ending = devices.map((d) => (d.keyId === 'd2' ? { ...d, expires: END } : d));
+      setPorts({ identity: backend({ did: DID, events: [incept, add], devices: ending }).port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.valid])).toEqual([
+        ['d1', true],
+        ['d2', false],
+      ]);
+    });
+
+    it('leaves a bot key out of the devices: Bots manages it', async () => {
       const botKey: DeviceKeyView = {
         keyId: 'd3',
         sign: 'z6MkBot',
@@ -1152,7 +1205,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       expect(deviceStore.devices().map((d) => d.keyId)).toEqual(['d1', 'd2']);
-      expect(deviceStore.validCount()).toBe(2);
     });
   });
 

@@ -14,6 +14,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installStagedRecords } from './stagedRecords';
 import { installWriteChecks } from './writeChecks';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const ME = 'did:test:me';
 
 /** Records a read can see — the committed ones, as a read returns them, author included. */
@@ -73,12 +80,12 @@ beforeEach(() => {
   committed = new Map();
   nextBatch = 0;
   asked = [];
-  registerEntityWriteCheck(async (write: EntityWrite) => {
+  useWriteCheck(async (write: EntityWrite) => {
     asked.push({ kind: write.kind, record: await write.record?.() });
   });
 });
 
-afterEach(() => registerEntityWriteCheck(null));
+afterEach(() => releaseWriteCheck());
 
 describe('inside a batch, the record a check is told about', () => {
   it('is the one the batch created, with the writer as its author', async () => {

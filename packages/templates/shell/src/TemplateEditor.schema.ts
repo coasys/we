@@ -30,7 +30,7 @@ export const templateEditor: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: '!appStore.activeAppId && !shellStore.activeShellView' },
+            condition: { $: '!appStore.activeAppId && !shell.activeView' },
             then: { type: 'EditingBar' },
           },
         },

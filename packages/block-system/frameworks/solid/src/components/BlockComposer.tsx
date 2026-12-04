@@ -1,13 +1,15 @@
 import type { BlockComposerProps, ContentBlock, ContentDocument, MentionCandidate } from '@we/block-shared';
 import {
   collectKeys,
-  contentHash,
   contentToLine,
   decodeEditorState,
   emptyContent,
   getRegisteredBlockEntities,
+  type PostLoaded,
+  postLoaded,
   registerCoreBlocks,
   resolveExpressionAddresses,
+  saveComposition,
 } from '@we/block-shared';
 import type { ColumnProps } from '@we/components/solid';
 import { Column } from '@we/components/solid';
@@ -98,8 +100,11 @@ export function BlockComposer(props: Props) {
 
   /** Keys of the blocks that were loaded — what a save reports as its base. */
   let baseKeys: string[] = [];
-  /** Hash of the blocks as loaded, so a save can tell that somebody else wrote in between. */
-  let baseHash: string | undefined;
+  /**
+   * The post an edit saves over, as it was loaded — so the save can tell that somebody else saved in
+   * between. Read beside the document, for an edit only.
+   */
+  let loaded: PostLoaded | undefined;
   /** The document as loaded, for change detection; null until something is loaded. */
   let baseline: string | null = null;
   let dirty = false;
@@ -166,12 +171,54 @@ export function BlockComposer(props: Props) {
       // is everything every participant brought in. Not an empty base: that would classify a block
       // added by a peer outside the session as one this document deleted. See `sessionKeys`.
       base: session ? sessionKeys(session) : baseKeys,
-      // `baseHash` asks "has this collection changed since I loaded it", which a session cannot
-      // answer for itself — it has been changing continuously, by design.
-      ...(baseHash && !session ? { baseHash } : {}),
     };
     if (props.onSave) props.onSave(document);
-    else console.error('BlockComposer: no onSave callback provided.');
+    else if (host.writes) void write(document);
+    else console.error('BlockComposer: no onSave callback provided, and nothing here to write a post with.');
+  }
+
+  /** Whether a save is on its way, so a second press does not write the post twice. */
+  let writing = false;
+
+  /**
+   * Write the post — a new one, or an edit of `post` — through the host's operations (see
+   * `saveComposition`). What the person wrote stays in the composer until the save lands.
+   */
+  async function write(document: ContentDocument) {
+    const writes = host.writes!;
+    const dataset = props.dataset ?? host.dataset();
+    if (!dataset) {
+      writes.say('Open a space to save this.', 'error');
+      props.onSaveFailed?.('Open a space to save this.');
+      return;
+    }
+    if (writing) return;
+    writing = true;
+    try {
+      const post = props.post;
+      const outcome = await saveComposition(
+        dataset,
+        document,
+        {
+          ...(props.kind ? { kind: props.kind } : {}),
+          ...(props.container ? { container: props.container } : {}),
+          ...(props.respondsTo ? { respondsTo: props.respondsTo } : {}),
+          ...(post ? { post } : {}),
+          // In a session the edit is the session's, changing all along: there is no "since I loaded it".
+          ...(post && !session && loaded ? { loaded } : {}),
+        },
+        writes,
+      );
+      if ('failed' in outcome) {
+        props.onSaveFailed?.(outcome.failed);
+        return;
+      }
+      // What this composer has now is what is stored, for the next save to compare with.
+      if (post && !session) loaded = await postLoaded(dataset, post).catch(() => undefined);
+      props.onSaved?.(outcome.saved);
+    } finally {
+      writing = false;
+    }
   }
 
   /**
@@ -223,12 +270,11 @@ export function BlockComposer(props: Props) {
   async function load(v: EditorView, input: BlockComposerProps['editorState']) {
     const schema = v.state.schema;
     let blocks: ContentBlock[] = input === undefined ? emptyContent() : (decodeEditorState(input) ?? emptyContent());
-    // Hashed before file addresses are resolved to data URIs — the stored form is what a save
-    // compares against.
-    baseHash = input === undefined ? undefined : contentHash(blocks);
+    const dataset = props.dataset ?? host.dataset() ?? null;
+    const post = untrack(() => props.post);
+    if (post && dataset) loaded = await postLoaded(dataset, post).catch(() => undefined);
     // Resolve stored file-storage addresses (an image's CID) to renderable data URIs first —
     // without this, an existing post's image src is still its address when loaded into the editor.
-    const dataset = props.dataset ?? host.dataset() ?? null;
     if (dataset) {
       try {
         blocks = await resolveExpressionAddresses(dataset, blocks);

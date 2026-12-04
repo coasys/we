@@ -1,18 +1,21 @@
 /**
  * Getting a panel out of the way, and back into sight — driven through the real shell store.
  *
- * The pure geometry is covered in `dockGeometry.test.ts`. What only the store can show is the
+ * The pure geometry is covered in `dockLayoutHelpers.test.ts`. What only the store can show is the
  * sequencing: which panel a drop raises, that a fold reaches every tab in a seat, that a lane put
  * away is one strip with a tab per panel, and that bringing a hidden panel forward says so.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { COLLAPSED_PX, STRIP_PX } from '../src/shared/dockGeometry';
+import { COLLAPSED_PX, STRIP_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
-import { dockRegistry, registerHostDockStore, unregisterHostDockStore } from '../src/shared/registries/dockRegistry';
-import type { ShellStore } from '../src/shared/stores/ShellStore';
+import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { reactivityPorts } from './support/engines';
 import { buildShell } from './support/shellPorts';
+
+// What each case registered as a host dock store, taken away when it ends.
+const hostStoreReleases: (() => void)[] = [];
 
 /** A host store rather than a module, so nothing gates the panels on a space. */
 const STORE = 'docktest';
@@ -20,13 +23,13 @@ const A = `${STORE}:a`;
 const B = `${STORE}:b`;
 
 function openBoth(edge: 'left' | 'top') {
-  registerHostDockStore(STORE, { edge: () => edge, float: () => false });
+  hostStoreReleases.push(registerHostDockStore(STORE, { edge: () => edge, float: () => false }));
   for (const id of [A, B])
     dockRegistry.register({ id, moduleId: STORE, edge: 'edge', float: 'float', node: { type: 'div' } });
 }
 
 /** Stack B into A's seat, on whichever edge they opened. */
-function stack(shell: ShellStore, edge: 'left' | 'top') {
+function stack(shell: Pick<LayoutStore, 'insertDock'>, edge: 'left' | 'top') {
   shell.insertDock(B, edge, 0, 'tab', 0);
 }
 
@@ -44,7 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   dockRegistry.remove(A);
   dockRegistry.remove(B);
-  unregisterHostDockStore(STORE);
+  for (const release of hostStoreReleases.splice(0).reverse()) release();
 });
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -194,7 +197,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('stays anchored to the sides it opens from, so closing eases rather than jumps', () => {
       // A bottom lane is placed from the bottom; a box placed from the top cannot be transitioned to.
-      registerHostDockStore(STORE, { edge: () => 'bottom', float: () => false });
+      hostStoreReleases.push(registerHostDockStore(STORE, { edge: () => 'bottom', float: () => false }));
       dockRegistry.register({ id: A, moduleId: STORE, edge: 'edge', float: 'float', node: { type: 'div' } });
       const shell = mountShellStore();
       expect(shell.dockGeometry()[A].bottom).toBeDefined();
@@ -217,7 +220,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(room).toBeGreaterThan(0);
 
       vi.useFakeTimers();
-      shell.openShellView('settings');
+      shell.openView('settings');
       // The overlay is somewhere else: no room taken, and the panels fade out and are then hidden.
       expect(shell.contentInset().left).toBe(0);
       expect(shell.dockGeometry()[A]).toMatchObject({ awayFaded: true, hidden: false });
@@ -226,7 +229,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // Not a choice anybody made, so the toggle does not light.
       expect(shell.panelsHidden()).toBe(false);
 
-      shell.closeShellView();
+      shell.closeView();
       expect(shell.contentInset().left).toBe(room);
       twoFrames();
       expect(shell.dockGeometry()[A]).toMatchObject({ hidden: false });
@@ -253,12 +256,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       openBoth('left');
       const shell = mountShellStore();
       shell.togglePanelsHidden();
-      shell.openShellView('settings');
+      shell.openView('settings');
 
       shell.revealDock(A);
 
       expect(shell.panelsHidden()).toBe(false);
-      expect(shell.activeShellView()).toBe(null);
+      expect(shell.activeView()).toBe('');
     });
   });
 });

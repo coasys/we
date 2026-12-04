@@ -5,29 +5,35 @@
  * reads a core model, with a `$query` and an `include` for the places and photos they point at.
  */
 import type { TemplateSchema } from '@we/schema-shared';
-import { emptyState, recordFormModal } from '@we/template-kit';
+import { emptyState } from '@we/template-kit';
 
-import { addButton } from '../parts.ts';
+import { ADD_LOCALS, addButton, addForm } from '../parts.ts';
 import { GROUPS } from './model.ts';
 
 const GROUP_ICON =
   "{ bird: 'bird', mammal: 'paw-print', insect: 'bug', plant: 'flower', fungus: 'tree', reptile: 'feather' }";
 const page = { width: '100%', maxWidth: 'var(--we-layout-lg)', px: '600', py: '500', gap: '500' };
 
-const recordForm = recordFormModal({ entityPicker: false });
 const filteredSpecies = "local.species.filter(s, local.group == '' || s.group == local.group)";
 
 export const speciesSection: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'field-guide-species',
-  meta: { name: 'Species', description: 'What the group records', icon: 'leaf', role: 'view', segment: 'species' },
+  meta: {
+    name: 'Species',
+    description: 'What the group records',
+    icon: 'leaf',
+    role: 'view',
+    segment: 'species',
+    requires: { contracts: ['entities'] },
+  },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
   $queries: {
     species: { entity: 'Species', include: { photo: true }, order: { commonName: 'asc' }, limit: 200 },
     sightings: { entity: 'Sighting', select: ['species'], limit: 1000 },
   },
-  $localState: { group: { type: 'string', initial: '', syncParam: 'group' } },
+  $localState: { group: { type: 'string', initial: '', syncParam: 'group' }, ...ADD_LOCALS },
   children: [
     {
       type: 'Column',
@@ -158,7 +164,7 @@ export const speciesSection: TemplateSchema & { id: string } = {
         },
       ],
     },
-    recordForm,
+    addForm,
   ],
 };
 
@@ -171,12 +177,14 @@ export const sightingsSection: TemplateSchema & { id: string } = {
     icon: 'binoculars',
     role: 'view',
     segment: 'sightings',
+    requires: { contracts: ['entities'] },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
   $queries: {
     sightings: { entity: 'Sighting', include: { species: true, place: true }, order: { seenAt: 'desc' }, limit: 200 },
   },
+  $localState: ADD_LOCALS,
   children: [
     {
       type: 'Column',
@@ -277,7 +285,7 @@ export const sightingsSection: TemplateSchema & { id: string } = {
         },
       ],
     },
-    recordForm,
+    addForm,
   ],
 };
 
@@ -290,6 +298,7 @@ export const mapSection: TemplateSchema & { id: string } = {
     icon: 'map-trifold',
     role: 'view',
     segment: 'map',
+    requires: { contracts: ['entities'] },
     keepAlive: true,
   },
   type: 'Column',
@@ -297,6 +306,7 @@ export const mapSection: TemplateSchema & { id: string } = {
   $queries: {
     sightings: { entity: 'Sighting', include: { species: true, place: true }, limit: 500 },
   },
+  $localState: ADD_LOCALS,
   children: [
     {
       type: 'Row',
@@ -340,6 +350,6 @@ export const mapSection: TemplateSchema & { id: string } = {
         },
       ],
     },
-    recordForm,
+    addForm,
   ],
 };

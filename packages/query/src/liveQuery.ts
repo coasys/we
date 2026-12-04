@@ -16,7 +16,12 @@ export interface Page<T> {
 
 /** What a live query holds at one moment. */
 export interface Snapshot<T> {
-  /** `loading` until the first result, `ready` after it, `error` when the first open failed. */
+  /**
+   * `loading` until the first result, `ready` after it, `error` when the first open failed. An error
+   * is final for a handle a backend opened itself; a view a backend's pool hands out, and a handle
+   * mapped over one (`mapLiveQuery`), may go from `error` to `ready`, when the question it shares is
+   * opened again and answers.
+   */
   status: 'loading' | 'ready' | 'error';
   /** The latest result; set while `status` is `ready`. */
   data?: T;
@@ -30,7 +35,10 @@ export interface Snapshot<T> {
  * One live question. The snapshot object changes only when the result or the status changes. Call `dispose()` when done.
  */
 export interface LiveQuery<T> {
-  /** The first result. Rejects when opening fails, or when the handle is disposed first. */
+  /**
+   * The first result. Rejects when opening fails, or when the handle is disposed first. Settled once:
+   * a pooled view that recovers from an error reports the recovery through `subscribe`, not here.
+   */
   readonly first: Promise<T>;
   /** The current snapshot: the same object until something in it changes. */
   readonly getSnapshot: () => Snapshot<T>;
@@ -43,29 +51,73 @@ export interface LiveQuery<T> {
   readonly dispose: () => void;
 }
 
-/** A JSON text with the keys of every object in sorted order, so two equal results compare equal. */
-function canonical(value: unknown): string | undefined {
-  try {
-    return JSON.stringify(value, (_key, v: unknown) => {
-      // JSON.stringify would write a Map or a Set as `{}`, so two different ones would read as equal: their contents are written instead.
-      if (v instanceof Map) return ['Map', [...v.entries()]];
-      if (v instanceof Set) return ['Set', [...v.values()]];
-      if (v && typeof v === 'object' && !Array.isArray(v)) {
-        return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-      }
-      return v;
-    });
-  } catch {
-    return undefined;
+/** A value as JSON would write it: what `toJSON` answers, and nothing for what it leaves out. */
+function asWritten(value: unknown): unknown {
+  if (value && typeof value === 'object' && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+    return (value as { toJSON: () => unknown }).toJSON();
   }
+  if (typeof value === 'number' && !Number.isFinite(value)) return null;
+  return value;
+}
+
+const omitted = (value: unknown) => value === undefined || typeof value === 'function' || typeof value === 'symbol';
+
+/**
+ * Whether two results would write the same canonical JSON, found by walking them rather than by
+ * writing either. A live query on a large canvas answers with megabytes of rows, and keeping the
+ * last answer as text held a second copy of every page for as long as the query lived; the result
+ * itself is already held, in the snapshot.
+ *
+ * A value shared by both is the same: rows a page keeps from the last one are not walked again.
+ * `within` is the objects on the way down, so a value that contains itself, which JSON could not
+ * write at all, ends the walk rather than looping.
+ */
+function sameWritten(a: unknown, b: unknown, within = new Set<object>()): boolean {
+  if (a === b) return true;
+  a = asWritten(a);
+  b = asWritten(b);
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (within.has(a)) return false;
+  within.add(a);
+  try {
+    return sameObjects(a, b, within);
+  } finally {
+    within.delete(a);
+  }
+}
+
+function sameObjects(a: object, b: object, seen: Set<object>): boolean {
+  if (a instanceof Map || b instanceof Map) {
+    return a instanceof Map && b instanceof Map && sameWritten([...a.entries()], [...b.entries()], seen);
+  }
+  if (a instanceof Set || b instanceof Set) {
+    return a instanceof Set && b instanceof Set && sameWritten([...a.values()], [...b.values()], seen);
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    // JSON writes an entry it cannot hold as null.
+    const entry = (v: unknown) => (omitted(v) ? null : v);
+    return a.every((v, i) => sameWritten(entry(v), entry((b as unknown[])[i]), seen));
+  }
+  const keysOf = (o: object) => Object.keys(o).filter((k) => !omitted((o as Record<string, unknown>)[k]));
+  const ka = keysOf(a);
+  const kb = keysOf(b);
+  if (ka.length !== kb.length) return false;
+  const rb = b as Record<string, unknown>;
+  return ka.every(
+    (k) =>
+      Object.prototype.hasOwnProperty.call(rb, k) &&
+      !omitted(rb[k]) &&
+      sameWritten((a as Record<string, unknown>)[k], rb[k], seen),
+  );
 }
 
 const asError = (reason: unknown): Error => (reason instanceof Error ? reason : new Error(String(reason)));
 
 /** The state machine both builders share: a snapshot, its listeners, and the first result. */
-function createStore<T>(onDispose: () => void) {
+function createStore<T>(onDispose: () => void, failureIsFinal = true) {
   let snapshot: Snapshot<T> = { status: 'loading', initial: false };
-  let lastText: string | undefined;
   let disposed = false;
   const listeners = new Set<(snapshot: Snapshot<T>) => void>();
   let resolveFirst!: (data: T) => void;
@@ -118,25 +170,44 @@ function createStore<T>(onDispose: () => void) {
     /** Offer a result. The first one opens the handle; a later one counts only if it differs. */
     offer(data: T) {
       if (disposed) return;
-      const text = canonical(data);
-      if (snapshot.status === 'ready' && text !== undefined && text === lastText) return;
+      // The same object offered again may have been changed in place, so only a new one can be the same answer.
+      if (snapshot.status === 'ready' && snapshot.data !== data && sameWritten(snapshot.data, data)) return;
       const opening = snapshot.status === 'loading';
-      lastText = text;
       if (opening) resolveFirst(data);
       publish({ status: 'ready', data, initial: opening });
     },
-    /** The first open failed. */
-    fail(reason: unknown) {
+    /** The first open failed. `final` says whether a later result can still open it. */
+    fail(reason: unknown, final = failureIsFinal) {
       if (disposed || snapshot.status !== 'loading') return;
       const error = asError(reason);
       rejectFirst(error);
       publish({ status: 'error', error, initial: false });
-      live.dispose();
+      if (final) live.dispose();
     },
     get disposed() {
       return disposed;
     },
   };
+}
+
+/**
+ * A live query its holder feeds, for a handle that is one reader's view of something shared: what a
+ * backend's pool of live reads hands each reader of one subscription.
+ *
+ * It behaves as a handle does, with one difference: a failure is not final. `fail` before any result
+ * rejects `first` and moves the snapshot to `error`, as a failed open does, but the view stays open,
+ * and a result offered later moves it to `ready` (with `initial: false`, since it did not open on
+ * that value). `first` stays rejected. `dispose` calls `onDispose`, which is how the reader lets go.
+ */
+export function createLiveView<T>(onDispose: () => void): {
+  live: LiveQuery<T>;
+  /** Offer a result; one equal to the last makes no new snapshot, as in a handle. */
+  offer: (data: T) => void;
+  /** The shared question could not be opened, and this view has had no result yet. */
+  fail: (reason: unknown) => void;
+} {
+  const store = createStore<T>(onDispose, false);
+  return { live: store.live, offer: (data) => store.offer(data), fail: (reason) => store.fail(reason) };
 }
 
 /**
@@ -226,6 +297,10 @@ export function combineLiveQueries<S, T>(parts: readonly LiveQuery<S>[], combine
  * in the order it arrived, so a slow map of an older result can never be delivered after a newer one.
  * `map` may be async. If it throws before the first result the handle fails; later a throw skips that
  * result. Disposing the mapped handle disposes `live`.
+ *
+ * When `live` fails to open, the mapped handle errors too but stays open, following `live`: a view a
+ * backend's pool hands out recovers when its question answers later, and the mapped handle recovers
+ * with it. A handle that failed for good calls nobody again, so following it costs nothing.
  */
 export function mapLiveQuery<S, T>(live: LiveQuery<S>, map: (data: S) => T | Promise<T>): LiveQuery<T> {
   let stop: (() => void) | undefined;
@@ -247,6 +322,6 @@ export function mapLiveQuery<S, T>(live: LiveQuery<S>, map: (data: S) => T | Pro
       }
     });
   });
-  live.first.catch((error: unknown) => store.fail(error));
+  live.first.catch((error: unknown) => store.fail(error, false));
   return store.live;
 }

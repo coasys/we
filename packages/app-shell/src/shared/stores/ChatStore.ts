@@ -28,9 +28,9 @@
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { NARROW_VIEWPORT_PX } from '../dockGeometry';
 import { APP_PANEL_SCOPE } from '../panelScope';
 import type { PlatformPort } from '../platform/port';
+import type { LayoutStore } from './LayoutStore';
 
 /** What `openChat` carries: where the chat is scoped, and what it was asked to say. */
 export interface ChatOpen {
@@ -106,8 +106,6 @@ export interface ChatStore {
   /** The sheet a narrow window opens instead of a panel — what it was asked for, or null. */
   sheet: Accessor<ChatInputs | null>;
   closeSheet: () => void;
-  /** Below the width where a floating panel stops being usable — where `openChat` sends chats. */
-  isNarrow: Accessor<boolean>;
   /**
    * Tell the store whose chats these are — the signed-in agent's DID. Wiring: `SessionStore`
    * provides it, and nothing else should. Everything remembered here hangs off it — the
@@ -128,33 +126,23 @@ function keyFor(input: ChatOpen): string {
 }
 
 /** What the chat store asks of the shell store: a panel opened, under a key and a scope. */
-export interface ChatPanels {
-  openPanel: (panel: string, inputs?: Record<string, unknown>, options?: { key?: string; scope?: string }) => string;
-}
+/**
+ * What it reads of the layout store: where a chat panel opens, and whether the window is below the
+ * width where a floating panel stops being usable — where `openChat` sends a chat to the sheet.
+ */
+export type ChatPanels = Pick<LayoutStore, 'openPanel' | 'narrowViewport'>;
 
 export function createChatStore({
   reactivity,
   platform,
-  shellStore,
+  layoutStore,
 }: {
   reactivity: ReactivityPort;
-  /** The window's width, which decides between a panel and the sheet. */
-  platform: Pick<PlatformPort, 'viewport' | 'listen'>;
-  shellStore: ChatPanels;
+  /** The nonce a question waits behind. */
+  platform: Pick<PlatformPort, 'randomId'>;
+  layoutStore: ChatPanels;
 }): ChatStore {
-  const { signal, effect, untrack, onCleanup } = reactivity;
-
-  const [isNarrow, writeNarrow] = signal(platform.viewport().width < NARROW_VIEWPORT_PX);
-  /*
-    Compared first: a resize fires for every pixel dragged, and only a crossing of the width is a
-    change. Whether an equal write wakes the readers is not the port's to say.
-  */
-  onCleanup(
-    platform.listen('resize', () => {
-      const narrow = platform.viewport().width < NARROW_VIEWPORT_PX;
-      if (untrack(isNarrow) !== narrow) writeNarrow(narrow);
-    }),
-  );
+  const { signal, effect, untrack } = reactivity;
 
   const [sheet, setSheet] = signal<ChatInputs | null>(null);
 
@@ -221,17 +209,17 @@ export function createChatStore({
         Unguessable, so a template reading the inputs cannot forge one for a question it made up.
       */
       if (typeof input.draft === 'string' && input.draft.trim()) {
-        const nonce = crypto.randomUUID();
+        const nonce = platform.randomId();
         pendingFor(agentDid()).set(nonce, { text: input.draft, datasetId: input.datasetId });
         inputs.nonce = nonce;
       }
-      if (isNarrow()) {
+      if (layoutStore.narrowViewport()) {
         setSheet(inputs);
         return;
       }
       // The app's own scope: a chat is about the app (or the space its inputs name), not about the
       // interface it happened to open in — so it stays open across spaces.
-      shellStore.openPanel(panelFor(input), inputs as Record<string, unknown>, {
+      layoutStore.openPanel(panelFor(input), inputs as Record<string, unknown>, {
         key: keyFor(input),
         scope: APP_PANEL_SCOPE,
       });
@@ -249,7 +237,6 @@ export function createChatStore({
     rememberedConversation: (key) => open.get(agentDid())?.get(key),
     sheet,
     closeSheet: () => setSheet(null),
-    isNarrow,
     provideAgentDid: (did) => setDidOf(did),
   };
 

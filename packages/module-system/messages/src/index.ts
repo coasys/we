@@ -9,4 +9,4 @@
  */
 export { messageLine } from './messageLine.ts';
 export { CORRECTED, SPOKEN, sourceAfterEdit, TYPED } from './source.ts';
-export { lineContent, repliesInclude, threadLines, threadLinesFunction } from './thread.ts';
+export { lineContent, repliesInclude, threadLines } from './thread.ts';

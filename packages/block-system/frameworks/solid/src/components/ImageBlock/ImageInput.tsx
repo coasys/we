@@ -153,7 +153,7 @@ export function ImageInput(props: ImageInputProps) {
           <we-modal close={() => setShowAddModal(false)} size="sm">
             <we-text variant="heading-md">Add Image</we-text>
 
-            <we-file-upload accept="image/*" on:change={handleModalFileChange} width="100%">
+            <we-file-upload raw accept="image/*" on:change={handleModalFileChange} width="100%">
               <we-icon name="image" color="text-muted" size="lg" />
               <we-text color="text-muted" fontSize="400">
                 Drop an image or click to browse

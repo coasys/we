@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { deriveNodeIds, ensureNodeIds, forEachNode, isNodeId, type SchemaNode } from '@we/schema-shared';
@@ -9,7 +9,9 @@ import { templateRegistry } from '../src/shared/registries/templateRegistry';
 import { viewRegistry } from '../src/shared/registries/viewRegistry';
 
 const STORE = join(__dirname, '../src/shared/stores/TemplateStore.ts');
-const EDITOR_STORE = join(__dirname, '../src/shared/stores/EditorStore.ts');
+/** The template store's parts, each a file of its own. */
+const STORE_PARTS = join(__dirname, '../src/shared/stores/template');
+const EDITOR_SESSION = join(__dirname, '../../editor/src/session/createEditorSession.ts');
 
 /**
  * `node.id` is the visual editor's only handle on the tree.
@@ -28,7 +30,15 @@ const EDITOR_STORE = join(__dirname, '../src/shared/stores/EditorStore.ts');
  * catches one — a store with a template nobody can select still returns the right template.
  */
 describe('every schema that becomes the live template gets node ids', () => {
-  const source = readFileSync(STORE, 'utf8');
+  // The store and every part of it, read as one: a setter in any part counts.
+  const source = [
+    STORE,
+    ...readdirSync(STORE_PARTS)
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => join(STORE_PARTS, file)),
+  ]
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
 
   it('the live document is replaced from exactly one place', () => {
     const calls = source.match(/live\.replace\(/g) ?? [];
@@ -54,7 +64,7 @@ describe('every schema that becomes the live template gets node ids', () => {
  */
 describe('the starter template', () => {
   it('carries no ids in source, and gets a full set from ensureNodeIds', () => {
-    const source = readFileSync(EDITOR_STORE, 'utf8');
+    const source = readFileSync(EDITOR_SESSION, 'utf8');
     const starter = /const starterTemplate: SchemaNode = \{[\s\S]*?\n\};/.exec(source)?.[0] ?? '';
     expect(starter, 'starterTemplate not found').toBeTruthy();
     expect(starter).not.toMatch(/\bid:\s*'/);

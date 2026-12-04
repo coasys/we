@@ -196,7 +196,7 @@ export function createFeedStore(deps: ModuleStoreDeps) {
     ),
   ];
   effect?.(() => {
-    for (const author of authors()) if (!deps.identities?.get(author)) deps.identities?.fetch(author);
+    for (const author of authors()) if (!deps.identities?.get(author)) void deps.identities?.fetch(author);
   });
 
   /*

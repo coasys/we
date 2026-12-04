@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { ContextData } from '../src/contextTypes';
 import type { ValidationContext } from '../src/semanticValidation';
 import {
+  asBuiltIn,
   buildValidationContext,
+  requiresIssues,
   validateSchema,
   validateSemantic,
+  withHostOnlyBaseline,
   withHostOnlyReport,
 } from '../src/semanticValidation';
 
@@ -96,7 +99,8 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
         state: { themes: { type: 'array' }, currentTheme: { type: 'string' } },
         actions: ['setThemes', 'setCurrentTheme'],
       },
-      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: [] },
+      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: ['copyShareLink'] },
+      { name: 'datasetStore', state: { currentDataset: { type: 'object' } }, actions: [] },
     ],
     ...overrides,
   };
@@ -925,27 +929,19 @@ describe('composed validation', () => {
 });
 
 describe('$resetLocal', () => {
-  it('takes "$scope" and refuses a field name', () => {
+  it('takes "$scope" or a field in scope, and refuses a field nothing declares', () => {
     const node = (value: string) => ({
       type: 'Column',
       $localState: { email: { type: 'string', initial: '' } },
       children: [{ type: 'we-button', props: { onClick: { $resetLocal: value } } }],
     });
-    expect(validateSemantic(node('$scope'), ctx()).errors.filter((e) => e.message.includes('$resetLocal'))).toEqual([]);
-    const refused = validateSemantic(node('email'), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
-    expect(refused).toEqual([
-      {
-        path: expect.stringContaining('onClick'),
-        message: expect.stringContaining('takes only "$scope"'),
-        severity: 'error',
-      },
+    const resetErrors = (value: string) =>
+      validateSemantic(node(value), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
+    expect(resetErrors('$scope')).toEqual([]);
+    expect(resetErrors('email')).toEqual([]);
+    expect(resetErrors('missing')).toEqual([
+      { path: expect.stringContaining('onClick'), message: expect.stringContaining('"missing"'), severity: 'error' },
     ]);
-    const structural = validateSchema(
-      { schemaVersion: 1, meta: { name: 'T', description: 'd', icon: 'i' }, ...node('email') },
-      ctx(),
-    );
-    expect(structural.valid).toBe(false);
-    expect(structural.errors.map((e) => e.message).join('\n')).toContain('takes only "$scope"');
   });
 });
 
@@ -1135,7 +1131,7 @@ describe('WE-host-only store members', () => {
     expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'info')).toEqual([]);
   });
 
-  it('says nothing about a member written under its profile namespace', () => {
+  it('says nothing about a member written under its contract namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'navigation.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } } },
@@ -1146,17 +1142,23 @@ describe('WE-host-only store members', () => {
   it('reports the rest once for the schema, counted, naming a neutral equivalent where there is one', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
-      { type: 'we-text', children: [{ $: "sessionStore.bootState == 'ready' ? count(spaceStore.taskStates) : 0" }] },
+      {
+        type: 'we-button',
+        props: {
+          disabled: { $: "sessionStore.bootState != 'ready'" },
+          onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'datasetStore.currentDataset.id' }] },
+        },
+      },
     ]);
     const found = notes(schema);
     expect(found).toHaveLength(1);
     expect(found[0].path).toBe('');
-    expect(found[0].message).toContain('3 uses of 2 store members');
-    expect(found[0].message).toContain("spaceStore.taskStates → a $query of 'TaskState'");
+    expect(found[0].message).toContain('4 uses of 3 store members');
+    expect(found[0].message).toContain('datasetStore.currentDataset → currentDataset');
     expect(found[0].message).toContain('sessionStore.bootState ×2');
   });
 
-  it('refuses a profile member named under the store that holds it, naming the namespace', () => {
+  it('refuses a contract member named under the store that holds it, naming the namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'routeStore.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['~/'] } } },
@@ -1164,10 +1166,10 @@ describe('WE-host-only store members', () => {
     const errors = validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error');
     expect(errors.map((e) => e.message)).toEqual([
       expect.stringContaining(
-        'routeStore.currentPath is not reachable under its store: it is a profile member, written navigation.currentPath',
+        'routeStore.currentPath is not reachable under its store: it is a contract member, written navigation.currentPath',
       ),
       expect.stringContaining(
-        'routeStore.navigate is not reachable under its store: it is a profile member, written navigation.navigate',
+        'routeStore.navigate is not reachable under its store: it is a contract member, written navigation.navigate',
       ),
     ]);
   });
@@ -1194,5 +1196,76 @@ describe('WE-host-only store members', () => {
       { stores: { testStore: { state: ['value'] } } },
     );
     expect(notes(schema)).toEqual([]);
+  });
+
+  describe('in a template that declares itself portable', () => {
+    const portable = (children: unknown[]) => template(children, { requires: { contracts: [] } });
+    const errors = (schema: unknown, context: ValidationContext = ctx()) =>
+      validateSemantic(schema, context).errors.filter((e) => e.severity === 'error');
+    const twice = portable([
+      { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
+      { type: 'we-text', children: [{ $: "sessionStore.bootState == 'ready'" }] },
+      { type: 'we-text', children: [{ $: 'datasetStore.currentDataset.id' }] },
+    ]);
+
+    it('is an error for each member, naming the neutral equivalent where there is one', () => {
+      const found = errors(twice);
+      expect(found.map((e) => e.path)).toEqual(['meta.requires', 'meta.requires']);
+      expect(found[0].message).toContain('Uses sessionStore.bootState 2 times, outside every host contract');
+      expect(found[1].message).toContain('Write currentDataset instead.');
+    });
+
+    it('is allowed up to a recorded baseline', () => {
+      const baseline = { 'sessionStore.bootState': 2, 'datasetStore.currentDataset': 1 };
+      expect(errors(twice, withHostOnlyBaseline(ctx(), baseline))).toEqual([]);
+    });
+
+    it('fails above the baseline, and on a member the baseline does not hold', () => {
+      const found = errors(twice, withHostOnlyBaseline(ctx(), { 'sessionStore.bootState': 1 })).map((e) => e.message);
+      expect(found).toEqual([
+        expect.stringContaining('Its recorded baseline allows once.'),
+        expect.stringContaining('Its recorded baseline does not hold it.'),
+      ]);
+    });
+
+    it('fails below the baseline, until it is lowered', () => {
+      const baseline = { 'sessionStore.bootState': 3, 'datasetStore.currentDataset': 1, 'spaceStore.myMentions': 1 };
+      const found = errors(twice, withHostOnlyBaseline(ctx(), baseline)).map((e) => e.message);
+      expect(found).toEqual([
+        expect.stringContaining('Uses sessionStore.bootState 2 times, below the 3 its recorded baseline holds'),
+        expect.stringContaining('Uses spaceStore.myMentions nowhere now, below the 1'),
+      ]);
+      expect(found[0]).toContain('run `pnpm validate:schemas --lower-baseline` and commit it');
+    });
+
+    it('takes a ceiling that is not a recorded baseline: converting a use away is nothing to report', () => {
+      const ceiling = withHostOnlyBaseline(
+        ctx(),
+        { 'sessionStore.bootState': 3, 'datasetStore.currentDataset': 1 },
+        {
+          recorded: false,
+        },
+      );
+      expect(errors(twice, ceiling)).toEqual([]);
+    });
+
+    it('is not judged against a baseline when it does not declare itself portable', () => {
+      const own = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
+      expect(errors(own, withHostOnlyBaseline(ctx(), { 'spaceStore.myMentions': 1 }))).toEqual([]);
+    });
+  });
+
+  describe('a built-in template', () => {
+    it('must declare what it requires', () => {
+      const found = requiresIssues(template([]), asBuiltIn(ctx()));
+      expect(found).toHaveLength(1);
+      expect(found[0].message).toContain('write meta.requires.contracts');
+      expect(requiresIssues(template([], { requires: { contracts: [] } }), asBuiltIn(ctx()))).toEqual([]);
+    });
+
+    it('is exempt when it is an app, or a fragment', () => {
+      expect(requiresIssues(template([], { role: 'app' }), asBuiltIn(ctx()))).toEqual([]);
+      expect(requiresIssues({ type: 'Column' }, asBuiltIn(ctx()))).toEqual([]);
+    });
   });
 });

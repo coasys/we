@@ -1,0 +1,803 @@
+/**
+ * Function-catalog vector inputs: `{ id, catalog, name, options }` — called through WE's
+ * implementations (`hostSourceBag()`) as `fn(options)`, the single-options-object convention an
+ * expression uses. Every catalog function has cases (the coverage test holds that): normal inputs of
+ * each meaningful shape, and malformed or absent input, because the contract is totality — bad input
+ * answers with the empty value of its kind.
+ *
+ * A case whose answer depends on the clock carries `now`, the instant the host's clock reads while it
+ * is judged. Ids are the catalog, the function and the case's position among that function's cases,
+ * so a case is appended to its own function's list and never renumbers another's.
+ *
+ * A module's functions are not here: they are the module's, tested with it.
+ */
+import { recordForm } from '../../../../app-shell/src/shared/kernels/recordForm.ts';
+import {
+  workflowDefinition,
+  workflowDraftApply,
+  workflowDraftOpen,
+} from '../../../../app-shell/src/shared/sources/workflowEdit.ts';
+import { CATALOG_OF_FUNCTION } from '../../../shared/src/index.ts';
+import { decodeValue, type EncodedValue, encodeValue } from '../encode';
+
+export interface FunctionCatalogCase {
+  id: string;
+  /** The catalog the function belongs to. */
+  catalog: string;
+  name: string;
+  options: EncodedValue;
+  /** The instant, as ISO 8601, the host's clock reads while the case is judged. */
+  now?: string;
+  /**
+   * What the host lends the function beside its options (`FunctionHost`), for a case whose answer
+   * depends on it. `persons` maps a key to the person it speaks for; a key it does not name is its
+   * own person. Absent: every key is its own person.
+   */
+  host?: { persons: Record<string, string> };
+}
+
+const U = { $undefined: true } as const;
+const H = (
+  name: string,
+  options: EncodedValue,
+  now?: string,
+  host?: FunctionCatalogCase['host'],
+): FunctionCatalogCase => ({
+  id: '',
+  catalog: '',
+  name,
+  options,
+  ...(now ? { now } : {}),
+  ...(host ? { host } : {}),
+});
+const numbered = (cases: FunctionCatalogCase[]): FunctionCatalogCase[] => {
+  const seen = new Map<string, number>();
+  return cases.map((c) => {
+    const catalog = CATALOG_OF_FUNCTION.get(c.name)?.id ?? '';
+    const n = (seen.get(c.name) ?? 0) + 1;
+    seen.set(c.name, n);
+    return { ...c, id: `${catalog}.${c.name}.${n}`, catalog };
+  });
+};
+
+/** A fixed moment for the cases that read the clock: mid-August 2026, in UTC. */
+const NOW = '2026-08-14T12:00:00.000Z';
+
+const CASES: FunctionCatalogCase[] = [
+  /* ---- reactors: who reacted with one type ---- */
+  H('reactors', {
+    signals: [
+      { author: 'did:a', value: 'up' },
+      { author: 'did:b', value: 'up' },
+    ],
+    profiles: [
+      { did: 'did:a', name: 'Ada', avatar: 'a.png' },
+      { did: 'did:b', name: 'Bram' },
+    ],
+    me: 'did:b',
+  }),
+  H('reactors', { signals: [{ author: 'did:a', value: 'up' }], profiles: [], me: 'did:me' }),
+  H('reactors', {
+    signals: [
+      { author: 'did:a', value: 'up' },
+      { author: 'did:c', value: 'down' },
+    ],
+    profiles: [{ did: 'did:a', name: 'Ada' }],
+    me: 'did:me',
+    search: 'ad',
+  }),
+  H('reactors', { signals: [], profiles: [], me: 'did:me' }),
+  H('reactors', U),
+
+  /* ---- signalTally: one number for a record's reactions ---- */
+  H('signalTally', { signals: [{ value: 'up' }, { value: 'up' }, { value: 'down' }] }),
+  H('signalTally', {
+    signals: [
+      { author: 'did:a', value: 'up' },
+      { author: 'did:b', value: 'down' },
+      { author: 'did:c', value: 'up' },
+    ],
+    type: { id: 't:1', mode: 'toggle' },
+  }),
+  H('signalTally', { signals: [{ value: 4 }, { value: 2 }], type: { mode: 'average' } }),
+  H('signalTally', { signals: [] }),
+  H('signalTally', U),
+
+  /* ---- signalTypesByUse: types ordered by how many people reacted ---- */
+  H('signalTypesByUse', {
+    types: [
+      { id: 't:1', name: 'up' },
+      { id: 't:2', name: 'star' },
+    ],
+    signals: [
+      { signalTypeId: 't:1', author: 'did:a' },
+      { signalTypeId: 't:1', author: 'did:b' },
+      { signalTypeId: 't:2', author: 'did:c' },
+    ],
+    muted: [],
+  }),
+  H('signalTypesByUse', {
+    of: 'r:1',
+    types: [
+      { id: 't:1', name: 'up' },
+      { id: 't:2', name: 'star' },
+      { id: 't:3', name: 'wow' },
+    ],
+    signals: [{ signalTypeId: 't:2', author: 'did:a' }],
+    muted: [],
+    limit: 2,
+  }),
+  H('signalTypesByUse', {
+    types: [{ id: 't:1' }],
+    signals: [
+      { signalTypeId: 't:1', author: 'did:a' },
+      { signalTypeId: 't:1', author: 'did:muted' },
+    ],
+    muted: ['did:muted'],
+  }),
+  H('signalTypesByUse', { types: [], signals: [], muted: [] }),
+  H('signalTypesByUse', U),
+
+  /* ---- involvement: who is on each record ---- */
+  H('involvement', {
+    rows: [
+      { id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' },
+      { id: 'i:2', nodeId: 'r:1', did: 'did:b', kind: 'reviewer' },
+      { id: 'i:3', nodeId: 'r:2', did: 'did:c', kind: 'interested' },
+    ],
+    types: [
+      { id: 'it:1', semantic: 'assignee', icon: 'pin', color: 'orange' },
+      { id: 'it:2', semantic: 'reviewer' },
+    ],
+    me: 'did:a',
+  }),
+  H('involvement', {
+    rows: [
+      { id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'going', answer: 'going' },
+      { id: 'i:2', nodeId: 'r:1', did: 'did:b', kind: 'going', answer: 'maybe' },
+    ],
+    types: [{ id: 'it:1', semantic: 'going' }],
+    me: 'did:a',
+    nodes: ['r:1'],
+  }),
+  H('involvement', { rows: [], types: [], me: 'did:me' }),
+  H('involvement', { rows: [{ nodeId: 'r:1', did: 'did:a', kind: 'declined' }], types: [] }),
+  H('involvement', U),
+
+  /* ---- involvementMenu: the entries of a "who is on this" menu ---- */
+  H('involvementMenu', {
+    node: 'r:1',
+    entity: 'TaskBlock',
+    rows: [{ id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' }],
+    types: [{ id: 'it:1', semantic: 'assignee', label: 'Assignee' }],
+    members: ['did:a', 'did:me'],
+    profiles: [
+      { did: 'did:a', name: 'Ada' },
+      { did: 'did:me', name: 'Me' },
+    ],
+    me: 'did:me',
+  }),
+  H('involvementMenu', {
+    node: 'r:1',
+    entity: 'TaskBlock',
+    rows: [],
+    types: [{ id: 'it:1', semantic: 'assignee' }],
+    members: ['did:me'],
+    profiles: [{ did: 'did:me', name: 'Me' }],
+    me: 'did:me',
+    said: 'Me',
+  }),
+  H('involvementMenu', { node: 'r:1', entity: 'TaskBlock', rows: [], types: [], members: [], me: 'did:me' }),
+  H('involvementMenu', { node: 'r:9' }),
+  H('involvementMenu', U),
+
+  /* ---- can: whether the viewer may take an action, under the space's policy ---- */
+  H('can', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { id: 'p:1', author: 'did:me' },
+  }),
+  H('can', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('can', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: ['admin'],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('can', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
+  H('can', { action: 'CollectionBlock.delete', record: U }),
+  H('can', U),
+  // The record was signed on another of the viewer's devices: its author is read as their person.
+  H(
+    'can',
+    {
+      policy: {
+        loaded: true,
+        format: 1,
+        frozen: true,
+        permissions: [{ action: 'CollectionBlock.edit', by: ['author'] }],
+        me: 'did:p',
+        roles: [],
+      },
+      action: 'CollectionBlock.edit',
+      record: { id: 'p:1', author: 'did:k1' },
+    },
+    undefined,
+    { persons: { 'did:k1': 'did:p', 'did:k2': 'did:p' } },
+  ),
+  // Somebody else's device speaks for somebody else.
+  H(
+    'can',
+    {
+      policy: {
+        loaded: true,
+        format: 1,
+        frozen: true,
+        permissions: [{ action: 'CollectionBlock.edit', by: ['author'] }],
+        me: 'did:p',
+        roles: [],
+      },
+      action: 'CollectionBlock.edit',
+      record: { id: 'p:1', author: 'did:k3' },
+    },
+    undefined,
+    { persons: { 'did:k1': 'did:p', 'did:k3': 'did:q' } },
+  ),
+  /* ---- signalTypesByUse with an order settled earlier ---- */
+  // The settled order wins over use, whatever the counts now say.
+  H('signalTypesByUse', {
+    types: [
+      { id: 't:1', name: 'up' },
+      { id: 't:2', name: 'star' },
+      { id: 't:3', name: 'wow' },
+    ],
+    signals: [
+      { signalTypeId: 't:3', author: 'did:a' },
+      { signalTypeId: 't:3', author: 'did:b' },
+    ],
+    muted: [],
+    order: ['t:1', 't:2', 't:3'],
+  }),
+  // A type the order never saw goes after every type it did, by use among its own kind.
+  H('signalTypesByUse', {
+    types: [
+      { id: 't:1', name: 'up' },
+      { id: 't:2', name: 'star' },
+      { id: 't:3', name: 'wow' },
+      { id: 't:4', name: 'new' },
+    ],
+    signals: [
+      { signalTypeId: 't:4', author: 'did:a' },
+      { signalTypeId: 't:3', author: 'did:a' },
+      { signalTypeId: 't:3', author: 'did:b' },
+    ],
+    muted: [],
+    order: ['t:2', 't:1'],
+    limit: 3,
+  }),
+  // An order naming nothing, or not a list, is no order: the live one is the answer.
+  H('signalTypesByUse', {
+    types: [{ id: 't:1' }, { id: 't:2' }],
+    signals: [{ signalTypeId: 't:2', author: 'did:a' }],
+    order: [],
+  }),
+  H('signalTypesByUse', { types: [{ id: 't:1' }, { id: 't:2' }], signals: [], order: 'not a list' }),
+
+  /* ---- calendar: a month as rows, and its labels ---- */
+  H('calendarMonth', { month: '2020-02-10', weekStartsOn: 1 }, NOW),
+  H('calendarMonth', { month: '2020-02-10', offset: -2, fixedWeeks: false }, NOW),
+  H('calendarMonth', { offset: 0 }, NOW),
+  H('calendarMonth', { month: 'not a date', weekStartsOn: 8 }, NOW),
+  H('calendarMonth', U, NOW),
+  H('calendarMonths', { offset: 0 }, NOW),
+  H('calendarMonths', { month: '2020-02-10', offset: 13 }, NOW),
+  H('calendarMonths', U, NOW),
+  H('monthLabel', { month: '2020-02-10' }, NOW),
+  H('monthLabel', { offset: -1 }, NOW),
+  H('monthLabel', U, NOW),
+  H('yearLabel', { month: '2020-12-31', offset: 1 }, NOW),
+  H('yearLabel', { offset: -13 }, NOW),
+  H('yearLabel', U, NOW),
+
+  /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
+  H('arrangedBoard', {
+    board: { id: 'b:1', children: ['c:1', 'c:2'], gathers: true },
+    columns: [
+      { id: 'c:1', slug: 'todo', arranges: [] },
+      { id: 'c:2', slug: 'done', arranges: [] },
+    ],
+    records: [
+      { id: 't:1', status: 'todo' },
+      { id: 't:2', status: 'done' },
+    ],
+    states: [
+      { slug: 'todo', name: 'To do', semantic: 'open' },
+      { slug: 'done', name: 'Done', semantic: 'done' },
+    ],
+  }),
+  // A run's state wins over `status`, and a waiting move is judged by the rules the states carry.
+  H('arrangedBoard', {
+    board: { id: 'b:1', children: ['c:1', 'c:2', 'c:3'], gathers: true },
+    columns: [
+      { id: 'c:1', slug: 'todo', arranges: [] },
+      { id: 'c:2', slug: 'doing', arranges: [] },
+      { id: 'c:3', slug: 'done', arranges: [] },
+    ],
+    records: [
+      { id: 't:1', status: 'todo' },
+      { id: 't:2', status: 'doing' },
+    ],
+    states: [
+      { slug: 'todo', name: 'To do', semantic: 'open' },
+      { slug: 'doing', name: 'Doing', semantic: 'active' },
+      { slug: 'done', name: 'Done', semantic: 'done', approvals: 2, approverKind: 'reviewer' },
+    ],
+    kinds: [{ slug: 'reviewer', semantic: 'reviewing' }],
+    involvements: [{ node: 't:2', agent: 'did:b', kind: 'reviewer' }],
+    runs: [
+      { record: 't:1', state: 'doing', since: 1, waiting: [], stalled: false },
+      {
+        record: 't:2',
+        state: 'doing',
+        since: 2,
+        waiting: [{ to: 'done', approvers: ['did:a', 'did:b'] }],
+        stalled: false,
+      },
+    ],
+    me: 'did:b',
+  }),
+  // Runs, and only the cards waiting on the viewer drawn.
+  H('arrangedBoard', {
+    board: { id: 'b:1', children: ['c:1', 'c:2'], gathers: true },
+    columns: [
+      { id: 'c:1', slug: 'doing', arranges: [] },
+      { id: 'c:2', slug: 'done', arranges: [] },
+    ],
+    records: [
+      { id: 't:1', status: 'doing' },
+      { id: 't:2', status: 'doing' },
+    ],
+    states: [
+      { slug: 'doing', name: 'Doing', semantic: 'active' },
+      { slug: 'done', name: 'Done', semantic: 'done', approvals: 2 },
+    ],
+    runs: [
+      { record: 't:1', state: 'doing', since: 1, waiting: [{ to: 'done', approvers: ['did:a'] }], stalled: false },
+    ],
+    me: 'did:b',
+    awaitingMe: true,
+  }),
+  // Runs that are not a list are no runs: every card is where its `status` says.
+  H('arrangedBoard', {
+    board: { id: 'b:1', children: ['c:1'], gathers: true },
+    columns: [{ id: 'c:1', slug: 'todo', arranges: [] }],
+    records: [{ id: 't:1', status: 'todo' }],
+    states: [{ slug: 'todo', name: 'To do', semantic: 'open' }],
+    runs: 'not a list',
+  }),
+  H('arrangedBoard', U),
+
+  /* ---- entryFor: where a task made into a state starts ---- */
+  H('entryFor', {
+    to: 'done',
+    states: [
+      { slug: 'todo', approvals: 1 },
+      { slug: 'done', approvals: 2 },
+    ],
+    enabled: true,
+  }),
+  H('entryFor', { to: 'done', states: [{ slug: 'todo' }, { slug: 'done', approvals: 2 }], enabled: false }),
+  H('entryFor', { to: 'todo', states: [{ slug: 'todo' }, { slug: 'done', approverKind: 'reviewer' }], enabled: true }),
+  H('entryFor', { to: 'nowhere', states: 'not a list', enabled: true }),
+  H('entryFor', U),
+
+  /* ---- requirementLabel: what a step asks to be there first, in words ---- */
+  H('requirementLabel', { entity: 'comment', via: 'responses', min: 1 }),
+  H('requirementLabel', { entity: 'file', min: 3 }),
+  H('requirementLabel', { entity: 'Sighting', via: '' }),
+  // A saved requirement, as a task state lists it: the entity it names and the conditions on it.
+  H('requirementLabel', { entity: 'CollectionBlock', where: { kind: 'reply' }, via: 'responses', min: 2 }),
+  H('requirementLabel', { entity: 'CollectionBlock', where: { kind: 'call' }, via: '', min: 1 }),
+  H('requirementLabel', { entity: 42 }),
+  H('requirementLabel', U),
+
+  /* ---- workflowDraft*: a workflow being written, every command and every refusal ---- */
+  ...WORKFLOW_EDIT_CASES(),
+
+  /* ---- records: a form for making a record, as data ---- */
+  ...RECORD_FORM_CASES(),
+];
+
+/**
+ * The declarations the record form cases read, as `entities.declared` lists them: a built-in task with
+ * `authoring` (a closed vocabulary, a date, a number with no default), a community's model (every
+ * field and relation the author's: a required name, a number with a default, a required photo, a
+ * switch, a place, a to-many relation to a species that can be picked, and an image that is made in
+ * place), a composed built-in, a built-in with nothing to fill in, and a class the space only holds.
+ */
+function declaredFixture(): EncodedValue[] {
+  const row = (name: string, extra: Record<string, unknown>) => ({
+    name,
+    source: 'core',
+    plumbing: false,
+    properties: [],
+    label: name,
+    icon: 'cube',
+    authorable: false,
+    blockable: true,
+    composed: false,
+    authoring: null,
+    fields: {},
+    relations: {},
+    ...extra,
+  });
+  return [
+    row('Sighting', {
+      source: 'space',
+      authorable: true,
+      icon: 'binoculars',
+      nameProperty: 'name',
+      fields: {
+        name: { type: 'string', required: true },
+        count: { type: 'number', default: 1 },
+        notes: { type: 'string', control: 'textarea' },
+        confirmed: { type: 'boolean' },
+        latitude: { type: 'number' },
+        longitude: { type: 'number' },
+        photo: { type: 'string', format: 'file' },
+        site: { type: 'string', control: 'url' },
+      },
+      relations: {
+        species: { target: 'Species', many: true },
+        picture: { target: 'ImageBlock', many: false },
+        place: { target: 'LocationBlock', many: false },
+        anything: { target: '', many: true },
+      },
+    }),
+    row('TaskBlock', {
+      label: 'Task',
+      icon: 'check-square',
+      authoring: ['title', 'status', 'dueDate', 'estimate', 'missing'],
+      nameProperty: 'title',
+      fields: {
+        title: { type: 'string', required: true },
+        status: { type: 'string', default: 'todo', options: ['todo', 'doing', 'done'] },
+        dueDate: { type: 'string', control: 'date' },
+        estimate: { type: 'number' },
+        version: { type: 'number' },
+      },
+    }),
+    row('Species', {
+      source: 'space',
+      authorable: true,
+      blockable: false,
+      nameProperty: 'name',
+      fields: { name: { type: 'string', required: true } },
+    }),
+    row('ImageBlock', {
+      label: 'Image',
+      authoring: ['src', 'altText'],
+      fields: { src: { type: 'string', format: 'file', required: true }, altText: { type: 'string' } },
+    }),
+    row('LocationBlock', {
+      label: 'Location',
+      authoring: ['name', 'latitude', 'longitude'],
+      nameProperty: 'name',
+      fields: {
+        name: { type: 'string' },
+        latitude: { type: 'number' },
+        longitude: { type: 'number' },
+        city: { type: 'string' },
+        address: { type: 'string' },
+      },
+    }),
+    row('TextBlock', { label: 'Text', composed: true, authoring: ['text'], fields: { text: { type: 'string' } } }),
+    row('DividerBlock', { label: 'Divider' }),
+    row('Legacy', { source: 'foreign', blockable: false, fields: { title: { type: 'string' } } }),
+  ];
+}
+
+/**
+ * A community's photo kind with two files, the picture second, and an album whose cover is one: the
+ * inline image is drawn for the picture, and goes in that field, never the first file declared.
+ */
+function twoFileFixture(): EncodedValue[] {
+  const row = (name: string, extra: Record<string, unknown>) => ({
+    name,
+    source: 'space',
+    plumbing: false,
+    properties: [],
+    label: name,
+    icon: 'cube',
+    authorable: true,
+    blockable: true,
+    composed: false,
+    authoring: null,
+    relations: {},
+    ...extra,
+  });
+  return [
+    row('Photo', {
+      fields: {
+        attachment: { type: 'string', format: 'file' },
+        image: { type: 'string', format: 'file', required: true },
+      },
+    }),
+    row('Album', {
+      blockable: false,
+      fields: { title: { type: 'string', required: true } },
+      relations: { cover: { target: 'Photo', many: false } },
+    }),
+  ];
+}
+
+/** The record form cases: every row kind, relations, blanks, files, places, and malformed input. */
+function RECORD_FORM_CASES(): FunctionCatalogCase[] {
+  const declared = declaredFixture();
+  const form = (entity: string, nested = false): EncodedValue => {
+    // The form a case passes on is the one `recordForm` answers; recorded from the same fixture.
+    const found = recordForm(entity, decodeValue(declared), { nested });
+    return encodeValue(found);
+  };
+  const sighting = form('Sighting');
+  const task = form('TaskBlock');
+  const token = { fileToken: 'f1', name: 'heron.jpg', type: 'image/jpeg', size: 2048 };
+  return [
+    H('recordForm', { entity: 'Sighting', declared }),
+    H('recordForm', { entity: 'TaskBlock', declared }),
+    H('recordForm', { entity: 'Sighting', declared, nested: true }),
+    H('recordForm', { entity: 'TextBlock', declared }),
+    H('recordForm', { entity: 'DividerBlock', declared }),
+    H('recordForm', { entity: 'Legacy', declared }),
+    H('recordForm', { entity: 'Nope', declared }),
+    H('recordForm', { entity: 'Sighting', declared: 'not a list' }),
+    H('recordForm', U),
+    // blanks dropped, a number written as one, a required blank kept for the form to refuse
+    H('recordFormArgs', {
+      form: task,
+      values: { title: 'Ring the council', status: 'todo', dueDate: '', estimate: '3' },
+    }),
+    H('recordFormArgs', { form: task, values: { title: '', estimate: '' } }),
+    // picked records go in with the fields; one still to be made sends the relation as entries
+    H('recordFormArgs', {
+      form: sighting,
+      values: { name: 'Heron', count: 2, notes: '  ', confirmed: false },
+      entries: { species: [{ id: 'sp:1', label: 'Grey heron', entity: 'Species' }] },
+    }),
+    H('recordFormArgs', {
+      form: sighting,
+      values: { name: '', photo: token },
+      entries: {
+        species: [
+          { id: 'sp:1', label: 'Grey heron', entity: 'Species' },
+          { id: 'new-1', label: 'Egret', entity: 'Species', fields: { name: 'Egret' } },
+        ],
+        picture: [
+          { id: 'new-2', label: 'a.jpg', entity: 'ImageBlock', fields: { src: token } },
+          { id: 'new-3', label: 'b.jpg', entity: 'ImageBlock', fields: { src: token } },
+        ],
+        place: 'not a list',
+      },
+    }),
+    H('recordFormArgs', { form: 'not a form', values: {} }),
+    H('recordFormArgs', U),
+    H('recordFormChanged', { form: task, values: { title: '', status: 'todo' } }),
+    H('recordFormChanged', { form: task, values: { title: '  ', status: 'todo' } }),
+    H('recordFormChanged', { form: task, values: { title: '', status: 'done' } }),
+    H('recordFormChanged', {
+      form: sighting,
+      values: {},
+      entries: { species: [{ id: 'sp:1', label: 'Grey heron', entity: 'Species' }] },
+    }),
+    H('recordFormChanged', { form: sighting, values: { confirmed: true } }),
+    H('recordFormChanged', U),
+    H('placedValues', {
+      form: sighting,
+      values: { name: '', count: 2 },
+      detail: { latitude: 51.5, longitude: -0.12, city: 'London', address: '1 Mall', country: 'UK' },
+    }),
+    H('placedValues', {
+      form: sighting,
+      values: { name: 'Mine' },
+      detail: { latitude: 0, longitude: 0, address: 'Sea' },
+    }),
+    H('placedValues', { form: sighting, values: { name: 'Mine' }, detail: { latitude: 'north' } }),
+    H('placedValues', U),
+    H('placeEntry', {
+      declaration: declared[4],
+      detail: { latitude: 59.91, longitude: 10.75, city: 'Oslo', countryCode: 'NO' },
+    }),
+    H('placeEntry', {
+      declaration: declared[4],
+      existing: { name: 'Cabin' },
+      detail: { latitude: 59.91, longitude: 10.75, city: 'Oslo' },
+    }),
+    H('placeEntry', { declaration: declared[7], detail: { latitude: 1.23456, longitude: 2 } }),
+    H('placeEntry', { declaration: declared[4], detail: 'Oslo' }),
+    H('placeEntry', U),
+    // the inline image's field is the picture's, not the first file the target declares
+    H('recordForm', { entity: 'Album', declared: twoFileFixture() }),
+  ];
+}
+
+/**
+ * The workflow editor's cases: opening from each preset and from a definition (one that reads as lanes
+ * and one that does not), every command applied and every way each is refused, the draft drawn, and
+ * what saving it writes. Each edit a case passes on is the one the functions answer, built from the same
+ * calls, so a case reads as the change it makes to a known draft.
+ */
+function WORKFLOW_EDIT_CASES(): FunctionCatalogCase[] {
+  type Edit = NonNullable<ReturnType<typeof workflowDraftOpen>>;
+  const then = (edit: Edit, command: Record<string, unknown>): Edit => workflowDraftApply({ edit, command })!;
+  // Start and done on the main line.
+  const blank = workflowDraftOpen({ preset: 'blank', label: 'Checks' })!;
+  // Draft, review and published, with changes branching from review and rejoining there.
+  const review = workflowDraftOpen({ preset: 'review', label: 'Design review' })!;
+  const definition = {
+    name: 'Review',
+    entities: ['TaskBlock'],
+    hint: 'Checked before it goes out.',
+    states: [{ name: 'draft' }, { name: 'published', requires: [{ kind: 'approvals', count: 2 }] }],
+    transitions: [{ from: 'draft', to: 'published' }],
+  };
+  const saved = workflowDraftOpen({ definition })!;
+  const anywhere = then(blank, { op: 'setRule', rule: 'any' });
+  const withComment = then(blank, { op: 'addEvidence', name: 'done', entity: 'comment', via: 'responses' });
+  const withException = then(then(blank, { op: 'addStep', lane: 0, label: 'Middle', after: 'start' }), {
+    op: 'addException',
+    from: 'start',
+    to: 'done',
+  });
+  const E = (edit: Edit) => encodeValue(edit);
+  const A = (edit: Edit, command: Record<string, unknown>) =>
+    H('workflowDraftApply', { edit: E(edit), command: encodeValue(command) });
+  return [
+    H('workflowDraftOpen', { preset: 'blank', label: 'Checks' }),
+    H('workflowDraftOpen', { preset: 'review', label: 'Design review', entities: ['CollectionBlock'] }),
+    H('workflowDraftOpen', { preset: 'proposal', label: '' }),
+    H('workflowDraftOpen', { definition: encodeValue(definition) }),
+    // Moves that are not lanes: published back to draft with no rule saying so.
+    H('workflowDraftOpen', {
+      definition: encodeValue({ ...definition, transitions: [{ from: 'published', to: 'draft' }] }),
+    }),
+    H('workflowDraftOpen', { preset: 'kanban' }),
+    H('workflowDraftOpen', { definition: 'Review' }),
+    H('workflowDraftOpen', U),
+
+    A(blank, { op: 'setLabel', label: 'Weekly checks' }),
+    A(blank, { op: 'setLabel', label: ' — ' }),
+    A(saved, { op: 'setLabel', label: 'Other' }),
+    A(blank, { op: 'setHint', hint: '  What we check every week.  ' }),
+    A(saved, { op: 'setHint', hint: '' }),
+    A(blank, { op: 'setEntities', entities: ['TaskBlock', '', 'TaskBlock', 'EventBlock'] }),
+    A(blank, { op: 'setEntities', entities: [] }),
+    A(blank, { op: 'setRule', rule: 'next-and-back' }),
+    A(review, { op: 'setRule', rule: 'any' }),
+    A(blank, { op: 'setRule', rule: 'sideways' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'In review', after: 'start' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'Proposed' }),
+    A(blank, { op: 'addStep', lane: 0, label: '!!' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'Done' }),
+    A(blank, { op: 'addStep', lane: 3, label: 'Elsewhere' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'Later', after: 'nowhere' }),
+    A(review, { op: 'removeStep', name: 'published' }),
+    A(review, { op: 'removeStep', name: 'review' }),
+    A(review, { op: 'removeStep', name: 'changes' }),
+    A(then(blank, { op: 'removeStep', name: 'done' }), { op: 'removeStep', name: 'start' }),
+    A(blank, { op: 'moveStep', name: 'done', by: -1 }),
+    A(blank, { op: 'moveStep', name: 'done', by: 1 }),
+    A(blank, { op: 'moveStep', name: 'nowhere', by: 1 }),
+    A(review, { op: 'renameStep', name: 'review', label: 'Checking' }),
+    A(review, { op: 'renameStep', name: 'review', label: 'Review' }),
+    A(review, { op: 'renameStep', name: 'review', label: 'Draft' }),
+    A(review, { op: 'renameStep', name: 'review', label: '' }),
+    A(blank, { op: 'setStepHint', name: 'done', hint: 'Finished.' }),
+    A(blank, { op: 'setStepHint', name: 'nowhere', hint: 'Finished.' }),
+    A(blank, {
+      op: 'updateStep',
+      name: 'done',
+      label: 'Finished',
+      hint: 'All checked.',
+      approvals: 2,
+      kind: 'reviewer',
+    }),
+    A(saved, { op: 'updateStep', name: 'published', approvals: 1 }),
+    A(blank, { op: 'updateStep', name: 'start', label: 'Done', hint: 'Begun.' }),
+    A(blank, { op: 'updateStep', name: 'nowhere', hint: 'Begun.' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Parked' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Parked', rejoins: 'done' }),
+    A(anywhere, { op: 'addBranch', from: 'start', label: 'Parked' }),
+    A(blank, { op: 'addBranch', from: 'nowhere', label: 'Parked' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Done' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Parked', rejoins: 'nowhere' }),
+    A(review, { op: 'setBranchEnd', lane: 1, rejoins: '' }),
+    A(review, { op: 'setBranchEnd', lane: 1, rejoins: 'draft' }),
+    A(review, { op: 'setBranchEnd', lane: 0, rejoins: 'draft' }),
+    A(review, { op: 'setBranchEnd', lane: 1, rejoins: 'nowhere' }),
+    A(review, { op: 'addException', from: 'draft', to: 'published' }),
+    A(review, { op: 'addException', from: 'draft', to: 'nowhere' }),
+    A(review, { op: 'addException', from: 'draft', to: 'draft' }),
+    A(review, { op: 'addException', from: 'draft', to: 'review' }),
+    A(withException, { op: 'removeException', from: 'start', to: 'done' }),
+    A(blank, { op: 'addEvidence', name: 'done', entity: 'comment', via: 'responses' }),
+    A(blank, { op: 'addEvidence', name: 'done', entity: 'Sighting', min: 3 }),
+    A(blank, { op: 'addEvidence', name: 'done', entity: '' }),
+    A(blank, { op: 'addEvidence', name: 'nowhere', entity: 'file' }),
+    A(withComment, { op: 'removeEvidence', name: 'done', index: 0 }),
+    A(withComment, { op: 'removeEvidence', name: 'nowhere', index: 0 }),
+    A(blank, { op: 'paint' }),
+    H('workflowDraftApply', { edit: E(blank), command: 'addStep' }),
+    H('workflowDraftApply', { edit: 'not an edit', command: { op: 'setHint', hint: 'x' } }),
+    H('workflowDraftApply', U),
+
+    H('workflowDraftView', {
+      edit: E(review),
+      workflows: [{ name: 'DesignReview' }],
+      capabilities: { requirements: ['evidence'], enforcement: 'peers', sealedEvidence: false, contention: 'stall' },
+    }),
+    H('workflowDraftView', { edit: E(saved) }),
+    H('workflowDraftView', {
+      edit: E(then(saved, { op: 'updateStep', name: 'published', kind: 'reviewer' })),
+      workflows: [{ name: 'Review' }],
+      labels: [{ slug: 'reviewer', name: 'Reviewers' }],
+    }),
+    H('workflowDraftView', { edit: E(then(blank, { op: 'addStep', lane: 0, label: 'Middle', after: 'nowhere' })) }),
+    H('workflowDraftView', { edit: 'not an edit' }),
+    H('workflowDraftView', U),
+
+    H('workflowDefinition', { edit: E(review) }),
+    H('workflowDefinition', { edit: E(withComment) }),
+    H('workflowDefinition', { edit: null }),
+    H('workflowDefinition', U),
+
+    // A saved workflow laid out as lanes: one line, one with a branch, one that does not read back as lanes.
+    H('workflowLanes', { definition: encodeValue(definition) }),
+    H('workflowLanes', {
+      definition: encodeValue(definition),
+      steps: [
+        { name: 'draft', label: 'Being written', requires: [] },
+        { name: 'published', label: 'Out', requires: ['2 people agree'] },
+      ],
+    }),
+    H('workflowLanes', { definition: encodeValue(workflowDefinition({ edit: review })) }),
+    H('workflowLanes', {
+      definition: encodeValue({
+        name: 'Loose',
+        entities: [],
+        states: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        transitions: [
+          { from: 'a', to: 'c' },
+          { from: 'c', to: 'b' },
+        ],
+      }),
+    }),
+    H('workflowLanes', { definition: 'not a definition' }),
+    H('workflowLanes', U),
+  ];
+}
+
+export const FUNCTION_CATALOG_CASES: FunctionCatalogCase[] = numbered(CASES);

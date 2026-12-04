@@ -30,6 +30,7 @@ import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type DeviceRow, deviceRows, lastRotation, type RequestRow, requestRows } from '../identityRows';
+import type { PlatformPort } from '../platform/port';
 import type { Toasts } from '../toasts';
 import type { IdentitySession, IdentityStore } from './IdentityStore';
 
@@ -76,8 +77,6 @@ export interface DeviceStore {
   /** The device keys, valid first, this computer at the top. */
   devices: Accessor<DeviceRow[]>;
   devicesLoaded: Accessor<boolean>;
-  /** How many device keys are valid: neither unlinked, revoked nor ended. A bot's key is not a device's. */
-  validCount: Accessor<number>;
   /**
    * Linking, naming, unlinking, revoking and answering requests can be offered: this computer keeps the master
    * key of the identity.
@@ -207,11 +206,14 @@ export interface DeviceStore {
 
 export function createDeviceStore({
   reactivity,
+  platform,
   toasts,
   sessionStore: session,
   identityStore: identity,
 }: {
   reactivity: ReactivityPort;
+  /** The clock a device key's end is read against. */
+  platform: Pick<PlatformPort, 'now'>;
   /** Where a server ending this session is said, wherever the person is. */
   toasts: Pick<Toasts, 'error' | 'remove'>;
   sessionStore: IdentitySession;
@@ -288,7 +290,13 @@ export function createDeviceStore({
   // The record's names cannot have been read here then: whatever came is not this computer's to show.
   const names = () => (encMismatch() ? [] : (identity.custody()?.devices ?? []));
   const rows = memo(() =>
-    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog())),
+    deviceRows(
+      raw(),
+      names(),
+      identity.custody()?.endedHolders ?? [],
+      lastRotation(identity.keyLog()),
+      Math.floor(platform.now() / 1000),
+    ),
   );
   // The words go to the custody service, which the `recoveryWords` capability says is here.
   const words = () => session.identityCapabilities().recoveryWords && identity.canChange();
@@ -324,14 +332,14 @@ export function createDeviceStore({
       outcome = e instanceof UnlinkUncertainError ? 'uncertain' : 'failed';
       reason = e instanceof Error ? e.message : String(e);
     }
-    // The reads are the truth about what this computer is now; nothing is guessed here. The session
-    // reads its own agent again too: the agent has a new DID, and the shell compares against it.
+    // The reads are the truth about what this computer is now; nothing is guessed here. The identity
+    // store's refresh has the session read its own agent again too: the agent has a new DID, and the
+    // shell compares against it.
     // An unlink that may have happened is read again for the same reason, and the person tries again
     // from the row, which stays while the status still lists this computer.
     // A read that throws must not leave the flag set, or every device button stays disabled.
     try {
       if (outcome !== 'failed') {
-        await session.refreshMe();
         await identity.refresh();
         await refresh();
       }
@@ -452,7 +460,6 @@ export function createDeviceStore({
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
-    validCount: () => rows().filter((d) => d.valid).length,
     canManage,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>

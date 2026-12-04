@@ -21,7 +21,7 @@ describe('freeNames', () => {
     expect(freeNames(tree).names).toEqual(['block']);
   });
 
-  it('never reports stores, profile namespaces, modules or what the host binds everywhere', () => {
+  it('never reports stores, contract namespaces, modules or what the host binds everywhere', () => {
     const tree = {
       type: 'we-text',
       children: [{ $: 'spaceStore.x + navigation.params.call + modules.call.active + me.did + surface.tier' }],

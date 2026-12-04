@@ -85,7 +85,7 @@ export class ModelRun extends Ad4mModel {
    * them: a second interpretation pass updates what the first found rather than duplicating it, so
    * counting attributes every record to whichever pass ran last.
    */
-  @Property({ through: 'we://model_run_record_count' })
+  @Property({ through: 'we://model_run_record_count', datatype: 'xsd://decimal' })
   recordCount: number = 0;
 
   /**

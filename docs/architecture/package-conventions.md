@@ -209,10 +209,10 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
 ```
 
 - **Dependencies point inward** toward the contract packages.
-- **`@we/query` is the innermost**: the query language, depending on nothing. `@we/backend-shared`
-  re-exports it, so a backend or a template reaches it through the contract as before, and a package
-  that describes reads without needing a backend imports it directly: `@we/graph-protocol` names its
-  query type, type-only, so it still has nothing at run time.
+- **`@we/query` is the innermost**: the query language, depending on nothing. Everything that speaks it imports it from there, the
+  backend contract included, which re-exports none of it. A package that describes reads without
+  needing a backend depends on it alone: `@we/graph-protocol` names its query type, type-only, so it
+  still has nothing at run time.
 - **No sideways edges.** No `templates → modules`, no `modules → modules`, no `backend-* → shell`.
   `@we/schema-kit` exists because of this rule rather than despite it: a module wanting a fragment the
   kit already had could only reach it through `modules → templates`, so the portable half moved inward
@@ -229,10 +229,10 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
 `@we/schema-shared` re-exports `@we/backend-shared`; the reverse would be circular, so
 `@we/module-shared` (which depends on both) is where anything genuinely straddling them belongs.
 
-`@we/expressions` sits between them: it depends on `@we/backend-shared` alone (for the where-object
-matcher) and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side,
-because `@we/entities` evaluates expressions in declared operations and depends only on the backend
-contract.
+`@we/expressions` sits between them: it depends on `@we/query` alone (for the where-object matcher)
+and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side, because
+`@we/entities` evaluates expressions in declared operations and depends on the backend contract and
+the query language, never on the schema side.
 
 ## A backend's gaps
 
@@ -298,20 +298,28 @@ storage and session storage, the address and its history, a reload, the window's
 queries, the window's input events, animation frames, an image codec (how a picture is scaled
 and encoded before it is stored: a canvas in a browser, the bytes as they came in a test), and the
 document (custom properties and attributes on its root, style sheets, an element by id, a drawn
-box measured, the title and icon). The app's clocks play on the platform's frames: `composeStores`
-makes the one registry (`createAppClocks`) and lends it to the module services and the globe.
-A store reads `platform.storage`, never `localStorage`. The port is the environment half of
+box measured, the title and icon), the app's other windows (a channel by name, and whether this
+one is being looked at), the clipboard — and time: timers, the wall clock (`now`), a forward-only
+clock for durations and playback (`elapsed`), and fresh ids (`randomId`). The app's clocks play on
+the platform's frames and its `elapsed`: `composeStores` makes the one registry (`createAppClocks`)
+and lends it to the module services and the globe. A store reads `platform.storage`, never
+`localStorage`, and `platform.now()`, never `Date.now()`: every runtime has a clock, but a store's
+time and ids are the host's to give, so two compositions in one process, or a test, each control
+their own. The port is the environment half of
 `PlatformAdapter`, which extends it, so the adapter an app supplies is the `platform` every store
 takes; a browser renderer spreads `createBrowserPlatform()` into its adapter, and a host that is not
 a browser implements the port itself. `createTestPlatform()` is the test implementation: storage in
 maps, an address and history in memory, a window a test resizes, events a test sends, frames a test
-runs (`flushFrames`), an image codec that keeps the bytes, and a document that records what was written to its root (`drawn`). Timers and
-`performance.now()` are not on it: every JavaScript runtime has them, and a test's fake clock
-controls them. A measured input that changes the answer rides on the argument (the app's chrome
+runs (`flushFrames`), an image codec that keeps the bytes, a document that records what was
+written to its root (`drawn`), no other windows, and a clipboard that keeps what was copied
+(`copied`). Its timers, clocks and ids are the runtime's, read when they are asked for, so a test's
+fake clock installed after the platform was made still drives them; `createTestPlatform({ now,
+elapsed, randomId })` gives a test its own instead. A measured input that changes the answer rides on the argument (the app's chrome
 frame is `Viewport.frame`), never on module state.
 
 Two places promise to be free of Solid, and `pnpm check:neutral-stores` (in CI beside the other
-checks) holds them to it — and the stores and kernels to reading no browser global:
+checks) holds them to it — and what the stores and kernels run to reading no browser global, clock,
+timer or random id of their own:
 
 - **`packages/app-shell/src/shared/`**, where every store and the modules they use live. Any
   import of `solid-js` (`solid-js/store` and `solid-js/web` included), app-shell's `@solid/*`
@@ -323,11 +331,25 @@ checks) holds them to it — and the stores and kernels to reading no browser gl
   `@we/module-shared`, …). Its `src/` is held to the same import rule, and it may
   not depend on solid-js, nor on a workspace package that does. Mark a new contract package neutral
   when you add it.
-- **`shared/stores/` and `shared/kernels/`** read no browser global: `window`, `document`, storage,
-  `navigator`, the address and history, media queries, animation frames, DOM constructors, in a value
-  position (`typeof window` and `globalThis.<name>` included; a type annotation is not a read, and a
-  name the file declares is its own). The rest of `shared/` may: its browser modules (safe mode, the
-  boot snapshot) are the platform's side of the seam.
+- **`shared/stores/`, `shared/kernels/` and every file under `shared/` they load**, followed through
+  relative imports and the `@shared/*` alias however indirectly (a type-only import is not followed),
+  read no browser global: `window`, `document`, storage, `navigator`, the address and history, media
+  queries, animation frames, DOM constructors, in a value position (`typeof window` and
+  `globalThis.<name>` included; a type annotation is not a read, and a name the file declares is its
+  own). Nor the runtime's time: `setTimeout`, `setInterval` and their clears, `Date.now()`, a
+  `new Date()` with no argument, `performance`, `crypto.randomUUID()` and `crypto.getRandomValues()`
+  come from `platform.timers`, `platform.now()`, `platform.elapsed()` and `platform.randomId()`;
+  `queueMicrotask` and promises are left alone. A pure helper that needs a time takes it as an
+  argument. The walk stops at the platform's browser implementations and the module host services,
+  which the check names with its reasons; the rest of `shared/`, the boot code no store loads, is not
+  held to it.
+- **The backend contract's runtime** (`@we/backend-shared` and `@we/query`, tests aside), which every
+  store's reads and writes pass through, reads none of the runtime's time either: the live pool's
+  timers are the composition's. And it keeps no state at module level — a top-level `let` or `var`,
+  or an empty `Map`, `Set`, `WeakMap` or `WeakSet` made there — since every composition in the
+  process would share it. A `Set` built from a fixed list is a constant. The few files that do either
+  on purpose (a fallback clock when the caller passes none, the process's one trace sink) are named
+  in the check with their reasons, and an exception a file no longer needs fails the check.
 
 **How a neutral store is written and composed.** `RouteStore` (`app-shell/src/shared/stores/`) is
 the first, and the shape the rest copy:
@@ -339,9 +361,14 @@ the first, and the shape the rest copy:
 - `composeStores` (`app-shell/src/shared/composeStores.ts`) is the composition point, and neutral: it
   builds every store once, in dependency order, passing the reactivity port, the platform and the
   stores already built, and registers the boot sequence; a store needing a later one is lent it
-  through a method afterwards (`provideSpaceLookup`), never by reordering. `BootController` calls it
-  with `solidReactivity` and the app's host state; the profile vectors call it with the test port and
-  the test platform, no framework at all (`tests/support/profileHost.ts`).
+  through a method afterwards (`provideInstalledModules`), never by reordering. Every such hand-over,
+  and every registration a store needs with a process-wide registry (module host services, host dock
+  stores, the module settings reader, the named-theme lookup, the entity write check, the identity
+  domain), is made in one place, `wireHost` (`app-shell/src/shared/wireHost.ts`), from what the
+  stores return beside themselves; each registration is taken away with the composition that made
+  it, and no other. `BootController` calls it
+  with `solidReactivity` and the app's host state; the contract vectors call it with the test port and
+  the test platform, no framework at all (`tests/support/contractHost.ts`).
 - The composed set is typed twice, both in `shared/stores/`: `StoreRegistry` (`storeRegistry.ts`),
   what components ask of by name, and `Stores` (`storeBag.ts`), the bag a template renders against.
   Components reach the registry through `useStore('xStore')` (`frameworks/solid/stores/useStore.ts`).
@@ -358,12 +385,15 @@ the first, and the shape the rest copy:
   state and the live template document are the rest of a second host's bill (`plainLiveTemplates`
   serves any engine).
 - A store with several jobs is one factory per job, composed back into one store. `SpaceStore`,
-  `ShellStore` and `RecordStore` are each an interface and a composition in `shared/stores/`, with
-  their parts in `stores/space/`, `stores/shell/` and `stores/records/`. A part is a factory
-  (`createSpaceRoles(deps)`, `createShellDocks(deps)`, `createRecordCanvas(deps)`) returning the store
+  `ShellStore`, `LayoutStore`, `PolicyStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are
+  each an interface and a composition in `shared/stores/`, with their parts in `stores/space/`,
+  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/` and
+  `stores/runtime/` (model administration is a store of its own, `ModelAdminStore`, beside the
+  runtime's); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
+  (`createPolicyRoles(deps)`, `createLayoutDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one
-  namespace (`spaceStore.x`, or a profile's, `spaceSettings.x`) and the template surface and profiles
+  namespace (`spaceStore.x`, or a contract's, `spaceSettings.x`) and the template surface and contracts
   do not change when a job moves.
   A part takes the earlier parts it reads as narrow `Pick`s, never a closure over a later one. Where
   two parts genuinely need each other, the earlier one exposes a `provide*` call (a `hostSlot`, whose
@@ -406,18 +436,24 @@ module's capability kernels in `@we/module-shared`, which are ports a module is 
 Not every kernel binds. Board arrangement and tree ranks answer with data other members see — which
 cards a column shows, where a card sits — so every host that draws a board or a tree must give the
 same answers, and their vectors are a contract. The dock kernel is WE's reference arrangement: what a
-template may ask of a host about panels is the `layout` capability profile
-(`docs/spec/profiles/`), and a host conforms to that without adopting WE's docks. Its twenty-five
+template may ask of a host about panels is the `layout` host contract
+(`docs/spec/host-contracts/`), and a host conforms to that without adopting WE's docks. Its twenty-five
 entry points and their vectors are for a host that wants WE's arrangement, not a rule for one that
 does not.
 
-| Kernel            | Where                                                  | What it answers                                                                                                         | Vectors                                  |
-| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Board arrangement | `app-shell/src/shared/kernels/boardArrangement.ts`     | which cards each column of a board shows, in what order, and what is left over                                          | `kernels/vectors/boardArrangement.json`  |
-| Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)   | `kernels/vectors/treeRanks.json`         |
-| Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                     | `kernels/vectors/connectionKey.json`     |
-| Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | the entry points of `dockGeometry.ts`: where a panel is placed, the seated layout, a drag's targets, what a drop writes | `kernels/vectors/dockLayout.json`        |
-| Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                  | `src/kernels/vectors/flattenBlocks.json` |
+| Kernel            | Where                                                  | What it answers                                                                                                                                                                           | Vectors                                  |
+| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Board arrangement | `app-shell/src/shared/kernels/boardArrangement.ts`     | which cards each column of a board shows, in what order, and what is left over                                                                                                            | `kernels/vectors/boardArrangement.json`  |
+| Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)                                                                     | `kernels/vectors/treeRanks.json`         |
+| Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                                                                                       | `kernels/vectors/connectionKey.json`     |
+| Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes                                                                   | `kernels/vectors/dockLayout.json`        |
+| Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered                                                                                | `kernels/vectors/vocabularyOrder.json`   |
+| Record catalog    | `app-shell/src/shared/kernels/recordCatalog.ts`        | the kinds of record a space can make and show, how each is shown, the classes it declares and what may be extracted                                                                       | `kernels/vectors/recordCatalog.json`     |
+| Workflow lanes    | `app-shell/src/shared/kernels/workflowLanes.ts`        | a stored workflow read back as lanes and compiled to a definition, its final steps, and a record's walk through it                                                                        | `kernels/vectors/workflowLanes.json`     |
+| Task status write | `app-shell/src/shared/kernels/taskStatusWrite.ts`      | whether a write may set a record's state where the space's states ask for agreement, beside the policy in the write check                                                                 | `kernels/vectors/taskStatusWrite.json`   |
+| Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                                                                                    | `src/kernels/vectors/flattenBlocks.json` |
+| Unread containers | `app-shell/src/shared/kernels/unreadContainers.ts`     | which of a space's containers hold something newer than this person's read marker for them, a reply credited to its subject's container                                                   | `kernels/vectors/unreadContainers.json`  |
+| Space order       | `app-shell/src/shared/kernels/spaceOrder.ts`           | which rows the person's list of spaces has and in what order: their stored order, then the rest as listed, never the host's own datasets or the marketplace, a global space to join first | `kernels/vectors/spaceOrder.json`        |
 
 The vectors are recorded from the code (`pnpm --filter @we/app-shell record:kernels`,
 `pnpm --filter @we/block-shared record:kernels`) and a test replays each file, so changing a kernel's
@@ -428,7 +464,8 @@ A kernel exports its **entry points**, not its helpers: each answers a whole que
 and the vectors ask only those. A vector that called a helper would pin how WE happens to compute the
 answer, so a refactor would rewrite the vectors and a second host would have to copy the
 decomposition. The helpers stay exported from the module they live in, for app code and the
-TypeScript tests that pin them. Where the questions share inputs, the vectors are scenarios: the
+TypeScript tests that pin them; a kernel whose helpers live in its own module (the dock layout) names
+its entry points in a list instead. Where the questions share inputs, the vectors are scenarios: the
 inputs once, then each question with its arguments, an argument `{ "$": "path" }` naming one of the
 inputs or an earlier question's answer (`dockLayout.json` is read this way — `askScenario` in
 `app-shell/scripts/dockLayoutCases.ts`). The kernel's test checks that every entry point is asked

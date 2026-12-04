@@ -5,7 +5,7 @@
  * Hand-maintained, except the function library, which is generated from the registry so the
  * documented set and the callable set are one list.
  */
-import type { SourceEntry } from '../types.js';
+import type { CatalogFunction, FunctionCatalog } from '@we/schema-shared';
 
 /** What the reference needs of a library function — `FunctionSpec` less its implementation. */
 export interface FunctionDoc {
@@ -22,17 +22,26 @@ const CATEGORY_LABELS: Record<string, string> = {
   number: 'Numbers',
   object: 'Objects',
   form: 'Form state',
+  display: 'Display',
 };
 
+/** A catalog function as one line of the reference: its call, what it does, its options, an example. */
+export function formatCatalogFunction(fn: CatalogFunction): string {
+  const options = fn.options
+    .map((option) => `${option.name}${option.optional ? '?' : ''} (${option.type}) — ${option.doc.replace(/\.$/, '')}`)
+    .join('; ');
+  return `${fn.name}(options) — ${fn.doc} Answers ${fn.answers}. Options: ${options}  e.g. ${fn.example}`;
+}
+
 /**
- * The function library as the reference lists it, then the host's own functions.
+ * The function library as the reference lists it, then the function catalogs.
  *
- * Grouped by category, one line each with the signature, the sentence and an example. The host's
- * functions come last under their own heading so a reader knows which names are the language's and
- * which are this deployment's — a template written against a host function is portable only to a
- * host that provides it.
+ * Grouped by category, one line each with the signature, the sentence and an example. The catalogs
+ * come last under their own heading so a reader knows which names are the language's and which a
+ * host lends — a template calling one is portable only to a host providing that catalog, which is
+ * what `requires.functions` says.
  */
-export function formatFunctionLibrary(library: FunctionDoc[], sources: SourceEntry[]): string {
+export function formatFunctionLibrary(library: FunctionDoc[], catalogs: readonly FunctionCatalog[]): string {
   const lines: string[] = [];
   for (const category of Object.keys(CATEGORY_LABELS)) {
     const entries = library.filter((fn) => fn.category === category);
@@ -42,16 +51,20 @@ export function formatFunctionLibrary(library: FunctionDoc[], sources: SourceEnt
       lines.push(`    ${fn.name}(${fn.params.join(', ')}) — ${fn.doc}  e.g. ${fn.example}`);
     }
   }
-  lines.push('  Host functions (this deployment registers them):');
-  if (!sources.length) lines.push('    (none)');
-  for (const source of sources) {
-    lines.push(`    ${source.name}(${source.params.join(', ')}) — ${source.doc}  e.g. ${source.example}`);
+  lines.push(
+    '  Host functions, in catalogs. A catalog id appears only in meta.requires.functions and is never',
+    '  written in an expression: every function is called by its own name, calendarMonth(…), never',
+    '  calendar.calendarMonth(…). A template that writes requires lists every catalog it calls there.',
+  );
+  for (const catalog of catalogs) {
+    lines.push(`  Catalog ${catalog.id}, version ${catalog.version} — ${catalog.description}`);
+    for (const fn of catalog.functions) lines.push(`    ${formatCatalogFunction(fn)}`);
   }
   return lines.join('\n');
 }
 
-export function schemaOperators(library: FunctionDoc[], sources: SourceEntry[]): string {
-  const FUNCTIONS = formatFunctionLibrary(library, sources);
+export function schemaOperators(library: FunctionDoc[], catalogs: readonly FunctionCatalog[]): string {
+  const FUNCTIONS = formatFunctionLibrary(library, catalogs);
   return `
 ## Schema Structure
 
@@ -76,22 +89,33 @@ The ROOT node carries two more, and both are required:
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
-  page, which only a bundle brings and which opens with shellStore.openShellView), themeId for a theme the
+  page, which only a bundle brings and which opens with shell.openView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
 
-- meta.requires: { profiles?, modules?, optionalModules? } — what the template needs of a host.
-  Every module it names (modules.<id>.…, a module's $part, a panel placing one) goes in one of the two
+- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
+  a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
+  function it lends, such as pollsTally(…)) goes in one of the two
   module lists; once requires is written, a module in neither is an error. modules is for what it
   cannot work without: installing it where one is absent is refused, and that module cannot be
   turned off while the template is on screen. optionalModules is for a module it uses where present
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
-  profiles lists, by id, the capability profiles whose members it names (navigation, view-state,
-  layout, presence, identity, space-settings, appearance). Writing profiles declares the template
-  portable — it runs on any host with those profiles and modules — so a profile it names and does not
-  list is an error, and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
-  profiles: [] is a template that needs only records, $query and ops. Leave requires out for a
+  contracts lists, by id, the host contracts whose members it names (navigation, view-state,
+  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history,
+  shell).
+  Writing contracts declares the template portable — it runs on any host with those contracts and
+  modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
+  and so is every use of a store member only WE has (spaceStore.…, recordStore.…): write the
+  contract member, a $query, record.* or an op instead. A module listed in modules must be one the
+  deployment ships, and a modules.<id>.<member> must be one the module makes public.
+  optionalContracts is for a contract it uses where a host provides it and does without elsewhere —
+  shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
+  whole is true where the host provides it and no value where it does not, so gate those parts on it:
+  { "type": "$if", "props": { "condition": { "$": "shell" }, "then": <the button opening shell.openSpaceSettings> } }.
+  contracts: [] is a template that needs only records, $query and ops. functions lists, by id, the
+  function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
+  or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
 
 ## Shapes the template says once: $defs and $ref
@@ -170,7 +194,7 @@ spelling, with "action" where "invoke" is now, is refused by the validator.
 The method is called with exactly the "args" written, and with none when there are none — what the element
 emitted is never passed on by itself. To pass it, say so: { "$": "event" } is the whole value the handler
 received, and { "$": "event.detail" } (or any path into it) a part of it:
-{ "onChange": { "$invoke": "spaceStore.setViewEnabled", "args": ["cards", { "$": "event.detail" }] } }
+{ "onChange": { "$invoke": "spaceStore.setViewVisible", "args": ["cards", { "$": "event.detail" }] } }
 { "onArrange": { "$invoke": "modules.call.setArrangement", "args": [{ "$": "arg" }] } }
 The validator warns about an action that needs arguments called with none.
 Supports async lifecycle callbacks — fired after the store method's Promise resolves/rejects:
@@ -214,15 +238,21 @@ Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, Tem
 Use the default (no dataset) for space-scoped entities (Space, Signal, etc.). The same key $query
 takes, and it names the same accessors.
 
-record.* writes directly; recordStore is the form surface over the same job — it derives a form from
-the entity's own declaration, so a community's newest entity is creatable with no schema written for
-it. Reach for record.create when the template knows the fields, recordStore when a person is filling
-them in.
+record.* writes directly. When a PERSON fills the record in, place a RecordForm instead:
+{ "type": "RecordForm", "props": { "entity": "Sighting", "modal": true,
+  "onSaved": [{ "$setLocal": "adding", "value": false }], "onCancel": [{ "$setLocal": "adding", "value": false }] } }
+inside an $if on a boolean local the opening button sets. The host draws the form from the entity's own
+declaration — so a community's newest entity is creatable with no schema written for it — saves it
+through ops.core.createRecord as the template, shows a refusal in the form, and asks before typed work
+is lost. In onSaved, event is the new record's id. Reach for record.create when the template knows the
+fields itself, RecordForm when a person is filling them in. Only a form laid out some other way is
+held in the template: the records function catalog (recordForm, recordFormArgs, recordFormChanged)
+gives its rows and the operation's arguments, and error()/valid() with a key judge each row.
 
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
 is told in a toast either way. To hide a control the viewer may not use, ask can():
-{ "$": "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })" }
+{ "$": "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })" }
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
 
 Expressions:
@@ -244,7 +274,7 @@ References — what a name starts from:
 A plain string in an expression is ALWAYS a literal: 'item.name' is five words, item.name is a read.
 A plain string in a PROP or in children is text too: "$item.name" renders those ten characters. A
 reference is always written { "$": "item.name" }; the validator rejects the old string spelling.
-A store's actions are unreachable — spaceStore.createPost reads as nothing; only $invoke calls.
+An action is unreachable in an expression — identity.markRead reads as nothing; only $invoke calls.
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality
@@ -379,7 +409,7 @@ Rules:
 - The validator reports every mistake with a column: an unknown name (with "did you mean"), an unknown
   store member, an undeclared local, an unknown function, a wrong argument count, prototype access.
 - No new value operators will be added and no new syntax. Computation the library lacks is a function
-  the host registers, catalogued under "Host functions" above.
+  a host lends, in one of the catalogs under "Host functions" above, or one a module lends.
 
 Query (data retrieval):
 { "$query": { "entity": "EntityName", "where": { "field": "value" }, "limit": 10, "order": { "field": "asc" } } }
@@ -407,14 +437,14 @@ the template was not written for. Put the query inside an $each over a list of m
 the row:
 {
   "type": "$each",
-  "props": { "items": { "$": "shapeStore.interpretationCandidates" }, "as": "target" },
+  "props": { "items": { "$": "entities.interpretable" }, "as": "target" },
   "children": [{
     "type": "Column",
     "$queries": { "found": { "entity": { "$": "target" }, "order": { "createdAt": "asc" } } },
     "children": ["…one group per model, each with its own subscription…"]
   }]
 }
-Pair it with recordStore.displays[target] to draw the rows, and the group renders a model a
+Pair it with entities.displays[target] to draw the rows, and the group renders a model a
 community defined this morning with no template change (see "A record of any type" in Common Patterns).
 USE A LITERAL WHEREVER THE TYPE IS KNOWN. The validator cannot check a name it only sees at
 runtime, so a typo fails as a silently empty list rather than as an error — and a name that has not
@@ -429,7 +459,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
 {
   "$queries": {
     "produced": {
-      "entity": { "$": "shapeStore.interpretationCandidates" },
+      "entity": { "$": "entities.interpretable" },
       "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "local.callId" } },
       "order": { "createdAt": "desc" },
       "limit": 50
@@ -437,7 +467,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
   }
 }
 - Every row carries the entity it came from as __subjectClass — { "$": "row.__subjectClass" } — the
-  same key a polymorphic include already sets, so recordStore.displays[row.__subjectClass] draws it.
+  same key a polymorphic include already sets, so entities.displays[row.__subjectClass] draws it.
 - order and limit apply to the WHOLE list, not to each entity. offset is refused.
 - A record two entities both answer with (an abstract model and a concrete one) is listed once, as
   the first entity in the list.
@@ -603,7 +633,7 @@ the call's children; a comment on a post is in the post's thread, not the channe
 said is derived — its thread's subject, and the container that subject is part of. So everything
 said in a room is its children PLUS THEIR THREADS: read the children with
   "include": { "thread": true }
-and draw each row's thread beside it (threadLines does this for a transcript or a feed). Children
+and draw each row's thread beside it (transcribeThreadLines does this for a transcript). Children
 alone are the top-level items, with no filter needed. The same three links — child, response,
 thread — hold for a single chat feed and for a forum of channels; only the arrangement differs.
 
@@ -654,6 +684,17 @@ the node that lists it and every node above it (the template root's included), a
 meta.panels sees the root's. A field written in a route or a panel is the same field the root reads.
 Nothing declared between a node and its { "type": "$routes" } outlet reaches the routes.
 Local values can be used in $invoke args: { "$invoke": "store.method", "args": [{ "$": "local.name" }] }
+
+Keeping a half-typed form across a route change (leaveGuard):
+Because local state dies with its node, following a link away from a route drops a draft held there,
+silently. Put "leaveGuard" on the node that holds the draft, beside its $localState:
+  "leaveGuard": { "when": { "$": "local.draft != ''" }, "message": "Your note is not saved." }
+While any mounted node's "when" is truthy, the host asks before a navigation or Back leaves the page,
+with its own prompt (Stay / Leave) that the template cannot draw, restyle or answer. "when" is read in
+the node's scope, so it may read the node's own locals; "message" is optional text. Make "when" true
+only while there is work to lose, as a modal's discard guard (discardWhen) is: a question asked about
+an empty form teaches people to click through it. A guard asks about every navigation while it is
+true, even one that keeps its node mounted.
 
 Object-typed local state (consolidating related scalar fields):
 When several related fields share a common condition on their initial values (e.g. all null/empty when a store value is absent), prefer a single "object" field seeded from the store, then read sub-fields with dot-notation and write with merge.
@@ -749,11 +790,17 @@ Read functions (in an expression):
 { "$": "valid('fieldName')" } — true if all rules pass (regardless of touched state).
 { "$": "touched('fieldName')" } — true after the field has been blurred/touched.
 { "$": "formValid()" } — true if ALL validated fields in the current $localState scope pass.
+{ "$": "error('values', row.name, row.rules)" } / { "$": "valid('values', row.name, row.rules)" } — with a
+  key, judge ONE KEY of an object field by the rules passed (none: valid). For a form whose fields come
+  from data and live in one object local, where the keys cannot each declare "validate". error() still
+  waits for the field's own touch, so { "$touch": "values" } on save shows every key's message.
 
 Action tokens:
 { "$touch": "fieldName" } — marks a single field as touched (in onBlur; opt-in, see below).
 { "$touch": "$all" } — marks all fields in scope as touched (use before submit guard).
 { "$resetLocal": "$scope" } — resets all fields to initial values and clears touched state.
+{ "$resetLocal": "fieldName" } — resets that one field (its touched flag, stored copy and URL parameter too) and
+  leaves the scope's other fields alone: the way to close a form held on a view root that also syncs filters.
 
 Handler arrays (compose multiple actions on one event):
 { "onClick": [{ "$touch": "$all" }, { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "store.submit", "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] } } }] }

@@ -90,11 +90,12 @@ export function createGraphDataHost(deps: GraphDataDeps): GraphDataHost {
     /**
      * Tell the graph when the answer to one of its reads changes.
      *
-     * The same live query `$query` opens, over exactly the read the seed made: an AD4M live query
-     * re-runs its own question and makes a snapshot only when the answer differs, so a narrower probe
-     * would be silent for changes the read cares about. Its first answer is compared with the read's
-     * (`followRead`), and its rows are handed over as the read's new answer where the page is the
-     * whole of it.
+     * The same live query `$query` opens, through the same model handles, so the backend's pool shares
+     * one subscription between a watch and a template asking the same question. It asks exactly the
+     * read the seed made: a live query re-runs its own question and makes a snapshot only when the
+     * answer differs, so a narrower probe would be silent for changes the read cares about. Its first
+     * answer is compared with the read's (`followRead`), and its rows are handed over as the read's
+     * new answer where the page is the whole of it.
      */
     watch(request, onChange) {
       const handle = deps.handle();

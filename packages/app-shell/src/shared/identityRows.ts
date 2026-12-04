@@ -200,7 +200,8 @@ export function deviceName(keyId: string, names: DeviceNameView[], thisKeyId: st
  * The person's devices: active keys first, this computer at the top, then in the order they were
  * added. A bot's key is in the same key log but is not a device: it is left out here and managed
  * under Bots. Only the key log's bot mark (`DeviceKeyView.bot`) says so, never the private record's
- * `kind`, which is a label the person chose. `now` is unix seconds.
+ * `kind`, which is a label the person chose. `now` is unix seconds, from the host's clock; without it
+ * no key is taken to have ended.
  */
 export function deviceRows(
   devices: DeviceKeyView[],
@@ -208,9 +209,9 @@ export function deviceRows(
   endedHolders: string[] = [],
   /** The seq of the key log's last rotation, or `null` when the master key was never replaced. */
   masterReplacedSeq: number | null = null,
-  now: number = Math.floor(Date.now() / 1000),
+  now?: number,
 ): DeviceRow[] {
-  const expiredAt = (device: DeviceKeyView) => device.expires != null && device.expires <= now;
+  const expiredAt = (device: DeviceKeyView) => now !== undefined && device.expires != null && device.expires <= now;
   const ended = (d: DeviceKeyView) => Number(d.revokedSeq !== null || d.unlinkedSeq !== null || expiredAt(d));
   return devices
     .filter((device) => !device.bot)

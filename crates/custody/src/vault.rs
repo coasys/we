@@ -20,8 +20,10 @@
 //! publish is confirmed, the retry list of master-key pushes to other devices, each signed event
 //! until the key log shows it, and the marks of what it has accepted (the newest log head used and
 //! the private record) ([`PendingIncepts`]): public data, so in files rather than the secret store.
+//! Marking a used head and keeping a signed event are each a compare-and-set there, answering
+//! `false` when another flow got in first.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ad4m_identity_client::vault::KeySigner;
 use ad4m_identity_client::{
@@ -112,7 +114,7 @@ impl DesktopVault {
     pub fn unlocking<'a>(&'a self, passphrase: Option<Secret<String>>) -> Unlocking<'a> {
         Unlocking {
             vault: self,
-            passphrase,
+            passphrase: passphrase.map(OnceLock::from).unwrap_or_default(),
         }
     }
 
@@ -286,7 +288,9 @@ impl DesktopVault {
         match self.index_at(&name)? {
             Some(index) => Ok(Some(index)),
             None if self.store.contains(&name)? => Err(VaultError::Unavailable(
-                "the kept master key does not say its index".into(),
+                "the master key saved here doesn't say which key it is; delete it by hand \
+                 to keep another"
+                    .into(),
             )),
             None => Ok(None),
         }
@@ -330,6 +334,19 @@ impl DesktopVault {
         self.pending.exclusive()?.recover_epoch(scid)
     }
 
+    /// Whether the record is still to be told what this computer keeps of `scid`'s master key:
+    /// owed from each store or promote until a `holdsMaster` write of it lands
+    /// ([`mark_landed`](Self::mark_landed)).
+    pub fn mark_owed(&self, scid: &str) -> Result<bool, VaultError> {
+        self.pending.mark_owed(scid)
+    }
+
+    /// The owed mark of `scid` landed, written from what was kept at custody `epoch`: it stays
+    /// owed when the kept key has changed since ([`PendingIncepts::mark_landed`]).
+    pub fn mark_landed(&self, scid: &str, epoch: u64) -> Result<(), VaultError> {
+        self.pending.mark_landed(scid, epoch)
+    }
+
     /// The compare-and-delete behind [`Vault::forget_master`] (`unchanged` is "still this
     /// index") and [`Vault::forget_master_at`] ("still this epoch"), under the custody folder's
     /// lock: the kept key is deleted only while `unchanged(lock, kept index)` holds, and the
@@ -359,12 +376,27 @@ impl DesktopVault {
 /// [`DesktopVault`] with one flow's passphrase: the [`Vault`] the client's flows are given.
 pub struct Unlocking<'a> {
     vault: &'a DesktopVault,
-    passphrase: Option<Secret<String>>,
+    /// Set when the value is built, or later by [`Unlocking::adopt`]; never replaced.
+    passphrase: OnceLock<Secret<String>>,
 }
 
 impl Unlocking<'_> {
     fn passphrase(&self) -> Option<&str> {
-        self.passphrase.as_ref().map(|p| p.expose().as_str())
+        self.passphrase.get().map(|p| p.expose().as_str())
+    }
+
+    /// Whether this flow was given a passphrase, so it can open a sealed key.
+    pub(crate) fn has_passphrase(&self) -> bool {
+        self.passphrase.get().is_some()
+    }
+
+    /// Takes over the passphrase of `chosen`, where this one has none: for a flow that is given
+    /// its vault before it knows which identity, and so which item, it is for (a restore).
+    pub fn adopt(&self, chosen: Unlocking<'_>) {
+        if let Some(p) = chosen.passphrase.into_inner() {
+            // Already set: the first one stays.
+            let _ = self.passphrase.set(p);
+        }
     }
 }
 
@@ -398,6 +430,8 @@ impl Vault for Unlocking<'_> {
         let prepared = self
             .vault
             .ready(&name, prepared, &item, None, self.passphrase())?;
+        // Owed before the key is kept: a stop before the record says it leaves the debt.
+        folder.owe_mark(scid)?;
         // Every store bumps it, a same-index re-store too: a forget that read the epoch before
         // a duplicate delivery must not delete what that delivery just wrote. Before the put
         // ([`DesktopVault::custody_epoch`]).
@@ -468,6 +502,8 @@ impl Vault for Unlocking<'_> {
             }
         }
         log::info!("custody: promote a staged master key");
+        // Owed before the key is kept, as for a store.
+        folder.owe_mark(scid)?;
         // Before the move ([`DesktopVault::custody_epoch`]).
         folder.bump_epoch(scid)?;
         self.vault
@@ -586,13 +622,13 @@ impl Vault for Unlocking<'_> {
         self.vault.pending.head_used(scid)
     }
 
-    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
         self.vault.pending.mark_head_used(scid, head)
     }
 
-    fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
+    fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
         log::info!("custody: keep a signed event until the log shows it");
-        self.vault.pending.keep_publish(event)
+        self.vault.pending.keep_publish(event, replaces)
     }
 
     fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
@@ -627,6 +663,62 @@ mod tests {
 
     fn pass(p: &str) -> Option<Secret<String>> {
         Some(Secret::new(p.to_string()))
+    }
+
+    /// Two handles on one custody folder, as two desktop apps have: one clears the owed mark it
+    /// wrote while the other keeps a new key, whose mark is owed. Whichever comes first, the new
+    /// key's debt stays.
+    #[test]
+    fn clearing_an_owed_mark_never_takes_the_debt_of_a_key_kept_meanwhile() {
+        let dir = tempfile::tempdir().unwrap();
+        let keychain = Arc::new(MemoryStore::as_kind(StoreKind::Keychain));
+        let handle =
+            || DesktopVault::new(Box::new(keychain.clone()), PendingIncepts::file(dir.path()));
+        let (older, newer) = (handle(), handle());
+        for round in 0..400u32 {
+            keep_a_key(&older);
+            let epoch = older.custody_epoch("QmScid").unwrap();
+            let start = std::sync::Barrier::new(2);
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    start.wait();
+                    older.mark_landed("QmScid", epoch).unwrap();
+                });
+                s.spawn(|| {
+                    start.wait();
+                    keep_a_key(&newer);
+                });
+            });
+            assert!(
+                newer.mark_owed("QmScid").unwrap(),
+                "round {round}: the newer debt was cleared"
+            );
+        }
+    }
+
+    /// A rotation's key is owed to the record from its promote, whatever was cleared before it.
+    #[test]
+    fn a_promoted_key_owes_its_mark() {
+        let vault = DesktopVault::new(
+            Box::new(MemoryStore::as_kind(StoreKind::Keychain)),
+            PendingIncepts::memory(),
+        );
+        keep_a_key(&vault);
+        let epoch = vault.custody_epoch("QmScid").unwrap();
+        vault.mark_landed("QmScid", epoch).unwrap();
+        let flow = vault.unlocking(None);
+        flow.stage_master("QmScid", 1, Secret::new([5u8; 32]), &StageToken([1; 16]))
+            .unwrap();
+        assert!(!vault.mark_owed("QmScid").unwrap());
+        flow.promote_master("QmScid", 1).unwrap();
+        assert!(vault.mark_owed("QmScid").unwrap());
+    }
+
+    fn keep_a_key(vault: &DesktopVault) {
+        vault
+            .unlocking(None)
+            .store_master("QmScid", 0, Secret::new([4u8; 32]))
+            .unwrap();
     }
 
     #[test]
@@ -1084,8 +1176,8 @@ mod tests {
 
     /// The index of the key kept is read with no unlock — a sealed item, no passphrase — from the
     /// item, follows a rotation, and is gone with the key. No index list beside the item is
-    /// written: the folder holds the item, the folder's lock and the custody epochs (counters,
-    /// no index in them).
+    /// written: the folder holds the item, the folder's lock, the custody epochs (counters) and
+    /// the owed holder marks (identities), no index in either.
     #[test]
     fn the_master_index_needs_no_unlock_and_goes_with_the_key() {
         let dir = tempfile::tempdir().unwrap();
@@ -1114,6 +1206,7 @@ mod tests {
                 "QmScid.bin".to_string(),
                 crate::pending::EPOCHS_FILE_NAME.to_string(),
                 crate::pending::METADATA_FILE_NAME.to_string(),
+                crate::pending::OWED_FILE_NAME.to_string(),
                 crate::pending::LOCK_NAME.to_string(),
             ]
         );

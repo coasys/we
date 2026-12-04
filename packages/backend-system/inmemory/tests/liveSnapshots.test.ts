@@ -14,7 +14,7 @@ describe('a live query on the in-memory backend', () => {
       query: (
         dataset: unknown,
         opts: Record<string, unknown>,
-      ) => import('@we/backend-shared').LiveQuery<{ results: Record<string, unknown>[] }>;
+      ) => import('@we/query').LiveQuery<{ results: Record<string, unknown>[] }>;
     };
     const live = entity.query(undefined, {});
     const opened = await live.first;

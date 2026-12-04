@@ -13,7 +13,7 @@
  *   it can begin from signing in or from setting up, and looks the same either way.
  * - `setUpAi` — a new account's identity is made and its profile published, and the person is asked
  *   where its AI runs: this device, a model server, or nothing for now. Asked once per account, and
- *   only where the node has no model and this connection may set one up (see `aiSetupStep.ts`).
+ *   only where the node has no model and this connection may set one up (see `stores/runtime/aiSetupStep.ts`).
  * - `settingUp` — a new account's identity is being made and its name and picture published. Spans
  *   two boot states (`createAgent` while the keys are made, then `finishing`), meaningless to whoever
  *   pressed the button.

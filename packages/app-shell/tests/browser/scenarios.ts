@@ -36,6 +36,7 @@ import {
   createSpaceModal,
   safeModeBanner,
   settingsTemplate,
+  spaceGate,
   spaceSettingsPanel,
 } from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
@@ -84,6 +85,11 @@ export interface Scenario {
    * gate enforcing — rather than the raw stores. For a scenario about the trust boundary.
    */
   bag?: 'space';
+  /**
+   * `chrome` renders with the chrome registry, and lends the chrome bag over the scenario's stores as
+   * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
+   */
+  registry?: 'chrome';
   /**
    * What a profiled interaction can do to this scenario beyond writing a row — for a surface whose
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
@@ -2181,6 +2187,8 @@ const signInScenario = (
   return {
     node: theme ? { type: 'Column', theme, props: { width: '100%', height: '100%' }, children: [node] } : node,
     tables: {},
+    // The form and the other accounts are WE's own parts, drawn with the chrome bag the app lends.
+    registry: 'chrome',
     stores: {
       sessionStore: {
         signInStep: 'unlock',
@@ -2220,6 +2228,45 @@ const coasysSignIn = (): Scenario => {
     { active: true, name: bundle.brand.name, mark: `data:image/svg+xml,${encodeURIComponent(bundle.brand.mark)}` },
     glow,
   );
+};
+
+/**
+ * The space gate WE draws at a space's address while the space cannot be drawn — the slot's node,
+ * its two parts resolved as the host resolves them, on the template's surface. The same gate whatever
+ * the app: WE's under the Workshop, and the Coasys app's in Glow, since Coasys brings none of its own.
+ */
+const spaceGateScenario = (gate: 'join' | 'initialize', theme?: Record<string, unknown>): Scenario => {
+  const resolved = resolveParts(spaceGate);
+  const node = unframe(Array.isArray(resolved) ? resolved[0] : resolved) as SchemaNode;
+  return {
+    node: {
+      type: 'Column',
+      ...(theme ? { theme } : {}),
+      props: { width: '100%', height: '100vh' },
+      children: [node],
+    },
+    tables: {},
+    // The gate's two cases are WE's own parts, drawn with the chrome bag.
+    registry: 'chrome',
+    stores: {
+      routeStore: {
+        params: {},
+        currentPath: '/space/QmFriends',
+        segments: ['space', 'QmFriends'],
+        templateSegments: [],
+      },
+      datasetStore: { globalSpaceId: null },
+      spaceStore: {
+        spaceGate: gate,
+        joiningSpace: '',
+        joinSlow: false,
+        joinError: null,
+        joinSpace: (link: string) => ((globalThis as { __joined?: string }).__joined = link),
+        foreignSpacePrefill: { name: 'Friends of the Allotment', description: '', avatar: '' },
+        initializeAsWeSpace: () => {},
+      },
+    },
+  };
 };
 
 /**
@@ -2317,11 +2364,13 @@ const coasysCallBar = (live = true): Scenario => {
       shellStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
-        transcribe: { interpretationOpen: false },
+        transcribe: {
+          interpretationOpen: false,
+          exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
+        },
       },
       spaceStore: {
         activeModules: ['call', 'transcribe'],
-        exportCallTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         launchModule: (id: string) => ((globalThis as { __launched?: string }).__launched = id),
       },
     },
@@ -2329,8 +2378,8 @@ const coasysCallBar = (live = true): Scenario => {
 };
 
 /**
- * The Coasys flows page, from the bundle itself, under Glow: one flow open with three records going
- * through it, the second chosen (`?card=`) as a row under Active flows chooses it.
+ * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
+ * records going through it, the second chosen (`?card=`) as a row under Active flows chooses it.
  */
 const coasysFlowsPage = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2358,40 +2407,50 @@ const coasysFlowsPage = (): Scenario => {
     walk: [],
     next: [],
   });
-  const review = { name: 'review', label: 'Review', archived: false, records: 3, running: 3, editable: true };
+  const review = {
+    name: 'review',
+    label: 'Review',
+    archived: false,
+    records: 3,
+    running: 3,
+    editable: true,
+    entities: [],
+    steps: [],
+    moves: [],
+  };
   return {
     node: { type: 'Column', theme: glow, props: { width: '100%', height: '640px', bg: 'page' }, children: [page] },
     tables: {},
     stores: {
       routeStore: {
-        params: { card: 'r2' },
+        params: { flow: 'review', card: 'r2' },
         templateSegments: ['workflows'],
         setParam: () => {},
         navigate: () => {},
       },
       shellStore: { collapsedLanes: [] },
-      spaceStore: { root: 'root', spacePath: '/space/s1' },
+      spaceStore: { currentSpace: { id: 'space-1', root: 'root' }, spacePath: '/space/s1' },
       workflowStore: {
-        available: true,
-        workflowsLoaded: true,
-        workflows: [review],
-        startable: [{ name: 'review', label: 'Review', entities: [] }],
-        open: {
-          ...review,
-          hint: '',
-          entities: [],
-          lanes: [],
-          steps: [],
-          exceptions: [],
-          managedBy: '',
-          recordsLoaded: true,
-          history: {},
-          records: [
-            record('r1', 'Fix the roof', 'Checking'),
-            record('r2', 'Paint the gate', 'Draft'),
-            // Stuck: its chip is a sentence, which must wrap inside a narrow pane.
-            record('r3', 'Order the tiles', 'Draft', true),
-          ],
+        workflowsAvailable: true,
+        listLoaded: true,
+        list: [review],
+        runs: {},
+        byRecord: {},
+        history: {},
+        details: {
+          review: {
+            ...review,
+            hint: '',
+            lanes: [],
+            exceptions: [],
+            recordsLoaded: true,
+            records: [
+              record('r1', 'Fix the roof', 'Checking'),
+              record('r2', 'Paint the gate', 'Draft'),
+              // Stuck: its chip is a sentence, which must wrap inside a narrow pane.
+              record('r3', 'Order the tiles', 'Draft', true),
+            ],
+          },
         },
       },
     },
@@ -2438,11 +2497,13 @@ const coasysCallsPage = (): Scenario => {
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
       shellStore: { collapsedLanes: [] },
-      modules: { call: { liveCalls: [{ recordId: 'call-3', count: 2 }] } },
+      modules: {
+        call: { liveCalls: [{ recordId: 'call-3', count: 2 }] },
+        transcribe: { exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id) },
+      },
       spaceStore: {
-        root: 'root',
+        currentSpace: { id: 'space-1', root: 'root' },
         spacePath: '/space/s1',
-        exportCallTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
       },
     },
   };
@@ -2460,7 +2521,7 @@ const coasysLockup = (): Scenario => {
     !!n &&
     typeof n === 'object' &&
     (n as SchemaNode).type === 'we-image' &&
-    JSON.stringify((n as SchemaNode).props?.src) === JSON.stringify({ $: 'templateStore.brand.mark' });
+    JSON.stringify((n as SchemaNode).props?.src) === JSON.stringify({ $: 'appearance.brand.mark' });
   // The band holding the mark: the node with the mark among its own children.
   const band = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
@@ -2478,7 +2539,7 @@ const coasysLockup = (): Scenario => {
       if (!n || typeof n !== 'object') return;
       const m = n as SchemaNode;
       if (isMark(m)) m.props = { ...m.props, id: `${which}-mark` };
-      if (m.type === 'we-text' && JSON.stringify(m.children) === JSON.stringify([{ $: 'templateStore.brand.name' }]))
+      if (m.type === 'we-text' && JSON.stringify(m.children) === JSON.stringify([{ $: 'appearance.brand.name' }]))
         m.props = { ...m.props, id: `${which}-name` };
       for (const v of Object.values(m)) (Array.isArray(v) ? v : [v]).forEach(walk);
     };
@@ -2547,9 +2608,9 @@ const coasysTreeDna = (): Scenario => {
       // A flow written, three records through it and two still running, and one put away: Social DNA
       // lists the first, and Active flows lists the two running in it, the latest first.
       workflowStore: {
-        workflows: [
-          { name: 'review', label: 'Review', archived: false, records: 3, running: 2, editable: true, managedBy: '' },
-          { name: 'old', label: 'Old process', archived: true, records: 4, running: 4, editable: true, managedBy: '' },
+        list: [
+          { name: 'review', label: 'Review', archived: false, records: 3, running: 2, editable: true, entities: [] },
+          { name: 'old', label: 'Old process', archived: true, records: 4, running: 4, editable: true, entities: [] },
         ],
         active: [
           {
@@ -2587,7 +2648,7 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       spaceStore: {
-        root: 'root',
+        currentSpace: { id: 'space-1', root: 'root' },
         members: [],
         spaceDefaultTemplateId: 'coasys-space',
         taskStates: [
@@ -2610,7 +2671,7 @@ const coasysTreeDna = (): Scenario => {
             retired: false,
           },
         ],
-        involvementTypes: [
+        involvementKinds: [
           {
             id: 'inv-doing',
             name: 'Doing it',
@@ -2621,13 +2682,15 @@ const coasysTreeDna = (): Scenario => {
             retired: false,
           },
         ],
+      },
+      policyStore: {
         policy: {
           loaded: true,
           sentences: ['Members can make anything.', 'People can change and delete what they made.'],
         },
       },
       shapeStore: { spaceShapes: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
-      // Another app's class, and WE's plumbing an older version wrote under another IRI, which is left out.
+      // Another app's class, and WE's plumbing an older version wrote under another IRI.
       datasetStore: {
         currentDatasetEntities: [
           { name: 'Placement', targetClass: 'old://Placement', properties: [] },
@@ -2636,7 +2699,7 @@ const coasysTreeDna = (): Scenario => {
       },
       recordStore: {
         // The space's own model and one of WE's blocks: the This space group, and the built-in group's vocabulary and Blocks.
-        creatableEntities: [
+        creatable: [
           {
             value: 'Hive',
             label: 'Hive',
@@ -2648,7 +2711,19 @@ const coasysTreeDna = (): Scenario => {
           },
           { value: 'TaskBlock', label: 'Task', icon: 'check-square', hue: 'green', group: 'Built in', via: 'form' },
         ],
-        plumbingClasses: ['Placement', 'Space', 'SignalType', 'TaskState'],
+        // As the record catalog answers it: the plumbing is WE's, so only the other app's class is foreign.
+        declared: [
+          { name: 'Hive', source: 'space', plumbing: false, properties: ['name', 'frames'], shapeId: 'shape-hive' },
+          { name: 'Placement', source: 'core', plumbing: true, properties: [] },
+          { name: 'TaskBlock', source: 'core', plumbing: false, properties: [] },
+          {
+            name: 'Question',
+            source: 'foreign',
+            plumbing: false,
+            properties: [],
+            targetClass: 'conv://Question',
+          },
+        ],
         displays: {
           Question: { label: 'Question', icon: 'cube', fields: [] },
           Hive: {
@@ -2860,7 +2935,6 @@ const devicesEncMismatch = (): Scenario => {
       deviceStore: {
         devices: [row('d2', true, 1), row('d1', false, 0)],
         devicesLoaded: true,
-        validCount: 2,
         canManage: false,
         canShowCode: false,
         // What the store answers while `encMismatch` holds, a master key waiting or not.
@@ -3104,7 +3178,7 @@ const coasysSpaceFeed = (): Scenario => {
       ...feed.stores,
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
       // The space's own channel, with a call already held, so the page draws the Feed alone.
-      spaceStore: { root: 'root-1', rootLoaded: true },
+      spaceStore: { currentSpace: { id: 'space-1', root: 'root-1' } },
     },
     tables: { CollectionBlock: [{ id: 'call-1', title: 'Monday sync', kind: 'call' }] },
   };
@@ -3113,7 +3187,7 @@ const coasysSpaceFeed = (): Scenario => {
 /**
  * The space settings panel over a store that hands out plain lists, rebuilt on every change.
  *
- * `spaceStore.spaceList` and `spaceStore.spaceModuleSettings` are built afresh here each time
+ * `spaceStore.spaces` (`shell.spaces`) and `spaceStore.spaceModuleSettings` are built afresh here each time
  * anything in them changes — new arrays of new objects, as a memo makes them — with nothing held
  * between one answer and the next. What keeps a row's mount, and the half-typed name in it, is the
  * renderer keeping rows by `id`; this is the page that broke when nothing did.
@@ -3123,24 +3197,16 @@ const spaceSettingsRows = (): Scenario => {
   const [recording, setRecording] = createSignal(false);
   const spaceRow = () => ({
     id: 'space-1',
+    spaceId: 'space-1',
+    recordId: 'urn:space-1',
     ...space(),
     avatar: '',
     kind: 'shared',
-    isWeSpace: true,
     loading: false,
     canAdminister: true,
-    modules: [],
-    views: [],
-    usesSections: true,
     location: null,
     defaultTemplateId: '',
     defaultThemeId: '',
-    templateOverride: '',
-    themeOverride: '',
-    shareLink: '',
-    guestLink: '',
-    sharing: '',
-    shareError: '',
   });
   const settingRow = (key: string, label: string, value: boolean) => ({
     id: `call.${key}`,
@@ -3162,11 +3228,18 @@ const spaceSettingsRows = (): Scenario => {
       datasetStore: { currentDataset: { id: 'space-1' } },
       shellStore: { spaceSettingsTab: 'about' },
       spaceStore: {
-        mutedDids: [],
-        members: [],
-        get spaceList() {
+        get spaces() {
           return [spaceRow()];
         },
+        // What WE's settings show of the space beside its row: built afresh too, as a memo makes it.
+        get spaceFeatures() {
+          return {
+            'space-1': { modules: [], views: [], usesSections: true, templateOverride: '', themeOverride: '' },
+          };
+        },
+        mutedDids: [],
+        members: [],
+        spaceInvites: { 'space-1': { shareLink: '', guestLink: '', sharing: '', shareError: '' } },
         get spaceModuleSettings() {
           return [settingRow('record', 'Record calls', recording()), settingRow('captions', 'Show captions', true)];
         },
@@ -3214,27 +3287,25 @@ const spacePeople = (): Scenario => ({
     spaceStore: {
       mutedDids: [],
       memberDids: ['did:test:ann', 'did:test:ben', 'did:test:cy'],
-      spaceList: [
+      spaces: [
         {
           id: 'space-1',
+          spaceId: 'space-1',
           name: 'Riverside',
           description: '',
           avatar: '',
           kind: 'shared',
-          isWeSpace: true,
           loading: false,
           canAdminister: true,
-          modules: [],
-          views: [],
-          usesSections: true,
           location: null,
         },
       ],
+      spaceFeatures: { 'space-1': { modules: [], views: [], usesSections: true } },
       spaceModuleSettings: [],
       myModuleSettings: [],
       agentModuleSettings: [],
-      policy: { loaded: true, preset: 'community', sentences: [] },
     },
+    policyStore: { policy: { loaded: true, preset: 'community', sentences: [] } },
   },
 });
 
@@ -3361,6 +3432,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
+  'spaceGate:join': () => spaceGateScenario('join'),
+  'spaceGate:initialize': () => spaceGateScenario('initialize'),
+  'spaceGate:coasys': () =>
+    spaceGateScenario('join', BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {}),
   'coasys:tree-dna': coasysTreeDna,
   'profile:pages': profilePages,
   'settings:devices-enc-mismatch': devicesEncMismatch,
@@ -3401,6 +3476,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'tone:held-accent': heldAccent,
   // Nothing of its own: for a case that mounts something else into the page, such as a panel.
   blank: () => ({ node: { type: 'Column' }, tables: {} }),
+  // Mounted by the case itself, through `recordFormProbe`: three forms over one real composition.
+  'perf:recordForm': () => ({ node: { type: 'Column' }, tables: {} }),
   'perf:theme-drag': themeLabPage,
   'ds:component-tier': componentTier,
   'ds:settings-reach': settingsReach,

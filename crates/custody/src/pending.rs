@@ -13,7 +13,8 @@
 //! Beside it, the same way, the **retry list of master-key pushes** (`<dir>/pending-pushes.json`):
 //! a master key this computer is putting into another device's inbox (the person chose "Keep the
 //! master key on this device" while linking it, or said yes to its request) is listed here before
-//! the put and forgotten once the store takes it, so a push the app did not see through is tried
+//! the put and forgotten once the store answers it (takes it, or refuses it for good: any refusal
+//! but a 5xx or 429), so a push the app did not see through is tried
 //! again at the next start and unlock (`flows::master::retry_pushes`). Each entry is an identity and
 //! a device key id: no secret — every try seals the master key current then.
 //!
@@ -23,10 +24,11 @@
 //!
 //! And each **signed key-log event not yet seen in a served log** (`<dir>/pending-publishes.json`,
 //! [`Vault::keep_publish`]), one per identity, so a publish whose answer was lost is sent again
-//! rather than signed over. Public data. An event whose publish the store refused
-//! ([`Vault::mark_publish_refused`]) stays kept with `"refused": true` beside its own members, so
-//! that no later start sends it again; the member is absent otherwise, and keeping an event again
-//! clears it.
+//! rather than signed over. Keeping is a compare-and-set against that slot and the head mark
+//! below, so of two flows that signed on the same log only one publishes. Public data. An event
+//! whose publish the store refused ([`Vault::mark_publish_refused`]) stays kept with
+//! `"refused": true` beside its own members, so that no later start sends it again; the member is
+//! absent otherwise, and keeping an event again clears it.
 //!
 //! And the **custody epochs** (`<dir>/custody-epochs.json`, [`Epoch`]): per identity, how many
 //! times its kept master key changed here, bumped under the folder's lock by the vault.
@@ -36,7 +38,10 @@
 //! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]: the version,
 //! the receipt's seq, and the counters of the recovery attestations and of the devices' holder
 //! facts, `holderFacts`), so an executor or a store serving back an older one is refused. Public
-//! numbers and hashes, no secret.
+//! numbers and hashes, no secret. Noting a head is a compare-and-set under the exclusive folder
+//! lock ([`Vault::mark_head_used`]): another hash at the marked seq changes nothing and is answered
+//! `false`, so of two flows that read two different events at one seq only the first to note its
+//! head goes on.
 //!
 //! The epochs and the marks are not lists that may empty: what they hold is what a missing one
 //! would undo (a forget at an epoch counted again from nothing, a rolled-back record or log taken
@@ -63,6 +68,7 @@
 //! [`Vault::keep_publish`]: ad4m_identity_client::Vault::keep_publish
 //! [`Vault::mark_publish_refused`]: ad4m_identity_client::Vault::mark_publish_refused
 //! [`Vault::head_used`]: ad4m_identity_client::Vault::head_used
+//! [`Vault::mark_head_used`]: ad4m_identity_client::Vault::mark_head_used
 //! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
 
 use std::collections::BTreeMap;
@@ -83,6 +89,9 @@ pub const PUSHES_FILE_NAME: &str = "pending-pushes.json";
 
 /// The record high-water marks' file inside the custody folder.
 pub const SEEN_FILE_NAME: &str = "record-seen.json";
+
+/// The identities whose record is still to be told what this computer keeps of their master key.
+pub const OWED_FILE_NAME: &str = "owed-marks.json";
 
 /// The custody epochs' file inside the custody folder.
 pub const EPOCHS_FILE_NAME: &str = "custody-epochs.json";
@@ -287,6 +296,7 @@ pub struct Lists {
     seen: Vec<RecordMark>,
     heads: Vec<HeadMark>,
     epochs: Vec<Epoch>,
+    owed: Vec<String>,
 }
 
 /// The custody folder's lock, held exclusively until dropped ([`PendingIncepts::exclusive`]).
@@ -300,6 +310,31 @@ pub struct Exclusive<'a> {
 }
 
 impl Exclusive<'_> {
+    /// Keeps that the record is to be told what this computer keeps of `scid`'s master key, until
+    /// [`PendingIncepts::mark_landed`]. The vault notes it before it changes the kept key.
+    pub fn owe_mark(&mut self, scid: &str) -> Result<(), VaultError> {
+        self.change_owed(|owed| {
+            if !owed.iter().any(|s| s == scid) {
+                owed.push(scid.to_string());
+            }
+        })
+    }
+
+    fn change_owed(&mut self, edit: impl FnOnce(&mut Vec<String>)) -> Result<(), VaultError> {
+        match (&mut self.lists, self.dir) {
+            (Some(lists), _) => {
+                edit(&mut lists.owed);
+                Ok(())
+            }
+            (None, Some(dir)) => {
+                let mut owed = read(dir, OWED_FILE_NAME)?;
+                edit(&mut owed);
+                write(dir, OWED_FILE_NAME, &owed)
+            }
+            (None, None) => Err(unavailable("no custody folder")),
+        }
+    }
+
     /// `scid`'s custody epoch: 0 while no entry was ever made for it here (no key of it kept or
     /// staged yet, or kept only by a build before epochs were). An entry this folder made and
     /// has lost is an error, never 0, as is a file of epochs that has gone: the folder notes each
@@ -335,18 +370,24 @@ impl Exclusive<'_> {
     }
 
     /// Makes `scid`'s entry when none was ever made, in a fresh incarnation; one that is there
-    /// is left as it is (a stage does not change the kept key). Taken before a key of `scid` is
-    /// first staged, so the promote that follows finds the entry it bumps. A lost entry or file
+    /// keeps its value (a stage does not change the kept key), and is noted if a stop between its
+    /// first write and its note left it unnoted. Taken before a key of `scid` is first staged, so
+    /// the promote that follows finds the entry it bumps, or finds it lost. A lost entry or file
     /// is an error, as for [`epoch`](Self::epoch). Answers the epoch.
     pub fn establish_epoch(&mut self, scid: &str) -> Result<u64, VaultError> {
         let mut counted = self.epochs(false)?;
-        if let Some(epoch) = counted.find(scid)? {
-            return Ok(epoch.value());
+        let (value, noted) = match counted.find(scid)? {
+            Some(epoch) => (epoch.value(), counted.noted.iter().any(|s| s == scid)),
+            None => {
+                let epoch = Epoch::fresh(scid);
+                let value = epoch.value();
+                counted.epochs.push(epoch);
+                (value, false)
+            }
+        };
+        if !noted {
+            self.keep_epochs(counted.epochs)?;
         }
-        let epoch = Epoch::fresh(scid);
-        let value = epoch.value();
-        counted.epochs.push(epoch);
-        self.keep_epochs(counted.epochs)?;
         Ok(value)
     }
 
@@ -542,20 +583,70 @@ impl PendingIncepts {
         )
     }
 
+    /// Whether the record is still to be told what this computer keeps of `scid`'s master key
+    /// ([`Exclusive::owe_mark`]).
+    pub fn mark_owed(&self, scid: &str) -> Result<bool, VaultError> {
+        let owed = self.read_one(OWED_FILE_NAME, |m| m.owed.clone())?;
+        Ok(owed.iter().any(|s: &String| s == scid))
+    }
+
+    /// The owed mark of `scid` landed, written from what was kept at custody `epoch`: it stays
+    /// owed when the kept key has changed since. The epoch is compared and the debt removed under
+    /// one lock, so a key kept in between keeps its own debt.
+    pub fn mark_landed(&self, scid: &str, epoch: u64) -> Result<(), VaultError> {
+        let mut folder = self.exclusive()?;
+        if folder.epoch(scid)? != epoch {
+            return Ok(());
+        }
+        folder.change_owed(|owed| owed.retain(|s| s != scid))
+    }
+
     /// Keeps `event` until a served log shows it, in the one slot of its identity, not marked
-    /// refused (also when it is the event the slot held).
-    pub fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
-        self.change(
-            PUBLISHES_FILE_NAME,
-            |m| &mut m.publishes,
-            |kept: &mut Vec<KeptPublish>| {
-                kept.retain(|k| k.event.scid != event.scid);
-                kept.push(KeptPublish {
-                    event: event.clone(),
-                    refused: false,
-                });
-            },
-        )
+    /// refused (also when it is the event the slot held). A compare-and-set: it keeps nothing and
+    /// answers `false` when another flow signed first, that is when the head mark
+    /// ([`head_used`](Self::head_used)) is at `event.seq` or past it with another event, or the
+    /// slot holds another event at `event.seq` or past it that is not at `replaces`. The mark is
+    /// read and the slot written under one lock. A lost mark is an error.
+    pub fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
+        let offered = KeptPublish {
+            event: event.clone(),
+            refused: false,
+        };
+        let keep = |mark: Option<HeadMark>, kept: &mut Vec<KeptPublish>| {
+            let marked = mark.is_some_and(|mark| {
+                mark.head.seq >= event.seq && !offered.is_at(&event.scid, &mark.head)
+            });
+            let taken = kept.iter().any(|k| {
+                k.event.scid == event.scid
+                    && k.event.seq >= event.seq
+                    && k.event != *event
+                    && !replaces.is_some_and(|place| k.is_at(&event.scid, place))
+            });
+            if marked || taken {
+                return false;
+            }
+            kept.retain(|k| k.event.scid != event.scid);
+            kept.push(offered.clone());
+            true
+        };
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _exclusive = lock_folder(dir, true)?;
+                let mark = noted_mark(dir, HEAD_USED_FILE_NAME, &event.scid)?;
+                let mut kept = read(dir, PUBLISHES_FILE_NAME)?;
+                let answer = keep(mark, &mut kept);
+                if answer {
+                    write(dir, PUBLISHES_FILE_NAME, &kept)?;
+                }
+                Ok(answer)
+            }
+            PendingIncepts::Memory(lists) => {
+                let mut lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let mark = lists.heads.iter().find(|m| m.scid == event.scid).cloned();
+                Ok(keep(mark, &mut lists.publishes))
+            }
+        }
     }
 
     /// The kept event of `scid`.
@@ -687,14 +778,19 @@ impl PendingIncepts {
         Ok(mark.map(|m| m.head))
     }
 
-    /// Notes `head` for `scid`. The mark only rises: a head at or below its seq leaves it.
-    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+    /// Notes `head` for `scid`. A compare-and-set, read and written under one lock: it changes
+    /// nothing and answers `false` when the mark holds another hash at `head.seq`. Else it answers
+    /// `true`; the mark only rises, so a head below its seq leaves it. A lost mark is an error.
+    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
         self.change_noted(
             HEAD_USED_FILE_NAME,
             false,
             |m| &mut m.heads,
             |marks: &mut Vec<HeadMark>, noted: &[String]| {
                 match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) if mark.head.seq == head.seq => {
+                        return Ok(mark.head.hash == head.hash)
+                    }
                     Some(mark) if mark.head.seq < head.seq => mark.head = head.clone(),
                     Some(_) => {}
                     None if noted.iter().any(|s| s == scid) => {
@@ -705,7 +801,7 @@ impl PendingIncepts {
                         head: head.clone(),
                     }),
                 }
-                Ok(())
+                Ok(true)
             },
         )
     }
@@ -722,16 +818,7 @@ impl PendingIncepts {
             PendingIncepts::File { dir, lock } => {
                 let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
                 let _shared = lock_folder(dir, false)?;
-                let (items, noted): (Vec<M>, Vec<String>) = match read_noted(dir, file)? {
-                    Noted::Read(items, noted) => (items, noted),
-                    Noted::Never => return Ok(None),
-                    Noted::Lost(_) => return Err(lost_file(file)),
-                };
-                match items.into_iter().find(|m| m.scid() == scid) {
-                    Some(mark) => Ok(Some(mark)),
-                    None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid, file)),
-                    None => Ok(None),
-                }
+                noted_mark(dir, file, scid)
             }
             PendingIncepts::Memory(lists) => {
                 let lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
@@ -811,6 +898,25 @@ impl PendingIncepts {
                 edit(items, &noted)
             }
         }
+    }
+}
+
+/// `scid`'s entry of `file`, one that must not go missing: `None` when none was ever made, an
+/// error when the file, or the entry of a noted identity, is gone. Read under the folder's lock.
+fn noted_mark<M: Mark>(
+    dir: &std::path::Path,
+    file: &str,
+    scid: &str,
+) -> Result<Option<M>, VaultError> {
+    let (items, noted): (Vec<M>, Vec<String>) = match read_noted(dir, file)? {
+        Noted::Read(items, noted) => (items, noted),
+        Noted::Never => return Ok(None),
+        Noted::Lost(_) => return Err(lost_file(file)),
+    };
+    match items.into_iter().find(|m| m.scid() == scid) {
+        Some(mark) => Ok(Some(mark)),
+        None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid, file)),
+        None => Ok(None),
     }
 }
 
@@ -1232,6 +1338,38 @@ mod tests {
         assert!(folder.epoch("QmB").as_ref().is_err_and(is_lost_epoch));
     }
 
+    /// A first stage stopped between the epoch and its note, then tried again: the retry notes
+    /// the epoch it found, so a file lost before the promote reads as lost, never as no epoch.
+    #[test]
+    fn a_retried_stage_notes_the_epoch_a_stop_left_unnoted() {
+        use ad4m_identity_client::Vault as _;
+        let dir = tempfile::tempdir().unwrap();
+        let vault = crate::vault::DesktopVault::new(
+            Box::new(crate::store::MemoryStore::as_kind(
+                crate::store::StoreKind::Keychain,
+            )),
+            PendingIncepts::file(dir.path()),
+        );
+        let flow = vault.unlocking(None);
+        let stage = || {
+            flow.stage_master(
+                "QmA",
+                1,
+                ad4m_identity_client::Secret::new([5u8; 32]),
+                &ad4m_identity_client::StageToken([1; 16]),
+            )
+        };
+        {
+            let _crash = Blocked::write_of(dir.path(), METADATA_FILE_NAME);
+            assert!(stage().is_err());
+        }
+        stage().unwrap();
+        assert_eq!(noted_epochs(dir.path()), ["QmA"]);
+        std::fs::remove_file(dir.path().join(EPOCHS_FILE_NAME)).unwrap();
+        let promoted = flow.promote_master("QmA", 1);
+        assert!(promoted.as_ref().is_err_and(is_lost_epoch), "{promoted:?}");
+    }
+
     /// A change of an entry that is there, stopped before it is written, leaves the entry it
     /// had: the next change counts on from it.
     #[test]
@@ -1326,8 +1464,8 @@ mod tests {
 
         let reopened = PendingIncepts::file(dir.path());
         // At or below its seq, whatever the hash, the mark stays.
-        reopened.mark_head_used("QmA", &head(&b, 3)).unwrap();
-        reopened.mark_head_used("QmA", &head(&b, 1)).unwrap();
+        assert!(!reopened.mark_head_used("QmA", &head(&b, 3)).unwrap());
+        assert!(reopened.mark_head_used("QmA", &head(&b, 1)).unwrap());
         assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&a, 3)));
         reopened.mark_head_used("QmA", &head(&b, 4)).unwrap();
         assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&b, 4)));
@@ -1343,6 +1481,47 @@ mod tests {
         assert_eq!(memory.head_used("QmA").unwrap(), Some(head(&a, 2)));
     }
 
+    /// Every row of the compare-and-set, each call on what `open` answers: a reopened store for
+    /// the file, so what a row reads is what an earlier one left on disk.
+    fn head_mark_compare_and_set<P: std::ops::Deref<Target = PendingIncepts>>(
+        open: impl Fn() -> P,
+    ) {
+        let (a, b) = (incept(1), incept(2));
+        let head = |event: &Event, seq| Head {
+            seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let mark = |head: &Head| open().mark_head_used("QmA", head).unwrap();
+        let marked = || open().head_used("QmA").unwrap();
+
+        // None yet: stored.
+        assert!(mark(&head(&a, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // The same seq and hash: nothing to do.
+        assert!(mark(&head(&a, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // The same seq, another hash: refused, and the mark stays.
+        assert!(!mark(&head(&b, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A lower seq than the mark, whatever its hash: nothing to do.
+        assert!(mark(&head(&b, 1)));
+        assert!(mark(&head(&a, 1)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A higher seq: stored, and compared against from then on.
+        assert!(mark(&head(&b, 3)));
+        assert_eq!(marked(), Some(head(&b, 3)));
+        assert!(!mark(&head(&a, 3)));
+        assert_eq!(marked(), Some(head(&b, 3)));
+    }
+
+    #[test]
+    fn marking_a_head_is_a_compare_and_set_in_the_file_and_memory_stores() {
+        let dir = tempfile::tempdir().unwrap();
+        head_mark_compare_and_set(|| Box::new(PendingIncepts::file(dir.path())));
+        let memory = PendingIncepts::memory();
+        head_mark_compare_and_set(|| &memory);
+    }
+
     #[test]
     fn a_kept_publish_survives_reopening_and_only_its_own_place_ends_it() {
         let dir = tempfile::tempdir().unwrap();
@@ -1352,8 +1531,8 @@ mod tests {
             hash: event_hash(event).unwrap(),
         };
         let pending = PendingIncepts::file(dir.path());
-        pending.keep_publish(&a).unwrap();
-        pending.keep_publish(&b).unwrap();
+        assert!(pending.keep_publish(&a, None).unwrap());
+        assert!(pending.keep_publish(&b, None).unwrap());
         drop(pending);
 
         let reopened = PendingIncepts::file(dir.path());
@@ -1414,8 +1593,8 @@ mod tests {
             assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
             assert_eq!(pending.pending_publish(&a.scid).unwrap(), None);
 
-            pending.keep_publish(&a).unwrap();
-            pending.keep_publish(&b).unwrap();
+            assert!(pending.keep_publish(&a, None).unwrap());
+            assert!(pending.keep_publish(&b, None).unwrap());
             assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
             // Another hash, another seq, another identity: not the kept event's place.
             pending.mark_publish_refused(&a.scid, &place(&b)).unwrap();
@@ -1442,7 +1621,7 @@ mod tests {
         assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
 
         // Keeping the same event again is a new keep: not refused.
-        reopened.keep_publish(&a).unwrap();
+        assert!(reopened.keep_publish(&a, None).unwrap());
         assert!(!reopened.publish_refused(&a.scid, &place(&a)).unwrap());
 
         reopened.mark_publish_refused(&a.scid, &place(&a)).unwrap();
@@ -1469,7 +1648,146 @@ mod tests {
         assert_eq!(pending.pending_publish(&a.scid).unwrap(), Some(a.clone()));
         assert!(!pending.publish_refused(&a.scid, &place).unwrap());
         // An unrefused keep writes that same form.
-        pending.keep_publish(&a).unwrap();
+        assert!(pending.keep_publish(&a, None).unwrap());
         assert_eq!(std::fs::read(&file).unwrap(), bare);
+    }
+
+    /// An event of one identity at `seq`, its content set by `entropy`.
+    fn signed(entropy: u8, seq: u64) -> Event {
+        Event {
+            scid: "QmA".into(),
+            seq,
+            ..incept(entropy)
+        }
+    }
+
+    fn place_of(event: &Event) -> Head {
+        Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        }
+    }
+
+    /// The file store and the memory store, each in a state of its own, under `test`.
+    fn each_store(test: impl Fn(PendingIncepts)) {
+        let dir = tempfile::tempdir().unwrap();
+        test(PendingIncepts::file(dir.path()));
+        test(PendingIncepts::memory());
+    }
+
+    #[test]
+    fn a_head_mark_at_or_past_the_seq_with_another_event_keeps_nothing() {
+        for marked_seq in [2, 3] {
+            each_store(|pending| {
+                let first = signed(1, marked_seq);
+                pending.mark_head_used("QmA", &place_of(&first)).unwrap();
+                assert!(!pending.keep_publish(&signed(2, 2), None).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), None);
+                // Naming the marked event as replaced does not get past the mark.
+                let place = place_of(&first);
+                assert!(!pending.keep_publish(&signed(2, 2), Some(&place)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), None);
+                // The next seq is past the mark.
+                let next = signed(2, marked_seq + 1);
+                assert!(pending.keep_publish(&next, None).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(next));
+            });
+        }
+        // The marked event itself is taken.
+        each_store(|pending| {
+            let marked = signed(1, 2);
+            pending.mark_head_used("QmA", &place_of(&marked)).unwrap();
+            assert!(pending.keep_publish(&marked, None).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(marked));
+        });
+    }
+
+    #[test]
+    fn another_kept_event_at_or_past_the_seq_is_replaced_only_when_named() {
+        for held_seq in [2, 3] {
+            each_store(|pending| {
+                let (held, other) = (signed(1, held_seq), signed(2, 2));
+                assert!(pending.keep_publish(&held, None).unwrap());
+                pending
+                    .mark_publish_refused("QmA", &place_of(&held))
+                    .unwrap();
+                // Not named, or another place named: nothing is kept, the slot stays as it was.
+                assert!(!pending.keep_publish(&other, None).unwrap());
+                let elsewhere = place_of(&other);
+                assert!(!pending.keep_publish(&other, Some(&elsewhere)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(held.clone()));
+                assert!(pending.publish_refused("QmA", &place_of(&held)).unwrap());
+                // Named: replaced.
+                let place = place_of(&held);
+                assert!(pending.keep_publish(&other, Some(&place)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(other));
+            });
+        }
+        // An event under the new one's seq needs no naming.
+        each_store(|pending| {
+            assert!(pending.keep_publish(&signed(1, 1), None).unwrap());
+            assert!(pending.keep_publish(&signed(2, 2), None).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(signed(2, 2)));
+        });
+    }
+
+    #[test]
+    fn the_kept_event_is_taken_again_and_no_longer_refused() {
+        each_store(|pending| {
+            let event = signed(1, 2);
+            let place = place_of(&event);
+            assert!(pending.keep_publish(&event, None).unwrap());
+            pending.mark_publish_refused("QmA", &place).unwrap();
+            assert!(pending.keep_publish(&event, None).unwrap());
+            assert!(!pending.publish_refused("QmA", &place).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(event));
+        });
+    }
+
+    #[test]
+    fn the_compare_and_set_holds_after_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = || PendingIncepts::file(dir.path());
+        let (held, other) = (signed(1, 2), signed(2, 2));
+        assert!(open().keep_publish(&held, None).unwrap());
+        open()
+            .mark_publish_refused("QmA", &place_of(&held))
+            .unwrap();
+        assert!(!open().keep_publish(&other, None).unwrap());
+        assert_eq!(open().pending_publish("QmA").unwrap(), Some(held.clone()));
+        assert!(open().keep_publish(&held, None).unwrap());
+        assert!(!open().publish_refused("QmA", &place_of(&held)).unwrap());
+        assert!(open().keep_publish(&other, Some(&place_of(&held))).unwrap());
+        // The other flow's event landed: the mark alone refuses, with the slot empty.
+        open().publish_done("QmA", &place_of(&other)).unwrap();
+        open().mark_head_used("QmA", &place_of(&other)).unwrap();
+        assert!(!open().keep_publish(&held, None).unwrap());
+        assert_eq!(open().pending_publish("QmA").unwrap(), None);
+        // A lost marks file is an error, and nothing is kept over it.
+        std::fs::remove_file(dir.path().join(HEAD_USED_FILE_NAME)).unwrap();
+        assert!(open().keep_publish(&signed(1, 3), None).is_err());
+        assert_eq!(open().pending_publish("QmA").unwrap(), None);
+    }
+
+    #[test]
+    fn of_flows_signing_at_one_seq_at_once_one_keeps() {
+        // Each its own `PendingIncepts`, as two apps' custody services are.
+        let dir = tempfile::tempdir().unwrap();
+        let events: Vec<Event> = (10..18).map(|entropy| signed(entropy, 2)).collect();
+        let took: usize = std::thread::scope(|scope| {
+            let flows: Vec<_> = events
+                .iter()
+                .map(|event| {
+                    let dir = dir.path();
+                    scope
+                        .spawn(move || PendingIncepts::file(dir).keep_publish(event, None).unwrap())
+                })
+                .collect();
+            flows
+                .into_iter()
+                .map(|flow| usize::from(flow.join().unwrap()))
+                .sum()
+        });
+        assert_eq!(took, 1);
     }
 }

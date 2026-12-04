@@ -5,7 +5,7 @@
  * the same compiler and engine the in-memory backend uses. A post written on my laptop is mine on
  * my desktop; a muted author stays out; somebody else's post is never mine.
  */
-import { compileQuery, executeQueryIR, type FlatQuery } from '@we/backend-shared';
+import { compileQuery, executeQueryIR, type FlatQuery } from '@we/query';
 import { pruneUnresolvedWhere } from '@we/schema-shared';
 import { instagramTemplate, twitterTemplate } from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
