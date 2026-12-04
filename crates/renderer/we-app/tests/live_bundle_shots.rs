@@ -98,7 +98,9 @@ fn live_bundle_shots() {
                 .iter()
                 .map(|w| w.to_string())
                 .filter(|w| {
-                    we_contracts_names().iter().any(|ns| w.contains(&format!("{ns}.")))
+                    we_contracts_names()
+                        .iter()
+                        .any(|ns| w.contains(&format!("{ns}.")))
                 })
                 .collect();
             let mut harness = Harness::builder()
@@ -121,7 +123,11 @@ fn live_bundle_shots() {
             let image = harness.render().expect("wgpu render");
             let file = out.join(format!("{route}-{theme_id}.png"));
             image.save(&file).expect("write png");
-            println!("{} ({} contract warnings)", file.display(), contract_warnings.len());
+            println!(
+                "{} ({} contract warnings)",
+                file.display(),
+                contract_warnings.len()
+            );
             for w in contract_warnings.iter().take(10) {
                 println!("  {w}");
             }
