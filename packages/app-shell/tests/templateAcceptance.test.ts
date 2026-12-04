@@ -291,7 +291,7 @@ describe('the console lines a blocked template is reported with', () => {
     expect(describeAcceptance(accepted, 'a space')[0]).toMatch(/^Template "Test" from a space refers to/);
   });
 
-  it('says a raw store path is no longer part of the template API, and what to write instead', () => {
+  it('says a raw store path is not part of the template API, and what to write instead', () => {
     // Chrome grants everything, so the only reason these are blocked is that the surface has no
     // such member — which is not a permissions problem and should not read as one.
     const accepted = acceptTemplate(
@@ -304,8 +304,18 @@ describe('the console lines a blocked template is reported with', () => {
     expect(accepted.blocked.map((reference) => reference.group)).toEqual([null, null]);
     expect(describeAcceptance(accepted, 'your library', library)).toEqual([
       'Template "My Coasys" (my-coasys) from your library refers to spaceStore.currentSpace.name, ' +
-        'shellStore.provideAppPages, which are no longer part of the template API. ' +
+        'shellStore.provideAppPages, which are not part of the template API. ' +
         'Write instead: spaceStore.currentSpace.name → spaceSettings.currentSpace.name.',
+    ]);
+  });
+
+  it('does not call a member that never existed retired', () => {
+    const accepted = acceptTemplate(
+      wellFormed([{ type: 'we-button', props: { onClick: { $invoke: 'sessionStore.noSuchThing' } } }]),
+      { origin: 'your library', grants: CHROME_TIER },
+    );
+    expect(describeAcceptance(accepted, 'your library', library)).toEqual([
+      'Template "My Coasys" (my-coasys) from your library refers to sessionStore.noSuchThing, which is not part of the template API.',
     ]);
   });
 

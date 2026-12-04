@@ -232,8 +232,9 @@ export function templateIdentityOf(decoded: unknown): TemplateIdentity {
  *
  * `template` names the template in each line; without it the name and id the schema gives itself are
  * used. A blocked reference is worded by why: one with a group is a member the tier does not grant;
- * one without is not on the template surface at all — a store path that is no longer part of the
- * template API, named with what to write instead where something keeps its behaviour, or an
+ * one without is not on the template surface at all — a store path that is not part of the template
+ * API (retired, or never there: a typo reads the same), named with what to write instead where
+ * something keeps its behaviour, or an
  * operation the app does not have.
  */
 export function describeAcceptance(
@@ -254,15 +255,18 @@ export function describeAcceptance(
   const unknownOps = acceptance.blocked.filter(
     (reference) => reference.group === null && /^ops\./.test(reference.path),
   );
-  const retired = acceptance.blocked.filter((reference) => reference.group === null && !/^ops\./.test(reference.path));
+  // Not on the surface: retired, or never there at all. Only a mapped one is known to have moved.
+  const offSurface = acceptance.blocked.filter(
+    (reference) => reference.group === null && !/^ops\./.test(reference.path),
+  );
 
-  if (retired.length) {
-    const swaps = retired.flatMap((reference) => {
+  if (offSurface.length) {
+    const swaps = offSurface.flatMap((reference) => {
       const instead = templateApiEquivalent(reference.path);
       return instead ? [`${reference.path} → ${instead}`] : [];
     });
     lines.push(
-      `${label} refers to ${paths(retired)}, which ${retired.length === 1 ? 'is' : 'are'} no longer part of the template API.` +
+      `${label} refers to ${paths(offSurface)}, which ${offSurface.length === 1 ? 'is' : 'are'} not part of the template API.` +
         (swaps.length ? ` Write instead: ${swaps.join('; ')}.` : ''),
     );
   }
