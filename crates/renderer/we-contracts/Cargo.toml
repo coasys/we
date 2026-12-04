@@ -1,0 +1,14 @@
+[package]
+name = "we-contracts"
+version = "0.1.0"
+edition = "2021"
+description = "WE host contracts in Rust: the typed spec parsed from docs/spec/host-contracts/contracts.json and docs/spec/host-functions/functions.json, the UI-side contracts implemented over an in-memory host, and the contract namespaces bound into the template runtime"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+we-expr.workspace = true
+we-screen.workspace = true
+we-template.workspace = true

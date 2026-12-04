@@ -6404,6 +6404,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "we-contracts"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+ "we-expr",
+ "we-screen",
+ "we-template",
+]
+
+[[package]]
 name = "we-data"
 version = "0.1.0"
 dependencies = [
@@ -6504,6 +6516,7 @@ name = "we-session"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "we-contracts",
  "we-expr",
  "we-legacy",
  "we-metrics",
