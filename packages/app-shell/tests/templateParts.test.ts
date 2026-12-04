@@ -228,6 +228,13 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     screen.members.switchTemplate('sections-c');
     expect(navigated.at(-1)).toBe('/space/space');
 
+    // A page of its own further down names no section: from `events`, the section is still kept.
+    const nested = { ...mixed, id: 'nested', routes: [{ path: '$views' }, { path: 'canvas/events', type: 'we-text' }] };
+    screen.replaceTemplate(nested as TemplateSchema);
+    segments = ['space', 'space', 'events'];
+    screen.members.switchTemplate('sections-c');
+    expect(navigated.at(-1)).toBe('/space/space/events');
+
     // And from one of its sections, the section is kept.
     screen.replaceTemplate(mixed as TemplateSchema);
     segments = ['space', 'space', 'events'];

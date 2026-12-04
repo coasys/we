@@ -194,17 +194,20 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
   }
 
   /*
-    Whether a template's own routes name this address segment. A template can host the space's
-    sections and have pages of its own beside them; the sections are expanded from the marker
-    (`$views`) when the template is drawn, so a segment its written routes name is one of its own
-    pages, never a section.
+    Whether a template's own routes name this address segment as a page. A template can host the
+    space's sections and have pages of its own beside them; the sections are expanded from the marker
+    (`$views`) when the template is drawn, so a segment its written routes begin with is one of its
+    own pages, never a section. Only where a route begins counts: `canvas/events` is a page of
+    `canvas`, and says nothing about an `events` section. A route with no path of its own (a layout)
+    passes its children's paths through.
   */
   function namesOwnPage(routes: RouteSchema[] | undefined, segment: string): boolean {
-    return (routes ?? []).some(
-      (route) =>
-        (route.path !== VIEWS_MARKER && (route.path ?? '').split('/').includes(segment)) ||
-        namesOwnPage(route.routes, segment),
-    );
+    return (routes ?? []).some((route) => {
+      const path = (route.path ?? '').replace(/^\/+/, '');
+      if (path === VIEWS_MARKER) return false;
+      if (!path) return namesOwnPage(route.routes, segment);
+      return path.split('/')[0] === segment;
+    });
   }
 
   // Per-template last-view memory — remembers which view segment (e.g. 'globe', 'chat')
