@@ -56,14 +56,7 @@ export {
   type ReifiedEdgeSpec,
   reifiedEdgeFrom,
 } from './reified';
-export {
-  canvasPlugins,
-  canvasSeed,
-  type CanvasSeedOptions,
-  PLACEMENT_UNSET,
-  placementPosition,
-  placementStyle,
-} from './canvas';
+export { canvasSeed, type CanvasSeedOptions, PLACEMENT_UNSET, placementPosition, placementStyle } from './canvas';
 export {
   type Aggregate,
   effectiveAggregate,
@@ -88,7 +81,7 @@ export { type PlacementRow, placementsFor, resolvePlacement } from './placements
 export { datasetSeed, querySeed, schemaSeed } from './seeds';
 export type { QuerySeedOptions, SchemaSeedOptions } from './seeds';
 
-import { canvasPlugins } from './canvas';
+import { canvasSeed } from './canvas';
 import { collectionExpander } from './collection';
 import { entityExpander } from './entity';
 import { propertyExpander } from './property';
@@ -106,7 +99,6 @@ import { vocabularyPlugins } from './vocabulary';
  */
 export function defaultExpanders(options: { reified?: ReifiedEdgeMap } = {}) {
   const vocabulary = vocabularyPlugins();
-  const canvas = canvasPlugins();
   return {
     expanders: [
       entityExpander({ reified: options.reified }),
@@ -121,8 +113,7 @@ export function defaultExpanders(options: { reified?: ReifiedEdgeMap } = {}) {
       propertyExpander({ id: 'property-values', valueNodes: true }),
       vocabulary.expander,
       vocabulary.records,
-      canvas.expander,
     ],
-    seeds: [querySeed({ reified: options.reified }), schemaSeed(), datasetSeed(), canvas.seed, vocabulary.seed],
+    seeds: [querySeed({ reified: options.reified }), schemaSeed(), datasetSeed(), canvasSeed(), vocabulary.seed],
   };
 }

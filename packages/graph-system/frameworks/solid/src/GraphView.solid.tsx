@@ -91,7 +91,7 @@ import {
   sameSet,
 } from './cull';
 import { createFocusFollow } from './focusFollow';
-import type { GraphBackdrop, GraphViewProps, NodeBadge, NodeContent } from './GraphView.types';
+import type { GraphBackdrop, GraphViewProps, NodeAction, NodeBadge, NodeContent } from './GraphView.types';
 import { isRecordAddress } from './recordAddress';
 import { type Grip, HANDLES, resizeBox } from './resize';
 
@@ -738,16 +738,13 @@ export function GraphView(props: GraphViewProps) {
               engine.foldedUnder(id).flatMap((row) => asRecord(row.id, row.x, row.y)),
             ),
           ];
-          // Not a card the seed says is the canvas's own, only drawn inside another until that is opened.
-          const opened =
-            engine.expansion.heldOnlyByOpening(event.node.id) && !engine.store.node(event.node.id)?.data?.canvasMember;
           /*
             Every card the gesture moved, each once — the one under the pointer first and at its own
             position, since a fold's contents can be in the selection too — for a consumer writing
             them all in one go. An opened card's own position is the opening's, so it is left out.
           */
           const grabbed =
-            isRecordAddress(at) && at.id && !opened
+            isRecordAddress(at) && at.id && !engine.expansion.heldOnlyByOpening(event.node.id)
               ? [{ recordId: at.id, recordType: at.type ?? '', x: event.position.x, y: event.position.y }]
               : [];
           const seen = new Set<string>();
@@ -759,7 +756,7 @@ export function GraphView(props: GraphViewProps) {
             x: event.position.x,
             y: event.position.y,
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
-            ...(opened && { opened: true }),
+            ...(engine.expansion.heldOnlyByOpening(event.node.id) && { opened: true }),
             ...(carried.length ? { carried } : {}),
             cards,
           });
@@ -1653,8 +1650,8 @@ export function GraphView(props: GraphViewProps) {
 
   /**
    * Every selected node that stands for a record — what a selection-wide action is reported with. A
-   * cluster node is left out even at a record's address: Delete on one would delete the record it stands
-   * for, which is more than the node a reader selected.
+   * cluster is left out even at a record's address: it stands for what the record holds, and deleting
+   * the record would take more than the node a reader selected.
    */
   const selectedRecords = createMemo(() =>
     selectedRows().flatMap(({ entry }) => {
@@ -2297,7 +2294,23 @@ export function GraphView(props: GraphViewProps) {
    * this costs less than the map that would key it — and it is only ever called for the selection,
    * which is one node.
    */
-  const actionsFor = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  const offeredTo = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  /** Whether an action sits in the card's corner rather than in its bar — see `NodeAction.corner`. */
+  const inCorner = (entry: NodeEntry, action: NodeAction) =>
+    Boolean(action.corner) && !action.control && entry.visual.shape === 'card';
+  const cornerActions = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => inCorner(entry, action));
+  const actionsFor = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => !inCorner(entry, action));
+  const reportAction = (entry: NodeEntry, action: NodeAction, extra: { value?: unknown; preview?: boolean } = {}) => {
+    const at = parseAddress(entry.node.id);
+    props.onNodeAction?.({
+      action: action.id,
+      id: entry.node.id,
+      x: entry.at.x,
+      y: entry.at.y,
+      ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+      ...extra,
+    });
+  };
 
   /**
    * What the fold control has to say about itself — how much it would take, and how much it cannot.
@@ -2424,18 +2437,11 @@ export function GraphView(props: GraphViewProps) {
    * The bar is for a selected card's actions, and is the right place while there are several. With
    * nothing in it but the caret — a map whose cards only open and close — it was a toolbar floating
    * over each card to hold one disclosure, and only once the card was selected. In the corner the
-   * caret is on every card that has something inside, where the eye already is. A card standing for
-   * others keeps it there whatever else it offers: whether it is open is its own state, which has to
-   * be said without selecting it.
-   *
-   * Where cards can be carried, the bar holds the grip too, so a card keeps its caret beside it —
-   * except one standing for others, which is not something to carry.
+   * caret is on every card that has something inside, where the eye already is.
    */
   const caretInCorner = (entry: NodeEntry): boolean =>
     // A card has a corner; a dot does not, and keeps its caret in the bar.
-    entry.visual.shape === 'card' &&
-    caretSays(entry).mode !== null &&
-    (entry.node.kind === 'cluster' || (actionsFor(entry.node).length === 0 && !props.carry));
+    entry.visual.shape === 'card' && caretSays(entry).mode !== null && actionsFor(entry).length === 0 && !props.carry;
 
   /*
     Which cards' content runs past the bottom of the card — the only ones the fade there is for.
@@ -3385,13 +3391,12 @@ export function GraphView(props: GraphViewProps) {
     // Only an entity node stands for a record. A property, a literal or a synthetic cluster has
     // nothing to delete, so it is left out of `records` rather than reported as an empty one.
     const records = selectedRecords();
-    const at = ids.length === 1 ? parseAddress(ids[0]) : null;
     event.preventDefault();
     report({
       count: ids.length,
       kind: 'node',
       // Still filled for a selection of one, which is what every existing consumer reads.
-      ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+      ...(ids.length === 1 ? records[0] : undefined),
       ...(records.length ? { records } : {}),
     });
   }
@@ -4326,27 +4331,46 @@ export function GraphView(props: GraphViewProps) {
                       the surface beneath the drawn layers, which are inert, so a badge that takes the
                       pointer is the only thing a press on it reaches.
                     */}
-                    <Show when={caretInCorner(entry)}>
+                    <Show when={caretInCorner(entry) || cornerActions(entry).length > 0}>
                       {/*
                         Its presses are its own for the badge's reason below: the canvas takes presses
-                        on the surface beneath the drawn layers, which are inert. Down to open, up to
-                        close, since what it opens grows below the card.
+                        on the surface beneath the drawn layers, which are inert.
                       */}
-                      <div class="we-graph__corner-caret">
-                        <we-tooltip content={caretTitle(entry)}>
-                          <we-button
-                            variant="ghost"
-                            size="xs"
-                            square
-                            label={caretLabel(entry)}
-                            disabled={!caretSays(entry).enabled}
-                            color="text-muted"
-                            prop:hoverProps={{ color: 'text' }}
-                            onClick={() => pressCaret(entry)}
-                          >
-                            <we-icon name={caretSays(entry).mode === 'close' ? 'caret-up' : 'caret-down'} />
-                          </we-button>
-                        </we-tooltip>
+                      <div class="we-graph__corner">
+                        <For each={cornerActions(entry)}>
+                          {(action) => (
+                            <we-tooltip content={action.title ?? action.id}>
+                              <we-button
+                                variant="ghost"
+                                size="xs"
+                                square
+                                label={action.title ?? action.id}
+                                color="text-muted"
+                                prop:hoverProps={{ color: 'text' }}
+                                onClick={() => reportAction(entry, action)}
+                              >
+                                <we-icon name={action.icon ?? 'dot'} />
+                              </we-button>
+                            </we-tooltip>
+                          )}
+                        </For>
+                        <Show when={caretInCorner(entry)}>
+                          {/* Down to open, up to close, since what it opens grows below the card. */}
+                          <we-tooltip content={caretTitle(entry)}>
+                            <we-button
+                              variant="ghost"
+                              size="xs"
+                              square
+                              label={caretLabel(entry)}
+                              disabled={!caretSays(entry).enabled}
+                              color="text-muted"
+                              prop:hoverProps={{ color: 'text' }}
+                              onClick={() => pressCaret(entry)}
+                            >
+                              <we-icon name={caretSays(entry).mode === 'close' ? 'caret-up' : 'caret-down'} />
+                            </we-button>
+                          </we-tooltip>
+                        </Show>
                       </div>
                     </Show>
                     <Show when={cardBadge(entry.visual)}>
@@ -4499,7 +4523,7 @@ export function GraphView(props: GraphViewProps) {
               </Show>
               <Show
                 when={
-                  actionsFor(entry.node).length > 0 ||
+                  actionsFor(entry).length > 0 ||
                   (caretSays(entry).mode !== null && !caretInCorner(entry)) ||
                   props.carry
                 }
@@ -4544,7 +4568,7 @@ export function GraphView(props: GraphViewProps) {
                       does not take the count away with the chip it replaces. Icons rather than words:
                       the caret points the way the contents are about to go.
                     */}
-                    <Show when={caretSays(entry).mode !== null && !caretInCorner(entry)}>
+                    <Show when={caretSays(entry).mode !== null}>
                       <we-tooltip content={caretTitle(entry)}>
                         <we-button
                           variant="ghost"
@@ -4573,19 +4597,10 @@ export function GraphView(props: GraphViewProps) {
                         </we-button>
                       </we-tooltip>
                     </Show>
-                    <For each={actionsFor(entry.node)}>
+                    <For each={actionsFor(entry)}>
                       {(action) => {
-                        const report = (extra: { value?: unknown; preview?: boolean } = {}) => {
-                          const at = parseAddress(entry.node.id);
-                          props.onNodeAction?.({
-                            action: action.id,
-                            id: entry.node.id,
-                            x: entry.at.x,
-                            y: entry.at.y,
-                            ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
-                            ...extra,
-                          });
-                        };
+                        const report = (extra: { value?: unknown; preview?: boolean } = {}) =>
+                          reportAction(entry, action, extra);
                         const control = () => (action.control ? props.host?.nodeControls?.[action.control] : undefined);
                         return (
                           <Show

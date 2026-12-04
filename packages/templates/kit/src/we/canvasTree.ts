@@ -428,18 +428,16 @@ const voicesControl: SchemaNode = {
  * the camera and every card's identity in the process.
  *
  * `card` is the box the freeform canvas parks an unplaced card in — the caller's own card size, so a
- * suggestion lands in a slot it fits — and `margin` the room left between slots, where the layout's
- * own is too little. Everything else is the same reading: the tree, the fields an
+ * suggestion lands in a slot it fits. Everything else is the same reading: the tree, the fields an
  * opened card is given (`kindSizes`), and the placement fields a card's own size is stored in.
  */
-export function treeLayout(opts: { card?: { width: number; height: number }; margin?: number } = {}): SchemaProp {
+export function treeLayout(opts: { card?: { width: number; height: number } } = {}): SchemaProp {
   const card = opts.card ?? CANVAS_CARD;
-  const margin = opts.margin === undefined ? '' : ` margin: ${opts.margin},`;
   return {
     $:
       `${TREE_ON} ? { type: 'forest', options: { spine: ${SPINE_SELECTOR}, sortBy: ${SORT_FIELD},` +
       ` sortDirection: ${SORT_DIRECTION}, card: ${CARD_BOX}, unattachedLabel: 'Unconnected' } }` +
-      ` : { type: 'manual', options: { size: ${box(card)},${margin} kindSizes: { property: ${box(FIELD_BOX)} },` +
+      ` : { type: 'manual', options: { size: ${box(card)}, kindSizes: { property: ${box(FIELD_BOX)} },` +
       ` widthField: 'canvasWidth', heightField: 'canvasHeight' } }`,
   };
 }

@@ -12,32 +12,46 @@ function cssAttr(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
-/** A call's node on the canvas: it stands for what was interpreted from the call, closed. */
+/** A call's node on the canvas: it stands for what was interpreted from the call. */
 export const CALL_NODE = '.we-graph__node[data-type="origin"] .we-graph__card';
 
+/** The graph of the call whose view is open, framed over the Feed canvas: the second graph. */
+export const callView = (page) => page.locator('.we-graph').nth(1);
+
 /**
- * Waits for a call's node, then opens each closed one by the caret in its corner, as a person does.
- * What a call found is drawn only while its node is open. The view is fitted before each press and
- * after the last: what opens may reach past the canvas, and a press on something outside it would
- * scroll the canvas out from under the pointer. So would a pointer press on "Fit to view" while a
- * parked call stage covers it, so that button is sent its click directly.
+ * Opens a call's graph by the button in the corner of its node, as a person does, unless its view is
+ * open already. What a call found is drawn only there. The view is fitted before the press: a press on
+ * something outside the canvas would scroll it out from under the pointer. A pointer press on "Fit to
+ * view" while a parked call stage covers it would miss, so that button is sent its click directly.
  */
-export async function openCallNodes(page) {
-  const calls = page.locator('.we-graph__node[data-type="origin"]');
-  const fit = async () => {
-    await page.locator('.we-graph we-button[title="Fit to view"]').dispatchEvent('click');
-    // The camera travels to the fit.
-    await page.waitForTimeout(1_000);
-  };
-  await page.locator(CALL_NODE).first().waitFor({ timeout: SLOW });
-  for (let i = 0; i < (await calls.count()); i++) {
-    const open = calls.nth(i).getByRole('button', { name: 'Open', exact: true });
-    if (!(await open.count())) continue;
-    await fit();
-    await open.click();
-    await calls.nth(i).getByRole('button', { name: 'Close', exact: true }).waitFor({ timeout: 30_000 });
-  }
-  await fit();
+export async function openCall(page) {
+  const node = page.locator('.we-graph__node[data-type="origin"]').first();
+  await node.locator('.we-graph__card').waitFor({ timeout: SLOW });
+  const view = callView(page);
+  // A view left open is mounted once the call has been read, a moment after the canvas.
+  const open = await view.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (open) return view;
+  await page.locator('.we-graph we-button[title="Fit to view"]').first().dispatchEvent('click');
+  // The camera travels to the fit.
+  await page.waitForTimeout(1_000);
+  await node.getByRole('button', { name: 'Show what it found', exact: true }).click();
+  await view.waitFor({ timeout: 30_000 });
+  return view;
+}
+
+/**
+ * Where each card of the Feed canvas is, in the graph's own coordinates, which the camera does not
+ * change: node id to its transform.
+ */
+export function feedPositions(page) {
+  return page
+    .locator('.we-graph')
+    .first()
+    .locator('.we-graph__node')
+    .evaluateAll((nodes) => Object.fromEntries(nodes.map((node) => [node.dataset.id, node.style.transform])));
 }
 
 /**
@@ -58,7 +72,7 @@ export async function openCallNodes(page) {
  * the kind, and `modelLabel` draws both `Task` and `TaskBlock` as "Task", so the header cannot tell
  * them apart. `carrying` is text only the wanted card has, when two cards of one class share a title.
  * `timeout` is the wait for the card; the suite's own test passes a short one. A record a call found is
- * inside that call's node, so the call nodes are opened when the card is not loose on the canvas.
+ * in that call's own view, which is opened when the card is not on the Feed canvas.
  */
 export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW } = {}) {
   await page.getByRole('button', { name: 'Canvas', exact: true }).click();
@@ -70,7 +84,7 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
   const card = nodes.first().locator('.we-graph__card');
   try {
     await card.or(page.locator(CALL_NODE)).first().waitFor({ timeout });
-    if (!(await card.count())) await openCallNodes(page);
+    if (!(await card.count())) await openCall(page);
     await card.waitFor({ timeout });
   } catch (error) {
     const titles = await page

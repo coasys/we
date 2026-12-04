@@ -21939,7 +21939,11 @@ export const seedBundles: Bundle[] = [
                       recordSaving: { type: 'boolean', initial: false },
                       recordError: { type: 'string', initial: '' },
                       vocabOpen: { type: 'array', initial: [] },
-                      callsOpen: { type: 'array', initial: [], persist: 'coasys.canvas.callsOpen' },
+                      callView: {
+                        type: 'object',
+                        initial: { $: "{ at: '', id: '' }" },
+                        persist: 'coasys.canvas.callOpen',
+                      },
                       others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
                       treeMode: { type: 'boolean', initial: false, syncParam: { name: 'tree', push: true } },
                       spine: { type: 'string', initial: '', syncParam: 'spine' },
@@ -22003,6 +22007,20 @@ export const seedBundles: Bundle[] = [
                         limit: 1,
                         when: {
                           $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''",
+                        },
+                      },
+                      openedCall: {
+                        entity: 'CollectionBlock',
+                        where: {
+                          id: {
+                            $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
+                          },
+                          kind: 'call',
+                        },
+                        select: ['title', 'createdAt'],
+                        limit: 1,
+                        when: {
+                          $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
                         },
                       },
                     },
@@ -22566,18 +22584,9 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               layout: {
-                                $: "local.treeMode ? { type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, margin: 48, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
+                                $: "local.treeMode ? { type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
                               },
-                              expansion: { maxNodes: 3000, expanders: ['canvas-group'] },
-                              open: {
-                                $: "distinct(local.callsOpen, ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''] : [])",
-                              },
-                              onNodeOpen: {
-                                $setLocal: 'callsOpen',
-                                value: {
-                                  $: 'event.open ? distinct(local.callsOpen, [event.id]) : local.callsOpen.filter(k, k != event.id)',
-                                },
-                              },
+                              expansion: { maxNodes: 3000 },
                               reframeOn: { $: "local.treeMode ? local.cardSize : ''" },
                               backdrop: { pattern: 'dots', gap: 24 },
                               nodeStyle: [
@@ -22666,7 +22675,7 @@ export const seedBundles: Bundle[] = [
                               },
                               resizable: { $: '!local.treeMode' },
                               empty: {
-                                $: "(find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: it appears here as one card holding what it commits to.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'",
+                                $: "(find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: it appears here as one card, holding what it commits to.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'",
                               },
                               emptyIcon: 'squares-four',
                               emptyGradient: 'accent',
@@ -22752,6 +22761,7 @@ export const seedBundles: Bundle[] = [
                                   { $: 'event' },
                                 ],
                               },
+                              carry: true,
                               onDeleteSelection: [
                                 {
                                   $if: {
@@ -22811,7 +22821,6 @@ export const seedBundles: Bundle[] = [
                                   },
                                 },
                               },
-                              carry: true,
                               selectionActions: [
                                 { id: 'color', control: 'color', title: 'Colour', value: { from: 'data.canvasColor' } },
                                 { id: 'delete', icon: 'trash', title: 'Delete', tone: 'danger' },
@@ -22857,6 +22866,13 @@ export const seedBundles: Bundle[] = [
                                 },
                               ],
                               nodeActions: [
+                                {
+                                  id: 'open-call',
+                                  icon: 'arrows-out',
+                                  title: 'Show what it found',
+                                  corner: true,
+                                  when: { kind: 'cluster' },
+                                },
                                 {
                                   id: 'accept',
                                   icon: 'check',
@@ -22907,6 +22923,17 @@ export const seedBundles: Bundle[] = [
                                 },
                               ],
                               onNodeAction: [
+                                {
+                                  $if: {
+                                    condition: { $: "event.action == 'open-call'" },
+                                    then: {
+                                      $setLocal: 'callView',
+                                      value: {
+                                        $: "{ at: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''), id: event.recordId }",
+                                      },
+                                    },
+                                  },
+                                },
                                 {
                                   $if: {
                                     condition: { $: "event.action == 'review'" },
@@ -23040,6 +23067,500 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               focus: { $: 'navigation.params.card' },
+                            },
+                          },
+                          {
+                            type: '$if',
+                            props: {
+                              condition: {
+                                $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) && count(local.openedCall) && !((navigation.params.view == 'canvas') && navigation.params.dna)",
+                              },
+                              then: {
+                                type: 'Column',
+                                props: {
+                                  position: 'absolute',
+                                  top: '300',
+                                  right: '300',
+                                  bottom: '300',
+                                  width: '60%',
+                                  zIndex: 3,
+                                  bg: 'page',
+                                  border: '1px solid border',
+                                  r: 'surface',
+                                  shadow: 'lg',
+                                  overflow: 'hidden',
+                                },
+                                children: [
+                                  {
+                                    type: 'Row',
+                                    props: { p: '200', pl: '400', gap: '200', ay: 'center', bg: 'surface-raised' },
+                                    children: [
+                                      { type: 'we-icon', props: { name: 'phone' } },
+                                      {
+                                        type: 'we-text',
+                                        props: { variant: 'label' },
+                                        children: [
+                                          {
+                                            $: "first(local.openedCall).title ? first(local.openedCall).title : 'Call'",
+                                          },
+                                        ],
+                                      },
+                                      {
+                                        type: 'we-timestamp',
+                                        props: {
+                                          value: { $: 'first(local.openedCall).createdAt' },
+                                          relative: true,
+                                          color: 'text-muted',
+                                          fontSize: '100',
+                                        },
+                                      },
+                                      { type: 'Row', props: { flex: '1' } },
+                                      {
+                                        type: 'we-button',
+                                        props: {
+                                          variant: 'ghost',
+                                          size: 'sm',
+                                          onClick: {
+                                            $invoke: 'navigation.navigate',
+                                            args: [
+                                              {
+                                                $: "(navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + ((local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))) + '&call=' + ((local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')))) + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + ((local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))) + '&call=' + ((local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))), '?') ? '&' : '?') + 'view=canvas' : '')",
+                                              },
+                                            ],
+                                          },
+                                        },
+                                        children: ['Open page'],
+                                      },
+                                      {
+                                        type: 'we-button',
+                                        props: {
+                                          variant: 'ghost',
+                                          size: 'sm',
+                                          square: true,
+                                          label: 'Close',
+                                          onClick: {
+                                            $setLocal: 'callView',
+                                            value: {
+                                              $: "{ at: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''), id: '' }",
+                                            },
+                                          },
+                                        },
+                                        children: [{ type: 'we-icon', props: { name: 'x' } }],
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: 'Column',
+                                    props: { flex: '1', minHeight: '0' },
+                                    children: [
+                                      {
+                                        type: 'GraphView',
+                                        props: {
+                                          width: '100%',
+                                          height: '100%',
+                                          seeds: {
+                                            source: 'canvas',
+                                            options: {
+                                              canvas: {
+                                                $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
+                                              },
+                                              members: {
+                                                id: {
+                                                  $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
+                                                },
+                                                via: 'extracted',
+                                              },
+                                              contains: { $: 'entities.interpretable' },
+                                              origin: 'extractedFrom',
+                                              madeBy: 'generatedBy',
+                                              connections: 'Relationship',
+                                              routes: 'EdgeRoute',
+                                              pending: { $: 'modules.transcribe.unconfirmedIds' },
+                                              changed: { $: 'modules.transcribe.changedIds' },
+                                              counts: ['signals', 'responses'],
+                                              limit: 1000,
+                                            },
+                                          },
+                                          layout: {
+                                            type: 'manual',
+                                            options: {
+                                              size: { width: 200, height: 140 },
+                                              widthField: 'canvasWidth',
+                                              heightField: 'canvasHeight',
+                                              margin: 48,
+                                            },
+                                          },
+                                          expansion: { maxNodes: 3000 },
+                                          backdrop: { pattern: 'dots', gap: 24 },
+                                          nodeStyle: [
+                                            {
+                                              style: {
+                                                shape: 'card',
+                                                width: 200,
+                                                height: 140,
+                                                content: 'record',
+                                                contentMinZoom: 0.4,
+                                              },
+                                            },
+                                            {
+                                              $: "entities.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) } })",
+                                            },
+                                            {
+                                              style: {
+                                                width: { from: 'data.canvasWidth' },
+                                                height: { from: 'data.canvasHeight' },
+                                                color: { from: 'data.canvasColor' },
+                                                cardShape: { from: 'data.canvasCardShape' },
+                                                contentScale: { from: 'data.canvasContentScale' },
+                                              },
+                                            },
+                                            {
+                                              when: { 'data.pending': true },
+                                              style: {
+                                                opacity: 0.5,
+                                                borderStyle: 'dashed',
+                                                borderColor: 'border-strong',
+                                                borderWidth: 2,
+                                              },
+                                            },
+                                            {
+                                              when: { 'data.changed': true },
+                                              style: { borderColor: 'warning-text', borderWidth: 2 },
+                                            },
+                                          ],
+                                          behaviours: [
+                                            { type: 'connect-nodes', options: { button: 'secondary' } },
+                                            'node-double-click',
+                                            'marquee-select',
+                                            'select',
+                                            { type: 'drag-node', options: { pin: true } },
+                                            'pan-zoom',
+                                          ],
+                                          resizable: true,
+                                          empty: 'Nothing has been found in this call yet.',
+                                          emptyIcon: 'phone',
+                                          onEdgeCreate: {
+                                            $if: {
+                                              condition: { $: 'event.sourceId && event.targetId' },
+                                              then: {
+                                                $invoke: 'ops.core.connectRecords',
+                                                args: [
+                                                  {
+                                                    $: '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }',
+                                                  },
+                                                ],
+                                                onSuccess: [],
+                                              },
+                                            },
+                                          },
+                                          onNodeDragEnd: {
+                                            $if: {
+                                              condition: { $: 'count(event.cards) > 0' },
+                                              then: {
+                                                $invoke: 'ops.core.placeCards',
+                                                args: [
+                                                  {
+                                                    $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y }) }",
+                                                  },
+                                                  {
+                                                    $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: count(event.cards) > 1 ? 'move ' + count(event.cards) + ' cards' : 'move card' }",
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                          },
+                                          onNodeResize: {
+                                            $if: {
+                                              condition: { $: 'event.recordId && event.width && event.height' },
+                                              then: {
+                                                $invoke: 'ops.core.styleCards',
+                                                args: [
+                                                  {
+                                                    $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                                  },
+                                                  {
+                                                    $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'resize card' }",
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                          },
+                                          onDeleteSelection: [
+                                            {
+                                              $if: {
+                                                condition: { $: 'count(event.records)' },
+                                                then: {
+                                                  $invoke: 'ops.core.deleteRecords',
+                                                  args: [
+                                                    {
+                                                      $: '{ records: event.records.map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: { $: "event.kind == 'edge' && event.recordId" },
+                                                then: {
+                                                  $invoke: 'ops.core.deleteRecords',
+                                                  args: [
+                                                    {
+                                                      $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          ],
+                                          onUndo: {
+                                            $invoke: 'history.undo',
+                                            args: [
+                                              {
+                                                $: "'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))",
+                                              },
+                                            ],
+                                          },
+                                          onRedo: {
+                                            $invoke: 'history.redo',
+                                            args: [
+                                              {
+                                                $: "'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))",
+                                              },
+                                            ],
+                                          },
+                                          selectionActions: [
+                                            {
+                                              id: 'color',
+                                              control: 'color',
+                                              title: 'Colour',
+                                              value: { from: 'data.canvasColor' },
+                                            },
+                                            { id: 'delete', icon: 'trash', title: 'Delete', tone: 'danger' },
+                                          ],
+                                          onSelectionAction: [
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'delete'" },
+                                                then: {
+                                                  $invoke: 'ops.core.deleteRecords',
+                                                  args: [
+                                                    {
+                                                      $: '{ records: event.records.map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'color' && event.preview" },
+                                                then: {
+                                                  $invoke: 'ops.core.styleCards',
+                                                  args: [
+                                                    {
+                                                      $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
+                                                    },
+                                                    {
+                                                      $: "{ preview: 'colour ' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) }",
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'color' && !event.preview" },
+                                                then: {
+                                                  $invoke: 'ops.core.styleCards',
+                                                  args: [
+                                                    {
+                                                      $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
+                                                    },
+                                                    {
+                                                      $: "{ replacesPreview: 'colour ' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'restyle ' + count(event.records) + ' cards' }",
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          ],
+                                          nodeActions: [
+                                            {
+                                              id: 'accept',
+                                              icon: 'check',
+                                              title: 'Accept',
+                                              when: { 'data.pending': true },
+                                              tone: 'positive',
+                                            },
+                                            {
+                                              id: 'reject',
+                                              icon: 'x',
+                                              title: 'Reject',
+                                              when: { 'data.pending': true },
+                                              tone: 'danger',
+                                            },
+                                            {
+                                              id: 'review',
+                                              icon: 'pencil-simple-line',
+                                              title: 'Review pending change',
+                                              when: { 'data.changed': true },
+                                            },
+                                            {
+                                              id: 'color',
+                                              control: 'color',
+                                              title: 'Colour',
+                                              value: { from: 'data.canvasColor' },
+                                              when: { 'data.pending': { exists: false } },
+                                            },
+                                            {
+                                              id: 'cardShape',
+                                              control: 'shape',
+                                              title: 'Shape',
+                                              value: { from: 'data.canvasCardShape' },
+                                              when: { 'data.pending': { exists: false } },
+                                            },
+                                            {
+                                              id: 'contentScale',
+                                              control: 'scale',
+                                              title: 'Content size',
+                                              value: { from: 'data.canvasContentScale' },
+                                              when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+                                            },
+                                            {
+                                              id: 'delete',
+                                              icon: 'trash',
+                                              title: 'Delete',
+                                              when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+                                              tone: 'danger',
+                                            },
+                                          ],
+                                          onNodeAction: [
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'review'" },
+                                                then: [
+                                                  {
+                                                    $invoke: 'navigation.setParam',
+                                                    args: ['cardType', { $: 'event.recordType' }],
+                                                  },
+                                                  {
+                                                    $invoke: 'navigation.setParam',
+                                                    args: ['card', { $: 'event.recordId' }],
+                                                  },
+                                                  { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                                ],
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'accept'" },
+                                                then: [
+                                                  {
+                                                    $invoke: 'modules.transcribe.acceptProposal',
+                                                    args: [{ $: 'event.recordId' }],
+                                                  },
+                                                  {
+                                                    $invoke: 'ops.core.placeCard',
+                                                    args: [
+                                                      {
+                                                        $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }",
+                                                      },
+                                                      {
+                                                        $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'place card' }",
+                                                      },
+                                                    ],
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'reject'" },
+                                                then: {
+                                                  $invoke: 'modules.transcribe.rejectProposal',
+                                                  args: [{ $: 'event.recordId' }],
+                                                },
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: { $: "event.action == 'delete'" },
+                                                then: {
+                                                  $invoke: 'record.delete',
+                                                  args: [{ $: 'event.recordType' }, { $: 'event.recordId' }],
+                                                },
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: {
+                                                  $: "event.action in ['color', 'cardShape', 'contentScale'] && event.preview",
+                                                },
+                                                then: {
+                                                  $invoke: 'ops.core.styleCards',
+                                                  args: [
+                                                    {
+                                                      $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
+                                                    },
+                                                    {
+                                                      $: "{ preview: 'style ' + event.recordId + ' ' + event.action }",
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                            {
+                                              $if: {
+                                                condition: {
+                                                  $: "event.action in ['color', 'cardShape', 'contentScale'] && !event.preview",
+                                                },
+                                                then: {
+                                                  $invoke: 'ops.core.styleCards',
+                                                  args: [
+                                                    {
+                                                      $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
+                                                    },
+                                                    {
+                                                      $: "{ replacesPreview: 'style ' + event.recordId + ' ' + event.action, history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'restyle card' }",
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          ],
+                                          onNodeClick: {
+                                            $if: {
+                                              condition: {
+                                                $: "event.recordId && event.recordType && event.recordType != '$schema'",
+                                              },
+                                              then: [
+                                                {
+                                                  $invoke: 'navigation.setParam',
+                                                  args: ['cardType', { $: 'event.recordType' }],
+                                                },
+                                                {
+                                                  $invoke: 'navigation.setParam',
+                                                  args: ['card', { $: 'event.recordId' }],
+                                                },
+                                                { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                              ],
+                                            },
+                                          },
+                                          onNodeDoubleClick: {
+                                            $invoke: 'navigation.navigate',
+                                            args: [
+                                              {
+                                                $: "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
+                                              },
+                                            ],
+                                          },
+                                        },
+                                      },
+                                    ],
+                                  },
+                                ],
+                              },
                             },
                           },
                           {

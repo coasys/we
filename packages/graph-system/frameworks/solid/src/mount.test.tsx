@@ -484,47 +484,11 @@ describe('GraphView folding', () => {
       nodeStyle: [{ style: { shape: 'card', width: 160, height: 60 } }],
       onNodeFold: () => undefined,
     });
-    await until(() => host.querySelector('.we-graph__corner-caret') !== null);
+    await until(() => host.querySelector('.we-graph__corner') !== null);
 
-    expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
-    expect(propOf(host, '.we-graph__corner-caret we-button', 'label')).toBe('Fold');
+    expect(host.querySelectorAll('.we-graph__corner')).toHaveLength(1);
+    expect(propOf(host, '.we-graph__corner we-button', 'label')).toBe('Fold');
     expect(host.querySelector('.we-graph__actions')).toBeNull();
-  });
-
-  it('keeps the caret in the corner of a card standing for others, whatever controls it also has', async () => {
-    // Whether it is open is the one thing such a card has to show, selected or not.
-    const host = mount({
-      seeds: { ...literal, nodes: literal.nodes.map((node) => ({ ...node, kind: 'cluster' as const })) },
-      layout: { type: 'manual' },
-      nodeStyle: [{ style: { shape: 'card', width: 160, height: 60 } }],
-      nodeActions: [{ id: 'bin', icon: 'trash', title: 'Delete' }],
-      onNodeAction: () => undefined,
-      onNodeFold: () => undefined,
-      // A canvas whose cards can be carried off it: such a card cannot, so it has no grip to make room for.
-      carry: true,
-    });
-    await until(() => host.querySelector('.we-graph__corner-caret') !== null);
-
-    expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
-  });
-
-  it('has no second caret in the bar of a selected card whose caret is in its corner', async () => {
-    const host = mount({
-      seeds: { ...literal, nodes: literal.nodes.map((node) => ({ ...node, kind: 'cluster' as const })) },
-      layout: { type: 'manual' },
-      focus: 'parent',
-      nodeStyle: [{ style: { shape: 'card', width: 160, height: 60 } }],
-      nodeActions: [{ id: 'bin', icon: 'trash', title: 'Delete' }],
-      onNodeAction: () => undefined,
-      onNodeFold: () => undefined,
-    });
-    await until(() => host.querySelector('.we-graph__actions we-button') !== null);
-
-    expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
-    const inBar = [...host.querySelectorAll('.we-graph__actions we-icon')];
-    expect(inBar.map((icon) => (icon as HTMLElement & { name?: string }).name ?? icon.getAttribute('name'))).toEqual([
-      'trash',
-    ]);
   });
 
   // An opened card could no longer fold its connections from the caret: the opening answered first.
@@ -868,6 +832,108 @@ describe('the chrome over a selection of several', () => {
 });
 
 /**
+ * A card standing for others — a cluster at a record's own address, as the canvas seed draws a call.
+ */
+describe('a card standing for others', () => {
+  const group = {
+    id: entityAddress('ds', 'CollectionBlock', 'call1'),
+    kind: 'cluster' as const,
+    type: 'origin',
+    label: 'Call',
+    data: { x: 0, y: 0 },
+  };
+  const card = {
+    id: entityAddress('ds', 'TaskBlock', 't1'),
+    kind: 'entity' as const,
+    type: 'TaskBlock',
+    label: 't1',
+    data: { x: 200, y: 0 },
+  };
+  const open = { id: 'open', icon: 'arrows-out', title: 'Open', corner: true, when: { kind: 'cluster' } };
+
+  async function until(check: () => boolean, tries = 50): Promise<void> {
+    for (let i = 0; i < tries && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+  }
+
+  async function drawn(props: Parameters<typeof GraphView>[0] = {}) {
+    const host = mount({
+      seeds: { literal: true as const, nodes: [group, card], edges: [] },
+      layout: { type: 'manual' },
+      nodeStyle: [{ style: { shape: 'card', width: 60, height: 40 } }],
+      ...props,
+    });
+    await until(() => host.querySelectorAll('.we-graph__node').length > 1);
+    return host;
+  }
+
+  const labelsIn = (host: HTMLElement, selector: string) =>
+    [...host.querySelectorAll(`${selector} we-button`)].map((el) => (el as HTMLElement & { label?: string }).label);
+
+  const pressDelete = (host: HTMLElement) =>
+    host
+      .querySelector('.we-graph__surface')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+
+  it('is not named by a delete press, which would delete the record it stands for', async () => {
+    const seen: unknown[] = [];
+    const host = await drawn({ focus: 'call1', onDeleteSelection: (payload) => seen.push(payload) });
+    await until(() => host.querySelectorAll('.we-graph__node--selected').length > 0);
+
+    pressDelete(host);
+
+    expect(seen).toEqual([{ count: 1, kind: 'node' }]);
+  });
+
+  it('is left out of what a selection of several is acted on with, by key and by toolbar', async () => {
+    const seen: { records?: unknown[] }[] = [];
+    const host = await drawn({
+      behaviours: [{ type: 'marquee-select', options: { armed: true } }, 'select', 'pan-zoom'],
+      selectionActions: [{ id: 'delete', icon: 'trash', title: 'Delete' }],
+      onSelectionAction: (payload) => seen.push(payload),
+      onDeleteSelection: (payload) => seen.push(payload),
+    });
+    const surface = host.querySelector('.we-graph__surface') as HTMLElement;
+    const pointer = (type: string, x: number, y: number, buttons = 1) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, buttons });
+    surface.dispatchEvent(pointer('pointerdown', -80, -60));
+    surface.dispatchEvent(pointer('pointermove', 260, 60));
+    surface.dispatchEvent(pointer('pointerup', 260, 60, 0));
+    await until(() => host.querySelectorAll('.we-graph__node--selected').length > 1);
+
+    pressDelete(host);
+    (host.querySelector('.we-graph__actions we-button') as HTMLElement).click();
+
+    const onlyTheCard = [{ recordId: 't1', recordType: 'TaskBlock' }];
+    expect(seen.map((payload) => payload.records)).toEqual([onlyTheCard, onlyTheCard]);
+  });
+
+  it('carries a corner action on the card itself, selected or not, and not in its bar', async () => {
+    const seen: unknown[] = [];
+    const host = await drawn({ nodeActions: [open], onNodeAction: (payload) => seen.push(payload) });
+    await until(() => host.querySelector('.we-graph__corner') !== null);
+
+    expect(labelsIn(host, '.we-graph__corner')).toEqual(['Open']);
+    expect(host.querySelector('.we-graph__actions')).toBeNull();
+    (host.querySelector('.we-graph__corner we-button') as HTMLElement).click();
+    expect(seen).toEqual([
+      { action: 'open', id: group.id, x: 0, y: 0, recordId: 'call1', recordType: 'CollectionBlock' },
+    ]);
+  });
+
+  it('keeps a corner action in the bar of a shape with no corner', async () => {
+    const host = await drawn({
+      nodeStyle: [{ style: { shape: 'circle' } }],
+      nodeActions: [open],
+      focus: 'call1',
+    });
+    await until(() => host.querySelector('.we-graph__actions') !== null);
+
+    expect(labelsIn(host, '.we-graph__actions')).toEqual(['Open']);
+    expect(host.querySelector('.we-graph__corner')).toBeNull();
+  });
+});
+
+/**
  * Carrying cards off the canvas.
  *
  * The canvas has always registered a drop *zone* and was never a drag *source*, so nothing on it
@@ -964,82 +1030,6 @@ describe('carrying a card off the canvas', () => {
     }[];
     expect(end.cards[0]).toMatchObject({ recordId: end.recordId, x: end.x, y: end.y });
     expect(new Set(end.cards.map((card) => card.recordId)).size).toBe(end.cards.length);
-    cleanup();
-  });
-
-  // A canvas writes its placements from `cards`, and a card inside a call's node is still the canvas's.
-  it('lists a card of the canvas that was dragged out of an opened group', async () => {
-    const tables: Record<string, Record<string, unknown>[]> = {
-      Placement: [
-        { id: 'p1', node: 'found', nodeType: 'TaskBlock', x: 0, y: 0 },
-        { id: 'p2', node: 'call1', nodeType: 'CollectionBlock', x: 600, y: 600 },
-      ],
-      CollectionBlock: [{ id: 'call1', kind: 'call', title: 'Weekly sync' }],
-      TaskBlock: [{ id: 'found', title: 'Found', extractedFrom: 'call1' }],
-    };
-    const { host, surface, dropped, cleanup } = await canvas({
-      host: {
-        query: async (request: {
-          entity: string | string[];
-          where?: Record<string, unknown>;
-          include?: { node?: unknown };
-        }) => {
-          const several = Array.isArray(request.entity);
-          return [request.entity].flat().flatMap((entity) => {
-            let rows = (tables[entity] ?? []).filter((row) =>
-              Object.entries(request.where ?? {}).every(([field, v]) => [v].flat().includes(row[field])),
-            );
-            // A placement read with its `node` included carries the card itself.
-            if (entity === 'Placement' && request.include?.node) {
-              rows = rows.map((row) => {
-                const kind = row.nodeType as string;
-                const card = tables[kind].find((candidate) => candidate.id === row.node);
-                return { ...row, node: { ...card, __subjectClass: kind } };
-              });
-            }
-            return several ? rows.map((row) => ({ ...row, __subjectClass: entity })) : rows;
-          });
-        },
-        models: () => [
-          { name: 'CollectionBlock', identityProperty: 'title', properties: [], relations: [] },
-          { name: 'TaskBlock', identityProperty: 'title', properties: [], relations: [] },
-          {
-            name: 'Placement',
-            properties: [
-              { name: 'nodeType', type: 'string' },
-              { name: 'x', type: 'number' },
-              { name: 'y', type: 'number' },
-            ],
-            relations: [{ name: 'node', target: '', cardinality: 'one' }],
-          },
-        ],
-        defaultDataset: () => 'ds',
-      } as never,
-      seeds: {
-        source: 'canvas',
-        options: {
-          canvas: 'b1',
-          contains: ['TaskBlock'],
-          origin: 'extractedFrom',
-          group: { entity: 'CollectionBlock', where: { kind: 'call' } },
-        },
-      },
-      expansion: { expanders: ['canvas-group'] },
-      open: [entityAddress('ds', 'CollectionBlock', 'call1')],
-    });
-    // The opened card travels out of the call's node: the press below lands on it once it has arrived.
-    const found = () =>
-      [...host.querySelectorAll<HTMLElement>('.we-graph__node')].find((node) => node.textContent?.trim() === 'Found');
-    const arrived = () => /^translate\(0px, 0px\)( scale\(1\))?$/.test(found()?.style.transform ?? '');
-    await until(arrived, 300);
-    expect(arrived()).toBe(true);
-
-    drag(surface, 120, 90);
-
-    const [end] = dropped as { recordId: string; opened?: boolean; cards: { recordId: string }[] }[];
-    expect(end.recordId).toBe('found');
-    expect(end.opened).toBeUndefined();
-    expect(end.cards.map((card) => card.recordId)).toEqual(['found']);
     cleanup();
   });
 

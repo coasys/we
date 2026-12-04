@@ -157,7 +157,8 @@ export function idsAt(row: Record<string, unknown>, relation: string): string[] 
  * point at them through `backward`, with the links between them.
  *
  * A read that fails is reported through `context.warn` — unless the caller has aborted it — and
- * contributes nothing; the others still answer, so one class a backend cannot read does not take the level down with it.
+ * contributes nothing; the others still answer, so one class a backend cannot read does not take the
+ * level down with it.
  */
 export async function readRelations(request: ReadRelationsRequest): Promise<{
   rows: RelatedRow[];

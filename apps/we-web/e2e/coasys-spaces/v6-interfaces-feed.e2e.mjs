@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
-import { CALL_NODE, openCallNodes } from './canvas.mjs';
+import { CALL_NODE, callView, feedPositions, openCall } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
 import { LINES } from './stub-llm.mjs';
@@ -69,25 +69,36 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     const { page } = alice;
     await openSpacePath(page, shared);
     await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    // In the canvas's own element: the Interpretation panel lists the same titles.
-    const canvas = page.locator('.we-graph');
-    // The Feed's canvas draws the call as one closed node, with what it found inside.
+    const canvas = page.locator('.we-graph').first();
+    // The Feed's canvas draws the call as one closed node. In the canvas's own element: the
+    // Interpretation panel lists the same titles.
     await canvas.locator(CALL_NODE).first().waitFor({ timeout: SLOW });
     assert.equal(await canvas.locator(CALL_NODE).count(), 1, 'one node for the one call');
-    if (STUB) {
+    const notLoose = async (when) => {
+      if (!STUB) return;
       for (const title of titles) {
-        assert.equal(await canvas.getByText(title, { exact: true }).count(), 0, `"${title}" is not a loose card`);
+        assert.equal(
+          await canvas.getByText(title, { exact: true }).count(),
+          0,
+          `"${title}" is not on the Feed ${when}`,
+        );
       }
-    }
-    await openCallNodes(page);
-    for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
+    };
+    await notLoose('while the call is closed');
+    const closed = await feedPositions(page);
+
+    const view = await openCall(page);
+    for (const title of titles) await view.getByText(title).first().waitFor({ timeout: SLOW });
     if (STUB) {
-      // The canvas draws records, not the conversation they came from.
-      assert.equal(await canvas.getByText(Object.values(LINES)[0]).count(), 0, 'no transcript line on the canvas');
+      // The view draws records, not the conversation they came from.
+      assert.equal(await view.getByText(Object.values(LINES)[0]).count(), 0, 'no transcript line in the call view');
     }
+    await notLoose('while the call is open');
+    assert.deepEqual(await feedPositions(page), closed, 'opening the call moved nothing on the Feed');
+
     await page.getByRole('button', { name: 'Page', exact: true }).click();
     // The page in place of the canvas. What the page lists is the Feed, which is a todo above.
-    await canvas.first().waitFor({ state: 'detached', timeout: 30_000 });
+    await canvas.waitFor({ state: 'detached', timeout: 30_000 });
     assert.equal(
       await page.getByRole('button', { name: 'Canvas', exact: true }).isVisible(),
       true,
@@ -95,9 +106,12 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     );
     // The canvas mounts again, with the call still open.
     await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
+    for (const title of titles) await view.getByText(title).first().waitFor({ timeout: SLOW });
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await callView(page).waitFor({ state: 'detached', timeout: 30_000 });
+    assert.deepEqual(await feedPositions(page), closed, 'closing the call moved nothing on the Feed');
     await page.getByRole('button', { name: 'Page', exact: true }).click();
-    await canvas.first().waitFor({ state: 'detached', timeout: 30_000 });
+    await canvas.waitFor({ state: 'detached', timeout: 30_000 });
   });
 
   v.step(`Alice switches the space to the ${THEME} theme, for herself`, async () => {

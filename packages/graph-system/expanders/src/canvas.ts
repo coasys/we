@@ -39,15 +39,7 @@
  * placements, the canvas's colours and its routes are one read over all three; the tray is a second,
  * beside it; the connections between the cards are the only round that has to wait.
  */
-import type {
-  Expander,
-  GraphEdge,
-  GraphFragment,
-  GraphNode,
-  GraphValue,
-  MatchClause,
-  SeedSource,
-} from '@we/graph-protocol';
+import type { GraphEdge, GraphNode, GraphValue, MatchClause, SeedSource } from '@we/graph-protocol';
 import { entityAddress, heldByChild, matches, NODE_TYPE_KEY, parseAddress, treeEnds } from '@we/graph-protocol';
 
 import { labelProperty, rowToNode } from './nodes';
@@ -87,21 +79,16 @@ export interface CanvasSeedOptions {
    * Draw what came from one record as that record, closed — WE passes the space's calls, so each call
    * is one node and what it found is not loose among the rest. Needs `origin`.
    *
-   * A card whose origin is a record of `entity` matching `where` is left off, and that record is drawn
-   * once instead, as a `cluster` node at the record's own address: so it takes a placement like any
-   * card, at the one it already has if it was on the canvas. Opening it — {@link canvasPlugins}'
-   * expander — brings in its cards and every line that touches them. A card with a placement of its
-   * own is grouped all the same and opens where that says; one without opens below the record.
-   * Where the record is itself put away — `hidden`, `hiddenTypes`, or `hideWhere` judged on the node
-   * that would stand for it — its cards that are not stay loose.
+   * A card whose origin is a record of `entity` matching `where` is left off, with its lines, even one
+   * with a placement here, and that record is drawn once instead, as a `cluster` node at the record's
+   * own address: so it takes a placement like any card, and one it already had still holds. What is
+   * inside is seen on the record's own canvas (`canvas` the record, `members` what it holds), whose
+   * placements are its own. Where the record is itself put away — `hidden`, `hiddenTypes`, or
+   * `hideWhere` judged on the node that would stand for it — its cards stay loose.
    *
    * The node is labelled with the record's own name, or `untitled`. Its data says what the host needs
    * to draw it closed: `holds`, how many cards are inside; `holding`, the kind of each, space
    * separated; `suggested`, how many of them are still `pending`; and `icon` as given here.
-   *
-   * Lines to a card inside that nobody has placed leave and arrive by one side, since such cards
-   * open into one column under the record: the left for what the record holds, the right for lines
-   * between them.
    */
   group?: { entity: string; where?: Record<string, unknown>; untitled?: string; icon?: string };
   /**
@@ -359,6 +346,9 @@ const LINES_PER_CARD = 3;
  */
 const DEFAULT_CONTAINS = ['CollectionBlock'];
 
+/** The `type` of a node standing for what came from one record — see `group`. */
+const GROUP_TYPE = 'origin';
+
 interface Placed {
   x: number;
   y: number;
@@ -479,74 +469,8 @@ function scalarsOf(row: Record<string, unknown>): Record<string, GraphValue> {
   return data;
 }
 
-/** The type of the node a {@link CanvasSeedOptions.group} record is drawn as, which its expander claims. */
-const GROUP_TYPE = 'origin';
-
-/** The seed alone, for a canvas that groups nothing. */
 export function canvasSeed(): SeedSource {
-  return canvasPlugins().seed;
-}
-
-/** The canvas seed, and the expander that opens what it grouped — see {@link CanvasSeedOptions.group}. */
-export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
-  /** What the seed last put inside each group node, for the expander to answer from. */
-  let inside = new Map<string, GraphFragment>();
-  /** The options the canvas is drawn with now, so what opens is weighed as what is already out. */
-  let current: CanvasSeedOptions = { canvas: '' };
-
-  /** The cards' facts that are applied to what was read, without reading again — the seed's `derive`. */
-  function finish(fragment: GraphFragment, options: CanvasSeedOptions) {
-    const weigh = options.weigh;
-    /*
-      The cards nobody has placed yet — the tray — with the type and origin each was read with.
-
-      Reported from here because the canvas is the one that decides what is unplaced: it read the
-      placements and knows which cards it parked. A list beside the canvas that asked again would
-      be a second query that could disagree with the first.
-    */
-    const unplaced = fragment.nodes
-      .filter((node) => node.kind === 'entity' && typeof node.data?.x !== 'number')
-      .map((node) => ({
-        id: parseAddress(node.id)?.id ?? node.id,
-        type: node.type ?? '',
-        label: node.label ?? '',
-        origin: typeof node.data?.origin === 'string' ? node.data.origin : '',
-        pending: node.data?.pending === true,
-      }));
-    if (!weigh?.signalTypeId) return { ...fragment, summary: { unplaced } };
-    const pretend = options.simulate?.people?.length ? options.simulate : undefined;
-    const settings = { ...weigh, weights: options.weights, me: pretend?.actingAs || weigh.me };
-    const everyone: Vote[][] = [];
-    const answers = (node: GraphNode): Vote[] | undefined => {
-      const read = node.data?.weightVotes;
-      if (typeof read !== 'string') return undefined;
-      const record = parseAddress(node.id)?.id ?? '';
-      return [...(JSON.parse(read) as Vote[]), ...pretendVotes(record, pretend, weigh)];
-    };
-    const nodes = fragment.nodes.map((node) => {
-      // What a closed node holds is not out on the canvas, and who answered on it is still listed.
-      for (const held of inside.get(node.id)?.nodes ?? []) {
-        const votes = answers(held);
-        if (votes) everyone.push(votes);
-      }
-      const votes = answers(node);
-      if (!votes) return node;
-      everyone.push(votes);
-      const { weightVotes: _answers, ...data } = node.data ?? {};
-      return { ...node, data: { ...data, ...weighVotes(votes, settings) } };
-    });
-    return {
-      nodes,
-      edges: fragment.edges,
-      summary: {
-        type: weigh.signalTypeId,
-        voices: voicesOf(everyone, weigh.excludeAuthors ?? [], pretend, weigh.me),
-        unplaced,
-      },
-    };
-  }
-
-  const seed: SeedSource = {
+  return {
     id: 'canvas',
     description: "A container's contents, positioned by the placements recorded against it.",
     /*
@@ -573,8 +497,46 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
       often, for a list of voices beside the canvas.
     */
     derive(fragment, rawOptions) {
-      current = (rawOptions ?? {}) as CanvasSeedOptions;
-      return finish(fragment, current);
+      const options = (rawOptions ?? {}) as CanvasSeedOptions;
+      const weigh = options.weigh;
+      /*
+        The cards nobody has placed yet — the tray — with the type and origin each was read with.
+
+        Reported from here because the canvas is the one that decides what is unplaced: it read the
+        placements and knows which cards it parked. A list beside the canvas that asked again would
+        be a second query that could disagree with the first.
+      */
+      const unplaced = fragment.nodes
+        .filter((node) => node.kind === 'entity' && typeof node.data?.x !== 'number')
+        .map((node) => ({
+          id: parseAddress(node.id)?.id ?? node.id,
+          type: node.type ?? '',
+          label: node.label ?? '',
+          origin: typeof node.data?.origin === 'string' ? node.data.origin : '',
+          pending: node.data?.pending === true,
+        }));
+      if (!weigh?.signalTypeId) return { ...fragment, summary: { unplaced } };
+      const pretend = options.simulate?.people?.length ? options.simulate : undefined;
+      const settings = { ...weigh, weights: options.weights, me: pretend?.actingAs || weigh.me };
+      const everyone: Vote[][] = [];
+      const nodes = fragment.nodes.map((node) => {
+        const read = node.data?.weightVotes;
+        if (typeof read !== 'string') return node;
+        const record = parseAddress(node.id)?.id ?? '';
+        const votes = [...(JSON.parse(read) as Vote[]), ...pretendVotes(record, pretend, weigh)];
+        everyone.push(votes);
+        const { weightVotes: _answers, ...data } = node.data ?? {};
+        return { ...node, data: { ...data, ...weighVotes(votes, settings) } };
+      });
+      return {
+        nodes,
+        edges: fragment.edges,
+        summary: {
+          type: weigh.signalTypeId,
+          voices: voicesOf(everyone, weigh.excludeAuthors ?? [], pretend, weigh.me),
+          unplaced,
+        },
+      };
     },
     async seed(rawOptions, context, signal) {
       const options = (rawOptions ?? {}) as CanvasSeedOptions;
@@ -741,6 +703,8 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
       */
       const origin = options.origin ? { [options.origin]: { select: ['id'] } } : undefined;
       const madeBy = options.madeBy ? { [options.madeBy]: { select: ['id'] } } : undefined;
+      /** What a card of any kind is read with, in one read over several. */
+      const unionInclude = orNothing({ ...cardFields(), ...relationInclude, ...origin, ...madeBy });
       /*
         A child the pull draws is read the way every card is — counts, reactions, where it came
         from and what made it, and the relation fields its edges are read back off. Reading less
@@ -758,8 +722,6 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
       */
       const cardCap = limit * Math.max(1, trayTypes.length);
       const decor = furniture.filter((entity) => entity !== placementEntity);
-      // What a card of any of several kinds is read with.
-      const unionInclude = orNothing({ ...cardFields(), ...relationInclude, ...origin, ...madeBy });
       const [placements, decorated, owned] = await Promise.all([
         furniture.includes(placementEntity)
           ? read(
@@ -1277,71 +1239,42 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
       }
 
       /*
-        What each group record's cards are, put away inside it — see `group`. Last, over the finished
-        drawing, so their marks, the lens and their lines are what they would be were they drawn loose.
+        What came from each group record is put away inside it — see `group`. Over the finished drawing,
+        so what the node counts is what would otherwise be loose.
       */
       let drawn = { nodes, edges };
-      const opens = new Map<string, GraphFragment>();
       const group = options.group;
       if (group && declared(group.entity) && !hiddenTypes.has(group.entity)) {
-        // Indexed by origin once, so what this costs does not grow with the number of groups.
-        const originOf = new Map<string, string>();
         const cardsOf = new Map<string, GraphNode[]>();
-        const linesOf = new Map<string, GraphEdge[]>();
-        const add = <T>(into: Map<string, T[]>, key: string, item: T) =>
-          into.get(key)?.push(item) ?? into.set(key, [item]);
-        for (const node of nodes) {
-          const origin = String(node.data?.origin ?? '');
-          if (!origin) continue;
-          originOf.set(node.id, origin);
-          add(cardsOf, origin, node);
+        for (const card of nodes) {
+          const from = card.data?.origin;
+          if (typeof from !== 'string') continue;
+          cardsOf.set(from, [...(cardsOf.get(from) ?? []), card]);
         }
-        for (const edge of edges) {
-          for (const origin of new Set([originOf.get(edge.source), originOf.get(edge.target)])) {
-            if (origin) add(linesOf, origin, edge);
-          }
-        }
-        const origins = [...cardsOf.keys()];
-        const records = origins.length
-          ? await read(group.entity, { ...group.where, id: origins }, orNothing(cardFields()), scope, origins.length)
+        // The clause may name ids of its own, and then both lists must name a record.
+        const records = cardsOf.size
+          ? await read(
+              group.entity,
+              { id: [...cardsOf.keys()], ...group.where },
+              orNothing(cardFields()),
+              scope,
+              cardCap,
+            )
           : [];
         const shape = shapes.find((s) => s.name === group.entity);
         const closed: GraphNode[] = [];
         const gone = new Set<string>();
         for (const row of records) {
+          const record = String(row.id);
           const node = rowToNode(row, group.entity, dataset, shape, 'canvas');
-          const record = row.id as string;
-          // A record that is put away stands for nothing: its cards stay loose.
-          if (!node || hidden.has(record)) continue;
-          const cards = cardsOf.get(record) ?? [];
-          // The cards with nowhere of their own, which open into the column under the record.
-          const column = new Set(cards.filter((card) => typeof card.data?.x !== 'number').map((card) => card.id));
-          const lines = (linesOf.get(record) ?? []).map((edge) =>
-            column.has(edge.source) && column.has(edge.target)
-              ? // A route somebody drew wins.
-                { ...edge, data: { sourceAnchor: 'e', targetAnchor: 'e', ...edge.data } }
-              : edge,
-          );
-          const held: GraphFragment = {
-            nodes: cards.map((card) => ({ ...card, data: { ...card.data, canvasMember: true } })),
-            edges: [
-              ...cards.map((card) => ({
-                id: `canvas-group|${node.id}|${card.id}`,
-                source: node.id,
-                target: card.id,
-                type: 'contains',
-                ...(column.has(card.id) ? { data: { sourceAnchor: 'w', targetAnchor: 'w' } } : {}),
-              })),
-              ...lines,
-            ],
-          };
+          const cards = cardsOf.get(record);
+          if (!node || !cards || hidden.has(record)) continue;
           const title = row[labelProperty(shape) ?? 'title'];
-          const name = (typeof title === 'string' && title) || group.untitled || node.label;
           const standIn: GraphNode = {
             ...node,
             kind: 'cluster',
             type: GROUP_TYPE,
-            label: name,
+            label: (typeof title === 'string' && title) || group.untitled || node.label,
             data: {
               ...cardData(group.entity, row, node, positions.get(record)),
               // Its own origin, so a lens scoped to this record keeps the node that stands for it.
@@ -1352,17 +1285,16 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
               ...(group.icon ? { icon: group.icon } : {}),
             },
           };
+          // The record's own card, where it had one, is this node, and is put away with it.
+          gone.add(node.id);
           if (leftOff(standIn)) continue;
           closed.push(standIn);
-          opens.set(node.id, held);
           for (const card of cards) gone.add(card.id);
         }
-        // The record's own card, where it had one, is the node that now stands for it.
         const standing = new Set(closed.map((node) => node.id));
-        for (const id of standing) gone.add(id);
         drawn = {
           nodes: [...nodes.filter((node) => !gone.has(node.id)), ...closed],
-          // A line to a card now inside is drawn when that card is; one to the record itself stays.
+          // No line runs to a card inside; one to the record itself stays with its node.
           edges: edges.filter((edge) => [edge.source, edge.target].every((end) => !gone.has(end) || standing.has(end))),
         };
       }
@@ -1382,27 +1314,7 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
         dropped,
       });
 
-      // A read that has been replaced and finishes late must not change what opens.
-      if (!signal?.aborted) {
-        inside = opens;
-        current = options;
-      }
       return { ...drawn, total: drawn.nodes.length };
     },
   };
-  const expander: Expander = {
-    id: 'canvas-group',
-    kinds: ['cluster'],
-    types: [GROUP_TYPE],
-    rereads: true,
-    description: 'The cards that came from one record, and the lines that touch them.',
-    expand(request) {
-      const held = inside.get(request.id);
-      if (!held) return Promise.resolve({ nodes: [], edges: [] });
-      // Weighed as the cards outside are.
-      const { nodes, edges } = finish(held, current);
-      return Promise.resolve({ nodes, edges, total: nodes.length });
-    },
-  };
-  return { seed, expander };
 }

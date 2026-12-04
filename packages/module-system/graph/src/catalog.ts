@@ -130,7 +130,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'group',
           type: '{ entity: string; where?: object; untitled?: string; icon?: string }',
           description:
-            'Draw what came from one record as that record\'s single node. Cards whose `data.origin` (needs `origin`) is a record of `entity` matching `where` leave the canvas, and the record is drawn once as a node of `kind: \'cluster\'`, labelled with its title (or `untitled`). Its data carries what a host draws it from: `holds` (how many are inside), `holding` (the kind of each, space separated), `suggested` (how many are still pending), `createdAt` and `icon`. The `canvas-group` expander opens it into those cards and the lines that touch them. The node takes a placement like any card; a placement a grouped card already has is kept, and is where it appears while open. A grouped card with no placement is listed below the node (see the `manual` layout). For the Coasys feed canvas, `{ "entity": "CollectionBlock", "where": { "kind": "call" } }` makes each call one node.',
+            'Draw what came from one record as that record\'s single node. Cards whose `data.origin` (needs `origin`) is a record of `entity` matching `where` leave the canvas, and the record is drawn once as a node of `kind: \'cluster\'`, labelled with its title (or `untitled`). Its data carries what a host draws it from: `holds` (how many are inside), `holding` (the kind of each, space separated), `suggested` (how many are still pending), `createdAt` and `icon`. The node takes a placement like any card. A grouped card stays off, with its lines, even where it has a placement of its own; to see what is inside, draw the record\'s own canvas (`canvas` the record, `members` what it holds), whose placements are its own. For example `{ "entity": "CollectionBlock", "where": { "kind": "call" } }` makes each call one node.',
         },
       ],
       example: `{ "source": "canvas", "options": { "canvas": { "$": "local.canvasId" } } }`,
@@ -170,14 +170,6 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         { name: 'exclude', type: 'string[]', description: 'Never follow these.' },
       ],
       example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`,
-    },
-    {
-      id: 'canvas-group',
-      category: 'expander',
-      description:
-        "Opens a node the `canvas` seed's `group` made into its cards and the lines that touch them. Name it in `expansion.expanders` and pass `onNodeOpen` for the node to have a caret. It sets `Expander.rereads`, so each refresh asks it again while the node is open and what arrives or leaves shows. An expander of your own that answers from what a seed has just read sets the same flag, and answers with everything the node holds.",
-      options: [],
-      example: `"expansion": { "expanders": ["canvas-group"] }`,
     },
     {
       id: 'collection',
@@ -383,7 +375,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'size',
           type: '{ width: number; height: number }',
           description:
-            'The box a card takes. A node with no stored position is parked in the view, in the first slot clear of every card already there — pass the card size so slots do not overlap. A node opened out of a placed card goes beside it instead: a field in a column to its right, what it contains in a row below — or, for a `cluster` card whose data says how many it holds (`holds`), in one column below it, with that room kept clear of parked cards. Absent means a 160-sided square.',
+            'The box a card takes. A node with no stored position is parked in the view, in the first slot clear of every card already there — pass the card size so slots do not overlap. A node opened out of a placed card goes beside it instead: a field in a column to its right, what it contains in a row below. Absent means a 160-sided square.',
         },
         {
           name: 'kindSizes',

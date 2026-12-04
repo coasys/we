@@ -29,16 +29,9 @@ export interface CollapseResult {
   bundles: GraphEdge[];
 }
 
-/**
- * What each expander has put inside one open node, by expander id. A node has one from when it is
- * opened until it is closed, so its identity also says which opening this is.
- */
-export type Opening = Map<string, { nodes: string[]; edges: string[] }>;
-
 export class ExpansionState {
   /** Nodes the user has opened. */
   private readonly expanded = new Set<string>();
-  private readonly openings = new Map<string, Opening>();
   /** node → the openers holding it on screen. */
   private readonly openers = new Map<string, Set<string>>();
   /** edge → the openers holding it. */
@@ -63,13 +56,6 @@ export class ExpansionState {
 
   hasMore(id: string): boolean {
     return this.cursors.get(id)?.cursor !== undefined;
-  }
-
-  /** The current opening of a node, started if it has none. */
-  opening(id: string): Opening {
-    let opening = this.openings.get(id);
-    if (!opening) this.openings.set(id, (opening = new Map<string, { nodes: string[]; edges: string[] }>()));
-    return opening;
   }
 
   /**
@@ -127,7 +113,6 @@ export class ExpansionState {
       const opener = worklist.pop()!;
       this.expanded.delete(opener);
       this.cursors.delete(opener);
-      this.openings.delete(opener);
 
       for (const [nodeId, holders] of this.openers) {
         if (!holders.has(opener)) continue;
@@ -186,7 +171,6 @@ export class ExpansionState {
       if (holder !== opener) {
         this.expanded.delete(holder);
         this.cursors.delete(holder);
-        this.openings.delete(holder);
       }
       // `keep` applies only to the opener's own direct claims. A node that survives in the new seed
       // set is kept whatever else happens; one that is merely *reachable* from a released node is not.
@@ -234,7 +218,6 @@ export class ExpansionState {
     this.edgeOpeners.clear();
     this.bundles.clear();
     this.cursors.clear();
-    this.openings.clear();
   }
 
   /**
