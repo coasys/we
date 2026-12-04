@@ -89,7 +89,15 @@ const CALLS = `(${PAGE_EXPR}) == 'calls'`;
  * the device rather than in the address, since it outlives the choice: the tree's links each name
  * their own query, so a parameter would be dropped by the next row somebody picks.
  */
-const OTHERS = 'local.others';
+const OTHERS = `((${CALL}) ? (local.callOthers ?? 'hide') : local.others)`;
+
+/**
+ * The records a call pulled in: ones that already existed in the space and that the interpretation
+ * recognised in what was said (`CollectionBlock.recognised`). A call's canvas starts empty — hiding
+ * everything not from it is the default there, see `callOthers` — and fills with what the call made
+ * and these, each with what it holds, as the conversation touches them.
+ */
+const PULLED_IN = `(${CALL}) ? (first(local.focusCall).recognised ?? []) : []`;
 
 /**
  * The lens, one scope per kind of focus, each naming the cards outside it.
@@ -102,7 +110,17 @@ const OTHERS = 'local.others';
 const LENS = scopeLens({
   mode: OTHERS,
   scopes: [
-    { on: CALL, rest: [`{ 'data.origin': { not: (${CALL}) } }`] },
+    /*
+      A call: what it made (its origin is the call), what it pulled in, and what those hold (their
+      origin is a pulled card). One clause, since the keys are ANDed: outside is neither pulled in nor
+      from the call or a pulled card.
+    */
+    {
+      on: CALL,
+      rest: [
+        `{ 'data.origin': { not: distinct([(${CALL})], ${PULLED_IN}) }, 'data.recordId': { not: (${PULLED_IN}) } }`,
+      ],
+    },
     { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceSettings.currentSpace.root }"] },
     { on: PERSON, rest: [`{ 'data.author': { not: (${PERSON}) } }`] },
     {
@@ -268,7 +286,14 @@ const othersControl: SchemaNode = {
         `{ id: 'show', label: 'Show', icon: 'eye', selected: ${OTHERS} != 'dim' && ${OTHERS} != 'hide' }` +
         `] }]`,
     },
-    onSelect: { $setLocal: 'others', value: { $: 'arg.id' } },
+    // A call keeps its own choice: its canvas starts empty, where the rest start dimmed.
+    onSelect: {
+      $if: {
+        condition: { $: CALL },
+        then: { $setLocal: 'callOthers', value: { $: 'arg.id' } },
+        else: { $setLocal: 'others', value: { $: 'arg.id' } },
+      },
+    },
   },
 };
 
@@ -322,6 +347,11 @@ export const canvasPane: SchemaNode = {
     // What happens to everything outside what is chosen — see `OTHERS`.
     others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
     /*
+      The same, while a call is chosen. Hidden to begin with: a call's canvas starts empty and fills
+      with what the call made and what it pulled in from the space (`PULLED_IN`).
+    */
+    callOthers: { type: 'string', initial: 'hide', persist: 'coasys.canvas.callOthers' },
+    /*
       How the canvas is being read: freeform or a tree, and what the tree is made of — the mode, the
       spine and the order in the address, so a link carries the reading. See `canvasTree` in the kit.
       Declared here rather than on the graph, because the strip that sets them is a sibling of it.
@@ -351,7 +381,8 @@ export const canvasPane: SchemaNode = {
     focusCall: {
       entity: 'CollectionBlock',
       where: { id: { $: CALL } },
-      select: ['title'],
+      // `recognised`: what the call pulled in from the space — see `PULLED_IN`.
+      select: ['title', 'recognised'],
       limit: 1,
       when: { $: CALL },
     },
