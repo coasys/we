@@ -232,9 +232,9 @@ impl Vault for Unlocking<'_> {
         self.vault.pending.mark_head_used(scid, head)
     }
 
-    fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
+    fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
         log::info!("custody: keep a signed event until the log shows it");
-        self.vault.pending.keep_publish(event)
+        self.vault.pending.keep_publish(event, replaces)
     }
 
     fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {

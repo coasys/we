@@ -180,9 +180,12 @@ incept only; the master key stays where it rests.
 The same folder keeps what the identity client asks its vault to remember, none of it secret:
 
 - `pending-publishes.json`: a signed key-log event not yet seen in a served log, one per identity, so
-  a publish whose answer was lost is sent again rather than signed over. One whose publish the store
-  refused stays kept, written with `"refused": true`, and is not sent again, also after a restart.
-  Keeping an event again clears the mark, and forgetting the event removes it.
+  a publish whose answer was lost is sent again rather than signed over. Keeping is a
+  compare-and-set: a flow that finds another event at its seq or past it, in that slot or in the head
+  mark below, keeps and publishes nothing, unless it is the kept event its log check chose to
+  replace. One whose publish the store refused stays kept, written with `"refused": true`, and is not
+  sent again, also after a restart. Keeping an event again clears the mark, and forgetting the event
+  removes it.
 - `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
   older, or another branch, is refused before the master key signs or seals anything.
 - `record-seen.json`: what this computer has accepted of the private record, so an older one served

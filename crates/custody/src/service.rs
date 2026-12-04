@@ -711,6 +711,9 @@ fn failed(e: &ClientError) -> Screen {
         ClientError::RecordBusy => {
             "Another device is changing your device list. Try again in a moment.".into()
         }
+        ClientError::SignedMeanwhile { .. } => {
+            "Another change to your identity finished first. Nothing was sent. Try again.".into()
+        }
         ClientError::Rpc(e) => format!(
             "The identity service on this computer answered: {}",
             e.message

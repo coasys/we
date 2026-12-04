@@ -19,10 +19,11 @@
 //!
 //! And each **signed key-log event not yet seen in a served log** (`<dir>/pending-publishes.json`,
 //! [`Vault::keep_publish`]), one per identity, so a publish whose answer was lost is sent again
-//! rather than signed over. Public data. An event whose publish the store refused
-//! ([`Vault::mark_publish_refused`]) stays kept with `"refused": true` beside its own members, so
-//! that no later start sends it again; the member is absent otherwise, and keeping an event again
-//! clears it.
+//! rather than signed over. Keeping is a compare-and-set against that slot and the head mark
+//! below, so of two flows that signed on the same log only one publishes. Public data. An event
+//! whose publish the store refused ([`Vault::mark_publish_refused`]) stays kept with
+//! `"refused": true` beside its own members, so that no later start sends it again; the member is
+//! absent otherwise, and keeping an event again clears it.
 //!
 //! And the **high-water marks**: for each identity the newest key-log head a use of its master key
 //! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
@@ -282,19 +283,51 @@ impl PendingIncepts {
     }
 
     /// Keeps `event` until a served log shows it, in the one slot of its identity, not marked
-    /// refused (also when it is the event the slot held).
-    pub fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
-        self.change(
-            PUBLISHES_FILE_NAME,
-            |m| &mut m.publishes,
-            |kept: &mut Vec<KeptPublish>| {
-                kept.retain(|k| k.event.scid != event.scid);
-                kept.push(KeptPublish {
-                    event: event.clone(),
-                    refused: false,
-                });
-            },
-        )
+    /// refused (also when it is the event the slot held). A compare-and-set: it keeps nothing and
+    /// answers `false` when another flow signed first, that is when the head mark
+    /// ([`head_used`](Self::head_used)) is at `event.seq` or past it with another event, or the
+    /// slot holds another event at `event.seq` or past it that is not at `replaces`. The mark is
+    /// read and the slot written under one lock. A lost mark is an error.
+    pub fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
+        let offered = KeptPublish {
+            event: event.clone(),
+            refused: false,
+        };
+        let keep = |mark: Option<HeadMark>, kept: &mut Vec<KeptPublish>| {
+            let marked = mark.is_some_and(|mark| {
+                mark.head.seq >= event.seq && !offered.is_at(&event.scid, &mark.head)
+            });
+            let taken = kept.iter().any(|k| {
+                k.event.scid == event.scid
+                    && k.event.seq >= event.seq
+                    && k.event != *event
+                    && !replaces.is_some_and(|place| k.is_at(&event.scid, place))
+            });
+            if marked || taken {
+                return false;
+            }
+            kept.retain(|k| k.event.scid != event.scid);
+            kept.push(offered.clone());
+            true
+        };
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _exclusive = lock_folder(dir, true)?;
+                let mark = noted_mark(dir, HEAD_USED_FILE_NAME, &event.scid)?;
+                let mut kept = read(dir, PUBLISHES_FILE_NAME)?;
+                let answer = keep(mark, &mut kept);
+                if answer {
+                    write(dir, PUBLISHES_FILE_NAME, &kept)?;
+                }
+                Ok(answer)
+            }
+            PendingIncepts::Memory(lists) => {
+                let mut lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let mark = lists.heads.iter().find(|m| m.scid == event.scid).cloned();
+                Ok(keep(mark, &mut lists.publishes))
+            }
+        }
     }
 
     /// The kept event of `scid`.
@@ -436,16 +469,7 @@ impl PendingIncepts {
             PendingIncepts::File { dir, lock } => {
                 let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
                 let _shared = lock_folder(dir, false)?;
-                let (items, noted): (Vec<M>, Vec<String>) = match read_noted(dir, file)? {
-                    Noted::Read(items, noted) => (items, noted),
-                    Noted::Never => return Ok(None),
-                    Noted::Lost(_) => return Err(lost_file(file)),
-                };
-                match items.into_iter().find(|m| m.scid() == scid) {
-                    Some(mark) => Ok(Some(mark)),
-                    None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid, file)),
-                    None => Ok(None),
-                }
+                noted_mark(dir, file, scid)
             }
             PendingIncepts::Memory(lists) => {
                 let lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
@@ -525,6 +549,25 @@ impl PendingIncepts {
                 edit(items, &noted)
             }
         }
+    }
+}
+
+/// `scid`'s entry of `file`, one that must not go missing: `None` when none was ever made, an
+/// error when the file, or the entry of a noted identity, is gone. Read under the folder's lock.
+fn noted_mark<M: Mark>(
+    dir: &std::path::Path,
+    file: &str,
+    scid: &str,
+) -> Result<Option<M>, VaultError> {
+    let (items, noted): (Vec<M>, Vec<String>) = match read_noted(dir, file)? {
+        Noted::Read(items, noted) => (items, noted),
+        Noted::Never => return Ok(None),
+        Noted::Lost(_) => return Err(lost_file(file)),
+    };
+    match items.into_iter().find(|m| m.scid() == scid) {
+        Some(mark) => Ok(Some(mark)),
+        None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid, file)),
+        None => Ok(None),
     }
 }
 
@@ -911,8 +954,8 @@ mod tests {
             hash: event_hash(event).unwrap(),
         };
         let pending = PendingIncepts::file(dir.path());
-        pending.keep_publish(&a).unwrap();
-        pending.keep_publish(&b).unwrap();
+        assert!(pending.keep_publish(&a, None).unwrap());
+        assert!(pending.keep_publish(&b, None).unwrap());
         drop(pending);
 
         let reopened = PendingIncepts::file(dir.path());
@@ -946,8 +989,8 @@ mod tests {
             assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
             assert_eq!(pending.pending_publish(&a.scid).unwrap(), None);
 
-            pending.keep_publish(&a).unwrap();
-            pending.keep_publish(&b).unwrap();
+            assert!(pending.keep_publish(&a, None).unwrap());
+            assert!(pending.keep_publish(&b, None).unwrap());
             assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
             // Another hash, another seq, another identity: not the kept event's place.
             pending.mark_publish_refused(&a.scid, &place(&b)).unwrap();
@@ -974,7 +1017,7 @@ mod tests {
         assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
 
         // Keeping the same event again is a new keep: not refused.
-        reopened.keep_publish(&a).unwrap();
+        assert!(reopened.keep_publish(&a, None).unwrap());
         assert!(!reopened.publish_refused(&a.scid, &place(&a)).unwrap());
 
         reopened.mark_publish_refused(&a.scid, &place(&a)).unwrap();
@@ -1001,7 +1044,146 @@ mod tests {
         assert_eq!(pending.pending_publish(&a.scid).unwrap(), Some(a.clone()));
         assert!(!pending.publish_refused(&a.scid, &place).unwrap());
         // An unrefused keep writes that same form.
-        pending.keep_publish(&a).unwrap();
+        assert!(pending.keep_publish(&a, None).unwrap());
         assert_eq!(std::fs::read(&file).unwrap(), bare);
+    }
+
+    /// An event of one identity at `seq`, its content set by `entropy`.
+    fn signed(entropy: u8, seq: u64) -> Event {
+        Event {
+            scid: "QmA".into(),
+            seq,
+            ..incept(entropy)
+        }
+    }
+
+    fn place_of(event: &Event) -> Head {
+        Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        }
+    }
+
+    /// The file store and the memory store, each in a state of its own, under `test`.
+    fn each_store(test: impl Fn(PendingIncepts)) {
+        let dir = tempfile::tempdir().unwrap();
+        test(PendingIncepts::file(dir.path()));
+        test(PendingIncepts::memory());
+    }
+
+    #[test]
+    fn a_head_mark_at_or_past_the_seq_with_another_event_keeps_nothing() {
+        for marked_seq in [2, 3] {
+            each_store(|pending| {
+                let first = signed(1, marked_seq);
+                pending.mark_head_used("QmA", &place_of(&first)).unwrap();
+                assert!(!pending.keep_publish(&signed(2, 2), None).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), None);
+                // Naming the marked event as replaced does not get past the mark.
+                let place = place_of(&first);
+                assert!(!pending.keep_publish(&signed(2, 2), Some(&place)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), None);
+                // The next seq is past the mark.
+                let next = signed(2, marked_seq + 1);
+                assert!(pending.keep_publish(&next, None).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(next));
+            });
+        }
+        // The marked event itself is taken.
+        each_store(|pending| {
+            let marked = signed(1, 2);
+            pending.mark_head_used("QmA", &place_of(&marked)).unwrap();
+            assert!(pending.keep_publish(&marked, None).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(marked));
+        });
+    }
+
+    #[test]
+    fn another_kept_event_at_or_past_the_seq_is_replaced_only_when_named() {
+        for held_seq in [2, 3] {
+            each_store(|pending| {
+                let (held, other) = (signed(1, held_seq), signed(2, 2));
+                assert!(pending.keep_publish(&held, None).unwrap());
+                pending
+                    .mark_publish_refused("QmA", &place_of(&held))
+                    .unwrap();
+                // Not named, or another place named: nothing is kept, the slot stays as it was.
+                assert!(!pending.keep_publish(&other, None).unwrap());
+                let elsewhere = place_of(&other);
+                assert!(!pending.keep_publish(&other, Some(&elsewhere)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(held.clone()));
+                assert!(pending.publish_refused("QmA", &place_of(&held)).unwrap());
+                // Named: replaced.
+                let place = place_of(&held);
+                assert!(pending.keep_publish(&other, Some(&place)).unwrap());
+                assert_eq!(pending.pending_publish("QmA").unwrap(), Some(other));
+            });
+        }
+        // An event under the new one's seq needs no naming.
+        each_store(|pending| {
+            assert!(pending.keep_publish(&signed(1, 1), None).unwrap());
+            assert!(pending.keep_publish(&signed(2, 2), None).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(signed(2, 2)));
+        });
+    }
+
+    #[test]
+    fn the_kept_event_is_taken_again_and_no_longer_refused() {
+        each_store(|pending| {
+            let event = signed(1, 2);
+            let place = place_of(&event);
+            assert!(pending.keep_publish(&event, None).unwrap());
+            pending.mark_publish_refused("QmA", &place).unwrap();
+            assert!(pending.keep_publish(&event, None).unwrap());
+            assert!(!pending.publish_refused("QmA", &place).unwrap());
+            assert_eq!(pending.pending_publish("QmA").unwrap(), Some(event));
+        });
+    }
+
+    #[test]
+    fn the_compare_and_set_holds_after_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = || PendingIncepts::file(dir.path());
+        let (held, other) = (signed(1, 2), signed(2, 2));
+        assert!(open().keep_publish(&held, None).unwrap());
+        open()
+            .mark_publish_refused("QmA", &place_of(&held))
+            .unwrap();
+        assert!(!open().keep_publish(&other, None).unwrap());
+        assert_eq!(open().pending_publish("QmA").unwrap(), Some(held.clone()));
+        assert!(open().keep_publish(&held, None).unwrap());
+        assert!(!open().publish_refused("QmA", &place_of(&held)).unwrap());
+        assert!(open().keep_publish(&other, Some(&place_of(&held))).unwrap());
+        // The other flow's event landed: the mark alone refuses, with the slot empty.
+        open().publish_done("QmA", &place_of(&other)).unwrap();
+        open().mark_head_used("QmA", &place_of(&other)).unwrap();
+        assert!(!open().keep_publish(&held, None).unwrap());
+        assert_eq!(open().pending_publish("QmA").unwrap(), None);
+        // A lost marks file is an error, and nothing is kept over it.
+        std::fs::remove_file(dir.path().join(HEAD_USED_FILE_NAME)).unwrap();
+        assert!(open().keep_publish(&signed(1, 3), None).is_err());
+        assert_eq!(open().pending_publish("QmA").unwrap(), None);
+    }
+
+    #[test]
+    fn of_flows_signing_at_one_seq_at_once_one_keeps() {
+        // Each its own `PendingIncepts`, as two apps' custody services are.
+        let dir = tempfile::tempdir().unwrap();
+        let events: Vec<Event> = (10..18).map(|entropy| signed(entropy, 2)).collect();
+        let took: usize = std::thread::scope(|scope| {
+            let flows: Vec<_> = events
+                .iter()
+                .map(|event| {
+                    let dir = dir.path();
+                    scope
+                        .spawn(move || PendingIncepts::file(dir).keep_publish(event, None).unwrap())
+                })
+                .collect();
+            flows
+                .into_iter()
+                .map(|flow| usize::from(flow.join().unwrap()))
+                .sum()
+        });
+        assert_eq!(took, 1);
     }
 }
