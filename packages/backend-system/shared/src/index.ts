@@ -159,7 +159,12 @@ export type {
   AgentSessionStatus,
   DatasetChangeHandlers,
   DatasetLifecyclePort,
+  DatasetLog,
+  DatasetLogLevel,
+  DatasetLogLine,
   DatasetRef,
+  DatasetStatus,
+  DatasetSyncState,
   SharingOption,
 } from './lifecycle';
 export { isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
