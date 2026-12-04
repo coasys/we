@@ -12,6 +12,8 @@
 //! publish is confirmed, the retry list of master-key pushes to other devices, each signed event
 //! until the key log shows it, and the marks of what it has accepted (the newest log head used and
 //! the private record) ([`PendingIncepts`]): public data, so in files rather than the secret store.
+//! Marking a used head and keeping a signed event are each a compare-and-set there, answering
+//! `false` when another flow got in first.
 
 use std::sync::Arc;
 
@@ -228,7 +230,7 @@ impl Vault for Unlocking<'_> {
         self.vault.pending.head_used(scid)
     }
 
-    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
         self.vault.pending.mark_head_used(scid, head)
     }
 

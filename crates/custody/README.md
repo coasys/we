@@ -187,7 +187,8 @@ The same folder keeps what the identity client asks its vault to remember, none 
   sent again, also after a restart. Keeping an event again clears the mark, and forgetting the event
   removes it.
 - `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
-  older, or another branch, is refused before the master key signs or seals anything.
+  older, or another branch, is refused before the master key signs or seals anything. Noting a head
+  is a compare-and-set: where the mark holds another event at that seq, it stays and the flow stops.
 - `record-seen.json`: what this computer has accepted of the private record, so an older one served
   back is refused.
 
@@ -216,7 +217,8 @@ entry in the private record and, if chosen, the master key sealed to the device'
 What did not happen yet is said on the last screen (`Linked.note`):
 
 - **The master key** a device was given waits in `<custody dir>/pending-pushes.json` until the store
-  took it. The list is retried each time a link or an answer unlocks this computer's master key, and
+  answers its put: it took it, or refused it for good (any refusal but a 5xx or 429). A failure
+  before the put keeps it. The list is retried each time a link or an answer unlocks this computer's master key, and
   when `publicState` finds the key held in a store that unlocks itself.
 - **The private record** (names, kinds, who keeps the master key) is written after each link,
   revoke, rename and answer; the client merges a write that raced another device's. A write that

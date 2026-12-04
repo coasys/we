@@ -13,7 +13,8 @@
 //! Beside it, the same way, the **retry list of master-key pushes** (`<dir>/pending-pushes.json`):
 //! a master key this computer is putting into another device's inbox (the person chose "Keep the
 //! master key on this device" while linking it, or said yes to its request) is listed here before
-//! the put and forgotten once the store takes it, so a push the app did not see through is tried
+//! the put and forgotten once the store answers it (takes it, or refuses it for good: any refusal
+//! but a 5xx or 429), so a push the app did not see through is tried
 //! again at the next start and unlock (`flows::master::retry_pushes`). Each entry is an identity and
 //! a device key id: no secret — every try seals the master key current then.
 //!
@@ -28,7 +29,10 @@
 //! And the **high-water marks**: for each identity the newest key-log head a use of its master key
 //! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
 //! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]), so an executor
-//! or a store serving back an older one is refused. Public numbers and hashes, no secret.
+//! or a store serving back an older one is refused. Public numbers and hashes, no secret. Noting a
+//! head is a compare-and-set under the exclusive folder lock ([`Vault::mark_head_used`]): another
+//! hash at the marked seq changes nothing and is answered `false`, so of two flows that read two
+//! different events at one seq only the first to note its head goes on.
 //!
 //! Those two are not lists that may empty: what they hold is what a missing one would undo (a
 //! rolled-back record or log taken as the first). So each file is never removed once written, an
@@ -48,6 +52,7 @@
 //! [`Vault::keep_publish`]: ad4m_identity_client::Vault::keep_publish
 //! [`Vault::mark_publish_refused`]: ad4m_identity_client::Vault::mark_publish_refused
 //! [`Vault::head_used`]: ad4m_identity_client::Vault::head_used
+//! [`Vault::mark_head_used`]: ad4m_identity_client::Vault::mark_head_used
 //! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
 
 use std::collections::BTreeMap;
@@ -434,14 +439,19 @@ impl PendingIncepts {
         Ok(mark.map(|m| m.head))
     }
 
-    /// Notes `head` for `scid`. The mark only rises: a head at or below its seq leaves it.
-    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+    /// Notes `head` for `scid`. A compare-and-set, read and written under one lock: it changes
+    /// nothing and answers `false` when the mark holds another hash at `head.seq`. Else it answers
+    /// `true`; the mark only rises, so a head below its seq leaves it. A lost mark is an error.
+    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
         self.change_noted(
             HEAD_USED_FILE_NAME,
             false,
             |m| &mut m.heads,
             |marks: &mut Vec<HeadMark>, noted: &[String]| {
                 match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) if mark.head.seq == head.seq => {
+                        return Ok(mark.head.hash == head.hash)
+                    }
                     Some(mark) if mark.head.seq < head.seq => mark.head = head.clone(),
                     Some(_) => {}
                     None if noted.iter().any(|s| s == scid) => {
@@ -452,7 +462,7 @@ impl PendingIncepts {
                         head: head.clone(),
                     }),
                 }
-                Ok(())
+                Ok(true)
             },
         )
     }
@@ -928,8 +938,8 @@ mod tests {
 
         let reopened = PendingIncepts::file(dir.path());
         // At or below its seq, whatever the hash, the mark stays.
-        reopened.mark_head_used("QmA", &head(&b, 3)).unwrap();
-        reopened.mark_head_used("QmA", &head(&b, 1)).unwrap();
+        assert!(!reopened.mark_head_used("QmA", &head(&b, 3)).unwrap());
+        assert!(reopened.mark_head_used("QmA", &head(&b, 1)).unwrap());
         assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&a, 3)));
         reopened.mark_head_used("QmA", &head(&b, 4)).unwrap();
         assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&b, 4)));
@@ -943,6 +953,47 @@ mod tests {
         memory.mark_head_used("QmA", &head(&a, 2)).unwrap();
         memory.mark_head_used("QmA", &head(&b, 1)).unwrap();
         assert_eq!(memory.head_used("QmA").unwrap(), Some(head(&a, 2)));
+    }
+
+    /// Every row of the compare-and-set, each call on what `open` answers: a reopened store for
+    /// the file, so what a row reads is what an earlier one left on disk.
+    fn head_mark_compare_and_set<P: std::ops::Deref<Target = PendingIncepts>>(
+        open: impl Fn() -> P,
+    ) {
+        let (a, b) = (incept(1), incept(2));
+        let head = |event: &Event, seq| Head {
+            seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let mark = |head: &Head| open().mark_head_used("QmA", head).unwrap();
+        let marked = || open().head_used("QmA").unwrap();
+
+        // None yet: stored.
+        assert!(mark(&head(&a, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // The same seq and hash: nothing to do.
+        assert!(mark(&head(&a, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // The same seq, another hash: refused, and the mark stays.
+        assert!(!mark(&head(&b, 2)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A lower seq than the mark, whatever its hash: nothing to do.
+        assert!(mark(&head(&b, 1)));
+        assert!(mark(&head(&a, 1)));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A higher seq: stored, and compared against from then on.
+        assert!(mark(&head(&b, 3)));
+        assert_eq!(marked(), Some(head(&b, 3)));
+        assert!(!mark(&head(&a, 3)));
+        assert_eq!(marked(), Some(head(&b, 3)));
+    }
+
+    #[test]
+    fn marking_a_head_is_a_compare_and_set_in_the_file_and_memory_stores() {
+        let dir = tempfile::tempdir().unwrap();
+        head_mark_compare_and_set(|| Box::new(PendingIncepts::file(dir.path())));
+        let memory = PendingIncepts::memory();
+        head_mark_compare_and_set(|| &memory);
     }
 
     #[test]

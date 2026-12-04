@@ -1615,6 +1615,20 @@ fn wrong_passphrase() -> Screen {
     }
 }
 
+/// The link screen's note for a master key that did not reach `key_id`'s inbox: a push still on
+/// the retry list goes again at the next unlock; one the store refused for good is off the list,
+/// so the new device asks for the key itself.
+fn master_note(vault: &dyn ad4m_identity_client::Vault, key_id: &str) -> &'static str {
+    let retried = vault
+        .pending_pushes()
+        .is_ok_and(|pushes| pushes.iter().any(|p| p.key_id == key_id));
+    if retried {
+        "The master key wasn't sent yet. It's sent again the next time this computer unlocks."
+    } else {
+        "The master key couldn't be sent. On that device, use Ask for master key."
+    }
+}
+
 /// The link after its offer is out (a link shown, or a ticket put for a scanned code): waits for
 /// the claim, shows the match code with the choices the device allows, and confirms.
 ///
@@ -1713,10 +1727,7 @@ async fn follow_link<R: ExecutorRpc>(
                 }
                 if let Some(Err(e)) = &linked.master {
                     log::warn!("custody: the master key was not put in its inbox: {e}");
-                    notes.push(
-                        "The master key wasn't sent yet. It's sent again the next time this \
-                         computer unlocks.",
-                    );
+                    notes.push(master_note(unlocking, &linked.key_id));
                 }
                 retry_quietly(executor, unlocking, did).await;
                 return answer(
@@ -3136,24 +3147,9 @@ async fn answer_on<R: ExecutorRpc>(
         let unlocking = vault.unlocking(passphrase.map(Secret::new));
         match requests::answer(executor, &unlocking, &did, &request, &CLOCK, &RANDOM).await {
             Ok(answered) => {
-                let record = match &answered {
-                    Answered::MasterSent(sent) => sent.record.as_ref().err(),
-                    Answered::Revoked(revoked) => revoked.record.as_ref().err(),
-                };
-                if let Some(e) = record {
-                    log::warn!("custody: the record was not changed after the answer: {e}");
-                }
+                let screen = request_answered(kind, device.clone(), &answered);
                 retry_quietly(executor, &unlocking, &did).await;
-                return answer(
-                    reply,
-                    Ok(Screen::RequestAnswered {
-                        kind,
-                        device: device.clone(),
-                        note: record.map(|_| {
-                            "Your device list shows this after its next change.".to_string()
-                        }),
-                    }),
-                );
+                return answer(reply, Ok(screen));
             }
             Err(ClientError::Vault(VaultError::Cancelled)) if needs => answer(
                 reply,
@@ -3163,6 +3159,29 @@ async fn answer_on<R: ExecutorRpc>(
             ),
             Err(e) => return answer(reply, Ok(failed(&e))),
         }
+    }
+}
+
+/// The last screen of an answered request. The master key was sent, or the keys revoked,
+/// whatever its note says did not follow: the record's change, or the request's removal.
+fn request_answered(kind: &'static str, device: String, answered: &Answered) -> Screen {
+    let (record, deleted) = match answered {
+        Answered::MasterSent { sent, deleted } => (&sent.record, deleted),
+        Answered::Revoked { revoked, deleted } => (&revoked.record, deleted),
+    };
+    let mut notes = Vec::new();
+    if let Err(e) = record {
+        log::warn!("custody: the record was not changed after the answer: {e}");
+        notes.push("Your device list shows this after its next change.");
+    }
+    if let Err(e) = deleted {
+        log::warn!("custody: the answered request was not removed: {e}");
+        notes.push("The request wasn't removed and may still show in Requests.");
+    }
+    Screen::RequestAnswered {
+        kind,
+        device,
+        note: (!notes.is_empty()).then(|| notes.join(" ")),
     }
 }
 
@@ -4661,6 +4680,32 @@ mod tests {
                 "Secret Service: the collection would not unlock".into(),
             ))
         }
+    }
+
+    /// A master key that missed the new device's inbox: the link screen promises another try
+    /// only while the push is on the retry list; a push the store refused for good is off it,
+    /// so the note sends the person to "Ask for master key" on that device.
+    #[test]
+    fn the_link_note_promises_a_retry_only_for_a_push_still_listed() {
+        let vault = DesktopVault::new(
+            Box::new(crate::store::MemoryStore::new()),
+            PendingIncepts::memory(),
+        );
+        let unlocking = vault.unlocking(None);
+        unlocking
+            .keep_push(&ad4m_identity_client::PendingPush {
+                scid: "QmA".into(),
+                key_id: "d2".into(),
+            })
+            .unwrap();
+        assert_eq!(
+            master_note(&unlocking, "d2"),
+            "The master key wasn't sent yet. It's sent again the next time this computer unlocks."
+        );
+        assert_eq!(
+            master_note(&unlocking, "d3"),
+            "The master key couldn't be sent. On that device, use Ask for master key."
+        );
     }
 
     /// An executor that answers while the store cannot keep this computer's enc key is not
@@ -7004,6 +7049,60 @@ mod tests {
         let screen = ask_master_on(&unlinked, &vault).await;
         assert!(matches!(screen, Screen::Failed { .. }), "{screen:?}");
         assert!(unlinked.rpc().called("identity.postRequest").is_empty());
+    }
+
+    /// An answered request whose removal failed ends on the same screen, the send or the revoke
+    /// done, with a note that the request may still show.
+    #[test]
+    fn an_answered_request_that_was_not_removed_is_said_to_maybe_still_show() {
+        use ad4m_identity_client::flows::master::Sent;
+        use ad4m_identity_client::flows::revoke::Revoked;
+
+        const RECORD: &str = "Your device list shows this after its next change.";
+        const KEPT: &str = "The request wasn't removed and may still show in Requests.";
+        let outcome = |ok: bool| match ok {
+            true => Ok(()),
+            false => Err(ClientError::Rpc(RpcError {
+                code: 503,
+                message: "the store did not answer".into(),
+            })),
+        };
+        for (recorded, deleted, note) in [
+            (true, true, None),
+            (true, false, Some(KEPT.to_string())),
+            (false, true, Some(RECORD.to_string())),
+            (false, false, Some(format!("{RECORD} {KEPT}"))),
+        ] {
+            let sent = Answered::MasterSent {
+                sent: Sent {
+                    message_id: "m1".into(),
+                    record: outcome(recorded).map(|()| 2),
+                },
+                deleted: outcome(deleted),
+            };
+            let head = serde_json::from_value(json!({
+                "scid": LINKED_SCID, "seq": 2, "hash": "h", "time": 0,
+                "store": "did:key:zStore", "sig": "s",
+            }))
+            .unwrap();
+            let revoked = Answered::Revoked {
+                revoked: Revoked {
+                    head,
+                    record: outcome(recorded).map(|()| 2),
+                },
+                deleted: outcome(deleted),
+            };
+            for (kind, answered) in [("send-master", sent), ("confirm-revoke", revoked)] {
+                assert_eq!(
+                    request_answered(kind, "Phone".into(), &answered),
+                    Screen::RequestAnswered {
+                        kind,
+                        device: "Phone".into(),
+                        note: note.clone(),
+                    }
+                );
+            }
+        }
     }
 
     #[tokio::test]
