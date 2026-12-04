@@ -67,6 +67,12 @@ protocol.registerSchemesAsPrivileged([{ scheme: IDENTITY_SCHEME, privileges: { s
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+/*
+  The acceptance world's driver (`harness.js`): only in a run that is not packaged and names a
+  harness link. A package does not hold the file (`electron-builder.config.js`) and never looks for it.
+*/
+const harness = !app.isPackaged && process.env.COASYS_HARNESS_URL ? await import('./harness.js') : null;
+
 let mainWindow;
 let ad4mPort = null;
 let ad4mToken = null;
@@ -301,6 +307,9 @@ async function startExecutorOnce({ samePort }) {
       ad4mPort = await findFreePort(12000, 13000);
       ad4mToken = uuidv4();
     }
+    // Quit while it chose a port (the launcher's port is taken, say): `before-quit` has already
+    // stopped what ran, so anything started now would be started for nothing.
+    if (appQuitting) return;
 
     // Get AD4M data directory
     const ad4mDataPath = resolveAd4mDataPath();
@@ -337,7 +346,14 @@ async function startExecutorOnce({ samePort }) {
     // process dies. Its output is still captured: Holochain and language output reach stdout.
     executorProcess = spawn(
       executorPath,
-      executorArgs({ port: ad4mPort, dataPath: ad4mDataPath, configFile, logDir: join(ad4mDataPath, 'logs') }),
+      executorArgs({
+        port: ad4mPort,
+        dataPath: ad4mDataPath,
+        configFile,
+        logDir: join(ad4mDataPath, 'logs'),
+        // The acceptance world runs without Holochain unless it asks; `undefined` keeps the default.
+        holochain: harness?.holochainArgs(),
+      }),
       {
         detached: true, // Create a new process group so we can kill the entire tree
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -442,7 +458,7 @@ async function startExecutorOnce({ samePort }) {
     }
 
     console.log('AD4M executor ready');
-    startCustodyFor(ad4mPort, ad4mToken);
+    if (!appQuitting) startCustodyFor(ad4mPort, ad4mToken);
   } catch (error) {
     console.error('Error starting executor:', error);
     throw error;
@@ -523,6 +539,14 @@ async function stopCustody() {
 
 const identity = createIdentity({ custody, openWindow: openIdentityWindow });
 
+// Before any IPC handler is registered: the harness keeps which window invoked which channel.
+harness?.startHarness({
+  app,
+  ipcMain,
+  windows: () => ({ main: mainWindow, identity: identity.window() }),
+  custodyState: () => identity.publicState(),
+});
+
 /**
  * The identity window's session: in memory, its own, so it shares no storage, cookies or
  * permissions with the app. Its page is served on its own scheme from the built bundle, never from
@@ -582,7 +606,10 @@ function openIdentityWindow({ onClosed }) {
   return win;
 }
 
-// Start HTTP servers to serve bundled apps (production only)
+/**
+ * Start HTTP servers to serve bundled apps (production only). Answers whether the launcher holds
+ * port 9080: the app's window loads from there, so until it does, whatever answers is not this app.
+ */
 function startAppServer() {
   console.log('🚀 Starting application servers...\n');
 
@@ -616,12 +643,37 @@ function startAppServer() {
       res.sendFile('index.html', { root: launcherDir });
     });
 
-    launcherApp.listen(9080, () => {
-      console.log('   ✓ WE launcher listening on port 9080\n');
+    /*
+      Express 5 hands a bind error to this callback instead of raising it. Ignored, the app would
+      log that it listens, then load `http://localhost:9080` from whoever holds the port — another
+      WE's renderer, served as this app's own. So a taken port ends the app, with the reason.
+
+      `app.quit()`, not `app.exit()`: this callback runs after `startExecutor` may already have
+      spawned the detached executor and the custody sidecar, and only `quit` fires `before-quit`,
+      which stops them. `exit` would leave both running with no app.
+    */
+    return new Promise((resolve) => {
+      launcherApp.listen(9080, (error) => {
+        if (error) {
+          console.error('[main] The WE launcher could not listen on port 9080:', error.message);
+          dialog.showErrorBox(
+            'The app could not start',
+            `Port 9080 is taken by another program, and the app serves its interface there.\n\n${error.message}\n\nStop the other program (another WE?) and start the app again.`,
+          );
+          app.quit();
+          resolve(false);
+          return;
+        }
+        console.log('   ✓ WE launcher listening on port 9080\n');
+        resolve(true);
+      });
     });
-  } else {
-    console.warn('⚠️  WE launcher directory not found at:', launcherDir);
   }
+  // Nothing of this app's would answer on port 9080, so its window must not load from there.
+  console.error('[main] WE launcher directory not found at:', launcherDir);
+  dialog.showErrorBox('The app could not start', `The app's interface is missing at ${launcherDir}.`);
+  app.quit();
+  return Promise.resolve(false);
 }
 
 /**
@@ -1212,10 +1264,8 @@ handle('get-desktop-sources', async () => {
 });
 
 app.whenReady().then(async () => {
-  // Start the app server in production (serves bundled Flux)
-  if (!process.env.VITE_DEV_SERVER_URL) {
-    startAppServer();
-  }
+  // Start the app server in production (serves bundled Flux). A dev server needs no launcher.
+  const launcher = process.env.VITE_DEV_SERVER_URL ? Promise.resolve(true) : startAppServer();
 
   if (process.env.WE_EXTERNAL_AD4M_PORT && process.env.WE_EXTERNAL_AD4M_TOKEN) {
     ad4mPort = Number(process.env.WE_EXTERNAL_AD4M_PORT);
@@ -1226,6 +1276,8 @@ app.whenReady().then(async () => {
     try {
       await startExecutor();
     } catch (err) {
+      // The quit stopped it, and whatever asked for the quit has said why.
+      if (appQuitting) return;
       // No window exists yet, so this box is the only way to say the app failed. Before it, the
       // rejection went unhandled and the app ran on with no window until it was killed.
       const logLine = executorLog ? `\n\nLog file: ${executorLog.path}` : '';
@@ -1234,6 +1286,13 @@ app.whenReady().then(async () => {
       return;
     }
   }
+
+  // No window before the launcher holds its port: its page would get the app's preload, and its
+  // origin would pass for the app's own. A failed bind has said why and asked the app to quit.
+  if (!(await launcher)) return;
+
+  // Quit while the executor started: no window for an app on its way out.
+  if (appQuitting) return;
 
   // Then create the window
   installApplicationMenu();
