@@ -12,7 +12,7 @@
     "entities": "0.3.0",
     "workflows": "0.2.0",
     "history": "0.1.0",
-    "shell": "0.3.0"
+    "shell": "0.4.0"
   },
   "worlds": {
     "community": {
@@ -17914,6 +17914,32 @@
       "observe": ["shell.activeView"],
       "action": "shell.startFresh",
       "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.start-view",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a new view for a slot makes nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.startView",
+      "args": [
+        {
+          "id": "flow",
+          "label": "Flow",
+          "accepts": {
+            "subject": "record",
+            "entity": "Workflow"
+          }
+        }
+      ],
       "before": {
         "shell.activeView": ""
       },

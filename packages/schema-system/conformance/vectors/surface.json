@@ -2967,6 +2967,11 @@
       "kind": "action",
       "ambient": true
     },
+    "editorStore.startView": {
+      "group": "appearance",
+      "kind": "action",
+      "ambient": true
+    },
     "editorStore.confirmPicker": {
       "group": "editor",
       "kind": "action"
@@ -3176,7 +3181,7 @@
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
       "chatStore": ["openChat"],
-      "editorStore": ["startFork", "startFresh", "enterTemplateEditing", "enterThemeEditing"],
+      "editorStore": ["startFork", "startFresh", "startView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }
   },

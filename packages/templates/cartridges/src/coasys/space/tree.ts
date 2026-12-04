@@ -502,7 +502,8 @@ const templatesGroup = group(
  * The views this space can show in place of one of its own parts — a flow builder, a map of the
  * calls, another person page — under the part they would take. Pressing one shows it there for this
  * reader, and goes there; pressing it again goes back to the space's default. Making one the default
- * for everyone is in the space's settings. See `viewSlot` in `paths.ts`.
+ * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
+ * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
 const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
@@ -539,7 +540,30 @@ const viewsGroup = group(
       ],
     },
   ],
-  { nested: true, count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))` },
+  {
+    nested: true,
+    count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))`,
+    // Which part the new view is for, then the host's dialog names it — see `shell.startView`.
+    action: {
+      type: '$if',
+      props: {
+        condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+        then: {
+          type: 'DropdownMenu',
+          props: {
+            triggerIcon: 'plus',
+            triggerVariant: 'ghost',
+            triggerTitle: 'New view',
+            size: 'xs',
+            itemSize: 'sm',
+            placement: 'bottom-end',
+            items: { $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
+            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }] },
+          },
+        },
+      },
+    },
+  },
 );
 
 /** Where each part of the space that has a page of its own is, for a view row to go to. */

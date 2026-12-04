@@ -64,6 +64,9 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     const themeSaves: string[] = [];
     const putOnScreen: string[] = [];
     const asked: string[] = [];
+    /** Templates `saveTemplateAs` was given, and the views shown in a slot. */
+    const made: TemplateSchema[] = [];
+    const shown: string[] = [];
     let probe!: Parameters<EditorSessionHost['template']['onReplacedUnderSession']>[0];
 
     const [screen, setScreen] = signal<TemplateSchema>(options.screen ?? template('mine'));
@@ -118,13 +121,16 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
         installFromMarketplace: async () => {},
         deleteMarketplaceTemplate: async () => {},
         publishToMarketplace: async () => true,
-        allTemplates: () => [],
+        allTemplates: () => made,
         appTemplate: () => template('app'),
         appTemplateId: () => 'app',
         setAppTemplate: async () => true,
         isBuiltInTemplateId: (id) => id === 'default',
         getTemplateRecord: (id) => (id === 'default' ? undefined : { id }),
-        saveTemplateAs: async () => true,
+        saveTemplateAs: async (schema, where) => {
+          made.push({ ...schema, ...(where === 'space' ? { _fromSpace: 'space-1' } : {}) } as TemplateSchema);
+          return true;
+        },
         storedAt: () => undefined,
         writtenElsewhere: async (_t, run) => ({ result: await run(), stored: undefined }),
         onReplacedUnderSession: (p) => {
@@ -166,6 +172,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       validation: () => ({}) as never,
       models: () => [],
       currentSpace: () => null,
+      showInSlot: (slot, viewId) => void shown.push(`${slot}:${viewId}`),
       platform: { listen: () => () => {}, now: () => options.now ?? 0, randomId: () => 'abcdefgh' },
       toasts: {
         info: (m) => told.push(m),
@@ -193,6 +200,8 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       chatLoads,
       saved,
       asked,
+      made,
+      shown,
       previews,
       themeSaves,
       putOnScreen,
@@ -202,6 +211,28 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       setCurrentThemeId,
     };
   }
+
+  it('makes a view for a slot: drawing what the slot hands over, saved where asked, shown there and edited in place', async () => {
+    const { session, made, shown, edit } = mount();
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'record', entity: 'Workflow' } });
+    expect(session.pickerOpen()).toBe(true);
+    expect(session.pickerAction()).toBe('view');
+    expect(session.pickerDefaultName()).toBe('Flows view');
+
+    await session.confirmPicker('Flowchart', 'flow-arrow', 'space');
+
+    expect(session.pickerOpen()).toBe(false);
+    expect(made).toHaveLength(1);
+    expect(made[0].meta).toMatchObject({
+      name: 'Flowchart',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Workflow' }],
+    });
+    expect(made[0]._fromSpace).toBeTruthy();
+    expect(shown).toEqual([`flow:${made[0].id}`]);
+    expect(edit.target()).toMatchObject({ kind: 'view', id: made[0].id });
+    expect(session.isEditingTemplate()).toBe(true);
+  });
 
   it('opens a session on the template on screen and docks the chat; a built-in offers its fork instead', () => {
     const own = mount();
