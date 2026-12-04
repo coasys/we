@@ -1290,9 +1290,10 @@ pub type Connect = Box<dyn Fn() -> Result<Box<dyn SecretStore>, VaultError> + Se
 /// computer that has no Secret Service at all keeps working from its files. A new item goes to the
 /// file only while the service cannot be reached ([`PlacedStore`]).
 ///
-/// The marker is written before the service is asked to keep an item, and removed only once the
-/// service says the item is not there: after a write that failed, or when it is next asked. So a
-/// stop, or a reply that is lost, can leave a marker with no item, never an item with no marker.
+/// The marker is written, and synced to disk with its folder, before the service is asked to keep an
+/// item, and removed only once the service says the item is not there: after a write that failed,
+/// or when it is next asked. So a stop, a power loss or a reply that is lost can leave a marker with
+/// no item, never an item with no marker.
 /// Writing and removing it are done under a lock of their own ([`MARKER_LOCK`]), so one process
 /// cannot remove the mark of an item another is about to keep.
 pub struct Reconnecting {
@@ -1340,9 +1341,14 @@ impl Reconnecting {
         self.markers.join(format!("{}.platform", stem(name)))
     }
 
+    /// The marker of `name`, on disk when this answers: the file and the folder's entry for it are
+    /// both synced, so a power loss after the platform has the item does not take the marker.
     fn mark(&self, name: &str) -> Result<(), VaultError> {
         std::fs::create_dir_all(&self.markers).map_err(io)?;
-        std::fs::write(self.marker(name), b"").map_err(io)
+        std::fs::File::create(self.marker(name))
+            .and_then(|marker| marker.sync_all())
+            .and_then(|()| sync_dir(&self.markers))
+            .map_err(io)
     }
 
     fn marking<T>(&self, work: impl FnOnce() -> Result<T, VaultError>) -> Result<T, VaultError> {
@@ -2093,6 +2099,30 @@ mod tests {
         let (service, store) = faulty(dir.path(), &name);
         store.put(&name, b"sealed").unwrap();
         assert_eq!(*service.marked_at_write.lock().unwrap(), [true]);
+    }
+
+    /// The marker has to be on disk, not only written, before the platform is asked: where it
+    /// cannot be synced the item is not sent at all. A folder that can be written and not opened
+    /// takes the marker and refuses the sync (not for root, which opens it anyway).
+    #[cfg(unix)]
+    #[test]
+    fn an_item_is_not_sent_to_the_platform_while_its_marker_cannot_be_synced() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let markers = dir.path().join("custody");
+        std::fs::create_dir(&markers).unwrap();
+        let name = staged_name("QmScid");
+        let (service, store) = faulty(&markers, &name);
+        let mode = |m| std::fs::set_permissions(&markers, std::fs::Permissions::from_mode(m));
+        mode(0o300).unwrap();
+        if std::fs::File::open(&markers).is_ok() {
+            mode(0o700).unwrap();
+            return;
+        }
+        let answer = store.put(&name, b"sealed");
+        mode(0o700).unwrap();
+        assert!(answer.is_err());
+        assert!(service.marked_at_write.lock().unwrap().is_empty());
     }
 
     #[test]
