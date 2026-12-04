@@ -253,6 +253,8 @@ fn describe(case: &ExpressionCase) -> String {
   starts to pass fails the test, so the list only shrinks.
 */
 const EXPRESSION_GAPS: &[&str] = &[
+    // graphVoices/graphVoicesParam (dev, catalog functions) not ported yet.
+    "bundle.049",
     "op.add-bool",
     "op.add-list",
     "op.add-neg-zero",
@@ -279,6 +281,12 @@ const EXPRESSION_GAPS: &[&str] = &[
 ];
 
 const FUNCTION_GAPS: &[&str] = &[
+    // error()/valid() reading `$localMeta` rules (dev) not ported yet.
+    "error.215",
+    "error.217",
+    "valid.219",
+    "valid.221",
+    "valid.222",
     "concat.140",
     "concat.141",
     "filter.125",

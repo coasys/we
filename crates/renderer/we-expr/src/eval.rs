@@ -20,7 +20,42 @@ use crate::{Env, Expr, Value};
 /// arithmetic on a non-number is arithmetic on `0`, and every read that cannot
 /// be honoured is `Undefined`.
 pub fn eval(expr: &Expr, env: &dyn Env) -> Value {
-    eval_node(&expr.root, env).settle()
+    let value = eval_node(&expr.root, env);
+    match &expr.root {
+        Node::Ident(name) if is_contract_namespace(name) => contract_whole(value),
+        _ => value.settle(),
+    }
+}
+
+/// The host contracts' namespaces (`docs/spec/host-contracts`). Read whole,
+/// one is `true` where the host provides that contract and no value where
+/// it does not — the one namespace that settles to a value (Reach,
+/// `expressions.md`).
+pub const CONTRACT_NAMESPACES: &[&str] = &[
+    "navigation",
+    "viewState",
+    "layout",
+    "presence",
+    "identity",
+    "spaceSettings",
+    "appearance",
+    "vocabulary",
+    "entities",
+    "workflows",
+    "history",
+    "shell",
+];
+
+fn is_contract_namespace(name: &str) -> bool {
+    CONTRACT_NAMESPACES.contains(&name)
+}
+
+/// A contract namespace read whole: provided or not, never its members.
+fn contract_whole(value: Value) -> Value {
+    match value {
+        Value::Undefined => Value::Undefined,
+        _ => Value::Bool(true),
+    }
 }
 
 /// A step of the evaluator. `Eval` expands a node into child `Eval`s plus the
@@ -101,7 +136,16 @@ pub(crate) fn eval_node(node: &Node, env: &dyn Env) -> Value {
                     },
                     None,
                 )),
-                Node::Ident(name) => values.push(eval_ident(name, env, obs)),
+                Node::Ident(name) => {
+                    let (value, path) = eval_ident(name, env, obs);
+                    // A contract namespace keeps its name to the next settle,
+                    // which reads it whole as `true` (`contract_whole`).
+                    let path = match path {
+                        None if is_contract_namespace(name) => Some(name.to_string()),
+                        p => p,
+                    };
+                    values.push((value, path));
+                }
                 Node::Template(parts) => {
                     tasks.push(Task::FinishTemplate(parts.len()));
                     for part in parts.iter().rev() {
@@ -204,7 +248,11 @@ pub(crate) fn eval_node(node: &Node, env: &dyn Env) -> Value {
             },
             Task::Settle => {
                 let (v, path) = pop(&mut values);
-                values.push((v.settle(), path));
+                let v = match path.as_deref() {
+                    Some(name) if is_contract_namespace(name) => contract_whole(v),
+                    _ => v.settle(),
+                };
+                values.push((v, path));
             }
             Task::Binary(op) => {
                 let (right, _) = pop(&mut values);
