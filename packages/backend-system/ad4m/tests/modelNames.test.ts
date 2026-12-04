@@ -8,7 +8,8 @@
  * after it. These pin both halves.
  */
 import { Ad4mModel } from '@coasys/ad4m';
-import { createLivePool, createLiveQuery, routeQuery } from '@we/backend-shared';
+import { createLivePool } from '@we/backend-shared';
+import { createLiveQuery, routeQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ad4mRendererEntities, createAd4mQueryAdapter } from '../src/ad4mAdapter';

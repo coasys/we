@@ -15,10 +15,11 @@
     "session": "Sign in and out, and manage local accounts",
     "runtime-admin": "Administer the backend — trust, network, AI models, the database",
     "editor": "Drive the template and theme editing surface",
-    "host-layout": "Move and resize the app's own panels and docks",
+    "chrome-only": "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
-    "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself"
+    "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself",
+    "spaces": "See which spaces you're in"
   },
   "tiers": {
     "space": ["content", "navigation", "view-state", "signals", "presence", "identity", "space-settings", "appearance"],
@@ -37,7 +38,8 @@
       "session",
       "clipboard",
       "keys",
-      "devices"
+      "devices",
+      "spaces"
     ],
     "preSignIn": ["session", "appearance", "navigation"],
     "chrome": [
@@ -49,7 +51,7 @@
       "identity",
       "space-settings",
       "appearance",
-      "host-layout",
+      "chrome-only",
       "space-admin",
       "library",
       "agent",
@@ -58,7 +60,8 @@
       "editor",
       "clipboard",
       "keys",
-      "devices"
+      "devices",
+      "spaces"
     ]
   },
   "members": {
@@ -113,10 +116,6 @@
       "kind": "state"
     },
     "sessionStore.identityCapabilities": {
-      "group": "session",
-      "kind": "state"
-    },
-    "sessionStore.isDevelopment": {
       "group": "session",
       "kind": "state"
     },
@@ -209,6 +208,12 @@
     "sessionStore.refreshMe": {
       "wiring": true
     },
+    "sessionStore.identityStatus": {
+      "wiring": true
+    },
+    "sessionStore.identityStatusError": {
+      "wiring": true
+    },
     "sessionStore.markReady": {
       "wiring": true
     },
@@ -226,9 +231,6 @@
     "accountStore.activeAccount": {
       "group": "session",
       "kind": "state"
-    },
-    "accountStore.hasOtherAccounts": {
-      "wiring": true
     },
     "accountStore.accountsLoaded": {
       "wiring": true
@@ -310,123 +312,15 @@
       "group": "runtime-admin",
       "kind": "state"
     },
-    "runtimeStore.canManageAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canConfigureAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
     "runtimeStore.canConfigureExecutor": {
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.executorOnServer": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.unsupportedCapabilities": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiModels": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiTasks": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiForm": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiFormComplete": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiFormDirty": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointOptions": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canDiscoverAiModels": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiDiscoveredModelOptions": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiDiscoveredModelHint": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiRecommendedModel": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiCanPull": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiPullText": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canManageAiEndpoints": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpoints": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiDetectedEndpoints": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiInstallLinks": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointForm": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointFormComplete": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointFormDirty": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiMaxContextError": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiApiKeyError": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiServiceOptions": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canUseLocalAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canConfigureLocalAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.localAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiSetupOptions": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -512,137 +406,6 @@
     "runtimeStore.consentSecret": {
       "group": "runtime-admin",
       "kind": "state"
-    },
-    "runtimeStore.loadAiModels": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.loadAiTasks": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.newAiModel": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.editAiModel": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.setAiFormField": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.discoverAiModels": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.pullAiModel": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.closeAiForm": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.saveAiModel": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeAiModel": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.setDefaultAiModel": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeAiTask": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.detectAiEndpoints": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.addDetectedEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.newAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.editAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.setAiEndpointField": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.setAiService": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.closeAiEndpointForm": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.saveAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.loadLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.installLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.startLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.stopLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.openAiStep": {
-      "wiring": true
-    },
-    "runtimeStore.skipAiSetup": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.finishAiSetup": {
-      "group": "runtime-admin",
-      "kind": "action"
     },
     "runtimeStore.loadLanguages": {
       "group": "runtime-admin",
@@ -768,8 +531,262 @@
       "kind": "action",
       "ambient": true
     },
+    "modelAdminStore.canManageAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canConfigureAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiModels": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiTasks": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiForm": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiFormComplete": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiFormDirty": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canDiscoverAiModels": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiDiscoveredModelOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiDiscoveredModelHint": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiRecommendedModel": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiCanPull": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiPullText": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canManageAiEndpoints": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpoints": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiDetectedEndpoints": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiInstallLinks": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointForm": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointFormComplete": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointFormDirty": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiMaxContextError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiApiKeyError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiServiceOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canUseLocalAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canConfigureLocalAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.localAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiSetupOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.loadAiModels": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.loadAiTasks": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.newAiModel": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.editAiModel": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.setAiFormField": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.discoverAiModels": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.pullAiModel": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.closeAiForm": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.saveAiModel": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeAiModel": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.setDefaultAiModel": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeAiTask": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.detectAiEndpoints": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.addDetectedEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.newAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.editAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.setAiEndpointField": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.setAiService": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.closeAiEndpointForm": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.saveAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.loadLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.installLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.startLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.stopLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.openAiStep": {
+      "wiring": true
+    },
+    "modelAdminStore.skipAiSetup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.finishAiSetup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.pending": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.loading": {
+      "wiring": true
+    },
+    "modelAdminStore.error": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "datasetStore.datasets": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.orderedDatasets": {
@@ -782,30 +799,21 @@
     "datasetStore.currentDatasetUri": {
       "wiring": true
     },
-    "datasetStore.currentDatasetCid": {
-      "group": "content",
-      "kind": "state"
-    },
     "datasetStore.currentDatasetEntities": {
       "group": "content",
       "kind": "state"
     },
     "datasetStore.currentDatasetEntitiesLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "datasetStore.isWeSpace": {
       "wiring": true
-    },
-    "datasetStore.joinedSpaceCids": {
-      "group": "navigation",
-      "kind": "state"
     },
     "datasetStore.datasetsLoaded": {
       "wiring": true
     },
     "datasetStore.systemDatasetUuids": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.globalSpaceConfigured": {
@@ -825,15 +833,14 @@
       "kind": "state"
     },
     "datasetStore.marketplaceJoined": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.switchDataset": {
       "wiring": true
     },
     "datasetStore.reorderDatasets": {
-      "group": "agent",
-      "kind": "action"
+      "wiring": true
     },
     "datasetStore.removeDataset": {
       "wiring": true
@@ -973,18 +980,6 @@
       "kind": "action",
       "ambient": true
     },
-    "spaceStore.unreadNodeIds": {
-      "group": "content",
-      "kind": "state"
-    },
-    "spaceStore.myMentions": {
-      "group": "content",
-      "kind": "state"
-    },
-    "spaceStore.uploadFile": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.taskStates": {
       "group": "content",
       "kind": "state"
@@ -1019,19 +1014,6 @@
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.roles": {
-      "wiring": true
-    },
-    "spaceStore.myRoles": {
-      "wiring": true
-    },
-    "spaceStore.rolesLoaded": {
-      "wiring": true
-    },
-    "spaceStore.policy": {
-      "group": "content",
-      "kind": "state"
-    },
     "spaceStore.reactionOrders": {
       "group": "view-state",
       "kind": "state"
@@ -1051,46 +1033,30 @@
     "spaceStore.setAgentMuted": {
       "wiring": true
     },
-    "spaceStore.exportInterpretationLog": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.ensureBoardFor": {
       "wiring": true
     },
     "spaceStore.archivedWorkflows": {
       "wiring": true
     },
-    "spaceStore.createRole": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.updateRole": {
-      "wiring": true
-    },
-    "spaceStore.grantRole": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.revokeRole": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.setPolicyPreset": {
-      "group": "space-settings",
-      "kind": "action"
-    },
     "spaceStore.spaces": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "spaceStore.spaceInvites": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
-    "spaceStore.mySpaces": {
-      "group": "navigation",
+    "spaceStore.spaceFeatures": {
+      "group": "chrome-only",
       "kind": "state"
+    },
+    "spaceStore.reorderSpaces": {
+      "group": "spaces",
+      "kind": "action"
+    },
+    "spaceStore.mySpaces": {
+      "wiring": true
     },
     "spaceStore.personalSpaces": {
       "wiring": true
@@ -1132,19 +1098,12 @@
       "kind": "action",
       "ambient": true
     },
-    "spaceStore.canAdministerSpace": {
-      "wiring": true
-    },
-    "spaceStore.canAdministerCurrentSpace": {
-      "group": "navigation",
-      "kind": "state"
-    },
     "spaceStore.copyShareLink": {
-      "group": "navigation",
+      "group": "chrome-only",
       "kind": "action"
     },
     "spaceStore.copyGuestLink": {
-      "group": "navigation",
+      "group": "chrome-only",
       "kind": "action"
     },
     "spaceStore.activeModules": {
@@ -1170,14 +1129,11 @@
       "wiring": true
     },
     "spaceStore.enabledViewIds": {
-      "wiring": true
+      "group": "navigation",
+      "kind": "state"
     },
     "spaceStore.requiredModules": {
       "wiring": true
-    },
-    "spaceStore.missingModules": {
-      "group": "navigation",
-      "kind": "state"
     },
     "spaceStore.spaceDefaultTemplateId": {
       "group": "space-settings",
@@ -1299,6 +1255,48 @@
     },
     "spaceStore.prepareSpaceAt": {
       "wiring": true
+    },
+    "policyStore.canAdministerSpace": {
+      "wiring": true
+    },
+    "policyStore.canAdministerCurrentSpace": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "policyStore.governance": {
+      "wiring": true
+    },
+    "policyStore.roles": {
+      "wiring": true
+    },
+    "policyStore.myRoles": {
+      "wiring": true
+    },
+    "policyStore.rolesLoaded": {
+      "wiring": true
+    },
+    "policyStore.policy": {
+      "group": "content",
+      "kind": "state"
+    },
+    "policyStore.createRole": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.updateRole": {
+      "wiring": true
+    },
+    "policyStore.grantRole": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.revokeRole": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.setPolicyPreset": {
+      "group": "space-settings",
+      "kind": "action"
     },
     "shapeStore.spaceShapes": {
       "group": "space-settings",
@@ -1577,8 +1575,7 @@
       "kind": "action"
     },
     "recordStore.canvasHistory": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "recordStore.anchorOnCanvas": {
       "group": "content",
@@ -1597,10 +1594,6 @@
       "kind": "action"
     },
     "recordStore.setTypeColor": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.setSpaceTypeColor": {
       "group": "content",
       "kind": "action"
     },
@@ -2038,9 +2031,6 @@
     "templateStore.loadSpaceTemplates": {
       "wiring": true
     },
-    "templateStore.refreshSpaceTemplates": {
-      "wiring": true
-    },
     "templateStore.clearSpaceTemplates": {
       "wiring": true
     },
@@ -2127,6 +2117,9 @@
     "shellStore.rememberShellPath": {
       "wiring": true
     },
+    "shellStore.viewPath": {
+      "wiring": true
+    },
     "shellStore.createSpaceOpen": {
       "group": "space-admin",
       "kind": "state"
@@ -2158,35 +2151,23 @@
       "kind": "action"
     },
     "shellStore.pendingScreenSources": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.chooseScreenSource": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.provideModuleGate": {
-      "wiring": true
-    },
-    "shellStore.provideDatasetOnScreen": {
-      "wiring": true
-    },
-    "shellStore.provideAgentDid": {
-      "wiring": true
-    },
-    "shellStore.provideTemplateSaver": {
-      "wiring": true
-    },
     "shellStore.pendingJoin": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.confirmJoin": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.cancelJoin": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
@@ -2194,30 +2175,30 @@
       "wiring": true
     },
     "shellStore.pendingDestructive": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.confirmDestructive": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.cancelDestructive": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.requestDestructive": {
       "wiring": true
     },
     "shellStore.pendingLeave": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.confirmLeave": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.cancelLeave": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.requestLeave": {
@@ -2255,268 +2236,275 @@
     "shellStore.takePendingPath": {
       "wiring": true
     },
-    "shellStore.dockGeometry": {
-      "group": "host-layout",
-      "kind": "state"
-    },
-    "shellStore.contentInset": {
+    "layoutStore.provideModuleGate": {
       "wiring": true
     },
-    "shellStore.coveredInset": {
+    "layoutStore.provideDatasetOnScreen": {
       "wiring": true
     },
-    "shellStore.dockResizing": {
-      "group": "host-layout",
+    "layoutStore.provideAgentDid": {
+      "wiring": true
+    },
+    "layoutStore.provideTemplateSaver": {
+      "wiring": true
+    },
+    "layoutStore.dockGeometry": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.panelMaximised": {
+    "layoutStore.contentInset": {
+      "wiring": true
+    },
+    "layoutStore.coveredInset": {
+      "wiring": true
+    },
+    "layoutStore.dockResizing": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "layoutStore.panelMaximised": {
       "group": "view-state",
       "kind": "state"
     },
-    "shellStore.beginDockResize": {
-      "group": "host-layout",
+    "layoutStore.beginDockResize": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.resizeDock": {
-      "group": "host-layout",
+    "layoutStore.resizeDock": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.resizeColumn": {
+    "layoutStore.resizeColumn": {
       "wiring": true
     },
-    "shellStore.endDockResize": {
-      "group": "host-layout",
+    "layoutStore.endDockResize": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.dockPlacement": {
-      "group": "host-layout",
+    "layoutStore.dockPlacement": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.movingDock": {
-      "group": "host-layout",
+    "layoutStore.movingDock": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.activeSnap": {
-      "group": "host-layout",
+    "layoutStore.activeSnap": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.snapTargets": {
-      "group": "host-layout",
+    "layoutStore.snapTargets": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.insertSlots": {
-      "group": "host-layout",
+    "layoutStore.insertSlots": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.activeInsert": {
-      "group": "host-layout",
+    "layoutStore.activeInsert": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.dragGhost": {
-      "group": "host-layout",
+    "layoutStore.dragGhost": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.insertDock": {
+    "layoutStore.insertDock": {
       "wiring": true
     },
-    "shellStore.beginDockMove": {
-      "group": "host-layout",
+    "layoutStore.beginDockMove": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.raiseDock": {
-      "group": "host-layout",
+    "layoutStore.raiseDock": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.laneSections": {
+    "layoutStore.laneSections": {
       "wiring": true
     },
-    "shellStore.panelFrames": {
-      "group": "host-layout",
+    "layoutStore.panelFrames": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.edgeLanes": {
+    "layoutStore.edgeLanes": {
       "wiring": true
     },
-    "shellStore.setSectionGrow": {
+    "layoutStore.setSectionGrow": {
       "wiring": true
     },
-    "shellStore.panelDeclaration": {
+    "layoutStore.panelDeclaration": {
       "wiring": true
     },
-    "shellStore.seatFront": {
+    "layoutStore.seatFront": {
       "wiring": true
     },
-    "shellStore.moveDock": {
-      "group": "host-layout",
+    "layoutStore.moveDock": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.beginTabDrag": {
-      "group": "host-layout",
+    "layoutStore.beginTabDrag": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.moveTab": {
-      "group": "host-layout",
+    "layoutStore.moveTab": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.endTabDrag": {
-      "group": "host-layout",
+    "layoutStore.endTabDrag": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.endDockMove": {
-      "group": "host-layout",
+    "layoutStore.endDockMove": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.snapDock": {
-      "group": "host-layout",
+    "layoutStore.snapDock": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.toggleMaximiseDock": {
-      "group": "host-layout",
+    "layoutStore.toggleMaximiseDock": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.fitDock": {
-      "group": "host-layout",
+    "layoutStore.fitDock": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.toggleDockDisplace": {
-      "group": "host-layout",
+    "layoutStore.toggleDockDisplace": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.toggleCollapseDock": {
-      "group": "host-layout",
+    "layoutStore.toggleCollapseDock": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.toggleStowLane": {
-      "group": "host-layout",
+    "layoutStore.toggleStowLane": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.revealDock": {
+    "layoutStore.revealDock": {
       "wiring": true
     },
-    "shellStore.closeModulePanel": {
-      "group": "host-layout",
+    "layoutStore.closeModulePanel": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.toggleModulePanel": {
+    "layoutStore.toggleModulePanel": {
       "wiring": true
     },
-    "shellStore.panelsHidden": {
-      "group": "host-layout",
+    "layoutStore.panelsHidden": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.hasPanels": {
-      "group": "host-layout",
+    "layoutStore.hasPanels": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.togglePanelsHidden": {
-      "group": "host-layout",
+    "layoutStore.togglePanelsHidden": {
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.breakOut": {
+    "layoutStore.breakOut": {
       "wiring": true
     },
-    "shellStore.returnHome": {
-      "group": "host-layout",
+    "layoutStore.returnHome": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.stackDock": {
+    "layoutStore.stackDock": {
       "wiring": true
     },
-    "shellStore.insertHome": {
+    "layoutStore.insertHome": {
       "wiring": true
     },
-    "shellStore.saveArrangementAsTemplate": {
-      "group": "host-layout",
-      "kind": "action"
+    "layoutStore.saveArrangementAsTemplate": {
+      "wiring": true
     },
-    "shellStore.layoutPinned": {
-      "group": "host-layout",
+    "layoutStore.layoutPinned": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.resetDockToLayout": {
-      "group": "host-layout",
+    "layoutStore.resetDockToLayout": {
+      "group": "chrome-only",
       "kind": "action"
     },
-    "shellStore.layoutDirty": {
+    "layoutStore.layoutDirty": {
       "group": "view-state",
       "kind": "state"
     },
-    "shellStore.panelSupplied": {
-      "group": "host-layout",
+    "layoutStore.panelSupplied": {
+      "group": "chrome-only",
       "kind": "state"
     },
-    "shellStore.resetTemplateLayout": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "shellStore.collapsedLanes": {
-      "group": "view-state",
-      "kind": "state"
-    },
-    "shellStore.toggleLane": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "shellStore.setLaneCollapsed": {
+    "layoutStore.resetTemplateLayout": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.laneWidth": {
-      "wiring": true
-    },
-    "shellStore.setLaneWidth": {
-      "wiring": true
-    },
-    "shellStore.customisingLayout": {
-      "group": "host-layout",
+    "layoutStore.collapsedLanes": {
+      "group": "view-state",
       "kind": "state"
     },
-    "shellStore.toggleCustomiseLayout": {
-      "wiring": true
-    },
-    "shellStore.layoutNames": {
-      "group": "host-layout",
-      "kind": "state"
-    },
-    "shellStore.activeLayout": {
-      "group": "host-layout",
-      "kind": "state"
-    },
-    "shellStore.saveLayout": {
-      "group": "host-layout",
-      "kind": "action"
-    },
-    "shellStore.applyLayout": {
-      "group": "host-layout",
-      "kind": "action"
-    },
-    "shellStore.deleteLayout": {
-      "group": "host-layout",
-      "kind": "action"
-    },
-    "shellStore.closeTemplatePanel": {
+    "layoutStore.toggleLane": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.openTemplatePanel": {
+    "layoutStore.setLaneCollapsed": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.openPanel": {
+    "layoutStore.laneWidth": {
+      "wiring": true
+    },
+    "layoutStore.setLaneWidth": {
+      "wiring": true
+    },
+    "layoutStore.customisingLayout": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "layoutStore.toggleCustomiseLayout": {
+      "wiring": true
+    },
+    "layoutStore.layoutNames": {
+      "wiring": true
+    },
+    "layoutStore.activeLayout": {
+      "wiring": true
+    },
+    "layoutStore.saveLayout": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "layoutStore.applyLayout": {
+      "wiring": true
+    },
+    "layoutStore.deleteLayout": {
+      "wiring": true
+    },
+    "layoutStore.closeTemplatePanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "layoutStore.openTemplatePanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "layoutStore.openPanel": {
       "group": "view-state",
       "kind": "action",
       "ambient": true,
@@ -2528,14 +2516,41 @@
         }
       }
     },
-    "shellStore.closePanel": {
+    "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.panelInstances": {
+    "layoutStore.panelInstances": {
       "group": "view-state",
       "kind": "state"
+    },
+    "layoutStore.appFrame": {
+      "wiring": true
+    },
+    "layoutStore.declareAppFrame": {
+      "wiring": true
+    },
+    "layoutStore.appEdgeFrames": {
+      "wiring": true
+    },
+    "layoutStore.declareAppEdges": {
+      "wiring": true
+    },
+    "layoutStore.laneFrames": {
+      "wiring": true
+    },
+    "layoutStore.declareLaneFrame": {
+      "wiring": true
+    },
+    "layoutStore.panelInstancesById": {
+      "wiring": true
+    },
+    "layoutStore.registerHomeLane": {
+      "wiring": true
+    },
+    "layoutStore.narrowViewport": {
+      "wiring": true
     },
     "presenceStore.peers": {
       "group": "presence",
@@ -2546,10 +2561,6 @@
       "kind": "state"
     },
     "presenceStore.onlineHere": {
-      "group": "presence",
-      "kind": "state"
-    },
-    "presenceStore.calls": {
       "group": "presence",
       "kind": "state"
     },
@@ -2649,11 +2660,9 @@
       "group": "presence",
       "kind": "state"
     },
-    "interpretationStore.settledPasses": {
-      "wiring": true
-    },
-    "interpretationStore.dismissSettled": {
-      "wiring": true
+    "interpretationStore.exportInterpretationLog": {
+      "group": "content",
+      "kind": "action"
     },
     "historyStore.of": {
       "group": "content",
@@ -2788,8 +2797,7 @@
       "wiring": true
     },
     "identityStore.open": {
-      "group": "keys",
-      "kind": "action"
+      "wiring": true
     },
     "identityStore.makeIdentity": {
       "group": "keys",
@@ -2806,9 +2814,6 @@
     "deviceStore.devicesLoaded": {
       "group": "devices",
       "kind": "state"
-    },
-    "deviceStore.validCount": {
-      "wiring": true
     },
     "deviceStore.canManage": {
       "group": "devices",
@@ -2830,6 +2835,57 @@
       "kind": "action"
     },
     "deviceStore.revoke": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.canSwitch": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.servers": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.servingRole": {
+      "wiring": true
+    },
+    "deviceStore.servingProblem": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.sessionEnded": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serverAddress": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serverError": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serverBusy": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.setServerAddress": {
+      "group": "devices",
+      "kind": "action",
+      "ambient": true
+    },
+    "deviceStore.refreshServers": {
+      "wiring": true
+    },
+    "deviceStore.addServer": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.serveFrom": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.removeServer": {
       "group": "devices",
       "kind": "action"
     },
@@ -2861,11 +2917,7 @@
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.history": {
-      "group": "content",
-      "kind": "state"
-    },
-    "workflowStore.definitions": {
+    "workflowStore.moves": {
       "group": "content",
       "kind": "state"
     },
@@ -2876,7 +2928,7 @@
     "workflowStore.refreshWorkflows": {
       "wiring": true
     },
-    "workflowStore.loadHistory": {
+    "workflowStore.loadMoves": {
       "group": "content",
       "kind": "action",
       "ambient": true
@@ -2893,11 +2945,11 @@
       "group": "content",
       "kind": "action"
     },
-    "workflowStore.saveWorkflow": {
+    "workflowStore.save": {
       "group": "space-settings",
       "kind": "action"
     },
-    "workflowStore.deleteWorkflow": {
+    "workflowStore.remove": {
       "group": "space-settings",
       "kind": "action",
       "destructive": true
@@ -2928,8 +2980,7 @@
       "wiring": true
     },
     "editorStore.isReadOnly": {
-      "group": "editor",
-      "kind": "state"
+      "wiring": true
     },
     "editorStore.pickerOpen": {
       "group": "editor",
@@ -3019,9 +3070,6 @@
     "chatStore.sheet": {
       "wiring": true
     },
-    "chatStore.isNarrow": {
-      "wiring": true
-    },
     "chatStore.openChat": {
       "group": "view-state",
       "kind": "action",
@@ -3063,22 +3111,16 @@
   "contracts": {
     "navigation": {
       "routeStore": ["currentPath", "segments", "templateSegments", "params", "navigate", "setParam", "back"],
-      "spaceStore": ["mySpaces", "spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
+      "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
-      "shellStore": [
-        "panelInstances",
-        "openTemplatePanel",
-        "closeTemplatePanel",
-        "openPanel",
-        "closePanel",
-        "scrollToId"
-      ],
+      "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
+      "shellStore": ["scrollToId"],
       "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "layout": {
-      "shellStore": ["layoutDirty", "collapsedLanes", "toggleLane", "setLaneCollapsed", "resetTemplateLayout"]
+      "layoutStore": ["layoutDirty", "collapsedLanes", "toggleLane", "setLaneCollapsed", "resetTemplateLayout"]
     },
     "presence": {
       "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
@@ -3098,16 +3140,15 @@
     "spaceSettings": {
       "spaceStore": [
         "currentSpace",
-        "canAdministerCurrentSpace",
         "spaceDefaultTemplateId",
         "spaceDefaultThemeId",
         "myModuleSettings",
         "prepareSpaceImage",
         "setViewVisible",
         "setModuleVisible",
-        "setMyModuleSetting",
-        "policy"
-      ]
+        "setMyModuleSetting"
+      ],
+      "policyStore": ["canAdministerCurrentSpace", "policy"]
     },
     "appearance": {
       "templateStore": [
@@ -3154,11 +3195,14 @@
         "runs",
         "byRecord",
         "details",
-        "history",
+        "active",
+        "moves",
         "start",
         "move",
         "withdraw",
-        "loadHistory"
+        "loadMoves",
+        "save",
+        "remove"
       ]
     },
     "history": {
@@ -3175,7 +3219,10 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["spaces", "moduleLaunchers", "launchModule"]
+      "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
+      "chatStore": ["openChat"],
+      "editorStore": ["startFork", "startFresh", "enterTemplateEditing", "enterThemeEditing"],
+      "themeStore": ["startThemeFork"]
     }
   },
   "operations": {

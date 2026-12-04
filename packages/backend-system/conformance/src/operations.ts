@@ -160,9 +160,16 @@ export interface OperationCase {
   /**
    * Somebody other than the invoker the dataset was seeded by, for a case about what may be done to
    * another person's records. Such a case ends before anything is written: the runner's agent is the
-   * only writer there is.
+   * only writer there is. One whose `invokerDids` names the file's invoker may write, since the
+   * runner's agent is then another of the invoker's keys.
    */
   invoker?: string;
+  /**
+   * Every DID that is the invoker, as a host binds them (`invokerDids`): the invoker's own key first,
+   * the person last. The file's invoker may be one of them, which is how a case says a record the
+   * runner's agent seeded was written on another of the invoker's devices. Absent: `[invoker]`.
+   */
+  invokerDids?: string[];
   invocationId: string;
   invokedAt: string;
   /**
@@ -237,6 +244,7 @@ export interface OperationVector {
   operation: string;
   args: Record<string, unknown>;
   invoker: string;
+  invokerDids?: string[];
   invocationId: string;
   invokedAt: string;
   concurrent?: SeedRecord[];
@@ -3069,6 +3077,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-set-space-interpretation-not-admin',
+    retired:
+      'Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-space-interpretation-not-admin-member',
     note: 'core.setSpaceInterpretation switching interpretation off fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
     operations: CORE_OPERATIONS,
     dataset: [SPACE({ autoInterpret: true })],
@@ -3094,6 +3104,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-set-collection-interpretation-root-not-admin',
+    retired:
+      'Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-collection-interpretation-root-not-admin-member',
     note: 'core.setCollectionInterpretation on the space’s own collection fails as notAdmin for an invoker who holds no admin grant',
     operations: CORE_OPERATIONS,
     dataset: [
@@ -3145,6 +3157,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-set-task-workflow-rule-not-admin',
+    retired:
+      'Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-task-workflow-rule-not-admin-member',
     note: 'core.setTaskWorkflowRule fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
     operations: CORE_OPERATIONS,
     dataset: [SPACE({})],
@@ -3323,6 +3337,296 @@ const CORE_CASES: OperationCase[] = [
     observe: [
       { entity: 'Relationship', fields: ['connection', 'label'], relations: ['source', 'target', 'generatedBy'] },
       { entity: 'ModelRun', fields: ['kind', 'model'], relations: [] },
+    ],
+  },
+  /*
+    Who the invoker is, across their devices (`invokerDids`). A grant names a person, so it is matched
+    against the person alone, the last of the list: not a grant under one of their other keys, a
+    revoked device's or one acting for them. Authorship is matched against the whole list, so a post
+    or a reply the runner's agent seeded — written, for these cases, on another of the invoker's
+    devices — is the invoker's own.
+  */
+  {
+    id: 'core-update-task-state-admin-grant-under-person',
+    note: 'core.updateTaskState changing a state’s approvals succeeds for an invoker whose person holds the admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:person' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e0',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin-grant-under-other-person',
+    note: 'core.updateTaskState changing a state’s approvals fails as notAdmin when somebody else’s person holds the only admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e1',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin-grant-under-revoked-device',
+    note: 'core.updateTaskState fails as notAdmin when the only admin grant is under another of the invoker’s keys, a revoked device’s, and not their person',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:old-laptop' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:old-laptop', 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e2',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin-grant-under-own-bot',
+    note: 'core.updateTaskState fails as notAdmin when the only admin grant is under a key acting for the invoker’s person, and not the person',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:my-bot' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:my-bot', 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e3',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-delete-post-own-from-other-device',
+    note: 'core.deletePost deletes a post the invoker wrote on another of their devices, with its blocks',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:line'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:line', fields: { text: 'line' } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [{ entity: 'TextBlock', id: 'urn:example:line' }] },
+    invoker: 'did:example:laptop',
+    invokerDids: ['did:example:laptop', VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e4',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-delete-post-own-reply-from-other-device',
+    note: 'core.deletePost deletes a post whose only reply the invoker wrote on another of their devices, rather than refusing it as othersBuiltOnIt, and leaves the reply',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { responses: ['urn:example:reply'] },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:reply', fields: { kind: 'reply', mode: 'document' } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [] },
+    invoker: 'did:example:laptop',
+    invokerDids: ['did:example:laptop', VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e5',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind'], relations: ['responses'] }],
+  },
+  /*
+    Who administers the space, as the operations read it: whoever holds `admin`, or whoever made the
+    space while nobody does. The seeded space is the runner's agent's, so "a member" is an invoker
+    speaking from another key.
+  */
+  {
+    id: 'core-set-space-interpretation-not-admin-member',
+    note: 'core.setSpaceInterpretation switching interpretation off fails as notAdmin for a member who neither holds admin nor made the space, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({ autoInterpret: true })],
+    operation: 'setSpaceInterpretation',
+    args: { space: 'urn:example:space', autoInterpret: false },
+    invoker: 'did:example:member',
+    invokerDids: ['did:example:member'],
+    invocationId: '00000000-0000-4000-8000-0000000000f0',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'autoInterpret'], relations: [] }],
+  },
+  {
+    id: 'core-set-collection-interpretation-root-not-admin-member',
+    note: 'core.setCollectionInterpretation on the space’s own collection fails as notAdmin for a member who neither holds admin nor made the space',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ root: 'urn:example:root' }),
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'channel', autoExtract: true } },
+    ],
+    operation: 'setCollectionInterpretation',
+    args: { collection: 'urn:example:root', autoExtract: false },
+    invoker: 'did:example:member',
+    invokerDids: ['did:example:member'],
+    invocationId: '00000000-0000-4000-8000-0000000000f1',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'autoExtract'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-not-admin-member',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for a member who neither holds admin nor made the space, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invoker: 'did:example:member',
+    invokerDids: ['did:example:member'],
+    invocationId: '00000000-0000-4000-8000-0000000000f2',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-no-admins',
+    note: 'core.setTaskWorkflowRule succeeds for whoever made the space while nobody holds admin — a personal space’s owner among them',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f3',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-from-other-device',
+    note: 'core.setTaskWorkflowRule succeeds for whoever made the space, speaking from another of their devices, while nobody holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invoker: 'did:example:laptop',
+    invokerDids: ['did:example:laptop', VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000f4',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-once-another-admins',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for whoever made the space once somebody else holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f5',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-revoked-admin',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for an invoker whose admin grant was revoked while somebody else still holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      {
+        entity: 'RoleGrant',
+        id: 'urn:example:revoked',
+        fields: { role: 'admin', agent: VECTOR_INVOKER, revokedAt: '2026-01-01T00:00:00.000Z' },
+      },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f6',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-every-grant-revoked',
+    note: 'core.setTaskWorkflowRule succeeds for whoever made the space once every admin grant has been revoked, since nobody holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      {
+        entity: 'RoleGrant',
+        id: 'urn:example:revoked',
+        fields: { role: 'admin', agent: 'did:example:ana', revokedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f7',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  /*
+    A kind's colour in the space's key: given, changed, and taken away — keeping what else the style
+    says of how the kind is laid out, and nothing where it says nothing else.
+  */
+  {
+    id: 'core-color-space-type-new',
+    note: 'core.colorSpaceType colours a kind the key does not have yet: one style, under the space',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'colorSpaceType',
+    args: { space: 'urn:example:space', nodeType: 'TaskBlock', color: '#336699' },
+    invocationId: '00000000-0000-4000-8000-0000000000f8',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['typeStyles'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-color-space-type-clear-keeps-layout',
+    note: 'core.colorSpaceType with an empty colour takes the colour away and keeps how the kind is laid out',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { ...SPACE({}), relations: { typeStyles: ['urn:example:style'] } },
+      {
+        entity: 'TypeStyle',
+        id: 'urn:example:style',
+        fields: { nodeType: 'TaskBlock', color: '#336699', display: '{"as":"card"}' },
+      },
+    ],
+    operation: 'colorSpaceType',
+    args: { space: 'urn:example:space', nodeType: 'TaskBlock', color: '' },
+    invocationId: '00000000-0000-4000-8000-0000000000f9',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['typeStyles'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-color-space-type-clear-only-colour',
+    note: 'core.colorSpaceType with an empty colour removes a style that said nothing but the colour',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { ...SPACE({}), relations: { typeStyles: ['urn:example:style'] } },
+      { entity: 'TypeStyle', id: 'urn:example:style', fields: { nodeType: 'TaskBlock', color: '#336699' } },
+    ],
+    operation: 'colorSpaceType',
+    args: { space: 'urn:example:space', nodeType: 'TaskBlock' },
+    invocationId: '00000000-0000-4000-8000-0000000000fa',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['typeStyles'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
     ],
   },
 ];
@@ -3651,6 +3955,7 @@ export async function runVector(
     const result = await runOperation(`${VECTOR_NAMESPACE}.${vector.operation}`, inbound(vector.args), {
       dataset: subject.dataset,
       invoker,
+      ...(vector.invokerDids ? { invokerDids: inbound(vector.invokerDids) } : {}),
       invocationId: vector.invocationId,
       invokedAt: vector.invokedAt,
       // The case's, never the host's: a dataset in a vector has the identity domain the file gives it.
@@ -3690,6 +3995,7 @@ export function vectorInput(c: OperationCase): VectorInput {
     operation: c.operation,
     args: c.args,
     invoker: c.invoker ?? VECTOR_INVOKER,
+    ...(c.invokerDids ? { invokerDids: c.invokerDids } : {}),
     invocationId: c.invocationId,
     invokedAt: c.invokedAt,
     ...(c.concurrent ? { concurrent: c.concurrent } : {}),

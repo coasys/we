@@ -1290,7 +1290,8 @@ describe('the workshop’s key', () => {
     */
     const key = panel('key');
 
-    expect(key).toContain('recordStore.setSpaceTypeColor');
+    expect(key).toContain('"$invoke":"ops.core.colorSpaceType"');
+    expect(key).not.toContain('recordStore.setSpaceTypeColor');
     expect(key).toContain('spaceSettings.currentSpace.id');
     expect(key).not.toContain('recordStore.setTypeColor');
     expect(key).toContain('"$invoke":"ops.core.updateTaskState"');
@@ -1341,7 +1342,7 @@ describe('the workshop’s key', () => {
     expect(key).toContain('"Cards"');
     expect(key).toContain('"Background"');
     expect(key).toContain('"Connections"');
-    for (const reserved of [CARD_KEY, CANVAS_KEY, LINK_KEY]) expect(key).toContain(`"${reserved}"`);
+    for (const reserved of [CARD_KEY, CANVAS_KEY, LINK_KEY]) expect(key).toContain(`nodeType: '${reserved}'`);
     // The graph takes them as its base fill, its ground and its edge colour.
     expect(canvas).toContain(`[{ style: { color: ${CARD_FILL} } }]`);
     expect(canvas).toContain(`"bg":{"$":"${CANVAS_FILL}"}`);
@@ -1361,7 +1362,8 @@ describe('the workshop’s key', () => {
     const key = panel('key');
     const canvas = route('/canvas');
 
-    for (const reserved of [HEAT_LOW_KEY, HEAT_HIGH_KEY, HEAT_NONE_KEY]) expect(key).toContain(`"${reserved}"`);
+    for (const reserved of [HEAT_LOW_KEY, HEAT_HIGH_KEY, HEAT_NONE_KEY])
+      expect(key).toContain(`nodeType: '${reserved}'`);
     // The legend is the scale as the cards are shaded by it, blended the same way.
     expect(key).toContain("'linear-gradient(to right in oklch, '");
     // A card nobody has answered is outside the scale, in a colour of its own the community can set.

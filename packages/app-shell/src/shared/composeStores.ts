@@ -52,6 +52,9 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
+import { createLayoutStore } from './stores/LayoutStore';
+import { createModelAdminStore } from './stores/ModelAdminStore';
+import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
 import { createHostPrompts } from './stores/prompts';
@@ -60,7 +63,8 @@ import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
 import { createSessionStore } from './stores/SessionStore';
 import { createShapeStore } from './stores/ShapeStore';
-import { createShellStore, type ShellHostState } from './stores/ShellStore';
+import { spaceSettingsPageFor } from './stores/shell/views';
+import { createShellStore } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { createTemplateStore } from './stores/TemplateStore';
@@ -82,8 +86,6 @@ export interface StoreCompositionDeps {
   credential: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
-  /** The app frame, lane frames and panel instances the shell store reads and publishes. */
-  shellHost: ShellHostState;
   /** The signal order and task workflow the space store writes. */
   spaceHost: SpaceHostState;
 }
@@ -100,12 +102,17 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     and the predictions they draw — so nothing pending in one composition is drawn, or waited on, in
     another. The entity stand-ins draw these predictions for as long as the composition lasts. The
     files a person picked are held beside it, and every invocation's args are prepared from them, so
-    a file reaches an operation the same way whoever invoked it.
+    a file reaches an operation the same way whoever invoked it. Who every invocation runs as is read
+    here, once, from the session made below: the key this device signs with, and every DID that is
+    the person speaking from it — so no caller passes it, and none can pass a different one.
   */
   const predictions = createPredictions();
   const files = createFileTable(platform);
   reactivity.onCleanup(() => files.clear());
-  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn });
+  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn }, () => ({
+    did: sessionStore.me()?.did,
+    dids: sessionStore.ownDids(),
+  }));
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 
@@ -143,9 +150,15 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         event.returnValue = true;
       }),
     );
-  const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost, prompts });
+  const shellStore = createShellStore({ reactivity, platform, prompts });
+  /*
+    After the shell, whose views it reads: the panels and docks and how they are arranged, the frames
+    the app and its lanes declare, the outlets a template draws into, and the window they are laid out
+    against — this composition's own, so a second one in the page draws none of them.
+  */
+  const layoutStore = createLayoutStore({ reactivity, platform, shellStore });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
-  const chatStore = createChatStore({ reactivity, platform, shellStore });
+  const chatStore = createChatStore({ reactivity, platform, layoutStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The
   // boot screen needs them while the session is still locked.
   const accountStore = createAccountStore({ reactivity, platform, prompts });
@@ -161,10 +174,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
   const runtimeStore = createRuntimeStore({ reactivity, toasts, platform, sessionStore, shellStore, prompts });
+  // Beside it, over the backend's other administration port: the models, and a first run's AI step.
+  const modelAdminStore = createModelAdminStore({ reactivity, platform, sessionStore, shellStore });
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
-  const deviceStore = createDeviceStore({ reactivity, sessionStore, identityStore });
+  const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
@@ -195,7 +210,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     credential,
     toasts,
     sessionStore,
-    runtimeStore,
+    modelAdminStore,
     accountStore,
     platform,
   });
@@ -276,6 +291,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     space's task states, and what the space extracts. They come back beside the store and are handed
     on below, never lent back.
   */
+  const [administration, provideAdministration] = reactivity.signal<SpaceAdministration | undefined>(undefined);
   const {
     store: spaceStore,
     lends: spaceLends,
@@ -295,8 +311,26 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     templateStore,
     shellStore,
+    layoutStore,
     workflowWatches,
+    administration,
   });
+  /*
+    After the space store, whose spaces and space on screen it reads: who administers each space, its
+    roles and its rules, and the policy half of the write check. The space store's rows are lent its
+    admin answer (`administration`), since it is built first.
+  */
+  const { store: policyStore, policyCheck } = createPolicyStore({
+    reactivity,
+    platform,
+    toasts,
+    sessionStore,
+    datasetStore,
+    mySpaces: spaceStore.mySpaces,
+    currentSpace: spaceStore.currentSpace,
+    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+  });
+  provideAdministration(policyStore);
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
@@ -319,6 +353,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // store built.
   const { store: interpretationStore, lends: interpretationLends } = createInterpretationStore({
     reactivity,
+    toasts,
     firstScreen,
     sessionStore,
     datasetStore,
@@ -337,6 +372,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     spaceStore,
+    policyStore,
     shapeStore,
     parts: { watches: workflowWatches, taskWorkflow: spaceParts.taskWorkflow },
   });
@@ -351,6 +387,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     themeStore,
     shapeStore,
     spaceStore,
+    policyStore,
     platform,
     prompts,
     files,
@@ -362,11 +399,13 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   */
   wireHost({
     reactivity,
+    toasts,
     appearance,
     stores: {
       appStore,
       chatStore,
       editorStore,
+      layoutStore,
       recordStore,
       sessionStore,
       shapeStore,
@@ -376,6 +415,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     lends: {
       space: spaceLends,
+      policy: { policyCheck },
       dataset: datasetLends,
       profile: profileLends,
       presence: presenceLends,
@@ -399,8 +439,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     historyStore,
     identityStore,
     interpretationStore,
+    layoutStore,
     leaveGuards,
+    modelAdminStore,
     operations,
+    policyStore,
     presenceStore,
     profileStore,
     recordStore,

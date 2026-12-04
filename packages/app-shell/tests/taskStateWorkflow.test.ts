@@ -89,8 +89,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           spaceStore: {
             taskStates: states.taskStates,
             involvementKinds: () => [],
-            canAdministerCurrentSpace: () => admin.yes,
           },
+          policyStore: { canAdministerCurrentSpace: () => admin.yes },
           shapeStore: { spaceShapes: () => [] } as never,
           parts: { watches, taskWorkflow: workflow },
         });

@@ -29,7 +29,13 @@ import { signalTally } from './signalTally';
 import { signalTypesByUse } from './signalTypesByUse';
 import { treeSpine, treeSpines } from './treeSpines';
 import { voices, voicesParam } from './voices';
-import { workflowDefinition, workflowDraftApply, workflowDraftOpen, workflowDraftView } from './workflowEdit';
+import {
+  workflowDefinition,
+  workflowDraftApply,
+  workflowDraftOpen,
+  workflowDraftView,
+  workflowLanes,
+} from './workflowEdit';
 
 type Implementation = (options: never, host?: FunctionHost) => unknown;
 
@@ -59,6 +65,7 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   workflowDraftApply,
   workflowDraftView,
   workflowDefinition,
+  workflowLanes,
   // permissions
   can,
   // records

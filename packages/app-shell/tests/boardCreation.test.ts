@@ -17,7 +17,7 @@ import { getEntity, runOperation } from '@we/entities';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createBoardActions } from '../src/shared/boards';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
 
 const ME = 'did:test:me';
 const STATES = [
@@ -46,11 +46,11 @@ const op = <T = unknown>(name: string, params: Record<string, unknown>) =>
   runOperation(`core.${name}`, params, { dataset: dataset as never, invoker: ME }) as Promise<T>;
 const SLUGS = STATES.map((state) => state.slug);
 
+runTestOperationsAs({ me: () => ({ did: ME }) });
 const actions = () =>
   createBoardActions({
     operations: testOperations,
     dataset: () => dataset,
-    invoker: () => ME,
     offeredStates: () => STATES,
   });
 

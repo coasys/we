@@ -6,7 +6,7 @@ import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { ContextData } from '../contextTypes.js';
-import { hostOnlyUses as hostOnlyUsesOf } from '../contracts/index.js';
+import { CONTRACT_NAMESPACES, hostOnlyUses as hostOnlyUsesOf } from '../contracts/index.js';
 import { expandDefinitions } from '../definitions.js';
 import {
   asBuiltIn,
@@ -60,6 +60,8 @@ const reset = '\x1b[0m';
  *   see "The baseline" below.
  * - `--lower-baseline`: write that file again with every count lowered to what is used now. It never
  *   raises one. Run by hand, and the result committed; nothing else writes the file.
+ * - `--every-member-named`: also fail on a store member a template could reach that none of what was
+ *   read names. Only meaningful over everything WE ships, which is how `pnpm validate:schemas` runs it.
  */
 interface Args {
   schemaPaths: string[];
@@ -69,10 +71,18 @@ interface Args {
   report?: string;
   baseline?: string;
   lowerBaseline: boolean;
+  everyMemberNamed: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
-  const parsed: Args = { schemaPaths: [], pieceDirs: [], bundleDirs: [], hostBuilt: [], lowerBaseline: false };
+  const parsed: Args = {
+    schemaPaths: [],
+    pieceDirs: [],
+    bundleDirs: [],
+    hostBuilt: [],
+    lowerBaseline: false,
+    everyMemberNamed: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
@@ -86,6 +96,7 @@ function parseArgs(argv: string[]): Args {
     else if (arg === '--report') parsed.report = value();
     else if (arg === '--baseline') parsed.baseline = resolve(value());
     else if (arg === '--lower-baseline') parsed.lowerBaseline = true;
+    else if (arg === '--every-member-named') parsed.everyMemberNamed = true;
     else parsed.schemaPaths.push(arg);
   }
   return parsed;
@@ -355,7 +366,7 @@ function roleOf(schema: unknown, filePath: string, own: string | undefined): str
   return 'template fragment';
 }
 
-/** By member, the capability group the host grants it under: `spaceStore.myMentions` → `content`. */
+/** By member, the capability group the host grants it under: `spaceStore.firstScreenOpen` → `content`. */
 const memberGroups = new Map<string, string>();
 for (const store of contextData.storeEntries)
   for (const [member, group] of Object.entries(store.groups ?? {})) memberGroups.set(`${store.name}.${member}`, group);
@@ -555,6 +566,31 @@ if (args.baseline && !args.lowerBaseline)
         `\n${red}✗${reset} ${relative(process.cwd(), args.baseline)}: "${key}" names no portable template now: lowered; run \`pnpm validate:schemas --lower-baseline\` and commit it.`,
       );
     }
+
+/*
+  Every member named. A store member outside the host contracts is in the template bag for a
+  template to name; one that nothing WE ships names is surface with no reader — public API kept
+  only by accident, and for a destructive action, a way in for a template nobody meant to have it.
+  So over everything WE ships, each must be named somewhere: by a template, a piece, a bundle or
+  what the host builds. One that is not either goes, or becomes wiring that host code alone drives.
+  Contract members are exempt — they are promised to templates outside this repository — and so is
+  the record pseudo-store, which `record.*` handlers reach.
+*/
+if (args.everyMemberNamed) {
+  const named = new Set(measured.flatMap((entry) => entry.uses.map((use) => use.member)));
+  const unnamed = contextData.storeEntries
+    .filter((store) => store.name !== 'record' && !CONTRACT_NAMESPACES.has(store.name))
+    .flatMap((store) => [...Object.keys(store.state), ...store.actions].map((member) => `${store.name}.${member}`))
+    .filter((member) => !named.has(member))
+    .sort();
+  if (unnamed.length) {
+    totalErrors++;
+    console.log(
+      `\n${red}✗${reset} ${unnamed.length} store member${unnamed.length === 1 ? '' : 's'} a template could reach that nothing WE ships names — delete each, or make it wiring in templateSurface.ts:`,
+    );
+    for (const member of unnamed) console.log(`  ${member}`);
+  }
+}
 
 if (args.lowerBaseline) {
   if (!args.baseline) {

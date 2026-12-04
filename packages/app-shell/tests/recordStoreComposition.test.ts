@@ -10,9 +10,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
 
 const ME = 'did:key:z6MkRecordComposition';
+runTestOperationsAs({ me: () => ({ did: ME }) });
 const CANVAS = 'canvas-1';
 const HOME = 'space-root';
 

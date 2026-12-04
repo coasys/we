@@ -438,7 +438,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     marketplace: () => datasetStore.marketplaceDataset()?.handle,
     space: () => datasetStore.currentDataset()?.handle,
     datasetOf: (id) => datasetStore.datasets().find((d) => d.id === id)?.handle,
-    me: () => session.me()?.dids ?? session.me()?.did,
+    me: () => session.ownDids(),
     judge: judgeListing,
     asks: deps.prompts.cell('core:installPrompt'),
     confirmNote: (request) =>

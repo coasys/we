@@ -43,8 +43,8 @@ describe('the tiers', () => {
   it('give an app everything chrome has but the backend’s administration, the editor and the host’s furniture', () => {
     expect(APP_TIER).not.toContain('runtime-admin');
     expect(APP_TIER).not.toContain('editor');
-    expect(APP_TIER).not.toContain('host-layout');
-    expect([...APP_TIER, 'runtime-admin', 'editor', 'host-layout'].sort()).toEqual([...CHROME_TIER].sort());
+    expect(APP_TIER).not.toContain('chrome-only');
+    expect([...APP_TIER, 'runtime-admin', 'editor', 'chrome-only'].sort()).toEqual([...CHROME_TIER].sort());
   });
 
   it('give a sign-in screen only what signing in needs', () => {
@@ -141,13 +141,17 @@ describe('an installed app’s bag', () => {
   });
 
   it('cannot read or answer the host’s own questions', () => {
-    const shellStore = { pendingDestructive: () => null, confirmDestructive: () => {}, panelMaximised: () => false };
-    const app = buildStrangerBag({ shellStore }, APP_TIER, { destructive: async () => true, join: async () => true })
-      .shellStore as Record<string, unknown>;
+    const shellStore = { pendingDestructive: () => null, confirmDestructive: () => {} };
+    const layoutStore = { panelMaximised: () => false };
+    const bag = buildStrangerBag({ shellStore, layoutStore }, APP_TIER, {
+      destructive: async () => true,
+      join: async () => true,
+    });
+    const app = bag.shellStore as Record<string, unknown>;
     expect(app.pendingDestructive).toBeUndefined();
     expect(app.confirmDestructive).toBeUndefined();
     // What it needs to hide its own rail under a maximised panel, it still has.
-    expect(app.panelMaximised).toBeDefined();
+    expect((bag.layoutStore as Record<string, unknown>).panelMaximised).toBeDefined();
   });
 
   it('reads the person’s spaces, and never how to reach one from outside', () => {
@@ -227,7 +231,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
   it('places a form whose AI step the pre-sign-in tier could not draw', () => {
     const form = hostPartTree('host.signIn.form')!;
     const blocked = inspectTemplateSurface(form, PRE_SIGN_IN_TIER).blocked.map((reference) => reference.path);
-    expect(blocked).toContain('runtimeStore.skipAiSetup');
+    expect(blocked).toContain('modelAdminStore.skipAiSetup');
     expect(inspectTemplateSurface(form, CHROME_TIER).blocked).toEqual([]);
   });
 
@@ -238,7 +242,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
       bootState: () => 'finishing',
       isGuest: () => false,
     };
-    const runtimeStore = {
+    const modelAdminStore = {
       aiSetupOptions: () => ['skip'],
       skipAiSetup,
       finishAiSetup: () => {},
@@ -247,7 +251,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
     };
     const accountStore = { isFirstRun: () => true, activeAccount: () => null, accounts: () => [] };
     const templateStore = { brand: () => ({ name: 'Coasys', active: true }) };
-    const stores = { sessionStore, runtimeStore, accountStore, templateStore };
+    const stores = { sessionStore, modelAdminStore, accountStore, templateStore };
 
     const release = provideChromeBag(buildTemplateBag(stores as never, { grants: CHROME_TIER }) as never);
     try {
@@ -257,7 +261,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
         destructive: async () => true,
         join: async () => true,
       });
-      expect(signIn.runtimeStore).toEqual({});
+      expect(signIn.modelAdminStore).toEqual({});
       const registry = {
         ...chromeComponentRegistry,
         PartFrame: (props: { children?: JSX.Element }) => <>{props.children}</>,

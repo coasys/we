@@ -477,13 +477,6 @@ export function createTemplateLibrary(ctx: TemplateContext) {
     }
   });
 
-  /** Re-fetch space templates for the dataset on screen — call after any mutation (delete, install) */
-  async function refreshSpaceTemplates(): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset) return;
-    await loadSpaceTemplates(dataset);
-  }
-
   function recordOfTemplate(template: TemplateSchema): NewRecord<Template> | undefined {
     const id = template.id;
     if (!id) return undefined;
@@ -587,7 +580,6 @@ export function createTemplateLibrary(ctx: TemplateContext) {
     switcherGroups,
     loading,
     defaultTemplateId,
-    refreshSpaceTemplates,
     preloadSpaceTemplates,
     loadSpaceTemplates,
     clearSpaceTemplates,

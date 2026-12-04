@@ -70,7 +70,6 @@ export interface DatasetStore {
   orderedDatasets: Accessor<AppDataset[]>;
   currentDataset: Accessor<AppDataset | null>;
   currentDatasetUri: Accessor<string | undefined>;
-  currentDatasetCid: Accessor<string | undefined>;
   currentDatasetEntities: Accessor<EntityManifestEntry[]>;
   /**
    * The current dataset's foreign models have been read. They are read after the switch is shown,
@@ -79,7 +78,6 @@ export interface DatasetStore {
   currentDatasetEntitiesLoaded: Accessor<boolean>;
   /** True once the current dataset is confirmed to have WE's `Space` schema installed. */
   isWeSpace: Accessor<boolean>;
-  joinedSpaceCids: Accessor<string[]>;
   /**
    * The backend has answered with the dataset list.
    *
@@ -183,7 +181,7 @@ export interface DatasetStoreDeps {
   /** The host's first-screen gate: the personal space's schema waits for it. */
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
   toasts: Pick<Toasts, 'error'>;
-  sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ephemeralPort'>;
+  sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ownDids' | 'ephemeralPort'>;
   /** The clock a switch's trace is timed on. */
   platform: Pick<PlatformPort, 'elapsed'>;
 }
@@ -280,7 +278,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       return ds ? datasetKey({ cid: ds.sharedUri, uuid: ds.id }) : '';
     },
     selfId: () => session.me()?.did ?? null,
-    selfIds: () => session.me()?.dids ?? [],
+    selfIds: () => session.ownDids(),
     ephemeral: session.ephemeralPort,
     // Calls, over the backend's call port — read on every call, like transcription below. The
     // module asks without a dataset; the kernel chooses it: the call's own space when the module
@@ -349,15 +347,6 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
   // personal datasets (no shared uri) produce {} rather than {"url":null}.
   const currentDatasetUri = memo<string | undefined>(() => currentDataset()?.sharedUri ?? undefined);
 
-  // The scheme-less shared id, for comparing against Space.url — which stores that form so the
-  // backend never has to resolve a URI mid-query.
-  const currentDatasetCid = memo<string | undefined>(() => currentDataset()?.sharedId ?? undefined);
-  const joinedSpaceCids = memo<string[]>(() =>
-    datasets()
-      .map((d) => d.sharedId)
-      .filter((id): id is string => !!id),
-  );
-
   const systemDatasetUuids = memo(() =>
     datasets()
       .filter((d) => isSystemDataset(d.name))
@@ -397,7 +386,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
   };
   const marketplaceJoined = memo(() => {
     const id = marketplaceId();
-    return id ? joinedSpaceCids().includes(id) : false;
+    return id ? datasets().some((d) => d.sharedId === id) : false;
   });
 
   /**
@@ -939,11 +928,9 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     orderedDatasets,
     currentDataset,
     currentDatasetUri,
-    currentDatasetCid,
     currentDatasetEntities,
     currentDatasetEntitiesLoaded,
     isWeSpace,
-    joinedSpaceCids,
     datasetsLoaded,
     systemDatasetUuids,
     rootDataset,

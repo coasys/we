@@ -43,6 +43,17 @@ export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'workflows',
 ];
 
+/**
+ * The space whose settings page a view is standing at — Settings at `/spaces/space?id=<dataset id>`,
+ * where a space list's gear goes — or `null` anywhere else.
+ */
+export function spaceSettingsPageFor(view: string, path: string | null): string | null {
+  if (view !== 'settings' || !path) return null;
+  const [pathname, search = ''] = path.split('?');
+  if (pathname !== '/spaces/space') return null;
+  return new URLSearchParams(search).get('id') || null;
+}
+
 export function createShellViews(deps: {
   reactivity: ReactivityPort;
   /** The address the app opened at, the document a row is scrolled to in, and the timer that looks again. */
@@ -64,6 +75,11 @@ export function createShellViews(deps: {
    * making it reactive would only invite an effect to depend on it.
    */
   const lastShellPath: Record<string, string> = {};
+  /*
+    Where the view up is standing, as its router last reported it (or as it was asked to open): what
+    the host reads to know which space's settings page is open. Nothing a template reads.
+  */
+  const [viewPath, setViewPath] = distinctSignal<string | null>(reactivity, null);
   /*
     Which ids are the app's own pages: the template store's answer, handed over by the composition,
     since the shell is composed before it. Until then only the host's views open.
@@ -112,6 +128,7 @@ export function createShellViews(deps: {
     | 'spaceSettingsFocus'
     | 'takePendingPath'
     | 'rememberShellPath'
+    | 'viewPath'
     | 'scrollToId'
   > = {
     activeView,
@@ -121,6 +138,7 @@ export function createShellViews(deps: {
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
       setPendingPath(path ?? lastShellPath[id] ?? null);
+      setViewPath(path ?? lastShellPath[id] ?? null);
       setActiveView(id);
     },
     closeView: () => setActiveView(''),
@@ -167,7 +185,9 @@ export function createShellViews(deps: {
     rememberShellPath: (path: string) => {
       const id = activeView();
       if (id) lastShellPath[id] = path;
+      setViewPath(path);
     },
+    viewPath,
     scrollToId: (id: string) => {
       platform.document.reveal(id, { block: 'start' });
     },

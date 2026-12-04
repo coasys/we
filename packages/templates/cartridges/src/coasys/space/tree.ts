@@ -248,7 +248,7 @@ const activeFlows = group(
   [
     {
       type: '$each',
-      props: { items: { $: 'workflowStore.active' }, as: 'run' },
+      props: { items: { $: 'workflows.active' }, as: 'run' },
       children: [
         treeRow({
           nested: true,
@@ -264,7 +264,7 @@ const activeFlows = group(
       ],
     },
   ],
-  { count: 'count(workflowStore.active)' },
+  { count: 'count(workflows.active)' },
 );
 
 /** The flows written for this space, under Social DNA: a row each, opening it, and the + that writes another. */
@@ -494,7 +494,7 @@ const templatesGroup = group(
   {
     nested: true,
     count: `count(${SPACE_TEMPLATE_CHOICES})`,
-    action: newButton('New template', { $invoke: 'editorStore.startFresh' }),
+    action: newButton('New template', { $invoke: 'shell.startFresh' }),
   },
 );
 
@@ -511,7 +511,7 @@ const themesGroup = group(
   ],
   {
     count: `count(${SPACE_THEME_CHOICES})`,
-    action: newButton('New theme', { $invoke: 'themeStore.startThemeFork' }),
+    action: newButton('New theme', { $invoke: 'shell.startThemeFork' }),
   },
 );
 
@@ -823,10 +823,10 @@ const findOrAsk: SchemaNode = {
             condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing && trim(local.findQuery)" },
             then: [
               {
-                $invoke: 'chatStore.openChat',
+                $invoke: 'shell.openChat',
                 args: [
                   {
-                    $: `{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
+                    $: `{ spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
                   },
                 ],
               },

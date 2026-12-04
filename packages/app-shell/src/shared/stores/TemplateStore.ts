@@ -265,7 +265,6 @@ export interface TemplateStore {
   draftOf: (template: { id?: string; _fromSpace?: boolean }) => TemplateSchema | undefined;
   preloadSpaceTemplates: (dataset: AppDataset) => Promise<void>;
   loadSpaceTemplates: (dataset: AppDataset) => Promise<void>;
-  refreshSpaceTemplates: () => Promise<void>;
   clearSpaceTemplates: () => void;
   /**
    * The space on screen has not yet settled which template it renders with.
@@ -328,7 +327,7 @@ export interface TemplateStoreDeps {
    * screen is one, and so is each working copy of a section.
    */
   liveTemplates: LiveTemplates;
-  sessionStore: Pick<SessionStore, 'me' | 'devTools'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'devTools'>;
   datasetStore: TemplateDatasets;
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
   /**

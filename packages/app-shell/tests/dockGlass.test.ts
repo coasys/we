@@ -82,7 +82,7 @@ describe('a floating panel is glass', () => {
 
     // A section at home in a template is `floating` — it takes no room — and is part of the page.
     expect(condition).toBe(
-      "shellStore.dockGeometry['call:0'].floating && !shellStore.dockGeometry['call:0'].maximised && !shellStore.dockGeometry['call:0'].home",
+      "layoutStore.dockGeometry['call:0'].floating && !layoutStore.dockGeometry['call:0'].maximised && !layoutStore.dockGeometry['call:0'].home",
     );
   });
 
@@ -147,7 +147,7 @@ describe('a tab in the background', () => {
     // Taken out of the layout only in the page's flow, where a hidden tab would hold its room — and
     // where a frame is never glass, so there is no backdrop layer to lose.
     expect(styles?.display?.$).toBe(
-      "shellStore.dockGeometry['call:0'].home && shellStore.dockGeometry['call:0'].hidden ? 'none' : 'flex'",
+      "layoutStore.dockGeometry['call:0'].home && layoutStore.dockGeometry['call:0'].hidden ? 'none' : 'flex'",
     );
   });
 });

@@ -2,7 +2,8 @@
  * The entity stand-ins' live reads go through the backend's pool bound to them: a store reading
  * `Task.query(…)` shares the one subscription every other reader of that question holds.
  */
-import { createLivePool, createLiveQuery, type LivePool } from '@we/backend-shared';
+import { createLivePool, type LivePool } from '@we/backend-shared';
+import { createLiveQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { defineEntity } from '../src/entityProxy';

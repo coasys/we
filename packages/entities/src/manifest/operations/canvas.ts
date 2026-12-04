@@ -81,6 +81,12 @@ const HAS_TITLES = "trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != 
 
 const CONNECTION: OperationParam = { type: 'string', required: true, description: 'The Relationship.' };
 
+/** Whether a colouring takes the colour away rather than giving one. */
+const CLEARS_COLOR = "trim(color ?? '') == ''";
+
+/** A kind's styles that say how the kind is laid out, beyond its colour. */
+const LAID_OUT = "styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')";
+
 export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
   /*
     A card composed on a canvas: a post (`core.createPost`, called) made wherever the canvas's
@@ -488,11 +494,11 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
 
   colorSpaceType: {
     description:
-      'Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.',
+      'Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.',
     params: {
       space: { type: 'string', required: true, description: 'The Space record.' },
       nodeType: { type: 'string', required: true, description: 'The kind of record.' },
-      color: { type: 'string', required: true, description: 'The colour.' },
+      color: { type: 'string', description: 'The colour; empty or absent takes it away.' },
     },
     steps: [
       {
@@ -509,10 +515,11 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           as: 'duplicate',
           steps: [{ delete: { entity: 'TypeStyle', id: { $: 'duplicate' } } }],
         },
+        when: { $: `!(${CLEARS_COLOR})` },
       },
       {
         update: { entity: 'TypeStyle', id: { $: 'first(styles)' }, fields: { color: { $: 'color' } } },
-        when: { $: 'count(styles) > 0' },
+        when: { $: `!(${CLEARS_COLOR}) && count(styles) > 0` },
       },
       {
         create: {
@@ -520,7 +527,29 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           fields: { nodeType: { $: 'nodeType' }, color: { $: 'color' } },
           parent: { id: { $: 'space' }, relation: 'typeStyles', entity: 'Space' },
         },
-        when: { $: 'count(styles) == 0' },
+        when: { $: `!(${CLEARS_COLOR}) && count(styles) == 0` },
+      },
+      /*
+        Taken away: a colour cannot be emptied in place, so the styles go and one is made again with
+        what the first that said anything else of the kind's layout said — none where none did.
+      */
+      {
+        forEach: {
+          in: { $: 'styles' },
+          as: 'style',
+          steps: [{ delete: { entity: 'TypeStyle', id: { $: 'style' } } }],
+        },
+        when: { $: CLEARS_COLOR },
+      },
+      {
+        create: {
+          entity: 'TypeStyle',
+          fields: {
+            $: `merge(pick(first(${LAID_OUT}), ['display', 'controls', 'authoring']), { nodeType: nodeType })`,
+          },
+          parent: { id: { $: 'space' }, relation: 'typeStyles', entity: 'Space' },
+        },
+        when: { $: `(${CLEARS_COLOR}) && count(${LAID_OUT}) > 0` },
       },
     ],
   },

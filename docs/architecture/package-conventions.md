@@ -209,10 +209,10 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
 ```
 
 - **Dependencies point inward** toward the contract packages.
-- **`@we/query` is the innermost**: the query language, depending on nothing. `@we/backend-shared`
-  re-exports it, so a backend or a template reaches it through the contract as before, and a package
-  that describes reads without needing a backend imports it directly: `@we/graph-protocol` names its
-  query type, type-only, so it still has nothing at run time.
+- **`@we/query` is the innermost**: the query language, depending on nothing. Everything that speaks it imports it from there, the
+  backend contract included, which re-exports none of it. A package that describes reads without
+  needing a backend depends on it alone: `@we/graph-protocol` names its query type, type-only, so it
+  still has nothing at run time.
 - **No sideways edges.** No `templates → modules`, no `modules → modules`, no `backend-* → shell`.
   `@we/schema-kit` exists because of this rule rather than despite it: a module wanting a fragment the
   kit already had could only reach it through `modules → templates`, so the portable half moved inward
@@ -229,10 +229,10 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
 `@we/schema-shared` re-exports `@we/backend-shared`; the reverse would be circular, so
 `@we/module-shared` (which depends on both) is where anything genuinely straddling them belongs.
 
-`@we/expressions` sits between them: it depends on `@we/backend-shared` alone (for the where-object
-matcher) and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side,
-because `@we/entities` evaluates expressions in declared operations and depends only on the backend
-contract.
+`@we/expressions` sits between them: it depends on `@we/query` alone (for the where-object matcher)
+and `@we/schema-shared` depends on it and re-exports it. It must not import the schema side, because
+`@we/entities` evaluates expressions in declared operations and depends on the backend contract and
+the query language, never on the schema side.
 
 ## A backend's gaps
 
@@ -385,11 +385,12 @@ the first, and the shape the rest copy:
   state and the live template document are the rest of a second host's bill (`plainLiveTemplates`
   serves any engine).
 - A store with several jobs is one factory per job, composed back into one store. `SpaceStore`,
-  `ShellStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are each an interface and a
-  composition in `shared/stores/`, with their parts in `stores/space/`, `stores/shell/`,
-  `stores/records/`, `stores/template/` and `stores/runtime/` (split along the backend's ports: model
-  administration, and the runtime's own); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
-  (`createSpaceRoles(deps)`, `createShellDocks(deps)`, `createRecordCanvas(deps)`) returning the store
+  `ShellStore`, `LayoutStore`, `PolicyStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are
+  each an interface and a composition in `shared/stores/`, with their parts in `stores/space/`,
+  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/` and
+  `stores/runtime/` (model administration is a store of its own, `ModelAdminStore`, beside the
+  runtime's); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
+  (`createPolicyRoles(deps)`, `createLayoutDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one
   namespace (`spaceStore.x`, or a contract's, `spaceSettings.x`) and the template surface and contracts

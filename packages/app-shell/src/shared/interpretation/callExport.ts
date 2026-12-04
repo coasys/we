@@ -12,7 +12,8 @@
  * them verbatim and still split cleanly.
  */
 import type { InterpretationProposal, TranscriptTurn } from '@we/backend-shared';
-import { recordTypeOf, transcriptLine } from '@we/backend-shared';
+import { transcriptLine } from '@we/backend-shared';
+import { recordTypeOf } from '@we/query';
 import { formatJson } from '@we/schema-shared';
 
 /**

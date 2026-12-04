@@ -30,7 +30,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { ...built, platform };
   }
 
-  it('builds whole, with every part’s members on the one store', () => {
+  it('builds whole, with every part’s members on the shell and layout stores', () => {
     const { store } = build();
     for (const member of [
       'activeView', // views
@@ -45,8 +45,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('is the store its own docks read their keys from, until its root is disposed', () => {
-    const { store, dispose } = build();
-    expect(hostDockStores[SHELL_DOCK_STORE_ID]).toBe(store);
+    const { shell, dispose } = build();
+    expect(hostDockStores[SHELL_DOCK_STORE_ID]).toBe(shell);
     dispose();
     expect(hostDockStores[SHELL_DOCK_STORE_ID]).toBeUndefined();
   });

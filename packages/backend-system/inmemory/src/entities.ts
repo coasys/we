@@ -18,29 +18,30 @@ import type {
   EntityStatic,
   IncludeExtras,
   IncludeOf,
-  LivePage as Page,
-  LiveQuery,
   ParentRef,
   ParentScope,
   RecordInstance,
   TypedEntityQuery,
 } from '@we/backend-shared';
 import {
-  compileQuery,
-  createLiveQuery,
   type CreateOptions,
   type EntityManifest,
   type EntitySchema,
-  executeQueryIR,
-  type InMemoryDataset,
-  type InMemoryRelation,
   readJsonValue,
   RecordExistsError,
-  type Row,
   writtenJsonValue,
 } from '@we/backend-shared';
 import { checkEntityWrite, getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import type { LivePage as Page, LiveQuery } from '@we/query';
+import {
+  compileQuery,
+  createLiveQuery,
+  executeQueryIR,
+  type InMemoryDataset,
+  type InMemoryRelation,
+  type Row,
+} from '@we/query';
 
 /** The dataset handle the in-memory lifecycle mints — its `tables` are the store. */
 interface DatasetEntry {

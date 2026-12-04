@@ -36,7 +36,7 @@ contract, and product meet. These are the rules that keep it navigable.
   a store keeps lives in its factory, never at module level. Store tests take
   `createTestPlatform()` and run without a DOM (the `stores` test project).
 - A store with several jobs is one part per job (`stores/space/`,
-  `stores/shell/`, `stores/records/`, `stores/template/`, `stores/runtime/`, `stores/workflow/`, `stores/interpretation/`), each its own factory with its own test
+  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`, `stores/workflow/`, `stores/interpretation/`), each its own factory with its own test
   under every engine (`tests/support/engines.ts`), composed back into the one store templates read. Move a
   job between parts without changing the store's interface. A part takes the parts before it as
   `Pick`s; a need that points at a later part is a `provide*` call the composition makes once that
@@ -83,6 +83,19 @@ record:kernels`; prettier the JSON after, except `dockLayout.json`). See
   overlapping calls (per key), `followLive` for a live query, `perSpace` for a copy of what the
   space on screen holds, `stableList` for a derived list whose rows keep their identity, and
   `createPersisted` for a value kept in the platform's storage.
+- **Which "me".** Several answers sound alike and are not one fact. Read the one the question is
+  about, from where it is held, and never derive it again:
+
+  | Question                                                                                     | Read                                                          | Held by                                                                         |
+  | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+  | What does this device sign with? The operation's `invoker`, and this device's own kept state | `me.did`                                                      | the session                                                                     |
+  | Who am I, for a comparison or a role?                                                        | `me.person`; "is this mine" is `ownDids` (`identity.ownDids`) | the session, from its one read of who this device speaks for (`identityStatus`) |
+  | The same, inside a declared operation                                                        | `invokerDids` for authorship; `last(invokerDids)` for a grant | the composition's operations, from the session                                  |
+  | Who can sign in on this device?                                                              | `accountStore.accounts`                                       | the account store                                                               |
+
+  A key that is not one of mine goes through `PersonPort` (`profileStore.personOf`); one of mine is
+  answered from the session and never asked of the backend.
+
 - A store's public surface is schema-facing API. Every state member and
   action is reachable from templates through an expression or `$invoke`, interpreted into
   the generated reference by `@we/ai-context` — so name members for template

@@ -23,6 +23,8 @@ import type { SchemaNode } from '@we/schema-shared';
 
 import { dockRegistry } from '../registries/dockRegistry';
 import { moduleDockNode } from '../registries/moduleRegistry';
+import { panelContent } from '../registries/panelContents';
+import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '../registries/sectionRoutes';
 import { registerCoreSlots, slotRegistry } from '../registries/slotRegistry';
 
 if (!slotRegistry.get('core:bootScreen')) registerCoreSlots();
@@ -57,7 +59,23 @@ export const modulePanel: SchemaNode = moduleDockNode(
     float: 'float',
     min: 'min',
     aspect: 'aspect',
-    closeAction: { $invoke: 'shellStore.closeModulePanel', args: ['module:panel'] },
+    closeAction: { $invoke: 'layoutStore.closeModulePanel', args: ['module:panel'] },
   },
   'panel',
 );
+
+/**
+ * What that panel's frame draws inside it, which the frame does not hold: a frame registers its
+ * content with the panel host, which draws it once wherever the panel is. Without it the gate that
+ * hands the panel to the interface's own composition went unmeasured.
+ */
+export const modulePanelContent: SchemaNode = panelContent('module:panel') ?? { type: 'Column' };
+
+/**
+ * What the host writes into a template's space routes: the gate on each section's route and the
+ * pages drawn when an address names no section the space has. See `registries/sectionRoutes.ts`.
+ */
+export const sectionRoutes: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: `count(${ENABLED_SECTIONS})` }, then: notHereNode, else: noSectionsNode },
+};

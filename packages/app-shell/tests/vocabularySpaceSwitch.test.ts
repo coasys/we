@@ -6,8 +6,8 @@
  *
  * Composed as the app composes the stores, on the in-memory backend.
  */
-import type { LiveQuery, QueryOptions } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
+import type { LiveQuery, QueryOptions } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { backendFor, compose, type ContractWorld, neutralContractHost } from './support/contractHost';
@@ -79,7 +79,9 @@ describe('a space switch', () => {
     };
     const slugs = () => spaceStore.taskStates().map((state) => state.slug);
     await vi.waitFor(() => expect(host.untrack(slugs)).toEqual(['todo', 'done']));
-    const mySpaces = host.bag.navigation.mySpaces as () => { name?: string; taskStates?: unknown }[];
+    const mySpaces = (
+      host.stores.spaceStore as unknown as { mySpaces: () => { name?: string; taskStates?: unknown }[] }
+    ).mySpaces;
     await vi.waitFor(() => expect(host.untrack(mySpaces).map((row) => row.name)).toEqual(['Garden', 'Bakery']));
 
     // Somebody reorders the bakery's states while the garden is on screen: the bakery's listed row,

@@ -53,7 +53,7 @@ export interface ThemeLibraryDeps {
   /** The device's storage, the clock, and how a screenshot is encoded. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'devTools' | 'me'>;
+  sessionStore: Pick<SessionStore, 'devTools' | 'me' | 'ownDids'>;
   datasetStore: Pick<
     DatasetStore,
     'agentSettings' | 'currentDataset' | 'rootDataset' | 'marketplaceDataset' | 'datasets'
@@ -356,7 +356,7 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     marketplace: () => datasetStore.marketplaceDataset()?.handle,
     space: () => datasetStore.currentDataset()?.handle,
     datasetOf: (id) => datasetStore.datasets().find((d) => d.id === id)?.handle,
-    me: () => session.me()?.dids ?? session.me()?.did,
+    me: () => session.ownDids(),
     judge: (listing) => listing,
     apply: installTheme,
   });

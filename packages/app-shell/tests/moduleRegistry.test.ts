@@ -571,7 +571,7 @@ describe('panels — the host’s half', () => {
     controls.toggle();
     expect(read(entry.edge)).toBeNull();
     // The titlebar's close goes through the host's action, since the module has no such member.
-    expect(JSON.stringify(entry.closeAction)).toContain('shellStore.closeModulePanel');
+    expect(JSON.stringify(entry.closeAction)).toContain('layoutStore.closeModulePanel');
   });
 
   it('honours a static bid', () => {
@@ -670,7 +670,7 @@ describe('panels — the host’s half', () => {
     // What each frame shows is registered with the panel host, beside the gated frame — see `PanelHost`.
     const json = frames.map((entry) => JSON.stringify([entry.node, panelContent(entry.id.replace(/^dock:/, ''))]));
     expect(frames.map((f) => f.id)).toEqual(['dock:twin:transcript', 'dock:twin:interpretation']);
-    expect(json[0]).toContain("shellStore.panelSupplied['twin:transcript']");
+    expect(json[0]).toContain("layoutStore.panelSupplied['twin:transcript']");
     expect(json[1]).toContain('"dock":"interpretation"');
     for (const entry of json) expect(entry).not.toContain("panelSupplied['twin']");
     // The module's own contents remain on the other side of the gate.

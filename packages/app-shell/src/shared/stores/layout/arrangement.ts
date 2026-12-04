@@ -3,7 +3,7 @@
  * put and how recently it was touched, the panels closed, the instances open, the home lanes' widths
  * and folds, the layouts saved by name — and the declarations those are read against. Everything a
  * view-state contract member answers is here; the geometry that draws it is `docks.ts`.
- * Part of `ShellStore` — see `../ShellStore.ts`.
+ * Part of `LayoutStore` — see `../LayoutStore.ts`.
  */
 import { type FloatPlacement, frontOf } from '@shared/kernels/dockLayout';
 import { APP_PANEL_SCOPE } from '@shared/panelScope';
@@ -20,25 +20,25 @@ import { type TemplatePanel } from '@we/schema-shared';
 
 import { distinctSignal } from '../../distinctSignal';
 import type { PlatformPort } from '../../platform/port';
-import { type ShellHostState, type ShellStore } from '../ShellStore';
+import type { LayoutFrames, LayoutStore } from '../LayoutStore';
 import {
   instancesOf,
   type LaneState,
+  layoutStorage,
   placementWriter,
   type SavedLayout,
   type SavedLayouts,
-  shellStorage,
   withInstances,
 } from './storage';
 
-export function createShellArrangement(deps: {
+export function createLayoutArrangement(deps: {
   reactivity: ReactivityPort;
   /** Where the arrangement is kept: a preference about this device's window. */
   platform: Pick<PlatformPort, 'storage'>;
-  host: Pick<ShellHostState, 'publishPanelInstances'>;
+  host: Pick<LayoutFrames, 'publishPanelInstances'>;
 }) {
   const { reactivity } = deps;
-  const kept = shellStorage(deps.platform.storage);
+  const kept = layoutStorage(deps.platform.storage);
   const savePlacements = placementWriter(kept.placements);
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { publishPanelInstances } = deps.host;
@@ -308,7 +308,7 @@ export function createShellArrangement(deps: {
   });
 
   const members: Pick<
-    ShellStore,
+    LayoutStore,
     | 'provideDatasetOnScreen'
     | 'provideAgentDid'
     | 'raiseDock'
@@ -541,4 +541,4 @@ export function createShellArrangement(deps: {
   };
 }
 
-export type ShellArrangement = ReturnType<typeof createShellArrangement>;
+export type LayoutArrangement = ReturnType<typeof createLayoutArrangement>;

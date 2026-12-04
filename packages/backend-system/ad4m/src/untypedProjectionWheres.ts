@@ -28,9 +28,10 @@
  * Only on a one-class read through the renderer (`$query`), at the top level and below typed
  * includes. Delete this once a pinned executor resolves the `where` against each member's own class.
  */
-import type { DatasetHandle, EntityClass, LivePage, LiveQuery, QueryOptions } from '@we/backend-shared';
-import { mapLiveQuery } from '@we/backend-shared';
+import type { DatasetHandle, EntityClass } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import type { LivePage, LiveQuery, QueryOptions } from '@we/query';
+import { mapLiveQuery } from '@we/query';
 
 import { copyRow } from './recordTypes';
 import { coreEntities, relationsOf } from './relationPredicates';

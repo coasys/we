@@ -43,8 +43,6 @@ export interface BoardDeps {
    * cards did not.
    */
   dataset: (uri?: string) => DatasetProxy | undefined;
-  /** The signed-in agent, whom the writes are made as; nothing is written while there is none. */
-  invoker: () => string | undefined;
   /** The states this community offers, in its own order — what a new board's columns are seeded from. */
   offeredStates: () => { name: string; slug: string }[];
 }
@@ -62,9 +60,7 @@ export function createBoardActions(deps: BoardDeps): BoardActions {
    * runs every operation, so what it writes is drawn before it lands.
    */
   async function run<T>(name: string, args: Record<string, unknown>, p: DatasetProxy): Promise<T> {
-    const invoker = deps.invoker();
-    if (!invoker) throw new Error(`${name}: nobody is signed in`);
-    return (await deps.operations.invoke(name, args, { dataset: p, invoker })) as T;
+    return (await deps.operations.invoke(name, args, { dataset: p })) as T;
   }
 
   /** The states a new board gets a column for: the community's order, each slug once. */

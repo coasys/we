@@ -27,6 +27,7 @@ const BOB = 'did:key:z6MkBob';
 
 const sessionStub = {
   me: () => ({ did: ME }),
+  ownDids: () => [ME],
   backendPorts: () => ({ profiles: profilePort }),
   bootState: () => 'ready',
 };
@@ -53,7 +54,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           toasts: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} },
           sessionStore: sessionStub as never,
           accountStore: accountsStub,
-          runtimeStore: { openAiStep: async () => false },
+          modelAdminStore: { openAiStep: async () => false },
           platform: createTestPlatform(),
         }));
       }),

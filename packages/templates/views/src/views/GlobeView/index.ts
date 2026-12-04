@@ -21,9 +21,10 @@ export const globeView: TemplateSchema = {
     // The narrow case `keepAlive` exists for: rebuilding a Cesium viewer on every return to this
     // section costs a visible reload of the whole globe.
     keepAlive: true,
-    // Its button for a new space opens the host's dialog, where the host has one.
+    // Its button for a new space opens the host's dialog, where the host has one; and which listed
+    // spaces the person has joined is the host's list of them, which only a host drawing app chrome has.
     requires: {
-      contracts: ['navigation', 'view-state', 'identity'],
+      contracts: ['navigation', 'view-state', 'identity', 'space-settings'],
       optionalContracts: ['shell'],
       optionalModules: ['globe'],
     },
@@ -35,7 +36,7 @@ export const globeView: TemplateSchema = {
     spaceRows: {
       entity: 'Space',
       where: {
-        url: { not: { $: 'datasetStore.currentDatasetCid' } },
+        url: { not: { $: 'spaceSettings.currentSpace.url' } },
         name: { contains: { $: 'local.searchText' } },
       },
       include: { location: true },

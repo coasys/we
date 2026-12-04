@@ -12,7 +12,7 @@ function is called by its own name, never through its catalog’s
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
-| [Requirements and workflows](#requirements) `requirements` | 0.2.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition` |
+| [Requirements and workflows](#requirements) `requirements` | 0.3.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition`, `workflowLanes` |
 | [Permissions](#permissions) `permissions` | 0.1.0 | `can` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 
@@ -188,7 +188,7 @@ Answers `{ asks, state }`. For example, `entryFor({ to: col.slug, states: vocabu
 
 ## requirements
 
-**Requirements and workflows, version 0.2.0.** What a step or a task state asks to be there first, in words, and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.
+**Requirements and workflows, version 0.3.0.** What a step or a task state asks to be there first, in words; a saved workflow laid out as lanes; and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.
 
 ### requirementLabel
 
@@ -250,13 +250,24 @@ Answers `WorkflowDefinition \| null`. For example, `workflowDefinition({ edit: l
 | --- | --- | --- | --- |
 | `edit` | `WorkflowEdit` | no | The workflow being written. |
 
+### workflowLanes
+
+A saved workflow laid out as lanes for drawing: the main line across, each branch saying where it leaves and rejoins or that it ends, with `column` (step widths along from the main line’s first) and `index` (lanes down) so a line can be drawn exactly to the step it joins; the sequence rule; and the moves nothing else covers, each also listed on the step it leads into (`alsoFrom`). `fits` is false for a workflow that does not read back as lanes, drawn as one line with every other move an exception, and not edited as lanes. Lanes and steps carry an `id` by place. Null when `definition` is not one.
+
+Answers `{ rule, fits, lanes: { id, index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, column, lastColumn, rejoinsColumn, leavesLane, rejoinsLane, steps }[], exceptions: { from, to, fromLabel, toLabel, name }[] } \| null`. For example, `workflowLanes({ definition: workflows.details[local.flow].definition, steps: workflows.details[local.flow].steps }).lanes`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `definition` | `WorkflowDefinition` | no | A saved workflow, as stored: `workflows.details[name].definition`. |
+| `steps` | `Step[]` | yes | Its steps as the host says them, `workflows.details[name].steps`, whose words the lanes’ steps carry; a step not given is drawn by its name. |
+
 ## permissions
 
 **Permissions, version 0.1.0.** Whether the viewer may take an action under the space’s policy.
 
 ### can
 
-Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
+Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
 
 Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })`.
 

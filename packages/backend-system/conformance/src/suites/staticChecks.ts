@@ -509,6 +509,12 @@ export const STATIC_CASES: StaticCase[] = [
       ),
     },
   },
+  {
+    id: 'static.reserved-param-invoker-dids',
+    check: 3,
+    note: 'a param named invokerDids, which every invocation binds, so no caller may supply it',
+    operations: { t: op([], { params: { invokerDids: { type: 'list' } } }) },
+  },
 ];
 
 /** The paths a manifest's operations are refused at, by code point: structure first, then the rest. */

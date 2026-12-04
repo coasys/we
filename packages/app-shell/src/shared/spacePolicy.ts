@@ -248,8 +248,8 @@ async function changesAgreement(write: EntityWrite): Promise<boolean> {
 /**
  * The write check the host registers: a write a space's rules do not allow rejects with a
  * {@link PolicyRefusal}, and a write to anything that is not a space is not judged. A change to what
- * moving work into a state asks for is refused to anybody who does not administer the space, whatever
- * the rules allow (see {@link AGREEMENT_FIELDS}).
+ * moving work into a state asks for is refused to anybody who does not administer the space —
+ * `administers` in `spaceRoles.ts`, whatever the rules allow (see {@link AGREEMENT_FIELDS}).
  *
  * The record is read only when the rule judging the write needs it — an author to compare, a field to
  * hold — so a member making a post costs no read.
@@ -277,10 +277,10 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
       if (write.kind === 'edit') request.after = record ? { ...record, ...write.data } : null;
     }
     if (write.kind === 'edit') request.changed = Object.keys(write.data ?? {});
-    const facts = actorFacts(space, person);
-    const refusal = evaluate(space.policy, request, facts);
+    const refusal = evaluate(space.policy, request, actorFacts(space, person));
     if (refusal) throw new PolicyRefusal(refusal);
-    if (!facts.roles.includes(ADMIN_ROLE) && (await changesAgreement(write)))
+    // Whoever administers the space, by the one definition the operations and the UI also use.
+    if (!administers(space.roles, person, space.creator) && (await changesAgreement(write)))
       throw new PolicyRefusal({ reason: 'not-permitted', action });
   };
 }
@@ -325,17 +325,24 @@ export function policyView(
 
 /**
  * Whether the viewer may take `action` — what `can()` answers for a template, from the policy
- * `spaceSettings.policy` holds. `record` is what a query returned; its `author` is compared with the
- * viewer directly, which is exact wherever a person is one key. The write is checked again when it
- * is made, so this decides only what to offer.
+ * `spaceSettings.policy` holds. `record` is what a query returned. Its `author` is the key it was
+ * signed with, and the viewer is a person, so the author is read as the person that key speaks for
+ * (`personOf`) before the two are compared: a post written on the viewer's other device is theirs.
+ * The write check reads an author the same way. Absent, every key is its own person. The write is
+ * checked again when it is made, so this decides only what to offer.
  */
-export function canFrom(view: SpacePolicyView | null | undefined, action: string, record?: unknown): boolean {
+export function canFrom(
+  view: SpacePolicyView | null | undefined,
+  action: string,
+  record?: unknown,
+  personOf: (did: string) => string = (did) => did,
+): boolean {
   if (!view || !view.loaded) return false;
   const row = record && typeof record === 'object' ? (record as Record<string, unknown>) : null;
   const request: ActionRequest = { action };
   if (row) {
     request.before = row;
-    request.author = typeof row.author === 'string' ? row.author : null;
+    request.author = typeof row.author === 'string' ? row.author && personOf(row.author) : null;
   } else if (action.endsWith('.create')) {
     request.author = view.me;
   }

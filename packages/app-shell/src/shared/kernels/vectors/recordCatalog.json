@@ -1185,7 +1185,8 @@
               "type": "string"
             }
           },
-          "relations": {}
+          "relations": {},
+          "targetClass": "https://example.org/Channel"
         },
         {
           "name": "Recipe",
@@ -1208,7 +1209,8 @@
             }
           },
           "relations": {},
-          "interpretationHint": "A dish somebody describes."
+          "interpretationHint": "A dish somebody describes.",
+          "targetClass": "https://example.org/Recipe"
         }
       ],
       "interpretable": ["Relationship", "TaskBlock", "Recipe", "Channel"]

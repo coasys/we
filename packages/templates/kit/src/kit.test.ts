@@ -174,7 +174,7 @@ const portable: Record<string, SchemaNode> = {
         label: 'Spaces',
         badge: '3',
         reorderable: true,
-        onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+        onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
         action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shellStore.setCreateSpaceOpen' } },
         children: [
           railItem({
@@ -236,7 +236,12 @@ const weDomain: Record<string, SchemaNode> = {
   'discussionSection (flat)': discussionSection({ record: 'row', fractal: "navigation.params.threads != 'flat'" }),
   'signalDisplay (compact)': signalDisplay({ record: 'card', mode: 'compact', as: 'cardSig' }),
   'signalDisplay (total)': signalDisplay({ record: 'card', mode: 'total', as: 'cardTot' }),
-  adminSection: adminSection({ title: 'Models', icon: 'sparkle', refresh: 'runtimeStore.loadAiModels', children: [] }),
+  adminSection: adminSection({
+    title: 'Models',
+    icon: 'sparkle',
+    refresh: 'modelAdminStore.loadAiModels',
+    children: [],
+  }),
   marketplaceList: marketplaceList({
     entity: 'Template',
     as: 'template',
@@ -1529,9 +1534,9 @@ describe('the flows page', () => {
     expect(address).toContain('"$invoke":"navigation.setParam","args":["flow",{"$":"workflow.name"},{"push":true}]');
     // A record's moves are read into its workflow's history, and drawn from there.
     expect(address).toContain(
-      '"$invoke":"workflows.loadHistory","args":[{"$":"navigation.params.flow"},{"$":"rec.record"}]',
+      '"$invoke":"workflows.loadMoves","args":[{"$":"navigation.params.flow"},{"$":"rec.record"}]',
     );
-    expect(address).toContain('workflows.history[navigation.params.flow][rec.record]');
+    expect(address).toContain('workflows.moves[navigation.params.flow][rec.record]');
     // Putting one away is the operation, judged by the space's policy.
     expect(address).toContain(
       '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }"}]',
@@ -1539,11 +1544,11 @@ describe('the flows page', () => {
     expect(address).not.toContain('spaceStore.setWorkflowArchived');
     // The workflow being written is the page's own, opened from the definition of the one shown.
     expect(address).toContain(
-      '"$setLocal":"workflowEdit","value":{"$":"workflowDraftOpen({ definition: workflowStore.definitions[navigation.params.flow] })"}',
+      '"$setLocal":"workflowEdit","value":{"$":"workflowDraftOpen({ definition: workflows.details[navigation.params.flow].definition })"}',
     );
     // Only saving is the host's, handed what the draft says.
     expect(address).toContain(
-      '"$invoke":"workflowStore.saveWorkflow","args":[{"$":"workflowDefinition({ edit: local.workflowEdit })"}',
+      '"$invoke":"workflows.save","args":[{"$":"workflowDefinition({ edit: local.workflowEdit })"}',
     );
     expect(address).not.toMatch(
       /workflowStore\.(draft|newWorkflow|editWorkflow|cancelDraft|saveDraft|addStep|updateStep)/,

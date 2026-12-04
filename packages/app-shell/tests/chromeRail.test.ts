@@ -84,7 +84,7 @@ describe('no divider is stray', () => {
 describe('putting every panel away from the rail', () => {
   it('is offered inside a space, while there is a panel to put away or the panels are away', () => {
     const all = conditions(chromeRail);
-    expect(all).toContain(`${IN_SPACE} && (shellStore.hasPanels || shellStore.panelsHidden)`);
-    expect(JSON.stringify(chromeRail)).toContain('shellStore.togglePanelsHidden');
+    expect(all).toContain(`${IN_SPACE} && (layoutStore.hasPanels || layoutStore.panelsHidden)`);
+    expect(JSON.stringify(chromeRail)).toContain('layoutStore.togglePanelsHidden');
   });
 });
