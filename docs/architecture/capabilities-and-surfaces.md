@@ -66,7 +66,8 @@ it, assigned by the host: `core` for WE's own manifest, a module's id for what i
 `contributes.entities.manifest` declares (registered while the module is), a bundle's id for an
 app's. What a template may invoke is **derived**, never written: the effect summary says which
 entities it writes, `operationGroups.ts` maps those to the narrowest capability group that covers
-them, and a destructive one (a delete, an unlink) is confirmed by the host as `record.delete` is. An
+them, and a destructive one (a delete, an unlink that puts the record nowhere) is confirmed by the
+host as `record.delete` is; a move from one holder to another (`unlink` with `moveTo`) is not. An
 operation that writes counts as a write for the gesture rule; one that only reads does not.
 
 An entity the operation **chooses when it is called** (`oneOf` with a category: any record type, any
@@ -79,7 +80,7 @@ might reach, which would make a generic delete need settings permission to delet
 
 Every one of those callers reaches the runner through the host's operation runner,
 `operations.invoke` (`createOperations` in `app-shell/src/shared/invokeOperation.ts`), which does
-three things for every operation, so no store wraps one to do them. There is one runner per composed
+the same things for every operation, so no store wraps one to do them. There is one runner per composed
 store graph, made by `composeStores` with its own queues and its own predictions (`createPredictions`
 in `@we/entities`), and the stores, the renderer's bindings and the components that invoke an
 operation are handed it; the entity stand-ins draw the predictions of the composition bound to them.
@@ -92,13 +93,56 @@ So two compositions in one process never wait on, or draw, each other's writes.
   the same ids and they have arrived. A failed run withdraws what was drawn. This replaced the
   per-store holds (a board's, an involvement's, a reaction's): one mechanism, built on
   `@we/optimism`'s rules for when to stop believing a held value, judged per read.
+- **It previews, on the surface that asked.** An invocation with `preview: { key }` runs the
+  speculation alone — no real run, no queue — and draws its writes into the caller's own preview
+  layer (`createPreviewLayer` in `@we/entities`; one per template bag, made by `buildTemplateBag`,
+  and the canvas's own for `recordStore.previewCardStyle`). Only that surface's reads lay it over
+  theirs, and no speculation reads it, so a commit is predicted from what is real. A real call with
+  `replacesPreview` draws its prediction and takes the preview away in one change, so the surface
+  never shows the old value between them. The same mechanism as the prediction, scoped to one
+  surface: there is no store-side preview of its own.
 - **It queues by the operation's `serial` key**, so two presses that both read before either wrote
   run one after another, whatever called them.
 - **It says a failure once**: an error the operation declares in its own words, a refusal not at all
   (the write check said it), anything else in the caller's.
+- **It reads the files an invocation carries.** An operation's params are closed types, so it sees a
+  file only as `FileData` JSON. A file control (`we-file-upload`) hands what is picked to the
+  composition's file table (`fileTable.ts`, answered from the document through `@we/design-utils`'
+  `fileHold`) and reports a token, `{ fileToken, name, type, size, preview? }`: plain data a template
+  holds and passes on, with nothing to read the bytes with. The table refuses a file too large to
+  store where it was picked (a picture over 25 MB, anything else over 7 MB, since a file travels as
+  base64 inside a request the backend limits to 10 MB), re-encodes a picture through the platform's
+  codec, and makes the token's `preview` from that re-encoded copy. The runner's adapter
+  (`createOperations(predictions, { prepareArgs, landed })`) replaces each token with its file's
+  `FileData` once per invocation, before the speculation and the real run, which are still queued in
+  press order and wait for it; a token whose file is gone fails with "That file is no longer
+  available. Pick it again." A held file is let go once a run carrying it succeeds, or when the
+  draft holding it is thrown away, and after an hour nothing used it; a failed save keeps it.
+- **It does the host's work around the operation, for every caller.** What only this host can do
+  before an operation runs, or after it lands — the modules and sections a space has before its
+  community decides, the spaces list and the discovery listing for a space nobody is looking at, a
+  vocabulary nothing follows live read again, extraction told which states a task may be put in, a
+  post's blocks read for a caller that holds none — is a _host step_, registered once against the
+  operation's name (`operations.hostSteps(name, { prepare, landed })`, from `wireHost`, taken away
+  with the composition). `prepare` turns the args as given into the args the operation reads, inside
+  the same shared preparation as the files, so press order holds and the speculation draws what the
+  real run will write. It runs for a preview as well, told so (`preview: true`): a `prepare` with a
+  side effect — installing the shape a place is written with — skips it there, since a preview writes
+  nothing, and one that only reads runs as for a real call, so the preview draws what the call
+  would. `landed` runs after a real run that succeeded, with the prepared args and the
+  result, and is awaited before the invocation answers; what it throws is logged, never the
+  caller's, since the operation succeeded. So a template, WE's own settings, a module and an agent
+  invoking `core.updateSpaceMeta` all get the same follow-on work, and no store action exists only to
+  do it.
 
-A store action that wraps an operation is kept only for host work around it that data cannot do:
-asking a workflow, settling a staged suggestion, keeping an undo history, an upload. See the
+Every caller goes through `operations.invoke`, an agent included: WE's own conversation runs
+`run_operation`, `update_record` and a `create_record` with rules through the `invoke` its host
+injects into the data toolset, so an agent's write queues behind the person's own presses.
+
+A store action that wraps an operation is kept only for host work around it that is not about the
+operation alone — asking a workflow, settling a staged suggestion, keeping an undo history, an
+upload — or for a caller that names a space the way the store does. Work that belongs to the
+operation itself, whoever calls it, is a host step. See the
 [operations spec](../spec/operations/execution.md#running-speculatively) for what a host may draw.
 
 Reach for one when a store method would otherwise be a sequence of writes with a precondition
@@ -273,7 +317,10 @@ other.
 
 What a node may name is decided by **who wrote it**. Repo-authored chrome gets chrome grants
 wherever it renders; a template's node gets template grants wherever it renders — including inside a
-dock frame, which is itself chrome and needs `host-layout` members the template must not have.
+dock frame, which is itself chrome and needs `chrome-only` members the template must not have. The
+same holds the other way round: WE's own part placed inside an installed app (`host.signIn.form`) is
+drawn with chrome grants, though the app around it is drawn at the narrower app tier (see
+`apps-as-data.md`, "What an installed app may do").
 
 ## What is refused, and why
 

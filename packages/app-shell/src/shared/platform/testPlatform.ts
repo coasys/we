@@ -1,14 +1,27 @@
 /**
  * The platform port with nothing behind it: storage in maps, an address and a history held in
- * memory, a window whose size a test sets, events a test sends, frames a test runs, and a document
- * that keeps what is written to its root, and draws only the elements and frames a test says it does.
+ * memory, a window whose size a test sets, events a test sends, frames a test runs, a document
+ * that keeps what is written to its root, and draws only the elements and frames a test says it
+ * does, no other windows, and a clipboard that keeps what was copied.
  *
  * What the store tests take in place of a browser, so a store runs with no DOM at all and a test
  * says what the window does rather than hoping jsdom does it.
+ *
+ * Its timers, clocks and ids are the runtime's unless a test gives its own, and each is looked up
+ * when it is called: a test that installs its runner's fake clock after making the platform still
+ * drives every store built on it.
  */
 import type { ThemeOverrides } from '@we/schema-shared';
 
-import type { PlatformAddress, PlatformEvents, PlatformPort, PlatformRect, PlatformStorage } from './port';
+import type {
+  PlatformAddress,
+  PlatformChannel,
+  PlatformEvents,
+  PlatformFocus,
+  PlatformPort,
+  PlatformRect,
+  PlatformStorage,
+} from './port';
 
 /** A storage in a map, readable as one. */
 export interface TestStorage extends PlatformStorage {
@@ -34,6 +47,16 @@ export interface TestPlatformOptions {
   viewport?: { width: number; height: number };
   /** The media queries that match, by their text. */
   media?: Record<string, boolean>;
+  /** The wall clock. Default `Date.now()`, read at each call. */
+  now?: () => number;
+  /** The forward-only clock. Default `performance.now()`, read at each call. */
+  elapsed?: () => number;
+  /** Fresh ids. Default `crypto.randomUUID()`, called at each call. */
+  randomId?: () => string;
+  /** The app's other windows, by channel name. Default none: every channel is null. */
+  channel?: (name: string) => PlatformChannel | null;
+  /** Whether the window is looked at. Default focused, and never told otherwise. */
+  focus?: PlatformFocus;
 }
 
 export interface TestPlatform extends PlatformPort {
@@ -72,6 +95,8 @@ export interface TestPlatform extends PlatformPort {
   setDrawnId(id: string, drawn: boolean): void;
   /** Say which origins the embedded frames show, one entry per frame, for `document.postToFrames`. */
   setFrames(origins: readonly string[]): void;
+  /** Every text put on the clipboard, oldest first. */
+  readonly copied: string[];
   /** Every theme written to the root, every element brought into view, every message posted to a frame. */
   readonly asked: {
     themes: { theme: ThemeOverrides; crossFade?: boolean }[];
@@ -94,6 +119,7 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
   const drawnIds = new Set<string>();
   let frameOrigins: readonly string[] = [];
   const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [] };
+  const copied: string[] = [];
   const drawn: TestPlatform['drawn'] = {
     properties: new Map(),
     attributes: new Map(),
@@ -203,6 +229,22 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       },
     },
 
+    channel: options.channel ?? (() => null),
+    focus: options.focus ?? { hasFocus: () => true, onFocusGained: () => () => {}, onHide: () => () => {} },
+    copyText: (text) => {
+      copied.push(text);
+      return Promise.resolve(true);
+    },
+    timers: {
+      setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+      clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
+      setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
+      clearInterval: (id) => globalThis.clearInterval(id as ReturnType<typeof setInterval>),
+    },
+    now: options.now ?? (() => Date.now()),
+    elapsed: options.elapsed ?? (() => performance.now()),
+    randomId: options.randomId ?? (() => crypto.randomUUID()),
+
     entries,
     index: () => index,
     setUrl: (url) => {
@@ -235,6 +277,7 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
     setFrames: (origins) => {
       frameOrigins = [...origins];
     },
+    copied,
     asked,
   };
 }

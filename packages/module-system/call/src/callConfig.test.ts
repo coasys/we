@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type CallConfigState, createCallStore } from './store';
 
-const baseDeps = { state: markState, action: markAction, kernels: {} } as const;
+const baseDeps = { state: markState, action: markAction, selfIds: () => [], kernels: {} } as const;
 
 /** The `call` kernel with only the policy half wired — what these tests are about. */
 function withCall(policy: Partial<CallKernel>) {
@@ -68,6 +68,7 @@ const READ_CONFIG = {
   sfuPeers: ['did:key:z6MkPeer'],
   maxParticipantsPerNode: 20,
   preferredSfuDid: 'did:key:z6MkPreferred',
+  iceServers: [{ urls: ['turn:relay.example.org:3478'], username: 'alice', credential: 's3cret' }],
 };
 
 describe('call config — store integration', () => {

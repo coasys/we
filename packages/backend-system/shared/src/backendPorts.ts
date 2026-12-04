@@ -16,6 +16,7 @@ import type { IdentityPort } from './identity';
 import type { InterpretationPort } from './interpretation';
 import type { LanguageModelPort } from './languageModel';
 import type { AgentSessionPort, DatasetLifecyclePort } from './lifecycle';
+import type { LivePool, LivePoolTimers } from './livePool';
 import type { EntityManifest } from './manifest';
 import type { EntityManifestEntry } from './manifestEntry';
 import type { ModelAdminPort } from './modelAdmin';
@@ -246,6 +247,12 @@ export interface BackendPortsContext {
    * to itself. Absent: such setup runs at once.
    */
   afterFirstScreen?: () => Promise<void>;
+  /**
+   * The host's timers, which the backend's own waiting runs on — how long its pool of live reads
+   * keeps a question nobody holds, and when it opens a failed one again — so a host, or a test,
+   * controls that time as it does its own. Absent: the runtime's timers.
+   */
+  timers?: LivePoolTimers;
 }
 
 export interface BackendPorts {
@@ -256,6 +263,12 @@ export interface BackendPorts {
   ephemeral: EphemeralPort;
   /** Build the renderer's data bindings over host-supplied accessors. */
   dataBindings(deps: DataBindingDeps): RendererDataBindings;
+  /**
+   * The backend's live reads, one subscription per distinct question however many readers ask it.
+   * The backend builds it, since only the backend knows its datasets and how long a question should
+   * be kept; see `createLivePool`. Disposing it ends every live read, for when the backend goes.
+   */
+  livePool: LivePool;
   /**
    * Backend-process administration — trust, peer network, authorized apps, consent. Optional and
    * feature-detected member by member; see {@link RuntimeAdminPort}.
@@ -332,5 +345,27 @@ export interface ReferencePort {
     relation: { relation: string; entity?: string },
     target: string,
     opts?: { limit?: number },
-  ): Promise<{ id: string; author: string; at: string }[]>;
+  ): Promise<Referrer[]>;
+}
+
+/**
+ * Why a reference is shown with its author unconfirmed.
+ *
+ * - `cantCheck`: the key that signed it belongs to a person whose key log this backend cannot read
+ *   yet, so it cannot say the key was allowed to speak for them.
+ * - `flagged`: the key spoke for its person when it signed, but the reference reached the space
+ *   after that device was removed.
+ *
+ * A reference whose author holds is not marked; one whose signature or key is refused is not shown.
+ */
+export type AuthorVerdict = 'cantCheck' | 'flagged';
+
+/** One record holding a value: who made the reference, when, and whether the author is confirmed. */
+export interface Referrer {
+  id: string;
+  /** The key that signed the reference — the device; see `PersonPort` for the person. */
+  author: string;
+  at: string;
+  /** Present only when the author is not confirmed; see {@link AuthorVerdict}. */
+  verdict?: AuthorVerdict;
 }

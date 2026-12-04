@@ -1,15 +1,15 @@
 /**
- * Architecture orientation fragment.
+ * Architecture orientation fragments.
  *
- * Like dev-patterns, this is included in IDE instruction files
- * (copilot-instructions.md, CLAUDE.md, cursor rules) but intentionally EXCLUDED
- * from the in-app AI context (schemaContext.ts) — an AI editing JSON templates
- * doesn't need the codebase's project/runtime/package internals.
+ * Like dev-patterns, these are written to agent files and intentionally EXCLUDED from the in-app AI
+ * context (schemaContext.ts) — an AI editing JSON templates doesn't need the codebase's
+ * project/runtime/package internals.
  *
- * This is the high-level map an agent needs BEFORE working on the codebase (as
- * opposed to authoring schemas): what WE is, what it runs on (AD4M), the core
- * product concepts, how the packages layer, and how a schema becomes DOM. Keep it
- * concise — it's a map, not a manual. Deep dives belong in docs/architecture/codebase-map.md.
+ * `architecture` is what an agent needs BEFORE working on the codebase (as opposed to authoring
+ * schemas), so it is in the root AGENTS.md: what WE is, what it runs on (AD4M) and the core product
+ * concepts. `packageArchitecture` is how the packages layer and how a schema becomes DOM, written to
+ * packages/AGENTS.md. Keep both concise — a map, not a manual. Deep dives belong in
+ * docs/architecture/codebase-map.md.
  *
  * Hand-authored (narrative, slow-changing, not derivable from code). When the
  * product model, runtime, package roles, or render pipeline change, update by hand.
@@ -62,7 +62,7 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 - **Expression / Language** — an AD4M content object addressed by a URL, stored/retrieved via a
   Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE → an expression URL).
 - **Model (Ad4mModel)** — WE's ORM over perspective links (\`Space.create\`, \`findAll\`, \`include\`, …);
-  SDNA/SHACL-typed classes. See dev-patterns for CRUD conventions.
+  SDNA/SHACL-typed classes. See Record CRUD Patterns for conventions.
 
 ### Core product concepts
 
@@ -74,7 +74,9 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
   composer and stored as models. Blocks compose into posts/pages.
 - **Signal** — a per-community reaction/vote. A \`SignalType\` (created per space) defines it; \`Signal\`
   instances attach to any \`WeNode\`.
+`;
 
+export const packageArchitecture = `
 ### Package Map
 
 | Package | Dir | Role | Framework coupling |
@@ -90,10 +92,11 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 | \`@we/template-kit\` | templates/kit | The same, for fragments that read WE's own stores (\`profileStore\`, \`spaceStore\`) | Agnostic |
 | \`@we/template-shell\` · \`@we/template-default\` | templates/* | WE's shell surfaces and built-in space templates, as data | Agnostic |
 | \`@we/editor\` | packages/editor | Template/theme editing surface, embeddable via \`EditorHost\` | Solid (mount fn at the boundary) |
-| \`@we/expressions\` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (\`CORE_FUNCTIONS\`); depends only on the backend contract | **Agnostic** |
+| \`@we/expressions\` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (\`CORE_FUNCTIONS\`); depends only on the query language (\`@we/query\`) | **Agnostic** |
 | \`@we/schema-shared\` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types | **Agnostic** |
 | \`@we/schema-solid\` | schema-system/frameworks/solid | The schema renderer (walks the tree, mounts components) | Solid (thin adapter) |
-| \`@we/backend-shared\` | backend-system/shared | The backend contract: \`DataSource\`, query IR + engine, ephemeral, presence & transcription ports, model manifest | **Agnostic** |
+| \`@we/query\` | packages/query | The query language: the IR, the flat syntax and its compiler, capability planning, routing (\`routeQuery\`), \`where\` semantics, the reference engine, live queries. No runtime dependencies, so a graph seed or a store can name a read without the backend contract | **Agnostic** |
+| \`@we/backend-shared\` | backend-system/shared | The backend contract: \`DataSource\`, model handles, ephemeral, presence & transcription ports, model manifest; speaks \`@we/query\`, re-exports none of it | **Agnostic** |
 | \`@we/backend-ad4m\` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/models) | Agnostic |
 | \`@we/backend-inmemory\` | backend-system/inmemory | In-memory adapter — the reference implementation, and how stores test without an executor | Agnostic |
 | \`@we/backend-conformance\` | backend-system/conformance | One suite of the contract's behaviour every backend runs, with each backend's known gaps listed and run inverted | Agnostic |
@@ -110,16 +113,17 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 | \`@we/drag\` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | \`@we/entities\` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | \`@we/app-shell\` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| \`@we/identity-window\` | packages/identity-window | The desktop identity window's screens (make an identity, add or revoke a device) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (\`crates/custody\`) | Vanilla DOM |
-| \`@we/ai-context\` | packages/ai-context | Generates this reference (CLAUDE.md et al.) from code + fragments | Build tool |
+| \`@we/identity-window\` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (\`crates/custody\`) | Vanilla DOM |
+| \`@we/ai-context\` | packages/ai-context | Generates the AGENTS.md files and the in-app schema reference from code + fragments | Build tool |
 | \`@we/e2e\` | packages/e2e | What every live test shares: a fresh multi-user executor and its accounts, a build served under the production CSP, Chrome, waits and failure artifacts (docs/testing/e2e.md) | Test tool |
 | \`@we/agent-tools\` | packages/agent-tools | What a model can do with WE: templates and themes as tools for any host, a space's records and WE's conventions for a conversation WE runs itself, and a single-file bundle for agent hosts | **Agnostic** |
 
 Apps (\`apps/we-web\`, \`apps/we-electron\`, \`apps/we-tauri\`) are thin hosts over \`@we/app-shell\`.
 Each supplies two things: a \`PlatformAdapter\` (where am I running) and a \`BackendConnector\`
 (how do I reach the data layer). The adapter is also the stores' \`PlatformPort\` — storage, the
-address, the window and the document they reach through \`platform\` rather than the browser's
-globals; a browser host spreads \`createBrowserPlatform()\` into it.
+address, the window and the document, and their timers, clocks and ids, which they reach through
+\`platform\` rather than the browser's or the runtime's globals; a browser host spreads
+\`createBrowserPlatform()\` into it.
 
 **Dependency direction:** \`templates → shell → backend-shared ← backend-ad4m\`, and
 \`modules → shell → backend-shared\`. Dependencies point inward toward the contract packages; there are
@@ -169,26 +173,30 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
 - Add/adjust a primitive → \`packages/design-system/3-primitives/src/\` (Lit).
 - Add/adjust a layout/composite component → \`packages/design-system/4-components/src/\` (Solid).
 - DS-props → CSS logic (shared) → \`packages/design-system/utils/src/index.ts\`; Solid binding → \`.../src/solid/index.ts\`.
-- Stores → \`packages/app-shell/src/shared/stores/\`, all on the reactivity and platform ports; SpaceStore, ShellStore and
-  RecordStore are compositions over one part per job in \`stores/space/\`, \`stores/shell/\`, \`stores/records/\`.
+- Stores → \`packages/app-shell/src/shared/stores/\`, all on the reactivity and platform ports; SpaceStore, ShellStore,
+  LayoutStore, PolicyStore, RecordStore, TemplateStore and RuntimeStore are compositions over one part per job in \`stores/space/\`, \`stores/shell/\`, \`stores/layout/\`, \`stores/policy/\`, \`stores/records/\`, \`stores/template/\`, \`stores/runtime/\`;
+  WorkflowStore is composed over \`stores/workflow/\` (one watch per workflow, and the task-state workflow), and
+  InterpretationStore over \`stores/interpretation/\` (what a space extracts, and the extraction runtime).
   Composed once by \`composeStores\` (\`shared/composeStores.ts\`, which \`BootController\` calls); components reach them with \`useStore\` (the Solid binding,
   \`frameworks/solid/stores/\`).
-- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout)
-  → \`packages/app-shell/src/shared/kernels/\`, each with recorded vectors; block flattening is
-  \`flattenBlocks\` in \`@we/block-shared\`.
+- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout,
+  vocabulary order, record catalog, workflow lanes, task status writes, unread containers, space order) → \`packages/app-shell/src/shared/kernels/\`, each with recorded vectors; block flattening and
+  planning an edit of a post are \`flattenBlocks\` and \`planPostEdit\` in \`@we/block-shared\`.
 - App shell / registries → \`packages/app-shell/src/\`.
 - Built-in templates (data) → \`packages/templates/\`.
 - The editing surface → \`packages/editor/src/\`.
-- The backend contract (ports, query IR) → \`packages/backend-system/shared/src/\`.
+- The query language (IR, compiler, planning, routing, live queries) → \`packages/query/src/\`.
+- The backend contract (ports, model handles) → \`packages/backend-system/shared/src/\`.
 - AD4M wiring (query adapter, SDNA install, agent identity) → \`packages/backend-system/ad4m/src/\`.
 - The feature-module contract → \`packages/module-system/shared/src/module.ts\`; a module → \`packages/module-system/<id>/\`.
 - Data models (Space, blocks) → \`packages/entities/src/\` (see packages/entities/CONVENTIONS.md).
 - A space's sections (views) → \`packages/templates/views/\`; how they resolve →
   \`packages/app-shell/src/shared/viewResolution.ts\` (see docs/architecture/views.md).
 - Graph engine (expanders, layouts, expansion state) → \`packages/graph-system/\` (see its README);
-  its data binding lives at \`packages/app-shell/src/frameworks/solid/components/GraphHost.tsx\`.
+  its data binding lives at \`packages/app-shell/src/frameworks/solid/components/GraphHost.tsx\`, and its reads go
+  through \`createGraphDataHost\`, routed to the backend like any \`$query\`.
 - App chrome and module panels (the sidebar, the module rail, floating vs displacing, who moves for
-  whom) → \`packages/app-shell/src/shared/dockGeometry.ts\` (see docs/architecture/chrome-and-panels.md).
+  whom) → \`packages/app-shell/src/shared/kernels/dockLayout.ts\` (see docs/architecture/chrome-and-panels.md).
 - A whole app as data — a bundle's format, building one into a deployment, installing one from a
   file, and which of its pieces belong to a person and which to a space → docs/architecture/apps-as-data.md.
 - What no template may replace — the password field, the safety prompts, safe mode — and the one

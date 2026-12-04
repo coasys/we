@@ -10,11 +10,14 @@ import type {
   IdentityChangeOutcome,
   IdentityCustodyView,
   IdentityPort,
+  IdentityStatusView,
   KeyLogView,
+  ServingSessionEnded,
+  ServingView,
 } from '@we/backend-shared';
 import { NO_IDENTITY_CAPABILITIES } from '@we/backend-shared';
-import type { ReactivityPort, Setter } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { createDeviceStore, type DeviceStore } from '../src/shared/stores/DeviceStore';
@@ -24,6 +27,7 @@ import {
   type IdentityStore,
   startNowKey,
 } from '../src/shared/stores/IdentityStore';
+import type { ToastButton } from '../src/shared/toasts';
 import { reactivityPorts } from './support/engines';
 
 const DID = 'did:scid:coasys:1:QmScid';
@@ -44,6 +48,7 @@ const incept: KeyLogView['events'][number] = {
   op: 'incept',
   hash: 'QmHash0',
   added: [{ id: 'd1', sign: 'z6MkOne' }],
+  unlinked: [],
   revoked: [],
 };
 const add: KeyLogView['events'][number] = {
@@ -51,11 +56,28 @@ const add: KeyLogView['events'][number] = {
   op: 'add',
   hash: 'QmHash1',
   added: [{ id: 'd2', sign: 'z6MkTwo' }],
+  unlinked: [],
   revoked: [],
 };
 const devices: DeviceKeyView[] = [
-  { keyId: 'd2', sign: 'z6MkTwo', thisDevice: false, addedSeq: 1, revokedSeq: null },
-  { keyId: 'd1', sign: 'z6MkOne', thisDevice: true, addedSeq: 0, revokedSeq: null },
+  {
+    keyId: 'd2',
+    sign: 'z6MkTwo',
+    author: 'did:key:z6MkTwo',
+    thisDevice: false,
+    addedSeq: 1,
+    unlinkedSeq: null,
+    revokedSeq: null,
+  },
+  {
+    keyId: 'd1',
+    sign: 'z6MkOne',
+    author: 'did:key:z6MkOne',
+    thisDevice: true,
+    addedSeq: 0,
+    unlinkedSeq: null,
+    revokedSeq: null,
+  },
 ];
 
 /** A backend whose identity is whatever the test says, and which counts what it was asked. */
@@ -108,12 +130,34 @@ function custody(port: IdentityPort, onChange: (change: IdentityChange) => void,
   return { identity, changes };
 }
 
+/** The toasts a store raised and has not taken down, as the person would see them. */
+function recordToasts() {
+  const shown: { id: number; message: string; tone: string; duration?: number; action?: ToastButton }[] = [];
+  let next = 0;
+  return {
+    shown,
+    error: (message: string, duration?: number, action?: ToastButton) => {
+      const id = ++next;
+      shown.push({ id, message, tone: 'danger', duration, action });
+      return id;
+    },
+    remove: (id: unknown) => {
+      const at = shown.findIndex((t) => t.id === id);
+      if (at !== -1) shown.splice(at, 1);
+    },
+  };
+}
+
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
   let setPorts: Setter<{ identity?: IdentityPort } | null>;
   let setBootState: Setter<string>;
   let sessionStub: IdentitySession;
+  let refreshMe: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  /** What the session does on its own: reads who this device speaks for once it can, and forgets it on another backend. */
+  let sessionReads: () => void;
   let platform: TestPlatform;
+  let toasts: ReturnType<typeof recordToasts>;
   const disposers: (() => void)[] = [];
 
   /** Both stores, built inside a root of their own in the order the host builds them. */
@@ -122,8 +166,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let deviceStore!: DeviceStore;
     disposers.push(
       reactivity.root(() => {
+        sessionReads();
         identity = createIdentityStore({ reactivity, platform, sessionStore: sessionStub });
-        deviceStore = createDeviceStore({ reactivity, sessionStore: sessionStub, identityStore: identity });
+        deviceStore = createDeviceStore({ reactivity, toasts, sessionStore: sessionStub, identityStore: identity });
       }),
     );
     return { identity, devices: deviceStore };
@@ -135,17 +180,53 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const [bootState, writeBootState] = reactivity.signal('ready');
     setPorts = writePorts;
     setBootState = writeBootState;
+    /*
+      The session's half, as `SessionStore` does it: the status is read with `me` (boot's `refreshMe`,
+      before anything is drawn, and every `refreshMe` after), kept, and forgotten on another backend.
+      A reply from a backend the session has left is dropped.
+    */
+    const [identityStatus, setIdentityStatus] = reactivity.signal<IdentityStatusView | null>(null);
+    const [identityStatusError, setIdentityStatusError] = reactivity.signal('');
+    refreshMe = vi.fn(async () => {
+      const identity = reactivity.untrack(ports)?.identity;
+      if (!identity?.status) return;
+      try {
+        const read = await identity.status();
+        if (reactivity.untrack(ports)?.identity !== identity) return;
+        setIdentityStatus(read);
+        setIdentityStatusError('');
+      } catch (e) {
+        if (reactivity.untrack(ports)?.identity !== identity) return;
+        setIdentityStatusError(e instanceof Error ? e.message : String(e));
+      }
+    });
+    let seen: unknown;
+    sessionReads = () =>
+      reactivity.effect(() => {
+        const identity = ports()?.identity;
+        if (identity !== seen) {
+          seen = identity;
+          setIdentityStatus(null);
+          setIdentityStatusError('');
+        }
+        if (bootState() === 'ready' && identity) void reactivity.untrack(() => refreshMe());
+      });
     sessionStub = {
       backendPorts: ports,
       bootState,
+      identityStatus: identityStatus as Accessor<IdentityStatusView | null>,
+      identityStatusError,
+      refreshMe,
       // As the session reads them from the port: linking a device needs a way to sign changes.
       identityCapabilities: () => ({
         ...NO_IDENTITY_CAPABILITIES,
         keyLog: true,
         devices: true,
         linkDevice: !!ports()?.identity?.change,
+        switchDevice: !!ports()?.identity?.serving,
       }),
     };
+    toasts = recordToasts();
     platform = createTestPlatform();
   });
   afterEach(() => {
@@ -416,7 +497,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           if (change.kind === 'revoke') {
             b.state.events = [
               ...b.state.events,
-              { seq: 2, op: 'revoke', hash: 'QmHash2', added: [], revoked: [change.keyId] },
+              { seq: 2, op: 'revoke', hash: 'QmHash2', added: [], unlinked: [], revoked: [change.keyId] },
             ];
             b.state.devices = b.state.devices.map((d) => (d.keyId === change.keyId ? { ...d, revokedSeq: 2 } : d));
           }
@@ -433,10 +514,42 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(c.changes).toEqual([{ kind: 'revoke', keyId: 'd2' }]);
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         revoked: true,
-        status: 'Removed at #2',
+        status: 'Revoked',
       });
-      expect(deviceStore.validCount()).toBe(1);
       expect(identity.keyLog()[0].title).toBe('Revoked d2');
+    });
+
+    it('unlink asks for that key, keeps it listed as Unlinked, and offers a revoke after it', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const c = custody(
+        b.port,
+        (change) => {
+          if (change.kind === 'unlink') {
+            b.state.events = [
+              ...b.state.events,
+              { seq: 2, op: 'unlink', hash: 'QmHash2', added: [], unlinked: [change.keyId], revoked: [] },
+            ];
+            b.state.devices = b.state.devices.map((d) => (d.keyId === change.keyId ? { ...d, unlinkedSeq: 2 } : d));
+          }
+        },
+        true,
+      );
+      setPorts({ identity: c.identity });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(await deviceStore.unlink('d2')).toBe('done');
+      await flush();
+      await flush();
+      expect(c.changes).toEqual([{ kind: 'unlink', keyId: 'd2' }]);
+      expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
+        unlinked: true,
+        revoked: false,
+        status: 'Unlinked',
+        canUnlink: false,
+        canRevoke: true,
+      });
+      expect(identity.keyLog()[0].title).toBe('Unlinked d2');
     });
 
     it('add asks for add-device', async () => {
@@ -444,8 +557,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       setPorts({ identity: c.identity });
       const { devices: deviceStore } = mount();
       await flush();
+      refreshMe.mockClear();
       await deviceStore.addDevice();
       expect(c.changes).toEqual([{ kind: 'add-device' }]);
+      // A new device is a new key that writes as this person: the session reads who it is again, so
+      // a post from it is "mine" without a restart.
+      expect(refreshMe).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -465,6 +582,268 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.did()).toBe(other);
       expect(identity.keyLog()).toHaveLength(2);
       expect(deviceStore.devices()).toHaveLength(2);
+    });
+  });
+
+  describe('which device serves you', () => {
+    /** A backend that can log in to servers: they are whatever the test lists, and refuse what it says. */
+    function servingBackend(refuse: Record<string, { reason: string; message: string }> = {}) {
+      const b = backend({ did: DID, events: [incept], devices: [devices[1]] });
+      const calls: string[] = [];
+      let servers: { id: string; name: string }[] = [];
+      let current = 'this-computer';
+      let end: ((ended: ServingSessionEnded) => void) | null = null;
+      const view = (): ServingView => ({
+        devices: [
+          { id: 'this-computer', name: 'This computer', address: null, current: current === 'this-computer' },
+          ...servers.map((s) => ({ id: s.id, name: s.name, address: s.id, current: current === s.id })),
+        ],
+        role: current === 'this-computer' ? null : 'operator',
+        problem: null,
+      });
+      const port: IdentityPort = {
+        ...b.port,
+        serving: async () => view(),
+        async addServer(address) {
+          calls.push(`add:${address}`);
+          if (refuse[address]) return { ok: false, ...refuse[address] };
+          servers = [...servers, { id: address, name: new URL(address).host }];
+          return { ok: true, id: address };
+        },
+        async removeServer(id) {
+          calls.push(`remove:${id}`);
+          servers = servers.filter((s) => s.id !== id);
+        },
+        async serveFrom(id) {
+          calls.push(`serve:${id}`);
+          current = id;
+        },
+        onSessionEnded(listener) {
+          end = listener;
+          return () => {
+            end = null;
+          };
+        },
+      };
+      return {
+        port,
+        calls,
+        end: (ended: ServingSessionEnded) => end?.(ended),
+        serveHere: (id: string) => (current = id),
+      };
+    }
+
+    it('is not offered where the backend cannot log in to a server', async () => {
+      setPorts({ identity: backend({ did: DID, events: [incept], devices }).port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      expect(deviceStore.canSwitch()).toBe(false);
+      expect(deviceStore.servers()).toEqual([]);
+    });
+
+    it('lists this computer, adds a server by its address and switches to it', async () => {
+      const s = servingBackend();
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      expect(deviceStore.canSwitch()).toBe(true);
+      expect(deviceStore.servers()).toEqual([
+        {
+          id: 'this-computer',
+          name: 'This computer',
+          subtitle: 'Available while this computer is on',
+          icon: 'desktop',
+          current: true,
+          canRemove: false,
+        },
+      ]);
+
+      deviceStore.setServerAddress('  https://server.example:12000 ');
+      const outcome = await deviceStore.addServer();
+      expect(outcome).toEqual({ ok: true, id: 'https://server.example:12000' });
+      expect(s.calls).toEqual(['add:https://server.example:12000']);
+      expect(deviceStore.serverAddress()).toBe('');
+      expect(deviceStore.servers()[1]).toMatchObject({
+        name: 'server.example:12000',
+        subtitle: 'https://server.example:12000',
+        icon: 'cloud',
+        current: false,
+        canRemove: true,
+      });
+
+      await deviceStore.serveFrom('https://server.example:12000');
+      expect(s.calls.at(-1)).toBe('serve:https://server.example:12000');
+    });
+
+    it('says why a server would not let this computer in, and lists nothing', async () => {
+      const s = servingBackend({
+        'https://other.example': { reason: 'not-known', message: "You don't have access to this host." },
+      });
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      deviceStore.setServerAddress('https://other.example');
+      expect(await deviceStore.addServer()).toMatchObject({ ok: false, reason: 'not-known' });
+      expect(deviceStore.serverError()).toBe("You don't have access to this host.");
+      expect(deviceStore.servers()).toHaveLength(1);
+      // The address stays, to be corrected.
+      expect(deviceStore.serverAddress()).toBe('https://other.example');
+    });
+
+    it('drops an add answered by the backend it replaced', async () => {
+      const s = servingBackend({
+        'https://other.example': { reason: 'not-known', message: "You don't have access to this host." },
+      });
+      let answer!: () => void;
+      const add = s.port.addServer!;
+      s.port.addServer = (address) => new Promise((resolve) => (answer = () => resolve(add(address))));
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      deviceStore.setServerAddress('https://other.example');
+      const adding = deviceStore.addServer();
+      await flush();
+
+      // The backend changes while the old one decides.
+      setPorts({ identity: servingBackend().port });
+      await flush();
+      answer();
+      await adding;
+
+      expect(deviceStore.serverError()).toBe('');
+    });
+
+    it('drops a switch or a removal that fails on the backend it replaced', async () => {
+      for (const act of ['serveFrom', 'removeServer'] as const) {
+        const s = servingBackend();
+        let fail!: () => void;
+        s.port[act] = () => new Promise<void>((_, reject) => (fail = () => reject(new Error('old backend failed'))));
+        setPorts({ identity: s.port });
+        const { devices: deviceStore } = mount();
+        await flush();
+        const running = deviceStore[act]('https://a.example');
+        await flush();
+
+        // The backend changes while the old one is still working; then the old one fails.
+        setPorts({ identity: servingBackend().port });
+        await flush();
+        fail();
+        await running;
+
+        expect(deviceStore.serverError()).toBe('');
+        expect(deviceStore.serverBusy()).toBe(false);
+      }
+    });
+
+    it('marks the server serving now, its role, and forgets another', async () => {
+      const s = servingBackend();
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      for (const address of ['https://a.example', 'https://b.example']) {
+        deviceStore.setServerAddress(address);
+        await deviceStore.addServer();
+      }
+      s.serveHere('https://a.example');
+      await deviceStore.refreshServers();
+      expect(deviceStore.servingRole()).toBe('operator');
+      expect(deviceStore.servers().map((r) => [r.id, r.current, r.canRemove])).toEqual([
+        ['this-computer', false, false],
+        ['https://a.example', true, false],
+        ['https://b.example', false, true],
+      ]);
+
+      await deviceStore.removeServer('https://b.example');
+      expect(deviceStore.servers()).toHaveLength(2);
+    });
+
+    it('says a revoked device was removed, wherever the person is, and goes back to this computer', async () => {
+      const s = servingBackend();
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+
+      s.end({ reason: 'revoked', id: 'https://a.example', name: 'a.example' });
+      expect(deviceStore.sessionEnded()).toMatchObject({
+        reason: 'revoked',
+        message: "You're signed out of a.example because this device was removed.",
+      });
+      const toast = toasts.shown.find((t) => t.message === deviceStore.sessionEnded()?.message);
+      expect(toast).toMatchObject({ tone: 'danger', duration: 0, action: { label: 'Switch to this computer' } });
+
+      toast?.action?.run();
+      await flush();
+      expect(s.calls.at(-1)).toBe('serve:this-computer');
+    });
+
+    it('keeps the newest answer to which device serves, when an older one arrives after it', async () => {
+      const s = servingBackend();
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+
+      const answers: ((view: ServingView) => void)[] = [];
+      s.port.serving = () => new Promise<ServingView>((resolve) => answers.push(resolve));
+      const older = deviceStore.refreshServers();
+      const newer = deviceStore.refreshServers();
+      const view = (name: string): ServingView => ({
+        devices: [{ id: 'this-computer', name, address: null, current: true }],
+        role: null,
+        problem: null,
+      });
+      answers[1](view('newer'));
+      await newer;
+      answers[0](view('older'));
+      await older;
+      expect(deviceStore.servers()[0].name).toBe('newer');
+    });
+
+    it('drops the session-ended toast with its port, and its action never acts on the next one', async () => {
+      const first = servingBackend();
+      setPorts({ identity: first.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      first.end({ reason: 'ended', id: 'https://a.example', name: 'a.example' });
+      const toast = toasts.shown.find((t) => t.message === "You're signed out of a.example.");
+      expect(toast).toBeDefined();
+
+      const second = servingBackend();
+      setPorts({ identity: second.port });
+      await flush();
+      expect(toasts.shown.some((t) => t.id === toast!.id)).toBe(false);
+      // Pressed anyway (a stale reference): it must not switch the new account.
+      toast!.action?.run();
+      await flush();
+      expect(second.calls).toEqual([]);
+      expect(deviceStore.sessionEnded()).toBeNull();
+    });
+
+    it('stays busy until the last of overlapping server steps ends', async () => {
+      const s = servingBackend();
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      const releases: (() => void)[] = [];
+      s.port.removeServer = () => new Promise<void>((resolve) => releases.push(resolve));
+      const one = deviceStore.removeServer('https://a.example');
+      const two = deviceStore.removeServer('https://b.example');
+      expect(deviceStore.serverBusy()).toBe(true);
+      releases[0]();
+      await one;
+      expect(deviceStore.serverBusy()).toBe(true);
+      releases[1]();
+      await two;
+      expect(deviceStore.serverBusy()).toBe(false);
+    });
+
+    it('says an ended session in plain words', async () => {
+      const s = servingBackend();
+      setPorts({ identity: s.port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      s.end({ reason: 'ended', id: 'https://a.example', name: 'a.example' });
+      expect(deviceStore.sessionEnded()?.message).toBe("You're signed out of a.example.");
+      for (const t of toasts.shown) toasts.remove(t.id);
     });
   });
 });

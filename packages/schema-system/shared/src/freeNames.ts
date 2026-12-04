@@ -16,7 +16,7 @@
  */
 import { parseCached, referencedPaths, referencedRoots } from '@we/expressions';
 
-import { PROFILE_NAMESPACES } from './profiles';
+import { CONTRACT_NAMESPACES } from './contracts';
 
 export interface FreeNames {
   /** Context names read and never bound inside — `tile`, `block`, `item`. */
@@ -43,8 +43,8 @@ const ALWAYS_BOUND = new Set([
   'record',
   'clipboard',
 ]);
-// A host store or a capability profile's namespace: the host binds both, whatever composes the part.
-const isGlobal = (name: string) => ALWAYS_BOUND.has(name) || /Store$/.test(name) || PROFILE_NAMESPACES.has(name);
+// A host store or a host contract's namespace: the host binds both, whatever composes the part.
+const isGlobal = (name: string) => ALWAYS_BOUND.has(name) || /Store$/.test(name) || CONTRACT_NAMESPACES.has(name);
 
 /** What a binding node calls the name it binds, when it is not told. */
 const DEFAULT_AS: Record<string, string> = { $each: 'item', $single: 'item', $agent: 'agent', $surface: 'surface' };

@@ -101,16 +101,16 @@ export const TREE_QUERIES = {
 export const TREE_ON = 'local.treeMode';
 
 /**
- * The spine, as the tree reads it — `treeSpine`, the host function that is the one reader of the picker's
- * spelling.
+ * The spine, as the tree reads it — `graphTreeSpine`, the graph module's function that is the one
+ * reader of the picker's spelling.
  *
  * `local.spine` holds what the picker and the address hold: a `RelationshipType` id as it always has,
  * `rel:Class.prop` for one model relation and `rel:*` for all of them. Nothing here decodes that string;
- * every reader asks `treeSpine` for what it needs — the layout's selector, the faint lines, whether the
- * seed draws relations — and the drag is handed the typed spine itself. So an address saved with
+ * every reader asks `graphTreeSpine` for what it needs — the layout's selector, the faint lines,
+ * whether the seed draws relations — and the drag is handed the typed spine itself. So an address saved with
  * `?spine=<kindId>` still means the same tree, and a new kind of spine is one function's business.
  */
-const SPINE = 'treeSpine({ value: local.spine })';
+const SPINE = 'graphTreeSpine({ value: local.spine })';
 
 /** The spine, as the `forest` layout names one: one field of a line, and the value it must hold. */
 const SPINE_SELECTOR = `${SPINE}.selector`;
@@ -214,7 +214,7 @@ export const TREE_WEIGH: SchemaProp = {
     ` rangeMin: find(local.treeSignalTypes, { id: ${SIGNAL_IN_FORCE} }).rangeMin,` +
     ` rangeMax: find(local.treeSignalTypes, { id: ${SIGNAL_IN_FORCE} }).rangeMax,` +
     ` step: find(local.treeSignalTypes, { id: ${SIGNAL_IN_FORCE} }).step,` +
-    ` excludeAuthors: identity.mutedDids, me: me.did } : null`,
+    ` excludeAuthors: identity.mutedDids, me: identity.ownDids } : null`,
 };
 
 /**
@@ -229,8 +229,9 @@ export const TREE_WEIGHTS: SchemaProp = { $: 'local.voices' };
  */
 export const TREE_VOICE_SUMMARY: SchemaProp = { $setLocal: 'voiceSummary', value: { $: 'event' } };
 
-/** The voices as the list draws them — see the `voices` host function. */
-const VOICES = 'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })';
+/** The voices as the list draws them — see the graph module's `graphVoices`. */
+const VOICES =
+  'graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids })';
 
 /** One of them, by the DID a row of the list is keyed on. */
 const VOICE = `(find(${VOICES}, { did: voiceDid }))`;
@@ -375,7 +376,7 @@ const voicesControl: SchemaNode = {
                                         onClick: {
                                           $setLocal: 'voices',
                                           value: {
-                                            $: `voicesParam({ param: local.voices, only: voiceDid, voices: ${VOICES} })`,
+                                            $: `graphVoicesParam({ param: local.voices, only: voiceDid, voices: ${VOICES} })`,
                                           },
                                         },
                                       },
@@ -396,7 +397,7 @@ const voicesControl: SchemaNode = {
                                     onInput: {
                                       $setLocal: 'voices',
                                       value: {
-                                        $: 'voicesParam({ param: local.voices, did: voiceDid, weight: event.detail })',
+                                        $: 'graphVoicesParam({ param: local.voices, did: voiceDid, weight: event.detail })',
                                       },
                                     },
                                   },
@@ -572,8 +573,8 @@ const ANCHORED = `{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: 
  */
 export const TREE_EDGE_RULES: SchemaProp = {
   /*
-    The lines that are not the spine are drawn faint, by the field the picked spine reads — `treeSpine`
-    answers which: `data.relation` for a model relation, `data.relationshipTypeId` for a connection
+    The lines that are not the spine are drawn faint, by the field the picked spine reads —
+    `graphTreeSpine` answers which: `data.relation` for a model relation, `data.relationshipTypeId` for a connection
     kind, and the edge's `type` for all model relations at once. A line that carries neither is dimmed
     either way, which is the point: what is not the spine is background. Under "Any connection" every
     line is the spine, so nothing is.
@@ -714,7 +715,7 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
                   placeholder: 'Any connection',
                   value: { $: 'local.spine' },
                   options: {
-                    $: 'treeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
                   },
                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                 },

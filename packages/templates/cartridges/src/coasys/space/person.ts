@@ -33,13 +33,13 @@ export const personRoute: RouteSchema = {
             {
               type: '$if',
               props: {
-                condition: { $: 'person.did == me.did' },
+                condition: { $: 'person.did in identity.ownDids' },
                 then: {
                   type: 'we-button',
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                    onClick: { $invoke: 'shell.openView', args: ['profile'] },
                   },
                   children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit profile'],
                 },

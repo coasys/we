@@ -18,7 +18,7 @@ Feature-module stores:
 { "$": "modules.<moduleId>.<member>" } and { "$invoke": "modules.<moduleId>.<action>" }
 Each feature module this deployment ships publishes its PUBLIC store members under its own id —
 modules.call.active, modules.transcribe.proposals, modules.polls.vote. The modules, their members,
-parts, panels, settings and functions are listed in the Feature Modules section below, and the
+parts, panels, settings and functions are listed in the Feature Modules section, and the
 validator checks every modules.* reference against it: a member a module did not mark public is as
 unknown as one it never had. { "$": "modules.<moduleId>" } as a bare condition is the way to depend
 on an optional module — it resolves to nothing where the module is not installed.
@@ -26,17 +26,17 @@ on an optional module — it resolves to nothing where the module is not install
 Iterating over store data:
 {
   "type": "$each",
-  "props": { "items": { "$": "spaceStore.personalSpaces" }, "as": "space" },
+  "props": { "items": { "$": "navigation.viewNav" }, "as": "section" },
   "children": [
     {
       "type": "we-button",
       "props": {
         "variant": "ghost",
-        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "\`/space/\${space.uuid}\`" }] }
+        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "section.path" }] }
       },
       "children": [
-        { "type": "we-avatar", "props": { "image": { "$": "space.avatar" }, "hash": { "$": "space.uuid" }, "initials": { "$": "space.name" }, "size": "sm" } },
-        { "type": "we-text", "children": [{ "$": "space.name" }] }
+        { "type": "we-icon", "props": { "name": { "$": "section.icon" } } },
+        { "type": "we-text", "children": [{ "$": "section.label" }] }
       ]
     }
   ]
@@ -206,7 +206,7 @@ Local state (form with validation):
 }
 The button is disabled only while the submit is in flight. Disabling it on { "$": "!formValid()" }
 instead contradicts the { "$touch": "$all" } beneath it — the button is unclickable in exactly the state that
-guard exists to report. See the "Typical form pattern" section for the full rationale and the two valid shapes.
+guard exists to report. See "Typical form pattern" in Prop-level Dynamic Logic & Expressions for the full rationale and the two valid shapes.
 
 Repeating lists with $each:
 ALWAYS use $each for lists of similar items — never duplicate the same node structure.
@@ -268,9 +268,9 @@ Signal types (community-specific reactions/votes):
 Signal types are created per-community by the user. Never hardcode signal type UUIDs in schemas.
 Resolve them by slug from a hoisted $queries subscription on the node.
 
-There is no store accessor for signal types, which is the trap: the community's other vocabularies
-DO have one — spaceStore.taskStates, spaceStore.involvementTypes — so the analogy invites a
-spaceStore read that does not exist, and a filter on undefined counts the wrong thing silently.
+There is no contract member for signal types, which is the trap: the community's other vocabularies
+DO have one — vocabulary.taskStates, vocabulary.involvementKinds — so the analogy invites a
+vocabulary read that does not exist, and a filter on undefined counts the wrong thing silently.
 Query the SignalType entity instead, and look the slug up with find().
 
 ALWAYS ask the user: "What slug should I use? (e.g. 'like', 'upvote', 'star')"
@@ -315,7 +315,7 @@ Pattern — live wired SignalControl (one hoisted query, reused by the projectio
                   "props": {
                     "signalType": { "$": "sig" },
                     "signals": { "$": "filter(item.signals, { signalTypeId: sig.id })" },
-                    "myDid": { "$": "me.did" },
+                    "myDids": { "$": "identity.ownDids" },
                     "onSignal": { "$if": { "condition": { "$": "arg == null" }, "then": { "$invoke": "ops.core.withdrawSignal", "args": [{ "$": "{ node: item.id, signalType: sig.id }" }] }, "else": { "$invoke": "ops.core.upsertSignal", "args": [{ "$": "{ node: item.id, signalType: sig.id, value: arg }" }] } } }
                   }
                 }

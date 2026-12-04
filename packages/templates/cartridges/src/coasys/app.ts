@@ -19,7 +19,7 @@ import { COLLAPSED, lockup } from './lockup.ts';
  */
 
 /** Lit while one of the host's own pages is open. */
-const viewing = (view: string) => ({ $: `shellStore.activeShellView == '${view}'` });
+const viewing = (view: string) => ({ $: `shell.activeView == '${view}'` });
 
 /** The person, as the foot of the rail draws them: a menu behind their own face. */
 const accountMenu: SchemaNode = {
@@ -35,13 +35,13 @@ const accountMenu: SchemaNode = {
       {
         $if: {
           condition: { $: "arg.id == 'profile'" },
-          then: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+          then: { $invoke: 'shell.openView', args: ['profile'] },
         },
       },
       {
         $if: {
           condition: { $: "arg.id == 'about'" },
-          then: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+          then: { $invoke: 'shell.openView', args: ['about'] },
         },
       },
       /*
@@ -67,10 +67,11 @@ const accountMenu: SchemaNode = {
       avatar: {
         src: { $: 'identity.ownProfile.avatar' },
         name: { $: 'identity.ownProfile.name' },
-        hash: { $: 'me.did' },
+        // The person, not this device, so every one of their devices draws them in one colour.
+        hash: { $: 'last(identity.ownDids) ?? me.did' },
       },
       label: { $: 'identity.ownProfile.name' },
-      active: { $: "shellStore.activeShellView == 'profile'" },
+      active: { $: "shell.activeView == 'profile'" },
     }),
   ],
 };
@@ -92,12 +93,12 @@ const addSpace: SchemaNode[] = [
   railItem({
     icon: 'plus',
     label: 'Create a space',
-    onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+    onClick: { $invoke: 'shell.openCreateSpace' },
   }),
   railItem({
     icon: 'link',
     label: 'Join a space',
-    onClick: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+    onClick: { $invoke: 'shell.openJoinSpace' },
   }),
 ];
 
@@ -120,7 +121,7 @@ const rail: SchemaNode = railShell({
         props: {
           width: '100%',
           cursor: 'pointer',
-          onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+          onClick: { $invoke: 'shell.openView', args: ['about'] },
         },
       }),
       /*
@@ -138,7 +139,7 @@ const rail: SchemaNode = railShell({
           railItem({
             icon: 'sparkle',
             label: 'AI chat',
-            onClick: { $invoke: 'chatStore.openChat' },
+            onClick: { $invoke: 'shell.openChat' },
           }),
         ],
       },
@@ -152,7 +153,7 @@ const rail: SchemaNode = railShell({
         icon: 'gear-six',
         label: 'Settings',
         active: viewing('settings'),
-        onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['settings'] }],
+        onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }],
       }),
       accountMenu,
       confirmModal({
@@ -174,18 +175,18 @@ const rail: SchemaNode = railShell({
       // The rail's only group: folded, it would leave the rail empty. See `railGroup`'s `foldable`.
       foldable: false,
       reorderable: true,
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       after: addSpace,
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+          props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
-              id: { $: 'space.uuid' },
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
+              id: { $: 'space.id' },
+              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
               label: { $: 'space.name' },
-              active: { $: 'space.spaceId == navigation.segments[1] && !shellStore.activeShellView' },
+              active: { $: 'space.spaceId == navigation.segments[1] && !shell.activeView' },
               /*
                 Only the navigation: it closes whatever overlay is up itself, once the space has
                 switched under it. Closing it first exposed the page behind the landing overlay — the
@@ -269,7 +270,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
             // Out of the way while a panel covers the window, without forgetting what it held.
             {
               type: 'Column',
-              props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+              props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
               children: [rail],
             },
             // Not inside the rail's column: the first run covers the whole window, a maximised panel

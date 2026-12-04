@@ -26,7 +26,7 @@ export const pollsModule = defineModule({
     parts: { pollCard, pollComposer },
     blocks: [{ entity: 'Poll', card: 'pollCard' }],
     views: [pollsView],
-    functions: [tallyFunction],
+    functions: [pollsTallyFunction],
     settings: [{ key: 'revealBeforeVoting' /* … */ }],
   },
   createStore: (deps) => createPollsStore(deps),
@@ -60,18 +60,18 @@ uses every kind of contribution, **call** for one built on kernels.
 
 The rule that shapes every good module. Almost everything a module does is expressible as data:
 
-| You want                                         | Contribute                       | Example                        |
-| ------------------------------------------------ | -------------------------------- | ------------------------------ |
-| Records of a new kind                            | `entities` — an `EntityManifest` | `Poll`, `Vote`                 |
-| A surface the host places, frames and remembers  | `panels`                         | the notes panel                |
-| A fragment templates can place                   | `parts`                          | `call.tile`, `polls.pollCard`  |
-| A content type a person composes into a post     | `blocks`                         | a poll inside a post           |
-| A section a space can enable                     | `views`                          | the polls section              |
-| A function expressions can call                  | `functions`                      | `tally({ votes, options })`    |
-| A decision the community or the agent makes      | `settings`                       | "record calls automatically"   |
-| Overlay chrome that survives navigation          | `slots`                          | the call bar                   |
-| A place other modules can add to                 | `anchors`                        | the call bar's `call-controls` |
-| A framework component, when nothing else will do | `components`                     | `CesiumGlobe`                  |
+| You want                                         | Contribute                       | Example                          |
+| ------------------------------------------------ | -------------------------------- | -------------------------------- |
+| Records of a new kind                            | `entities` — an `EntityManifest` | `Poll`, `Vote`                   |
+| A surface the host places, frames and remembers  | `panels`                         | the notes panel                  |
+| A fragment templates can place                   | `parts`                          | `call.tile`, `polls.pollCard`    |
+| A content type a person composes into a post     | `blocks`                         | a poll inside a post             |
+| A section a space can enable                     | `views`                          | the polls section                |
+| A function expressions can call                  | `functions`                      | `pollsTally({ votes, options })` |
+| A decision the community or the agent makes      | `settings`                       | "record calls automatically"     |
+| Overlay chrome that survives navigation          | `slots`                          | the call bar                     |
+| A place other modules can add to                 | `anchors`                        | the call bar's `call-controls`   |
+| A framework component, when nothing else will do | `components`                     | `CesiumGlobe`                    |
 
 What is left for code is small: a write that depends on a read, a device, a peer connection, a
 running algorithm. The polls store is thirty lines, and every line is there because casting a vote
@@ -232,6 +232,13 @@ reactivity silently stops crossing the boundary. Both come from the host's `Reac
 three timing guarantees a store may rely on, and nothing else is promised. A setter takes a value,
 never an updater.
 
+**"Me" is two questions.** `deps.selfId()` is this device's key — the `author` of what it writes, the
+peer it is in a call. `deps.selfIds()` is every id that is this person, this device first: what one of
+my other computers wrote is mine too. Anything that is one per _person_ — a vote, an answer — may stand
+once per device, so a reader keeps each person's newest (`newestWritten`, `newestPerPerson` in
+`@we/optimism`). A module function is handed the host's `personOf` as its second argument
+(`FunctionHost`), which is how the polls module's `tally` counts every voter once.
+
 **Members are private by default.** `deps.state(accessor, doc)` and `deps.action(fn, doc)` publish a
 member with a required one-sentence description; everything else is visible only to your own panels
 and parts. A marked state member is read in an expression as `modules.<id>.<name>`; a marked action is
@@ -335,9 +342,12 @@ A **view** is a section a space may enable — a `TemplateSchema` with `meta.rol
 It joins the catalogue beside the built-in sections and `Space.enabledViews` gates it exactly the same
 way. A module still cannot change the address space.
 
-A **function** is lent to expressions and catalogued beside the host's own — the same `{ name,
-params, doc, example, fn }` shape as a host source. Pure and total: wrong-typed input answers with the
-empty value of its kind, never a throw.
+A **function** is lent to expressions and described as a function catalog's is — `{ name, options,
+answers, doc, example, fn }`, called with one options object. Its name starts with your module's id
+(`pollsTally`; a dashed id in camel case), which `lintModule` requires: a call has no namespace, so the
+prefix is what keeps two modules, or a module and a function catalog, from lending one name, and it
+is how a template calling it names your module in `meta.requires`. Pure and total: wrong-typed input
+answers with the empty value of its kind, never a throw.
 
 ## Settings, activities, holds
 

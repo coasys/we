@@ -116,7 +116,7 @@
       "id": "effects.core-addTaskStateEvidence",
       "note": "WE’s core.addTaskStateEvidence",
       "operation": {
-        "description": "Add one requirement to what a state asks to be there before work moves into it.",
+        "description": "Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.",
         "params": {
           "slug": { "type": "string", "required": true, "description": "The state’s slug." },
           "requirement": {
@@ -125,10 +125,23 @@
             "description": "One requirement as the state stores it: { entity, where?, via?, min? }."
           }
         },
-        "errors": { "unknownState": "This space has no state by that slug." },
+        "errors": {
+          "unknownState": "This space has no state by that slug.",
+          "notAdmin": "Only whoever administers this space can change what moving work needs."
+        },
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            }
+          },
           {
             "update": {
               "entity": "TaskState",
@@ -244,21 +257,61 @@
       "id": "effects.core-clearPlacements",
       "note": "WE’s core.clearPlacements",
       "operation": {
-        "description": "Take a card off a canvas: every placement it has there, so no duplicate puts it back.",
-        "params": { "placements": { "type": "list", "required": true, "description": "The placements’ ids." } },
+        "description": "Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.",
+        "params": {
+          "canvas": { "type": "string", "required": true, "description": "The canvas." },
+          "nodes": { "type": "list", "required": true, "description": "The records the cards are." }
+        },
         "steps": [
           {
+            "find": {
+              "as": "all",
+              "entity": "Placement",
+              "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "canvas" } },
+              "where": { "node": { "$": "nodes" } }
+            }
+          },
+          {
             "forEach": {
-              "in": { "$": "placements" },
+              "in": { "$": "all" },
               "as": "placement",
-              "key": { "$": "placement" },
-              "steps": [{ "delete": { "entity": "Placement", "id": { "$": "placement" } } }]
+              "steps": [
+                {
+                  "delete": {
+                    "entity": "Placement",
+                    "id": { "$": "placement.id" },
+                    "inverse": {
+                      "fields": [
+                        "node",
+                        "nodeType",
+                        "x",
+                        "y",
+                        "width",
+                        "height",
+                        "contentScale",
+                        "rotation",
+                        "z",
+                        "color",
+                        "cardShape",
+                        "rank"
+                      ],
+                      "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" },
+                      "unless": { "node": { "$": "placement.node" } }
+                    }
+                  }
+                }
+              ]
             }
           }
         ]
       },
-      "summary": { "entities": { "Placement": ["delete"] }, "categories": {}, "bulk": true, "destructive": true },
-      "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+      "summary": {
+        "entities": { "Placement": ["deleteRestorable"] },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-colorCanvasType",
@@ -317,11 +370,11 @@
       "id": "effects.core-colorSpaceType",
       "note": "WE’s core.colorSpaceType",
       "operation": {
-        "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.",
+        "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The Space record." },
           "nodeType": { "type": "string", "required": true, "description": "The kind of record." },
-          "color": { "type": "string", "required": true, "description": "The colour." }
+          "color": { "type": "string", "description": "The colour; empty or absent takes it away." }
         },
         "steps": [
           {
@@ -337,7 +390,8 @@
               "in": { "$": "slice(styles, 1)" },
               "as": "duplicate",
               "steps": [{ "delete": { "entity": "TypeStyle", "id": { "$": "duplicate" } } }]
-            }
+            },
+            "when": { "$": "!(trim(color ?? '') == '')" }
           },
           {
             "update": {
@@ -345,7 +399,7 @@
               "id": { "$": "first(styles)" },
               "fields": { "color": { "$": "color" } }
             },
-            "when": { "$": "count(styles) > 0" }
+            "when": { "$": "!(trim(color ?? '') == '') && count(styles) > 0" }
           },
           {
             "create": {
@@ -353,7 +407,27 @@
               "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color" } },
               "parent": { "id": { "$": "space" }, "relation": "typeStyles", "entity": "Space" }
             },
-            "when": { "$": "count(styles) == 0" }
+            "when": { "$": "!(trim(color ?? '') == '') && count(styles) == 0" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "styles" },
+              "as": "style",
+              "steps": [{ "delete": { "entity": "TypeStyle", "id": { "$": "style" } } }]
+            },
+            "when": { "$": "trim(color ?? '') == ''" }
+          },
+          {
+            "create": {
+              "entity": "TypeStyle",
+              "fields": {
+                "$": "merge(pick(first(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')), ['display', 'controls', 'authoring']), { nodeType: nodeType })"
+              },
+              "parent": { "id": { "$": "space" }, "relation": "typeStyles", "entity": "Space" }
+            },
+            "when": {
+              "$": "(trim(color ?? '') == '') && count(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')) > 0"
+            }
           }
         ]
       },
@@ -432,32 +506,29 @@
       "id": "effects.core-connectRecords",
       "note": "WE’s core.connectRecords",
       "operation": {
-        "description": "Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.",
+        "description": "Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.",
         "params": {
           "source": { "type": "string", "required": true, "description": "The record the connection runs from." },
           "sourceType": { "type": "string", "description": "Its entity." },
           "target": { "type": "string", "required": true, "description": "The record it runs to." },
           "targetType": { "type": "string", "description": "Its entity." },
-          "key": {
-            "type": "string",
-            "description": "The connection’s dedup key, from both ends’ titles and its label."
-          },
+          "sourceTitle": { "type": "string", "description": "How the source is titled, for the connection’s key." },
+          "targetTitle": { "type": "string", "description": "How the target is titled, for the connection’s key." },
           "kind": { "type": "string", "description": "The RelationshipType it is one of." },
           "fields": { "type": "object", "description": "Anything else it says — a label, a description." },
           "home": { "type": "string", "description": "A collection to make it inside." },
-          "inline": {
+          "relations": {
             "type": "list",
-            "description": "Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key."
+            "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
           }
         },
         "steps": [
-          { "call": { "operation": "core.createRecords", "args": { "records": { "$": "inline ?? []" } } } },
           {
             "create": {
               "as": "housed",
               "entity": "Relationship",
               "fields": {
-                "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })"
+                "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != '' ? trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(fields.label ?? '') != '' ? ': ' + trim(fields.label) : '') : null, relationshipTypeId: kind, source: source, target: target })"
               },
               "parent": { "id": { "$": "home" }, "relation": "children", "entity": "CollectionBlock" }
             },
@@ -468,16 +539,60 @@
               "as": "loose",
               "entity": "Relationship",
               "fields": {
-                "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })"
+                "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != '' ? trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(fields.label ?? '') != '' ? ': ' + trim(fields.label) : '') : null, relationshipTypeId: kind, source: source, target: target })"
               }
             },
             "when": { "$": "!home" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "relations ?? []" },
+              "as": "rel",
+              "key": { "$": "rel.name" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": { "$": "rel.entries" },
+                    "as": "entry",
+                    "key": { "$": "entry.id ?? entry.key" },
+                    "steps": [
+                      {
+                        "create": {
+                          "as": "inl",
+                          "entity": { "$": "entry.entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "fields": { "$": "entry.fields ?? {}" }
+                        },
+                        "when": { "$": "!entry.id" }
+                      },
+                      {
+                        "link": {
+                          "entity": "Relationship",
+                          "id": { "$": "(housed ?? loose).id" },
+                          "relation": { "$": "rel.name" },
+                          "target": { "$": "entry.id ?? inl.id" }
+                        },
+                        "when": { "$": "rel.many" }
+                      },
+                      {
+                        "update": {
+                          "entity": "Relationship",
+                          "id": { "$": "(housed ?? loose).id" },
+                          "fields": { "$": "put({}, rel.name, entry.id ?? inl.id)" }
+                        },
+                        "when": { "$": "!rel.many" }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
           }
         ],
         "returns": { "$": "(housed ?? loose).id" }
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:children"], "Relationship": ["create"] },
+        "entities": { "CollectionBlock": ["add:children"], "Relationship": ["add:*", "create", "edit"] },
         "categories": { "any": ["create"] },
         "bulk": true,
         "destructive": false
@@ -567,10 +682,7 @@
             "type": "boolean",
             "description": "An answer only its own agent gives, rather than something said about them."
           },
-          "appliesTo": {
-            "type": "string",
-            "description": "The entities it is offered on, comma-separated; empty for all."
-          },
+          "appliesTo": { "type": "list", "description": "The entity names it is offered on; empty or absent for all." },
           "icon": { "type": "string", "description": "A glyph; empty clears it." },
           "color": { "type": "string", "description": "A colour; empty clears it." }
         },
@@ -711,22 +823,26 @@
       "id": "effects.core-createRecord",
       "note": "WE’s core.createRecord",
       "operation": {
-        "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.",
+        "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.",
         "params": {
-          "inline": {
-            "type": "list",
-            "description": "Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key."
-          },
           "entity": { "type": "string", "required": true, "description": "Its entity." },
           "fields": {
             "type": "object",
             "required": true,
             "description": "Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id."
           },
-          "home": { "type": "string", "description": "The collection it is made inside." }
+          "relations": {
+            "type": "list",
+            "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+          },
+          "home": { "type": "string", "description": "The collection it is made inside." },
+          "canvas": { "type": "string", "description": "The canvas it is placed on, with at." },
+          "at": {
+            "type": "object",
+            "description": "Where on the canvas, { x, y }. Without one it is unplaced, in the tray."
+          }
         },
         "steps": [
-          { "call": { "operation": "core.createRecords", "args": { "records": { "$": "inline ?? []" } } } },
           {
             "create": {
               "as": "made",
@@ -735,44 +851,75 @@
               "fields": { "$": "fields" },
               "parent": { "id": { "$": "home" }, "relation": "children", "entity": "CollectionBlock" }
             }
+          },
+          {
+            "forEach": {
+              "in": { "$": "relations ?? []" },
+              "as": "rel",
+              "key": { "$": "rel.name" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": { "$": "rel.entries" },
+                    "as": "entry",
+                    "key": { "$": "entry.id ?? entry.key" },
+                    "steps": [
+                      {
+                        "create": {
+                          "as": "inl",
+                          "entity": { "$": "entry.entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "fields": { "$": "entry.fields ?? {}" }
+                        },
+                        "when": { "$": "!entry.id" }
+                      },
+                      {
+                        "link": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "made.id" },
+                          "relation": { "$": "rel.name" },
+                          "target": { "$": "entry.id ?? inl.id" }
+                        },
+                        "when": { "$": "rel.many" }
+                      },
+                      {
+                        "update": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "made.id" },
+                          "fields": { "$": "put({}, rel.name, entry.id ?? inl.id)" }
+                        },
+                        "when": { "$": "!rel.many" }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "create": {
+              "entity": "Placement",
+              "fields": {
+                "nodeType": { "$": "entity" },
+                "x": { "$": "at.x" },
+                "y": { "$": "at.y" },
+                "node": { "$": "made.id" }
+              },
+              "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" }
+            },
+            "when": { "$": "canvas && at" }
           }
         ],
         "returns": { "$": "made.id" }
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:children"] },
-        "categories": { "any": ["create"] },
+        "entities": { "CollectionBlock": ["add:children"], "Placement": ["create"] },
+        "categories": { "any": ["add:*", "create", "edit"] },
         "bulk": true,
         "destructive": false
       },
-      "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
-    },
-    {
-      "id": "effects.core-createRecords",
-      "note": "WE’s core.createRecords",
-      "operation": {
-        "description": "Make several records of any type at once, each keyed so its id is known before it is written.",
-        "params": { "records": { "type": "list", "required": true, "description": "Each { key, entity, fields }." } },
-        "steps": [
-          {
-            "forEach": {
-              "in": { "$": "records" },
-              "as": "record",
-              "key": { "$": "record.key" },
-              "steps": [
-                {
-                  "create": {
-                    "entity": { "$": "record.entity" },
-                    "oneOf": [{ "category": "any" }],
-                    "fields": { "$": "record.fields ?? {}" }
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      },
-      "summary": { "entities": {}, "categories": { "any": ["create"] }, "bulk": true, "destructive": false },
       "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
     },
     {
@@ -912,11 +1059,80 @@
       "permission": { "group": "signals", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-createSpace",
+      "note": "WE’s core.createSpace",
+      "operation": {
+        "description": "Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.",
+        "params": {
+          "fields": {
+            "type": "object",
+            "required": true,
+            "description": "The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with."
+          },
+          "location": {
+            "type": "object",
+            "description": "{ latitude, longitude, name?, city?, country?, countryCode? }, for where it is."
+          },
+          "input": {
+            "type": "boolean",
+            "description": "Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given."
+          }
+        },
+        "steps": [
+          { "create": { "as": "made", "entity": "Space", "fields": { "$": "fields" } } },
+          {
+            "create": {
+              "as": "place",
+              "entity": "LocationBlock",
+              "fields": {
+                "latitude": { "$": "location.latitude" },
+                "longitude": { "$": "location.longitude" },
+                "name": { "$": "location.name" },
+                "city": { "$": "location.city" },
+                "country": { "$": "location.country" },
+                "countryCode": { "$": "location.countryCode" }
+              }
+            },
+            "when": { "$": "location" }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "made.id" }, "fields": { "location": { "$": "place.id" } } },
+            "when": { "$": "location" }
+          },
+          {
+            "create": {
+              "as": "root",
+              "entity": "CollectionBlock",
+              "fields": {
+                "kind": "channel",
+                "mode": "feed",
+                "autoExtract": { "$": "input ?? fields.autoInterpret ?? true" },
+                "extractionTargets": { "$": "fields.extractionTargets ?? ['TaskBlock', 'EventBlock']" }
+              }
+            }
+          },
+          { "update": { "entity": "Space", "id": { "$": "made.id" }, "fields": { "root": { "$": "root.id" } } } }
+        ],
+        "returns": { "$": "{ space: made.id, root: root.id }" }
+      },
+      "summary": {
+        "entities": { "CollectionBlock": ["create"], "LocationBlock": ["create"], "Space": ["create", "edit"] },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-createTaskState",
       "note": "WE’s core.createTaskState",
       "operation": {
-        "description": "Name a state this community’s work moves through, refused when the space already has one by that name.",
+        "description": "Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.",
         "params": {
+          "space": {
+            "type": "string",
+            "description": "The space record’s id; absent, the one space the dataset holds."
+          },
           "name": { "type": "string", "required": true, "description": "What the state is called." },
           "semantic": {
             "type": "string",
@@ -953,12 +1169,128 @@
                 "icon": { "$": "icon" }
               }
             }
+          },
+          {
+            "find": {
+              "as": "marks",
+              "entity": "SpaceLandmark",
+              "where": { "name": "board" },
+              "order": { "createdAt": "desc" },
+              "limit": 1
+            }
+          },
+          { "find": { "as": "spaces", "entity": "Space" } },
+          { "find": { "as": "known", "entity": "TaskState" } },
+          {
+            "call": {
+              "operation": "core.addStateColumn",
+              "args": {
+                "board": { "$": "first(marks).node" },
+                "slug": { "$": "made.slug" },
+                "name": { "$": "made.name" },
+                "states": {
+                  "$": "concat(((space ? spaces.find(s, s.id == space) : first(spaces)).taskStates ?? []).map(id, known.find(s, s.id == id)), known.filter(s, !(s.id in ((space ? spaces.find(s, s.id == space) : first(spaces)).taskStates ?? [])))).filter(s, s && !s.retired && s.id != made.id).map(s, { slug: s.slug, name: s.name }).concat([{ slug: made.slug, name: made.name }])"
+                }
+              }
+            },
+            "when": { "$": "count(marks) > 0" }
           }
         ],
         "returns": { "$": "made" }
       },
-      "summary": { "entities": { "TaskState": ["create"] }, "categories": {}, "bulk": false, "destructive": false },
+      "summary": {
+        "entities": { "CollectionBlock": ["add:children", "create"], "TaskState": ["create"] },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-deletePost",
+      "note": "WE’s core.deletePost",
+      "operation": {
+        "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+        "params": {
+          "post": { "type": "string", "required": true, "description": "The post, message or reply." },
+          "parts": {
+            "type": "list",
+            "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
+          }
+        },
+        "serial": { "$": "'post ' + post" },
+        "errors": {
+          "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+        },
+        "steps": [
+          {
+            "find": {
+              "as": "replies",
+              "entity": "CollectionBlock",
+              "scope": { "anchor": "CollectionBlock", "via": "responses", "anchorId": { "$": "post" } },
+              "where": { "author": { "not": { "$": "invokerDids" } } },
+              "limit": 1
+            }
+          },
+          {
+            "find": {
+              "as": "involved",
+              "entity": "Involvement",
+              "where": {
+                "node": { "$": "concat([post], (parts ?? []).map(p, p.id))" },
+                "author": { "not": { "$": "invokerDids" } }
+              },
+              "limit": 1
+            }
+          },
+          {
+            "check": { "condition": { "$": "count(replies) == 0 && count(involved) == 0" }, "error": "othersBuiltOnIt" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "concat([post], (parts ?? []).map(p, p.id))" },
+              "as": "node",
+              "key": { "$": "node" },
+              "steps": [
+                {
+                  "find": {
+                    "as": "reactions",
+                    "entity": "Signal",
+                    "scope": { "anchor": "WeNode", "via": "signals", "anchorId": { "$": "node" } },
+                    "where": { "author": { "not": { "$": "invokerDids" } } },
+                    "limit": 1
+                  }
+                },
+                { "check": { "condition": { "$": "count(reactions) == 0" }, "error": "othersBuiltOnIt" } }
+              ]
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "parts ?? []" },
+              "as": "part",
+              "steps": [
+                {
+                  "delete": {
+                    "entity": { "$": "part.entity" },
+                    "oneOf": [{ "category": "blockable" }],
+                    "id": { "$": "part.id" },
+                    "own": true
+                  }
+                }
+              ]
+            }
+          },
+          { "delete": { "entity": "CollectionBlock", "id": { "$": "post" }, "own": true } }
+        ]
+      },
+      "summary": {
+        "entities": { "CollectionBlock": ["deleteOwn"] },
+        "categories": { "blockable": ["deleteOwn"] },
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": ["blockable"], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-deleteRecords",
@@ -991,24 +1323,23 @@
       "id": "effects.core-detachConnection",
       "note": "WE’s core.detachConnection",
       "operation": {
-        "description": "Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.",
+        "description": "Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.",
         "params": { "connection": { "type": "string", "required": true, "description": "The Relationship." } },
-        "errors": { "discussed": "People have discussed that connection. Select the line itself to remove it." },
         "steps": [
           {
             "find": { "as": "found", "entity": "Relationship", "where": { "id": { "$": "connection" } }, "one": true }
           },
           {
-            "check": {
-              "condition": { "$": "count(found.responses) == 0 && count(found.signals) == 0" },
-              "error": "discussed"
+            "delete": {
+              "entity": "Relationship",
+              "id": { "$": "connection" },
+              "unanswered": ["responses", "thread", "runs", "signals", "participants", "mentions"]
             }
-          },
-          { "delete": { "entity": "Relationship", "id": { "$": "connection" } } }
+          }
         ]
       },
-      "summary": { "entities": { "Relationship": ["delete"] }, "categories": {}, "bulk": false, "destructive": true },
-      "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+      "summary": { "entities": { "Relationship": ["detach"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-editRecord",
@@ -1085,7 +1416,7 @@
       "id": "effects.core-makeSpaceBoard",
       "note": "WE’s core.makeSpaceBoard",
       "operation": {
-        "description": "Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.",
+        "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The Space record’s id." },
           "root": { "type": "string", "description": "The space collection’s id, where the space has one." },
@@ -1093,6 +1424,15 @@
           "states": { "type": "list", "required": true, "description": "The slugs to make a column for, in order." }
         },
         "steps": [
+          {
+            "find": {
+              "as": "named",
+              "entity": "SpaceLandmark",
+              "where": { "name": "board" },
+              "order": { "createdAt": "desc" },
+              "limit": 1
+            }
+          },
           {
             "call": {
               "as": "made",
@@ -1103,17 +1443,19 @@
                 "parent": { "$": "root" },
                 "gathers": { "$": "root ?? space" }
               }
-            }
+            },
+            "when": { "$": "count(named) == 0" }
           },
           {
             "create": {
               "entity": "SpaceLandmark",
               "fields": { "name": "board", "node": { "$": "made" } },
               "parent": { "id": { "$": "space" }, "relation": "landmarks", "entity": "Space" }
-            }
+            },
+            "when": { "$": "count(named) == 0" }
           }
         ],
-        "returns": { "$": "made" }
+        "returns": { "$": "count(named) > 0 ? first(named).node : made" }
       },
       "summary": {
         "entities": {
@@ -1123,44 +1465,6 @@
         },
         "categories": {},
         "bulk": true,
-        "destructive": false
-      },
-      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
-    },
-    {
-      "id": "effects.core-makeSpaceCollection",
-      "note": "WE’s core.makeSpaceCollection",
-      "operation": {
-        "description": "Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.",
-        "params": {
-          "space": { "type": "string", "required": true, "description": "The space record’s id." },
-          "autoExtract": { "type": "boolean", "description": "Whether it is interpreted as it grows." },
-          "extractionTargets": { "type": "list", "description": "What it is interpreted for." }
-        },
-        "errors": { "hasCollection": "This space already has its collection." },
-        "steps": [
-          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
-          { "check": { "condition": { "$": "!record.root" }, "error": "hasCollection" } },
-          {
-            "create": {
-              "as": "root",
-              "entity": "CollectionBlock",
-              "fields": {
-                "kind": "channel",
-                "mode": "feed",
-                "autoExtract": { "$": "autoExtract" },
-                "extractionTargets": { "$": "extractionTargets" }
-              }
-            }
-          },
-          { "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "root": { "$": "root.id" } } } }
-        ],
-        "returns": { "$": "root.id" }
-      },
-      "summary": {
-        "entities": { "CollectionBlock": ["create"], "Space": ["edit"] },
-        "categories": {},
-        "bulk": false,
         "destructive": false
       },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
@@ -1179,7 +1483,7 @@
             "find": {
               "as": "rows",
               "entity": "ReadMarker",
-              "where": { "nodeId": { "$": "node" } },
+              "where": { "nodeId": { "$": "node" }, "spaceUuid": { "$": "space" } },
               "order": { "createdAt": "asc" }
             }
           },
@@ -1195,7 +1499,7 @@
             "update": {
               "entity": "ReadMarker",
               "id": { "$": "first(rows)" },
-              "fields": { "spaceUuid": { "$": "space" }, "lastReadAt": { "$": "invokedAt" } }
+              "fields": { "lastReadAt": { "$": "invokedAt" } }
             },
             "when": { "$": "count(rows) > 0" }
           },
@@ -1264,7 +1568,8 @@
               "entity": "CollectionBlock",
               "id": { "$": "from" },
               "relation": "arranges",
-              "target": { "$": "card" }
+              "target": { "$": "card" },
+              "moveTo": { "$": "to" }
             },
             "when": { "$": "from && from != to" }
           },
@@ -1275,12 +1580,12 @@
         ]
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:arranges", "remove:arranges"], "TaskBlock": ["edit"] },
+        "entities": { "CollectionBlock": ["add:arranges", "move:arranges"], "TaskBlock": ["edit"] },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       },
-      "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-moveUnder",
@@ -1301,23 +1606,29 @@
               "oneOf": [{ "category": "any" }],
               "id": { "$": "from" },
               "relation": { "$": "relation" },
-              "target": { "$": "record" }
+              "target": { "$": "record" },
+              "moveTo": { "$": "to" }
             },
-            "when": { "$": "from && from != to" }
+            "when": { "$": "to && to != from" }
           },
           {
-            "link": {
+            "unlink": {
               "entity": { "$": "holder" },
               "oneOf": [{ "category": "any" }],
-              "id": { "$": "to" },
+              "id": { "$": "from" },
               "relation": { "$": "relation" },
               "target": { "$": "record" }
             },
-            "when": { "$": "to && to != from" }
+            "when": { "$": "from && !to" }
           }
         ]
       },
-      "summary": { "entities": {}, "categories": { "any": ["add:*", "remove:*"] }, "bulk": false, "destructive": true },
+      "summary": {
+        "entities": {},
+        "categories": { "any": ["move:*", "remove:*"] },
+        "bulk": false,
+        "destructive": true
+      },
       "permission": { "group": "content", "chosen": ["any"], "destructive": true, "writes": true }
     },
     {
@@ -1368,7 +1679,7 @@
       "id": "effects.core-placeCard",
       "note": "WE’s core.placeCard",
       "operation": {
-        "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.",
+        "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.",
         "params": {
           "canvas": { "type": "string", "required": true, "description": "The canvas." },
           "node": { "type": "string", "required": true, "description": "The record the card is." },
@@ -1378,11 +1689,6 @@
             "required": true,
             "description": "Placement fields — x and y, a size, a colour, a rank …"
           },
-          "placement": {
-            "type": "string",
-            "description": "The placement the canvas draws for the card, where it has one."
-          },
-          "duplicates": { "type": "list", "description": "Placements of the card the drawn one outranks, to remove." },
           "create": {
             "type": "boolean",
             "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
@@ -1390,41 +1696,171 @@
         },
         "errors": { "notPlaced": "Drag this onto the canvas first — how a card looks is saved with where it sits." },
         "steps": [
-          { "find": { "as": "current", "entity": "Placement", "where": { "id": { "$": "placement" } } } },
-          { "check": { "condition": { "$": "count(current) > 0 || create != false" }, "error": "notPlaced" } },
           {
-            "forEach": {
-              "in": { "$": "duplicates ?? []" },
-              "as": "duplicate",
-              "key": { "$": "duplicate" },
-              "steps": [{ "delete": { "entity": "Placement", "id": { "$": "duplicate" } } }]
+            "find": {
+              "as": "mine",
+              "entity": "Placement",
+              "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "canvas" } },
+              "where": { "node": { "$": "node" } }
             }
           },
           {
-            "update": { "entity": "Placement", "id": { "$": "placement" }, "fields": { "$": "fields" } },
-            "when": { "$": "count(current) > 0" }
+            "forEach": {
+              "in": {
+                "$": "mine.filter(p, (p.tier ?? '') == '' && p.id != first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id)"
+              },
+              "as": "duplicate",
+              "steps": [
+                {
+                  "delete": {
+                    "entity": "Placement",
+                    "id": { "$": "duplicate.id" },
+                    "duplicateOf": {
+                      "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                    },
+                    "same": ["node"],
+                    "under": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "canvas" } }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')) || create != false"
+              },
+              "error": "notPlaced"
+            }
+          },
+          {
+            "update": {
+              "entity": "Placement",
+              "id": {
+                "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+              },
+              "fields": { "$": "fields" }
+            },
+            "when": {
+              "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+            }
           },
           {
             "create": {
               "entity": "Placement",
               "fields": { "$": "merge(fields, { nodeType: nodeType, node: node })" },
-              "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" }
+              "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" },
+              "inverse": true
             },
-            "when": { "$": "count(current) == 0" }
+            "when": {
+              "$": "!first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+            }
           }
         ],
         "returns": {
-          "from": { "$": "count(current) > 0 ? pick(first(current), keys(fields)) : null" },
+          "from": {
+            "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')) ? pick(first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')), keys(fields)) : null"
+          },
           "to": { "$": "fields" }
         }
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:children"], "Placement": ["create", "delete", "edit"] },
+        "entities": { "CollectionBlock": ["add:children"], "Placement": ["create", "deleteDuplicate", "edit"] },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
       },
-      "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-placeCards",
+      "note": "WE’s core.placeCards",
+      "operation": {
+        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+        "params": {
+          "canvas": { "type": "string", "required": true, "description": "The canvas." },
+          "cards": {
+            "type": "list",
+            "required": true,
+            "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+          }
+        },
+        "steps": [
+          {
+            "find": {
+              "as": "all",
+              "entity": "Placement",
+              "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "canvas" } },
+              "where": { "node": { "$": "cards.map(c, c.node)" } }
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "cards" },
+              "as": "card",
+              "key": { "$": "card.node" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": {
+                      "$": "all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == '' && p.id != first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id)"
+                    },
+                    "as": "duplicate",
+                    "steps": [
+                      {
+                        "delete": {
+                          "entity": "Placement",
+                          "id": { "$": "duplicate.id" },
+                          "duplicateOf": {
+                            "$": "first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                          },
+                          "same": ["node"],
+                          "under": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "canvas" } }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "update": {
+                    "entity": "Placement",
+                    "id": {
+                      "$": "first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                    },
+                    "fields": { "x": { "$": "card.x" }, "y": { "$": "card.y" } }
+                  },
+                  "when": {
+                    "$": "first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                  }
+                },
+                {
+                  "create": {
+                    "entity": "Placement",
+                    "fields": {
+                      "nodeType": { "$": "card.nodeType" },
+                      "node": { "$": "card.node" },
+                      "x": { "$": "card.x" },
+                      "y": { "$": "card.y" }
+                    },
+                    "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" },
+                    "inverse": true
+                  },
+                  "when": {
+                    "$": "!first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "summary": {
+        "entities": { "CollectionBlock": ["add:children"], "Placement": ["create", "deleteDuplicate", "edit"] },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-rankCards",
@@ -1467,7 +1903,8 @@
         "description": "Bring a connection’s dedup key back in line with its ends’ titles and its label.",
         "params": {
           "connection": { "type": "string", "required": true, "description": "The Relationship." },
-          "key": { "type": "string", "required": true, "description": "The key as it should read." }
+          "sourceTitle": { "type": "string", "required": true, "description": "How the source is titled." },
+          "targetTitle": { "type": "string", "required": true, "description": "How the target is titled." }
         },
         "steps": [
           { "find": { "as": "found", "entity": "Relationship", "where": { "id": { "$": "connection" } } } },
@@ -1475,9 +1912,15 @@
             "update": {
               "entity": "Relationship",
               "id": { "$": "connection" },
-              "fields": { "connection": { "$": "key" } }
+              "fields": {
+                "connection": {
+                  "$": "trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(first(found).label ?? '') != '' ? ': ' + trim(first(found).label) : '')"
+                }
+              }
             },
-            "when": { "$": "count(found) > 0 && first(found).connection != key" }
+            "when": {
+              "$": "count(found) > 0 && first(found).connection != trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(first(found).label ?? '') != '' ? ': ' + trim(first(found).label) : '')"
+            }
           }
         ]
       },
@@ -1536,15 +1979,28 @@
       "id": "effects.core-removeTaskStateEvidence",
       "note": "WE’s core.removeTaskStateEvidence",
       "operation": {
-        "description": "Take one requirement, by its position, out of what a state asks to be there first.",
+        "description": "Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.",
         "params": {
           "slug": { "type": "string", "required": true, "description": "The state’s slug." },
           "index": { "type": "number", "required": true, "description": "Its position in the list, from 0." }
         },
-        "errors": { "unknownState": "This space has no state by that slug." },
+        "errors": {
+          "unknownState": "This space has no state by that slug.",
+          "notAdmin": "Only whoever administers this space can change what moving work needs."
+        },
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            }
+          },
           {
             "update": {
               "entity": "TaskState",
@@ -1798,7 +2254,8 @@
           "end": { "type": "string", "required": true, "description": "source or target." },
           "node": { "type": "string", "required": true, "description": "The record the end moves to." },
           "nodeType": { "type": "string", "required": true, "description": "Its entity." },
-          "key": { "type": "string", "description": "The connection’s key with the end moved." }
+          "sourceTitle": { "type": "string", "description": "How the source is titled once the end has moved." },
+          "targetTitle": { "type": "string", "description": "How the target is titled once the end has moved." }
         },
         "steps": [
           {
@@ -1809,7 +2266,7 @@
               "entity": "Relationship",
               "id": { "$": "connection" },
               "fields": {
-                "$": "merge(end == 'source' ? { sourceType: nodeType, source: node } : { targetType: nodeType, target: node }, key ? { connection: key } : {})"
+                "$": "merge(end == 'source' ? { sourceType: nodeType, source: node } : { targetType: nodeType, target: node }, trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != '' ? { connection: trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(found.label ?? '') != '' ? ': ' + trim(found.label) : '') } : {})"
               }
             }
           }
@@ -1865,7 +2322,7 @@
       "id": "effects.core-setCollectionInterpretation",
       "note": "WE’s core.setCollectionInterpretation",
       "operation": {
-        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.",
+        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
         "params": {
           "collection": { "type": "string", "required": true, "description": "The collection." },
           "autoExtract": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
@@ -1876,6 +2333,9 @@
             "description": "What the collection looks for while it holds no list of its own."
           }
         },
+        "errors": {
+          "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+        },
         "steps": [
           {
             "find": {
@@ -1884,6 +2344,24 @@
               "where": { "id": { "$": "collection" } },
               "one": true
             }
+          },
+          { "find": { "as": "owners", "entity": "Space" } },
+          {
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
+          },
+          {
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
           },
           {
             "update": {
@@ -1960,9 +2438,17 @@
             "forEach": {
               "in": { "$": "held" },
               "as": "row",
+              "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "row" }, "own": "agent" } }]
+            },
+            "when": { "$": "!first(kinds).reflexive && !on && agent == invoker" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "held" },
+              "as": "row",
               "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "row" } } }]
             },
-            "when": { "$": "!first(kinds).reflexive && !on" }
+            "when": { "$": "!first(kinds).reflexive && !on && agent != invoker" }
           }
         ]
       },
@@ -2171,6 +2657,90 @@
       "permission": { "group": "agent", "chosen": [], "destructive": true, "writes": true }
     },
     {
+      "id": "effects.core-setOwnInvolvement",
+      "note": "WE’s core.setOwnInvolvement",
+      "operation": {
+        "description": "Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.",
+        "params": {
+          "node": { "type": "string", "required": true, "description": "The record." },
+          "kind": { "type": "string", "required": true, "description": "The InvolvementType’s slug." },
+          "on": {
+            "type": "boolean",
+            "required": true,
+            "description": "The state wanted, so pressing twice cannot undo itself."
+          }
+        },
+        "serial": { "$": "'involve own ' + node + ' ' + kind" },
+        "errors": { "unknownKind": "That is not a kind of involvement this space has." },
+        "steps": [
+          { "find": { "as": "kinds", "entity": "InvolvementType", "where": { "slug": { "$": "kind" } }, "limit": 1 } },
+          { "check": { "condition": { "$": "count(kinds) > 0" }, "error": "unknownKind" } },
+          {
+            "call": {
+              "operation": "core.respond",
+              "args": { "node": { "$": "node" }, "kind": { "$": "on ? kind : null" } }
+            },
+            "when": { "$": "first(kinds).reflexive" }
+          },
+          {
+            "find": {
+              "as": "held",
+              "entity": "Involvement",
+              "where": { "agent": { "$": "invoker" }, "kind": { "$": "kind" }, "node": { "$": "node" } }
+            },
+            "when": { "$": "!first(kinds).reflexive" }
+          },
+          {
+            "create": {
+              "entity": "Involvement",
+              "fields": { "agent": { "$": "invoker" }, "kind": { "$": "kind" }, "node": { "$": "node" } }
+            },
+            "when": { "$": "!first(kinds).reflexive && on && count(held) == 0" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "held" },
+              "as": "row",
+              "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "row" }, "own": "agent" } }]
+            },
+            "when": { "$": "!first(kinds).reflexive && !on" }
+          }
+        ]
+      },
+      "summary": {
+        "entities": { "Involvement": ["create", "deleteOwn"] },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setSignalTypeRetired",
+      "note": "WE’s core.setSignalTypeRetired",
+      "operation": {
+        "description": "Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.",
+        "params": {
+          "slug": { "type": "string", "required": true, "description": "The reaction’s slug." },
+          "retired": { "type": "boolean", "required": true, "description": "Withdrawn from use, or brought back." }
+        },
+        "errors": { "unknownType": "This space has no reaction by that slug." },
+        "steps": [
+          { "find": { "as": "named", "entity": "SignalType", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
+          { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownType" } },
+          {
+            "update": {
+              "entity": "SignalType",
+              "id": { "$": "first(named)" },
+              "fields": { "retired": { "$": "retired" } }
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "SignalType": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "signals", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setSpaceDefaultTemplate",
       "note": "WE’s core.setSpaceDefaultTemplate",
       "operation": {
@@ -2246,6 +2816,69 @@
             "when": { "$": "field == 'coverImage'" }
           }
         ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setSpaceInterpretation",
+      "note": "WE’s core.setSpaceInterpretation",
+      "operation": {
+        "description": "Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "autoInterpret": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
+          "entity": { "type": "string", "description": "A model to add or remove; absent leaves the list." },
+          "on": { "type": "boolean", "description": "Whether the model is wanted." },
+          "fallback": { "type": "list", "description": "What the space looks for while it holds no list of its own." }
+        },
+        "errors": {
+          "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+        },
+        "serial": { "$": "'interpretation ' + space" },
+        "steps": [
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": { "autoInterpret": { "$": "autoInterpret" } }
+            },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": {
+                "extractionTargets": {
+                  "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                }
+              }
+            },
+            "when": { "$": "entity" }
+          }
+        ],
+        "returns": {
+          "$": "{ autoInterpret: autoInterpret == true || autoInterpret == false ? autoInterpret : record.autoInterpret, extractionTargets: entity ? on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity) : record.extractionTargets }"
+        }
       },
       "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
@@ -2406,6 +3039,27 @@
       "permission": { "group": "agent", "chosen": [], "destructive": true, "writes": true }
     },
     {
+      "id": "effects.core-setTaskState",
+      "note": "WE’s core.setTaskState",
+      "operation": {
+        "description": "Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.",
+        "params": {
+          "task": { "type": "string", "required": true, "description": "The task." },
+          "state": { "type": "string", "required": true, "description": "The state’s slug." }
+        },
+        "serial": { "$": "'card ' + task" },
+        "steps": [
+          { "find": { "as": "found", "entity": "TaskBlock", "where": { "id": { "$": "task" } }, "one": true } },
+          {
+            "update": { "entity": "TaskBlock", "id": { "$": "task" }, "fields": { "status": { "$": "state" } } },
+            "when": { "$": "found.status != state" }
+          }
+        ]
+      },
+      "summary": { "entities": { "TaskBlock": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setTaskStateRetired",
       "note": "WE’s core.setTaskStateRetired",
       "operation": {
@@ -2428,6 +3082,61 @@
         ]
       },
       "summary": { "entities": { "TaskState": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setTaskWorkflowRule",
+      "note": "WE’s core.setTaskWorkflowRule",
+      "operation": {
+        "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "rule": { "type": "string", "description": "'' for any move, 'next', or 'next-and-back'." }
+        },
+        "errors": {
+          "notAdmin": "Only whoever administers this space can change what moving work needs.",
+          "notARule": "That is not a rule moves between states can follow."
+        },
+        "steps": [
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            }
+          },
+          { "check": { "condition": { "$": "(rule ?? '') in ['', 'next', 'next-and-back']" }, "error": "notARule" } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": { "taskWorkflowRule": { "$": "rule ?? ''" } }
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setThreadMode",
+      "note": "WE’s core.setThreadMode",
+      "operation": {
+        "description": "Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "mode": { "type": "string", "required": true, "description": "fractal or flat." }
+        },
+        "errors": { "notAMode": "A conversation here is either flat or fractal." },
+        "steps": [
+          { "check": { "condition": { "$": "mode in ['flat', 'fractal']" }, "error": "notAMode" } },
+          { "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "threadMode": { "$": "mode" } } } }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
@@ -2561,6 +3270,57 @@
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-styleCards",
+      "note": "WE’s core.styleCards",
+      "operation": {
+        "description": "Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.",
+        "params": {
+          "canvas": { "type": "string", "required": true, "description": "The canvas." },
+          "nodes": { "type": "list", "required": true, "description": "The records the cards are." },
+          "fields": { "type": "object", "required": true, "description": "Placement fields: color, cardShape, width …" }
+        },
+        "errors": { "notPlaced": "Drag this onto the canvas first — how a card looks is saved with where it sits." },
+        "steps": [
+          {
+            "find": {
+              "as": "all",
+              "entity": "Placement",
+              "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "canvas" } },
+              "where": { "node": { "$": "nodes" } }
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "nodes" },
+              "as": "node",
+              "key": { "$": "node" },
+              "steps": [
+                {
+                  "check": {
+                    "condition": {
+                      "$": "first(sortBy(sortBy(all.filter(p, p.node == node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                    },
+                    "error": "notPlaced"
+                  }
+                },
+                {
+                  "update": {
+                    "entity": "Placement",
+                    "id": {
+                      "$": "first(sortBy(sortBy(all.filter(p, p.node == node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                    },
+                    "fields": { "$": "fields" }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "Placement": ["edit"] }, "categories": {}, "bulk": true, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-thread",
       "note": "WE’s core.thread",
       "operation": {
@@ -2608,10 +3368,7 @@
             "type": "string",
             "description": "One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored."
           },
-          "appliesTo": {
-            "type": "string",
-            "description": "The entities it is offered on, comma-separated; empty for all."
-          }
+          "appliesTo": { "type": "list", "description": "The entity names it is offered on; empty or absent for all." }
         },
         "errors": { "unknownKind": "This space has no kind of involvement by that slug." },
         "steps": [
@@ -2644,6 +3401,135 @@
       },
       "summary": { "entities": { "InvolvementType": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-updatePost",
+      "note": "WE’s core.updatePost",
+      "operation": {
+        "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+        "params": {
+          "post": { "type": "string", "required": true, "description": "The post, message or reply edited." },
+          "root": {
+            "type": "object",
+            "required": true,
+            "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+          },
+          "upserts": {
+            "type": "list",
+            "required": true,
+            "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+          },
+          "orders": {
+            "type": "list",
+            "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+          },
+          "removes": {
+            "type": "list",
+            "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+          },
+          "loaded": {
+            "type": "object",
+            "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+          }
+        },
+        "serial": { "$": "'post ' + post" },
+        "steps": [
+          { "find": { "as": "stored", "entity": "CollectionBlock", "where": { "id": { "$": "post" } }, "one": true } },
+          {
+            "update": {
+              "entity": "CollectionBlock",
+              "id": { "$": "post" },
+              "fields": {
+                "$": "merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})"
+              }
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "upserts" },
+              "as": "upsert",
+              "key": { "$": "upsert.id ?? upsert.key" },
+              "steps": [
+                {
+                  "update": {
+                    "entity": { "$": "upsert.entity" },
+                    "oneOf": [{ "category": "blockable" }],
+                    "id": { "$": "upsert.id" },
+                    "fields": { "$": "upsert.fields" }
+                  },
+                  "when": { "$": "upsert.id && count(keys(upsert.fields)) > 0" }
+                },
+                {
+                  "create": {
+                    "entity": { "$": "upsert.entity" },
+                    "oneOf": [{ "category": "blockable" }],
+                    "fields": { "$": "upsert.fields" },
+                    "parent": {
+                      "id": { "$": "upsert.parent ?? post" },
+                      "relation": "children",
+                      "entity": "CollectionBlock"
+                    }
+                  },
+                  "when": { "$": "!upsert.id" }
+                },
+                {
+                  "unlink": {
+                    "entity": "CollectionBlock",
+                    "id": { "$": "upsert.from" },
+                    "relation": "children",
+                    "target": { "$": "upsert.id" },
+                    "moveTo": { "$": "upsert.parent ?? post" }
+                  },
+                  "when": { "$": "upsert.id && upsert.from" }
+                }
+              ]
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "orders ?? []" },
+              "as": "order",
+              "steps": [
+                {
+                  "setRelation": {
+                    "entity": "CollectionBlock",
+                    "id": { "$": "order.id" },
+                    "relation": "children",
+                    "targets": { "$": "order.children" },
+                    "keep": true
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "removes ?? []" },
+              "as": "removed",
+              "steps": [
+                {
+                  "delete": {
+                    "entity": { "$": "removed.entity" },
+                    "oneOf": [{ "category": "blockable" }],
+                    "id": { "$": "removed.id" },
+                    "own": true
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "returns": {
+          "$": "{ changedMeanwhile: !!loaded && (stored.editorState.data_base64 ?? stored.editorState) != (loaded.editorState.data_base64 ?? loaded.editorState) }"
+        }
+      },
+      "summary": {
+        "entities": { "CollectionBlock": ["add:children", "edit", "move:children"] },
+        "categories": { "blockable": ["create", "deleteOwn", "edit"] },
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": ["blockable"], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-updateSpaceMeta",
@@ -2711,7 +3597,7 @@
       "id": "effects.core-updateTaskState",
       "note": "WE’s core.updateTaskState",
       "operation": {
-        "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.",
+        "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.",
         "params": {
           "slug": { "type": "string", "required": true, "description": "The state’s slug." },
           "name": { "type": "string", "description": "A new name; empty or absent keeps the old one." },
@@ -2731,10 +3617,30 @@
             "description": "What must be there first, as the state stores it; empty clears it."
           }
         },
-        "errors": { "unknownState": "This space has no state by that slug." },
+        "errors": {
+          "unknownState": "This space has no state by that slug.",
+          "notAdmin": "Only whoever administers this space can change what moving work needs."
+        },
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          {
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
+            "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
+          },
+          {
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
+            "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
+          },
           {
             "update": {
               "entity": "TaskState",

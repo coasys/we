@@ -1,6 +1,8 @@
 import type { Ad4mClient } from '@coasys/ad4m';
-import { describe, expect, it, vi } from 'vitest';
+import type { DatasetRef } from '@we/backend-shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { type Answers, connectToFakeExecutor, wirePerspective } from '../tests/support/executorSocket';
 import { createAd4mDatasetLifecycle } from './lifecycleAdapter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -43,7 +45,7 @@ function mockClient(templates: Template[]) {
       }),
       applyTemplateAndPublish: vi.fn(async (_address: string, _templateData: string) => ({ address: 'Qm-applied' })),
     },
-    perspective: { byUUID: vi.fn(async () => ({ name: 'Garden' })) },
+    perspective: { all: vi.fn(async () => ['dataset-1', 'dataset-2'].map((uuid) => ({ uuid, name: 'Garden' }))) },
     neighbourhood: { publishFromPerspective: vi.fn(async () => 'neighbourhood://Qm-hood') },
   };
   return client;
@@ -352,175 +354,250 @@ describe('development registration', () => {
   });
 });
 
-describe('one handle per dataset', () => {
-  /**
-   * Every proxy the SDK builds registers four socket subscriptions it can never release on its own,
-   * so a handle built and dropped keeps running for the life of the session. The trace this was
-   * found in held 27 proxies for 8 datasets after one load, each filtering every socket message.
-   */
-  function perspectiveClient() {
-    const constructed: { uuid: string; name: string; sharedUrl?: string | null }[] = [];
-    const listeners: Record<string, (handle: unknown) => unknown> = {};
-    const build = (uuid: string, name = uuid, sharedUrl: string | null = null) => {
-      const p = { uuid, name, sharedUrl, state: 'Private', neighbourhood: null };
-      constructed.push(p);
-      return p;
-    };
-    // The executor's payloads: added/updated carry the handle, removed carries the uuid.
-    const client = {
-      on: vi.fn((type: string, cb: (event: never) => void) => {
-        const name = type.replace('perspective-', '');
-        listeners[name] = (arg: unknown) =>
-          (cb as (event: unknown) => void)(
-            name === 'removed'
-              ? { perspectiveUuid: arg, uuid: arg, owner: 'did:me' }
-              : { perspective: arg, perspectiveUuid: (arg as { uuid: string }).uuid, owner: 'did:me' },
-          );
-        return () => delete listeners[name];
-      }),
-      agent: { me: vi.fn(async () => ({ did: 'did:me', perspective: null })) },
-      perspective: {
-        all: vi.fn(async () => [build('a', 'Alpha'), build('b', 'Beta')]),
-        byUUID: vi.fn(async (uuid: string) => build(uuid)),
-        add: vi.fn(async (name: string) => build(`new-${name}`, name)),
-        remove: vi.fn(async () => undefined),
-        onReconnect: vi.fn((cb) => (listeners.reconnected = cb)),
-      },
-    };
-    return { client, constructed, listeners };
+describe('datasets over the SDK’s perspective list', () => {
+  const open: Ad4mClient[] = [];
+  afterEach(() => open.splice(0).forEach((client) => client.close()));
+
+  type Executor = ReturnType<typeof connectToFakeExecutor>;
+
+  function connect(answers: Answers = {}) {
+    const executor = connectToFakeExecutor(
+      [wirePerspective('a', 'Alpha'), wirePerspective('b', 'Beta'), wirePerspective('peer', 'Agent perspective of x')],
+      answers,
+    );
+    open.push(executor.client);
+    return { executor, lifecycle: createAd4mDatasetLifecycle(executor.client) };
   }
 
-  it('hands out the same handle for a dataset however it is read', async () => {
-    const { client } = perspectiveClient();
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+  /** Changes the adapter announced, in the order it announced them. */
+  function recorder() {
+    const heard: string[][] = [];
+    const say = (change: string) => (ref: DatasetRef) =>
+      heard.push([change, ref.id, ref.name, ...(ref.sharedUri ? [ref.sharedUri] : [])]);
+    return {
+      heard,
+      handlers: {
+        onAdded: say('added'),
+        onUpdated: say('updated'),
+        onRemoved: (id: string) => heard.push(['removed', id]),
+      },
+    };
+  }
 
-    const [first] = await lifecycle.list();
-    const [again] = await lifecycle.list();
+  /** Long enough for an event to be heard and everything it starts to finish. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('lists the SDK’s perspectives without the executor’s own, asking once and keeping one handle each', async () => {
+    const { executor, lifecycle } = connect();
+
+    const first = await lifecycle.list();
+    const again = await lifecycle.list();
     const got = await lifecycle.get('a');
 
-    expect(again.handle).toBe(first.handle);
-    expect(got?.handle).toBe(first.handle);
-    // Answered from what is held: a switch into a listed dataset costs no round trip.
-    expect(client.perspective.byUUID).not.toHaveBeenCalled();
+    expect(first.map((d) => d.id)).toEqual(['a', 'b']);
+    expect(again[0].handle).toBe(first[0].handle);
+    expect(got?.handle).toBe(first[0].handle);
+    expect(await lifecycle.get('nowhere')).toBeNull();
+    expect(executor.count('perspective.all')).toBe(1);
+    expect(executor.count('perspective.get')).toBe(0);
   });
 
-  it('refreshes what the held handle says from later reads and events, without reading again', async () => {
-    const { client, listeners } = perspectiveClient();
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
-    const updated: unknown[] = [];
-    lifecycle.subscribe({ onUpdated: (ref) => updated.push(ref) });
-    const [held] = await lifecycle.list();
+  it('announces what is added, changed and removed, with the list showing it and nothing read again', async () => {
+    const { executor, lifecycle } = connect();
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    const [alpha] = await lifecycle.list();
 
-    listeners.updated({ uuid: 'a', name: 'Alpha, renamed', sharedUrl: 'neighbourhood://Qm-a', state: 'Synced' });
+    executor.announce('perspective-added', wirePerspective('c', 'Gamma'));
+    executor.announce('perspective-updated', wirePerspective('a', 'Alpha, renamed'));
+    executor.announce('perspective-updated', wirePerspective('a', 'Alpha, renamed', 'neighbourhood://Qm-a'));
+    executor.announceRemoval('b');
+    await settle();
 
-    expect(updated).toEqual([expect.objectContaining({ id: 'a', name: 'Alpha, renamed', handle: held.handle })]);
-    expect((await lifecycle.get('a'))?.sharedUri).toBe('neighbourhood://Qm-a');
-    expect(client.perspective.byUUID).not.toHaveBeenCalled();
+    expect(heard).toEqual([
+      ['added', 'c', 'Gamma'],
+      ['updated', 'a', 'Alpha, renamed'],
+      ['updated', 'a', 'Alpha, renamed', 'neighbourhood://Qm-a'],
+      ['removed', 'b'],
+    ]);
+    expect((alpha.handle as { name: string }).name).toBe('Alpha, renamed');
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['a', 'c']);
+    expect(executor.count('perspective.all')).toBe(1);
   });
 
-  it('answers the list from what it holds once it is listening and has read everything once', async () => {
-    const { client, listeners } = perspectiveClient();
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+  it('announces nothing for an event that changes nothing a dataset shows', async () => {
+    const { executor, lifecycle } = connect();
+    await lifecycle.list();
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
 
-    await lifecycle.list(); // before listening: cannot be trusted complete
-    lifecycle.subscribe({});
-    await lifecycle.list(); // the one full read made while listening
-    listeners.removed('b');
-    listeners.updated({ uuid: 'a', name: 'Alpha, renamed' });
-    const names = (await lifecycle.list()).map((d) => d.name);
+    executor.announce('perspective-updated', wirePerspective('a', 'Alpha'));
+    executor.announce('perspective-updated', { ...wirePerspective('b', 'Beta'), state: 'SYNCED' });
+    // The executor's own perspectives are no datasets, whatever happens to them.
+    executor.announce('perspective-added', wirePerspective('peer-2', 'Agent perspective of y'));
+    executor.announce('perspective-updated', wirePerspective('peer-2', 'Agent perspective of z'));
+    executor.announceRemoval('peer');
+    await settle();
 
-    expect(client.perspective.all).toHaveBeenCalledTimes(2);
-    expect(names).toEqual(['Alpha, renamed']);
+    expect(heard).toEqual([]);
   });
 
-  it('reads the list without waiting for the own-profile lookup first', async () => {
-    // The lookup only feeds the filter; on a boot it was a round trip of its own ahead of the read.
-    const { client } = perspectiveClient();
-    let releaseMe!: () => void;
-    client.agent.me = vi.fn(
-      () =>
-        new Promise<{ did: string; perspective: null }>(
-          (resolve) => (releaseMe = () => resolve({ did: 'did:me', perspective: null })),
-        ),
-    );
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+  it('announces a rename into or out of the executor’s own as a removal or an addition', async () => {
+    const { executor, lifecycle } = connect();
+    await lifecycle.list();
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
 
-    const listed = lifecycle.list();
-    await vi.waitFor(() => expect(client.perspective.all).toHaveBeenCalled());
-    releaseMe();
+    executor.announce('perspective-updated', wirePerspective('a', 'Agent perspective of a'));
+    executor.announce('perspective-updated', wirePerspective('peer', 'Garden'));
+    await settle();
 
-    expect((await listed).map((d) => d.id)).toEqual(['a', 'b']);
+    expect(heard).toEqual([
+      ['removed', 'a'],
+      ['added', 'peer', 'Garden'],
+    ]);
   });
 
-  it('reads a dataset it does not hold, once, and lets a removed one go', async () => {
-    const { client, listeners } = perspectiveClient();
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
-    lifecycle.subscribe({});
-
-    const first = await lifecycle.get('c');
-    expect((await lifecycle.get('c'))?.handle).toBe(first?.handle);
-    expect(client.perspective.byUUID).toHaveBeenCalledTimes(1);
-
-    listeners.removed('c');
-    await lifecycle.get('c');
-    expect(client.perspective.byUUID).toHaveBeenCalledTimes(2);
-  });
-
-  /*
-    Once complete, the registry is kept true by events alone — and the events that matter most are
-    the ones most likely to be missed: a join the transport gave up on is announced over the same
-    socket that just failed. So a caller can ask again, and a reconnect stops the registry vouching
-    for itself.
-  */
-  it('reads again when asked for a fresh list, finding what no event announced', async () => {
-    const { client } = perspectiveClient();
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
-    lifecycle.subscribe({});
+  it('announces what changed while the connection was down, once it is back', async () => {
+    const { executor, lifecycle } = connect();
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
     await lifecycle.list();
 
-    client.perspective.all.mockResolvedValueOnce([
-      { uuid: 'a', name: 'Alpha' },
-      { uuid: 'j', name: 'Joined, unannounced' },
-    ] as never);
-    const cached = (await lifecycle.list()).map((d) => d.id);
-    const fresh = (await lifecycle.list({ fresh: true })).map((d) => d.id);
+    executor.dropConnection();
+    // No events: there is no socket to send them on.
+    executor.perspectives.set('a', wirePerspective('a', 'Alpha, renamed'));
+    executor.perspectives.delete('b');
+    executor.perspectives.set('c', wirePerspective('c', 'Gamma'));
 
-    expect(cached).toEqual(['a', 'b']);
-    // `b` went without an event, and `j` arrived without one: the fresh read corrects both.
-    expect(fresh).toEqual(['a', 'j']);
+    await vi.waitFor(
+      () =>
+        expect(heard).toEqual([
+          ['removed', 'b'],
+          ['updated', 'a', 'Alpha, renamed'],
+          ['added', 'c', 'Gamma'],
+        ]),
+      { timeout: 3000 },
+    );
+    expect(executor.count('perspective.all')).toBe(2);
   });
 
-  it('keeps a perspective removed during the read out of the registry', async () => {
-    const { client, listeners } = perspectiveClient();
-    let answer!: (rows: unknown[]) => void;
-    client.perspective.all.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve as never)));
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
-    lifecycle.subscribe({});
+  // The answer to the first read is sent before the event. The SDK reads again when an event
+  // overtakes an answer, so `list` gets the list with the change, and no event repeats it.
+  it.each([
+    {
+      change: 'a removal',
+      happen: (executor: Executor) => executor.announceRemoval('b'),
+      listed: ['a'],
+    },
+    {
+      change: 'an addition',
+      happen: (executor: Executor) => executor.announce('perspective-added', wirePerspective('c', 'Gamma')),
+      listed: ['a', 'b', 'c'],
+    },
+  ])(
+    'lists $change that lands while the first list is being read, and announces nothing more',
+    async ({ happen, listed }) => {
+      let first = true;
+      const { executor, lifecycle } = connect({
+        'perspective.all': () => {
+          const answer = [...executor.perspectives.values()];
+          if (first) queueMicrotask(() => happen(executor));
+          first = false;
+          return answer;
+        },
+      });
+      const { heard, handlers } = recorder();
+      lifecycle.subscribe(handlers);
 
-    const listed = lifecycle.list();
-    await vi.waitFor(() => expect(client.perspective.all).toHaveBeenCalled());
-    listeners.removed('b');
-    answer([
-      { uuid: 'a', name: 'Alpha' },
-      { uuid: 'b', name: 'Beta, already gone' },
+      expect((await lifecycle.list()).map((d) => d.id)).toEqual(listed);
+      await settle();
+
+      expect(heard).toEqual([]);
+    },
+  );
+
+  it('announces the first list read after a failed first read in full, then goes on following it', async () => {
+    let refusals = 1;
+    const { executor, lifecycle } = connect({
+      'perspective.all': () => {
+        if (refusals-- > 0) throw new Error('busy');
+        return [...executor.perspectives.values()];
+      },
+    });
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    // The shell's own `list` failed too and published nothing: every dataset is new to it.
+    expect(heard).toEqual([
+      ['added', 'a', 'Alpha'],
+      ['added', 'b', 'Beta'],
     ]);
 
-    expect((await listed).map((d) => d.id)).toEqual(['a']);
-    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['a']);
+    executor.announceRemoval('b');
+    await settle();
+
+    expect(heard.at(-1)).toEqual(['removed', 'b']);
   });
 
-  it('stops answering from the registry after the socket reconnects', async () => {
-    const { client, listeners } = perspectiveClient();
-    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
-    lifecycle.subscribe({});
-    await lifecycle.list();
-    await lifecycle.list();
-    expect(client.perspective.all).toHaveBeenCalledTimes(1);
+  it.each(['before', 'after'])('announces nothing once released, %s the first list is read', async (when) => {
+    const { executor, lifecycle } = connect();
+    const { heard, handlers } = recorder();
+    const release = lifecycle.subscribe(handlers);
+    if (when === 'after') await lifecycle.list();
 
-    listeners.reconnected(undefined);
+    release();
+    await lifecycle.list();
+    executor.announce('perspective-added', wirePerspective('c'));
+    executor.announceRemoval('b');
+    await settle();
+
+    expect(heard).toEqual([]);
+  });
+
+  it('lists a dataset no event announced, once the connection has dropped', async () => {
+    const { executor, lifecycle } = connect();
     await lifecycle.list();
 
-    expect(client.perspective.all).toHaveBeenCalledTimes(2);
+    executor.perspectives.set('j', wirePerspective('j', 'Joined, unannounced'));
+    executor.dropConnection();
+
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['a', 'b', 'j']);
+  });
+
+  it('shows a published dataset’s shared address on the same handle from the next read', async () => {
+    const { executor, lifecycle } = connect({
+      'runtime.linkLanguageTemplates': () => [
+        { address: HOLOCHAIN.address, name: HOLOCHAIN.name, possibleTemplateParams: HOLOCHAIN.params },
+      ],
+      'language.applyTemplate': () => ({ address: 'Qm-applied' }),
+      // The reply is only the address: no handle comes with it, and no event is sent here.
+      'neighbourhood.publish': ({ perspectiveUuid }) => {
+        executor.perspectives.set(perspectiveUuid, wirePerspective('a', 'Alpha', 'neighbourhood://Qm-hood'));
+        return 'neighbourhood://Qm-hood';
+      },
+    });
+    const before = await lifecycle.get('a');
+
+    await lifecycle.publish?.('a', { sharing: HOLOCHAIN.address });
+    const after = await lifecycle.get('a');
+
+    expect(after).toMatchObject({ sharedUri: 'neighbourhood://Qm-hood', sharedId: 'Qm-hood' });
+    expect(after?.handle).toBe(before?.handle);
+  });
+
+  it('answers a join with the handle the list holds', async () => {
+    const joined = wirePerspective('j', 'neighbourhood://Qm-j', 'neighbourhood://Qm-j');
+    const { executor, lifecycle } = connect({ 'neighbourhood.join': () => joined });
+    await lifecycle.list();
+    executor.perspectives.set('j', joined);
+
+    const ref = await lifecycle.join!('Qm-j');
+
+    expect(ref).toMatchObject({ id: 'j', sharedId: 'Qm-j' });
+    expect((await lifecycle.list()).find((d) => d.id === 'j')?.handle).toBe(ref.handle);
+    expect(executor.count('perspective.all')).toBe(1);
   });
 });
 

@@ -39,11 +39,11 @@ import {
   buildTemplateBag,
   CAPABILITY_GROUPS,
   type CapabilityGroup,
-  profileHome,
+  contractHome,
 } from '../../../../app-shell/src/shared/registries/templateSurface.ts';
 import { type PassScope, RenderSchema } from '../../../frameworks/solid/src/index.ts';
-import type { RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
-import { installGestureTracking } from '../../../shared/src/index.ts';
+import type { HeldLeaveGuard, RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
+import { installGestureTracking, spaceGateFor } from '../../../shared/src/index.ts';
 import { panelsOf } from '../../../shared/src/treeUtils.ts';
 import type { RenderCase, RenderStep } from '../../src/cases/render.ts';
 import { type EncodedValue, encodeValue } from '../../src/encode.ts';
@@ -65,6 +65,13 @@ export interface RenderExpect {
   storage?: Record<string, string>;
   /** The destructive actions the host asked the person about, when the case names its grants. */
   confirmations?: { call: string; args: EncodedValue[] }[];
+  /** How many `$query`s the template asked since the last entry, when the case says what the host knows of the space. */
+  queries?: number;
+  /**
+   * The mounted leave guards that are active, by their messages (null for none), in the order they
+   * were mounted — what a host would ask about before a navigation now. When the template has guards.
+   */
+  leaving?: (string | null)[];
 }
 
 /** Layout components drawn as probes. Anything PascalCase not listed is an unknown component. */
@@ -222,14 +229,14 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
   let calls: RenderExpect['actions'] = [];
   const gatedStores: Record<string, Record<string, unknown>> = {};
   /*
-    A case drawn through the host's bag hands it a profile member under the store that holds it, as
+    A case drawn through the host's bag hands it a contract member under the store that holds it, as
     the host's own stores do, and the bag puts it under its namespace; one drawn without a bag reads
     the namespace as written.
   */
   const throughBag = (path: string) => Boolean(c.grants) || Boolean(c.gated?.includes(path));
   for (const [path, outcome] of Object.entries(c.actions ?? {})) {
     const [written, method] = path.split('.');
-    const store = (throughBag(path) && profileHome(written, method)) || written;
+    const store = (throughBag(path) && contractHome(written, method)) || written;
     const fn = (...args: unknown[]) => {
       calls.push({ call: path, args: args.map(encodeValue) });
       if ('reject' in outcome) return Promise.reject(new Error(outcome.reject));
@@ -258,6 +265,39 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
       else params.set(name, value);
     },
   };
+
+  // The leave guards the renderer holds, in mount order, read as a host reads them: when asked.
+  const guarded = JSON.stringify(c.template).includes('"leaveGuard"');
+  const leaveGuards = new Set<HeldLeaveGuard>();
+  stores.$leaveGuards = {
+    hold: (guard: HeldLeaveGuard) => {
+      leaveGuards.add(guard);
+      return () => leaveGuards.delete(guard);
+    },
+  };
+
+  /*
+    What stands at the space's address, decided as the host decides it, and told to both the gate and
+    the template as `spaceStore.spaceGate`. A query the template asks reaches the backend's model
+    lookup, which counts it and answers with no model, so nothing is read and every one is seen.
+  */
+  let queries = 0;
+  const gate = c.spaceGate
+    ? spaceGateFor({
+        segments: (c.start ?? '/').split('?')[0].split('/').filter(Boolean),
+        heldKnown: c.spaceGate.heldKnown,
+        held: c.spaceGate.held,
+        ...(c.spaceGate.onScreen ? { onScreen: c.spaceGate.onScreen } : {}),
+      })
+    : null;
+  if (c.spaceGate) {
+    stores.spaceStore = { ...(stores.spaceStore as Record<string, unknown> | undefined), spaceGate: gate };
+    stores.$currentDataset = () => 'the-space';
+    stores.$getEntity = () => {
+      queries += 1;
+      throw new Error('no model here');
+    };
+  }
 
   // The routes, under a memory router; `navigation.params` is the router's.
   const template = resolveParts(structuredClone(c.template)) as SchemaNode;
@@ -316,6 +356,10 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
     ));
 
   const content = () => {
+    // The host's gate in the template's place, or nothing while neither case is settled.
+    if (c.spaceGate && gate === 'pending') return null;
+    if (c.spaceGate && gate)
+      return RenderSchema({ node: c.spaceGate.node, stores: stores as never, registry: registry as never });
     if (!routes?.length)
       return RenderSchema({
         node: template,
@@ -349,7 +393,7 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
   const mount = () => (
     <>
       {content()}
-      {panels()}
+      {c.spaceGate && gate ? null : panels()}
     </>
   );
 
@@ -369,9 +413,12 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
     if (tracksParams) entry.params = Object.fromEntries([...params].sort(([a], [b]) => a.localeCompare(b)));
     if (c.storage || Object.keys(storage).length) entry.storage = storage;
     if (c.grants) entry.confirmations = confirmations;
+    if (c.spaceGate) entry.queries = queries;
+    if (guarded) entry.leaving = [...leaveGuards].filter((g) => g.active()).map((g) => g.message ?? null);
     out.push(entry);
     calls = [];
     confirmations = [];
+    queries = 0;
   };
 
   try {

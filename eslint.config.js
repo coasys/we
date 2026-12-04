@@ -358,7 +358,7 @@ export default [
   {
     // Design-system props over the style/styles escape hatch.
     //
-    // CLAUDE.md ("Using the Design System in TypeScript Components") says to use `styles`
+    // packages/app-shell/AGENTS.md ("Using the Design System in TypeScript Components") says to use `styles`
     // only for CSS with no DS equivalent — but that only held while people remembered it,
     // and the editor panels drifted a long way. This makes the common half mechanical:
     // if a CSS property has a DS prop of the same meaning, writing it through style/styles
@@ -387,6 +387,31 @@ export default [
     ignores: ['**/*.test.ts', '**/*.test.tsx'],
     rules: {
       'no-restricted-syntax': ['error', ...hrefSelectors()],
+    },
+  },
+  {
+    /*
+      The query language is `@we/query`'s, and the backend contract re-exports none of it.
+
+      It used to re-export all of it, so code that only spoke the query language depended on the
+      contract, and every name `@we/query` added became contract API without anybody deciding so.
+      Importing a query name through `@we/backend-shared` is now a type error by itself; what this
+      catches is the re-export coming back. Carries the href selectors, since a file matching two
+      blocks gets one `no-restricted-syntax` setting: the later one's.
+    */
+    name: 'backend-shared/no-query-re-exports',
+    files: ['packages/backend-system/shared/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...hrefSelectors(),
+        {
+          selector: "ExportAllDeclaration[source.value='@we/query'], ExportNamedDeclaration[source.value='@we/query']",
+          message:
+            'The backend contract does not re-export the query language. Import it from @we/query where it is used.',
+        },
+      ],
     },
   },
   {

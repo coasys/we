@@ -230,6 +230,26 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
       children,
     });
 
+    /*
+      WE's own part, drawn by `HostPartBody` with WE's own grants rather than spliced into the tree
+      that placed it. Grants follow authorship: an installed app's bag is narrower than chrome, and
+      the sign-in form it places names AI setup members the app itself may not. The placement's
+      inputs go with it as a prop, so they are worked out with the placing tree's bag and reach the
+      part only as values.
+    */
+    if (isHostPart(id)) {
+      return frame([
+        {
+          type: 'HostPartBody',
+          props: {
+            part: id,
+            ...(node.id ? { at: node.id } : {}),
+            ...(props.inputs && typeof props.inputs === 'object' ? { inputs: props.inputs } : {}),
+          },
+        } as SchemaNode,
+      ]);
+    }
+
     const part = partOf(id);
     if (!part) {
       warnUnknown(id);
@@ -268,6 +288,21 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
     return node;
   }
   return { ...node, children, slots, props, routes } as SchemaNode;
+}
+
+/**
+ * What a placed host part draws, for `HostPartBody`: WE's own node, its nodes given ids worked out from
+ * the placement as a module part's are, and every part inside it expanded. Its inputs are not bound
+ * here — the body hands them in as names, already worked out where they were written.
+ */
+export function hostPartTree(id: string, placementId?: string): SchemaNode | undefined {
+  const node = hostPartNode(id);
+  if (!node) return undefined;
+  const tree = instantiate({ type: '$part', ...(placementId ? { id: placementId } : {}), props: { id } }, { node });
+  const expanded = resolveParts(tree);
+  return Array.isArray(expanded)
+    ? { type: 'Column', props: { styles: { display: 'contents' } }, children: expanded }
+    : expanded;
 }
 
 /**

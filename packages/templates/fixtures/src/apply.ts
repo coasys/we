@@ -141,9 +141,9 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
   /*
     The space collection, after the records are in so the id resolves: `Space.root` is a relation,
     and the host's own writer — `writeSpaceStructure` — runs inside `createSpace`, which a fixture
-    never calls. Without it `spaceStore.root` is empty, and a template that scopes content to the
-    space collection (a canvas's members, a feed's) photographs an empty space no matter what the
-    fixture carried.
+    never calls. Without it `spaceSettings.currentSpace.root` is empty, and a template that scopes
+    content to the space collection (a canvas's members, a feed's) photographs an empty space no
+    matter what the fixture carried.
   */
   if (fixture.space.root) {
     const setter = space as { setRoot?: (target: { id: string }) => Promise<unknown> };

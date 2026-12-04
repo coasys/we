@@ -17,6 +17,8 @@ export const aboutView: TemplateSchema = {
     icon: 'book-open',
     role: 'view',
     segment: 'about',
+    // The pencil opens the host's space settings, where the host has them.
+    requires: { contracts: ['space-settings'], optionalContracts: ['shell'] },
   },
   ...pageShell({
     children: [
@@ -39,27 +41,36 @@ export const aboutView: TemplateSchema = {
           leads to is a promise to show them, and a second press landing on a closed panel would
           break that promise for anyone who had the panel open already and came here to find it.
 
+          Only where the host has space settings to open (`shell`, which a host drawing only spaces
+          does not provide).
+
           It no longer passes an id: the panel is always about the open space, and this is only ever
           rendered inside one. That retires a real trap — `/space/:spaceId` carries a neighbourhood
           CID for a shared space while the settings page keys off the dataset id, so the obvious
           spelling opened an empty page, and only for shared spaces.
         */
         aside: {
-          type: 'we-tooltip',
-          props: { content: 'Space settings' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                label: 'Space settings',
-                variant: 'ghost',
-                size: 'sm',
-                square: true,
-                onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
-              },
-              children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
+          type: '$if',
+          props: {
+            condition: { $: 'shell' },
+            then: {
+              type: 'we-tooltip',
+              props: { content: 'Space settings' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    label: 'Space settings',
+                    variant: 'ghost',
+                    size: 'sm',
+                    square: true,
+                    onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
+                  },
+                  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
+                },
+              ],
             },
-          ],
+          },
         },
         children: [
           // Name field

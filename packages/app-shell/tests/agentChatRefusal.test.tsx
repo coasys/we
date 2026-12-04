@@ -40,7 +40,7 @@ const stores = {
   // Space record answers under — `isSpaceSelf` pairs the two.
   datasetStore: { datasets: () => [{ id: 'uuid-9', sharedId: 'we://garden' }] },
   spaceStore: { mySpaces: () => [{ uuid: 'creator-uuid', url: 'we://garden', name: 'Garden club' }] },
-  shellStore: { openPanel: mockOpenPanel },
+  layoutStore: { openPanel: mockOpenPanel, narrowViewport: () => false },
 } as unknown as Partial<StoreRegistry>;
 
 /** The chat store itself, over the stubs above — composed as the host composes it. */
@@ -48,7 +48,7 @@ function ChatStores(props: ParentProps) {
   const chatStore = createChatStore({
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
-    shellStore: stores.shellStore!,
+    layoutStore: stores.layoutStore!,
   });
   return (
     <StoreRegistryContext.Provider value={{ ...stores, chatStore }}>{props.children}</StoreRegistryContext.Provider>

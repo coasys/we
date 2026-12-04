@@ -44,6 +44,8 @@ export {
   type CodeEditorProps,
 } from '../../components/data/CodeEditor/CodeEditor.solid';
 export { Calendar, type CalendarEvent, type CalendarProps } from '../../components/data/Calendar/Calendar.solid';
+export { RecordForm, RecordFormHostContext } from '../../components/data/RecordForm/RecordForm.solid';
+export type { RecordFormLink, RecordFormProps } from '../../components/data/RecordForm/RecordForm.types';
 
 // Feedback
 export {

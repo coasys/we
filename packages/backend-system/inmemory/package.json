@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@we/backend-shared": "workspace:*",
-    "@we/entities": "workspace:*"
+    "@we/entities": "workspace:*",
+    "@we/query": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

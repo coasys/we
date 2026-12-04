@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { composeStores } from '../src/shared/composeStores';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
-import { neutralProfileHost } from './support/profileHost';
+import { neutralContractHost } from './support/contractHost';
 
 const ME = 'did:test:me';
 
@@ -30,7 +30,7 @@ afterEach(() => {
 
 /** One composition, as a host makes it, over the given backend ports. */
 function compose(ports: ReturnType<typeof createInMemoryBackendPorts>): StoreRegistry {
-  const env = neutralProfileHost.open(['/']);
+  const env = neutralContractHost.open(['/']);
   const backend = { initialize: () => Promise.resolve({ client: {}, ports }) } as never;
   let registry!: StoreRegistry;
   disposers.push(env.reactivity.root(() => (registry = composeStores({ ...env, backend }))));

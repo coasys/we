@@ -5,9 +5,9 @@
  * a borrow creates a loan linked to its item, and the desk moves loans between states.
  */
 import type { TemplateSchema } from '@we/schema-shared';
-import { emptyNote, emptyState, recordFormModal } from '@we/template-kit';
+import { emptyNote, emptyState } from '@we/template-kit';
 
-import { addButton } from '../parts.ts';
+import { ADD_LOCALS, addButton, addForm } from '../parts.ts';
 import { CATEGORIES, OPEN } from './model.ts';
 
 const page = { width: '100%', px: '600', py: '500', gap: '500' };
@@ -66,6 +66,7 @@ export const catalogueSection: TemplateSchema & { id: string } = {
     icon: 'squares-four',
     role: 'view',
     segment: 'catalogue',
+    requires: { contracts: ['entities'] },
   },
   type: 'Column',
   props: { width: '100%' },
@@ -73,7 +74,7 @@ export const catalogueSection: TemplateSchema & { id: string } = {
     items: { entity: 'Item', include: { photo: true }, order: { name: 'asc' }, limit: 300 },
     loans: openLoans,
   },
-  $localState: { category: { type: 'string', initial: '', syncParam: 'category' } },
+  $localState: { category: { type: 'string', initial: '', syncParam: 'category' }, ...ADD_LOCALS },
   children: [
     {
       type: 'Column',
@@ -228,7 +229,7 @@ export const catalogueSection: TemplateSchema & { id: string } = {
         },
       ],
     },
-    recordFormModal({ entityPicker: false }),
+    addForm,
   ],
 };
 
@@ -241,6 +242,7 @@ export const deskSection: TemplateSchema & { id: string } = {
     icon: 'clipboard-text',
     role: 'view',
     segment: 'desk',
+    requires: { contracts: [] },
   },
   type: 'Column',
   props: { width: '100%' },
@@ -325,10 +327,11 @@ export const mineSection: TemplateSchema & { id: string } = {
     icon: 'user',
     role: 'view',
     segment: 'mine',
+    requires: { contracts: ['identity'] },
   },
   type: 'Column',
   props: { width: '100%' },
-  $queries: { loans: { ...openLoans, where: { status: [...OPEN], borrower: { $: 'me.did' } } } },
+  $queries: { loans: { ...openLoans, where: { status: [...OPEN], borrower: { $: 'identity.ownDids' } } } },
   children: [
     {
       type: 'Column',

@@ -20,7 +20,7 @@ import type { RecordKinds } from './kinds';
 
 export interface RecordDropsDeps extends RecordContext {
   kinds: Pick<RecordKinds, 'schemaFor'>;
-  canvas: Pick<RecordCanvas, 'writePlacement' | 'placeOnCanvas'>;
+  canvas: Pick<RecordCanvas, 'writePlacement'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
 }
@@ -58,7 +58,7 @@ export function createRecordDrops(deps: RecordDropsDeps): RecordDrops {
         { canvas },
       );
       /*
-        `writePlacement` rather than `placeOnCanvas`, so this leaves no undo entry.
+        This leaves no undo entry.
 
         Bringing something in from another space *creates* a record here, and the canvas history is
         arrangement only — an entry for it would undo by removing the placement, which leaves the new
@@ -72,9 +72,9 @@ export function createRecordDrops(deps: RecordDropsDeps): RecordDrops {
       toasts.error('That is not something a canvas can hold.');
       return;
     }
-    // A record that is already in this space is only being *placed*, which is an arrangement act
-    // like a drag — so it is undoable, and undoing it takes the card off the canvas again.
-    await placing.placeOnCanvas(canvas, payload.id, payload.entity, payload.x, payload.y);
+    // A record that is already in this space is only being placed. Not undoable from here until a
+    // drop is the template's own write, under the canvas's key.
+    await placing.writePlacement(canvas, payload.id, payload.entity, payload.x, payload.y);
   }
 
   /** The dataset a reference's key names, if this agent holds it. */
@@ -100,7 +100,7 @@ export function createRecordDrops(deps: RecordDropsDeps): RecordDrops {
         item,
         {
           hereKey,
-          me: session.me()?.did,
+          me: session.ownDids(),
           held: (key) => {
             const ds = heldDataset(key);
             return ds ? { handle: ds.handle, name: ds.name } : null;

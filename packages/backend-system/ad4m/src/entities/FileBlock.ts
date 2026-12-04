@@ -26,9 +26,9 @@ export class FileBlock extends WeNode {
   @Property({ through: 'we://mime_type' })
   mimeType: string = '';
 
-  @Property({ through: 'we://size' })
+  @Property({ through: 'we://size', datatype: 'xsd://decimal' })
   size: number = 0;
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 }

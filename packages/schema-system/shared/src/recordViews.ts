@@ -45,7 +45,15 @@ export function parseRecordViewKey(key: string): RecordViewDraws | null {
   return kind ? { entity, kind } : { entity };
 }
 
-const TEMPLATE_ONLY = ['id', 'meta', 'author', 'templateVersion', 'schemaVersion', '_fromSpace'] as const;
+const TEMPLATE_ONLY = [
+  'id',
+  'meta',
+  'author',
+  'templateVersion',
+  'schemaVersion',
+  '_fromSpace',
+  '_fromStranger',
+] as const;
 
 /** A view template as the body of a route: its own root, without the template's bookkeeping. */
 function asBody(view: TemplateSchema): SchemaNode {

@@ -8,7 +8,7 @@
  * generated context — until it got one (`GLOBE_LAYER_CATALOG` in `@we/module-globe`).
  *
  * So the catalog is declared here and picked up by `@we/ai-context` (`context: { type: 'plugins' }` in
- * this package's `package.json`), landing in CLAUDE.md alongside the component registry. A module
+ * this package's `package.json`), landing in `packages/graph-system/AGENTS.md`. A module
  * contributing its own expander adds to its own catalog and is documented the same way — which is what
  * makes "describe the graph you want" keep working for plugins that did not exist when the engine was
  * written.
@@ -61,7 +61,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'canvas',
       category: 'seed',
       description:
-        "A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through recordStore.placeOnCanvas. Loads nothing until a canvas is chosen.",
+        "A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through ops.core.placeCards with the drag's event.cards. Loads nothing until a canvas is chosen.",
       options: [
         { name: 'canvas', type: 'string', description: 'Record id of the canvas (required).' },
         {
@@ -117,7 +117,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'weigh',
           type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string }',
           description:
-            "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
+            "Weigh each card by one reaction type, read onto its data as `weight` (with `weightCount`, `weightMine` — what `me` gave — and `weightType`). Pass `me` as `identity.ownDids`, so the reader's devices count as one voice. Read the way every reaction surface reads the type: a toggle counts, a vote nets out, a rating or slider averages, and the community's own `aggregate` where the mode can express it. Absent for a vote or rating nobody has given; zero for a count. What a forest's `sortBy: 'weight'` and a heat rule read. Pass the type's `rangeMin`, `rangeMax` and `step` too, so the pretend people a development build can add answer within its range.",
         },
         {
           name: 'weights',

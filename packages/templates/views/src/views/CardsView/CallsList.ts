@@ -5,6 +5,7 @@ import {
   anchorScope,
   cardList,
   cardShell,
+  deletePost,
   emptyState,
   field,
   formModal,
@@ -117,7 +118,7 @@ const findingsQuery = {
 /**
  * What interpretation wrote onto this call, one group per model this space can extract into.
  *
- * The list of models comes from `shapeStore.interpretationCandidates` — everything that *could* be
+ * The list of models comes from `entities.interpretable` — everything that *could* be
  * extracted here, rather than what this call is currently looking for. Deliberately the widest of
  * the three layers: a record found an hour ago is still on this call after its target is switched
  * off, and a card that hid it would be reporting the setting rather than the conversation.
@@ -126,7 +127,7 @@ const findingsQuery = {
  * extracted from looks exactly as it did before, and a space with no extractable models grows
  * nothing at all.
  *
- * How a record is drawn comes from its own declaration (`recordStore.displays`), with the entity
+ * How a record is drawn comes from its own declaration (`entities.displays`), with the entity
  * name and a neutral icon where a model has no display — an extraction target need not be one of
  * the models a person can create by hand. `title` is all this shows: the point is "this came out of
  * this conversation", not a task manager, and anything richer belongs in the card for that type.
@@ -139,7 +140,7 @@ const findingsQuery = {
  */
 const findings: SchemaNode = {
   type: '$each',
-  props: { items: { $: 'shapeStore.interpretationCandidates' }, as: 'target' },
+  props: { items: { $: 'entities.interpretable' }, as: 'target' },
   children: [
     {
       type: 'Column',
@@ -160,12 +161,12 @@ const findings: SchemaNode = {
                   children: [
                     {
                       type: 'we-icon',
-                      props: { name: { $: "recordStore.displays[target].icon ?? 'cube'" }, color: 'accent-text' },
+                      props: { name: { $: "entities.displays[target].icon ?? 'cube'" }, color: 'accent-text' },
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted', uppercase: true },
-                      children: [{ $: 'recordStore.displays[target].label ?? target' }],
+                      children: [{ $: 'entities.displays[target].label ?? target' }],
                     },
                   ],
                 },
@@ -180,7 +181,7 @@ const findings: SchemaNode = {
                         // Indexed by whichever property the model calls its title, falling back to
                         // the name core blocks use — a record with neither shows an empty row rather
                         // than the word "undefined".
-                        { type: 'we-text', children: [{ $: "found[recordStore.displays[target].title ?? 'title']" }] },
+                        { type: 'we-text', children: [{ $: "found[entities.displays[target].title ?? 'title']" }] },
                       ],
                     },
                   ],
@@ -644,26 +645,36 @@ export const callsList: SchemaNode = {
                           Take the transcript with you.
 
                           A read-only copy of what was said — one line per utterance, name, timestamp
-                          and text — downloaded as a plain text file. Offered to everyone rather than
-                          gated on authorship: it reads the shared record and writes to the reader's own
-                          device, so there is no one else's account being edited the way there is with
-                          the edit and delete beside it.
+                          and text — written to a plain text file by the transcribe module, which makes
+                          transcripts. Offered to everyone rather than gated on authorship: it reads the
+                          shared record and writes to the reader's own device, so there is no one else's
+                          account being edited the way there is with the edit and delete beside it. Only
+                          where the module is: Cards does without it elsewhere.
                         */
                             {
-                              type: 'we-tooltip',
-                              props: { content: 'Export the transcript', placement: 'top' },
-                              children: [
-                                {
-                                  type: 'we-button',
-                                  props: {
-                                    variant: 'ghost',
-                                    size: 'sm',
-                                    square: true,
-                                    onClick: { $invoke: 'spaceStore.exportCallTranscript', args: [{ $: 'call.id' }] },
-                                  },
-                                  children: [{ type: 'we-icon', props: { name: 'download' } }],
+                              type: '$if',
+                              props: {
+                                condition: { $: 'modules.transcribe' },
+                                then: {
+                                  type: 'we-tooltip',
+                                  props: { content: 'Export the transcript', placement: 'top' },
+                                  children: [
+                                    {
+                                      type: 'we-button',
+                                      props: {
+                                        variant: 'ghost',
+                                        size: 'sm',
+                                        square: true,
+                                        onClick: {
+                                          $invoke: 'modules.transcribe.exportTranscript',
+                                          args: [{ $: 'call.id' }],
+                                        },
+                                      },
+                                      children: [{ type: 'we-icon', props: { name: 'download' } }],
+                                    },
+                                  ],
                                 },
-                              ],
+                              },
                             },
                             /*
                           What this call's pass is doing, and — only when it found nothing — that it did.
@@ -764,7 +775,7 @@ export const callsList: SchemaNode = {
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'call.author == me.did' },
+                                    condition: { $: 'call.author in identity.ownDids' },
                                     then: {
                                       type: 'Row',
                                       props: { gap: '100' },
@@ -802,16 +813,12 @@ export const callsList: SchemaNode = {
                                             size: 'sm',
                                             square: true,
                                             /*
-                                              No `confirmModal`: the host raises its own in front of
-                                              every destructive store action, from the tier boundary.
-                                              A call record is a CollectionBlock like a post, and the
-                                              recursive delete does not care which kind it holds.
-                                              See DestructivePrompt.schema.ts.
+                                              A call record is a CollectionBlock like a post, taken
+                                              back the same way: unasked when nobody else built on
+                                              it, and otherwise a moderator's delete, which the host
+                                              asks about. See DestructivePrompt.schema.ts.
                                             */
-                                            onClick: {
-                                              $invoke: 'spaceStore.deleteCollection',
-                                              args: [{ $: 'call.id' }],
-                                            },
+                                            onClick: deletePost({ post: 'call.id' }),
                                           },
                                           children: [{ type: 'we-icon', props: { name: 'trash' } }],
                                         },

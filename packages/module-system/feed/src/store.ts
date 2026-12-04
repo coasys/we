@@ -85,6 +85,7 @@ export function createFeedStore(deps: ModuleStoreDeps) {
     selfId: deps.selfId,
     records,
     interpretation,
+    identities: deps.identities,
     firstScreen: deps.firstScreen,
     /*
       The same choice the list's filter draws — into the read, so lines it hides do not fill the
@@ -195,7 +196,7 @@ export function createFeedStore(deps: ModuleStoreDeps) {
     ),
   ];
   effect?.(() => {
-    for (const author of authors()) if (!deps.identities?.get(author)) deps.identities?.fetch(author);
+    for (const author of authors()) if (!deps.identities?.get(author)) void deps.identities?.fetch(author);
   });
 
   /*

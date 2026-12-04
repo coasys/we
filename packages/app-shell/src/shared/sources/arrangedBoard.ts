@@ -82,6 +82,8 @@
  * Row keys are strings — a DID, or `nobody` — rather than objects, for the identity reason above: a
  * fresh object per row per push would remount every row and the sortables inside it.
  */
+import type { WorkflowItem } from '@we/backend-shared';
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 import { fillForSemantic, iconForSemantic } from '@we/template-kit';
 
 import {
@@ -91,7 +93,7 @@ import {
   type ColumnRow,
   type StateRow as KernelStateRow,
 } from '../kernels/boardArrangement';
-import { type TaskMoveCard, taskMoveCard, type TaskWorkflowView, workflowStateOf } from '../taskWorkflow';
+import { approvalsOf, type TaskMoveCard, taskMoveCard, type TaskWorkflowView, workflowStateOf } from '../taskWorkflow';
 import { involvement, type InvolvementKindInput, type InvolvementRowInput } from './involvement';
 
 /** What the fragment hands over: the rows of three subscriptions and the community's vocabulary. */
@@ -106,7 +108,7 @@ export interface ArrangedBoardOptions {
   states?: StateRow[] | null;
   /** The `Involvement` rows — who is on what. Omit for a board that does not filter by people. */
   involvements?: InvolvementRowInput[] | null;
-  /** `spaceStore.involvementTypes`, so a declined answer is known as one whatever it is called. */
+  /** `vocabulary.involvementKinds`, so a declined answer is known as one whatever it is called. */
   kinds?: InvolvementKindInput[] | null;
   /** The DIDs of the people chosen. Empty means nobody is chosen, and nothing is filtered. */
   people?: string[] | null;
@@ -119,16 +121,18 @@ export interface ArrangedBoardOptions {
   only?: string[] | null;
   /** How the cards outside `only` are drawn — `dim` or `hide`. Anything else narrows nothing. */
   onlyShow?: string | null;
-  /** The viewer's DID, so `involved` can lead with them. */
-  me?: string | null;
+  /** The viewer — `identity.ownDids` (this device first) or one DID — so `involved` can lead with them. */
+  me?: string | readonly string[] | null;
   /**
-   * The space's task workflow, where its states ask for agreement — supplied by the host.
+   * The runs of the space's task workflow, where its states ask for agreement — given by the caller,
+   * so the same options always draw the same board.
    *
    * A card with a run is read as being in its run's state rather than its `status`, substituted at
-   * the one place a state is read, so every count follows. See
-   * `shared/taskWorkflow.ts` for why the two can differ at all.
+   * the one place a state is read, so every count follows. See `shared/taskWorkflow.ts` for why the
+   * two can differ at all. The rules a waiting move is judged by — how many approvals, whose — are
+   * read from `states`, which carry them.
    */
-  workflow?: TaskWorkflowView | null;
+  runs?: WorkflowItem[] | null;
   /** Draw only the cards waiting on the viewer's approval. */
   awaitingMe?: boolean | null;
 }
@@ -149,6 +153,10 @@ export type { BoardRow, CardRow, ColumnRow } from '../kernels/boardArrangement';
 export interface StateRow extends KernelStateRow {
   color?: string;
   icon?: string;
+  /** How many approvals a move into it needs. */
+  approvals?: number;
+  /** Whose approval counts: the slug of an involvement kind, or empty for anybody's. */
+  approverKind?: string;
 }
 
 /** What one column shows, and how its heading reads. */
@@ -260,12 +268,32 @@ const LANE_COLOR = 'text-muted';
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-export function arrangedBoard(options: ArrangedBoardOptions | null | undefined): ArrangedBoard {
+/**
+ * The task workflow as the board reads it: the runs given, and the rules the states carry. Nothing
+ * where no runs were given, which is a space whose states ask for no agreement.
+ */
+function workflowOf(runs: unknown, states: StateRow[]): TaskWorkflowView | null {
+  if (!Array.isArray(runs)) return null;
+  const rules: TaskWorkflowView['rules'] = {};
+  for (const state of states) {
+    if (!state || typeof state.slug !== 'string' || !state.slug) continue;
+    rules[state.slug] = {
+      approvals: approvalsOf(state),
+      approverKind: typeof state.approverKind === 'string' ? state.approverKind : '',
+    };
+  }
+  return { view: { workflow: '', items: runs as WorkflowItem[] }, rules };
+}
+
+export function arrangedBoard(
+  options: ArrangedBoardOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): ArrangedBoard {
   const board = options?.board ?? null;
   const columnRows = asRows<ColumnRow>(options?.columns).filter((c) => c && typeof c.id === 'string');
   const records = asRows<CardRow>(options?.records).filter((r) => r && typeof r.id === 'string');
   const states = asRows<StateRow>(options?.states);
-  const workflow = options?.workflow ?? null;
+  const workflow = workflowOf(options?.runs, states);
 
   /*
     A run's state, substituted once, as data, before the arrangement is worked out. Everything the
@@ -312,14 +340,22 @@ export function arrangedBoard(options: ArrangedBoardOptions | null | undefined):
     runs exactly the code it ran before this existed.
   */
   const show: ArrangedBoard['show'] = options?.show === 'hide' || options?.show === 'rows' ? options.show : 'dim';
-  const people = [...new Set(asRows<string>(options?.people).filter((did) => typeof did === 'string' && did))];
+  // The people filter, the rows and `involved` speak in persons: somebody on two devices is one
+  // face, and choosing them finds the cards either device took. A chosen device's DID is its person.
+  const asPerson = (did: string) => host.personOf(did) || did;
+  const people = [
+    ...new Set(
+      asRows<string>(options?.people)
+        .filter((did) => typeof did === 'string' && did)
+        .map(asPerson),
+    ),
+  ];
   const filtering = people.length > 0;
   const chosen = new Set(people);
-  const everyoneOn = involvement({
-    rows: options?.involvements ?? null,
-    types: options?.kinds ?? null,
-    me: options?.me ?? null,
-  });
+  const everyoneOn = involvement(
+    { rows: options?.involvements ?? null, types: options?.kinds ?? null, me: options?.me ?? null },
+    host,
+  );
   const on = everyoneOn.byNode;
   const peopleOn = (record: CardRow) => on[record.id]?.dids ?? [];
   const byPeople = (record: CardRow) => !filtering || peopleOn(record).some((did) => chosen.has(did));

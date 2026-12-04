@@ -36,13 +36,13 @@
  * Asymmetric, and easy to conflate. This agent has exactly one location, so it publishes **the same
  * state** to each scoped space — including a focus that says it is somewhere else, which is what
  * peers in a call should see when you wander off. It **subscribes** to each of those spaces, and the
- * results are unioned; the accessors that mean "here" (`online`, `onlineHere`, `calls`) filter by
+ * results are unioned; the accessors that mean "here" (`online`, `onlineHere`) filter by
  * dataset themselves, so the union stays invisible to them. Our own dot needs no transport at all —
  * it is `routeStore.page`, read locally.
  *
  * ## What it never does
  *
- * Fetch profiles. Presence carries `agentId` only; profiles come from `profileStore.profiles()`, the cache
+ * Fetch profiles. Presence carries `agentId` only; profiles come from `profileStore.profileFor`, the cache
  * `$identities` and the `$agent` block already use. Flux's presence map *is* its profile cache, so it
  * re-hydrates every peer profile on every heartbeat — an N-peer `Promise.all` every five seconds.
  */
@@ -59,7 +59,6 @@ import type {
 } from '@we/backend-shared';
 import {
   applyFocusDepth,
-  callRosters,
   createHeartbeatPresence,
   isPresenceFarewell,
   peersInDataset,
@@ -70,10 +69,12 @@ import {
 import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
-import { MAX_LEASES, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
-import { createTabCoordinator } from '../tabCoordinator';
+import type { PlatformPort } from '../platform/port';
+import { MAX_LEASES, presentAs, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
+import { createTabCoordinator, type TabCoordinatorPlatform } from '../tabCoordinator';
 import type { ProfileStore } from './ProfileStore';
 import type { RouteStore } from './RouteStore';
 
@@ -91,8 +92,10 @@ export interface PresenceStoreDeps {
     currentDataset: Accessor<PresenceDataset | null>;
     currentDatasetUri: Accessor<string | undefined>;
   };
-  profileStore: Pick<ProfileStore, 'profiles' | 'fetchProfile'>;
+  profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
   routeStore: Pick<RouteStore, 'page'>;
+  /** The other windows the tab coordinator talks to, and the clock a presence is stamped with. */
+  platform: TabCoordinatorPlatform & Pick<PlatformPort, 'now'>;
 }
 
 /**
@@ -110,8 +113,6 @@ export interface PresenceStore {
   online: Accessor<PresentAgent[]>;
   /** Peers at this agent's exact route path. */
   onlineHere: Accessor<PresentAgent[]>;
-  /** Concurrent calls in this space, keyed by call id. */
-  calls: Accessor<Map<string, PresentAgent[]>>;
   /** True when a transport exists — false in a personal space, where presence is unavailable. */
   available: Accessor<boolean>;
 
@@ -126,6 +127,12 @@ export interface PresenceStore {
   clearActivity: (type: string, id?: string) => void;
 }
 
+/** The presence store, and what it lends: the services modules borrow of it, registered by the composition. */
+export interface PresenceStoreWithLends {
+  store: PresenceStore;
+  lends: { moduleHostServices: ModuleHostServices };
+}
+
 export function createPresenceStore({
   reactivity,
   firstScreen,
@@ -133,7 +140,8 @@ export function createPresenceStore({
   datasetStore,
   profileStore,
   routeStore,
-}: PresenceStoreDeps): PresenceStore {
+  platform,
+}: PresenceStoreDeps): PresenceStoreWithLends {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
   /** What each live source last reported, keyed by the space's uri. Unioned by {@link rawPeers}. */
@@ -160,18 +168,15 @@ export function createPresenceStore({
   const setMyActivities = (change: (prev: MyActivities) => MyActivities) =>
     writeMyActivities(change(untrack(myActivities)));
   const activityKey = (type: string, id?: string) => `${type}:${id ?? ''}`;
-  const [focusDepth, writeFocusDepth] = signal<FocusDepth>('route');
-  const [availability, writeAvailability] = signal<'available' | 'busy' | 'away' | 'invisible'>('available');
   /*
-    Compared first. Each is published to every source when it changes, so setting what is already
-    set would send a beat about nothing; whether an equal write wakes the effects is not the port's to say.
+    Distinct: each is published to every source when it changes, so setting what is already set would
+    send a beat about nothing.
   */
-  const setFocusDepth = (depth: FocusDepth) => {
-    if (untrack(focusDepth) !== depth) writeFocusDepth(depth);
-  };
-  const setAvailabilitySignal = (value: 'available' | 'busy' | 'away' | 'invisible') => {
-    if (untrack(availability) !== value) writeAvailability(value);
-  };
+  const [focusDepth, setFocusDepth] = distinctSignal<FocusDepth>(reactivity, 'route');
+  const [availability, setAvailabilitySignal] = distinctSignal<'available' | 'busy' | 'away' | 'invisible'>(
+    reactivity,
+    'available',
+  );
 
   /** A running presence source for one space, with everything needed to shut it down again. */
   interface Lease {
@@ -205,7 +210,7 @@ export function createPresenceStore({
   const tabs = memo(() => {
     const did = myDid();
     if (!did) return null;
-    const coordinator = createTabCoordinator({ scope: did });
+    const coordinator = createTabCoordinator({ platform, scope: did });
     onCleanup(() => coordinator.dispose());
     return coordinator;
   });
@@ -347,7 +352,7 @@ export function createPresenceStore({
     untrack(() =>
       presence.start({
         agentId: did,
-        updatedAt: Date.now(),
+        updatedAt: platform.now(),
         availability: availability(),
         focus: myFocus(),
         activities: Object.values(myActivities())
@@ -439,7 +444,7 @@ export function createPresenceStore({
    * Every peer any live source can see, as one list.
    *
    * The union is what makes multiple sources invisible to everything downstream. The accessors that
-   * mean "here" already say so — `online` filters by `peersInDataset`, and `calls` derives from it —
+   * mean "here" already say so — `online` filters by `peersInDataset` —
    * so widening this does not leak another space's peers into the sidebar. And the call module's
    * roster filters on the call's own id, which is why it needs no notion of which space it is
    * reading: this is the single change that makes its roster survive navigating away.
@@ -451,24 +456,21 @@ export function createPresenceStore({
    */
   const rawPeers = memo<Peer[]>(() => unionPeers(peersByUri()));
 
-  // Join against the shared agent cache. `find` over `agents()` matches how SpaceStore.members
-  // resolves its dids; both read the same cache that `fetchAgent` populates.
+  // Join against the shared agent cache through `profileFor`, as a byline does: a peer's device is
+  // drawn as its person, and `did` stays the device that is present.
   const peers = memo<PresentAgent[]>(() => {
-    const cached = profileStore.profiles();
     // Sorted most-present-first, with a stable tiebreak — without it, equal-liveness peers reorder
     // as the underlying Map iterates and the avatar row reshuffles on every heartbeat.
     return sortByPresence(rawPeers()).map((peer) => {
-      const profile = cached.find((a) => a.did === peer.agentId);
-      return { ...peer, ...profile, did: peer.agentId, tone: peerTone(peer) };
+      return { ...presentAs(peer, profileStore.profileFor), tone: peerTone(peer) };
     });
   });
 
   // Ask the backend for any peer whose profile we have not cached. The effect re-runs as peers arrive, and
   // `fetchAgent` already deduplicates in-flight requests, so this is safe to call repeatedly.
   effect(() => {
-    const cached = profileStore.profiles();
     for (const peer of rawPeers()) {
-      if (!cached.some((a) => a.did === peer.agentId)) void profileStore.fetchProfile(peer.agentId);
+      if (!profileStore.profileFor(peer.agentId)) void profileStore.fetchProfile(peer.agentId);
     }
   });
 
@@ -484,11 +486,6 @@ export function createPresenceStore({
     return online().filter((p) => p.focus?.path === path);
   });
 
-  const calls = memo(() => callRosters(online()) as Map<string, PresentAgent[]>);
-
-  // Lend feature modules the activity slice of presence. Narrowed deliberately: a module has a
-  // legitimate need to say "I am in this call" and to read who else is, but no business setting
-  // another agent's availability or driving the heartbeat. See moduleHostServices.ts.
   /**
    * Publish an activity into the space it actually happens in.
    *
@@ -534,21 +531,22 @@ export function createPresenceStore({
    */
   effect(() => tabs()?.setPinned(Object.keys(myActivities()).length > 0));
 
-  onCleanup(
-    provideModuleHostServices({
-      presence: {
-        peers: () => rawPeers(),
-        setActivity,
-        clearActivity,
-      },
-    }),
-  );
+  // What feature modules borrow of presence: the activity slice. Narrowed deliberately: a module has
+  // a legitimate need to say "I am in this call" and to read who else is, but no business setting
+  // another agent's availability or driving the heartbeat. Returned, and registered by the
+  // composition (`wireHost`). See moduleHostServices.ts.
+  const moduleHostServices: ModuleHostServices = {
+    presence: {
+      peers: () => rawPeers(),
+      setActivity,
+      clearActivity,
+    },
+  };
 
   const store: PresenceStore = {
     peers,
     online,
     onlineHere,
-    calls,
     available,
     focusDepth,
     setFocusDepth,
@@ -557,5 +555,5 @@ export function createPresenceStore({
     clearActivity,
   };
 
-  return store;
+  return { store, lends: { moduleHostServices } };
 }

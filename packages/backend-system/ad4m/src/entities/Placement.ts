@@ -61,26 +61,26 @@ export class Placement extends Ad4mModel {
   @Property({ through: 'we://node_type' })
   nodeType: string = '';
 
-  @Property({ through: 'we://x' })
+  @Property({ through: 'we://x', datatype: 'xsd://decimal' })
   x: number = 0;
 
-  @Property({ through: 'we://y' })
+  @Property({ through: 'we://y', datatype: 'xsd://decimal' })
   y: number = 0;
 
-  @Property({ through: 'we://width' })
+  @Property({ through: 'we://width', datatype: 'xsd://decimal' })
   width: number = 0;
 
-  @Property({ through: 'we://height' })
+  @Property({ through: 'we://height', datatype: 'xsd://decimal' })
   height: number = 0;
 
   /** Multiplier on the content drawn inside the card. 0 is unset; see `NodeStyle.contentScale`. */
-  @Property({ through: 'we://content_scale' })
+  @Property({ through: 'we://content_scale', datatype: 'xsd://decimal' })
   contentScale: number = 0;
 
-  @Property({ through: 'we://rotation' })
+  @Property({ through: 'we://rotation', datatype: 'xsd://decimal' })
   rotation: number = 0;
 
-  @Property({ through: 'we://z' })
+  @Property({ through: 'we://z', datatype: 'xsd://decimal' })
   z: number = 0;
 
   /** Design token or CSS colour. Empty is unset, so the canvas's own rules decide. */
@@ -91,7 +91,7 @@ export class Placement extends Ad4mModel {
   @Property({ through: 'we://card_shape' })
   cardShape: string = '';
 
-  @Property({ through: 'we://rank' })
+  @Property({ through: 'we://rank', datatype: 'xsd://decimal' })
   rank: number = 0;
 
   /**
