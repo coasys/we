@@ -191,6 +191,27 @@ describe('a live read with predictions', () => {
     expect(ids(live)).toEqual(['v2']);
   });
 
+  it('disposed before its first answer, it rejects `first` for a reader but leaves no unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => void unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      const never = createLiveQuery<LivePage<Record<string, unknown>>>({
+        read: () => new Promise(() => undefined),
+        watch: () => () => undefined,
+      });
+      // A surface's previews over the composition's predictions: two wrappers, as the feed reads.
+      const shape = readShapeOf(['Involvement'], {});
+      const live = withPredictedPages(predictions, withPredictedPages(predictions, never, DS, shape), DS, shape);
+      live.dispose();
+      await settle();
+      expect(unhandled).toEqual([]);
+      await expect(live.first).rejects.toThrow('The live query was disposed before it answered');
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+  });
+
   it('reaches one-shot reads through an entity wrapper, for predictions still running', async () => {
     const cls = {
       findAll: async (_dataset?: unknown) => [{ id: 'c1', arranges: ['a'] }],
