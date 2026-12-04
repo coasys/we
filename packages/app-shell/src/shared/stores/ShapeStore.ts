@@ -570,9 +570,17 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   effect(() => {
     // Re-runs on every dataset switch, when the space's WE-ness settles, and on a new backend.
-    void datasetStore.currentDataset();
+    const dataset = datasetStore.currentDataset();
     void datasetStore.isWeSpace();
     void session.backendPorts();
+    /*
+      And not before the space's own classes have been read. A model is checked against them (a
+      relation to the space's `Message`), and the list of them is emptied on a switch rather than left
+      as the last space's. Checked before it arrived, a valid model failed as naming an unknown class,
+      was not adopted, and nothing checked it again. Until then the space's models read as not loaded,
+      so a query over them waits.
+    */
+    if (dataset && !datasetStore.currentDatasetEntitiesLoaded()) return;
     untrack(() => void loadShapes());
   });
 
@@ -988,6 +996,13 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       present = new Map((await storage().list(dataset)).map((shape) => [shape.name, shape]));
     }
     const names = types.map((type) => type.name);
+    /*
+      What a type may name besides WE's own: read from the same place as `present`. The space on
+      screen's loaded catalog once it has loaded; otherwise the target space's own records and its
+      own classes, never another space's live state. Without the classes, a type with a relation to
+      the space's `Message` was refused as naming an unknown class.
+    */
+    const ownClasses = loaded || !types.length ? [] : ((await ports.foreignEntries(dataset).catch(() => [])) ?? []);
     const adopted: ShapeInput[] = [];
     let refused = false;
     for (const type of types) {
@@ -999,7 +1014,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
           problems.push(`it already has a kind of record called "${type.name}" that this app did not bring`);
         continue;
       }
-      const known = loaded ? untrack(() => knownEntityNames()) : [...knownEntityNamesOf([], []), ...present.keys()];
+      const known = loaded
+        ? untrack(() => knownEntityNames())
+        : [...knownEntityNamesOf([], ownClasses), ...present.keys()];
       const gate = validateManifest(type.manifest, {
         externalEntities: [...known, ...names.filter((name) => name !== type.name)],
       });

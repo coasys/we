@@ -81,6 +81,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     },
   };
 
+  /** The space's own classes as the dataset store gives them: read at once, unless a case says. */
+  let foreign: { list: () => { name: string }[]; loaded: () => boolean };
+
   function mount(): ShapeStore {
     let store!: ShapeStore;
     const [dataset, writeDataset] = reactivity.signal<AppDataset | null>(space('garden'));
@@ -102,8 +105,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: dataset,
             isWeSpace: weSpace,
-            currentDatasetEntities: () => [],
-            currentDatasetEntitiesLoaded: () => true,
+            currentDatasetEntities: () => foreign.list() as never,
+            currentDatasetEntitiesLoaded: () => foreign.loaded(),
             datasets: () => [space('garden'), space('orchard')],
           },
         });
@@ -119,6 +122,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     hints = new Map();
     llm = false;
     gates = new Map();
+    foreign = { list: () => [], loaded: () => true };
     models = new Map([
       [
         'garden',
@@ -316,6 +320,76 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       [],
     );
     expect(models.get('garden')!.filter((s) => s.name === 'Seed')).toHaveLength(1);
+  });
+
+  it('checks a model against the space’s own classes, waiting for them after a switch', async () => {
+    // A model with a relation to the space's own `Message`, which only the space's classes name.
+    const linked = draftToManifest(
+      {
+        ...emptyShapeDraft(),
+        name: 'Reply',
+        members: [
+          draftMember({ name: 'title', required: true }),
+          draftMember({ kind: 'relationship', name: 'about', target: 'Message' }),
+        ],
+      },
+      'reply-uuid',
+    );
+    if (!linked.ok) throw new Error(linked.errors.join('; '));
+    models.get('garden')!.push({
+      id: 'record-Reply',
+      name: 'Reply',
+      description: '',
+      icon: '',
+      shapeId: 'we://shapes/reply',
+      version: 1,
+      forkedFrom: '',
+      manifest: linked.manifest,
+      editable: true,
+    });
+    const [classes, setClasses] = reactivity.signal<{ name: string }[]>([]);
+    const [read, setRead] = reactivity.signal(false);
+    foreign = { list: classes, loaded: read };
+
+    const store = mount();
+    await flush();
+    // Not yet read: the models wait rather than being checked against nothing.
+    expect(store.shapesLoaded()).toBe(false);
+
+    setClasses([{ name: 'Message' }]);
+    setRead(true);
+    await flush();
+    expect(store.shapesLoaded()).toBe(true);
+    expect(store.spaceShapes().find((shape) => shape.name === 'Reply')?.problems).toEqual([]);
+  });
+
+  it('lets a bundle’s type name a class of the space it is added to, before that space is read', async () => {
+    const linked = draftToManifest(
+      {
+        ...emptyShapeDraft(),
+        name: 'Reply',
+        members: [
+          draftMember({ name: 'title', required: true }),
+          draftMember({ kind: 'relationship', name: 'about', target: 'Message' }),
+        ],
+      },
+      'reply-uuid',
+    );
+    if (!linked.ok) throw new Error(linked.errors.join('; '));
+    const own = schemas.foreignEntries;
+    // The space it goes to holds `Message`; no space's loaded catalog says so.
+    (schemas as { foreignEntries: unknown }).foreignEntries = async (dataset: { id: string }) =>
+      dataset.id === 'orchard' ? [{ name: 'Message' }] : [];
+    try {
+      const store = mount();
+      await flush();
+      expect(
+        await store.addRecordTypes('chat-app', [{ name: 'Reply', manifest: linked.manifest }] as never, 'orchard'),
+      ).toEqual([]);
+      expect(models.get('orchard')?.map((shape) => shape.name)).toEqual(['Reply']);
+    } finally {
+      (schemas as { foreignEntries: unknown }).foreignEntries = own;
+    }
   });
 
   it('adds nothing twice while the space on screen is still being read', async () => {
