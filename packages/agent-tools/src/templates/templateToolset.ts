@@ -371,9 +371,7 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
   const slug = newSlug(name);
   // A view for a slot starts as one that draws what the slot hands over and shows it its subject.
   const starter = (): TemplateSchema =>
-    draws?.length
-      ? slotViewStarter({ name, accepts: draws[0] })
-      : (starterTemplate(role, name, segmentOf(name)) as TemplateSchema);
+    draws?.length ? slotViewStarter({ name, accepts: draws[0] }) : starterTemplate(role, name, segmentOf(name));
   const base = (given ? structuredClone(given) : starter()) as TemplateSchema;
   const { author: _previous, ...design } = base;
   // Description and icon are required of every template; a schema written without them gets them blank.

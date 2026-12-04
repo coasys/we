@@ -1971,6 +1971,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: [],
   }),
   c({
+    id: 'shell.start-view',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new view for a slot makes nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.startView',
+    args: [{ id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' } }],
+  }),
+  c({
     id: 'shell.enter-template-editing',
     contract: 'shell',
     note: 'Asking to edit a copy of the template on screen opens the host’s dialog for one, and changes nothing a template reads.',
