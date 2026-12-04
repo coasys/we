@@ -57,6 +57,11 @@ export interface TemplateAcceptance {
   schema: TemplateSchema | null;
   /** Why it was refused, for a log or an install dialog. Empty when accepted. */
   refusals: string[];
+  /**
+   * What the first refusal says, without whose template it is (`is not a valid schema`), so a caller
+   * that knows the template by another name (the library's) can say it under that name.
+   */
+  refusedAs?: string;
   /** Admitted, but these references will resolve to nothing. */
   blocked: SurfaceReference[];
   /**
@@ -113,7 +118,8 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
       .map((error) => `${error.path}: ${error.message}`);
     return {
       schema: null,
-      refusals: [`${templateLabel(options.origin, identityOf(decoded))} is not a valid schema`, ...detail],
+      refusals: [`${templateLabel(options.origin, templateIdentityOf(decoded))} is not a valid schema`, ...detail],
+      refusedAs: 'is not a valid schema',
       blocked: [],
       groups: [],
       refusedElements: [],
@@ -127,9 +133,10 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
     return {
       schema: null,
       refusals: [
-        `${templateLabel(options.origin, identityOf(decoded))} needs what this deployment does not have`,
+        `${templateLabel(options.origin, templateIdentityOf(decoded))} needs what this deployment does not have`,
         `${name ? `"${name}"` : 'It'} needs the ${modules} module${missing.length === 1 ? '' : 's'}, which this deployment does not have`,
       ],
+      refusedAs: 'needs what this deployment does not have',
       blocked: [],
       groups: [],
       refusedElements: [],
@@ -202,14 +209,16 @@ export interface TemplateIdentity {
 
 /** `Template "Coasys" (coasys) from your library` — as much of the name and id as is known. */
 function templateLabel(origin: string, template: TemplateIdentity = {}): string {
-  const name = template.name?.trim();
-  const id = template.id?.trim();
+  // Only text names a template: a stored record can say anything, and a warning must not throw.
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const name = text(template.name);
+  const id = text(template.id);
   const who = name ? `"${name}"${id && id !== name ? ` (${id})` : ''}` : id ? `"${id}"` : '';
   return `Template ${who ? `${who} ` : ''}from ${origin}`;
 }
 
 /** The name and id a decoded template gives itself, read without trusting its shape. */
-function identityOf(decoded: unknown): TemplateIdentity {
+export function templateIdentityOf(decoded: unknown): TemplateIdentity {
   if (!decoded || typeof decoded !== 'object') return {};
   const { id, meta } = decoded as { id?: unknown; meta?: { name?: unknown } };
   return {
@@ -232,8 +241,13 @@ export function describeAcceptance(
   origin: string,
   template?: TemplateIdentity,
 ): string[] {
-  const label = templateLabel(origin, template ?? (acceptance.schema ? identityOf(acceptance.schema) : undefined));
+  const label = templateLabel(
+    origin,
+    template ?? (acceptance.schema ? templateIdentityOf(acceptance.schema) : undefined),
+  );
   const lines = [...acceptance.refusals];
+  // Named as the caller knows it, rather than as the refused schema names itself.
+  if (template && acceptance.refusedAs && lines.length) lines[0] = `${label} ${acceptance.refusedAs}`;
   const paths = (references: SurfaceReference[]) => references.map((reference) => reference.path).join(', ');
 
   const notGranted = acceptance.blocked.filter((reference) => reference.group !== null);

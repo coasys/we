@@ -258,6 +258,28 @@ describe('the console lines a blocked template is reported with', () => {
     ]);
   });
 
+  it('names a refused template as the caller knows it, keeping the detail', () => {
+    // A library record named "My Coasys" whose broken schema calls itself "Test".
+    const accepted = acceptTemplate({ type: 'Column', meta, children: 'not a list' }, { origin: 'your library' });
+    const lines = describeAcceptance(accepted, 'your library', library);
+    expect(lines[0]).toBe('Template "My Coasys" (my-coasys) from your library is not a valid schema');
+    expect(lines.slice(1)).toEqual(accepted.refusals.slice(1));
+    expect(lines.length).toBeGreaterThan(1);
+  });
+
+  it('does not throw on a stored record whose name or id is not text', () => {
+    const accepted = acceptTemplate(
+      { type: 'Column', id: 42, meta: { ...meta, name: 7 }, children: 'not a list' },
+      {
+        origin: 'your library',
+      },
+    );
+    expect(() => describeAcceptance(accepted, 'your library', { id: 42, name: 7 } as never)).not.toThrow();
+    expect(describeAcceptance(accepted, 'your library', { id: 42, name: 7 } as never)[0]).toBe(
+      'Template from your library is not a valid schema',
+    );
+  });
+
   it('falls back to the name the schema gives itself', () => {
     const accepted = acceptTemplate(
       wellFormed([{ type: 'we-text', props: { children: { $: 'spaceStore.currentSpace.name' } } }]),

@@ -26,7 +26,7 @@ import type { TemplateMeta, TemplateSchema } from '@we/schema-shared';
 import { TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
 
 import { APP_TIER, type CapabilityGroup, CHROME_TIER, SPACE_TIER } from '../../registries/templateSurface';
-import { acceptTemplate, describeAcceptance, describeRefusal } from '../../templateAcceptance';
+import { acceptTemplate, describeAcceptance, describeRefusal, templateIdentityOf } from '../../templateAcceptance';
 import { stampText } from '../../templateSync';
 import type { RefusedTemplate, TemplateStore, TemplateSwitcherGroup, TemplateSwitcherItem } from '../TemplateStore';
 import { signalOn, type TemplateContext } from './context';
@@ -291,10 +291,8 @@ export function createTemplateLibrary(ctx: TemplateContext) {
         // aged, and a structurally broken one blanks the app just as thoroughly.
         const accepted = acceptTemplate(raw, { origin: 'your library', grants: libraryTier(raw) });
         // Named by what the library lists it as, so a warning leads to the template to fix.
-        const identity = {
-          name: template.name || (raw as Partial<TemplateSchema>).meta?.name,
-          id: (raw as Partial<TemplateSchema>).id || template.id,
-        };
+        const own = templateIdentityOf(raw);
+        const identity = { name: template.name || own.name, id: own.id || template.id };
         if (!accepted.schema) {
           console.warn(describeAcceptance(accepted, 'your library', identity).join('\n'));
           refusedRecords.set(template.id, template);
@@ -377,7 +375,8 @@ export function createTemplateLibrary(ctx: TemplateContext) {
       // skips the template rather than the space.
       const origin = `space "${dataset.name ?? dataset.id}"`;
       const accepted = acceptTemplate(raw, { origin, grants: SPACE_TIER });
-      const identity = { name: template.name || raw.meta?.name, id: raw.id || template.id };
+      const own = templateIdentityOf(raw);
+      const identity = { name: template.name || own.name, id: own.id || template.id };
       if (!accepted.schema) {
         console.warn(describeAcceptance(accepted, origin, identity).join('\n'));
         continue;
