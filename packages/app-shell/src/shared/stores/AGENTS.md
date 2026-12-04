@@ -24,7 +24,7 @@ Read state in an expression ({ "$": "storeName.member" }) and call actions with 
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
 Host contracts come first. A contract's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.myMentions) works only in WE: it is WE-host-only, the validator reports it (an error in a template that writes meta.requires.contracts), and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.
-- navigation (navigation 0.4.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
+- navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.2.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, reactionOrders, holdReactionOrder
 - layout (layout 0.1.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, resetTemplateLayout
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
@@ -37,7 +37,7 @@ Host contracts come first. A contract's members are written under its namespace 
 - history (history 0.1.0): of, undo, redo
 - shell (shell 0.3.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
-navigation (the navigation contract, 0.4.0):
+navigation (the navigation contract, 0.5.0):
 - State:
   - currentPath: string (the current route path)
   - segments: string[] (currentPath split by "/", e.g. ["/foo/bar"] → ["foo", "bar"])
@@ -51,7 +51,7 @@ navigation (the navigation contract, 0.4.0):
   - back(): goes back one entry, the browser's own way. Use it on a page reached from several places — a record page is opened from a list, from a search and from a link somebody sent, and only one of those has a parent worth guessing. Does nothing at the start of the session's history
   - navigateToSpace(spaceId: string, view?: string): navigates to a space — accepts a dataset id or a shared id (sharedUrl without its scheme prefix); pre-loads space templates before switching so the template and data arrive together
   - openRecordRef(ref: string): goes to whatever a record reference names — the space, and the record's own page within it. Takes the whole `we:…` reference rather than its parts, so nothing outside the host restates where a record's page lives. A reference naming only a dataset opens the space; a relative one (`we:./…`) resolves against the space on screen; a person has no page, so nothing happens
-  - joinSpace(link: string): asks to join the space a link names — a share link, the backend's own address, or the id from either. The host asks the person first, in its own prompt naming the space and saying that joining shares who they are with its members; nothing happens until they agree, and a refusal is the nothing a blocked action answers, so onSuccess fires only on a join — chain navigation.navigateToSpace there to go to the space. Needs a press
+  - joinSpace(link: string): asks to join the space a link names — a share link, the backend's own address, or the id from either. The host asks the person first, in its own prompt naming the space and saying that joining shares who they are with its members; nothing happens until they agree, and a refusal is the nothing a blocked action answers, so onSuccess fires only on a join. A join goes to the space, as navigateToSpace does, unless the address already names it, which is kept — chain navigation.navigateToSpace with a view there to go to one of its pages. Needs a press
 
 viewState (the view-state contract, 0.2.0):
 - State:
@@ -305,6 +305,10 @@ editorStore (WE-host-only):
   - forkApp(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited
   - confirmPicker(name: string, icon: string, destination: 'personal' | 'space'): creates the fork or fresh template and enters editing on it
   - cancelPicker(): closes the picker without creating anything
+  - close(): closes the AI panel — its dock’s close button
+  - closeCodePanel(): closes the code panel — its dock’s close button
+  - closeThemePanel(): closes the theme panel — its dock’s close button
+  - toggleVisualPanel(): opens or closes the visual properties panel
 
 identityStore (WE-host-only):
 - State:

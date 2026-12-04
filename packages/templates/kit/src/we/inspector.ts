@@ -1341,6 +1341,12 @@ export interface InspectorPanelOptions {
    * host's space settings at that workflow, where the host has them.
    */
   workflowsPath?: SchemaProp;
+  /**
+   * How the trash in its header deletes, given an expression for `[{ recordId, recordType }]`: for
+   * an inspector beside a canvas, the canvas's own delete (`canvasDelete`), so the canvas's undo
+   * forgets the card along with it. Without one, `record.delete`.
+   */
+  deleteRecords?: (records: string) => SchemaProp;
 }
 
 /**
@@ -1358,6 +1364,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
     empty = 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
     close,
     workflowsPath,
+    deleteRecords,
   } = opts;
   return {
     type: 'Column',
@@ -1592,9 +1599,10 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
             no field the generated editor will touch, so the pencil is hidden for a note, and a note
             is certainly deletable.
 
-            `record.delete` rather than a store action, for `nodeActions`' reason — the host's own
-            confirmation stands in front of it, so a template arriving from a stranger does not get
-            to decide whether deleting asks first.
+            `record.delete` (or the caller's `deleteRecords`, a declared destructive operation)
+            rather than a store action, for `nodeActions`' reason — the host's own confirmation
+            stands in front of it, so a template arriving from a stranger does not get to decide
+            whether deleting asks first.
           */
             {
               type: '$if',
@@ -1628,10 +1636,9 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                         query's own `when` and `limit: 1` already answer honestly. `nodeActions`'
                         delete makes the same non-choice, one surface along.
                       */
-                        onClick: {
-                          $invoke: 'record.delete',
-                          args: [{ $: CARD_TYPE }, { $: 'navigation.params.card' }],
-                        },
+                        onClick: deleteRecords
+                          ? deleteRecords(`[{ recordId: navigation.params.card, recordType: ${CARD_TYPE} }]`)
+                          : { $invoke: 'record.delete', args: [{ $: CARD_TYPE }, { $: 'navigation.params.card' }] },
                       },
                       children: [{ type: 'we-icon', props: { name: 'trash' } }],
                     },

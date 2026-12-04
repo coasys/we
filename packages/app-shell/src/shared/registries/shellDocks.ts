@@ -46,9 +46,12 @@ export function registerShellDocks(): void {
     id: SPACE_SETTINGS_DOCK_ID,
     moduleId: SHELL_DOCK_STORE_ID,
     edge: 'spaceSettingsEdge',
-    close: 'closeSpaceSettings',
-    // Not a module, so its store is not under `modules.<id>` — see `DockEntry.storeRef`.
-    storeRef: 'shellStore',
+    /*
+      Written out under the `shell` contract, where chrome's bag holds it, rather than as a key on
+      the shell store: a contract member is not reachable under its store, so the frame's close
+      drawn as `shellStore.closeSpaceSettings` took the click and did nothing.
+    */
+    closeAction: { $invoke: 'shell.closeSpaceSettings' },
     node: spaceSettingsPanel,
     order: 24,
   });

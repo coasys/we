@@ -3056,16 +3056,24 @@
       "wiring": true
     },
     "editorStore.close": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "editorStore.closeCodePanel": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "editorStore.closeThemePanel": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "editorStore.toggleVisualPanel": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "chatStore.sheet": {
       "wiring": true
