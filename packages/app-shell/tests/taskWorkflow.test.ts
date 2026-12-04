@@ -89,7 +89,12 @@ describe('asking for a move', () => {
   beforeEach(async () => {
     signedIn = ANA;
     states = [{ slug: 'todo' }, { slug: 'doing' }, { slug: 'done', approvals: 2 }];
-    actions = createTaskWorkflowActions({ dataset: () => dataset, port: () => port, states: () => states });
+    actions = createTaskWorkflowActions({
+      dataset: () => dataset,
+      port: () => port,
+      states: () => states,
+      elapsed: () => 0,
+    });
     await port.install(dataset, compileTaskWorkflow(states)!);
   });
 
@@ -258,6 +263,7 @@ describe('a rule over the states, and what must be there', () => {
       port: () => counting,
       states: () => DEFAULTS,
       rule: () => 'next',
+      elapsed: () => 0,
     });
     await port.install(dataset, compileTaskWorkflow(DEFAULTS, 'next')!);
     expect(await actions.move('task', 'todo', 'done')).toBe('not-allowed');

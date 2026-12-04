@@ -93,7 +93,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
 - Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)
-- Settings: `iceServers` (string; deployment, space, agent) — ICE servers
 - Presence activities: `call` { id: string, anchor: object, media: object, record: string, continued: boolean, topology: object }
 
 ### Transcription (`transcribe`)
@@ -177,6 +176,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - dismissChange — Dismisses one suggested change, leaving the record as it was.
   - editProposal — Opens one suggestion for editing, seeded with what the model proposed.
   - editUtterance — Corrects the words on a line of the transcript, marking a spoken line as corrected.
+  - exportTranscript — Writes a call’s transcript to a text file on this device: one line per thing said, with who said it and when. Takes the call record’s id.
   - flushNow — Writes what has been heard so far without waiting for the buffer to fill.
   - interpret — Runs one interpretation pass over the call this agent is transcribing.
   - interpretCollection — Runs one interpretation pass over any call’s record, by id.
@@ -197,8 +197,8 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
 - Panels (`meta.panels[].dock`): `transcript` "Transcript" (module-owned openness), `interpretation` "Interpretation" (module-owned openness)
 - Settings: `recordCalls` (boolean; deployment, agent, space, agent-in-space) — Record calls automatically; `timelineOrder` (enum; agent) — Newest messages
 - Presence activities: `transcribe` { id: string, recording: boolean, anchor: object, collection: string }
-- Functions:
-  - threadLines(options) — A page of a conversation’s lines with every reply to them, each once, in time order — newest first when `newestFirst` is true. A reply is a child of nothing: it is in the `thread` of the line it answers, so read the page with `include: { thread: true }` and this flattens each line’s thread in beside it, leaving out any call held about a line. Each reply carries `replyTo: { id, author, text }`, its direct parent, for the quote drawn above it, and a line with marks carries `content` — the one block a BlockRenderer draws it from. Options: rows (the page), newestFirst (boolean).  e.g. threadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })
+- Functions (a call names this module in meta.requires):
+  - transcribeThreadLines(options) — A page of a conversation’s lines with every reply to them, each once, in time order. A reply is a child of nothing: it is in the `thread` of the line it answers, and this flattens each line’s thread in beside it, leaving out any call held about a line. Each reply carries `replyTo: { id, author, text }`, its direct parent, for the quote drawn above it, and a line with marks carries `content`, the one block a BlockRenderer draws it from. Answers Line[]. Options: rows (Line[]) — The page, read with `include: { thread: true }`; newestFirst? (boolean) — Newest first rather than oldest  e.g. transcribeThreadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })
 
 ### Feed (`feed`)
 Everything said and written in a space, and what was found in it, in one stream.
@@ -309,6 +309,11 @@ A general-purpose graph engine — knowledge maps, schema maps, hierarchies and 
 - No store: everything this module does is declared.
 - Parts: `graph.schemaMap`, `graph.contentTree`, `graph.staticDiagram`, `graph.knowledgeMapPosts`
 - Components: GraphView
+- Functions (a call names this module in meta.requires):
+  - graphVoices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody’s say. Answers { did, name, avatar, cards, mean, weight, share, mine, pretend }[]. Options: summary ({ type, voices }) — What a GraphView’s onSeedSummary reported: the canvas seed’s summary; param? (string) — The weights as the address holds them, `did=50,did=0`; profiles (Profile[]) — The members’ profiles; me? (string) — The viewer’s DID  e.g. graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })
+  - graphVoicesParam(options) — The weights address form with one voice changed, or, with `only` and `voices`, every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address. Answers string. Options: param? (string) — The weights as the address holds them; did? (string) — The voice to change; weight? (number) — Its new weight, 0–100; only? (string) — A DID to keep at full while every other voice is silenced; voices? (Voice[]) — The listed voices, for `only`  e.g. graphVoicesParam({ param: local.voices, did: voice.did, weight: event.detail })
+  - graphTreeSpines(options) — The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them. Answers { label, value, icon, group }[]. Options: kinds (RelationshipType[]) — The space’s named connection kinds, from a query; shapes? (Shape[]) — The models the space adopted; foreign? (Entity[]) — The models of a foreign dataset  e.g. graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })
+  - graphTreeSpine(options) — A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine. Answers { kind, value, selector, offSpine, relations }. Options: value (string) — The picker’s value  e.g. graphTreeSpine({ value: local.spine }).selector
 
 ### Flux (`flux`)
 Reads conversations a Flux community keeps, in a space synced in from Flux.
@@ -326,8 +331,8 @@ Ask the space a question and watch the answer arrive.
   - vote — Casts this agent’s vote on a poll, or changes it — one vote per person per poll.
 - Parts: `polls.pollCard` (needs block — the Poll record to show), `polls.pollComposer`
 - Settings: `revealBeforeVoting` (boolean; space) — Show counts before voting
-- Functions:
-  - tally(options) — Votes counted per choice — { option, count, share, leading, mine }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices), me (identity.ownDids — the reader’s votes from any of their devices count once, as the newest, and that choice is the row marked mine). Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals.  e.g. tally({ votes: local.votes, options: block.options, me: identity.ownDids })
+- Functions (a call names this module in meta.requires):
+  - pollsTally(options) — Votes counted per choice: one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals. Answers { option, count, share, leading, mine }[]. Options: votes (Vote[]) — The poll’s votes, from a query; options (string) — The poll’s choices, comma-separated; me? (string[]) — Every DID that is the reader (`identity.ownDids`): their votes from any of their devices count once, as the newest, and that choice is the row marked `mine`  e.g. pollsTally({ votes: local.votes, options: block.options, me: identity.ownDids })
 - Views (sections a space enables): `polls` "Polls" at /polls
 - Blocks: Poll (`_type: "poll"`, drawn by `polls.pollCard`)
 - Entities (queryable with $query):

@@ -4,7 +4,7 @@ import { RECORD_ROUTE_PATH } from '@we/template-views';
 /**
  * Where a record reference sends you, as a pure function over the reference and the route.
  *
- * Pure and separate for the reason `dockGeometry.ts` is: every previous failure of the record route
+ * Pure and separate for the reason `kernels/dockLayout.ts` is: every previous failure of the record route
  * was two literals disagreeing, and none of them failed anything — an unmatched route lands on the
  * template's catch-all, which is a working page that says nothing about why. A decision worth
  * testing has to be reachable without a store, a router or a browser.

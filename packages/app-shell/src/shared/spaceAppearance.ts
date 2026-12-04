@@ -4,8 +4,8 @@
  * Two parties decide: the community, in the space's own record (`Space.defaultTemplateId`,
  * `defaultThemeId`), and this agent, in a private override per space (`SpacePreference.templateId`,
  * `themeId`) holding a concrete id, `AGENT_DEFAULT` ("whatever my own default is") or `FOLLOW_SPACE`.
- * The space store holds both and lends them as a `SpaceAppearance`; the template and theme stores
- * resolve what applies. The rules are the pure functions here and in `themeResolution.ts`, so they
+ * The space store holds both and lends them as a `SpaceAppearance` to the `appearance` part the
+ * template and theme stores share (`stores/appearance.ts`), which resolves what applies. The rules are the pure functions here and in `themeResolution.ts`, so they
  * can be stated and tested apart from any store.
  */
 import { AGENT_DEFAULT, FOLLOW_SPACE } from '@we/entities';

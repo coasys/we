@@ -45,8 +45,9 @@ import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
  * is appended by use, so a new type appears rather than being dropped. An empty or absent `order`
  * means nobody has settled one, and the live order is the answer.
  *
- * WHO settles it is the host, not the template: see `signalOrder`, and the note there about why a
- * `$localState` snapshot cannot survive the subscription that a reaction itself triggers.
+ * Nothing here remembers an order: the same options give the same answer. Who settles one, and holds
+ * it across the subscription a reaction itself triggers (which remounts the row, so a `$localState`
+ * snapshot cannot), is the caller's business; the function only honours what it is handed.
  *
  * Total, like every function an expression can call.
  */

@@ -16,6 +16,6 @@ export class DividerBlock extends WeNode {
   @Property({ through: 'we://style' })
   style: string = 'solid';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 }

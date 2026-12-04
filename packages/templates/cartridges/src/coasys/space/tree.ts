@@ -147,7 +147,11 @@ const addButton = (label: string, onClick: SchemaProp): SchemaNode => ({
  * space starts as one integrated conversation, and channels of its own come later, each a whole
  * space in miniature. Nothing here makes one yet.
  */
-const feedRow = treeRow({ value: { $: "'channel|' + spaceStore.root" }, label: 'Feed', icon: 'chats-circle' });
+const feedRow = treeRow({
+  value: { $: "'channel|' + spaceSettings.currentSpace.root" },
+  label: 'Feed',
+  icon: 'chats-circle',
+});
 
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
@@ -221,8 +225,8 @@ const calls = group(
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
 
 /** A flow is chosen on the flows page — its row, under Social DNA's Flows, is the one lit. */
-const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && workflowStore.open`;
-const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'workflowStore.closeWorkflow' } as SchemaProp };
+const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && navigation.params.flow`;
+const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'navigation.setParam', args: ['flow', ''] } as SchemaProp };
 
 /** Social DNA's Flows: open while saved open, or while a flow is chosen. */
 const FLOWS_HELD = holding('dnagroup|flows', [flowChosen]);
@@ -244,7 +248,7 @@ const activeFlows = group(
   [
     {
       type: '$each',
-      props: { items: { $: 'workflowStore.active' }, as: 'run' },
+      props: { items: { $: 'workflows.active' }, as: 'run' },
       children: [
         treeRow({
           nested: true,
@@ -260,7 +264,7 @@ const activeFlows = group(
       ],
     },
   ],
-  { count: 'count(workflowStore.active)' },
+  { count: 'count(workflows.active)' },
 );
 
 /** The flows written for this space, under Social DNA: a row each, opening it, and the + that writes another. */
@@ -490,7 +494,7 @@ const templatesGroup = group(
   {
     nested: true,
     count: `count(${SPACE_TEMPLATE_CHOICES})`,
-    action: newButton('New template', { $invoke: 'editorStore.startFresh' }),
+    action: newButton('New template', { $invoke: 'shell.startFresh' }),
   },
 );
 
@@ -507,7 +511,7 @@ const themesGroup = group(
   ],
   {
     count: `count(${SPACE_THEME_CHOICES})`,
-    action: newButton('New theme', { $invoke: 'themeStore.startThemeFork' }),
+    action: newButton('New theme', { $invoke: 'shell.startThemeFork' }),
   },
 );
 
@@ -574,10 +578,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "event.detail.value == 'group|workflows'" },
-      then: [
-        { $invoke: 'workflowStore.closeWorkflow' },
-        { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
-      ],
+      then: { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
     },
   },
   // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
@@ -602,10 +603,10 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'workflow|')" },
-      then: [
-        { $invoke: 'workflowStore.openWorkflow', args: [{ $: ROW_ID }] },
-        { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
-      ],
+      then: {
+        $invoke: 'navigation.navigate',
+        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${ROW_ID} } }` }],
+      },
     },
   },
   /*
@@ -617,13 +618,10 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'run|')" },
-      then: [
-        { $invoke: 'workflowStore.openWorkflow', args: [{ $: RUN_WORKFLOW }] },
-        {
-          $invoke: 'navigation.navigate',
-          args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { card: ${RUN_RECORD} } }` }],
-        },
-      ],
+      then: {
+        $invoke: 'navigation.navigate',
+        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
+      },
     },
   },
   {
@@ -732,7 +730,13 @@ const header: SchemaNode = {
             size: 'md',
             square: true,
             label: 'Space settings',
-            onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+            onClick: {
+              $if: {
+                condition: { $: 'shell.spaceSettingsOpen' },
+                then: { $invoke: 'shell.closeSpaceSettings' },
+                else: { $invoke: 'shell.openSpaceSettings' },
+              },
+            },
           },
           children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
         },
@@ -779,7 +783,7 @@ const purpose: SchemaNode = {
             p: '300',
             r: 'surface',
             border: '1px dashed border-strong',
-            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
+            onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
           },
           children: [
             {
@@ -819,10 +823,10 @@ const findOrAsk: SchemaNode = {
             condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing && trim(local.findQuery)" },
             then: [
               {
-                $invoke: 'chatStore.openChat',
+                $invoke: 'shell.openChat',
                 args: [
                   {
-                    $: `{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
+                    $: `{ spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
                   },
                 ],
               },
@@ -886,7 +890,7 @@ export const newChannelDialog = (openLocal: string): SchemaNode =>
       args: [
         'CollectionBlock',
         { kind: 'channel', title: { $: 'trim(local.channelName)' } },
-        { parent: { id: { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+        { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
       ],
     },
   });
@@ -895,10 +899,10 @@ export const newChannelDialog = (openLocal: string): SchemaNode =>
 export const SUB_CHANNELS = {
   entity: 'CollectionBlock',
   where: { kind: 'channel' },
-  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceStore.root' } },
+  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceSettings.currentSpace.root' } },
   order: { createdAt: 'asc' },
   limit: 100,
-  when: { $: 'spaceStore.root' },
+  when: { $: 'spaceSettings.currentSpace.root' },
 };
 
 /**

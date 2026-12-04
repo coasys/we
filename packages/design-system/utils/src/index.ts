@@ -20,6 +20,7 @@ import { tierQuery } from './surface';
 
 export * from './color';
 export * from './colorValue';
+export * from './fileHold';
 export * from './record';
 export * from './safeHref';
 export * from './saveFile';

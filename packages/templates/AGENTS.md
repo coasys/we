@@ -41,17 +41,17 @@ on an optional module — it resolves to nothing where the module is not install
 Iterating over store data:
 {
   "type": "$each",
-  "props": { "items": { "$": "spaceStore.personalSpaces" }, "as": "space" },
+  "props": { "items": { "$": "navigation.viewNav" }, "as": "section" },
   "children": [
     {
       "type": "we-button",
       "props": {
         "variant": "ghost",
-        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "`/space/${space.uuid}`" }] }
+        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "section.path" }] }
       },
       "children": [
-        { "type": "we-avatar", "props": { "image": { "$": "space.avatar" }, "hash": { "$": "space.uuid" }, "initials": { "$": "space.name" }, "size": "sm" } },
-        { "type": "we-text", "children": [{ "$": "space.name" }] }
+        { "type": "we-icon", "props": { "name": { "$": "section.icon" } } },
+        { "type": "we-text", "children": [{ "$": "section.label" }] }
       ]
     }
   ]
@@ -290,9 +290,9 @@ Signal types (community-specific reactions/votes):
 Signal types are created per-community by the user. Never hardcode signal type UUIDs in schemas.
 Resolve them by slug from a hoisted $queries subscription on the node.
 
-There is no store accessor for signal types, which is the trap: the community's other vocabularies
-DO have one — spaceStore.taskStates, spaceStore.involvementTypes — so the analogy invites a
-spaceStore read that does not exist, and a filter on undefined counts the wrong thing silently.
+There is no contract member for signal types, which is the trap: the community's other vocabularies
+DO have one — vocabulary.taskStates, vocabulary.involvementKinds — so the analogy invites a
+vocabulary read that does not exist, and a filter on undefined counts the wrong thing silently.
 Query the SignalType entity instead, and look the slug up with find().
 
 ALWAYS ask the user: "What slug should I use? (e.g. 'like', 'upvote', 'star')"
@@ -514,17 +514,17 @@ they share an icon, a heading, a width and a button row:
 
 ```ts
 confirmModal({
-  open: { $: 'local.confirmRemoveOpen' },
-  close: { $setLocal: 'confirmRemoveOpen', value: false },
-  title: 'Remove this column?',
-  body: 'The cards in it stay on the board, in the state they are in.',
-  confirmLabel: 'Remove',
-  confirm: { $invoke: 'spaceStore.removeBoardColumn', args: [{ $: 'board.id' }, { $: 'column.id' }] },
+  open: { $: 'local.confirmArchiveOpen' },
+  close: { $setLocal: 'confirmArchiveOpen', value: false },
+  title: 'Archive this workflow?',
+  body: 'Its records keep going through it; it is not offered for anything new.',
+  confirmLabel: 'Archive',
+  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ workflow: { $: 'workflow.name' }, archived: true }] },
 })
 ```
 
 **Never in front of a delete.** The host asks before every destructive action a space template runs
-— `spaceStore.deleteCollection`, `record.delete`, `recordStore.deleteRecords` and the rest —
+— `record.delete`, `recordStore.deleteRecords`, `ops.core.deleteRecords` and the rest —
 in its own words, saying what goes with it. Call one straight from the button. A dialog of your own
 in front of it is a second question about one click, and the validator warns about it.
 
@@ -610,8 +610,8 @@ when there is nothing to lose. A dialog people learn to click through is worse t
   colour — is set from the first frame, so including it makes the guard fire on an untouched form.
 - **A form seeded from a record asks whether it _changed_**, not whether it is filled in:
   `{ "$": "local.titleDraft != call.title" }`, not `{ "$": "local.titleDraft" }`.
-- **Where the fields are not known in advance, a store answers** — `recordStore.recordDraftDirty`,
-  `runtimeStore.aiFormDirty`.
+- **Where the fields are not known in advance, a function answers** — a record form's values are one
+  object local, and `recordFormChanged(…)` over them is the guard's `dirty`.
 - **Leave it off a single-field form** ("name this board"). The guard costs more attention than one
   word is worth.
 
@@ -623,11 +623,21 @@ outside the scroll region, sharing the modal's padding and gap, while the defaul
 
 ### Composing a post — the BlockComposer save handshake
 
-`BlockComposer` is **pull-based**. Its `onSave` does *not* fire when the user types or when a modal
-closes — it fires when somebody calls the composer's own `save()`, which it hands out exactly once
-through `onReady`. So the sequence is: `onReady` stores that function in a **`function`-typed**
-`$localState` field, the button calls it with `$callLocal`, `save()` serializes the tree, and
-`onSave` runs the action with the tree as `arg`.
+`BlockComposer` **writes the post itself.** Say what it is writing and it plans the post's block
+ids, reads what a reply threads under, and saves it as the person signed in:
+
+- a new post: `kind` (`"post"`, `"reply"`, `"message"`) and where it goes — `container` (a
+  channel, or the space's own collection, `{ "$": "spaceSettings.currentSpace.root" }`) or
+  `respondsTo` (the record a reply answers);
+- an edit: `post`, the post's id, with `editorState` to open on.
+
+`onSaved` runs once it has landed, with the post's id as `arg`; `onSaveFailed` runs when it did
+not, after the person has been told why. A template never writes a post with an action of its own.
+
+The save is **pull-based**: it does *not* happen when the user types or when a modal closes — it
+happens when somebody calls the composer's own `save()`, which it hands out exactly once through
+`onReady`. So the sequence is: `onReady` stores that function in a **`function`-typed**
+`$localState` field, and the button calls it with `$callLocal`.
 
 ```json
 {
@@ -641,16 +651,14 @@ through `onReady`. So the sequence is: `onReady` stores that function in a **`fu
     {
       "type": "BlockComposer",
       "props": {
+        "kind": "post",
+        "container": { "$": "spaceSettings.currentSpace.root" },
         "onReady": { "$setLocal": "savePost", "value": { "$": "event.save" } },
-        "onSave": [
-          { "$setLocal": "submitting", "value": true },
-          {
-            "$invoke": "spaceStore.createPost",
-            "args": [{ "$": "arg" }],
-            "onSuccess": [{ "$setLocal": "composeOpen", "value": false }],
-            "onFinally": [{ "$setLocal": "submitting", "value": false }]
-          }
-        ]
+        "onSaved": [
+          { "$setLocal": "submitting", "value": false },
+          { "$setLocal": "composeOpen", "value": false }
+        ],
+        "onSaveFailed": { "$setLocal": "submitting", "value": false }
       }
     },
     {
@@ -659,7 +667,7 @@ through `onReady`. So the sequence is: `onReady` stores that function in a **`fu
         "variant": "solid",
         "loading": { "$": "local.submitting" },
         "disabled": { "$": "local.submitting" },
-        "onClick": { "$callLocal": "savePost" }
+        "onClick": [{ "$setLocal": "submitting", "value": true }, { "$callLocal": "savePost" }]
       },
       "children": ["Post"]
     }
@@ -667,15 +675,18 @@ through `onReady`. So the sequence is: `onReady` stores that function in a **`fu
 }
 ```
 
-**Do not** wire the button straight to the action against a `draft` local the composer was expected
-to fill in. That spelling typechecks, validates, renders — and posts `null`, surfacing as
-`Cannot read properties of null (reading 'type')` from inside `persistNode`, several frames from
-the cause. And because `onReady` is optional, omitting it makes the composer render a floppy-disk
-save button of its own, so the screen ends up with two buttons and only the unexpected one works.
-(`we-validate-schemas` rejects `onSave` without `onReady`.)
+**Do not** wire the button straight to an action against a `draft` local the composer was expected
+to fill in: the document is inside the editor, and nothing outside it can read it. And because
+`onReady` is optional, omitting it makes the composer render a floppy-disk save button of its own,
+so the screen ends up with two buttons. A composer whose document is not a post on its own — a card
+composed onto a canvas with its place — hands the tree to `onSave` as `arg` instead
+(`we-validate-schemas` rejects `onSave` without `onReady`).
 
-`{ "$": "arg" }` goes wherever the action wants it — first for `createPost(json, options)`, second for
-`updatePost(postId, json)`.
+**Taking a post back** is `ops.core.deletePost` with the post and its blocks, which needs no
+question: it removes only what the person wrote. It is refused (`result.code` is
+`othersBuiltOnIt`) when somebody else has replied to it, is on it, or reacted to something in it —
+then a moderator may delete it with `ops.core.deleteRecords`, which the host asks about. The kit's
+`deletePost` handler does both.
 
 **Prefer `composerModal` from `@we/template-kit`**, which owns all of the above; write it out by
 hand only when the modal itself needs a different shape.
@@ -739,7 +750,7 @@ somebody renames the thing, which is identity art contradicting the identity.
 
 A community can define a model this morning and record one this afternoon; the feed that lists it
 was written before either. So a card cannot name the fields. It reads how the model asks to be
-shown — `recordStore.displays`, derived from the same declaration the form comes from — and draws
+shown — `entities.displays`, derived from the same declaration the form comes from — and draws
 whatever is there:
 
 ```json
@@ -749,7 +760,7 @@ whatever is there:
   "children": [
     {
       "type": "Card",
-      "$localState": { "display": { "type": "object", "initial": { "$": "recordStore.displays['Sighting']" } } },
+      "$localState": { "display": { "type": "object", "initial": { "$": "entities.displays['Sighting']" } } },
       "children": [
         {
           "type": "$if",
@@ -797,11 +808,11 @@ whatever is there:
 Nothing here names a property of `Sighting`. `row[local.display.title]` reads whichever property the
 declaration (or the derivation) says is the title; the detail rows switch on `field.kind`, which is
 resolved once in the store so a template switches on one word. Add branches for `image`, `url`,
-`color` and `longText` as a layout needs them — the kinds are listed under `recordStore.displays`.
+`color` and `longText` as a layout needs them — the kinds are listed under `entities.displays`.
 
-The `$localState` holding the display is a convenience: `recordStore.displays['Sighting']` could be
+The `$localState` holding the display is a convenience: `entities.displays['Sighting']` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-`recordStore.displays[row.__subjectClass]` — and the same card draws every kind of record the space holds.
+`entities.displays[row.__subjectClass]` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 `ImageBlock` rather than as a string, so `display.media` is empty and `display.mediaRelation`

@@ -7,7 +7,7 @@
  * against them, carried on the viewport it is given; the built-in app declares today's furniture,
  * so nothing moves on day one.
  */
-import { DEFAULT_APP_FRAME, railBand, snapTargetRects } from '@shared/dockGeometry';
+import { DEFAULT_APP_FRAME, railBand, snapTargetRects } from '@shared/kernels/dockLayout';
 import { createAppFrame } from '@shared/registries/appFrame';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { afterEach, describe, expect, it } from 'vitest';

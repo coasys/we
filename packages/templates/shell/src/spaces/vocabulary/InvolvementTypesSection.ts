@@ -21,7 +21,8 @@ import { focusRow } from './focusRow';
  *
  * **What it is offered on.** A kind named "Shepherd" belongs in a task's menu and not beside an
  * event's Going and Maybe. The three choices are the two records WE draws people on today, and
- * anything — a kind a community means for its own models too.
+ * anything — a kind a community means for its own models too. The kind stores a list of entity
+ * names, so the form writes a list of the one it picked, or an empty one for anything.
  *
  * ## Why the defaults are shown but not stored, and retired rather than deleted
  *
@@ -129,12 +130,12 @@ const createModal: SchemaNode = formModal({
   discardWhen: { $: 'local.kindName' },
   submitLabel: 'Add kind',
   submit: {
-    $invoke: 'spaceStore.createInvolvementType',
+    $invoke: 'ops.core.createInvolvementType',
     args: [
       {
         name: { $: 'local.kindName' },
         semantic: { $: 'local.kindSemantic' },
-        appliesTo: { $: 'local.kindAppliesTo' },
+        appliesTo: { $: 'local.kindAppliesTo ? [local.kindAppliesTo] : []' },
         icon: { $: 'local.kindIcon' },
         reflexive: { $: "local.kindReflexive == 'self'" },
       },
@@ -143,7 +144,7 @@ const createModal: SchemaNode = formModal({
 });
 
 /** The kind being edited, found by the slug the row's pencil wrote. */
-const EDITING = 'find(spaceStore.involvementTypes, { slug: local.editInvolvementTypeSlug })';
+const EDITING = 'find(vocabulary.involvementKinds, { slug: local.editInvolvementTypeSlug })';
 
 /** The stored `appliesTo` as the form's select holds it — one entity, or `''` for anything. */
 const APPLIES = `(count(${EDITING}.appliesTo) == 1) ? first(${EDITING}.appliesTo) : ''`;
@@ -190,13 +191,13 @@ const editModal: SchemaNode = formModal({
   },
   submitLabel: 'Save',
   submit: {
-    $invoke: 'spaceStore.updateInvolvementType',
+    $invoke: 'ops.core.updateInvolvementType',
     args: [
-      { $: 'local.editInvolvementTypeSlug' },
       {
+        slug: { $: 'local.editInvolvementTypeSlug' },
         name: { $: 'local.editKindName' },
         semantic: { $: 'local.editKindSemantic' },
-        appliesTo: { $: 'local.editKindAppliesTo' },
+        appliesTo: { $: 'local.editKindAppliesTo ? [local.editKindAppliesTo] : []' },
         icon: { $: 'local.editKindIcon' },
       },
     ],
@@ -287,8 +288,8 @@ const kindRow: SchemaNode = {
             size: 'xs',
             variant: 'ghost',
             onClick: {
-              $invoke: 'spaceStore.setInvolvementTypeRetired',
-              args: [{ $: 'kind.slug' }, { $: '!kind.retired' }],
+              $invoke: 'ops.core.setInvolvementTypeRetired',
+              args: [{ $: '{ slug: kind.slug, retired: !kind.retired }' }],
             },
           },
           children: [
@@ -317,7 +318,7 @@ export const involvementTypesSection: SchemaNode = sectionCard({
       // From the store, for `TaskStatesSection`'s reason: with none written down the list a space uses
       // is the defaults, and a query would show nothing on exactly the spaces that most need explaining.
       type: '$each',
-      props: { items: { $: 'spaceStore.involvementTypes' }, as: 'kind' },
+      props: { items: { $: 'vocabulary.involvementKinds' }, as: 'kind' },
       children: [focusRow('kind', kindRow)],
     },
     createModal,

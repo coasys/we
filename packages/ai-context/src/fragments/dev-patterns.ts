@@ -420,9 +420,12 @@ A need for computation the language lacks is answered on the **code** side of th
   Pure and total: wrong-typed input answers with the empty value of its kind, never a throw. Same
   bar as a component: three real uses, not one. The generated context lists it from the registry, so
   there is no doc to update.
-- **A host source** — a function this deployment registers in
-  \`packages/app-shell/src/shared/sources/index.ts\`, reachable as \`calendarMonth({ … })\`.
-  Catalogued from the registry into the context and known to the validator.
+- **A catalog function** — described in a named, versioned function catalog
+  (\`schema-system/shared/src/catalogs/functions.ts\`) and implemented by this host in
+  \`packages/app-shell/src/shared/sources/index.ts\`, reachable as \`calendarMonth({ … })\`. The
+  context and the validator read the catalog; a template lists the catalog in
+  \`meta.requires.functions\`. A module lends one through \`contributes.functions\`, named with its
+  id first (\`pollsTally\`).
 
 Neither changes the parser, the validator's grammar, the renderer or the LLM's view of the syntax.
 That is the whole reason for the split: the accretion pressure that produced forty operators now

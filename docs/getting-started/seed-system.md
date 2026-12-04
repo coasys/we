@@ -122,32 +122,16 @@ result is stable; it is simply this list's order.
 ### `settings`
 
 What this deployment believes each capability's settings should start as, keyed by module id
-and then by setting key:
-
-```json
-"settings": {
-  "call": {
-    "iceServers": "stun:stun.l.google.com:19302\nturn:USER:PASSWORD@turn.example.org:3478"
-  }
-}
-```
+and then by setting key.
 
 This is the **least specific** of the four levels — a community, and then an agent, can still
 decide differently where the module's declaration allows it (see
 `docs/architecture/capabilities-and-surfaces.md`). It is the right place for a fact about the
 deployment rather than about any one space.
 
-**`call.iceServers` is the one worth knowing about**, because the thing it fixes is otherwise
-invisible. WE's calls ship with public STUN and no TURN relay, and two peers behind symmetric
-NAT — ordinary on mobile carriers and corporate networks — cannot reach each other without one.
-It does not look like a missing relay from inside the app; it looks like a peer who never
-finishes connecting, and only that pair is affected, so the same call works for everybody else.
-(Hovering a tile's connection badge says which it is: `relay` means TURN is carrying that pair,
-and nothing at all means no route was found.)
-
-A module cannot _ship_ a relay — infrastructure somebody has to run is not a module's to
-require — so a deployment that runs one says so here. One URL per line, or a JSON array of
-`RTCIceServer` objects if that is the shape your relay provider hands you.
+A call's relay is not a seed setting. A deployment configures its STUN and TURN servers on the
+executor, as `sfu_ice_servers` in `executor-config.json`; with none, calls use public STUN, which
+cannot connect two peers behind symmetric NAT.
 
 **`globe.imagery`** chooses what the globe's surface is drawn with: `nasa` (the default, no
 account, sharp to about 30 m), or `ion`, `esri` or `mapbox` (street level, each with a key from
@@ -272,8 +256,11 @@ not have (an old `roles`, say) fails `validate:seed` rather than being ignored.
 ### `host`
 
 Optional shell white-labeling: `host.theme` (color/font overrides),
-`host.ui.bootScreen` (a schema node replacing the default boot screen) and `host.ui.app` (the app the
-deployment opens in, `we-app` for WE's own; without it, the first built-in bundle bringing an app).
+`host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
+schema node replacing what stands at a space's address while the space cannot be drawn, placing
+`host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
+space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
+it, the first built-in bundle bringing an app).
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
@@ -291,7 +278,7 @@ template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
 The safety prompts (`consentPrompt`, `consentSecret`, `installPrompt`,
-`destructivePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
+`destructivePrompt`, `leavePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
 are the host asking somebody a question, and a question drawn by anything else
 is worth nothing. See `PROTECTED_SLOTS` in the slot registry.
 

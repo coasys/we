@@ -56,17 +56,22 @@ function perspectiveWith(
   committed: Record<string, Record<string, string[]>> = {},
 ) {
   const reads = { shapes: 0 };
+  /** The names each `shapes()` call was given — `undefined` for a call that asked for every shape. */
+  const shapeCalls: (string[] | undefined)[] = [];
   const decided: (string | undefined)[] = [];
   const handle = {
     runInterpretation: () => undefined,
     interpretationOverlays: async () => overlays,
-    shapes: async () => {
+    shapes: async (names?: string[]) => {
       reads.shapes++;
-      return Object.entries(shapes()).map(([name, shape]) => ({
-        name,
-        shape: { properties: shape.properties },
-        hash: '',
-      }));
+      shapeCalls.push(names);
+      return Object.entries(shapes())
+        .filter(([name]) => !names || names.includes(name))
+        .map(([name, shape]) => ({
+          name,
+          shape: { properties: shape.properties },
+          hash: '',
+        }));
     },
     get: async (query: { source?: string; predicate?: string }) =>
       (committed[query.source ?? '']?.[query.predicate ?? ''] ?? []).map((target) => ({ data: { target } })),
@@ -79,7 +84,7 @@ function perspectiveWith(
       return true;
     },
   };
-  return { handle: handle as never, reads, decided };
+  return { handle: handle as never, reads, shapeCalls, decided };
 }
 
 const literal = (value: string) => `literal:string:${value}`;
@@ -133,7 +138,9 @@ describe('naming a staged suggestion', () => {
     /*
       An executor predating `subjectClassesOf` refuses the method. A proposal with no model is still
       a real decision waiting on somebody, so it degrades to the dataset-wide table rather than
-      disappearing — and the panel falls back to a flat summary card.
+      disappearing — and the panel falls back to a flat summary card. The flat table holds the names
+      WE knows natively; a class only this perspective has is read by name, and with no class there
+      is no name to read, so its values come back unnamed rather than the review list failing.
     */
     const p = perspectiveWith(
       [{ base: 'we://task/1', kind: 'create', inferred: [[STATUS, literal('todo')]] }],
@@ -143,7 +150,8 @@ describe('naming a staged suggestion', () => {
     const [proposal] = await port.proposals(p.handle);
 
     expect(proposal.entity).toBeUndefined();
-    expect(proposal.values).toEqual({ status: 'todo' });
+    expect(proposal.values).toEqual({});
+    expect(p.shapeCalls).toEqual([]);
   });
 
   it('leaves the model absent for a base no registered class matched', async () => {
@@ -161,14 +169,39 @@ describe("reading the dataset's own shapes", () => {
   const port = createAd4mInterpretationPort();
   const staged: Overlay[] = [{ base: 'we://task/1', kind: 'create', inferred: [[STATUS, literal('todo')]] }];
 
-  it('asks one query for every shape, however many there are', async () => {
-    // `proposals()` re-reads on every change to the staged set. Read one at a time, the shapes of a
-    // space with a few modules cost hundreds of round trips per read.
-    const p = perspectiveWith(staged, { 'we://task/1': ['TaskBlock'] });
+  it('asks one query, for only the classes the staged records are', async () => {
+    // `proposals()` re-reads on every change to the staged set. Read for every shape the space
+    // holds, that is the largest part of the refresh; read one class at a time, hundreds of round trips.
+    const p = perspectiveWith(
+      [
+        ...staged,
+        { base: 'we://task/2', kind: 'create', inferred: [] },
+        { base: 'we://embed/1', kind: 'create', inferred: [] },
+      ],
+      { 'we://task/1': ['TaskBlock'], 'we://task/2': ['TaskBlock'], 'we://embed/1': ['InterpretationOverlay'] },
+    );
 
     await port.proposals(p.handle);
 
-    expect(p.reads).toEqual({ shapes: 1 });
+    expect(p.shapeCalls).toEqual([['TaskBlock']]);
+  });
+
+  it('reads no shapes when no staged record has a model', async () => {
+    const p = perspectiveWith(staged, {});
+
+    await port.proposals(p.handle);
+
+    expect(p.shapeCalls).toEqual([]);
+  });
+
+  it('degrades to the flat names when the shapes cannot be read', async () => {
+    const p = perspectiveWith(staged, { 'we://task/1': ['TaskBlock'] });
+    (p.handle as { shapes: () => Promise<never> }).shapes = () => Promise.reject(new Error('no shapes'));
+
+    const [proposal] = await port.proposals(p.handle);
+
+    expect(proposal.entity).toBe('TaskBlock');
+    expect(proposal.values).toEqual({});
   });
 
   it('names a value by a shape installed since the last read', async () => {

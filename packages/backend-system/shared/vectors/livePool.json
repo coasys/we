@@ -1,0 +1,743 @@
+[
+  {
+    "name": "two readers asking one question, its keys written in a different order, share one subscription",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      {
+        "open": "a",
+        "entities": ["Task"],
+        "dataset": "space",
+        "options": { "where": { "status": "open" }, "order": { "createdAt": "asc" } }
+      },
+      {
+        "open": "b",
+        "entities": ["Task"],
+        "dataset": "space",
+        "options": { "order": { "createdAt": "asc" }, "where": { "status": "open" } }
+      },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      {
+        "emit": 0,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t2", "done": true }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [
+            { "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 4,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t2", "done": true }
+              ]
+            }
+          ],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "b": {
+          "deliveries": [
+            { "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 4,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t2", "done": true }
+              ]
+            }
+          ],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "one question about two datasets is two subscriptions",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "open": "b", "entities": ["Task"], "dataset": "other", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "emit": 1, "rows": [{ "id": "t2", "done": true }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [{ "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "b": {
+          "deliveries": [{ "step": 3, "status": "ready", "initial": true, "rows": [{ "id": "t2", "done": true }] }],
+          "first": { "resolved": [{ "id": "t2", "done": true }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "a question over several entities is one question whichever order it names them in",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "a", "entities": ["Task", "Note"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "open": "b", "entities": ["Note", "Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [{ "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "b": {
+          "deliveries": [{ "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "two readers of one class with their own adaptations share a subscription and each see their own rows",
+    "pool": { "releaseGraceMs": 0 },
+    "readers": { "renderer": { "set": { "__subjectClass": "Task" } }, "store": { "only": { "done": false } } },
+    "steps": [
+      {
+        "open": "renderer",
+        "entities": ["Task"],
+        "dataset": "space",
+        "options": { "where": { "status": "open" } },
+        "reader": "renderer"
+      },
+      {
+        "open": "store",
+        "entities": ["Task"],
+        "dataset": "space",
+        "options": { "where": { "status": "open" } },
+        "reader": "store"
+      },
+      {
+        "emit": 0,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t2", "done": true }
+        ]
+      },
+      { "flush": true },
+      {
+        "emit": 0,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t2", "done": true },
+          { "id": "t3", "done": false }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 }
+      ],
+      "views": {
+        "renderer": {
+          "deliveries": [
+            {
+              "step": 2,
+              "status": "ready",
+              "initial": true,
+              "rows": [
+                { "id": "t1", "done": false, "__subjectClass": "Task" },
+                { "id": "t2", "done": true, "__subjectClass": "Task" }
+              ]
+            },
+            {
+              "step": 4,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false, "__subjectClass": "Task" },
+                { "id": "t2", "done": true, "__subjectClass": "Task" },
+                { "id": "t3", "done": false, "__subjectClass": "Task" }
+              ]
+            }
+          ],
+          "first": {
+            "resolved": [
+              { "id": "t1", "done": false, "__subjectClass": "Task" },
+              { "id": "t2", "done": true, "__subjectClass": "Task" }
+            ]
+          }
+        },
+        "store": {
+          "deliveries": [
+            { "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 4,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t3", "done": false }
+              ]
+            }
+          ],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "a reader joining an answered question gets the answer on a microtask, as its own first",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "open": "late", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [{ "step": 1, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "late": {
+          "deliveries": [{ "step": 4, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "one reader letting go leaves the question live for the others, and the last one ends it",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "inspector", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "open": "board", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [] },
+      { "flush": true },
+      { "release": "inspector" },
+      { "flush": true },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "release": "board" },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 }
+      ],
+      "views": {
+        "inspector": {
+          "deliveries": [{ "step": 2, "status": "ready", "initial": true, "rows": [] }],
+          "first": { "resolved": [] }
+        },
+        "board": {
+          "deliveries": [
+            { "step": 2, "status": "ready", "initial": true, "rows": [] },
+            { "step": 6, "status": "ready", "initial": false, "rows": [{ "id": "t1", "done": false }] }
+          ],
+          "first": { "resolved": [] }
+        }
+      }
+    }
+  },
+  {
+    "name": "with no grace, a question let go of and asked again in one pass keeps its subscription",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "release": "a" },
+      { "open": "b", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [{ "step": 1, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "b": {
+          "deliveries": [{ "step": 5, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "a question let go of before it answered is ended, and the next reader opens it afresh",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "release": "a" },
+      { "flush": true },
+      { "open": "b", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 1, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 }
+      ],
+      "views": {
+        "a": { "deliveries": [], "first": { "rejected": "The live query was disposed before it answered" } },
+        "b": {
+          "deliveries": [{ "step": 4, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "a question nobody holds is kept for its grace, and asking within it keeps the subscription",
+    "pool": { "releaseGraceMs": 1500 },
+    "steps": [
+      { "open": "panel", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "release": "panel" },
+      { "tick": 1000 },
+      { "open": "remounted", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "flush": true },
+      { "tick": 1000 },
+      { "release": "remounted" },
+      { "tick": 1499 },
+      { "tick": 1 }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 }
+      ],
+      "views": {
+        "panel": {
+          "deliveries": [{ "step": 1, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "remounted": {
+          "deliveries": [{ "step": 6, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "once the grace runs out the subscription ends, and the next reader opens it afresh",
+    "pool": { "releaseGraceMs": 1500 },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "release": "a" },
+      { "tick": 1500 },
+      { "open": "b", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      {
+        "emit": 1,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t3", "done": false }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [{ "step": 1, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "b": {
+          "deliveries": [
+            {
+              "step": 6,
+              "status": "ready",
+              "initial": true,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t3", "done": false }
+              ]
+            }
+          ],
+          "first": {
+            "resolved": [
+              { "id": "t1", "done": false },
+              { "id": "t3", "done": false }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "a failed open errors the views with nothing yet, is opened again on the backoff, and every view recovers",
+    "pool": { "releaseGraceMs": 0, "backoffMs": [1000, 2000] },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "open": "b", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "fail": 0, "error": "The backend could not be reached" },
+      { "flush": true },
+      { "tick": 999 },
+      { "tick": 1 },
+      { "fail": 1, "error": "Still unreachable" },
+      { "flush": true },
+      { "tick": 2000 },
+      { "open": "joiner", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "flush": true },
+      { "emit": 2, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      {
+        "emit": 2,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t3", "done": false }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [
+            { "step": 3, "status": "error", "initial": false, "error": "The backend could not be reached" },
+            { "step": 11, "status": "ready", "initial": false, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 13,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t3", "done": false }
+              ]
+            }
+          ],
+          "first": { "rejected": "The backend could not be reached" }
+        },
+        "b": {
+          "deliveries": [
+            { "step": 3, "status": "error", "initial": false, "error": "The backend could not be reached" },
+            { "step": 11, "status": "ready", "initial": false, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 13,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t3", "done": false }
+              ]
+            }
+          ],
+          "first": { "rejected": "The backend could not be reached" }
+        },
+        "joiner": {
+          "deliveries": [
+            { "step": 10, "status": "error", "initial": false, "error": "Still unreachable" },
+            { "step": 11, "status": "ready", "initial": false, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 13,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t3", "done": false }
+              ]
+            }
+          ],
+          "first": { "rejected": "Still unreachable" }
+        }
+      }
+    }
+  },
+  {
+    "name": "a failed question nobody holds is dropped at once, and the next reader opens it afresh",
+    "pool": { "releaseGraceMs": 1500, "backoffMs": [1000] },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "fail": 0, "error": "The backend could not be reached" },
+      { "flush": true },
+      { "release": "a" },
+      { "tick": 5000 },
+      { "open": "b", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 1, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [
+            { "step": 2, "status": "error", "initial": false, "error": "The backend could not be reached" }
+          ],
+          "first": { "rejected": "The backend could not be reached" }
+        },
+        "b": {
+          "deliveries": [{ "step": 6, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "a question that fails while kept for its grace is dropped, not opened again",
+    "pool": { "releaseGraceMs": 1500, "backoffMs": [1000] },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "release": "a" },
+      { "fail": 0, "error": "Gone" },
+      { "flush": true },
+      { "tick": 5000 }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 },
+        { "backendOpens": 1, "backendDisposes": 1, "size": 0 }
+      ],
+      "views": { "a": { "deliveries": [], "first": { "rejected": "The live query was disposed before it answered" } } }
+    }
+  },
+  {
+    "name": "reopening every question keeps each view on its last page until the new one lands",
+    "pool": { "releaseGraceMs": 0 },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "reopenAll": true },
+      { "flush": true },
+      {
+        "emit": 1,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t2", "done": true }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [
+            { "step": 1, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 5,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t2", "done": true }
+              ]
+            }
+          ],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "a re-open that fails leaves the views on their last page, and is tried again on the backoff",
+    "pool": { "releaseGraceMs": 0, "backoffMs": [1000] },
+    "steps": [
+      { "open": "a", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "reopenAll": true },
+      { "fail": 1, "error": "Reconnecting" },
+      { "flush": true },
+      { "tick": 1000 },
+      {
+        "emit": 2,
+        "rows": [
+          { "id": "t1", "done": false },
+          { "id": "t2", "done": true }
+        ]
+      },
+      { "flush": true }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 1, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 },
+        { "backendOpens": 3, "backendDisposes": 2, "size": 1 }
+      ],
+      "views": {
+        "a": {
+          "deliveries": [
+            { "step": 1, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] },
+            {
+              "step": 7,
+              "status": "ready",
+              "initial": false,
+              "rows": [
+                { "id": "t1", "done": false },
+                { "id": "t2", "done": true }
+              ]
+            }
+          ],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "disposing the pool ends every subscription, whoever holds a view",
+    "pool": { "releaseGraceMs": 1500 },
+    "steps": [
+      { "open": "answered", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "open" } } },
+      { "open": "waiting", "entities": ["Task"], "dataset": "space", "options": { "where": { "status": "done" } } },
+      { "emit": 0, "rows": [{ "id": "t1", "done": false }] },
+      { "flush": true },
+      { "dispose": true },
+      { "flush": true },
+      { "release": "answered" },
+      { "tick": 1500 }
+    ],
+    "expected": {
+      "after": [
+        { "backendOpens": 1, "backendDisposes": 0, "size": 1 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 },
+        { "backendOpens": 2, "backendDisposes": 0, "size": 2 },
+        { "backendOpens": 2, "backendDisposes": 2, "size": 0 },
+        { "backendOpens": 2, "backendDisposes": 2, "size": 0 },
+        { "backendOpens": 2, "backendDisposes": 2, "size": 0 },
+        { "backendOpens": 2, "backendDisposes": 2, "size": 0 }
+      ],
+      "views": {
+        "answered": {
+          "deliveries": [{ "step": 2, "status": "ready", "initial": true, "rows": [{ "id": "t1", "done": false }] }],
+          "first": { "resolved": [{ "id": "t1", "done": false }] }
+        },
+        "waiting": { "deliveries": [], "first": { "rejected": "The live query was disposed before it answered" } }
+      }
+    }
+  }
+]

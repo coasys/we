@@ -174,7 +174,7 @@ InvolvementType extends WeNode:
   - color: string [we://color]
   - semantic: InvolvementSemantic = 'responsible' [we://semantic]
   - reflexive: boolean = false [we://reflexive]
-  - appliesTo: string [we://applies_to]
+  - appliesTo: json [we://applies_to]
   - retired: boolean = false [we://retired]
   - schemaVersion: number = 1 [we://schema_version]
 
@@ -497,6 +497,22 @@ type chosen when it is called (any record type, any block type) is judged on eac
 record it is handed: the same call may delete a post and be refused a task state, failing with
 result.code notGranted.
 
+To show what an operation would write while somebody is still choosing (a colour under the
+pointer, a value while a slider moves), PREVIEW it: the same call with { "preview": "<key>" } as
+its second argument. Nothing is written; the writes are drawn on this template's own surface and
+nowhere else, and it answers with what the operation would answer, or nothing when it would fail.
+A preview needs no press and is never confirmed. Another preview under the same key replaces it;
+{ "preview": "<key>", "end": true } takes it away (a picker closed without choosing). Commit with
+the real call and { "replacesPreview": "<key>" } (or a list of keys): its own drawing takes the
+preview's place in one step, so nothing flashes back. The key is yours: give each thing previewed
+its own, such as 'colour ' + card.id.
+To let the person undo a call, give it { "history": "<key>", "label": "move card" } as its second
+argument: the host remembers what undoes it, and history.undo(key) / history.redo(key) put it
+back or do it again, whole or not at all; read history.of[key].canUndo ?? false for the button. The
+key is the template's own (one per canvas, such as 'canvas:' + canvas.id). Calls with the same
+"coalesce" under one key, nothing undone between, are one act.
+{ "onInput": { "$invoke": "ops.core.editRecord", "args": [{ "entity": "Placement", "id": { "$": "p.id" }, "fields": { "color": { "$": "event.detail" } } }, { "preview": { "$": "'colour ' + p.id" } }] } }
+
 The namespace is who declared it: core for WE, a module id for a module, a bundle id for an app.
 An app installed at runtime brings its own, which this list does not show.
 
@@ -510,7 +526,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a CollectionBlock
 
-- ops.core.addTaskStateEvidence — Add one requirement to what a state asks to be there before work moves into it.
+- ops.core.addTaskStateEvidence — Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; requirement: object (required) — One requirement as the state stores it: { entity, where?, via?, min? }.
   Returns: nothing
   Writes: edits a TaskState
@@ -525,18 +541,18 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.arranges
 
-- ops.core.clearPlacements — Take a card off a canvas: every placement it has there, so no duplicate puts it back.
-  Params: placements: list (required) — The placements’ ids.
+- ops.core.clearPlacements — Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.
+  Params: canvas: string (required) — The canvas.; nodes: list (required) — The records the cards are.
   Returns: nothing
-  Writes: deletes a Placement (may write many records in one call, destructive)
+  Writes: deletes a Placement, which an undo can put back (may write many records in one call)
 
 - ops.core.colorCanvasType — Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.
   Params: canvas: string (required) — The canvas.; nodeType: string (required) — The kind of record.; color: string (required) — The colour, or the host’s value for none of its own.; create: boolean — Whether to make a style where there is none. False when clearing.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a TypeStyle; edits a TypeStyle
 
-- ops.core.colorSpaceType — Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.
-  Params: space: string (required) — The Space record.; nodeType: string (required) — The kind of record.; color: string (required) — The colour.
+- ops.core.colorSpaceType — Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.
+  Params: space: string (required) — The Space record.; nodeType: string (required) — The kind of record.; color: string — The colour; empty or absent takes it away.
   Returns: nothing
   Writes: adds to Space.typeStyles; creates a TypeStyle; deletes a TypeStyle; edits a TypeStyle (may write many records in one call, destructive)
 
@@ -545,10 +561,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; creates a Placement; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
 
-- ops.core.connectRecords — Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.
-  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; key: string — The connection’s dedup key, from both ends’ titles and its label.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; inline: list — Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.
+- ops.core.connectRecords — Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.
+  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; sourceTitle: string — How the source is titled, for the connection’s key.; targetTitle: string — How the target is titled, for the connection’s key.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
   Returns: a value, read in onSuccess as result
-  Writes: adds to CollectionBlock.children; creates a Relationship; creates any record type (may write many records in one call)
+  Writes: adds to CollectionBlock.children; adds to any relation of a Relationship; creates a Relationship; edits a Relationship; creates any record type (may write many records in one call)
 
 - ops.core.createBoard — Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.
   Params: title: string (required) — What the board is called.; states: list (required) — The slugs of the states to make a column for, in order, each once.; parent: string — A collection to put the board in. Left loose when the collection is not there.; gathers: string — The record the board draws its work from. Omit for a board showing only what is put on it.
@@ -556,7 +572,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to CollectionBlock.children; creates a CollectionBlock (may write many records in one call)
 
 - ops.core.createInvolvementType — Name a kind of part somebody can have in a record — “Shepherd”, “Second pair of eyes” — refused when the space already has one by that name. Whether it is somebody’s own answer is fixed here.
-  Params: name: string (required) — What the part is called.; semantic: string — What it means, one of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; responsible otherwise.; reflexive: boolean — An answer only its own agent gives, rather than something said about them.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+  Params: name: string (required) — What the part is called.; semantic: string — What it means, one of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; responsible otherwise.; reflexive: boolean — An answer only its own agent gives, rather than something said about them.; appliesTo: list — The entity names it is offered on; empty or absent for all.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
   Returns: a value, read in onSuccess as result
   Writes: creates a InvolvementType
 
@@ -565,15 +581,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
 
-- ops.core.createRecord — Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.
-  Params: inline: list — Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.; entity: string (required) — Its entity.; fields: object (required) — Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.; home: string — The collection it is made inside.
+- ops.core.createRecord — Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.
+  Params: entity: string (required) — Its entity.; fields: object (required) — Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.; home: string — The collection it is made inside.; canvas: string — The canvas it is placed on, with at.; at: object — Where on the canvas, { x, y }. Without one it is unplaced, in the tray.
   Returns: a value, read in onSuccess as result
-  Writes: adds to CollectionBlock.children; creates any record type (may write many records in one call)
-
-- ops.core.createRecords — Make several records of any type at once, each keyed so its id is known before it is written.
-  Params: records: list (required) — Each { key, entity, fields }.
-  Returns: nothing
-  Writes: creates any record type (may write many records in one call)
+  Writes: adds to CollectionBlock.children; creates a Placement; adds to any relation of any record type; creates any record type; edits any record type (may write many records in one call)
 
 - ops.core.createRelationshipType — Name a kind of connection between two records, refused when the space already has one by that name.
   Params: name: string (required) — What the connection is called.; slug: string — The identifier everything holding it stores. Derived from the name when not given.; description: string; icon: string; color: string; inverseName: string — What it is called read from the other end.; directed: boolean
@@ -585,20 +596,30 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SignalType
 
-- ops.core.createTaskState — Name a state this community’s work moves through, refused when the space already has one by that name.
-  Params: name: string (required) — What the state is called.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; open when not given.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+- ops.core.createSpace — Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.
+  Params: fields: object (required) — The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with.; location: object — { latitude, longitude, name?, city?, country?, countryCode? }, for where it is.; input: boolean — Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given.
   Returns: a value, read in onSuccess as result
-  Writes: creates a TaskState
+  Writes: creates a CollectionBlock; creates a LocationBlock; creates a Space; edits a Space
+
+- ops.core.createTaskState — Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.
+  Params: space: string — The space record’s id; absent, the one space the dataset holds.; name: string (required) — What the state is called.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; open when not given.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock; creates a TaskState
+
+- ops.core.deletePost — Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.
+  Params: post: string (required) — The post, message or reply.; parts: list — Its blocks, each { entity, id }; absent or empty, the host reads them before it runs.
+  Returns: nothing
+  Writes: deletes the invoker’s own CollectionBlock; deletes the invoker’s own any block type (may write many records in one call)
 
 - ops.core.deleteRecords — Delete several records of any type, for everyone, as one act. Not undoable.
   Params: records: list (required) — Each { entity, id }.
   Returns: nothing
   Writes: deletes any record type (may write many records in one call, destructive)
 
-- ops.core.detachConnection — Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.
+- ops.core.detachConnection — Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.
   Params: connection: string (required) — The Relationship.
   Returns: nothing
-  Writes: deletes a Relationship (destructive)
+  Writes: deletes a Relationship nobody has answered
 
 - ops.core.editRecord — Change the named fields of one record of any type, leaving the rest — a relation among them as a list of ids, a to-one as one, and a field cleared by giving it no value.
   Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write.
@@ -610,15 +631,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
 
-- ops.core.makeSpaceBoard — Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.
+- ops.core.makeSpaceBoard — The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.
   Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; adds to Space.landmarks; creates a SpaceLandmark (may write many records in one call)
-
-- ops.core.makeSpaceCollection — Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.
-  Params: space: string (required) — The space record’s id.; autoExtract: boolean — Whether it is interpreted as it grows.; extractionTargets: list — What it is interpreted for.
-  Returns: a value, read in onSuccess as result
-  Writes: creates a CollectionBlock; edits a Space
 
 - ops.core.markRead — Say the invoker has read a record as of now: one marker per record, moved forward.
   Params: node: string (required) — The record read.; space: string (required) — The space’s dataset id.
@@ -628,22 +644,27 @@ An app installed at runtime brings its own, which this list does not show.
 - ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.
   Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.
   Returns: nothing
-  Writes: adds to CollectionBlock.arranges; removes from CollectionBlock.arranges; edits a TaskBlock (destructive)
+  Writes: adds to CollectionBlock.arranges; moves between holders through CollectionBlock.arranges; edits a TaskBlock
 
 - ops.core.moveUnder — Move a record from one holder to another through a to-many relation the holders declare — off the old list and onto the new in one write, so nobody reads it on neither or on both.
   Params: holder: string (required) — The holders’ entity.; relation: string (required) — The relation holding it.; record: string (required) — The record moved.; from: string — The holder it leaves.; to: string — The holder it joins; absent to take it off and put it nowhere.
   Returns: nothing
-  Writes: adds to any relation of any record type; removes from any relation of any record type (destructive)
+  Writes: moves between holders through any relation of any record type; removes from any relation of any record type (destructive)
 
 - ops.core.openBoardFor — The board a collection points at, made — gathering from the collection, inside it — when it has none yet. Answers with its id, or nothing when the collection is not there.
   Params: anchor: string (required) — The collection whose board this is.; title: string — What a board made here is called; "This call" when omitted.; states: list (required) — The slugs a new board gets a column for, in order.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
 
-- ops.core.placeCard — Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.
-  Params: canvas: string (required) — The canvas.; node: string (required) — The record the card is.; nodeType: string — Its entity, for a placement made here.; fields: object (required) — Placement fields — x and y, a size, a colour, a rank …; placement: string — The placement the canvas draws for the card, where it has one.; duplicates: list — Placements of the card the drawn one outranks, to remove.; create: boolean — Whether a card with no placement may be given one. False for a style, which needs a position.
+- ops.core.placeCard — Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.
+  Params: canvas: string (required) — The canvas.; node: string (required) — The record the card is.; nodeType: string — Its entity, for a placement made here.; fields: object (required) — Placement fields — x and y, a size, a colour, a rank …; create: boolean — Whether a card with no placement may be given one. False for a style, which needs a position.
   Returns: a value, read in onSuccess as result
-  Writes: adds to CollectionBlock.children; creates a Placement; deletes a Placement; edits a Placement (may write many records in one call, destructive)
+  Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
+
+- ops.core.placeCards — Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.
+  Params: canvas: string (required) — The canvas.; cards: list (required) — Each { node, nodeType, x, y }: the record, its entity, and where it now sits.
+  Returns: nothing
+  Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
 - ops.core.rankCards — Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.
   Params: ranks: list (required) — Each { placement, rank }: the placement the canvas draws for a card, and its new rank.
@@ -651,7 +672,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: edits a Placement (may write many records in one call)
 
 - ops.core.rekeyConnection — Bring a connection’s dedup key back in line with its ends’ titles and its label.
-  Params: connection: string (required) — The Relationship.; key: string (required) — The key as it should read.
+  Params: connection: string (required) — The Relationship.; sourceTitle: string (required) — How the source is titled.; targetTitle: string (required) — How the target is titled.
   Returns: nothing
   Writes: edits a Relationship
 
@@ -660,7 +681,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; deletes a CollectionBlock; removes from CollectionBlock.arranges; removes from CollectionBlock.children (destructive)
 
-- ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first.
+- ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; index: number (required) — Its position in the list, from 0.
   Returns: nothing
   Writes: edits a TaskState
@@ -696,7 +717,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to Space.typeStyles; creates a TypeStyle; deletes a TypeStyle (may write many records in one call, destructive)
 
 - ops.core.retargetConnection — Move one end of a connection onto a different record — the claim changes, on every canvas — with its key kept in step with the ends.
-  Params: connection: string (required) — The Relationship.; end: string (required) — source or target.; node: string (required) — The record the end moves to.; nodeType: string (required) — Its entity.; key: string — The connection’s key with the end moved.
+  Params: connection: string (required) — The Relationship.; end: string (required) — source or target.; node: string (required) — The record the end moves to.; nodeType: string (required) — Its entity.; sourceTitle: string — How the source is titled once the end has moved.; targetTitle: string — How the target is titled once the end has moved.
   Returns: nothing
   Writes: edits a Relationship
 
@@ -705,7 +726,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: creates a MutedAgent; deletes a MutedAgent (may write many records in one call, destructive)
 
-- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.
+- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.
   Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
   Returns: nothing
   Writes: edits a CollectionBlock
@@ -735,6 +756,16 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
 
+- ops.core.setOwnInvolvement — Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.
+  Params: node: string (required) — The record.; kind: string (required) — The InvolvementType’s slug.; on: boolean (required) — The state wanted, so pressing twice cannot undo itself.
+  Returns: nothing
+  Writes: creates a Involvement; deletes the invoker’s own Involvement (may write many records in one call)
+
+- ops.core.setSignalTypeRetired — Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.
+  Params: slug: string (required) — The reaction’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
+  Returns: nothing
+  Writes: edits a SignalType
+
 - ops.core.setSpaceDefaultTemplate — Choose the template members see when they open the space.
   Params: space: string (required) — The space record’s id.; template: string (required) — The template’s id, as the host lists it; empty leaves the choice to each member’s own default.
   Returns: nothing
@@ -750,8 +781,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits a Space
 
-- ops.core.setSpaceInterpretationTarget — Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.
-  Params: space: string (required) — The space record’s id.; entity: string (required) — The model.; on: boolean (required) — Whether the model is wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
+- ops.core.setSpaceInterpretation — Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.
+  Params: space: string (required) — The space record’s id.; autoInterpret: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the space looks for while it holds no list of its own.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
 
@@ -770,10 +801,25 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
 
+- ops.core.setTaskState — Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.
+  Params: task: string (required) — The task.; state: string (required) — The state’s slug.
+  Returns: nothing
+  Writes: edits a TaskBlock
+
 - ops.core.setTaskStateRetired — Withdraw a state from use, or bring it back, leaving the work in it as it is.
   Params: slug: string (required) — The state’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
   Returns: nothing
   Writes: edits a TaskState
+
+- ops.core.setTaskWorkflowRule — Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.
+  Params: space: string (required) — The space record’s id.; rule: string — '' for any move, 'next', or 'next-and-back'.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setThreadMode — Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.
+  Params: space: string (required) — The space record’s id.; mode: string (required) — fractal or flat.
+  Returns: nothing
+  Writes: edits a Space
 
 - ops.core.setViewEnabled — Add a section to the space, at the end, or take it out — for every member. Sections this host does not know stay where they are.
   Params: space: string (required) — The space record’s id.; view: string (required) — The view id.; on: boolean (required) — The state wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
@@ -790,22 +836,32 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
 
+- ops.core.styleCards — Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.
+  Params: canvas: string (required) — The canvas.; nodes: list (required) — The records the cards are.; fields: object (required) — Placement fields: color, cardShape, width …
+  Returns: nothing
+  Writes: edits a Placement (may write many records in one call)
+
 - ops.core.thread — Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.
   Params: record: string (required) — The response.; thread: string (required) — The subject of the thread it joins — what it answers, or the first record above that is not itself a response.; threadEntity: string (required) — The subject’s entity.
   Returns: nothing
   Writes: adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type
 
 - ops.core.updateInvolvementType — Change a kind of involvement — its name, glyph, colour, meaning and where it is offered. The slug stays, and so does whether it is an answer.
-  Params: slug: string (required) — The kind’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.
+  Params: slug: string (required) — The kind’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored.; appliesTo: list — The entity names it is offered on; empty or absent for all.
   Returns: nothing
   Writes: edits a InvolvementType
+
+- ops.core.updatePost — Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.
+  Params: post: string (required) — The post, message or reply edited.; root: object (required) — What the root stores about its blocks now: { editorState, textContent, mentions }.; upserts: list (required) — Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself.; orders: list — Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them.; removes: list — Each block the author loaded and took out, { entity, id }. Only their own.; loaded: object — The root as the author loaded it, { editorState }: its stored document, as the backend reads it.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; edits a CollectionBlock; moves between holders through CollectionBlock.children; creates any block type; deletes the invoker’s own any block type; edits any block type (may write many records in one call)
 
 - ops.core.updateSpaceMeta — Change what a space is called and says about itself, whether it is listed, and where it is — a new place replaces the old, and none takes it away.
   Params: space: string (required) — The space record’s id.; name: string; description: string; discovery: string — listed or hidden.; location: object — { latitude, longitude, name?, city?, country?, countryCode? }, to set the place.; clearLocation: boolean — Take the place away.
   Returns: nothing
   Writes: creates a LocationBlock; deletes a LocationBlock; edits a Space (destructive)
 
-- ops.core.updateTaskState — Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.
+- ops.core.updateTaskState — Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.
   Params: slug: string (required) — The state’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored.; approvals: number — How many must agree to a move into it.; approverKind: string — The involvement kind whose holders’ approval counts; empty for anybody’s.; evidence: json — What must be there first, as the state stores it; empty clears it.
   Returns: nothing
   Writes: edits a TaskState

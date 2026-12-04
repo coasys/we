@@ -391,6 +391,31 @@ export default [
   },
   {
     /*
+      The query language is `@we/query`'s, and the backend contract re-exports none of it.
+
+      It used to re-export all of it, so code that only spoke the query language depended on the
+      contract, and every name `@we/query` added became contract API without anybody deciding so.
+      Importing a query name through `@we/backend-shared` is now a type error by itself; what this
+      catches is the re-export coming back. Carries the href selectors, since a file matching two
+      blocks gets one `no-restricted-syntax` setting: the later one's.
+    */
+    name: 'backend-shared/no-query-re-exports',
+    files: ['packages/backend-system/shared/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...hrefSelectors(),
+        {
+          selector: "ExportAllDeclaration[source.value='@we/query'], ExportNamedDeclaration[source.value='@we/query']",
+          message:
+            'The backend contract does not re-export the query language. Import it from @we/query where it is used.',
+        },
+      ],
+    },
+  },
+  {
+    /*
       `console.log` is a debugging statement that got committed.
 
       Twenty of them sat in library source across three audits, saying things like

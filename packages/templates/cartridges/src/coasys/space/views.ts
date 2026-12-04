@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { FLOWS_LOCALS, lineComposer, workflowsPage } from '@we/template-kit';
+import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, WORKFLOW, workflowsPage } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { groupRoutes } from './groups.ts';
@@ -275,16 +275,16 @@ const workflowsRoute: RouteSchema = {
       [
         {
           label: 'Flows',
-          onClick: [{ $invoke: 'workflowStore.closeWorkflow' }, navigateTo(groupPath('workflows'))],
+          onClick: navigateTo(groupPath('workflows')),
         },
-        { label: { $: 'workflowStore.open.label' }, when: 'workflowStore.open' },
+        { label: { $: `${WORKFLOW('navigation.params.flow')}.label` }, when: WORKFLOW('navigation.params.flow') },
       ],
       'flow-arrow',
     ),
     {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto' },
-      children: [workflowsPage({ pt: '500', pb: '600' })],
+      children: [workflowsPage({ pt: '500', pb: '600' }, ADDRESS_FLOW)],
     },
   ],
 };
@@ -309,14 +309,14 @@ const CALL_ID = 'navigation.params.id';
  */
 const INTERPRETATION_SUBJECT =
   'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
-  'spaceStore.root)';
+  'spaceSettings.currentSpace.root)';
 
 /**
- * Whether the space has transcription on. The panel the button opens belongs to the transcribe
- * module, and `launchModule` opens nothing for a module the space has turned off, so the button is
- * not offered there.
+ * Whether the host has transcription. The panel the button opens belongs to the transcribe module,
+ * which this template requires, so a space showing it has the module on; the button is still gated on
+ * it, so a host that draws the template without it offers nothing that opens nothing.
  */
-const TRANSCRIBE_ON = "'transcribe' in spaceStore.activeModules";
+const TRANSCRIBE_ON = '!!modules.transcribe';
 
 /** How many suggestions on it nobody has kept or dropped yet. */
 const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;
@@ -383,7 +383,7 @@ export const callBarAside = (callId: string): SchemaNode[] => {
                   $: `${WAITING} ? \`Interpretation, \${${WAITING}} \${plural(${WAITING}, 'suggestion', 'suggestions')} to review\` : 'Interpretation'`,
                 },
                 expanded: { $: 'modules.transcribe.interpretationOpen' },
-                onClick: { $invoke: 'spaceStore.launchModule', args: ['transcribe:interpretation'] },
+                onClick: { $invoke: 'shell.launchModule', args: ['transcribe:interpretation'] },
               },
               children: [
                 {

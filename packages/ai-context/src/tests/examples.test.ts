@@ -96,7 +96,7 @@ describe('prose examples', () => {
       // The store reference is rendered from the members the generator read off the stores.
       generateStoresText((contextJson as unknown as ContextData).storeEntries),
     ].join('\n');
-    const keys = [...written.matchAll(/recordStore\.displays\[row\.(\w+)\]/g)].map((match) => match[1]);
+    const keys = [...written.matchAll(/entities\.displays\[row\.(\w+)\]/g)].map((match) => match[1]);
     // `RECORD_TYPE_KEY` in the backend contract (`backend-system/shared/src/recordContract.ts`).
     expect(new Set(keys)).toEqual(new Set(['__subjectClass']));
     expect(keys).toHaveLength(3);

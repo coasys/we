@@ -26,7 +26,7 @@ import {
   toEndpointDraft,
   toModelDraft,
   withService,
-} from '../src/shared/stores/aiModelDraft';
+} from '../src/shared/stores/runtime/aiModelDraft';
 
 function endpoint(overrides: Partial<AiEndpoint> = {}): AiEndpoint {
   return {

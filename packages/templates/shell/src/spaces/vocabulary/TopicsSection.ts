@@ -24,7 +24,7 @@ import { focusRow } from './focusRow';
  *
  * Nothing here attaches a topic to anything. A topic is a record, so it appears in a graph like any
  * other, and the graph's `connect-nodes` behaviour already turns a dragged edge into a
- * `Relationship` through `recordStore.connectNodes`. Pair it with a connection type — "about" — and
+ * `Relationship` through the record form's `link`. Pair it with a connection type — "about" — and
  * the link carries its own author, date and comments, which is what a claim about a pair needs and
  * what a declared edge could not hold.
  */

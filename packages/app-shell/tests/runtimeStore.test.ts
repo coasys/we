@@ -62,19 +62,20 @@ const disposers: (() => void)[] = [];
 // Never 'settings', so the on-demand load effect stays dormant and each test drives the store
 // explicitly. The load-on-open behaviour is asserted separately below. A signal, so a test can close
 // the page and see what stops listening; made afresh on each port.
-let activeShellView: Accessor<string | null>;
-let setActiveShellView: Setter<string | null>;
-const shellStub = { activeShellView: () => activeShellView() };
+let activeView: Accessor<string | null>;
+let setActiveView: Setter<string | null>;
+const shellStub = { activeView: () => activeView() };
 
-// Only `executor` is read of the platform here.
+// The executor host, and the storage the AI step's answer is kept in, are read of the platform here.
 let executorHost: ExecutorHost | undefined;
+let platform: TestPlatform;
 
-import {
-  createRuntimeStore,
-  executorConfigRows,
-  parsePeerInfos,
-  type RuntimeStore,
-} from '../src/shared/stores/RuntimeStore';
+import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
+import { executorConfigRows } from '../src/shared/stores/runtime/executor';
+import { parsePeerInfos } from '../src/shared/stores/runtime/network';
+import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
 import { reactivityPorts } from './support/engines';
 
 const build = (): RuntimeStore =>
@@ -83,8 +84,28 @@ const build = (): RuntimeStore =>
     toasts: { success: () => {}, error: () => {} },
     sessionStore: sessionStub as never,
     shellStore: shellStub as never,
-    platform: { executor: executorHost } as never,
+    platform: { ...platform, executor: executorHost },
+    prompts: createHostPrompts(reactivity),
   });
+
+const buildAi = (): ModelAdminStore =>
+  createModelAdminStore({
+    reactivity,
+    sessionStore: sessionStub as never,
+    shellStore: shellStub as never,
+    platform,
+  });
+
+/** The model-admin store, over the same stubs: the backend's other administration port. */
+function mountAi(): ModelAdminStore {
+  let store!: ModelAdminStore;
+  disposers.push(
+    reactivity.root(() => {
+      store = buildAi();
+    }),
+  );
+  return store;
+}
 
 function mount(): RuntimeStore {
   let store!: RuntimeStore;
@@ -161,13 +182,13 @@ beforeEach(() => {
   session.finished = 0;
   session.agent = 'did:test:new-account';
   session.url = 'https://node.test';
-  localStorage.clear();
+  platform = createTestPlatform();
 });
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   beforeEach(() => {
     reactivity = makePort();
-    [activeShellView, setActiveShellView] = reactivity.signal<string | null>(null);
+    [activeView, setActiveView] = reactivity.signal<string | null>(null);
   });
 
   afterEach(() => {
@@ -245,7 +266,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         getSettings: async () => ({ mcpEnabled: true, mcpPort: 4321, logLevels: { holochain: 'debug' } }),
       });
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = {};
       const store = mount();
 
@@ -425,7 +446,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('shows every key as a row, editable unless a flag of this start sets it', async () => {
       const { runtime, host } = configBackend();
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { runtime };
       const store = mount();
 
@@ -447,7 +468,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('offers a key the file does not hold, and keeps its input once it is cleared', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { runtime };
       const store = mount();
 
@@ -468,7 +489,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('offers Default, On and Off for a true/false key, and Default unsets it', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { runtime };
       const store = mount();
 
@@ -517,6 +538,121 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.loadExecutorLogTail();
       expect(store.executorLogTail()).toBe('first\nsecond');
       expect(calls).toContain('tail:200');
+    });
+
+    describe('on a server reached by its address', () => {
+      /** The same file, on a server: its port says so, and it refuses what only its machine may do. */
+      function serverBackend(restart: 'refused' | 'allowed' = 'refused') {
+        const backend = configBackend();
+        const runtime: NonNullable<BackendPorts['runtime']> = {
+          ...backend.runtime,
+          onThisMachine: false,
+          async setExecutorConfig(set, unset = []) {
+            const machineOnly = Object.keys(set).filter((key) => key === 'hc_admin_port');
+            if (machineOnly.length)
+              return { restartPending: false, refused: [{ key: 'hc_admin_port', reason: 'local-only' }] };
+            return backend.runtime.setExecutorConfig!(set, unset);
+          },
+          async restartExecutor() {
+            backend.calls.push('runtime.restart');
+            // The port's own word for a refusal: the shell never reads a backend's error text.
+            if (restart === 'refused') return { refused: 'off-machine' as const };
+          },
+        };
+        return { ...backend, runtime };
+      }
+
+      it('works against the server, with no host of its own', async () => {
+        const { runtime, calls } = serverBackend();
+        setActiveView('settings');
+        ports = { runtime };
+        const store = mount();
+
+        expect(store.canConfigureExecutor()).toBe(true);
+        expect(store.executorOnServer()).toBe(true);
+        await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
+        await store.setMcpEnabled(true);
+        expect(calls).toContain('set:{"mcp_enabled":true}:');
+        expect(store.mcpEnabled()).toBe(true);
+        expect(store.executorRestartPending()).toBe(true);
+        // No database moves: a path would name a file on the server, not here.
+        expect(store.canBackUp()).toBe(false);
+      });
+
+      it('shows what only that computer may change, and does not offer it', async () => {
+        const { runtime, calls } = serverBackend();
+        setActiveView('settings');
+        ports = { runtime };
+        const store = mount();
+
+        await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
+        const row = (key: string) => store.executorConfigRows().find((r) => r.key === key);
+        expect(row('hc_admin_port')).toMatchObject({ editable: false, note: 'Only on the host' });
+        expect(row('mcp_port')).toMatchObject({ editable: true, note: '' });
+        await store.setExecutorConfigValue('hc_admin_port', '4000');
+        expect(calls.some((call) => call.includes('hc_admin_port'))).toBe(false);
+      });
+
+      it('hides Restart once the server refuses it from off its machine, and never restarts this computer', async () => {
+        const { runtime, host, calls } = serverBackend('refused');
+        // Even with a host present: it starts this computer's executor, not the server's.
+        executorHost = host;
+        ports = { runtime };
+        const store = mount();
+
+        await store.setMcpEnabled(true);
+        expect(store.canRestartExecutor()).toBe(true);
+        await store.restartExecutor();
+        expect(calls).toContain('runtime.restart');
+        expect(calls).not.toContain('host.restart');
+        expect(store.canRestartExecutor()).toBe(false);
+        expect(store.error()).toMatch(/can't restart the host from here/);
+        // The change is still waiting for the server's next start.
+        expect(store.executorRestartPending()).toBe(true);
+      });
+
+      it('judges a refused restart by its own answer, not by whatever error was shown last', async () => {
+        const { runtime } = serverBackend('refused');
+        runtime.executorLogTail = async () => {
+          throw new Error('log unreadable');
+        };
+        ports = { runtime };
+        const store = mount();
+
+        // Another call fails in the same turn, so the shared slot ends on its words, not the restart's.
+        const restarting = store.restartExecutor();
+        await store.loadExecutorLogTail();
+        await restarting;
+        expect(store.canRestartExecutor()).toBe(false);
+      });
+
+      it('restarts the server when it allows it', async () => {
+        const { runtime, calls } = serverBackend('allowed');
+        ports = { runtime };
+        const store = mount();
+
+        await store.setMcpEnabled(true);
+        await store.restartExecutor();
+        expect(calls.at(-1)).toBe('runtime.restart');
+        expect(store.executorRestartPending()).toBe(false);
+        expect(store.canRestartExecutor()).toBe(true);
+        expect(store.error()).toBe('');
+      });
+
+      it('offers no executor settings to an agent of the server', () => {
+        // An agent's port has no config members: the adapter builds them for the operator only.
+        ports = {
+          runtime: {
+            onThisMachine: false,
+            async trustedAgents() {
+              return [];
+            },
+          },
+        };
+        const store = mount();
+        expect(store.canConfigureExecutor()).toBe(false);
+        expect(store.canRestartExecutor()).toBe(false);
+      });
     });
   });
 
@@ -659,7 +795,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('describes each model by its server, and each server by its health', async () => {
       ports = { models: aiPort().port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       expect(store.aiModels()[0]).toMatchObject({
@@ -677,7 +813,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('offers servers found on the node’s machine, but not one already added', async () => {
       const { port, calls } = aiPort();
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
       await store.detectAiEndpoints();
 
@@ -690,7 +826,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('gives a server it found the models it serves for each role nothing fills yet', async () => {
       const { port, calls } = aiPort();
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
       await store.detectAiEndpoints();
 
@@ -704,13 +840,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('says where to get a server', () => {
       ports = { models: aiPort().port };
-      expect(mount().aiInstallLinks()).toEqual([{ label: 'Ollama', url: 'https://ollama.example.test' }]);
+      expect(mountAi().aiInstallLinks()).toEqual([{ label: 'Ollama', url: 'https://ollama.example.test' }]);
     });
 
     it('starts a new model on a server that fits, and fills in the recommended model', async () => {
       const { port, calls } = aiPort({ list: async () => [{ ...qwen, status: { state: 'missing' } }] });
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiModel();
@@ -727,7 +863,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('moves the form to a server that can serve the kind chosen', async () => {
       ports = { models: aiPort().port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiModel();
@@ -743,7 +879,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The form opened on a language model and filled in the recommended one; switching it to
       // embeddings kept that, and saved an embedding model pointed at a chat model.
       ports = { models: aiPort().port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiForm()?.remoteModel).toBe('qwen3:8b'));
@@ -756,7 +892,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // Discovery never answers, so nothing but the edits below changes the form.
       const ai = aiPort({ discover: () => new Promise(() => {}) });
       ports = { models: ai.port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.editAiModel('m1');
@@ -778,7 +914,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       let answer!: (models: { id: string; capabilities: AiCapability[] }[]) => void;
       const ai = aiPort({ discover: () => new Promise((resolve) => (answer = resolve)) });
       ports = { models: ai.port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.editAiModel('m1');
@@ -796,8 +932,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       let finish!: () => void;
       const ai = aiPort({ pullModel: () => new Promise<void>((resolve) => (finish = resolve)) });
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiForm()?.remoteModel).toBe('qwen3:8b'));
@@ -825,8 +961,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         pullModel: () => new Promise<void>((_resolve, reject) => (fail = reject)),
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiForm()?.remoteModel).toBe('qwen3:8b'));
@@ -850,8 +986,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiForm()?.remoteModel).toBe('qwen3:8b'));
@@ -868,8 +1004,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         pullModel: () => new Promise<void>((_resolve, reject) => (fail = reject)),
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiForm()?.remoteModel).toBe('qwen3:8b'));
@@ -894,8 +1030,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         pullModel: () => new Promise<void>((_resolve, reject) => (fail = reject)),
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiForm()?.remoteModel).toBe('qwen3:8b'));
@@ -906,9 +1042,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await pulling;
       expect(store.aiCanPull()).toBe(false);
 
-      setActiveShellView(null);
+      setActiveView(null);
       ai.status({ endpointId: 'e1', remoteModel: 'qwen3:8b', status: { state: 'missing' } });
-      setActiveShellView('settings');
+      setActiveView('settings');
       expect(store.aiCanPull()).toBe(true);
 
       // A download the server is still running says so again, and is not started twice.
@@ -925,7 +1061,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         discover: async () => [{ id: 'llama3.2:3b', capabilities: ['chat'] }],
       });
       ports = { models: ai.port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
 
@@ -944,8 +1080,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('re-reads the models when a server’s health changes', async () => {
       const ai = aiPort();
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await vi.waitFor(() => expect(store.aiEndpoints()).toHaveLength(2));
       const before = ai.listed();
 
@@ -960,8 +1096,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // never offered for embeddings, so the download that would give it one could not be reached.
       const ai = aiPort();
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await vi.waitFor(() => expect(store.aiEndpoints()).toHaveLength(2));
       store.newAiModel();
       store.setAiFormField('kind', 'embedding');
@@ -975,8 +1111,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('keeps a server’s capabilities when its health event carries none', async () => {
       const ai = aiPort();
       ports = { models: ai.port };
-      setActiveShellView('settings');
-      const store = mount();
+      setActiveView('settings');
+      const store = mountAi();
       await vi.waitFor(() => expect(store.aiEndpoints()).toHaveLength(2));
 
       ai.health('e1', { state: 'reachable', detail: '', models: ['m'] });
@@ -990,7 +1126,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // A server with only chat models offered them all as embedding models.
       const ai = aiPort({ discover: async () => [{ id: 'llama3.2:3b', capabilities: ['chat'] }] });
       ports = { models: ai.port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
       store.newAiModel();
       await vi.waitFor(() => expect(store.aiDiscoveredModelOptions().map((o) => o.value)).toEqual(['llama3.2:3b']));
@@ -1005,7 +1141,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('saves a new model as an add, named after its id when no name was typed, and an edit as an update', async () => {
       const { port, calls } = aiPort();
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiModel();
@@ -1026,7 +1162,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('refuses to save a model with no server to run on', async () => {
       const { port, calls } = aiPort({ endpoints: async () => [] });
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiModel();
@@ -1043,7 +1179,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
       });
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiModel();
@@ -1058,7 +1194,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('sets kind and address from a named service, and saves a server under a name made from them', async () => {
       const { port, calls } = aiPort();
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiEndpoint();
@@ -1081,7 +1217,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         addEndpoint: (draft) => new Promise((resolve) => (finish = () => resolve({ ...ollama, ...draft, id: 'e9' }))),
       });
       ports = { models: ai.port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiEndpoint();
@@ -1100,7 +1236,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       let finish!: () => void;
       const ai = aiPort({ add: () => new Promise<void>((resolve) => (finish = resolve)) });
       ports = { models: ai.port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.newAiModel();
@@ -1117,7 +1253,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('says why a context limit it cannot read holds Save', () => {
       ports = { models: aiPort().port };
-      const store = mount();
+      const store = mountAi();
 
       store.newAiEndpoint();
       store.setAiEndpointField('maxContext', '40k');
@@ -1130,7 +1266,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('edits a keyed server without seeing its key, and asks for it again only where it must', async () => {
       const { port, calls } = aiPort();
       ports = { models: port };
-      const store = mount();
+      const store = mountAi();
       await store.loadAiModels();
 
       store.editAiEndpoint('e2');
@@ -1156,9 +1292,28 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('hides the servers from a connection the backend does not show them to', () => {
       ports = { models: aiPort({ endpoints: undefined, detectEndpoints: undefined }).port };
-      const store = mount();
+      const store = mountAi();
       expect(store.canManageAiEndpoints()).toBe(false);
       expect(store.canManageAi()).toBe(true);
+    });
+  });
+
+  describe('two error lines', () => {
+    it('says a failed AI call on the AI line, and leaves the runtime’s clear', async () => {
+      const { port } = stubRuntime();
+      ports = {
+        runtime: port,
+        models: {
+          list: async () => {
+            throw new Error('the model server did not answer');
+          },
+        } as unknown as ModelAdminPort,
+      };
+      const runtime = mount();
+      const models = mountAi();
+      await models.loadAiModels();
+      expect(models.error()).toBe('the model server did not answer');
+      expect(runtime.error()).toBe('');
     });
   });
 
@@ -1311,21 +1466,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     }
 
     it('stops listening to install progress when the settings close', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      mount();
+      mountAi();
       await vi.waitFor(() => expect(local.listening()).toBe(true));
 
-      setActiveShellView(null);
+      setActiveView(null);
       expect(local.listening()).toBe(false);
     });
 
     it('tracks an install started elsewhere, and drops its bar once a read says it is over', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
 
       // Started from the launcher: only its progress says so.
@@ -1341,29 +1496,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('still says an install failed after the settings were closed and opened again', async () => {
       // The first-run step says the install carries on; a failure after that was in the shared error
       // only, which the next read clears as it starts.
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort({
         install: async () => {
           throw new Error('disk full');
         },
       });
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       await store.installLocalAi();
 
       // Opening the settings again starts listening afresh: what was under way is dropped, a failure kept.
-      setActiveShellView(null);
-      setActiveShellView('settings');
+      setActiveView(null);
+      setActiveView('settings');
       await store.loadLocalAi();
       expect(store.error()).toBe('');
       expect(store.localAi().progress).toMatchObject({ text: 'The install failed — disk full', failed: true });
     });
 
     it('reads the machine and the plan when the settings open, in words', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { models: localPort().models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       expect(store.canUseLocalAi()).toBe(true);
       expect(store.localAi()).toMatchObject({
@@ -1382,10 +1537,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('shows an install’s progress while it runs, then the running state and the managed server', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
 
       const installing = store.installLocalAi();
@@ -1424,10 +1579,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('keeps a failed install’s reason on screen', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       local.progress({ phase: 'failed', detail: 'checksum mismatch' });
       expect(store.localAi().progress).toEqual({
@@ -1438,10 +1593,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('stops, starts and removes, with or without the files', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       await store.startLocalAi();
       expect(store.localAi().running).toBe(true);
@@ -1457,10 +1612,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('starts a bar over when the settings open again, rather than holding what it heard before', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort({ status: async () => ({ ...notInstalled, installing: true }) });
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       const download = (doneBytes: number) => ({
         phase: 'download' as const,
@@ -1474,17 +1629,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.localAi().progress?.percent).toBe(60);
 
       // Closed while the install ran, so its end went unheard; a retry of the same plan has the same total.
-      setActiveShellView(null);
-      setActiveShellView('settings');
+      setActiveView(null);
+      setActiveView('settings');
       local.progress(download(0.0254e9));
       expect(store.localAi().progress?.percent).toBe(1);
     });
 
     it('re-reads what an install changed when one it did not start ends', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       // The launcher's install, or the backend's own, ran meanwhile: the backend now has it installed.
       const port = local.models;
@@ -1502,10 +1657,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('does not edit or remove a managed server as a server', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
       await store.startLocalAi();
       expect(store.aiEndpoints()).toHaveLength(1);
@@ -1519,14 +1674,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('offers no install to a connection that may only look', async () => {
       const local = localPort({ install: undefined, start: undefined, stop: undefined, remove: undefined });
       ports = { models: local.models };
-      const store = mount();
+      const store = mountAi();
       expect(store.canUseLocalAi()).toBe(true);
       expect(store.canConfigureLocalAi()).toBe(false);
     });
 
     it('has no local AI where the backend has none', () => {
       ports = { models: { list: async () => [] } };
-      const store = mount();
+      const store = mountAi();
       expect(store.canUseLocalAi()).toBe(false);
       expect(store.localAi().loaded).toBe(false);
     });
@@ -1577,7 +1732,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('holds a first run on the step where the node has no AI and its operator can set it up', async () => {
       ports = { models: node() };
-      const store = mount();
+      const store = mountAi();
       expect(store.aiSetupOptions()).toEqual(['local', 'server', 'skip']);
       expect(await store.openAiStep()).toBe(true);
       expect(session.held).toBe(1);
@@ -1585,18 +1740,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('goes straight on where the node has a model already', async () => {
       ports = { models: node({ models: [model] }) };
-      expect(await mount().openAiStep()).toBe(false);
+      expect(await mountAi().openAiStep()).toBe(false);
       expect(session.held).toBe(0);
     });
 
     it('goes straight on where local AI is installed already', async () => {
       ports = { models: node({ local: { installed: true } }) };
-      expect(await mount().openAiStep()).toBe(false);
+      expect(await mountAi().openAiStep()).toBe(false);
     });
 
     it('goes straight on for a managed user, who could only skip', async () => {
       ports = { models: node({ operator: false }) };
-      const store = mount();
+      const store = mountAi();
       expect(store.aiSetupOptions()).toEqual(['skip']);
       expect(await store.openAiStep()).toBe(false);
       expect(session.held).toBe(0);
@@ -1604,12 +1759,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('goes straight on where the backend has no AI at all', async () => {
       ports = {};
-      expect(await mount().openAiStep()).toBe(false);
+      expect(await mountAi().openAiStep()).toBe(false);
     });
 
     it('finishes setting up on skip, and a second account on that node is not asked again', async () => {
       ports = { models: node() };
-      const store = mount();
+      const store = mountAi();
       expect(await store.openAiStep()).toBe(true);
       store.skipAiSetup();
       expect(session.finished).toBe(1);
@@ -1617,36 +1772,36 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The step runs only for a new agent, so the answer that counts is the node's: the next account
       // made against it has a new id, and its operator already said no AI for now.
       session.agent = 'did:test:second-account';
-      expect(await mount().openAiStep()).toBe(false);
+      expect(await mountAi().openAiStep()).toBe(false);
       expect(session.held).toBe(1);
     });
 
     it('asks an account on another node, whatever this one answered', async () => {
       ports = { models: node() };
-      expect(await mount().openAiStep()).toBe(true);
-      mount().skipAiSetup();
+      expect(await mountAi().openAiStep()).toBe(true);
+      mountAi().skipAiSetup();
 
       session.agent = 'did:test:second-account';
       session.url = 'https://other-node.test';
-      expect(await mount().openAiStep()).toBe(true);
+      expect(await mountAi().openAiStep()).toBe(true);
       expect(session.held).toBe(2);
     });
 
     it('keeps no answer where the node has no address to keep it under', async () => {
       session.url = undefined;
       ports = { models: node() };
-      const store = mount();
+      const store = mountAi();
       expect(await store.openAiStep()).toBe(true);
       store.skipAiSetup();
-      expect(Object.keys(localStorage).filter((key) => key.startsWith('we.aiSetup'))).toEqual([]);
+      expect([...platform.storage.entries.keys()].filter((key) => key.startsWith('we.aiSetup'))).toEqual([]);
 
       session.agent = 'did:test:second-account';
-      expect(await mount().openAiStep()).toBe(true);
+      expect(await mountAi().openAiStep()).toBe(true);
     });
 
     it('clears its time limit once the node has answered', async () => {
       ports = { models: node() };
-      const store = mount();
+      const store = mountAi();
       vi.useFakeTimers();
       try {
         const before = vi.getTimerCount();
@@ -1659,13 +1814,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('keeps a set-up answer too, and closes a form left open', async () => {
       ports = { models: node() };
-      const store = mount();
+      const store = mountAi();
       await store.openAiStep();
       store.newAiEndpoint();
       store.finishAiSetup();
       expect(session.finished).toBe(1);
       expect(store.aiEndpointForm()).toBeNull();
-      expect(localStorage.getItem('we.aiSetup.answer:https://node.test')).toBe('set-up');
+      expect(platform.storage.getItem('we.aiSetup.answer:https://node.test')).toBe('set-up');
     });
 
     it('reads the AI sections while the step is up, as it does while the settings are open', async () => {
@@ -1685,7 +1840,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
       };
       session.step = 'setUpAi';
-      mount();
+      mountAi();
       await vi.waitFor(() => expect(listed).toBeGreaterThan(0));
       expect(detected).toBe(1);
     });
@@ -2003,7 +2158,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('loads trust and apps when the settings overlay is open', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const { port, calls } = stubRuntime();
       ports = { runtime: port };
 
@@ -2014,7 +2169,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('asks for nothing the backend cannot answer', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const calls: string[] = [];
       // Trust only — the apps load must not be attempted.
       ports = {
@@ -2033,7 +2188,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Network metrics stay manual: a diagnostic blob nobody asked for is the same mistake as
     // loading everything at boot, one level down.
     it('never fetches network metrics on open', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const { port, calls } = stubRuntime({
         networkMetrics: async () => {
           calls.push('networkMetrics');

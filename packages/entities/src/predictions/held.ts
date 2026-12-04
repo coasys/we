@@ -25,7 +25,7 @@
  * held row's relations are handed over as ids, as the backend's own read without an include hands
  * them, so an operation reads the same values whichever answered it.
  */
-import { matchesWhere, RECORD_TYPE_KEY } from '@we/backend-shared';
+import { matchesWhere, RECORD_TYPE_KEY } from '@we/query';
 
 import { compareBy, type ReadShape, readShapeOf } from './overlay';
 import { datasetKey } from './registry';

@@ -568,6 +568,7 @@
     {
       "tagName": "we-file-upload",
       "className": "FileUpload",
+      "description": "A place to drop or browse for files.\n\nA picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`\nreports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when\n`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the\ntoken reads them. A file the host refuses (too large to store) is left out, and the refusal is said\nhere, under the control it was picked in.\n\nWhere no host answers — a page with the design system alone — and where `raw` is set, `change`\nreports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,\nsuch as an editor inserting an image it draws at once.",
       "superclass": "DesignSystemElement",
       "ownProps": [
         {
@@ -593,6 +594,17 @@
           "type": "string",
           "optional": false,
           "default": "''"
+        },
+        {
+          "name": "raw",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
+        },
+        {
+          "name": "files",
+          "type": "File[]",
+          "optional": false
         }
       ]
     },
@@ -2373,6 +2385,36 @@
           "optional": true
         },
         {
+          "name": "kind",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "container",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "respondsTo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "post",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "onSaved",
+          "type": "((post: string) => void)",
+          "optional": true
+        },
+        {
+          "name": "onSaveFailed",
+          "type": "((message: string) => void)",
+          "optional": true
+        },
+        {
           "name": "onReady",
           "type": "((api: { save: () => void; submit: () => void; focus: () => void; }) => void)",
           "optional": true
@@ -3181,6 +3223,11 @@
           "optional": true
         },
         {
+          "name": "onImageHeld",
+          "type": "((token: FileToken) => void)",
+          "optional": true
+        },
+        {
           "name": "onImageRemove",
           "type": "(() => void)",
           "optional": true
@@ -3328,6 +3375,57 @@
           "name": "onClose",
           "type": "() => void",
           "optional": false
+        }
+      ],
+      "source": "components"
+    },
+    {
+      "name": "RecordForm",
+      "props": [
+        {
+          "name": "entity",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "canvas",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "at",
+          "type": "{ x: number; y: number; }",
+          "optional": true
+        },
+        {
+          "name": "link",
+          "type": "RecordFormLink",
+          "optional": true
+        },
+        {
+          "name": "home",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "nested",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "modal",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "onSaved",
+          "type": "((id: string) => void)",
+          "optional": true
+        },
+        {
+          "name": "onCancel",
+          "type": "(() => void)",
+          "optional": true
         }
       ],
       "source": "components"
@@ -3630,7 +3728,7 @@
         },
         {
           "name": "onNodeDragEnd",
-          "type": "((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)",
+          "type": "((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)",
           "optional": true
         },
         {
@@ -4468,7 +4566,7 @@
         },
         {
           "name": "appliesTo",
-          "type": "string",
+          "type": "json",
           "predicate": "we://applies_to",
           "required": false
         },
@@ -6239,10 +6337,6 @@
         "params": {
           "type": "object"
         },
-        "mySpaces": {
-          "type": "array",
-          "model": "Space"
-        },
         "spacePath": {
           "type": "string"
         },
@@ -6250,7 +6344,7 @@
           "type": "array"
         }
       },
-      "actions": ["navigate", "setParam", "back", "navigateToSpace", "openRecordRef"],
+      "actions": ["navigate", "setParam", "back", "navigateToSpace", "openRecordRef", "joinSpace"],
       "homes": {
         "currentPath": "routeStore",
         "segments": "routeStore",
@@ -6259,14 +6353,14 @@
         "navigate": "routeStore",
         "setParam": "routeStore",
         "back": "routeStore",
-        "mySpaces": "spaceStore",
         "spacePath": "spaceStore",
         "viewNav": "spaceStore",
         "navigateToSpace": "spaceStore",
-        "openRecordRef": "spaceStore"
+        "openRecordRef": "spaceStore",
+        "joinSpace": "spaceStore"
       },
       "ambient": ["navigate", "setParam", "back", "navigateToSpace", "openRecordRef"],
-      "needsArgs": ["navigate", "setParam", "navigateToSpace", "openRecordRef"]
+      "needsArgs": ["navigate", "setParam", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     {
       "name": "viewState",
@@ -6275,6 +6369,9 @@
           "type": "array"
         },
         "clocks": {
+          "type": "object"
+        },
+        "reactionOrders": {
           "type": "object"
         }
       },
@@ -6291,14 +6388,15 @@
         "seekProgress",
         "setSpeed",
         "setLoop",
-        "configure"
+        "configure",
+        "holdReactionOrder"
       ],
       "homes": {
-        "panelInstances": "shellStore",
-        "openTemplatePanel": "shellStore",
-        "closeTemplatePanel": "shellStore",
-        "openPanel": "shellStore",
-        "closePanel": "shellStore",
+        "panelInstances": "layoutStore",
+        "openTemplatePanel": "layoutStore",
+        "closeTemplatePanel": "layoutStore",
+        "openPanel": "layoutStore",
+        "closePanel": "layoutStore",
         "scrollToId": "shellStore",
         "clocks": "clockStore",
         "play": "clockStore",
@@ -6308,7 +6406,9 @@
         "seekProgress": "clockStore",
         "setSpeed": "clockStore",
         "setLoop": "clockStore",
-        "configure": "clockStore"
+        "configure": "clockStore",
+        "reactionOrders": "spaceStore",
+        "holdReactionOrder": "spaceStore"
       },
       "ambient": [
         "openTemplatePanel",
@@ -6322,7 +6422,8 @@
         "seekProgress",
         "setSpeed",
         "setLoop",
-        "configure"
+        "configure",
+        "holdReactionOrder"
       ],
       "needsArgs": [
         "openTemplatePanel",
@@ -6337,7 +6438,8 @@
         "seekProgress",
         "setSpeed",
         "setLoop",
-        "configure"
+        "configure",
+        "holdReactionOrder"
       ]
     },
     {
@@ -6352,11 +6454,11 @@
       },
       "actions": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
       "homes": {
-        "layoutDirty": "shellStore",
-        "collapsedLanes": "shellStore",
-        "toggleLane": "shellStore",
-        "setLaneCollapsed": "shellStore",
-        "resetTemplateLayout": "shellStore"
+        "layoutDirty": "layoutStore",
+        "collapsedLanes": "layoutStore",
+        "toggleLane": "layoutStore",
+        "setLaneCollapsed": "layoutStore",
+        "resetTemplateLayout": "layoutStore"
       },
       "ambient": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
       "needsArgs": ["toggleLane", "setLaneCollapsed"]
@@ -6416,7 +6518,7 @@
           "type": "array"
         }
       },
-      "actions": [],
+      "actions": ["markRead", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
       "homes": {
         "ownProfile": "profileStore",
         "ownProfileLoaded": "profileStore",
@@ -6424,8 +6526,14 @@
         "memberDids": "spaceStore",
         "ownDids": "sessionStore",
         "mutedDids": "spaceStore",
-        "readMarkers": "spaceStore"
-      }
+        "readMarkers": "spaceStore",
+        "markRead": "spaceStore",
+        "updateOwnProfile": "profileStore",
+        "setOwnProfileImage": "profileStore",
+        "updateOwnLocation": "profileStore"
+      },
+      "ambient": ["markRead"],
+      "needsArgs": ["markRead", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"]
     },
     {
       "name": "spaceSettings",
@@ -6445,19 +6553,24 @@
         },
         "myModuleSettings": {
           "type": "array"
+        },
+        "policy": {
+          "type": "object",
+          "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences"]
         }
       },
       "actions": ["prepareSpaceImage", "setViewVisible", "setModuleVisible", "setMyModuleSetting"],
       "homes": {
         "currentSpace": "spaceStore",
-        "canAdministerCurrentSpace": "spaceStore",
+        "canAdministerCurrentSpace": "policyStore",
         "spaceDefaultTemplateId": "spaceStore",
         "spaceDefaultThemeId": "spaceStore",
         "myModuleSettings": "spaceStore",
         "prepareSpaceImage": "spaceStore",
         "setViewVisible": "spaceStore",
         "setModuleVisible": "spaceStore",
-        "setMyModuleSetting": "spaceStore"
+        "setMyModuleSetting": "spaceStore",
+        "policy": "policyStore"
       },
       "needsArgs": ["prepareSpaceImage", "setViewVisible", "setModuleVisible", "setMyModuleSetting"]
     },
@@ -6496,6 +6609,13 @@
         },
         "spaceThemePinned": {
           "type": "boolean"
+        },
+        "brand": {
+          "type": "object",
+          "properties": ["active", "bundleId", "name", "mark", "wordmark", "about"]
+        },
+        "themeMode": {
+          "type": "string"
         }
       },
       "actions": [
@@ -6503,7 +6623,8 @@
         "setSpaceTemplateOverride",
         "applyTheme",
         "clearSpaceThemePin",
-        "setSpaceThemeOverride"
+        "setSpaceThemeOverride",
+        "setThemeMode"
       ],
       "homes": {
         "switcherGroups": "templateStore",
@@ -6519,9 +6640,255 @@
         "setSpaceTemplateOverride": "templateStore",
         "applyTheme": "themeStore",
         "clearSpaceThemePin": "themeStore",
-        "setSpaceThemeOverride": "themeStore"
+        "setSpaceThemeOverride": "themeStore",
+        "brand": "templateStore",
+        "themeMode": "themeStore",
+        "setThemeMode": "themeStore"
       },
-      "needsArgs": ["switchTemplate", "setSpaceTemplateOverride", "applyTheme", "setSpaceThemeOverride"]
+      "needsArgs": ["switchTemplate", "setSpaceTemplateOverride", "applyTheme", "setSpaceThemeOverride", "setThemeMode"]
+    },
+    {
+      "name": "vocabulary",
+      "state": {
+        "taskStates": {
+          "type": "array",
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
+        },
+        "offeredTaskStates": {
+          "type": "array",
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
+        },
+        "involvementKinds": {
+          "type": "array",
+          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
+        },
+        "offeredInvolvementKinds": {
+          "type": "array",
+          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
+        },
+        "taskFlow": {
+          "type": "string"
+        },
+        "vocabularyLoaded": {
+          "type": "boolean"
+        }
+      },
+      "actions": [],
+      "homes": {
+        "taskStates": "spaceStore",
+        "offeredTaskStates": "spaceStore",
+        "involvementKinds": "spaceStore",
+        "offeredInvolvementKinds": "spaceStore",
+        "taskFlow": "spaceStore",
+        "vocabularyLoaded": "spaceStore"
+      }
+    },
+    {
+      "name": "entities",
+      "state": {
+        "displays": {
+          "type": "object"
+        },
+        "kinds": {
+          "type": "array"
+        },
+        "creatable": {
+          "type": "array"
+        },
+        "declared": {
+          "type": "array"
+        },
+        "interpretable": {
+          "type": "array"
+        },
+        "entitiesLoaded": {
+          "type": "boolean"
+        }
+      },
+      "actions": [],
+      "homes": {
+        "displays": "recordStore",
+        "kinds": "recordStore",
+        "creatable": "recordStore",
+        "declared": "recordStore",
+        "interpretable": "recordStore",
+        "entitiesLoaded": "recordStore"
+      }
+    },
+    {
+      "name": "workflows",
+      "state": {
+        "workflowsAvailable": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "type": "object"
+        },
+        "list": {
+          "type": "array",
+          "properties": ["name", "label", "editable", "records", "running", "archived", "entities", "steps", "moves"]
+        },
+        "listLoaded": {
+          "type": "boolean"
+        },
+        "runs": {
+          "type": "object"
+        },
+        "byRecord": {
+          "type": "object"
+        },
+        "details": {
+          "type": "object"
+        },
+        "active": {
+          "type": "array",
+          "properties": [
+            "id",
+            "workflow",
+            "label",
+            "record",
+            "title",
+            "kind",
+            "state",
+            "stateLabel",
+            "lastActivity",
+            "waiting",
+            "stalled"
+          ]
+        },
+        "moves": {
+          "type": "object"
+        }
+      },
+      "actions": ["start", "move", "withdraw", "loadMoves", "save", "remove"],
+      "homes": {
+        "workflowsAvailable": "workflowStore",
+        "capabilities": "workflowStore",
+        "list": "workflowStore",
+        "listLoaded": "workflowStore",
+        "runs": "workflowStore",
+        "byRecord": "workflowStore",
+        "details": "workflowStore",
+        "active": "workflowStore",
+        "moves": "workflowStore",
+        "start": "workflowStore",
+        "move": "workflowStore",
+        "withdraw": "workflowStore",
+        "loadMoves": "workflowStore",
+        "save": "workflowStore",
+        "remove": "workflowStore"
+      },
+      "ambient": ["loadMoves"],
+      "destructive": ["remove"],
+      "needsArgs": ["start", "move", "withdraw", "loadMoves", "save", "remove"]
+    },
+    {
+      "name": "history",
+      "state": {
+        "of": {
+          "type": "object"
+        }
+      },
+      "actions": ["undo", "redo"],
+      "homes": {
+        "of": "historyStore",
+        "undo": "historyStore",
+        "redo": "historyStore"
+      },
+      "needsArgs": ["undo", "redo"]
+    },
+    {
+      "name": "shell",
+      "state": {
+        "spaces": {
+          "type": "array",
+          "properties": [
+            "id",
+            "spaceId",
+            "recordId",
+            "name",
+            "description",
+            "avatar",
+            "kind",
+            "loading",
+            "canAdminister",
+            "discovery",
+            "location",
+            "defaultTemplateId",
+            "defaultThemeId"
+          ]
+        },
+        "activeView": {
+          "type": "string"
+        },
+        "spaceSettingsOpen": {
+          "type": "boolean"
+        },
+        "moduleLaunchers": {
+          "type": "array",
+          "properties": ["id", "icon", "label", "active", "busy", "concealed"]
+        }
+      },
+      "actions": [
+        "openView",
+        "closeView",
+        "openSpaceSettings",
+        "closeSpaceSettings",
+        "openCreateSpace",
+        "openJoinSpace",
+        "reorderSpaces",
+        "openChat",
+        "startFork",
+        "startFresh",
+        "enterTemplateEditing",
+        "enterThemeEditing",
+        "startThemeFork",
+        "launchModule"
+      ],
+      "homes": {
+        "spaces": "spaceStore",
+        "activeView": "shellStore",
+        "openView": "shellStore",
+        "closeView": "shellStore",
+        "spaceSettingsOpen": "shellStore",
+        "openSpaceSettings": "shellStore",
+        "closeSpaceSettings": "shellStore",
+        "openCreateSpace": "shellStore",
+        "openJoinSpace": "shellStore",
+        "reorderSpaces": "spaceStore",
+        "openChat": "chatStore",
+        "startFork": "editorStore",
+        "startFresh": "editorStore",
+        "enterTemplateEditing": "editorStore",
+        "enterThemeEditing": "editorStore",
+        "startThemeFork": "themeStore",
+        "moduleLaunchers": "spaceStore",
+        "launchModule": "spaceStore"
+      },
+      "ambient": ["closeView", "closeSpaceSettings", "startFork", "startFresh", "startThemeFork"],
+      "needsArgs": ["openView", "reorderSpaces", "launchModule"]
     },
     {
       "name": "accountStore",
@@ -6537,23 +6904,10 @@
           "type": "object",
           "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
         },
-        "hasOtherAccounts": {
-          "type": "boolean"
-        },
-        "accountsLoaded": {
-          "type": "boolean"
-        },
         "isFirstRun": {
           "type": "boolean"
         },
         "busy": {
-          "type": "boolean"
-        },
-        "switchingTo": {
-          "type": "object",
-          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
-        },
-        "creating": {
           "type": "boolean"
         },
         "error": {
@@ -6564,40 +6918,24 @@
           "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
         }
       },
-      "actions": [
-        "refresh",
-        "createAccount",
-        "switchAccount",
-        "removeAccount",
-        "requestRemoval",
-        "cancelRemoval",
-        "confirmRemoval",
-        "clearError"
-      ],
+      "actions": ["createAccount", "switchAccount", "requestRemoval", "cancelRemoval", "confirmRemoval"],
       "groups": {
         "accounts": "session",
-        "accountsLoaded": "session",
         "activeAccount": "session",
         "busy": "session",
         "canManageAccounts": "session",
         "cancelRemoval": "session",
-        "clearError": "session",
         "confirmRemoval": "session",
         "createAccount": "session",
-        "creating": "session",
         "error": "session",
-        "hasOtherAccounts": "session",
         "isFirstRun": "session",
         "pendingRemoval": "session",
-        "refresh": "session",
-        "removeAccount": "session",
         "requestRemoval": "session",
-        "switchAccount": "session",
-        "switchingTo": "session"
+        "switchAccount": "session"
       },
-      "ambient": ["refresh", "requestRemoval", "cancelRemoval", "clearError"],
-      "destructive": ["removeAccount", "confirmRemoval"],
-      "needsArgs": ["switchAccount", "removeAccount", "requestRemoval"]
+      "ambient": ["requestRemoval", "cancelRemoval"],
+      "destructive": ["confirmRemoval"],
+      "needsArgs": ["switchAccount", "requestRemoval"]
     },
     {
       "name": "appStore",
@@ -6675,22 +7013,8 @@
     },
     {
       "name": "chatStore",
-      "state": {
-        "sheet": {
-          "type": "object"
-        },
-        "isNarrow": {
-          "type": "boolean"
-        }
-      },
-      "actions": ["openChat", "closeSheet"],
-      "groups": {
-        "closeSheet": "view-state",
-        "isNarrow": "view-state",
-        "openChat": "view-state",
-        "sheet": "view-state"
-      },
-      "ambient": ["closeSheet"]
+      "state": {},
+      "actions": []
     },
     {
       "name": "clockStore",
@@ -6704,34 +7028,12 @@
           "type": "array",
           "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
         },
-        "orderedDatasets": {
-          "type": "array",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
         "currentDataset": {
           "type": "object",
           "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
         },
-        "currentDatasetUri": {
-          "type": "string"
-        },
-        "currentDatasetCid": {
-          "type": "string"
-        },
         "currentDatasetEntities": {
           "type": "array"
-        },
-        "currentDatasetEntitiesLoaded": {
-          "type": "boolean"
-        },
-        "isWeSpace": {
-          "type": "boolean"
-        },
-        "joinedSpaceCids": {
-          "type": "array"
-        },
-        "datasetsLoaded": {
-          "type": "boolean"
         },
         "systemDatasetUuids": {
           "type": "array"
@@ -6768,35 +7070,22 @@
           "type": "boolean"
         }
       },
-      "actions": ["switchDataset", "reorderDatasets", "removeDataset"],
+      "actions": [],
       "groups": {
         "currentDataset": "content",
-        "currentDatasetCid": "content",
         "currentDatasetEntities": "content",
-        "currentDatasetEntitiesLoaded": "content",
-        "currentDatasetUri": "content",
-        "datasets": "navigation",
-        "datasetsLoaded": "navigation",
+        "datasets": "spaces",
         "globalDataset": "navigation",
         "globalSpaceConfigured": "navigation",
-        "globalSpaceId": "navigation",
-        "isWeSpace": "navigation",
-        "joinedSpaceCids": "navigation",
+        "globalSpaceId": "space-admin",
         "marketplaceConfigured": "navigation",
         "marketplaceDataset": "library",
         "marketplaceId": "navigation",
-        "marketplaceJoined": "navigation",
-        "orderedDatasets": "navigation",
+        "marketplaceJoined": "spaces",
         "personalDataset": "agent",
-        "removeDataset": "space-admin",
-        "reorderDatasets": "agent",
         "rootDataset": "agent",
-        "switchDataset": "navigation",
-        "systemDatasetUuids": "navigation"
-      },
-      "ambient": ["switchDataset"],
-      "destructive": ["removeDataset"],
-      "needsArgs": ["switchDataset", "reorderDatasets", "removeDataset"]
+        "systemDatasetUuids": "spaces"
+      }
     },
     {
       "name": "deviceStore",
@@ -6819,62 +7108,63 @@
         "devicesLoaded": {
           "type": "boolean"
         },
-        "validCount": {
-          "type": "number"
-        },
         "canManage": {
           "type": "boolean"
         },
         "error": {
           "type": "string"
+        },
+        "canSwitch": {
+          "type": "boolean"
+        },
+        "servers": {
+          "type": "array",
+          "properties": ["id", "name", "subtitle", "icon", "current", "canRemove"]
+        },
+        "servingProblem": {
+          "type": "string"
+        },
+        "sessionEnded": {
+          "type": "object",
+          "properties": ["reason", "id", "name", "message"]
+        },
+        "serverAddress": {
+          "type": "string"
+        },
+        "serverError": {
+          "type": "string"
+        },
+        "serverBusy": {
+          "type": "boolean"
         }
       },
-      "actions": ["refresh", "addDevice", "unlink", "revoke"],
+      "actions": ["addDevice", "unlink", "revoke", "setServerAddress", "addServer", "serveFrom", "removeServer"],
       "groups": {
         "addDevice": "devices",
+        "addServer": "devices",
         "canManage": "devices",
+        "canSwitch": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "error": "devices",
-        "refresh": "devices",
+        "removeServer": "devices",
         "revoke": "devices",
-        "unlink": "devices",
-        "validCount": "devices"
+        "serveFrom": "devices",
+        "serverAddress": "devices",
+        "serverBusy": "devices",
+        "serverError": "devices",
+        "servers": "devices",
+        "servingProblem": "devices",
+        "sessionEnded": "devices",
+        "setServerAddress": "devices",
+        "unlink": "devices"
       },
-      "ambient": ["refresh"],
-      "needsArgs": ["unlink", "revoke"]
+      "ambient": ["setServerAddress"],
+      "needsArgs": ["unlink", "revoke", "setServerAddress", "serveFrom", "removeServer"]
     },
     {
       "name": "editorStore",
       "state": {
-        "messages": {
-          "type": "array"
-        },
-        "isOpen": {
-          "type": "boolean"
-        },
-        "isStreaming": {
-          "type": "boolean"
-        },
-        "streamingContent": {
-          "type": "string"
-        },
-        "assistantAvailable": {
-          "type": "boolean"
-        },
-        "assistantStatus": {
-          "type": "object",
-          "properties": ["state", "name", "model", "detail"]
-        },
-        "templateName": {
-          "type": "string"
-        },
-        "templateIcon": {
-          "type": "string"
-        },
-        "isReadOnly": {
-          "type": "boolean"
-        },
         "pickerOpen": {
           "type": "boolean"
         },
@@ -6889,184 +7179,31 @@
         },
         "pickerShowDestination": {
           "type": "boolean"
-        },
-        "sessions": {
-          "type": "array"
-        },
-        "activeSessionId": {
-          "type": "string"
-        },
-        "contentMode": {
-          "type": "object"
-        },
-        "schemaJson": {
-          "type": "string"
-        },
-        "canUndo": {
-          "type": "boolean"
-        },
-        "canRedo": {
-          "type": "boolean"
-        },
-        "isEditingTemplate": {
-          "type": "boolean"
-        },
-        "editAction": {
-          "type": "object"
-        },
-        "codePanelOpen": {
-          "type": "boolean"
-        },
-        "themePanelOpen": {
-          "type": "boolean"
-        },
-        "visualPanelOpen": {
-          "type": "boolean"
-        },
-        "isEditingTheme": {
-          "type": "boolean"
-        },
-        "aiDockEdge": {
-          "type": "object"
-        },
-        "codeDockEdge": {
-          "type": "object"
-        },
-        "themeDockEdge": {
-          "type": "object"
-        },
-        "visualDockEdge": {
-          "type": "object"
-        },
-        "editorDockSize": {
-          "type": "object"
-        },
-        "editorDockFloat": {
-          "type": "boolean"
         }
       },
-      "actions": [
-        "refreshAssistant",
-        "newChat",
-        "switchSession",
-        "deleteSession",
-        "setContentMode",
-        "undo",
-        "redo",
-        "startFork",
-        "startFresh",
-        "confirmPicker",
-        "cancelPicker",
-        "enterTemplateEditing",
-        "editApp",
-        "forkApp",
-        "exitTemplateEditing",
-        "toggle",
-        "open",
-        "close",
-        "toggleCodePanel",
-        "openCodePanel",
-        "closeCodePanel",
-        "toggleThemePanel",
-        "openThemePanel",
-        "closeThemePanel",
-        "toggleVisualPanel",
-        "enterThemeEditing",
-        "exitThemeEditing",
-        "toggleThemeEditing",
-        "sendMessage",
-        "clearHistory"
-      ],
+      "actions": ["editApp", "forkApp", "confirmPicker", "cancelPicker"],
       "groups": {
-        "activeSessionId": "editor",
-        "aiDockEdge": "editor",
-        "assistantAvailable": "editor",
-        "assistantStatus": "editor",
-        "canRedo": "editor",
-        "canUndo": "editor",
         "cancelPicker": "editor",
-        "clearHistory": "editor",
-        "close": "editor",
-        "closeCodePanel": "editor",
-        "closeThemePanel": "editor",
-        "codeDockEdge": "editor",
-        "codePanelOpen": "editor",
         "confirmPicker": "editor",
-        "contentMode": "editor",
-        "deleteSession": "editor",
-        "editAction": "editor",
         "editApp": "editor",
-        "editorDockFloat": "editor",
-        "editorDockSize": "editor",
-        "enterTemplateEditing": "appearance",
-        "enterThemeEditing": "appearance",
-        "exitTemplateEditing": "editor",
-        "exitThemeEditing": "editor",
         "forkApp": "editor",
-        "isEditingTemplate": "editor",
-        "isEditingTheme": "editor",
-        "isOpen": "editor",
-        "isReadOnly": "editor",
-        "isStreaming": "editor",
-        "messages": "editor",
-        "newChat": "editor",
-        "open": "editor",
-        "openCodePanel": "editor",
-        "openThemePanel": "editor",
         "pickerAction": "editor",
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
-        "pickerShowDestination": "editor",
-        "redo": "editor",
-        "refreshAssistant": "editor",
-        "schemaJson": "editor",
-        "sendMessage": "editor",
-        "sessions": "editor",
-        "setContentMode": "editor",
-        "startFork": "appearance",
-        "startFresh": "appearance",
-        "streamingContent": "editor",
-        "switchSession": "editor",
-        "templateIcon": "editor",
-        "templateName": "editor",
-        "themeDockEdge": "editor",
-        "themePanelOpen": "editor",
-        "toggle": "editor",
-        "toggleCodePanel": "editor",
-        "toggleThemeEditing": "editor",
-        "toggleThemePanel": "editor",
-        "toggleVisualPanel": "editor",
-        "undo": "editor",
-        "visualDockEdge": "editor",
-        "visualPanelOpen": "editor"
+        "pickerShowDestination": "editor"
       },
-      "ambient": [
-        "refreshAssistant",
-        "setContentMode",
-        "startFork",
-        "startFresh",
-        "cancelPicker",
-        "toggle",
-        "open",
-        "close",
-        "toggleCodePanel",
-        "openCodePanel",
-        "closeCodePanel",
-        "toggleThemePanel",
-        "openThemePanel",
-        "closeThemePanel",
-        "toggleVisualPanel"
-      ],
-      "destructive": ["deleteSession", "clearHistory"],
-      "needsArgs": ["switchSession", "deleteSession", "setContentMode", "confirmPicker", "sendMessage"]
+      "ambient": ["cancelPicker"],
+      "needsArgs": ["confirmPicker"]
+    },
+    {
+      "name": "historyStore",
+      "state": {},
+      "actions": []
     },
     {
       "name": "identityStore",
       "state": {
-        "available": {
-          "type": "boolean"
-        },
         "canChange": {
           "type": "boolean"
         },
@@ -7082,12 +7219,6 @@
         "did": {
           "type": "string"
         },
-        "keyId": {
-          "type": "string"
-        },
-        "thisDeviceRevoked": {
-          "type": "boolean"
-        },
         "keyLog": {
           "type": "array",
           "properties": ["seq", "position", "icon", "title", "detail", "hash", "hashShort", "thisComputer"]
@@ -7097,9 +7228,6 @@
         },
         "forked": {
           "type": "boolean"
-        },
-        "fork": {
-          "type": "object"
         },
         "custody": {
           "type": "object"
@@ -7117,383 +7245,198 @@
           "type": "string"
         }
       },
-      "actions": ["refresh", "open", "makeIdentity", "startWithoutIdentity"],
+      "actions": ["makeIdentity", "startWithoutIdentity"],
       "groups": {
-        "available": "keys",
         "busy": "keys",
         "canChange": "keys",
         "changeBlocked": "keys",
         "custody": "keys",
         "did": "keys",
         "error": "keys",
-        "fork": "keys",
         "forked": "keys",
-        "keyId": "keys",
         "keyLog": "keys",
         "keyLogLoaded": "keys",
         "lastOutcome": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
-        "open": "keys",
-        "refresh": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
-        "statusLoaded": "keys",
-        "thisDeviceRevoked": "keys"
-      },
-      "ambient": ["refresh"],
-      "needsArgs": ["open"]
+        "statusLoaded": "keys"
+      }
     },
     {
       "name": "interpretationStore",
       "state": {
-        "activity": {
-          "type": "array"
-        },
         "runningCount": {
           "type": "number"
         },
-        "hasActivity": {
-          "type": "boolean"
-        },
         "runningPasses": {
           "type": "array"
-        },
-        "settledPasses": {
-          "type": "array"
-        },
-        "settledCount": {
-          "type": "number"
-        },
-        "capable": {
-          "type": "boolean"
         }
       },
-      "actions": ["dismissSettled"],
+      "actions": ["exportInterpretationLog"],
       "groups": {
-        "activity": "presence",
-        "capable": "content",
-        "dismissSettled": "view-state",
-        "hasActivity": "presence",
+        "exportInterpretationLog": "content",
         "runningCount": "presence",
-        "runningPasses": "presence",
-        "settledCount": "presence",
-        "settledPasses": "presence"
+        "runningPasses": "presence"
       },
-      "ambient": ["dismissSettled"]
+      "needsArgs": ["exportInterpretationLog"]
     },
     {
-      "name": "presenceStore",
+      "name": "layoutStore",
       "state": {
-        "calls": {
+        "dockGeometry": {
           "type": "object"
         },
-        "focusDepth": {
-          "type": "object"
-        }
-      },
-      "actions": ["setFocusDepth"],
-      "groups": {
-        "calls": "presence",
-        "focusDepth": "presence",
-        "setFocusDepth": "agent"
-      },
-      "needsArgs": ["setFocusDepth"]
-    },
-    {
-      "name": "profileStore",
-      "state": {
-        "needsName": {
+        "dockResizing": {
           "type": "boolean"
         },
-        "pendingAvatar": {
-          "type": "string"
-        }
-      },
-      "actions": [
-        "setPendingAvatar",
-        "saveNameFromPrompt",
-        "dismissNamePrompt",
-        "completeAccountSetup",
-        "fetchProfile",
-        "updateOwnProfile",
-        "updateProfileImage",
-        "clearProfileImage",
-        "updateOwnLocation"
-      ],
-      "groups": {
-        "clearProfileImage": "agent",
-        "completeAccountSetup": "session",
-        "dismissNamePrompt": "agent",
-        "fetchProfile": "identity",
-        "needsName": "agent",
-        "pendingAvatar": "agent",
-        "saveNameFromPrompt": "agent",
-        "setPendingAvatar": "agent",
-        "updateOwnLocation": "agent",
-        "updateOwnProfile": "agent",
-        "updateProfileImage": "agent"
-      },
-      "ambient": ["fetchProfile"],
-      "needsArgs": [
-        "setPendingAvatar",
-        "saveNameFromPrompt",
-        "completeAccountSetup",
-        "fetchProfile",
-        "updateOwnProfile",
-        "updateProfileImage",
-        "clearProfileImage",
-        "updateOwnLocation"
-      ]
-    },
-    {
-      "name": "recordStore",
-      "state": {
-        "creatableEntities": {
-          "type": "array"
-        },
-        "recordDraft": {
-          "type": "object"
-        },
-        "recordDraftDirty": {
+        "panelMaximised": {
           "type": "boolean"
         },
-        "displays": {
+        "dockPlacement": {
           "type": "object"
         },
-        "plumbingClasses": {
+        "panelFrames": {
+          "type": "object"
+        },
+        "movingDock": {
+          "type": "string"
+        },
+        "activeSnap": {
+          "type": "object"
+        },
+        "snapTargets": {
           "type": "array"
         },
-        "kinds": {
+        "insertSlots": {
           "type": "array"
         },
-        "recordErrors": {
-          "type": "array"
+        "activeInsert": {
+          "type": "string"
         },
-        "savingRecord": {
+        "dragGhost": {
+          "type": "object"
+        },
+        "layoutPinned": {
+          "type": "object"
+        },
+        "panelSupplied": {
+          "type": "object"
+        },
+        "customisingLayout": {
           "type": "boolean"
         },
-        "lastCreatedId": {
-          "type": "string"
+        "panelsHidden": {
+          "type": "boolean"
         },
-        "pendingLink": {
-          "type": "object"
-        },
-        "relationDraft": {
-          "type": "object"
-        },
-        "relationErrors": {
-          "type": "array"
-        },
-        "relationshipKind": {
-          "type": "string"
-        },
-        "canvasHistory": {
-          "type": "object"
+        "hasPanels": {
+          "type": "boolean"
         }
       },
       "actions": [
-        "openRecordForm",
-        "connectNodes",
-        "connectNodesNow",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "saveRelationForm",
-        "cancelRelationForm",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "cancelRecordForm",
-        "saveRecord",
-        "placeOnCanvas",
-        "dragOnCanvas",
-        "dropOnCanvas",
-        "bringIn",
-        "updateRecordField",
-        "rekeyConnection",
-        "removeFromCanvas",
-        "deleteRecords",
-        "undoCanvas",
-        "redoCanvas",
-        "resizeOnCanvas",
-        "anchorOnCanvas",
-        "rerouteOnCanvas",
-        "retargetOnCanvas",
-        "arrangeOnTree",
-        "setCardStyle",
-        "previewCardStyle",
-        "setTypeColor",
-        "setSpaceTypeColor",
-        "setSpaceTypePresentation",
-        "createOnCanvas",
-        "createCardOnCanvas"
+        "beginDockResize",
+        "resizeDock",
+        "endDockResize",
+        "fitDock",
+        "beginDockMove",
+        "raiseDock",
+        "moveDock",
+        "beginTabDrag",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "resetDockToLayout",
+        "saveLayout",
+        "snapDock",
+        "toggleMaximiseDock",
+        "toggleDockDisplace",
+        "toggleCollapseDock",
+        "toggleStowLane",
+        "closeModulePanel",
+        "togglePanelsHidden",
+        "returnHome"
       ],
       "groups": {
-        "addRelationImage": "content",
-        "anchorOnCanvas": "content",
-        "arrangeOnTree": "content",
-        "bringIn": "content",
-        "cancelRecordForm": "content",
-        "cancelRelationForm": "content",
-        "canvasHistory": "content",
-        "connectNodes": "content",
-        "connectNodesNow": "content",
-        "creatableEntities": "content",
-        "createCardOnCanvas": "content",
-        "createOnCanvas": "content",
-        "deleteRecords": "content",
-        "displays": "content",
-        "dragOnCanvas": "content",
-        "dropOnCanvas": "content",
-        "kinds": "content",
-        "lastCreatedId": "content",
-        "openRecordForm": "content",
-        "openRelationForm": "content",
-        "pendingLink": "content",
-        "pickRelation": "content",
-        "placeOnCanvas": "content",
-        "plumbingClasses": "content",
-        "previewCardStyle": "content",
-        "recordDraft": "content",
-        "recordDraftDirty": "content",
-        "recordErrors": "content",
-        "redoCanvas": "content",
-        "rekeyConnection": "content",
-        "relationDraft": "content",
-        "relationErrors": "content",
-        "relationshipKind": "content",
-        "removeFromCanvas": "content",
-        "removeRelationEntry": "content",
-        "rerouteOnCanvas": "content",
-        "resizeOnCanvas": "content",
-        "retargetOnCanvas": "content",
-        "saveRecord": "content",
-        "saveRelationForm": "content",
-        "savingRecord": "content",
-        "setCardStyle": "content",
-        "setRecordEntity": "content",
-        "setRecordField": "content",
-        "setRecordPlace": "content",
-        "setRelationEntryField": "content",
-        "setRelationField": "content",
-        "setRelationLocation": "content",
-        "setRelationshipKind": "content",
-        "setSpaceTypeColor": "content",
-        "setSpaceTypePresentation": "content",
-        "setTypeColor": "content",
-        "undoCanvas": "content",
-        "updateRecordField": "content"
+        "activeInsert": "chrome-only",
+        "activeSnap": "chrome-only",
+        "beginDockMove": "chrome-only",
+        "beginDockResize": "chrome-only",
+        "beginTabDrag": "chrome-only",
+        "closeModulePanel": "chrome-only",
+        "customisingLayout": "chrome-only",
+        "dockGeometry": "chrome-only",
+        "dockPlacement": "chrome-only",
+        "dockResizing": "chrome-only",
+        "dragGhost": "chrome-only",
+        "endDockMove": "chrome-only",
+        "endDockResize": "chrome-only",
+        "endTabDrag": "chrome-only",
+        "fitDock": "chrome-only",
+        "hasPanels": "chrome-only",
+        "insertSlots": "chrome-only",
+        "layoutPinned": "chrome-only",
+        "moveDock": "chrome-only",
+        "moveTab": "chrome-only",
+        "movingDock": "chrome-only",
+        "panelFrames": "chrome-only",
+        "panelMaximised": "view-state",
+        "panelSupplied": "chrome-only",
+        "panelsHidden": "chrome-only",
+        "raiseDock": "chrome-only",
+        "resetDockToLayout": "chrome-only",
+        "resizeDock": "chrome-only",
+        "returnHome": "chrome-only",
+        "saveLayout": "chrome-only",
+        "snapDock": "chrome-only",
+        "snapTargets": "chrome-only",
+        "toggleCollapseDock": "chrome-only",
+        "toggleDockDisplace": "chrome-only",
+        "toggleMaximiseDock": "chrome-only",
+        "togglePanelsHidden": "chrome-only",
+        "toggleStowLane": "chrome-only"
       },
       "ambient": [
-        "openRecordForm",
-        "connectNodes",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "saveRelationForm",
-        "cancelRelationForm",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "cancelRecordForm",
-        "previewCardStyle",
-        "createOnCanvas"
+        "resizeDock",
+        "endDockResize",
+        "raiseDock",
+        "moveDock",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "closeModulePanel",
+        "togglePanelsHidden"
       ],
-      "destructive": ["deleteRecords"],
       "needsArgs": [
-        "connectNodes",
-        "connectNodesNow",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "placeOnCanvas",
-        "dragOnCanvas",
-        "dropOnCanvas",
-        "bringIn",
-        "updateRecordField",
-        "rekeyConnection",
-        "removeFromCanvas",
-        "deleteRecords",
-        "undoCanvas",
-        "redoCanvas",
-        "resizeOnCanvas",
-        "anchorOnCanvas",
-        "rerouteOnCanvas",
-        "retargetOnCanvas",
-        "arrangeOnTree",
-        "setCardStyle",
-        "previewCardStyle",
-        "setTypeColor",
-        "setSpaceTypeColor",
-        "setSpaceTypePresentation",
-        "createOnCanvas",
-        "createCardOnCanvas"
+        "beginDockResize",
+        "resizeDock",
+        "fitDock",
+        "beginDockMove",
+        "raiseDock",
+        "moveDock",
+        "beginTabDrag",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "resetDockToLayout",
+        "saveLayout",
+        "snapDock",
+        "toggleMaximiseDock",
+        "toggleDockDisplace",
+        "toggleCollapseDock",
+        "toggleStowLane",
+        "closeModulePanel",
+        "returnHome"
       ]
     },
     {
-      "name": "routeStore",
+      "name": "modelAdminStore",
       "state": {
-        "page": {
-          "type": "string"
-        }
-      },
-      "actions": [],
-      "groups": {
-        "page": "view-state"
-      }
-    },
-    {
-      "name": "runtimeStore",
-      "state": {
-        "canAdminister": {
-          "type": "boolean"
-        },
-        "canManageTrust": {
-          "type": "boolean"
-        },
-        "canManageNetwork": {
-          "type": "boolean"
-        },
-        "canRestartNetwork": {
-          "type": "boolean"
-        },
-        "canManageApps": {
-          "type": "boolean"
-        },
-        "canManageLanguages": {
-          "type": "boolean"
-        },
         "canManageAi": {
           "type": "boolean"
         },
         "canConfigureAi": {
           "type": "boolean"
-        },
-        "canConfigureExecutor": {
-          "type": "boolean"
-        },
-        "unsupportedCapabilities": {
-          "type": "array",
-          "properties": ["name", "firstSeen"]
         },
         "aiModels": {
           "type": "array",
@@ -7643,6 +7586,253 @@
         "aiSetupOptions": {
           "type": "array"
         },
+        "pending": {
+          "type": "array"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "actions": [
+        "loadAiModels",
+        "loadAiTasks",
+        "newAiModel",
+        "editAiModel",
+        "setAiFormField",
+        "discoverAiModels",
+        "pullAiModel",
+        "closeAiForm",
+        "saveAiModel",
+        "removeAiModel",
+        "setDefaultAiModel",
+        "removeAiTask",
+        "detectAiEndpoints",
+        "addDetectedEndpoint",
+        "newAiEndpoint",
+        "editAiEndpoint",
+        "setAiEndpointField",
+        "setAiService",
+        "closeAiEndpointForm",
+        "saveAiEndpoint",
+        "removeAiEndpoint",
+        "loadLocalAi",
+        "installLocalAi",
+        "startLocalAi",
+        "stopLocalAi",
+        "removeLocalAi",
+        "skipAiSetup",
+        "finishAiSetup"
+      ],
+      "groups": {
+        "addDetectedEndpoint": "runtime-admin",
+        "aiApiKeyError": "runtime-admin",
+        "aiCanPull": "runtime-admin",
+        "aiDetectedEndpoints": "runtime-admin",
+        "aiDiscoveredModelHint": "runtime-admin",
+        "aiDiscoveredModelOptions": "runtime-admin",
+        "aiEndpointForm": "runtime-admin",
+        "aiEndpointFormComplete": "runtime-admin",
+        "aiEndpointFormDirty": "runtime-admin",
+        "aiEndpointOptions": "runtime-admin",
+        "aiEndpoints": "runtime-admin",
+        "aiForm": "runtime-admin",
+        "aiFormComplete": "runtime-admin",
+        "aiFormDirty": "runtime-admin",
+        "aiInstallLinks": "runtime-admin",
+        "aiMaxContextError": "runtime-admin",
+        "aiModels": "runtime-admin",
+        "aiPullText": "runtime-admin",
+        "aiRecommendedModel": "runtime-admin",
+        "aiServiceOptions": "runtime-admin",
+        "aiSetupOptions": "runtime-admin",
+        "aiTasks": "runtime-admin",
+        "canConfigureAi": "runtime-admin",
+        "canConfigureLocalAi": "runtime-admin",
+        "canDiscoverAiModels": "runtime-admin",
+        "canManageAi": "runtime-admin",
+        "canManageAiEndpoints": "runtime-admin",
+        "canUseLocalAi": "runtime-admin",
+        "closeAiEndpointForm": "runtime-admin",
+        "closeAiForm": "runtime-admin",
+        "detectAiEndpoints": "runtime-admin",
+        "discoverAiModels": "runtime-admin",
+        "editAiEndpoint": "runtime-admin",
+        "editAiModel": "runtime-admin",
+        "error": "runtime-admin",
+        "finishAiSetup": "runtime-admin",
+        "installLocalAi": "runtime-admin",
+        "loadAiModels": "runtime-admin",
+        "loadAiTasks": "runtime-admin",
+        "loadLocalAi": "runtime-admin",
+        "localAi": "runtime-admin",
+        "newAiEndpoint": "runtime-admin",
+        "newAiModel": "runtime-admin",
+        "pending": "runtime-admin",
+        "pullAiModel": "runtime-admin",
+        "removeAiEndpoint": "runtime-admin",
+        "removeAiModel": "runtime-admin",
+        "removeAiTask": "runtime-admin",
+        "removeLocalAi": "runtime-admin",
+        "saveAiEndpoint": "runtime-admin",
+        "saveAiModel": "runtime-admin",
+        "setAiEndpointField": "runtime-admin",
+        "setAiFormField": "runtime-admin",
+        "setAiService": "runtime-admin",
+        "setDefaultAiModel": "runtime-admin",
+        "skipAiSetup": "runtime-admin",
+        "startLocalAi": "runtime-admin",
+        "stopLocalAi": "runtime-admin"
+      },
+      "ambient": [
+        "loadAiModels",
+        "loadAiTasks",
+        "newAiModel",
+        "editAiModel",
+        "setAiFormField",
+        "closeAiForm",
+        "newAiEndpoint",
+        "editAiEndpoint",
+        "setAiEndpointField",
+        "setAiService",
+        "closeAiEndpointForm",
+        "loadLocalAi"
+      ],
+      "destructive": ["removeAiModel", "removeAiTask", "removeAiEndpoint", "removeLocalAi"],
+      "needsArgs": [
+        "editAiModel",
+        "setAiFormField",
+        "removeAiModel",
+        "setDefaultAiModel",
+        "removeAiTask",
+        "addDetectedEndpoint",
+        "editAiEndpoint",
+        "setAiEndpointField",
+        "setAiService",
+        "removeAiEndpoint",
+        "removeLocalAi"
+      ]
+    },
+    {
+      "name": "policyStore",
+      "state": {},
+      "actions": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"],
+      "groups": {
+        "createRole": "space-settings",
+        "grantRole": "space-settings",
+        "revokeRole": "space-settings",
+        "setPolicyPreset": "space-settings"
+      },
+      "needsArgs": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"]
+    },
+    {
+      "name": "presenceStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "profileStore",
+      "state": {
+        "needsName": {
+          "type": "boolean"
+        },
+        "pendingAvatar": {
+          "type": "string"
+        }
+      },
+      "actions": ["setPendingAvatar", "saveNameFromPrompt", "dismissNamePrompt", "completeAccountSetup"],
+      "groups": {
+        "completeAccountSetup": "session",
+        "dismissNamePrompt": "agent",
+        "needsName": "agent",
+        "pendingAvatar": "agent",
+        "saveNameFromPrompt": "agent",
+        "setPendingAvatar": "agent"
+      },
+      "needsArgs": ["setPendingAvatar", "saveNameFromPrompt", "completeAccountSetup"]
+    },
+    {
+      "name": "recordStore",
+      "state": {},
+      "actions": [
+        "dropOnCanvas",
+        "bringIn",
+        "updateRecordField",
+        "rekeyConnection",
+        "deleteRecords",
+        "undoCanvas",
+        "redoCanvas",
+        "anchorOnCanvas",
+        "rerouteOnCanvas",
+        "retargetOnCanvas",
+        "arrangeOnTree",
+        "setTypeColor",
+        "createCardOnCanvas"
+      ],
+      "groups": {
+        "anchorOnCanvas": "content",
+        "arrangeOnTree": "content",
+        "bringIn": "content",
+        "createCardOnCanvas": "content",
+        "deleteRecords": "content",
+        "dropOnCanvas": "content",
+        "redoCanvas": "content",
+        "rekeyConnection": "content",
+        "rerouteOnCanvas": "content",
+        "retargetOnCanvas": "content",
+        "setTypeColor": "content",
+        "undoCanvas": "content",
+        "updateRecordField": "content"
+      },
+      "destructive": ["deleteRecords"],
+      "needsArgs": [
+        "dropOnCanvas",
+        "bringIn",
+        "updateRecordField",
+        "rekeyConnection",
+        "deleteRecords",
+        "undoCanvas",
+        "redoCanvas",
+        "anchorOnCanvas",
+        "rerouteOnCanvas",
+        "retargetOnCanvas",
+        "arrangeOnTree",
+        "setTypeColor",
+        "createCardOnCanvas"
+      ]
+    },
+    {
+      "name": "routeStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "runtimeStore",
+      "state": {
+        "canManageTrust": {
+          "type": "boolean"
+        },
+        "canManageNetwork": {
+          "type": "boolean"
+        },
+        "canRestartNetwork": {
+          "type": "boolean"
+        },
+        "canManageApps": {
+          "type": "boolean"
+        },
+        "canManageLanguages": {
+          "type": "boolean"
+        },
+        "canConfigureExecutor": {
+          "type": "boolean"
+        },
+        "executorOnServer": {
+          "type": "boolean"
+        },
+        "unsupportedCapabilities": {
+          "type": "array",
+          "properties": ["name", "firstSeen"]
+        },
         "languages": {
           "type": "array",
           "properties": ["address", "name", "system"]
@@ -7665,9 +7855,6 @@
         },
         "pending": {
           "type": "array"
-        },
-        "loading": {
-          "type": "boolean"
         },
         "error": {
           "type": "string"
@@ -7713,34 +7900,6 @@
         }
       },
       "actions": [
-        "loadAiModels",
-        "loadAiTasks",
-        "newAiModel",
-        "editAiModel",
-        "setAiFormField",
-        "discoverAiModels",
-        "pullAiModel",
-        "closeAiForm",
-        "saveAiModel",
-        "removeAiModel",
-        "setDefaultAiModel",
-        "removeAiTask",
-        "detectAiEndpoints",
-        "addDetectedEndpoint",
-        "newAiEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "closeAiEndpointForm",
-        "saveAiEndpoint",
-        "removeAiEndpoint",
-        "loadLocalAi",
-        "installLocalAi",
-        "startLocalAi",
-        "stopLocalAi",
-        "removeLocalAi",
-        "skipAiSetup",
-        "finishAiSetup",
         "loadLanguages",
         "installLanguage",
         "removeLanguage",
@@ -7770,132 +7929,63 @@
         "dismissConsentSecret"
       ],
       "groups": {
-        "addDetectedEndpoint": "runtime-admin",
         "addPeerInfos": "runtime-admin",
-        "aiApiKeyError": "runtime-admin",
-        "aiCanPull": "runtime-admin",
-        "aiDetectedEndpoints": "runtime-admin",
-        "aiDiscoveredModelHint": "runtime-admin",
-        "aiDiscoveredModelOptions": "runtime-admin",
-        "aiEndpointForm": "runtime-admin",
-        "aiEndpointFormComplete": "runtime-admin",
-        "aiEndpointFormDirty": "runtime-admin",
-        "aiEndpointOptions": "runtime-admin",
-        "aiEndpoints": "runtime-admin",
-        "aiForm": "runtime-admin",
-        "aiFormComplete": "runtime-admin",
-        "aiFormDirty": "runtime-admin",
-        "aiInstallLinks": "runtime-admin",
-        "aiMaxContextError": "runtime-admin",
-        "aiModels": "runtime-admin",
-        "aiPullText": "runtime-admin",
-        "aiRecommendedModel": "runtime-admin",
-        "aiServiceOptions": "runtime-admin",
-        "aiSetupOptions": "runtime-admin",
-        "aiTasks": "runtime-admin",
         "approveConsent": "runtime-admin",
         "authorizedApps": "runtime-admin",
         "backupStatus": "runtime-admin",
-        "canAdminister": "runtime-admin",
         "canBackUp": "runtime-admin",
-        "canConfigureAi": "runtime-admin",
         "canConfigureExecutor": "runtime-admin",
-        "canConfigureLocalAi": "runtime-admin",
-        "canDiscoverAiModels": "runtime-admin",
-        "canManageAi": "runtime-admin",
-        "canManageAiEndpoints": "runtime-admin",
         "canManageApps": "runtime-admin",
         "canManageLanguages": "runtime-admin",
         "canManageNetwork": "runtime-admin",
         "canManageTrust": "runtime-admin",
         "canRestartExecutor": "runtime-admin",
         "canRestartNetwork": "runtime-admin",
-        "canUseLocalAi": "runtime-admin",
-        "closeAiEndpointForm": "runtime-admin",
-        "closeAiForm": "runtime-admin",
         "consentSecret": "runtime-admin",
         "copyNetworkMetrics": "runtime-admin",
         "copyPeerInfos": "runtime-admin",
         "denyConsent": "runtime-admin",
-        "detectAiEndpoints": "runtime-admin",
-        "discoverAiModels": "runtime-admin",
         "dismissConsentSecret": "runtime-admin",
-        "editAiEndpoint": "runtime-admin",
-        "editAiModel": "runtime-admin",
         "error": "runtime-admin",
         "executorConfigFile": "runtime-admin",
         "executorConfigRows": "runtime-admin",
         "executorLogTail": "runtime-admin",
+        "executorOnServer": "runtime-admin",
         "executorRestartPending": "runtime-admin",
         "exportDatabase": "runtime-admin",
-        "finishAiSetup": "runtime-admin",
         "importDatabase": "runtime-admin",
         "installLanguage": "runtime-admin",
-        "installLocalAi": "runtime-admin",
         "languages": "runtime-admin",
-        "loadAiModels": "runtime-admin",
-        "loadAiTasks": "runtime-admin",
         "loadAuthorizedApps": "runtime-admin",
         "loadExecutorLogTail": "runtime-admin",
         "loadLanguages": "runtime-admin",
-        "loadLocalAi": "runtime-admin",
         "loadNetworkMetrics": "runtime-admin",
         "loadPeerInfos": "runtime-admin",
         "loadTrustedAgents": "runtime-admin",
-        "loading": "runtime-admin",
-        "localAi": "runtime-admin",
         "logLevels": "runtime-admin",
         "mcpEnabled": "runtime-admin",
         "mcpPort": "runtime-admin",
         "networkMetrics": "runtime-admin",
-        "newAiEndpoint": "runtime-admin",
-        "newAiModel": "runtime-admin",
         "peerInfos": "runtime-admin",
         "peerInfosReadable": "runtime-admin",
         "pending": "runtime-admin",
         "pendingConsent": "runtime-admin",
-        "pullAiModel": "runtime-admin",
-        "removeAiEndpoint": "runtime-admin",
-        "removeAiModel": "runtime-admin",
-        "removeAiTask": "runtime-admin",
         "removeApp": "runtime-admin",
         "removeLanguage": "runtime-admin",
-        "removeLocalAi": "runtime-admin",
         "removeLogLevel": "runtime-admin",
         "restartExecutor": "runtime-admin",
         "restartNetwork": "runtime-admin",
         "revokeApp": "runtime-admin",
-        "saveAiEndpoint": "runtime-admin",
-        "saveAiModel": "runtime-admin",
-        "setAiEndpointField": "runtime-admin",
-        "setAiFormField": "runtime-admin",
-        "setAiService": "runtime-admin",
-        "setDefaultAiModel": "runtime-admin",
         "setExecutorConfigValue": "runtime-admin",
         "setLogLevel": "runtime-admin",
         "setMcpEnabled": "runtime-admin",
         "setMcpPort": "runtime-admin",
-        "skipAiSetup": "runtime-admin",
-        "startLocalAi": "runtime-admin",
-        "stopLocalAi": "runtime-admin",
         "trustAgent": "runtime-admin",
         "trustedAgents": "runtime-admin",
         "unsupportedCapabilities": "runtime-admin",
         "untrustAgent": "runtime-admin"
       },
       "ambient": [
-        "loadAiModels",
-        "loadAiTasks",
-        "newAiModel",
-        "editAiModel",
-        "setAiFormField",
-        "closeAiForm",
-        "newAiEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "closeAiEndpointForm",
-        "loadLocalAi",
         "loadLanguages",
         "loadTrustedAgents",
         "loadAuthorizedApps",
@@ -7905,10 +7995,6 @@
         "dismissConsentSecret"
       ],
       "destructive": [
-        "removeAiModel",
-        "removeAiTask",
-        "removeAiEndpoint",
-        "removeLocalAi",
         "removeLanguage",
         "trustAgent",
         "untrustAgent",
@@ -7920,17 +8006,6 @@
         "approveConsent"
       ],
       "needsArgs": [
-        "editAiModel",
-        "setAiFormField",
-        "removeAiModel",
-        "setDefaultAiModel",
-        "removeAiTask",
-        "addDetectedEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "removeAiEndpoint",
-        "removeLocalAi",
         "installLanguage",
         "removeLanguage",
         "trustAgent",
@@ -7965,9 +8040,6 @@
         },
         "loginLoading": {
           "type": "boolean"
-        },
-        "createAgentError": {
-          "type": "string"
         },
         "createAgentLoading": {
           "type": "boolean"
@@ -8012,9 +8084,6 @@
             "billing"
           ]
         },
-        "isDevelopment": {
-          "type": "boolean"
-        },
         "devFeatures": {
           "type": "boolean"
         },
@@ -8037,7 +8106,6 @@
         "unlock",
         "touchCredential",
         "clearPasswordError",
-        "finishSetup",
         "logout",
         "retryBoot"
       ],
@@ -8045,17 +8113,14 @@
         "bootError": "session",
         "bootState": "session",
         "clearPasswordError": "session",
-        "createAgentError": "session",
         "createAgentLoading": "session",
         "credentialConfirmed": "session",
         "credentialEntered": "session",
         "devFeatures": "session",
         "devTools": "session",
-        "finishSetup": "session",
         "host": "session",
         "hostAccount": "session",
         "identityCapabilities": "session",
-        "isDevelopment": "session",
         "isGuest": "session",
         "loginError": "session",
         "loginLoading": "session",
@@ -8114,12 +8179,6 @@
         "hintEntities": {
           "type": "array",
           "properties": ["entity", "source"]
-        },
-        "interpretationCandidates": {
-          "type": "array"
-        },
-        "interpretationCandidatesLoaded": {
-          "type": "boolean"
         },
         "relationshipTargets": {
           "type": "array",
@@ -8180,8 +8239,6 @@
         "reorderMembers",
         "toggleMemberExpanded",
         "commitDraft",
-        "replaceDraft",
-        "generateShapeDraft",
         "generateShapeFields",
         "requestGenerateFields",
         "cancelReplaceFields",
@@ -8212,7 +8269,6 @@
         "editingShapeId": "space-settings",
         "expandedMembers": "space-settings",
         "generateIntent": "space-settings",
-        "generateShapeDraft": "space-settings",
         "generateShapeFields": "space-settings",
         "generating": "space-settings",
         "hintBusy": "space-settings",
@@ -8220,8 +8276,6 @@
         "hintEditorDirty": "space-settings",
         "hintEntities": "space-settings",
         "identityOptions": "space-settings",
-        "interpretationCandidates": "content",
-        "interpretationCandidatesLoaded": "content",
         "interpretationNeedsIdentity": "space-settings",
         "memberOptions": "space-settings",
         "nameOptions": "space-settings",
@@ -8230,7 +8284,6 @@
         "relationshipTargets": "space-settings",
         "removeMember": "space-settings",
         "reorderMembers": "space-settings",
-        "replaceDraft": "space-settings",
         "requestCloseWizard": "space-settings",
         "requestGenerateFields": "space-settings",
         "resetHintEditor": "space-settings",
@@ -8262,7 +8315,6 @@
         "reorderMembers",
         "toggleMemberExpanded",
         "commitDraft",
-        "replaceDraft",
         "cancelReplaceFields",
         "requestCloseWizard",
         "cancelDiscard",
@@ -8280,8 +8332,6 @@
         "setMemberField",
         "reorderMembers",
         "toggleMemberExpanded",
-        "replaceDraft",
-        "generateShapeDraft",
         "deleteShape",
         "openHintEditor",
         "setHintDraft"
@@ -8290,305 +8340,79 @@
     {
       "name": "shellStore",
       "state": {
-        "activeShellView": {
-          "type": "string"
-        },
         "createSpaceOpen": {
           "type": "boolean"
         },
         "joinSpaceOpen": {
           "type": "boolean"
         },
+        "joinSpaceLink": {
+          "type": "string"
+        },
         "pendingScreenSources": {
           "type": "array"
+        },
+        "pendingJoin": {
+          "type": "object"
         },
         "pendingDestructive": {
           "type": "object"
         },
-        "spaceSettingsOpen": {
-          "type": "boolean"
+        "pendingLeave": {
+          "type": "object"
         },
         "spaceSettingsTab": {
           "type": "string"
         },
         "spaceSettingsFocus": {
           "type": "string"
-        },
-        "dockGeometry": {
-          "type": "object"
-        },
-        "contentInset": {
-          "type": "object"
-        },
-        "coveredInset": {
-          "type": "object"
-        },
-        "dockResizing": {
-          "type": "boolean"
-        },
-        "panelMaximised": {
-          "type": "boolean"
-        },
-        "dockPlacement": {
-          "type": "object"
-        },
-        "panelFrames": {
-          "type": "object"
-        },
-        "movingDock": {
-          "type": "string"
-        },
-        "activeSnap": {
-          "type": "object"
-        },
-        "snapTargets": {
-          "type": "array"
-        },
-        "insertSlots": {
-          "type": "array"
-        },
-        "activeInsert": {
-          "type": "string"
-        },
-        "dragGhost": {
-          "type": "object"
-        },
-        "layoutPinned": {
-          "type": "object"
-        },
-        "panelSupplied": {
-          "type": "object"
-        },
-        "customisingLayout": {
-          "type": "boolean"
-        },
-        "layoutNames": {
-          "type": "array"
-        },
-        "activeLayout": {
-          "type": "string"
-        },
-        "panelsHidden": {
-          "type": "boolean"
-        },
-        "hasPanels": {
-          "type": "boolean"
         }
       },
       "actions": [
-        "openShellView",
-        "closeShellView",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "chooseScreenSource",
+        "confirmJoin",
+        "cancelJoin",
         "confirmDestructive",
         "cancelDestructive",
-        "toggleSpaceSettings",
-        "openSpaceSettings",
-        "closeSpaceSettings",
-        "beginDockResize",
-        "resizeDock",
-        "resizeColumn",
-        "endDockResize",
-        "fitDock",
-        "beginDockMove",
-        "raiseDock",
-        "moveDock",
-        "beginTabDrag",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "resetDockToLayout",
-        "toggleCustomiseLayout",
-        "saveLayout",
-        "applyLayout",
-        "deleteLayout",
-        "snapDock",
-        "insertDock",
-        "toggleMaximiseDock",
-        "toggleDockDisplace",
-        "toggleCollapseDock",
-        "toggleStowLane",
-        "revealDock",
-        "openModulePanel",
-        "closeModulePanel",
-        "toggleModulePanel",
-        "togglePanelsHidden",
-        "breakOut",
-        "returnHome",
-        "stackDock",
-        "insertHome",
-        "saveArrangementAsTemplate"
+        "confirmLeave",
+        "cancelLeave"
       ],
       "groups": {
-        "activeInsert": "host-layout",
-        "activeLayout": "host-layout",
-        "activeShellView": "navigation",
-        "activeSnap": "host-layout",
-        "applyLayout": "host-layout",
-        "beginDockMove": "host-layout",
-        "beginDockResize": "host-layout",
-        "beginTabDrag": "host-layout",
-        "breakOut": "host-layout",
-        "cancelDestructive": "host-layout",
-        "chooseScreenSource": "host-layout",
-        "closeModulePanel": "host-layout",
-        "closeShellView": "navigation",
-        "closeSpaceSettings": "navigation",
-        "confirmDestructive": "host-layout",
-        "contentInset": "host-layout",
-        "coveredInset": "host-layout",
+        "cancelDestructive": "chrome-only",
+        "cancelJoin": "chrome-only",
+        "cancelLeave": "chrome-only",
+        "chooseScreenSource": "chrome-only",
+        "confirmDestructive": "chrome-only",
+        "confirmJoin": "chrome-only",
+        "confirmLeave": "chrome-only",
         "createSpaceOpen": "space-admin",
-        "customisingLayout": "host-layout",
-        "deleteLayout": "host-layout",
-        "dockGeometry": "host-layout",
-        "dockPlacement": "host-layout",
-        "dockResizing": "host-layout",
-        "dragGhost": "host-layout",
-        "endDockMove": "host-layout",
-        "endDockResize": "host-layout",
-        "endTabDrag": "host-layout",
-        "fitDock": "host-layout",
-        "hasPanels": "host-layout",
-        "insertDock": "host-layout",
-        "insertHome": "host-layout",
-        "insertSlots": "host-layout",
+        "joinSpaceLink": "space-admin",
         "joinSpaceOpen": "space-admin",
-        "layoutNames": "host-layout",
-        "layoutPinned": "host-layout",
-        "moveDock": "host-layout",
-        "moveTab": "host-layout",
-        "movingDock": "host-layout",
-        "openModulePanel": "host-layout",
-        "openShellView": "navigation",
-        "openSpaceSettings": "navigation",
-        "panelFrames": "host-layout",
-        "panelMaximised": "host-layout",
-        "panelSupplied": "host-layout",
-        "panelsHidden": "host-layout",
-        "pendingDestructive": "host-layout",
-        "pendingScreenSources": "host-layout",
-        "raiseDock": "host-layout",
-        "resetDockToLayout": "host-layout",
-        "resizeColumn": "host-layout",
-        "resizeDock": "host-layout",
-        "returnHome": "host-layout",
-        "revealDock": "host-layout",
-        "saveArrangementAsTemplate": "host-layout",
-        "saveLayout": "host-layout",
-        "setCreateSpaceOpen": "navigation",
-        "setJoinSpaceOpen": "navigation",
-        "snapDock": "host-layout",
-        "snapTargets": "host-layout",
+        "pendingDestructive": "chrome-only",
+        "pendingJoin": "chrome-only",
+        "pendingLeave": "chrome-only",
+        "pendingScreenSources": "chrome-only",
+        "setCreateSpaceOpen": "space-admin",
+        "setJoinSpaceOpen": "space-admin",
         "spaceSettingsFocus": "navigation",
-        "spaceSettingsOpen": "navigation",
-        "spaceSettingsTab": "navigation",
-        "stackDock": "host-layout",
-        "toggleCollapseDock": "host-layout",
-        "toggleCustomiseLayout": "host-layout",
-        "toggleDockDisplace": "host-layout",
-        "toggleMaximiseDock": "host-layout",
-        "toggleModulePanel": "host-layout",
-        "togglePanelsHidden": "host-layout",
-        "toggleSpaceSettings": "navigation",
-        "toggleStowLane": "host-layout"
+        "spaceSettingsTab": "navigation"
       },
-      "ambient": [
-        "openShellView",
-        "closeShellView",
-        "setCreateSpaceOpen",
-        "setJoinSpaceOpen",
-        "toggleSpaceSettings",
-        "openSpaceSettings",
-        "closeSpaceSettings",
-        "resizeDock",
-        "resizeColumn",
-        "endDockResize",
-        "raiseDock",
-        "moveDock",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "toggleCustomiseLayout",
-        "revealDock",
-        "openModulePanel",
-        "closeModulePanel",
-        "toggleModulePanel",
-        "togglePanelsHidden"
-      ],
-      "needsArgs": [
-        "openShellView",
-        "setCreateSpaceOpen",
-        "setJoinSpaceOpen",
-        "chooseScreenSource",
-        "beginDockResize",
-        "resizeDock",
-        "resizeColumn",
-        "fitDock",
-        "beginDockMove",
-        "raiseDock",
-        "moveDock",
-        "beginTabDrag",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "resetDockToLayout",
-        "saveLayout",
-        "applyLayout",
-        "deleteLayout",
-        "snapDock",
-        "insertDock",
-        "toggleMaximiseDock",
-        "toggleDockDisplace",
-        "toggleCollapseDock",
-        "toggleStowLane",
-        "revealDock",
-        "openModulePanel",
-        "closeModulePanel",
-        "toggleModulePanel",
-        "breakOut",
-        "returnHome",
-        "insertHome"
-      ]
+      "ambient": ["setCreateSpaceOpen", "setJoinSpaceOpen", "cancelJoin"],
+      "needsArgs": ["setCreateSpaceOpen", "setJoinSpaceOpen", "chooseScreenSource"]
     },
     {
       "name": "spaceStore",
       "state": {
-        "personalSpaces": {
-          "type": "array",
-          "model": "Space"
+        "spaceInvites": {
+          "type": "object"
         },
-        "sharedSpaces": {
-          "type": "array",
-          "model": "Space"
+        "spaceFeatures": {
+          "type": "object"
         },
-        "spaceList": {
-          "type": "array",
-          "properties": [
-            "id",
-            "name",
-            "description",
-            "avatar",
-            "kind",
-            "isWeSpace",
-            "loading",
-            "canAdminister",
-            "modules",
-            "shareLink",
-            "guestLink",
-            "sharing",
-            "shareError",
-            "defaultTemplateId",
-            "defaultThemeId",
-            "templateOverride",
-            "themeOverride"
-          ]
-        },
-        "routeSpaceUnjoined": {
-          "type": "boolean"
-        },
-        "creatingSpace": {
-          "type": "boolean"
+        "spaceGate": {
+          "type": "string"
         },
         "joiningSpace": {
           "type": "string"
@@ -8600,53 +8424,9 @@
           "type": "object",
           "properties": ["spaceId", "message"]
         },
-        "orderedSidebarItems": {
-          "type": "array",
-          "properties": ["uuid", "name", "avatar", "spaceId"]
-        },
         "foreignSpacePrefill": {
           "type": "object",
           "properties": ["name", "description", "avatar"]
-        },
-        "enabledModules": {
-          "type": "array"
-        },
-        "taskStates": {
-          "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
-        },
-        "offeredTaskStates": {
-          "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
-        },
-        "taskStatesLoaded": {
-          "type": "boolean"
-        },
-        "involvementTypes": {
-          "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
-        },
-        "offeredInvolvementTypes": {
-          "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
-        },
-        "involvementTypesLoaded": {
-          "type": "boolean"
-        },
-        "myRoles": {
-          "type": "array"
-        },
-        "rolesLoaded": {
-          "type": "boolean"
-        },
-        "installedModules": {
-          "type": "array"
-        },
-        "requiredModules": {
-          "type": "array"
-        },
-        "missingModules": {
-          "type": "array"
         },
         "activeModules": {
           "type": "array"
@@ -8654,16 +8434,6 @@
         "moduleInstallSettings": {
           "type": "array",
           "properties": ["id", "name", "description", "icon", "installed", "surface", "switchable", "capabilities"]
-        },
-        "moduleLaunchers": {
-          "type": "array",
-          "properties": ["id", "icon", "label", "active", "busy", "concealed"]
-        },
-        "spaceViews": {
-          "type": "array"
-        },
-        "routableViews": {
-          "type": "array"
         },
         "enabledViewIds": {
           "type": "array"
@@ -8677,271 +8447,71 @@
         "starterChoices": {
           "type": "array"
         },
-        "mutedAgents": {
-          "type": "array"
-        },
-        "unreadNodeIds": {
-          "type": "array"
-        },
-        "myMentions": {
-          "type": "array",
-          "properties": ["id", "author", "createdAt", "verdict"]
-        },
         "spaceModuleSettings": {
           "type": "array"
         },
         "agentModuleSettings": {
           "type": "array"
         },
-        "root": {
-          "type": "string"
-        },
-        "rootLoaded": {
-          "type": "boolean"
-        },
         "firstScreenOpen": {
           "type": "boolean"
         },
         "interpretationTargets": {
           "type": "array"
-        },
-        "taskWorkflowEnabled": {
-          "type": "boolean"
-        },
-        "archivedWorkflows": {
-          "type": "array"
-        },
-        "policy": {
-          "type": "object",
-          "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences"]
         }
       },
       "actions": [
         "createSpace",
         "shareSpace",
-        "joinSpace",
         "initializeAsWeSpace",
         "removeSpace",
-        "createPost",
-        "updatePost",
-        "openBoardFor",
-        "removeBoardColumn",
-        "moveCardToColumn",
-        "addTaskToColumn",
-        "setAttending",
-        "setAgentMuted",
-        "markRead",
-        "uploadFile",
-        "deleteCollection",
-        "updateSpaceMeta",
-        "setModuleEnabled",
-        "setSpaceModuleSetting",
         "setAgentModuleSetting",
-        "autoInterpretFor",
-        "setAutoInterpretFor",
-        "canSetInterpretationFor",
-        "setAutoInterpret",
-        "setThreadMode",
-        "setInterpretationTarget",
         "setModuleInstalled",
-        "setViewEnabled",
-        "reorderViews",
-        "launchModule",
-        "setSignalTypeRetired",
-        "createTaskState",
-        "updateTaskState",
-        "setTaskWorkflowRule",
-        "addTaskStateEvidence",
-        "removeTaskStateEvidence",
-        "approveTaskMove",
-        "withdrawTaskMove",
-        "setWorkflowArchived",
-        "setTaskStateRetired",
-        "reorderTaskStates",
-        "setInvolvement",
-        "createInvolvementType",
-        "updateInvolvementType",
-        "setInvolvementTypeRetired",
-        "canAdministerSpace",
-        "createRole",
-        "updateRole",
-        "grantRole",
-        "revokeRole",
-        "setPolicyPreset",
         "copyShareLink",
-        "copyGuestLink",
-        "exportCallTranscript",
-        "exportInterpretationLog",
-        "removeSpaceFromGlobal"
+        "copyGuestLink"
       ],
       "groups": {
         "activeModules": "navigation",
-        "addTaskStateEvidence": "signals",
-        "addTaskToColumn": "content",
         "agentModuleSettings": "space-settings",
-        "approveTaskMove": "content",
-        "archivedWorkflows": "content",
-        "autoInterpretFor": "content",
-        "canAdministerSpace": "navigation",
-        "canSetInterpretationFor": "content",
-        "copyGuestLink": "navigation",
-        "copyShareLink": "navigation",
-        "createInvolvementType": "signals",
-        "createPost": "content",
-        "createRole": "space-settings",
+        "copyGuestLink": "chrome-only",
+        "copyShareLink": "chrome-only",
         "createSpace": "space-admin",
-        "createTaskState": "signals",
-        "creatingSpace": "space-admin",
         "defaultSharing": "space-admin",
-        "deleteCollection": "content",
-        "enabledModules": "space-admin",
         "enabledViewIds": "navigation",
-        "exportCallTranscript": "content",
-        "exportInterpretationLog": "content",
         "firstScreenOpen": "content",
-        "foreignSpacePrefill": "space-settings",
-        "grantRole": "space-settings",
-        "initializeAsWeSpace": "space-settings",
-        "installedModules": "agent",
+        "foreignSpacePrefill": "space-admin",
+        "initializeAsWeSpace": "space-admin",
         "interpretationTargets": "space-settings",
-        "involvementTypes": "content",
-        "involvementTypesLoaded": "content",
-        "joinError": "navigation",
-        "joinSlow": "navigation",
-        "joinSpace": "navigation",
-        "joiningSpace": "navigation",
-        "launchModule": "navigation",
-        "markRead": "content",
-        "missingModules": "navigation",
+        "joinError": "space-admin",
+        "joinSlow": "space-admin",
+        "joiningSpace": "space-admin",
         "moduleInstallSettings": "space-admin",
-        "moduleLaunchers": "navigation",
-        "moveCardToColumn": "content",
-        "mutedAgents": "content",
-        "myMentions": "content",
-        "myRoles": "content",
-        "offeredInvolvementTypes": "content",
-        "offeredTaskStates": "content",
-        "openBoardFor": "content",
-        "orderedSidebarItems": "navigation",
-        "personalSpaces": "navigation",
-        "policy": "content",
-        "removeBoardColumn": "content",
         "removeSpace": "space-admin",
-        "removeSpaceFromGlobal": "space-admin",
-        "removeTaskStateEvidence": "signals",
-        "reorderTaskStates": "signals",
-        "reorderViews": "space-settings",
-        "requiredModules": "navigation",
-        "revokeRole": "space-settings",
-        "rolesLoaded": "content",
-        "root": "content",
-        "rootLoaded": "content",
-        "routableViews": "navigation",
-        "routeSpaceUnjoined": "navigation",
         "setAgentModuleSetting": "space-settings",
-        "setAgentMuted": "content",
-        "setAttending": "content",
-        "setAutoInterpret": "space-settings",
-        "setAutoInterpretFor": "content",
-        "setInterpretationTarget": "space-settings",
-        "setInvolvement": "content",
-        "setInvolvementTypeRetired": "signals",
-        "setModuleEnabled": "space-settings",
         "setModuleInstalled": "agent",
-        "setPolicyPreset": "space-settings",
-        "setSignalTypeRetired": "signals",
-        "setSpaceModuleSetting": "space-settings",
-        "setTaskStateRetired": "signals",
-        "setTaskWorkflowRule": "space-settings",
-        "setThreadMode": "space-settings",
-        "setViewEnabled": "space-settings",
-        "setWorkflowArchived": "space-settings",
         "shareSpace": "space-admin",
-        "sharedSpaces": "navigation",
         "sharingOptions": "space-admin",
-        "spaceList": "navigation",
+        "spaceFeatures": "chrome-only",
+        "spaceGate": "space-admin",
+        "spaceInvites": "chrome-only",
         "spaceModuleSettings": "space-settings",
-        "spaceViews": "navigation",
-        "starterChoices": "space-admin",
-        "taskStates": "content",
-        "taskStatesLoaded": "content",
-        "taskWorkflowEnabled": "content",
-        "unreadNodeIds": "content",
-        "updateInvolvementType": "signals",
-        "updatePost": "content",
-        "updateRole": "space-settings",
-        "updateSpaceMeta": "space-settings",
-        "updateTaskState": "signals",
-        "uploadFile": "content",
-        "withdrawTaskMove": "content"
+        "starterChoices": "space-admin"
       },
-      "ambient": ["autoInterpretFor", "canSetInterpretationFor", "canAdministerSpace"],
-      "destructive": ["removeSpace", "deleteCollection", "removeSpaceFromGlobal"],
+      "destructive": ["removeSpace"],
       "needsArgs": [
         "createSpace",
         "shareSpace",
-        "joinSpace",
         "initializeAsWeSpace",
         "removeSpace",
-        "createPost",
-        "updatePost",
-        "removeBoardColumn",
-        "moveCardToColumn",
-        "addTaskToColumn",
-        "setAttending",
-        "setAgentMuted",
-        "markRead",
-        "uploadFile",
-        "deleteCollection",
-        "updateSpaceMeta",
-        "setModuleEnabled",
-        "setSpaceModuleSetting",
         "setAgentModuleSetting",
-        "autoInterpretFor",
-        "setAutoInterpretFor",
-        "canSetInterpretationFor",
-        "setAutoInterpret",
-        "setThreadMode",
-        "setInterpretationTarget",
         "setModuleInstalled",
-        "setViewEnabled",
-        "reorderViews",
-        "launchModule",
-        "setSignalTypeRetired",
-        "createTaskState",
-        "updateTaskState",
-        "setTaskWorkflowRule",
-        "addTaskStateEvidence",
-        "removeTaskStateEvidence",
-        "approveTaskMove",
-        "withdrawTaskMove",
-        "setWorkflowArchived",
-        "setTaskStateRetired",
-        "reorderTaskStates",
-        "setInvolvement",
-        "createInvolvementType",
-        "updateInvolvementType",
-        "setInvolvementTypeRetired",
-        "canAdministerSpace",
-        "createRole",
-        "updateRole",
-        "grantRole",
-        "revokeRole",
-        "setPolicyPreset",
         "copyShareLink",
-        "copyGuestLink",
-        "exportCallTranscript",
-        "exportInterpretationLog",
-        "removeSpaceFromGlobal"
+        "copyGuestLink"
       ]
     },
     {
       "name": "templateStore",
       "state": {
-        "personalTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
         "spaceTemplates": {
           "type": "array",
           "properties": ["id", "meta", "type", "props", "children", "routes"]
@@ -8951,10 +8521,6 @@
           "properties": ["id", "meta", "type", "props", "children", "routes"]
         },
         "myTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "allTemplates": {
           "type": "array",
           "properties": ["id", "meta", "type", "props", "children", "routes"]
         },
@@ -8970,12 +8536,6 @@
           "type": "object",
           "properties": ["id", "meta", "type", "props", "children", "routes"]
         },
-        "loading": {
-          "type": "boolean"
-        },
-        "defaultTemplateId": {
-          "type": "string"
-        },
         "pendingInstall": {
           "type": "object"
         },
@@ -8984,10 +8544,6 @@
         },
         "appTemplateOptions": {
           "type": "array"
-        },
-        "brand": {
-          "type": "object",
-          "properties": ["active", "bundleId", "name", "mark", "wordmark", "about"]
         },
         "followTemplateUpdates": {
           "type": "boolean"
@@ -9001,11 +8557,8 @@
         }
       },
       "actions": [
-        "removeTemplate",
         "deleteTemplate",
         "deleteRefusedTemplate",
-        "installTemplate",
-        "uninstallTemplate",
         "installFromMarketplace",
         "installToSpace",
         "confirmInstall",
@@ -9013,73 +8566,49 @@
         "toggleInstalled",
         "setDefaultTemplate",
         "setAppTemplate",
-        "saveTemplate",
-        "saveTemplateAs",
-        "publishToSpace",
         "deleteMarketplaceTemplate",
-        "publishToMarketplace",
         "setFollowTemplateUpdates",
-        "refreshSpaceTemplates",
         "leaveSafeMode",
         "leaveSafeModeInto"
       ],
       "groups": {
-        "allTemplates": "appearance",
         "appTemplateId": "library",
         "appTemplateOptions": "library",
-        "brand": "appearance",
         "builtInTemplates": "appearance",
         "cancelInstall": "library",
         "confirmInstall": "library",
         "currentTemplate": "view-state",
-        "defaultTemplateId": "library",
         "deleteMarketplaceTemplate": "library",
         "deleteRefusedTemplate": "library",
         "deleteTemplate": "library",
         "followTemplateUpdates": "view-state",
         "installFromMarketplace": "library",
-        "installTemplate": "library",
         "installToSpace": "space-settings",
         "leaveSafeMode": "session",
         "leaveSafeModeInto": "library",
-        "loading": "library",
         "myTemplates": "library",
         "operationLoading": "appearance",
         "pendingInstall": "library",
-        "personalTemplates": "appearance",
-        "publishToMarketplace": "library",
-        "publishToSpace": "library",
-        "refreshSpaceTemplates": "appearance",
         "refusedTemplates": "library",
-        "removeTemplate": "library",
         "safeMode": "session",
-        "saveTemplate": "editor",
-        "saveTemplateAs": "editor",
         "setAppTemplate": "library",
         "setDefaultTemplate": "library",
         "setFollowTemplateUpdates": "agent",
         "spaceTemplates": "appearance",
         "templateManagementList": "library",
-        "toggleInstalled": "library",
-        "uninstallTemplate": "library"
+        "toggleInstalled": "library"
       },
-      "ambient": ["cancelInstall", "refreshSpaceTemplates"],
-      "destructive": ["removeTemplate", "deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
+      "ambient": ["cancelInstall"],
+      "destructive": ["deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
       "needsArgs": [
         "deleteTemplate",
         "deleteRefusedTemplate",
-        "installTemplate",
-        "uninstallTemplate",
         "installFromMarketplace",
         "installToSpace",
         "toggleInstalled",
         "setDefaultTemplate",
         "setAppTemplate",
-        "saveTemplate",
-        "saveTemplateAs",
-        "publishToSpace",
         "deleteMarketplaceTemplate",
-        "publishToMarketplace",
         "setFollowTemplateUpdates",
         "leaveSafeModeInto"
       ]
@@ -9091,23 +8620,13 @@
           "type": "array",
           "properties": ["id", "name", "icon", "origin"]
         },
-        "allThemes": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "origin"]
-        },
         "currentTheme": {
           "type": "object",
           "properties": ["id", "name", "icon", "origin"]
         },
-        "defaultThemeId": {
-          "type": "string"
-        },
         "themeManagementList": {
           "type": "array",
           "properties": ["id", "name", "icon", "isBuiltIn", "isInstalled", "isDefault"]
-        },
-        "editingTheme": {
-          "type": "object"
         },
         "operationLoading": {
           "type": "string"
@@ -9115,17 +8634,8 @@
         "spaceThemeHiddenBy": {
           "type": "string"
         },
-        "focusedRole": {
-          "type": "string"
-        },
         "systemThemes": {
           "type": "object"
-        },
-        "themeMode": {
-          "type": "string"
-        },
-        "themeSide": {
-          "type": "string"
         },
         "currentThemeSides": {
           "type": "array"
@@ -9136,26 +8646,14 @@
         "systemThemeOptions": {
           "type": "array"
         },
-        "themeScope": {
-          "type": "string"
-        },
-        "themeScopePreference": {
-          "type": "string"
-        },
         "themeScopeGlobal": {
           "type": "boolean"
         },
         "themeScopePreviewing": {
           "type": "boolean"
         },
-        "templateThemePending": {
-          "type": "boolean"
-        },
         "useTemplateTheme": {
           "type": "boolean"
-        },
-        "activeTemplateTheme": {
-          "type": "object"
         },
         "themeFork": {
           "type": "object"
@@ -9164,290 +8662,67 @@
       "actions": [
         "setCurrentTheme",
         "setDefaultTheme",
-        "focusRole",
         "setSystemTheme",
-        "setThemeMode",
         "setDisplayPreference",
         "setThemeInstalled",
-        "previewThemeScope",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "startEditing",
-        "changeBasePreset",
-        "updateEditingOverrides",
-        "updateEditingCss",
-        "updateEditingMeta",
-        "cancelEditing",
-        "createAndStartEditing",
-        "startThemeFork",
+        "createTheme",
         "cancelThemeFork",
-        "saveEditingTheme",
-        "saveEditingThemeAs",
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
-        "uninstallTheme",
-        "deleteMarketplaceTheme",
-        "publishToMarketplace",
-        "publishToSpace",
-        "refreshSpaceThemes"
+        "deleteMarketplaceTheme"
       ],
       "groups": {
-        "activeTemplateTheme": "view-state",
-        "allThemes": "appearance",
         "automaticThemes": "appearance",
-        "cancelEditing": "editor",
         "cancelThemeFork": "appearance",
-        "changeBasePreset": "editor",
-        "createAndStartEditing": "editor",
+        "createTheme": "editor",
         "currentTheme": "view-state",
         "currentThemeSides": "appearance",
-        "defaultThemeId": "library",
         "deleteMarketplaceTheme": "library",
         "deleteTheme": "library",
         "displayPreferences": "appearance",
-        "editingTheme": "editor",
-        "focusRole": "editor",
-        "focusedRole": "editor",
         "installFromMarketplace": "library",
         "installToSpace": "space-settings",
         "operationLoading": "appearance",
-        "previewThemeScope": "editor",
-        "publishToMarketplace": "library",
-        "publishToSpace": "library",
-        "refreshSpaceThemes": "appearance",
-        "saveEditingTheme": "editor",
-        "saveEditingThemeAs": "editor",
         "setCurrentTheme": "appearance",
         "setDefaultTheme": "library",
         "setDisplayPreference": "agent",
         "setSystemTheme": "agent",
         "setThemeInstalled": "library",
-        "setThemeMode": "agent",
         "setThemeScopeGlobal": "agent",
         "setUseTemplateTheme": "agent",
         "spaceThemeHiddenBy": "space-settings",
-        "startEditing": "appearance",
-        "startThemeFork": "appearance",
         "systemThemeOptions": "agent",
         "systemThemes": "agent",
-        "templateThemePending": "editor",
         "themeFork": "appearance",
         "themeManagementList": "library",
-        "themeMode": "appearance",
-        "themeScope": "view-state",
         "themeScopeGlobal": "view-state",
-        "themeScopePreference": "view-state",
         "themeScopePreviewing": "editor",
-        "themeSide": "appearance",
-        "uninstallTheme": "library",
-        "updateEditingCss": "editor",
-        "updateEditingMeta": "editor",
-        "updateEditingOverrides": "editor",
         "useTemplateTheme": "view-state"
       },
-      "ambient": ["focusRole", "previewThemeScope", "startThemeFork", "cancelThemeFork", "refreshSpaceThemes"],
-      "destructive": ["deleteTheme", "uninstallTheme", "deleteMarketplaceTheme"],
+      "ambient": ["cancelThemeFork"],
+      "destructive": ["deleteTheme", "deleteMarketplaceTheme"],
       "needsArgs": [
         "setCurrentTheme",
         "setDefaultTheme",
-        "focusRole",
         "setSystemTheme",
-        "setThemeMode",
         "setDisplayPreference",
         "setThemeInstalled",
-        "previewThemeScope",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "changeBasePreset",
-        "updateEditingOverrides",
-        "updateEditingCss",
-        "updateEditingMeta",
-        "createAndStartEditing",
-        "saveEditingThemeAs",
+        "createTheme",
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
-        "uninstallTheme",
-        "deleteMarketplaceTheme",
-        "publishToMarketplace",
-        "publishToSpace"
+        "deleteMarketplaceTheme"
       ]
     },
     {
       "name": "workflowStore",
-      "state": {
-        "available": {
-          "type": "boolean"
-        },
-        "capabilities": {
-          "type": "object"
-        },
-        "canEdit": {
-          "type": "boolean"
-        },
-        "workflows": {
-          "type": "array",
-          "properties": ["name", "label", "editable", "records", "running", "managedBy", "archived", "steps", "moves"]
-        },
-        "workflowsLoaded": {
-          "type": "boolean"
-        },
-        "startable": {
-          "type": "array",
-          "properties": ["name", "label", "entities"]
-        },
-        "open": {
-          "type": "object"
-        },
-        "draft": {
-          "type": "object"
-        },
-        "recordWorkflows": {
-          "type": "object"
-        },
-        "active": {
-          "type": "array",
-          "properties": [
-            "id",
-            "workflow",
-            "label",
-            "record",
-            "title",
-            "kind",
-            "state",
-            "stateLabel",
-            "lastActivity",
-            "waiting",
-            "stalled"
-          ]
-        }
-      },
-      "actions": [
-        "refreshWorkflows",
-        "openWorkflow",
-        "closeWorkflow",
-        "loadHistory",
-        "startWorkflow",
-        "moveRecord",
-        "withdrawRecord",
-        "newWorkflow",
-        "editWorkflow",
-        "cancelDraft",
-        "saveDraft",
-        "deleteWorkflow",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "renameStep",
-        "setStepHint",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "setApprovals",
-        "addEvidence",
-        "removeEvidence"
-      ],
-      "groups": {
-        "active": "content",
-        "addBranch": "view-state",
-        "addEvidence": "view-state",
-        "addException": "view-state",
-        "addStep": "view-state",
-        "available": "content",
-        "canEdit": "content",
-        "cancelDraft": "view-state",
-        "capabilities": "content",
-        "closeWorkflow": "view-state",
-        "deleteWorkflow": "space-settings",
-        "draft": "view-state",
-        "editWorkflow": "view-state",
-        "loadHistory": "content",
-        "moveRecord": "content",
-        "moveStep": "view-state",
-        "newWorkflow": "view-state",
-        "open": "content",
-        "openWorkflow": "view-state",
-        "recordWorkflows": "content",
-        "refreshWorkflows": "content",
-        "removeEvidence": "view-state",
-        "removeException": "view-state",
-        "removeStep": "view-state",
-        "renameStep": "view-state",
-        "saveDraft": "space-settings",
-        "setApprovals": "view-state",
-        "setBranchEnd": "view-state",
-        "setDraftEntities": "view-state",
-        "setDraftHint": "view-state",
-        "setDraftLabel": "view-state",
-        "setRule": "view-state",
-        "setStepHint": "view-state",
-        "startWorkflow": "content",
-        "startable": "content",
-        "updateStep": "view-state",
-        "withdrawRecord": "content",
-        "workflows": "content",
-        "workflowsLoaded": "content"
-      },
-      "ambient": [
-        "refreshWorkflows",
-        "openWorkflow",
-        "closeWorkflow",
-        "loadHistory",
-        "newWorkflow",
-        "editWorkflow",
-        "cancelDraft",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "renameStep",
-        "setStepHint",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "setApprovals",
-        "addEvidence",
-        "removeEvidence"
-      ],
-      "destructive": ["deleteWorkflow"],
-      "needsArgs": [
-        "openWorkflow",
-        "loadHistory",
-        "startWorkflow",
-        "moveRecord",
-        "withdrawRecord",
-        "newWorkflow",
-        "deleteWorkflow",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "renameStep",
-        "setStepHint",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "setApprovals",
-        "addEvidence",
-        "removeEvidence"
-      ]
+      "state": {},
+      "actions": []
     },
     {
       "name": "record",
@@ -9475,127 +8750,20 @@
     "AgentChat",
     "AgentChatSheet",
     "AiPanel",
+    "AppSignInScreen",
     "CredentialField",
     "EditingBar",
     "EditorCodePanel",
     "EditorInspectorPanel",
     "EditorThemePanel",
+    "GrantedView",
+    "HostPartBody",
     "PanelLane",
     "PanelSlot",
     "PartFrame",
     "TemplateCard",
     "TemplatePanelBody",
     "WeCube"
-  ],
-  "sources": [
-    {
-      "name": "can",
-      "params": ["options"],
-      "doc": "Whether the viewer may take an action under the space's policy — for hiding what they may not do. Actions are \"Entity.create\", \"Entity.edit\", \"Entity.delete\", and \"Entity.relation.add\" or \".remove\". Pass the record acted on for an edit or a delete, since the answer often depends on who made it. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason. Options: policy (spaceStore.policy), action, record.",
-      "example": "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })"
-    },
-    {
-      "name": "requirementLabel",
-      "params": ["options"],
-      "doc": "What a step or a task state asks to be there first, in the words the app uses for it (\"at least 1 comment in response to it\"). For a form holding requirements it has not saved yet. Options: entity (comment, call, task, file, link, image, or an entity name), via (\"responses\", or empty for anywhere in the space), min.",
-      "example": "requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })"
-    },
-    {
-      "name": "calendarMonth",
-      "params": ["options?"],
-      "doc": "The days of a month as rows — { date, day, inMonth, isToday, weekday } — padded to whole weeks. Options: month (YYYY-MM-DD, default today), offset (months from it), weekStartsOn (0 Sunday … 6), fixedWeeks (six rows, default on).",
-      "example": "calendarMonth({ offset: local.monthOffset, weekStartsOn: 1 })"
-    },
-    {
-      "name": "calendarMonths",
-      "params": ["options?"],
-      "doc": "The twelve months of the year an offset lands in — { label, month, year, offset, isThisMonth, isShown } — each carrying its own offset from today, for a jump-to-month picker.",
-      "example": "calendarMonths({ offset: local.monthOffset })"
-    },
-    {
-      "name": "monthLabel",
-      "params": ["options?"],
-      "doc": "The month a calendar is showing, as \"August 2026\" in the viewer’s language. Same options as calendarMonth.",
-      "example": "monthLabel({ offset: local.monthOffset })"
-    },
-    {
-      "name": "yearLabel",
-      "params": ["options?"],
-      "doc": "The year a calendar is showing, on its own. Same options as calendarMonth.",
-      "example": "yearLabel({ offset: local.monthOffset })"
-    },
-    {
-      "name": "arrangedBoard",
-      "params": ["options"],
-      "doc": "A board worked out from its three subscriptions — { ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }. columns are the caller’s own column records in the board’s order; contents[columnId] is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; unplaced is work no column here shows. Options: board (the record with children hydrated), columns (its kind: \"column\" children), records (everything in scope), states (spaceStore.taskStates). To read it by who is on the work, also pass involvements (an Involvement query), kinds (spaceStore.involvementTypes), people (the chosen DIDs), me (identity.ownDids — involved is everyone on a card here, the viewer first; people, rows and involved are persons, so somebody on two devices is one face) and show: \"dim\" lists the others in dimmed and moves nothing; \"hide\" drops them from arranged, unarranged and unplaced while count stays true and shown says how many are drawn; \"rows\" adds a row per person plus \"nobody\" — rows are keys, cells[row][columnId] is { arranged, unarranged, count }. A drag in a column showing only part of itself passes contents[columnId].order to arrangeColumn, so the hidden cards keep their places. Where the space’s states ask for agreement (spaceStore.taskWorkflowEnabled) a card is drawn where its run is, and three more fields answer: workflow[cardId] is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move — counted is how many of approvers count toward needs; awaiting is the cards whose waiting move the viewer’s approval would help; pass awaitingMe: true to draw only those (awaitingOnly says it is on).",
-      "example": "arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns"
-    },
-    {
-      "name": "involvement",
-      "params": ["options"],
-      "doc": "Who is on each record, from the Involvement rows — { byNode, answers, dids }. byNode[recordId] is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (did is the key the involvement was written under, person who that key speaks for — look a face up by person), assignees first then reviewers and so on, and tone is the avatar ring the part wears (\"warning\" for reviewing, empty otherwise) — pass it as an AvatarStack avatar’s tone; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; dids is everyone not declined, as persons when profiles is given; pairs is every \"did|kind\" present, for a menu tick with `in`. answers[recordId] is the viewer’s own reflexive answer (going, maybe, …). Options: rows (an Involvement query), types (spaceStore.involvementTypes), me (identity.ownDids — an answer from any of the viewer’s devices is theirs, and they lead the top-level dids), nodes (record ids the top-level dids is limited to).",
-      "example": "involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[card.id].responsible"
-    },
-    {
-      "name": "involvementMenu",
-      "params": ["options"],
-      "doc": "The entries of a \"who is on this\" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; \"Assign to me\" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (identity.ownDids — a member on two devices is one row, ticked whichever device took the part), said (a name somebody said — TaskBlock.assignee).",
-      "example": "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })"
-    },
-    {
-      "name": "signalTally",
-      "params": ["options"],
-      "doc": "What a record's reactions say, as one number. With `type`, the number THAT type is read as — a toggle counts, a vote nets out, a rating averages, and a community's own `aggregate` wins unless the mode cannot express it. Without a type, how many people reacted at all: records, never values, since a total summing likes and stars and downvotes is not a number. Retired types still count — somebody reacted, and a total that fell when a vocabulary was tidied would be reporting the tidying. Somebody who reacted from two devices counts once, as their newest. Options: signals (the record's `signals`, hydrated), type (a SignalType row).",
-      "example": "signalTally({ signals: row.signals, type: sig })"
-    },
-    {
-      "name": "reactors",
-      "params": ["options"],
-      "doc": "Who reacted with one type and what each gave — { people, total, unresolved }. `people` are { did, name, avatar, value, mine }, the reader first and then by name; `total` counts everybody before any search, which is what \"12 people\" says. The record already carries this — `include: { signals: true }` hydrates each Signal's author and value — so nothing is fetched; what a schema cannot do is join a DID to a face and a name. `search` narrows by name, and `unresolved` says how many could not be judged because their profile has not arrived. Options: signals (one type's signals, hydrated), profiles (identity.profiles), me (identity.ownDids — a reaction given on the reader’s other device is still `mine`), search. Somebody who reacted from two devices is one row, their newest.",
-      "example": "reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: identity.profiles, me: identity.ownDids })"
-    },
-    {
-      "name": "signalTypesByUse",
-      "params": ["options"],
-      "doc": "Reaction types ordered by how many PEOPLE reacted with each, most first — never by what they said, since a total of values cannot compare a rating with a vote and a downvoted type would sort below one nobody has used. Ties keep the order they arrived in, so a panel does not reshuffle as reactions come in. Muted authors are left out of the count. It orders and nothing else: which types a surface draws is a filter, and stays in the schema — which is what keeps an overflow count evaluable, since reordering a list cannot change how long it is. Sorting is here because the expression language has no sort, the grammar is closed, and these types come from a subscription rather than a query that could carry an `order`. Pass `of` — the record's id — and the order SETTLES: it is worked out the first time that record's reactions are drawn and then held, so a reaction somebody withdraws does not slide down the column under their cursor. It has to be held outside the template, because a reaction surface sits inside an `$each` over a query and a subscription hands the renderer fresh objects, which remounts the row and takes any `$localState` with it. Types the settled order has never seen are appended by use, so nothing new is hidden; the order is dropped when the space changes. Options: of (the record whose order this is), types (the rows to order), signals (the record's `signals`, hydrated), muted (identity.mutedDids), limit (keep the first N of that order).",
-      "example": "signalTypesByUse({ of: row.id, types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, limit: 4 })"
-    },
-    {
-      "name": "voices",
-      "params": ["options"],
-      "doc": "Whose reactions a weighted score was made from, as a list a reader turns voices up and down in — { did, name, avatar, cards, mean, weight, share, mine, pretend }, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody's say. Options: summary (what a GraphView's onSeedSummary reported — the canvas seed's `{ type, voices }`), param (the weights as the address holds them, `did=50,did=0`), profiles (identity.profiles), me (identity.ownDids — a voice from any of the viewer’s devices is theirs).",
-      "example": "voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids })"
-    },
-    {
-      "name": "voicesParam",
-      "params": ["options"],
-      "doc": "The weights address form with one voice changed — options param, did and weight (0–100) — or, with only (a DID) and voices (the listed rows), every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address. Pass me (identity.ownDids) so the viewer’s own voice is written under the one key every computer of theirs reads, and what another of their computers left is cleared.",
-      "example": "voicesParam({ param: local.voices, did: voice.did, weight: event.detail, me: identity.ownDids })"
-    },
-    {
-      "name": "formatJson",
-      "params": ["options"],
-      "doc": "A JSON string indented for reading, or the text unchanged when it will not parse — which is the case worth showing rather than swallowing. Options: text. For displaying a stored blob (an interpretation pass’s prompt and response); a schema has no JSON.stringify of its own.",
-      "example": "formatJson({ text: pass.prompt })"
-    },
-    {
-      "name": "treeSpines",
-      "params": ["options"],
-      "doc": "The choices a tree-mode spine picker offers: the space's named connection kinds, then every typed relation the installed models declare, grouped under \"Model relations\" and spelled rel:Class.prop — plus rel:* for all of them. Pass kinds (a RelationshipType query), shapes (shapeStore.spaceShapes) and foreign (datasetStore.currentDatasetEntities).",
-      "example": "treeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })"
-    },
-    {
-      "name": "treeSpine",
-      "params": ["options"],
-      "doc": "A tree spine as the tree reads it, from the picker's value (local.spine): its kind — any, relationship (with id) or relation (with class and prop for one, without for all) — and selector (the forest layout's spine), offSpine (the when of a rule drawing the other lines faint; absent for any) and relations (whether the canvas seed should draw the models' relations). The one reader of the spelling, so pass this rather than local.spine to anything that needs the spine. Options: value.",
-      "example": "treeSpine({ value: local.spine }).selector"
-    },
-    {
-      "name": "generatedRun",
-      "params": ["options"],
-      "doc": "Whether a model made a record: { by: \"run\", run } naming the run that wrote it (a transcribed line, a record an interpretation pass or an agent made, a reply in the editor’s chat), or null for what a person made. Reads the record’s own generatedBy, as an id or an included record, so it needs no query. Ask this rather than reading the relation. Options: record.",
-      "example": "generatedRun({ record: post }) ? 'Written by AI' : ''"
-    }
   ],
   "modules": [
     {
@@ -9978,15 +9146,7 @@
           "label": "Start call"
         }
       ],
-      "settings": [
-        {
-          "key": "iceServers",
-          "label": "ICE servers",
-          "description": "Where calls look for NAT traversal, one per line — stun:host:port, or turn:user:password@host:port for a relay. Empty uses public STUN, which cannot connect every pair of networks. A JSON array of RTCIceServer objects is also accepted.",
-          "type": "string",
-          "levels": ["deployment", "space", "agent"]
-        }
-      ],
+      "settings": [],
       "activities": {
         "call": {
           "id": "string",
@@ -10175,6 +9335,11 @@
           "name": "error",
           "kind": "state",
           "doc": "Why the session stopped, when status is error; empty otherwise."
+        },
+        {
+          "name": "exportTranscript",
+          "kind": "action",
+          "doc": "Writes a call’s transcript to a text file on this device: one line per thing said, with who said it and when. Takes the call record’s id."
         },
         {
           "name": "flushNow",
@@ -10570,10 +9735,23 @@
       "components": [],
       "functions": [
         {
-          "name": "threadLines",
-          "params": ["options"],
-          "doc": "A page of a conversation’s lines with every reply to them, each once, in time order — newest first when `newestFirst` is true. A reply is a child of nothing: it is in the `thread` of the line it answers, so read the page with `include: { thread: true }` and this flattens each line’s thread in beside it, leaving out any call held about a line. Each reply carries `replyTo: { id, author, text }`, its direct parent, for the quote drawn above it, and a line with marks carries `content` — the one block a BlockRenderer draws it from. Options: rows (the page), newestFirst (boolean).",
-          "example": "threadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })"
+          "name": "transcribeThreadLines",
+          "options": [
+            {
+              "name": "rows",
+              "type": "Line[]",
+              "doc": "The page, read with `include: { thread: true }`."
+            },
+            {
+              "name": "newestFirst",
+              "type": "boolean",
+              "optional": true,
+              "doc": "Newest first rather than oldest."
+            }
+          ],
+          "answers": "Line[]",
+          "doc": "A page of a conversation’s lines with every reply to them, each once, in time order. A reply is a child of nothing: it is in the `thread` of the line it answers, and this flattens each line’s thread in beside it, leaving out any call held about a line. Each reply carries `replyTo: { id, author, text }`, its direct parent, for the quote drawn above it, and a line with marks carries `content`, the one block a BlockRenderer draws it from.",
+          "example": "transcribeThreadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })"
         }
       ],
       "views": [],
@@ -11352,7 +10530,114 @@
       "settings": [],
       "activities": {},
       "components": ["GraphView"],
-      "functions": [],
+      "functions": [
+        {
+          "name": "graphVoices",
+          "options": [
+            {
+              "name": "summary",
+              "type": "{ type, voices }",
+              "doc": "What a GraphView’s onSeedSummary reported: the canvas seed’s summary."
+            },
+            {
+              "name": "param",
+              "type": "string",
+              "optional": true,
+              "doc": "The weights as the address holds them, `did=50,did=0`."
+            },
+            {
+              "name": "profiles",
+              "type": "Profile[]",
+              "doc": "The members’ profiles."
+            },
+            {
+              "name": "me",
+              "type": "string",
+              "optional": true,
+              "doc": "The viewer’s DID."
+            }
+          ],
+          "answers": "{ did, name, avatar, cards, mean, weight, share, mine, pretend }[]",
+          "doc": "Whose reactions a weighted score was made from, as a list a reader turns voices up and down in, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody’s say.",
+          "example": "graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })"
+        },
+        {
+          "name": "graphVoicesParam",
+          "options": [
+            {
+              "name": "param",
+              "type": "string",
+              "optional": true,
+              "doc": "The weights as the address holds them."
+            },
+            {
+              "name": "did",
+              "type": "string",
+              "optional": true,
+              "doc": "The voice to change."
+            },
+            {
+              "name": "weight",
+              "type": "number",
+              "optional": true,
+              "doc": "Its new weight, 0–100."
+            },
+            {
+              "name": "only",
+              "type": "string",
+              "optional": true,
+              "doc": "A DID to keep at full while every other voice is silenced."
+            },
+            {
+              "name": "voices",
+              "type": "Voice[]",
+              "optional": true,
+              "doc": "The listed voices, for `only`."
+            }
+          ],
+          "answers": "string",
+          "doc": "The weights address form with one voice changed, or, with `only` and `voices`, every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address.",
+          "example": "graphVoicesParam({ param: local.voices, did: voice.did, weight: event.detail })"
+        },
+        {
+          "name": "graphTreeSpines",
+          "options": [
+            {
+              "name": "kinds",
+              "type": "RelationshipType[]",
+              "doc": "The space’s named connection kinds, from a query."
+            },
+            {
+              "name": "shapes",
+              "type": "Shape[]",
+              "optional": true,
+              "doc": "The models the space adopted."
+            },
+            {
+              "name": "foreign",
+              "type": "Entity[]",
+              "optional": true,
+              "doc": "The models of a foreign dataset."
+            }
+          ],
+          "answers": "{ label, value, icon, group }[]",
+          "doc": "The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under \"Model relations\" and spelled rel:Class.prop, plus rel:* for all of them.",
+          "example": "graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })"
+        },
+        {
+          "name": "graphTreeSpine",
+          "options": [
+            {
+              "name": "value",
+              "type": "string",
+              "doc": "The picker’s value."
+            }
+          ],
+          "answers": "{ kind, value, selector, offSpine, relations }",
+          "doc": "A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine.",
+          "example": "graphTreeSpine({ value: local.spine }).selector"
+        }
+      ],
       "views": [],
       "blocks": [],
       "entities": []
@@ -11445,10 +10730,28 @@
       "components": [],
       "functions": [
         {
-          "name": "tally",
-          "params": ["options"],
-          "doc": "Votes counted per choice — { option, count, share, leading, mine }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices), me (identity.ownDids — the reader’s votes from any of their devices count once, as the newest, and that choice is the row marked mine). Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals.",
-          "example": "tally({ votes: local.votes, options: block.options, me: identity.ownDids })"
+          "name": "pollsTally",
+          "options": [
+            {
+              "name": "votes",
+              "type": "Vote[]",
+              "doc": "The poll’s votes, from a query."
+            },
+            {
+              "name": "options",
+              "type": "string",
+              "doc": "The poll’s choices, comma-separated."
+            },
+            {
+              "name": "me",
+              "type": "string[]",
+              "optional": true,
+              "doc": "Every DID that is the reader (`identity.ownDids`): their votes from any of their devices count once, as the newest, and that choice is the row marked `mine`."
+            }
+          ],
+          "answers": "{ option, count, share, leading, mine }[]",
+          "doc": "Votes counted per choice: one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals.",
+          "example": "pollsTally({ votes: local.votes, options: block.options, me: identity.ownDids })"
         }
       ],
       "views": [
@@ -11591,7 +10894,7 @@
     },
     {
       "name": "core.addTaskStateEvidence",
-      "description": "Add one requirement to what a state asks to be there before work moves into it.",
+      "description": "Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.",
       "params": {
         "slug": {
           "type": "string",
@@ -11683,22 +10986,27 @@
     },
     {
       "name": "core.clearPlacements",
-      "description": "Take a card off a canvas: every placement it has there, so no duplicate puts it back.",
+      "description": "Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.",
       "params": {
-        "placements": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "nodes": {
           "type": "list",
           "required": true,
-          "description": "The placements’ ids."
+          "description": "The records the cards are."
         }
       },
       "returns": false,
       "effects": {
         "entities": {
-          "Placement": ["delete"]
+          "Placement": ["deleteRestorable"]
         },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -11738,7 +11046,7 @@
     },
     {
       "name": "core.colorSpaceType",
-      "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.",
+      "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
       "params": {
         "space": {
           "type": "string",
@@ -11752,8 +11060,7 @@
         },
         "color": {
           "type": "string",
-          "required": true,
-          "description": "The colour."
+          "description": "The colour; empty or absent takes it away."
         }
       },
       "returns": false,
@@ -11818,7 +11125,7 @@
     },
     {
       "name": "core.connectRecords",
-      "description": "Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.",
+      "description": "Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.",
       "params": {
         "source": {
           "type": "string",
@@ -11838,9 +11145,13 @@
           "type": "string",
           "description": "Its entity."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
-          "description": "The connection’s dedup key, from both ends’ titles and its label."
+          "description": "How the source is titled, for the connection’s key."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "How the target is titled, for the connection’s key."
         },
         "kind": {
           "type": "string",
@@ -11854,16 +11165,16 @@
           "type": "string",
           "description": "A collection to make it inside."
         },
-        "inline": {
+        "relations": {
           "type": "list",
-          "description": "Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key."
+          "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
         }
       },
       "returns": true,
       "effects": {
         "entities": {
           "CollectionBlock": ["add:children"],
-          "Relationship": ["create"]
+          "Relationship": ["add:*", "create", "edit"]
         },
         "categories": {
           "any": ["create"]
@@ -11923,8 +11234,8 @@
           "description": "An answer only its own agent gives, rather than something said about them."
         },
         "appliesTo": {
-          "type": "string",
-          "description": "The entities it is offered on, comma-separated; empty for all."
+          "type": "list",
+          "description": "The entity names it is offered on; empty or absent for all."
         },
         "icon": {
           "type": "string",
@@ -12001,12 +11312,8 @@
     },
     {
       "name": "core.createRecord",
-      "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.",
+      "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.",
       "params": {
-        "inline": {
-          "type": "list",
-          "description": "Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key."
-        },
         "entity": {
           "type": "string",
           "required": true,
@@ -12017,38 +11324,31 @@
           "required": true,
           "description": "Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id."
         },
+        "relations": {
+          "type": "list",
+          "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+        },
         "home": {
           "type": "string",
           "description": "The collection it is made inside."
+        },
+        "canvas": {
+          "type": "string",
+          "description": "The canvas it is placed on, with at."
+        },
+        "at": {
+          "type": "object",
+          "description": "Where on the canvas, { x, y }. Without one it is unplaced, in the tray."
         }
       },
       "returns": true,
       "effects": {
         "entities": {
-          "CollectionBlock": ["add:children"]
+          "CollectionBlock": ["add:children"],
+          "Placement": ["create"]
         },
         "categories": {
-          "any": ["create"]
-        },
-        "bulk": true,
-        "destructive": false
-      }
-    },
-    {
-      "name": "core.createRecords",
-      "description": "Make several records of any type at once, each keyed so its id is known before it is written.",
-      "params": {
-        "records": {
-          "type": "list",
-          "required": true,
-          "description": "Each { key, entity, fields }."
-        }
-      },
-      "returns": false,
-      "effects": {
-        "entities": {},
-        "categories": {
-          "any": ["create"]
+          "any": ["add:*", "create", "edit"]
         },
         "bulk": true,
         "destructive": false
@@ -12152,9 +11452,43 @@
       }
     },
     {
-      "name": "core.createTaskState",
-      "description": "Name a state this community’s work moves through, refused when the space already has one by that name.",
+      "name": "core.createSpace",
+      "description": "Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.",
       "params": {
+        "fields": {
+          "type": "object",
+          "required": true,
+          "description": "The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with."
+        },
+        "location": {
+          "type": "object",
+          "description": "{ latitude, longitude, name?, city?, country?, countryCode? }, for where it is."
+        },
+        "input": {
+          "type": "boolean",
+          "description": "Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given."
+        }
+      },
+      "returns": true,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["create"],
+          "LocationBlock": ["create"],
+          "Space": ["create", "edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.createTaskState",
+      "description": "Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.",
+      "params": {
+        "space": {
+          "type": "string",
+          "description": "The space record’s id; absent, the one space the dataset holds."
+        },
         "name": {
           "type": "string",
           "required": true,
@@ -12176,10 +11510,37 @@
       "returns": true,
       "effects": {
         "entities": {
+          "CollectionBlock": ["add:children", "create"],
           "TaskState": ["create"]
         },
         "categories": {},
         "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.deletePost",
+      "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+      "params": {
+        "post": {
+          "type": "string",
+          "required": true,
+          "description": "The post, message or reply."
+        },
+        "parts": {
+          "type": "list",
+          "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["deleteOwn"]
+        },
+        "categories": {
+          "blockable": ["deleteOwn"]
+        },
+        "bulk": true,
         "destructive": false
       }
     },
@@ -12205,7 +11566,7 @@
     },
     {
       "name": "core.detachConnection",
-      "description": "Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.",
+      "description": "Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.",
       "params": {
         "connection": {
           "type": "string",
@@ -12216,11 +11577,11 @@
       "returns": false,
       "effects": {
         "entities": {
-          "Relationship": ["delete"]
+          "Relationship": ["detach"]
         },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -12280,7 +11641,7 @@
     },
     {
       "name": "core.makeSpaceBoard",
-      "description": "Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.",
+      "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
       "params": {
         "space": {
           "type": "string",
@@ -12310,35 +11671,6 @@
         },
         "categories": {},
         "bulk": true,
-        "destructive": false
-      }
-    },
-    {
-      "name": "core.makeSpaceCollection",
-      "description": "Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.",
-      "params": {
-        "space": {
-          "type": "string",
-          "required": true,
-          "description": "The space record’s id."
-        },
-        "autoExtract": {
-          "type": "boolean",
-          "description": "Whether it is interpreted as it grows."
-        },
-        "extractionTargets": {
-          "type": "list",
-          "description": "What it is interpreted for."
-        }
-      },
-      "returns": true,
-      "effects": {
-        "entities": {
-          "CollectionBlock": ["create"],
-          "Space": ["edit"]
-        },
-        "categories": {},
-        "bulk": false,
         "destructive": false
       }
     },
@@ -12393,12 +11725,12 @@
       "returns": false,
       "effects": {
         "entities": {
-          "CollectionBlock": ["add:arranges", "remove:arranges"],
+          "CollectionBlock": ["add:arranges", "move:arranges"],
           "TaskBlock": ["edit"]
         },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -12433,7 +11765,7 @@
       "effects": {
         "entities": {},
         "categories": {
-          "any": ["add:*", "remove:*"]
+          "any": ["move:*", "remove:*"]
         },
         "bulk": false,
         "destructive": true
@@ -12470,7 +11802,7 @@
     },
     {
       "name": "core.placeCard",
-      "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.",
+      "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.",
       "params": {
         "canvas": {
           "type": "string",
@@ -12491,14 +11823,6 @@
           "required": true,
           "description": "Placement fields — x and y, a size, a colour, a rank …"
         },
-        "placement": {
-          "type": "string",
-          "description": "The placement the canvas draws for the card, where it has one."
-        },
-        "duplicates": {
-          "type": "list",
-          "description": "Placements of the card the drawn one outranks, to remove."
-        },
         "create": {
           "type": "boolean",
           "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
@@ -12508,11 +11832,37 @@
       "effects": {
         "entities": {
           "CollectionBlock": ["add:children"],
-          "Placement": ["create", "delete", "edit"]
+          "Placement": ["create", "deleteDuplicate", "edit"]
         },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.placeCards",
+      "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+      "params": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "cards": {
+          "type": "list",
+          "required": true,
+          "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["add:children"],
+          "Placement": ["create", "deleteDuplicate", "edit"]
+        },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
       }
     },
     {
@@ -12544,10 +11894,15 @@
           "required": true,
           "description": "The Relationship."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
           "required": true,
-          "description": "The key as it should read."
+          "description": "How the source is titled."
+        },
+        "targetTitle": {
+          "type": "string",
+          "required": true,
+          "description": "How the target is titled."
         }
       },
       "returns": false,
@@ -12587,7 +11942,7 @@
     },
     {
       "name": "core.removeTaskStateEvidence",
-      "description": "Take one requirement, by its position, out of what a state asks to be there first.",
+      "description": "Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.",
       "params": {
         "slug": {
           "type": "string",
@@ -12798,9 +12153,13 @@
           "required": true,
           "description": "Its entity."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
-          "description": "The connection’s key with the end moved."
+          "description": "How the source is titled once the end has moved."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "How the target is titled once the end has moved."
         }
       },
       "returns": false,
@@ -12844,7 +12203,7 @@
     },
     {
       "name": "core.setCollectionInterpretation",
-      "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.",
+      "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
       "params": {
         "collection": {
           "type": "string",
@@ -13037,6 +12396,61 @@
       }
     },
     {
+      "name": "core.setOwnInvolvement",
+      "description": "Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.",
+      "params": {
+        "node": {
+          "type": "string",
+          "required": true,
+          "description": "The record."
+        },
+        "kind": {
+          "type": "string",
+          "required": true,
+          "description": "The InvolvementType’s slug."
+        },
+        "on": {
+          "type": "boolean",
+          "required": true,
+          "description": "The state wanted, so pressing twice cannot undo itself."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Involvement": ["create", "deleteOwn"]
+        },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setSignalTypeRetired",
+      "description": "Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.",
+      "params": {
+        "slug": {
+          "type": "string",
+          "required": true,
+          "description": "The reaction’s slug."
+        },
+        "retired": {
+          "type": "boolean",
+          "required": true,
+          "description": "Withdrawn from use, or brought back."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "SignalType": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
       "name": "core.setSpaceDefaultTemplate",
       "description": "Choose the template members see when they open the space.",
       "params": {
@@ -13116,27 +12530,29 @@
       }
     },
     {
-      "name": "core.setSpaceInterpretationTarget",
-      "description": "Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.",
+      "name": "core.setSpaceInterpretation",
+      "description": "Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.",
       "params": {
         "space": {
           "type": "string",
           "required": true,
           "description": "The space record’s id."
         },
+        "autoInterpret": {
+          "type": "boolean",
+          "description": "Interpreted as it grows, or not; absent leaves it."
+        },
         "entity": {
           "type": "string",
-          "required": true,
-          "description": "The model."
+          "description": "A model to add or remove; absent leaves the list."
         },
         "on": {
           "type": "boolean",
-          "required": true,
           "description": "Whether the model is wanted."
         },
         "fallback": {
           "type": "list",
-          "description": "What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has."
+          "description": "What the space looks for while it holds no list of its own."
         }
       },
       "returns": true,
@@ -13234,6 +12650,31 @@
       }
     },
     {
+      "name": "core.setTaskState",
+      "description": "Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.",
+      "params": {
+        "task": {
+          "type": "string",
+          "required": true,
+          "description": "The task."
+        },
+        "state": {
+          "type": "string",
+          "required": true,
+          "description": "The state’s slug."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "TaskBlock": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
       "name": "core.setTaskStateRetired",
       "description": "Withdraw a state from use, or bring it back, leaving the work in it as it is.",
       "params": {
@@ -13252,6 +12693,55 @@
       "effects": {
         "entities": {
           "TaskState": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setTaskWorkflowRule",
+      "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+      "params": {
+        "space": {
+          "type": "string",
+          "required": true,
+          "description": "The space record’s id."
+        },
+        "rule": {
+          "type": "string",
+          "description": "'' for any move, 'next', or 'next-and-back'."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Space": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setThreadMode",
+      "description": "Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.",
+      "params": {
+        "space": {
+          "type": "string",
+          "required": true,
+          "description": "The space record’s id."
+        },
+        "mode": {
+          "type": "string",
+          "required": true,
+          "description": "fractal or flat."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Space": ["edit"]
         },
         "categories": {},
         "bulk": false,
@@ -13353,6 +12843,36 @@
       }
     },
     {
+      "name": "core.styleCards",
+      "description": "Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.",
+      "params": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "nodes": {
+          "type": "list",
+          "required": true,
+          "description": "The records the cards are."
+        },
+        "fields": {
+          "type": "object",
+          "required": true,
+          "description": "Placement fields: color, cardShape, width …"
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Placement": ["edit"]
+        },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
+      }
+    },
+    {
       "name": "core.thread",
       "description": "Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.",
       "params": {
@@ -13411,8 +12931,8 @@
           "description": "One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored."
         },
         "appliesTo": {
-          "type": "string",
-          "description": "The entities it is offered on, comma-separated; empty for all."
+          "type": "list",
+          "description": "The entity names it is offered on; empty or absent for all."
         }
       },
       "returns": false,
@@ -13422,6 +12942,50 @@
         },
         "categories": {},
         "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.updatePost",
+      "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+      "params": {
+        "post": {
+          "type": "string",
+          "required": true,
+          "description": "The post, message or reply edited."
+        },
+        "root": {
+          "type": "object",
+          "required": true,
+          "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+        },
+        "upserts": {
+          "type": "list",
+          "required": true,
+          "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+        },
+        "orders": {
+          "type": "list",
+          "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+        },
+        "removes": {
+          "type": "list",
+          "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+        },
+        "loaded": {
+          "type": "object",
+          "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+        }
+      },
+      "returns": true,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["add:children", "edit", "move:children"]
+        },
+        "categories": {
+          "blockable": ["create", "deleteOwn", "edit"]
+        },
+        "bulk": true,
         "destructive": false
       }
     },
@@ -13466,7 +13030,7 @@
     },
     {
       "name": "core.updateTaskState",
-      "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.",
+      "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.",
       "params": {
         "slug": {
           "type": "string",

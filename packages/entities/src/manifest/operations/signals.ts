@@ -142,12 +142,76 @@ export const SIGNALS_OPERATIONS: Record<string, OperationDefinition> = {
         },
         when: { $: '!first(kinds).reflexive && on && count(held) == 0' },
       },
-      // Every copy, not the first: a duplicate must not survive the person who meant to remove it.
+      /*
+        Every copy, not the first: a duplicate must not survive the person who meant to remove it.
+        Taking oneself off is taking back one's own part, whoever put one there, and destroys
+        nothing of anybody else's, so it is an own delete of an involvement about the invoker;
+        taking somebody else off is a plain one, which is what keeps this operation destructive by
+        its summary and confirmed wherever it is invoked.
+      */
+      {
+        forEach: {
+          in: { $: 'held' },
+          as: 'row',
+          steps: [{ delete: { entity: 'Involvement', id: { $: 'row' }, own: 'agent' } }],
+        },
+        when: { $: '!first(kinds).reflexive && !on && agent == invoker' },
+      },
       {
         forEach: {
           in: { $: 'held' },
           as: 'row',
           steps: [{ delete: { entity: 'Involvement', id: { $: 'row' } } }],
+        },
+        when: { $: '!first(kinds).reflexive && !on && agent != invoker' },
+      },
+    ],
+  },
+  /*
+    The invoker's own part in a record — "I'm on it", "I'm off it" — and nobody else's. Coming off
+    deletes only involvements about the invoker — one somebody else assigned them included, since
+    being put on something is not being kept there — so the summary has no plain delete and a
+    template invokes it unprompted. Putting or taking somebody else is `setInvolvement`.
+  */
+  setOwnInvolvement: {
+    description:
+      'Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.',
+    params: {
+      node: { type: 'string', required: true, description: 'The record.' },
+      kind: { type: 'string', required: true, description: 'The InvolvementType’s slug.' },
+      on: { type: 'boolean', required: true, description: 'The state wanted, so pressing twice cannot undo itself.' },
+    },
+    // On, off and on again, each reading what the one before it left. A host's invocations are all
+    // its own agent's, so the record and the kind name the pair.
+    serial: { $: "'involve own ' + node + ' ' + kind" },
+    errors: { unknownKind: 'That is not a kind of involvement this space has.' },
+    steps: [
+      { find: { as: 'kinds', entity: 'InvolvementType', where: { slug: { $: 'kind' } }, limit: 1 } },
+      { check: { condition: { $: 'count(kinds) > 0' }, error: 'unknownKind' } },
+      {
+        call: { operation: 'core.respond', args: { node: { $: 'node' }, kind: { $: 'on ? kind : null' } } },
+        when: { $: 'first(kinds).reflexive' },
+      },
+      {
+        find: {
+          as: 'held',
+          entity: 'Involvement',
+          where: { agent: { $: 'invoker' }, kind: { $: 'kind' }, node: { $: 'node' } },
+        },
+        when: { $: '!first(kinds).reflexive' },
+      },
+      {
+        create: {
+          entity: 'Involvement',
+          fields: { agent: { $: 'invoker' }, kind: { $: 'kind' }, node: { $: 'node' } },
+        },
+        when: { $: '!first(kinds).reflexive && on && count(held) == 0' },
+      },
+      {
+        forEach: {
+          in: { $: 'held' },
+          as: 'row',
+          steps: [{ delete: { entity: 'Involvement', id: { $: 'row' }, own: 'agent' } }],
         },
         when: { $: '!first(kinds).reflexive && !on' },
       },

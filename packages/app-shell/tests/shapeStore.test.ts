@@ -9,6 +9,7 @@ import type { EntityHintState, EntityManifest, StoredShape } from '@we/backend-s
 import type { ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { draftMember, draftToManifest, emptyShapeDraft } from '../src/shared/shapes/shapeDraft';
 import type { AppDataset } from '../src/shared/stores/DatasetStore';
 import { createShapeStore, type ShapeStore } from '../src/shared/stores/ShapeStore';
@@ -95,6 +96,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         store = createShapeStore({
           reactivity,
+          platform: createTestPlatform(),
           toasts: { success: (m) => toasts.push(m), error: (m) => toasts.push(`error: ${m}`) },
           sessionStore: { backendPorts: ports as never },
           datasetStore: {
@@ -161,8 +163,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ['Lost', ['definition document missing or unreadable']],
     ]);
     expect(installed).toEqual(['Sighting']);
-    expect(store.interpretationCandidates()).toContain('Sighting');
-    expect(store.interpretationCandidatesLoaded()).toBe(true);
     expect(store.relationshipTargets().find((t) => t.value === 'Sighting')?.icon).toBe('bird');
     expect(store.hintEntities().filter((e) => e.source === 'shape')).toEqual([{ entity: 'Sighting', source: 'shape' }]);
   });
