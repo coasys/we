@@ -18,29 +18,30 @@ import type {
   EntityStatic,
   IncludeExtras,
   IncludeOf,
-  LivePage as Page,
-  LiveQuery,
   ParentRef,
   ParentScope,
   RecordInstance,
   TypedEntityQuery,
 } from '@we/backend-shared';
 import {
-  compileQuery,
-  createLiveQuery,
   type CreateOptions,
   type EntityManifest,
   type EntitySchema,
-  executeQueryIR,
-  type InMemoryDataset,
-  type InMemoryRelation,
   readJsonValue,
   RecordExistsError,
-  type Row,
   writtenJsonValue,
 } from '@we/backend-shared';
 import { checkEntityWrite, getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import type { LivePage as Page, LiveQuery } from '@we/query';
+import {
+  compileQuery,
+  createLiveQuery,
+  executeQueryIR,
+  type InMemoryDataset,
+  type InMemoryRelation,
+  type Row,
+} from '@we/query';
 
 /** The dataset handle the in-memory lifecycle mints — its `tables` are the store. */
 interface DatasetEntry {
@@ -51,6 +52,12 @@ interface DatasetEntry {
 export interface EntityRuntime {
   /** The acting agent, recorded as each row's author — the ownership checks templates rely on. */
   selfId(): string | undefined;
+  /**
+   * What a read of records waits on before it answers, while a test holds them (`holdReads` on the
+   * ports): a `findAll`, a `findOne`, a count and every read a live query makes. Absent, or answering
+   * undefined, a read answers at once. Writes are never held.
+   */
+  readGate?(): Promise<void> | undefined;
 }
 
 type AnyRow = Row & Record<string, unknown>;
@@ -911,9 +918,9 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
         });
       }
 
-      // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so a handle the lifecycle port did not mint reaches the caller as a rejection, not a synchronous throw.
       static async findAll(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity[]> {
         const dataset = datasetOf(handle);
+        await runtime.readGate?.();
         return Entity.read(dataset, query);
       }
 
@@ -1115,7 +1122,12 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       static query(handle: unknown, q: Record<string, unknown> = {}) {
         const dataset = datasetOf(handle);
         return createLiveQuery({
-          read: () => ({ results: Entity.read(dataset, q) }),
+          read: () => {
+            const held = runtime.readGate?.();
+            return held
+              ? held.then(() => ({ results: Entity.read(dataset, q) }))
+              : { results: Entity.read(dataset, q) };
+          },
           watch: (onChange) => watch(dataset, onChange),
         });
       }

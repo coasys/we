@@ -3,7 +3,7 @@
  * however often it moves, a style that needs a position, a tree row ranked in one write, and a
  * connection nobody has discussed taken away while one that has been is kept.
  */
-import { getEntity, isOperationError, runOperation } from '@we/entities';
+import { getEntity, isOperationError, revertInverse, runOperation } from '@we/entities';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
@@ -48,29 +48,53 @@ describe('core.placeCard', () => {
     const [made] = await placements();
     expect(made).toMatchObject({ node: 'n1', nodeType: 'TaskBlock', x: 1, y: 2 });
 
-    const second = await run('core.placeCard', {
-      canvas: CANVAS,
-      node: 'n1',
-      fields: { x: 5, y: 6 },
-      placement: made.id,
-    });
+    const second = await run('core.placeCard', { canvas: CANVAS, node: 'n1', fields: { x: 5, y: 6 } });
     expect(second).toEqual({ from: { x: 1, y: 2 }, to: { x: 5, y: 6 } });
     expect(await placements()).toEqual([expect.objectContaining({ id: made.id, x: 5, y: 6 })]);
   });
 
-  it('removes the duplicates the drawn placement outranks, in the same write', async () => {
-    const drawn = await model('Placement').create(dataset, { node: 'n1', x: 1, y: 1 }, onCanvas);
-    await model('Placement').create(dataset, { node: 'n1', x: 9, y: 9 }, { ...onCanvas, id: 'stray' });
+  it('finds the drawn placement itself, and removes the duplicates beside it in the same write', async () => {
+    await model('Placement').create(dataset, { node: 'n1', x: 1, y: 1 }, { ...onCanvas, id: 'a' });
+    await model('Placement').create(dataset, { node: 'n1', x: 9, y: 9 }, { ...onCanvas, id: 'b' });
+    await run('core.placeCard', { canvas: CANVAS, node: 'n1', fields: { x: 3, y: 3 } });
 
-    await run('core.placeCard', {
+    // Which one is the reader's rule, pinned by placement-drawn.json; here, that one is left and moved.
+    expect(await placements()).toEqual([expect.objectContaining({ node: 'n1', x: 3, y: 3 })]);
+  });
+
+  it('moves several cards in one write, making a placement for one that had none', async () => {
+    await model('Placement').create(dataset, { node: 'a', x: 1, y: 1 }, onCanvas);
+    await run('core.placeCards', {
       canvas: CANVAS,
-      node: 'n1',
-      fields: { x: 3, y: 3 },
-      placement: drawn.id,
-      duplicates: ['stray'],
+      cards: [
+        { node: 'a', nodeType: 'TaskBlock', x: 10, y: 10 },
+        { node: 'b', nodeType: 'TaskBlock', x: 20, y: 20 },
+      ],
     });
+    const rows = await placements();
+    expect(Object.fromEntries(rows.map((row) => [row.node, [row.x, row.y]]))).toEqual({ a: [10, 10], b: [20, 20] });
+  });
 
-    expect((await placements()).map((row) => row.id)).toEqual([drawn.id]);
+  it('styles the cards it is given, and refuses one not on the canvas', async () => {
+    await model('Placement').create(dataset, { node: 'a', x: 1, y: 1 }, onCanvas);
+    await run('core.styleCards', { canvas: CANVAS, nodes: ['a'], fields: { color: 'accent-500' } });
+    expect(await placements()).toEqual([expect.objectContaining({ node: 'a', color: 'accent-500' })]);
+    const error = await run('core.styleCards', { canvas: CANVAS, nodes: ['a', 'b'], fields: { color: 'x' } }).catch(
+      (e) => e,
+    );
+    expect(isOperationError(error) && error.code).toBe('notPlaced');
+  });
+
+  it('takes cards off, and an undo puts each back as it was', async () => {
+    await model('Placement').create(dataset, { node: 'a', x: 4, y: 5, color: 'accent-500' }, onCanvas);
+    const { inverse } = await runOperation(
+      'core.clearPlacements',
+      { canvas: CANVAS, nodes: ['a'] },
+      { dataset, invoker: ME, inverse: true },
+    );
+    expect(await placements()).toEqual([]);
+    expect((await revertInverse(inverse, { dataset, invoker: ME })).applied).toBe(true);
+    expect(await placements()).toEqual([expect.objectContaining({ node: 'a', x: 4, y: 5, color: 'accent-500' })]);
   });
 
   it('refuses a style for a card with no placement rather than inventing a position', async () => {
@@ -109,25 +133,33 @@ describe('connections', () => {
       sourceType: 'TaskBlock',
       target: 'c',
       targetType: 'TaskBlock',
-      key: 'Plan → Build',
+      sourceTitle: ' Plan ',
+      targetTitle: 'Build',
+      fields: { label: 'leads to' },
       kind: 'kind-1',
     });
     expect(await model('Relationship').findOne(dataset, { where: { id } })).toMatchObject({
       source: 'p',
       target: 'c',
-      connection: 'Plan → Build',
+      connection: 'Plan → Build: leads to',
       relationshipTypeId: 'kind-1',
     });
   });
 
   it('moves one end of a connection, with its key', async () => {
-    const id = (await run('core.connectRecords', { source: 'p', target: 'c', key: 'p → c' })) as string;
+    const id = (await run('core.connectRecords', {
+      source: 'p',
+      target: 'c',
+      sourceTitle: 'p',
+      targetTitle: 'c',
+    })) as string;
     await run('core.retargetConnection', {
       connection: id,
       end: 'source',
       node: 'q',
       nodeType: 'TaskBlock',
-      key: 'q → c',
+      sourceTitle: 'q',
+      targetTitle: 'c',
     });
     expect(await model('Relationship').findOne(dataset, { where: { id } })).toMatchObject({
       source: 'q',
@@ -149,7 +181,7 @@ describe('connections', () => {
     await run('core.detachConnection', { connection: quiet });
     const error = await run('core.detachConnection', { connection: argued }).catch((e) => e);
 
-    expect(isOperationError(error) && error.code).toBe('discussed');
+    expect(isOperationError(error) && error.code).toBe('answered');
     expect((await model('Relationship').findAll(dataset)).map((row) => row.id)).toEqual([argued]);
   });
 });

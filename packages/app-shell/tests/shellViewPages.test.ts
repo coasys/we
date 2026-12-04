@@ -15,11 +15,11 @@ describe('a bundle’s pages', () => {
   });
 
   it('stand in for the host’s About when the brand names one', () => {
-    expect(resolveShellView('landing-page', { page, aboutPage: 'coasys--about' })?.()?.schema).toBe(about);
+    expect(resolveShellView('about', { page, aboutPage: 'coasys--about' })?.()?.schema).toBe(about);
   });
 
   it('leave the host’s views alone otherwise', () => {
-    const landing = resolveShellView('landing-page', { page })?.()?.schema;
+    const landing = resolveShellView('about', { page })?.()?.schema;
     expect(landing).toBeDefined();
     expect(landing).not.toBe(about);
     expect(resolveShellView('settings', { page, aboutPage: 'coasys--about' })?.()?.schema).not.toBe(about);

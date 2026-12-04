@@ -22,6 +22,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { PlatformPort } from '../platform/port';
 import type { Account, PlatformAdapter } from '../platform/types';
+import type { HostPrompts } from './prompts';
 
 /**
  * The last-known account list, so the sign-in screen can draw itself before any IPC has answered.
@@ -93,8 +94,6 @@ export interface AccountStore {
    * synchronous cache. See the cache notes at the top of this file.
    */
   activeAccount: Accessor<Account | undefined>;
-  /** True when there is somewhere else to switch to. */
-  hasOtherAccounts: Accessor<boolean>;
   /**
    * The host has answered, so the two "no accounts set up" states can be told apart: not asked yet,
    * and asked with nothing there. Without it the boot screen reads an empty list as a first run and
@@ -151,15 +150,17 @@ export interface AccountStore {
   cancelRemoval: () => void;
   /** Delete the account awaiting confirmation, along with its data. */
   confirmRemoval: () => Promise<void>;
-  clearError: () => void;
 }
 
 export function createAccountStore({
   reactivity,
   platform,
+  prompts,
 }: {
   reactivity: ReactivityPort;
   platform: PlatformAdapter;
+  /** The host's safety prompts, where the account whose removal is being confirmed is held. */
+  prompts: Pick<HostPrompts, 'cell'>;
 }): AccountStore {
   const { signal, memo, effect, untrack } = reactivity;
 
@@ -167,7 +168,7 @@ export function createAccountStore({
   const [accounts, setAccounts] = signal<Account[]>(readCachedAccounts(platform));
   const [busy, setBusy] = signal(false);
   const [error, setError] = signal('');
-  const [pendingRemovalId, setPendingRemovalId] = signal<string | null>(null);
+  const [pendingRemovalId, setPendingRemovalId] = prompts.cell('core:removeAccount');
   // Held as the account itself, NOT derived from `accounts()`. A memo over the list evaporates
   // the moment the list is empty or reloading — which is exactly what happens mid-switch — and
   // the boot screen would fall through to a state that infers "no target, so this is a create".
@@ -185,7 +186,6 @@ export function createAccountStore({
   // Derived from the list rather than stored, so a request cannot outlive the account it names —
   // a refresh that drops it (removed in another window, say) closes the dialog by itself.
   const pendingRemoval = memo(() => accounts().find((a) => a.id === pendingRemovalId()) ?? null);
-  const hasOtherAccounts = memo(() => accounts().length > 1);
 
   async function refresh(): Promise<void> {
     const accountHost = host();
@@ -363,7 +363,6 @@ export function createAccountStore({
     canManageAccounts,
     accounts,
     activeAccount,
-    hasOtherAccounts,
     accountsLoaded,
     isFirstRun,
     busy,
@@ -379,7 +378,6 @@ export function createAccountStore({
     requestRemoval,
     cancelRemoval,
     confirmRemoval,
-    clearError: () => setError(''),
   };
 
   return store;

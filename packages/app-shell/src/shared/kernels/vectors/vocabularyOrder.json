@@ -1,0 +1,1324 @@
+[
+  {
+    "name": "orderTaskStates: no order, so by what each counts as",
+    "fn": "orderTaskStates",
+    "input": {
+      "states": [
+        {
+          "id": "s-parked",
+          "slug": "parked",
+          "name": "Parked",
+          "semantic": "cancelled",
+          "retired": true
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done"
+        },
+        {
+          "id": "s-stuck",
+          "slug": "stuck",
+          "name": "Stuck",
+          "semantic": "blocked"
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active"
+        },
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open"
+        }
+      ]
+    },
+    "output": {
+      "states": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-stuck",
+          "slug": "stuck",
+          "name": "Stuck",
+          "semantic": "blocked",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-parked",
+          "slug": "parked",
+          "name": "Parked",
+          "semantic": "cancelled",
+          "icon": "",
+          "color": "",
+          "retired": true,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ],
+      "offered": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-stuck",
+          "slug": "stuck",
+          "name": "Stuck",
+          "semantic": "blocked",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderTaskStates: the community order, whole",
+    "fn": "orderTaskStates",
+    "input": {
+      "states": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open"
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active"
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done"
+        },
+        {
+          "id": "s-parked",
+          "slug": "parked",
+          "name": "Parked",
+          "semantic": "cancelled",
+          "retired": true
+        }
+      ],
+      "order": ["s-done", "s-parked", "s-todo", "s-doing"]
+    },
+    "output": {
+      "states": [
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-parked",
+          "slug": "parked",
+          "name": "Parked",
+          "semantic": "cancelled",
+          "icon": "",
+          "color": "",
+          "retired": true,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ],
+      "offered": [
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderTaskStates: a partial order, the rest after it by what each counts as",
+    "fn": "orderTaskStates",
+    "input": {
+      "states": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open"
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active"
+        },
+        {
+          "id": "s-stuck",
+          "slug": "stuck",
+          "name": "Stuck",
+          "semantic": "blocked"
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done"
+        }
+      ],
+      "order": ["s-done", "s-gone", "s-doing"]
+    },
+    "output": {
+      "states": [
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-stuck",
+          "slug": "stuck",
+          "name": "Stuck",
+          "semantic": "blocked",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ],
+      "offered": [
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-doing",
+          "slug": "doing",
+          "name": "Doing",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-stuck",
+          "slug": "stuck",
+          "name": "Stuck",
+          "semantic": "blocked",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderTaskStates: states counting the same, by slug then id",
+    "fn": "orderTaskStates",
+    "input": {
+      "states": [
+        {
+          "id": "b",
+          "slug": "review",
+          "semantic": "active"
+        },
+        {
+          "id": "a",
+          "slug": "review",
+          "semantic": "active"
+        },
+        {
+          "id": "c",
+          "slug": "building",
+          "semantic": "active"
+        },
+        {
+          "id": "d",
+          "slug": "Zebra",
+          "semantic": "active"
+        }
+      ]
+    },
+    "output": {
+      "states": [
+        {
+          "id": "d",
+          "slug": "Zebra",
+          "name": "Zebra",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "c",
+          "slug": "building",
+          "name": "building",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "a",
+          "slug": "review",
+          "name": "review",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "b",
+          "slug": "review",
+          "name": "review",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ],
+      "offered": [
+        {
+          "id": "d",
+          "slug": "Zebra",
+          "name": "Zebra",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "c",
+          "slug": "building",
+          "name": "building",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "a",
+          "slug": "review",
+          "name": "review",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "b",
+          "slug": "review",
+          "name": "review",
+          "semantic": "active",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderTaskStates: defaults for what a record does not hold",
+    "fn": "orderTaskStates",
+    "input": {
+      "states": [
+        {
+          "id": "n1",
+          "name": "In Review!"
+        },
+        {
+          "id": "n2",
+          "slug": "odd",
+          "semantic": "paused",
+          "approvals": 0,
+          "approverKind": 3,
+          "color": null
+        },
+        {
+          "id": "n3",
+          "slug": "gate",
+          "name": "Gate",
+          "semantic": "done",
+          "approvals": 99.7,
+          "approverKind": "reviewer"
+        },
+        {
+          "id": "n4",
+          "slug": "proof",
+          "semantic": "done",
+          "evidence": [
+            {
+              "entity": "TextBlock",
+              "via": "responses",
+              "min": 2.5
+            },
+            {
+              "entity": "CollectionBlock",
+              "where": {
+                "kind": "reply",
+                "bad": {
+                  "nested": true
+                }
+              },
+              "min": 0
+            },
+            {
+              "via": "responses"
+            },
+            null
+          ]
+        },
+        {
+          "id": "n5",
+          "slug": "text-evidence",
+          "evidence": "[{\"entity\":\"TextBlock\"}]"
+        }
+      ]
+    },
+    "output": {
+      "states": [
+        {
+          "id": "n1",
+          "slug": "in-review",
+          "name": "In Review!",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "n2",
+          "slug": "odd",
+          "name": "odd",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "n5",
+          "slug": "text-evidence",
+          "name": "text-evidence",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "n3",
+          "slug": "gate",
+          "name": "Gate",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 20,
+          "approverKind": "reviewer",
+          "evidence": []
+        },
+        {
+          "id": "n4",
+          "slug": "proof",
+          "name": "proof",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": [
+            {
+              "entity": "TextBlock",
+              "via": "responses",
+              "min": 2
+            },
+            {
+              "entity": "CollectionBlock",
+              "where": {
+                "kind": "reply"
+              },
+              "via": "",
+              "min": 1
+            }
+          ]
+        }
+      ],
+      "offered": [
+        {
+          "id": "n1",
+          "slug": "in-review",
+          "name": "In Review!",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "n2",
+          "slug": "odd",
+          "name": "odd",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "n5",
+          "slug": "text-evidence",
+          "name": "text-evidence",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "n3",
+          "slug": "gate",
+          "name": "Gate",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 20,
+          "approverKind": "reviewer",
+          "evidence": []
+        },
+        {
+          "id": "n4",
+          "slug": "proof",
+          "name": "proof",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": [
+            {
+              "entity": "TextBlock",
+              "via": "responses",
+              "min": 2
+            },
+            {
+              "entity": "CollectionBlock",
+              "where": {
+                "kind": "reply"
+              },
+              "via": "",
+              "min": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderTaskStates: a retired state is listed and not offered",
+    "fn": "orderTaskStates",
+    "input": {
+      "states": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open"
+        },
+        {
+          "id": "s-parked",
+          "slug": "parked",
+          "name": "Parked",
+          "semantic": "cancelled",
+          "retired": true
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done"
+        }
+      ]
+    },
+    "output": {
+      "states": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-parked",
+          "slug": "parked",
+          "name": "Parked",
+          "semantic": "cancelled",
+          "icon": "",
+          "color": "",
+          "retired": true,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ],
+      "offered": [
+        {
+          "id": "s-todo",
+          "slug": "todo",
+          "name": "To do",
+          "semantic": "open",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        },
+        {
+          "id": "s-done",
+          "slug": "done",
+          "name": "Done",
+          "semantic": "done",
+          "icon": "",
+          "color": "",
+          "retired": false,
+          "approvals": 1,
+          "approverKind": "",
+          "evidence": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderInvolvementKinds: by what each means, then slug, then id",
+    "fn": "orderInvolvementKinds",
+    "input": {
+      "kinds": [
+        {
+          "id": "k-going",
+          "slug": "going",
+          "name": "Going",
+          "semantic": "committed",
+          "reflexive": true
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing"
+        },
+        {
+          "id": "k-no",
+          "slug": "not-going",
+          "name": "Not going",
+          "semantic": "declined",
+          "reflexive": true
+        },
+        {
+          "id": "k-rev-2",
+          "slug": "reviewer",
+          "name": "Reviewer",
+          "semantic": "reviewing"
+        },
+        {
+          "id": "k-rev-1",
+          "slug": "reviewer",
+          "name": "Second reviewer",
+          "semantic": "reviewing"
+        },
+        {
+          "id": "k-assignee",
+          "slug": "assignee",
+          "name": "Assignee",
+          "semantic": "responsible"
+        },
+        {
+          "id": "k-maybe",
+          "slug": "maybe",
+          "name": "Maybe",
+          "semantic": "interested",
+          "reflexive": true
+        }
+      ]
+    },
+    "output": {
+      "kinds": [
+        {
+          "id": "k-assignee",
+          "slug": "assignee",
+          "name": "Assignee",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-rev-1",
+          "slug": "reviewer",
+          "name": "Second reviewer",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-rev-2",
+          "slug": "reviewer",
+          "name": "Reviewer",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-going",
+          "slug": "going",
+          "name": "Going",
+          "semantic": "committed",
+          "reflexive": true,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-maybe",
+          "slug": "maybe",
+          "name": "Maybe",
+          "semantic": "interested",
+          "reflexive": true,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-no",
+          "slug": "not-going",
+          "name": "Not going",
+          "semantic": "declined",
+          "reflexive": true,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ],
+      "offered": [
+        {
+          "id": "k-assignee",
+          "slug": "assignee",
+          "name": "Assignee",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-rev-1",
+          "slug": "reviewer",
+          "name": "Second reviewer",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-rev-2",
+          "slug": "reviewer",
+          "name": "Reviewer",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-going",
+          "slug": "going",
+          "name": "Going",
+          "semantic": "committed",
+          "reflexive": true,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-maybe",
+          "slug": "maybe",
+          "name": "Maybe",
+          "semantic": "interested",
+          "reflexive": true,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-no",
+          "slug": "not-going",
+          "name": "Not going",
+          "semantic": "declined",
+          "reflexive": true,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderInvolvementKinds: appliesTo as a list, as a comma string, and empty",
+    "fn": "orderInvolvementKinds",
+    "input": {
+      "kinds": [
+        {
+          "id": "k-1",
+          "slug": "assignee",
+          "appliesTo": ["TaskBlock", " EventBlock", ""]
+        },
+        {
+          "id": "k-2",
+          "slug": "going",
+          "semantic": "committed",
+          "appliesTo": "EventBlock, CollectionBlock,"
+        },
+        {
+          "id": "k-3",
+          "slug": "watcher",
+          "semantic": "interested",
+          "appliesTo": []
+        },
+        {
+          "id": "k-4",
+          "slug": "helper",
+          "semantic": "interested",
+          "appliesTo": ""
+        }
+      ]
+    },
+    "output": {
+      "kinds": [
+        {
+          "id": "k-1",
+          "slug": "assignee",
+          "name": "assignee",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": ["TaskBlock", "EventBlock"],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-2",
+          "slug": "going",
+          "name": "going",
+          "semantic": "committed",
+          "reflexive": false,
+          "appliesTo": ["EventBlock", "CollectionBlock"],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-4",
+          "slug": "helper",
+          "name": "helper",
+          "semantic": "interested",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-3",
+          "slug": "watcher",
+          "name": "watcher",
+          "semantic": "interested",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ],
+      "offered": [
+        {
+          "id": "k-1",
+          "slug": "assignee",
+          "name": "assignee",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": ["TaskBlock", "EventBlock"],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-2",
+          "slug": "going",
+          "name": "going",
+          "semantic": "committed",
+          "reflexive": false,
+          "appliesTo": ["EventBlock", "CollectionBlock"],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-4",
+          "slug": "helper",
+          "name": "helper",
+          "semantic": "interested",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-3",
+          "slug": "watcher",
+          "name": "watcher",
+          "semantic": "interested",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderInvolvementKinds: a kind with no slug is left out, one whose name gives one is not",
+    "fn": "orderInvolvementKinds",
+    "input": {
+      "kinds": [
+        {
+          "id": "k-none",
+          "name": ""
+        },
+        {
+          "id": "k-symbols",
+          "name": "!!!"
+        },
+        {
+          "id": "k-named",
+          "name": "Second Pair of Eyes",
+          "semantic": "something else"
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing"
+        }
+      ]
+    },
+    "output": {
+      "kinds": [
+        {
+          "id": "k-named",
+          "slug": "second-pair-of-eyes",
+          "name": "Second Pair of Eyes",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ],
+      "offered": [
+        {
+          "id": "k-named",
+          "slug": "second-pair-of-eyes",
+          "name": "Second Pair of Eyes",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "orderInvolvementKinds: a retired kind is listed and not offered",
+    "fn": "orderInvolvementKinds",
+    "input": {
+      "kinds": [
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing"
+        },
+        {
+          "id": "k-old",
+          "slug": "owner",
+          "semantic": "responsible",
+          "retired": true
+        }
+      ]
+    },
+    "output": {
+      "kinds": [
+        {
+          "id": "k-old",
+          "slug": "owner",
+          "name": "owner",
+          "semantic": "responsible",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": true
+        },
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ],
+      "offered": [
+        {
+          "id": "k-shepherd",
+          "slug": "shepherd",
+          "name": "Shepherd",
+          "semantic": "reviewing",
+          "reflexive": false,
+          "appliesTo": [],
+          "icon": "",
+          "color": "",
+          "retired": false
+        }
+      ]
+    }
+  }
+]

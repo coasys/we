@@ -27,6 +27,7 @@ const BOB = 'did:key:z6MkBob';
 
 const sessionStub = {
   me: () => ({ did: ME }),
+  ownDids: () => [ME],
   backendPorts: () => ({ profiles: profilePort }),
   bootState: () => 'ready',
 };
@@ -46,16 +47,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let store!: ProfileStore;
     disposers.push(
       reactivity.root(() => {
-        store = createProfileStore({
+        ({ store } = createProfileStore({
           reactivity,
           firstScreen: { open: () => true, whenOpen: () => Promise.resolve() },
           credential: { confirmed: () => false, touch: () => {}, read: () => '' },
           toasts: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} },
           sessionStore: sessionStub as never,
           accountStore: accountsStub,
-          runtimeStore: { openAiStep: async () => false },
+          modelAdminStore: { openAiStep: async () => false },
           platform: createTestPlatform(),
-        });
+        }));
       }),
     );
     return store;

@@ -154,7 +154,7 @@ const channelsPage = groupPage({
       lead: glyph('hash'),
       title: 'General',
       detail: detail('Everyone in the space'),
-      onClick: { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceStore.root') }] },
+      onClick: { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
     }),
     {
       type: '$each',

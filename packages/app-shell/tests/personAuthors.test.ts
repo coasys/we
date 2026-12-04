@@ -41,6 +41,7 @@ const profilePort = {
 };
 const sessionStub = {
   me: () => me,
+  ownDids: () => me.dids ?? [me.did],
   backendPorts: () => ({ profiles: profilePort, persons }),
   bootState: () => 'ready',
 };
@@ -101,7 +102,7 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
     let store!: ProfileStore;
     disposers.push(
       reactivity.root(() => {
-        store = createProfileStore({
+        ({ store } = createProfileStore({
           reactivity,
           firstScreen: { open: () => true, whenOpen: () => Promise.resolve() },
           credential: createCredential(reactivity),
@@ -109,8 +110,8 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
           sessionStore: sessionStub as never,
           platform: createTestPlatform(),
           accountStore: { syncDisplay: async () => {} },
-          runtimeStore: { openAiStep: async () => false },
-        });
+          modelAdminStore: { openAiStep: async () => false },
+        }));
       }),
     );
     return store;

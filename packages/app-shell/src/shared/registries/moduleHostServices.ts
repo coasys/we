@@ -76,7 +76,7 @@ export interface ModuleHostServices {
    * the address is what survives a reload. So the one thing that reads routes publishes it, once.
    */
   callOnScreen?: () => string | null;
-  /** The space on screen's collection — `spaceStore.root`. Forwarded as `spaceRoot`; see there. */
+  /** The space on screen's collection, off its record (`Space.root`). Forwarded as `spaceRoot`; see there. */
   spaceRoot?: () => string;
   /**
    * Name a call record in the address — the write half of `callOnScreen`, bound by the same store.
@@ -113,6 +113,17 @@ export interface ModuleHostServices {
    */
   call?: CallKernel;
   interpretation?: InterpretationPort;
+  /**
+   * Keep a staged suggestion that would put a record into a state asking for agreement, by asking for
+   * the move — published by the task workflow. Answers `undefined` for a suggestion it does not concern,
+   * which is then kept as it is. See `interpretation.accept` below.
+   */
+  keepWithAgreement?: (
+    dataset: DatasetHandle,
+    id: string,
+    property: string | undefined,
+    port: InterpretationPort,
+  ) => Promise<boolean | undefined>;
   languageModel?: LanguageModelPort;
   /** Where a module's `notify` lands — a toast, in this host. */
   notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
@@ -132,7 +143,6 @@ export interface ModuleHostServices {
   /** `dataset` absent means the space on screen. */
   watchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   unwatchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
-  reconcileCollection?: (collectionId: string) => Promise<number>;
   /**
    * What follows a pass, on the host's side: today, once a collection holds a task, give it a board
    * to be arranged on. A pass runs on exactly one node, so it is the right writer; creating the board
@@ -149,6 +159,8 @@ export interface ModuleHostServices {
   interpretationProposalsRevision?: () => number;
   /** The profile cache, so a module can put a face to an agent id. */
   identities?: ModuleIdentityAccess;
+  /** Hand the person a file — a module's `saveFile`. */
+  saveFile?: ModuleStoreDeps['saveFile'];
   /** Naming and reaching spaces, for a module whose state can outlive the space on screen. */
   datasets?: ModuleDatasetAccess;
   /** Write a record — the host's `record.create`, in imperative form. Honours `options.dataset`. */
@@ -193,7 +205,22 @@ export interface ModuleHostServices {
   runOperation?: (name: string, args?: Record<string, unknown>, target?: DatasetTarget) => Promise<unknown>;
 }
 
+/*
+  What modules read: every slice still bound, merged, a later binding's entry over an earlier one's.
+
+  Held as the list of bindings as well as the merge, because more than one composition can be alive
+  in a process — a test harness, a host composing again — and they do not end in the order they
+  began. Withdrawing a slice takes out that binding alone and merges the rest again, so an older
+  composition ending leaves a newer one's services where they are, and a newer one ending hands its
+  keys back to the older one still bound, as `bindPredictions` does for predictions.
+*/
 const services: ModuleHostServices = {};
+const bindings: ModuleHostServices[] = [];
+
+function mergeBindings(): void {
+  for (const key of Object.keys(services)) delete services[key as keyof ModuleHostServices];
+  for (const slice of bindings) Object.assign(services, slice);
+}
 
 /**
  * A signal every late-bound accessor reads, so an effect over one is never born dead.
@@ -242,24 +269,29 @@ function tracked<T>(read: () => T): () => T {
  * Publish a slice of host services to registered modules.
  *
  * Merges rather than replaces, because the slices arrive from different stores at different times.
- * Returns the withdrawal, and withdraws only what is still ours — a provider that unmounts must take
- * back only the entries it still owns, or its cleanup would blank its replacement's.
+ * Returns the withdrawal, which takes back this slice and no other: a provider that unmounts must not
+ * blank its replacement's entries, and where a newer slice shadowed this one's, the newer one stays.
  */
 export function provideModuleHostServices(slice: ModuleHostServices): () => void {
-  Object.assign(services, slice);
-  // After the assignment, so an effect re-running here sees the slice rather than the frame before it.
+  bindings.push(slice);
+  mergeBindings();
+  // After the merge, so an effect re-running here sees the slice rather than the frame before it.
   bumpServicesRevision?.();
-  const mine = Object.entries(slice) as [keyof ModuleHostServices, unknown][];
+  let bound = true;
   return () => {
-    for (const [key, value] of mine) {
-      if (services[key] === value) delete services[key];
-    }
+    // Once: a second call must not take away another binding of the same slice.
+    if (!bound) return;
+    bound = false;
+    const at = bindings.lastIndexOf(slice);
+    if (at >= 0) bindings.splice(at, 1);
+    mergeBindings();
   };
 }
 
 /** Test seam: drop everything between cases so one test's bindings cannot leak into the next. */
 export function resetModuleHostServices(): void {
-  for (const key of Object.keys(services)) delete services[key as keyof ModuleHostServices];
+  bindings.length = 0;
+  mergeBindings();
   readServicesRevision = null;
   bumpServicesRevision = null;
   publishedMedia = null;
@@ -632,23 +664,16 @@ export function createModuleStoreDeps(
         if (!dataset) return;
         await services.unwatchCollection?.(collectionId, dataset);
       },
-      reconcileCollection: async (collectionId) => (await services.reconcileCollection?.(collectionId)) ?? 0,
-      // What follows a pass, in order: attach what it left unattached, then whatever host policy
-      // follows from the collection's new contents. Each half best-effort on its own — a board that
-      // could not be made is not a failed extraction.
+      // What follows a pass: whatever host policy follows from the collection's new contents.
+      // Best-effort — a board that could not be made is not a failed extraction.
       //
       // Coalesced per collection: a pass settling, a collection being adopted and an extraction
-      // finishing all ask at once when a call opens, and each reconcile is a link query, a
-      // `has_child` check and full reads of every extracted type. A call made while one runs is
-      // answered by one more run after it, never by the run already going, which may have read the
-      // collection from before the change the caller is reporting.
+      // finishing all ask at once when a call opens, and each run reads the collection to see
+      // whether it holds a task. A call made while one runs is answered by one more run after it,
+      // never by the run already going, which may have read the collection from before the change
+      // the caller is reporting.
       passSettled: (collectionId) =>
         settling(collectionId, async () => {
-          try {
-            await services.reconcileCollection?.(collectionId);
-          } catch (error) {
-            console.warn('moduleHostServices: could not reconcile a settled pass', error);
-          }
           try {
             await services.ensureBoardFor?.(collectionId);
           } catch (error) {
@@ -663,10 +688,19 @@ export function createModuleStoreDeps(
         if (collection && services.proposalsForCollection) return services.proposalsForCollection(dataset, collection);
         return services.interpretation.proposals(dataset);
       },
+      /*
+        The one way a module keeps a suggestion. A staged state that asks for agreement is not kept: the
+        move is asked for, as the person pressing Keep, and the staged value dropped once the ask has
+        answered (`keepWithAgreement`). This is the only guard there is on a backend whose accept
+        commits the staged values itself, without asking the write check every other write goes
+        through — and it covers only this app's Keep, which is as far as a rule kept by members'
+        software reaches.
+      */
       accept: async (id, property, target) => {
         const dataset = targeted(target);
         if (!dataset || !services.interpretation) return false;
-        return services.interpretation.accept(dataset, id, property);
+        const kept = await services.keepWithAgreement?.(dataset, id, property, services.interpretation);
+        return kept ?? services.interpretation.accept(dataset, id, property);
       },
       reject: async (id, property, target) => {
         const dataset = targeted(target);
@@ -735,6 +769,7 @@ export function createModuleStoreDeps(
       get: (agentId) => services.identities?.get(agentId),
       fetch: (agentId) => services.identities?.fetch(agentId),
     },
+    saveFile: async (file) => (services.saveFile ? services.saveFile(file) : 'cancelled'),
     // Forwarded like the rest: the runner needs the session and the datasets, bound after stores mount.
     operations: {
       run: async (name, args, target) => {

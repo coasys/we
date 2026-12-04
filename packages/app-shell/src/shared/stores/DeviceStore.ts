@@ -76,8 +76,6 @@ export interface DeviceStore {
   /** The device keys, valid first, this computer at the top. */
   devices: Accessor<DeviceRow[]>;
   devicesLoaded: Accessor<boolean>;
-  /** How many keys are active: neither unlinked nor revoked. */
-  validCount: Accessor<number>;
   /**
    * Linking, naming, unlinking, revoking and answering requests can be offered: this computer keeps the master
    * key of the identity.
@@ -324,14 +322,14 @@ export function createDeviceStore({
       outcome = e instanceof UnlinkUncertainError ? 'uncertain' : 'failed';
       reason = e instanceof Error ? e.message : String(e);
     }
-    // The reads are the truth about what this computer is now; nothing is guessed here. The session
-    // reads its own agent again too: the agent has a new DID, and the shell compares against it.
+    // The reads are the truth about what this computer is now; nothing is guessed here. The identity
+    // store's refresh has the session read its own agent again too: the agent has a new DID, and the
+    // shell compares against it.
     // An unlink that may have happened is read again for the same reason, and the person tries again
     // from the row, which stays while the status still lists this computer.
     // A read that throws must not leave the flag set, or every device button stays disabled.
     try {
       if (outcome !== 'failed') {
-        await session.refreshMe();
         await identity.refresh();
         await refresh();
       }
@@ -452,7 +450,6 @@ export function createDeviceStore({
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
-    validCount: () => rows().filter((d) => !d.revoked && !d.unlinked).length,
     canManage,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>

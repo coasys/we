@@ -18,16 +18,16 @@ import { fileURLToPath } from 'node:url';
 
 import { operationCatalog, registerOperations } from '@we/entities';
 import type { ContextData, ContextFragment, StoreEntry } from '@we/schema-shared';
-import { listFunctions } from '@we/schema-shared';
+import { FUNCTION_CATALOGS, listFunctions } from '@we/schema-shared';
 import { format, resolveConfig } from 'prettier';
 
 import { aggregateFragments } from './aggregate.js';
 import { assembleReference, referenceSections } from './assembler.js';
+import { contractNamespaces } from './contractNamespaces.js';
 import {
   extractAmbientMembers,
   extractDestructiveMembers,
   type ExtractedStore,
-  extractHostSources,
   extractMemberGroups,
   extractProfileHomes,
   extractRegisteredComponents,
@@ -50,7 +50,6 @@ import { schemaOperators } from './fragments/schema-operators.js';
 import { storePatterns } from './fragments/store-patterns.js';
 import { actionsNeedingArgs, generateStoresText, storeEntries } from './fragments/stores.js';
 import { layoutFiles } from './layout.js';
-import { profileNamespaces } from './profileNamespaces.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // From src/generate.ts: up to ai-context/, up to packages/, up to repo root
@@ -277,9 +276,9 @@ async function main() {
   const undescribedMembers: string[] = [];
 
   // Names come from the source, meaning comes from the fragment. See `extractors/appShell.ts`.
-  // Then the profile members move to their namespaces, which is the only place the bag puts them.
+  // Then the contract members move to their namespaces, which is the only place the bag puts them.
   const surfaceFile = resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts');
-  contextData.storeEntries = profileNamespaces(
+  contextData.storeEntries = contractNamespaces(
     mergeStoreEntries(
       extractStores([resolve(repoRoot, 'packages/app-shell/src/shared/stores')]),
       storeEntries,
@@ -336,13 +335,6 @@ async function main() {
       ...extractRegisteredComponents(registryFile, 'chromeComponentRegistry'),
     ]),
   ].sort();
-
-  /*
-    The functions the host lends to expressions, read from its registry. Listed beside the built-in
-    library in the reference and handed to the validator, which is what makes a call to one accepted
-    and a typo in one reported — the same catalogue argument as the graph plugins.
-  */
-  contextData.sources = extractHostSources(resolve(repoRoot, 'packages/app-shell/src/shared/sources/index.ts'));
 
   /*
     The modules this deployment ships, read off the definitions the seed names. Everything a schema
@@ -406,9 +398,11 @@ async function main() {
     fragments: {
       // The library is generated from the registry, so the documented set and the callable set are
       // one list.
+      // The function catalogs come from their definitions in @we/schema-shared, which the validator
+      // reads too, so a call to one is accepted and a typo in one reported.
       schemaOperators: schemaOperators(
         listFunctions().map(({ name, category, params, doc, example }) => ({ name, category, params, doc, example })),
-        contextData.sources,
+        FUNCTION_CATALOGS,
       ),
       designSystemProps,
       routing,
@@ -458,7 +452,6 @@ async function main() {
     tokens: context.tokens,
     storeEntries: context.storeEntries,
     shellComponents: context.shellComponents,
-    sources: context.sources,
     modules: context.modules,
     foreignElements: context.foreignElements,
     operations: context.operations,

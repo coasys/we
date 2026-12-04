@@ -31,7 +31,7 @@ import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
 /** What the badge reads from the registry, as the host composes it. */
 const stores = {
   datasetStore: { currentDataset: () => ({ id: 'ds', handle: {} }) },
-  sessionStore: { me: () => ({ did: 'did:me' }) },
+  sessionStore: { me: () => ({ did: 'did:me' }), ownDids: () => ['did:me'] },
   spaceStore: { mutedDids: () => [] },
   profileStore: { personOf: (did: string) => did },
   // The composition's operation runner: what the badge invokes, recorded here.

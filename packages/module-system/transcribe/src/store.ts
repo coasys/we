@@ -4,6 +4,7 @@ import type { DatasetTarget, ModuleStoreDeps, RecordsKernel } from '@we/module-s
 import { coalesceByKey, latest } from '@we/module-shared';
 import { namespace } from '@we/schema-shared';
 
+import { createTranscriptExport } from './exportTranscript';
 import { WORKLET_NAME, WORKLET_SOURCE } from './workletSource';
 
 /*
@@ -186,7 +187,7 @@ export const TRANSCRIBE_ACTIVITY = 'transcribe';
 /**
  * An entity name as a person would say it — `TaskBlock` → "Task", `BirdSighting` → "Bird sighting".
  *
- * A module cannot reach `recordStore.displays`, where a model's real display name lives, and should
+ * A module cannot reach `entities.displays`, where a model's real display name lives, and should
  * not: this list is a row of toggles in a call panel, not a record surface. The two rules cover
  * everything that can appear here — WE's own extraction targets are `*Block` classes, and a
  * community's shape is named the way its author typed it.
@@ -224,7 +225,7 @@ export interface ProposalField {
  * ## Why `summary` survives alongside it
  *
  * It is the degraded rendering, not a duplicate. A card draws a title, a badge and a description by
- * asking `recordStore.displays[entity]` which property plays each role — and {@link entity} is
+ * asking `entities.displays[entity]` which property plays each role — and {@link entity} is
  * absent whenever the backend could not classify the base, which is every proposal on an executor
  * predating `subjectClassesOf`. One flat line is a worse card and a much better outcome than a blank
  * one, so the panel falls back to it rather than refusing to draw a decision somebody has to make.
@@ -651,9 +652,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    *
    * The fields come from the model, so there is no set of names a schema could declare. A community
    * defines a shape in the morning and a pass proposes one that afternoon; `$localState` names its
-   * fields when the template is *written*, which is strictly too early. This is the same reason
-   * `recordStore` holds its draft in a store and writes it with `setRecordField(name, value)` — one
-   * action serving every control is the only shape that works when the controls come from data.
+   * fields when the template is *written*, which is strictly too early. One action serving every
+   * control, `setProposalField(name, value)`, is the shape that works when the controls come from data.
    *
    * One draft rather than one per row: only one card is open at a time, and a map keyed by id would
    * make "discard what was typed" ambiguous between closing a card and resolving it.
@@ -1665,8 +1665,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
       // being able to.
       if (result.proposed.length) await loadProposals(collection);
       /*
-        A pass that produced something is a pass the host may want to act on — attach what it left
-        loose, give the call a board once it holds a task. What exactly follows is the host's rule
+        A pass that produced something is a pass the host may want to act on — give the call a
+        board once it holds a task. What exactly follows is the host's rule
         and lives in one place; this only says that a pass settled here.
 
         Not awaited into the status: the pass is done and reported, and whatever follows failing is
@@ -3094,8 +3094,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * Published so the panel can *read the transcript* rather than a list of what this session
      * happened to write. Everything a reader wants is in that record already — every agent's
      * utterances, not only this one's, each carrying its author and the moment it was said — and it
-     * outlives the session, the call and the app being closed. `spaceStore.exportCallTranscript`
-     * has been reading it all along.
+     * outlives the session, the call and the app being closed. `exportTranscript` reads it too.
      *
      * Null is also the honest answer to "has anything been said": the collection is created on the
      * first utterance, so no collection means no transcript, and the panel can say so without
@@ -3115,6 +3114,15 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
     transcriptFromStart: state(
       transcriptFromStart,
       'Whether the transcript is being read from its beginning rather than following the live end.',
+    ),
+    /*
+      The call's transcript, as a text file on the person's device — everybody's lines from the shared
+      record, each with a name and a time. Not ambient: a download reaches the device, so it runs only
+      from a press. See `exportTranscript.ts`.
+    */
+    exportTranscript: action(
+      createTranscriptExport(deps),
+      'Writes a call’s transcript to a text file on this device: one line per thing said, with who said it and when. Takes the call record’s id.',
     ),
     showMoreTranscript: action(
       () => setTranscriptShown(transcriptShown() + TRANSCRIPT_PAGE),
@@ -3346,7 +3354,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * `canChoose`. Keyed rather than three accessors about the live call, because the panel that
      * reads them is about whichever call is *on screen* — which is the live one most of the time and
      * a past one whenever somebody opened it from a link, and there is no way for an expression to
-     * pass an argument to a store member. Same shape as `recordStore.displays[row.type]`.
+     * pass an argument to a store member. Same shape as `entities.displays[row.type]`.
      *
      * That gap is not hypothetical: the workshop template's own interpretation panel asked these three
      * about the live call and drew the results of the addressed one, so the chips said what one call

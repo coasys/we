@@ -157,7 +157,7 @@ const DEFAULT_EASE_MS = 90;
 
 export function LiveViewHost() {
   const routeStore = useStore('routeStore');
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
 
   /**
    * The box a template's own content occupies — the window, less what displacing panels have taken.
@@ -167,7 +167,7 @@ export function LiveViewHost() {
    * float is still content, and a peer pointing at it is pointing at something real.
    */
   const content = () => {
-    const inset = shellStore.contentInset();
+    const inset = layoutStore.contentInset();
     const width = window.innerWidth - inset.left - inset.right;
     const height = window.innerHeight - inset.top - inset.bottom;
     return { x: inset.left, y: inset.top, width: Math.max(0, width), height: Math.max(0, height) };

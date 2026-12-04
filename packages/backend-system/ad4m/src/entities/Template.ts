@@ -27,7 +27,7 @@ export class Template extends WeNode {
   @Property({ through: 'we://origin' })
   origin: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 1;
 
   @Property({ through: 'we://slug' })

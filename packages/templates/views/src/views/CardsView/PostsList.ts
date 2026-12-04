@@ -5,9 +5,11 @@ import {
   cardList,
   cardShell,
   composerModal,
+  deletePost,
   discussionSection,
   emptyState,
   LIKE_COUNT_TYPE,
+  postParts,
   recordLink,
   signalDisplay,
 } from '@we/template-kit';
@@ -51,7 +53,7 @@ export const postsList: SchemaNode = {
             /*
               Top-level posts only.
 
-              A reply is written by the same `createPost` a post is, and one written before replies
+              A reply is written by the same `core.createPost` a post is, and one written before replies
               carried their own kind is `kind: 'post'` too — so without the second condition a
               comment could turn up in the feed as a post of its own.
 
@@ -75,6 +77,8 @@ export const postsList: SchemaNode = {
             },
             include: {
               signals: true,
+              // What a post is made of, each block as the entity it is — what taking it back deletes.
+              children: true,
               $likeCount: {
                 from: 'signals',
                 /*
@@ -219,11 +223,7 @@ export const postsList: SchemaNode = {
                                   title: 'Edit Post',
                                   openLocal: 'editPostOpen',
                                   editorState: { $: 'post.editorState' },
-                                  // `'$arg'` second: `updatePost(postId, json)`.
-                                  saveAction: {
-                                    $invoke: 'spaceStore.updatePost',
-                                    args: [{ $: 'post.id' }, { $: 'arg' }],
-                                  },
+                                  writes: { post: { $: 'post.id' } },
                                   saveLabel: 'Save',
                                   onClose: [{ $invoke: 'presence.clearActivity', args: ['edit', { $: 'post.id' }] }],
                                 }),
@@ -234,13 +234,13 @@ export const postsList: SchemaNode = {
                                     size: 'sm',
                                     square: true,
                                     /*
-                                      No `confirmModal` here, and none anywhere else on a destructive
-                                      store action: the host raises its own in front of every one of
-                                      them, from the tier boundary. A second dialog behind it would be
-                                      two questions about one click, and this is the one a hostile
-                                      template could simply have omitted. See DestructivePrompt.schema.ts.
+                                      No `confirmModal` here: your own post is taken back unasked, and
+                                      a post somebody else built on goes only by a moderator's delete,
+                                      which the host asks about from the tier boundary. A dialog of
+                                      ours as well would be two questions about one click. See
+                                      DestructivePrompt.schema.ts.
                                     */
-                                    onClick: { $invoke: 'spaceStore.deleteCollection', args: [{ $: 'post.id' }] },
+                                    onClick: deletePost({ post: 'post.id', parts: postParts('post') }),
                                   },
                                   children: [{ type: 'we-icon', props: { name: 'trash' } }],
                                 },

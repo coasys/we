@@ -13,6 +13,12 @@
  * Chrome tier only (`keys` in `templateSurface.ts`): a space template never sees who the person is
  * beyond their profile, or that a key log exists.
  *
+ * **Who this device speaks for is the session's.** The status is the one the session read with `me`
+ * (`sessionStore.identityStatus`), never a second read: so the identity Settings shows, the first-run
+ * question and every "is this me" are one answer, and `statusLoaded` is true from the read boot
+ * waited on. A refresh asks the session to read it again; this store reads the custody state and the
+ * key log itself.
+ *
  * The first run: on a computer that can sign changes, a session whose device key speaks for nobody is
  * asked to make an identity here — or to start without one, which `startWithoutIdentity` remembers
  * for that account on this computer.
@@ -33,12 +39,23 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type KeyLogRow, keyLogRows } from '../identityRows';
 import type { PlatformPort, PlatformStorage } from '../platform/port';
 
-/** What the identity store reads of the session: its ports, how far boot has got, and what they can do. */
+/**
+ * What the identity store reads of the session: its ports, how far boot has got, what they can do, and
+ * what it read of who this device speaks for.
+ */
 export interface IdentitySession {
   backendPorts: Accessor<Pick<BackendPorts, 'identity'> | null>;
   bootState: Accessor<string>;
   identityCapabilities: Accessor<IdentityCapabilities>;
-  /** Read the session's own agent again: an unlink re-keys it, and the shell compares against its DID. */
+  /** What the backend said of this device's identity, read with `me`. */
+  identityStatus: Accessor<IdentityStatusView | null>;
+  /** Why the last read of it failed, or ''. */
+  identityStatusError: Accessor<string>;
+  /**
+   * Read who this device speaks for again, the status with it — a device added or removed changes
+   * which authors are this person's, and an unlink re-keys the agent, whose DID the shell compares
+   * against.
+   */
   refreshMe: () => Promise<void>;
 }
 
@@ -133,15 +150,18 @@ export function createIdentityStore({
   const port = () => session.backendPorts()?.identity ?? null;
   const ready = () => session.bootState() === 'ready' || session.bootState() === 'finishing';
 
-  const [status, setStatus] = signal<IdentityStatusView | null>(null);
-  const [statusLoaded, setStatusLoaded] = signal(false);
+  // The session's read, not one of this store's: see the file's note.
+  const status = session.identityStatus;
+  const statusLoaded = memo(() => status() !== null);
   const [events, setEvents] = signal<KeyLogEvent[]>([]);
   const [keyLogLoaded, setKeyLogLoaded] = signal(false);
   const [fork, setFork] = signal<KeyLogFork | null>(null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
   const [busy, setBusy] = signal(false);
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
-  const [error, setError] = signal('');
+  const [changeError, setError] = signal('');
+  // This store's own failures, else the session's failure to read the status.
+  const error = memo(() => changeError() || session.identityStatusError());
   const [startNowChosen, setStartNowChosen] = signal(false);
 
   const deviceKey = memo(() => status()?.deviceKey ?? '');
@@ -166,8 +186,6 @@ export function createIdentityStore({
   function forget() {
     reads.cancel();
     batch(() => {
-      setStatus(null);
-      setStatusLoaded(false);
       setEvents([]);
       setKeyLogLoaded(false);
       setFork(null);
@@ -178,36 +196,33 @@ export function createIdentityStore({
     });
   }
 
-  async function refresh(): Promise<void> {
-    const identity = port();
-    if (!identity) return;
+  /** The custody state: whether this computer can sign changes. */
+  async function readCustody(identity: NonNullable<ReturnType<typeof port>>): Promise<void> {
+    if (!identity.custody) return;
+    try {
+      const state = await identity.custody();
+      if (port() !== identity) return;
+      setCustody(state);
+    } catch (e) {
+      if (port() !== identity) return;
+      // Unknown again, so nothing offers a change the backend has not said it can sign.
+      setCustody(null);
+      console.warn('IdentityStore: the backend did not say whether this computer can sign changes', e);
+    }
+  }
+
+  /** The key log of the person the session's status names; none while it names nobody. */
+  async function readLog(identity: NonNullable<ReturnType<typeof port>>, person: string | null): Promise<void> {
     const isLatest = reads.begin();
     const current = () => isLatest() && port() === identity;
-    if (identity.custody) {
-      try {
-        const state = await identity.custody();
-        if (!current()) return;
-        setCustody(state);
-      } catch (e) {
-        if (!current()) return;
-        // Unknown again, so nothing offers a change the backend has not said it can sign.
-        setCustody(null);
-        console.warn('IdentityStore: the backend did not say whether this computer can sign changes', e);
-      }
-    }
-    if (!identity.status) return;
     try {
-      const next = await identity.status();
+      const log = person && identity.log ? await identity.log(person) : null;
       if (!current()) return;
-      const log = next.did && identity.log ? await identity.log(next.did) : null;
-      if (!current()) return;
-      // One update, so nothing reading the identity sees the new status beside the old log.
+      // One update, so nothing reading the identity sees one log beside another's fork.
       batch(() => {
-        setStatus(next);
-        setStatusLoaded(true);
         setEvents(log?.events ?? []);
         // The backend's own answer, a fork it no longer reports included: a banner stays only while true.
-        setFork(log?.fork ?? next.fork ?? null);
+        setFork(log?.fork ?? untrack(status)?.fork ?? null);
         setKeyLogLoaded(true);
         setError('');
       });
@@ -215,6 +230,16 @@ export function createIdentityStore({
       if (!current()) return;
       setError(message(e));
     }
+  }
+
+  async function refresh(): Promise<void> {
+    const identity = port();
+    if (!identity) return;
+    await readCustody(identity);
+    // Who this device speaks for is read by the session, the status with it; the log follows it.
+    await session.refreshMe();
+    if (port() !== identity || !untrack(status)) return;
+    await readLog(identity, untrack(status)?.did ?? null);
   }
 
   /*
@@ -230,7 +255,18 @@ export function createIdentityStore({
       seen = identity;
       untrack(forget);
     }
-    if (ready() && identity) void refresh();
+    // The status is the session's, already read by the time boot is ready: only the custody state is
+    // this store's to read here.
+    if (ready() && identity) void readCustody(identity);
+  });
+
+  // The log of whoever the session's status names, read again when that changes.
+  effect(() => {
+    const identity = port();
+    const read = status();
+    if (!ready() || !identity || !read) return;
+    const person = read.did;
+    untrack(() => void readLog(identity, person));
   });
 
   /*
@@ -282,9 +318,9 @@ export function createIdentityStore({
       setBusy(false);
     }
     setLastOutcome(outcome);
+    // The session reads the status again with `me`: a device added or removed changes which authors
+    // are this person's (`identity.ownDids`).
     await refresh();
-    // A device added or removed changes which authors are this person's (`identity.ownDids`).
-    if (outcome === 'done') void session.refreshMe();
     // After the read, which clears `error` when it succeeds: why the change failed outlives it.
     if (reason) setError(reason);
     return outcome;

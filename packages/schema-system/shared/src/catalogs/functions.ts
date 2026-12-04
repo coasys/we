@@ -1,0 +1,571 @@
+/**
+ * The function catalogs: computation a host lends to expressions beyond the core library, in named,
+ * versioned sets a template declares in `meta.requires.functions`.
+ *
+ * ## Why catalogs, and not one list of host functions
+ *
+ * A template that calls `calendarMonth` depends on a host that provides it, and before these existed
+ * nothing said so: the name was simply in WE's table, and another host found out by drawing no value.
+ * Grouped into catalogs with ids and versions, a template can say which it needs and a host can say
+ * which it provides, the way contracts do for host state.
+ *
+ * Function names stay flat — a call is `calendarMonth(…)`, never `calendar.calendarMonth(…)` — because
+ * `x.f(y)` already means `f(x, y)`, so a dotted call would read as a method on a value. That is why a
+ * catalog id is written only in `requires.functions` and never in an expression, and why every
+ * function name here is unique across catalogs.
+ *
+ * ## Data, not code
+ *
+ * Plain JSON like the contracts: another host implements these in its own language, so their
+ * definitions are what `docs/spec/host-functions/` prints. The implementations are the host's; WE's are
+ * mapped by name in app-shell's `shared/sources/index.ts`, and a test holds the two together.
+ */
+
+/** One option a catalog function reads from the object it is called with. */
+export interface CatalogFunctionOption {
+  name: string;
+  /** The value's shape, written as a type expression: `string`, `number`, `Row[]`. */
+  type: string;
+  optional?: boolean;
+  /** What it is, in a sentence. */
+  doc: string;
+}
+
+/**
+ * A function an expression calls with one options object: `name({ option: value, … })`. Pure and
+ * total, as a core function is — the same options give the same answer, and bad input answers with
+ * the empty value of its kind rather than an error. One thing no option can carry is the host's:
+ * who each DID speaks for, so a function counting people counts one person's devices once. A host
+ * that knows no persons answers every DID as itself.
+ */
+export interface CatalogFunction {
+  /** The name a template calls. Unique across every catalog, and never a module's prefix. */
+  name: string;
+  options: CatalogFunctionOption[];
+  /** What it answers, as a type expression or a short shape. */
+  answers: string;
+  /** What it answers, and with what, for a person reading the reference. */
+  doc: string;
+  /** A call as an expression would write it. */
+  example: string;
+}
+
+export interface FunctionCatalog {
+  /** What `requires.functions` names. Distinct from every contract id and capability group. */
+  id: string;
+  /** Semver; a `0.x` catalog is a draft and may change at a minor version. */
+  version: string;
+  title: string;
+  description: string;
+  functions: CatalogFunction[];
+}
+
+const CALENDAR_OPTIONS: CatalogFunctionOption[] = [
+  {
+    name: 'month',
+    type: 'string',
+    optional: true,
+    doc: 'Any day of the month to draw, as YYYY-MM-DD (or a full ISO moment). Defaults to today.',
+  },
+  {
+    name: 'offset',
+    type: 'number',
+    optional: true,
+    doc: 'Months to step from `month`, or from today: negative for back.',
+  },
+  {
+    name: 'weekStartsOn',
+    type: 'number',
+    optional: true,
+    doc: 'The weekday a row starts on, 0 Sunday to 6 Saturday. Defaults to 0.',
+  },
+  {
+    name: 'fixedWeeks',
+    type: 'boolean',
+    optional: true,
+    doc: 'Six rows whatever the month, so the grid does not change height. Defaults to true.',
+  },
+];
+
+export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
+  {
+    id: 'calendar',
+    version: '0.1.0',
+    title: 'Calendar',
+    description: 'A month as rows a template draws, and its labels.',
+    functions: [
+      {
+        name: 'calendarMonth',
+        options: CALENDAR_OPTIONS,
+        answers: '{ date, day, inMonth, isToday, weekday }[]',
+        doc: 'The days of a month as rows, padded to whole weeks. `isToday` is read from the clock when it is evaluated.',
+        example: 'calendarMonth({ offset: local.monthOffset, weekStartsOn: 1 })',
+      },
+      {
+        name: 'calendarMonths',
+        options: CALENDAR_OPTIONS,
+        answers: '{ label, month, year, offset, isThisMonth, isShown }[]',
+        doc: 'The twelve months of the year an offset lands in, each carrying its own offset from today, for a jump-to-month picker.',
+        example: 'calendarMonths({ offset: local.monthOffset })',
+      },
+      {
+        name: 'monthLabel',
+        options: CALENDAR_OPTIONS,
+        answers: 'string',
+        doc: 'The month a calendar is showing, as "August 2026" in the viewer’s language.',
+        example: 'monthLabel({ offset: local.monthOffset })',
+      },
+      {
+        name: 'yearLabel',
+        options: CALENDAR_OPTIONS,
+        answers: 'string',
+        doc: 'The year a calendar is showing, on its own.',
+        example: 'yearLabel({ offset: local.monthOffset })',
+      },
+    ],
+  },
+  {
+    id: 'reactions',
+    version: '0.1.0',
+    title: 'Reactions',
+    description: 'What a record’s reactions say, who gave them, and the order to draw their types in.',
+    functions: [
+      {
+        name: 'signalTally',
+        options: [
+          { name: 'signals', type: 'Signal[]', doc: 'The record’s `signals`, hydrated.' },
+          { name: 'type', type: 'SignalType', optional: true, doc: 'The type to read the signals as.' },
+        ],
+        answers: 'number',
+        doc: "What a record's reactions say, as one number. With `type`, the number that type is read as: a toggle counts, a vote nets out, a rating averages, and a community's own `aggregate` wins unless the mode cannot express it. Without a type, how many people reacted at all: records, never values, since a total summing likes and stars and downvotes is not a number. Retired types still count. Somebody who reacted from two devices counts once, as their newest.",
+        example: 'signalTally({ signals: row.signals, type: sig })',
+      },
+      {
+        name: 'reactors',
+        options: [
+          { name: 'signals', type: 'Signal[]', doc: 'One type’s signals, hydrated.' },
+          { name: 'profiles', type: 'Profile[]', doc: 'The members’ profiles, to join a DID to a face and a name.' },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`), who is listed first; a reaction given on their other device is still `mine`.',
+          },
+          { name: 'search', type: 'string', optional: true, doc: 'Narrows the people by name.' },
+        ],
+        answers: '{ people: { did, name, avatar, value, mine }[], total, unresolved }',
+        doc: 'Who reacted with one type and what each gave, the reader first and then by name. `total` counts everybody before any search; `unresolved` says how many a search could not judge because their profile has not arrived. Somebody who reacted from two devices is one row, their newest. The record already carries the signals, so nothing is fetched.',
+        example:
+          'reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: identity.profiles, me: identity.ownDids })',
+      },
+      {
+        name: 'signalTypesByUse',
+        options: [
+          { name: 'types', type: 'SignalType[]', doc: 'The rows to order.' },
+          { name: 'signals', type: 'Signal[]', doc: 'The record’s `signals`, hydrated.' },
+          { name: 'muted', type: 'string[]', optional: true, doc: 'DIDs whose reactions are left out of the count.' },
+          { name: 'limit', type: 'number', optional: true, doc: 'Keep the first N of the order.' },
+          {
+            name: 'order',
+            type: 'string[]',
+            optional: true,
+            doc: 'Type ids in an order settled earlier. The types it names keep that order; the rest follow it, by use.',
+          },
+        ],
+        answers: 'SignalType[]',
+        doc: 'Reaction types ordered by how many people reacted with each, most first, never by what they said. Ties keep the order they arrived in, and muted authors are left out of the count. It orders and nothing else: which types a surface draws is a filter in the template, so an overflow count stays an expression. Pass `order` to keep a settled order while somebody is reading: a reaction withdrawn then does not slide down the list under their cursor.',
+        example:
+          'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, limit: 4 })',
+      },
+    ],
+  },
+  {
+    id: 'involvements',
+    version: '0.1.0',
+    title: 'Involvements',
+    description: 'Who is on a record, and the menu that puts somebody on one.',
+    functions: [
+      {
+        name: 'involvement',
+        options: [
+          { name: 'rows', type: 'Involvement[]', doc: 'The `Involvement` records, from a query.' },
+          { name: 'types', type: 'InvolvementType[]', doc: 'The space’s involvement kinds.' },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`): an answer from any of their devices is theirs, and they lead the top-level `dids`.',
+          },
+          {
+            name: 'nodes',
+            type: 'string[]',
+            optional: true,
+            doc: 'Record ids the top-level `dids` is limited to.',
+          },
+        ],
+        answers: '{ byNode, answers, dids }',
+        doc: 'Who is on each record. `byNode[recordId]` is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (`did` is the key the involvement was written under, `person` who that key speaks for: look a face up by `person`), assignees first then reviewers and so on, and `tone` is the avatar ring the part wears; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; `pairs` is every "did|kind" present, for a menu tick with `in`. `answers[recordId]` is the viewer’s own reflexive answer (going, maybe, …); `dids` is everyone not declined.',
+        example:
+          'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[card.id].responsible',
+      },
+      {
+        name: 'involvementMenu',
+        options: [
+          { name: 'node', type: 'string', doc: 'The record’s id.' },
+          { name: 'entity', type: 'string', doc: 'The record’s entity, for the kinds it is offered.' },
+          { name: 'rows', type: 'Involvement[]', doc: 'The `Involvement` records, from a query.' },
+          { name: 'types', type: 'InvolvementType[]', doc: 'The kinds offered to anybody.' },
+          { name: 'members', type: 'string[]', doc: 'The members’ DIDs.' },
+          { name: 'profiles', type: 'Profile[]', doc: 'The members’ profiles; each member is drawn from one.' },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`): a member on two devices is one row, ticked whichever device took the part.',
+          },
+          {
+            name: 'said',
+            type: 'string',
+            optional: true,
+            doc: 'A name somebody said, offered first when it matches exactly one member and nobody is on the record yet.',
+          },
+        ],
+        answers: 'DropdownMenu entries',
+        doc: 'The entries of a "who is on this" menu for one record: the member a conversation named, "Assign to me" while the viewer is not on it, then a group per kind the entity is offered (the first open, the rest closed unless somebody holds them), each listing members with their faces, current holders ticked and first. Every entry carries `kind` and a toggle `checked`, so one handler serves them all.',
+        example:
+          "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })",
+      },
+    ],
+  },
+  {
+    id: 'boards',
+    version: '0.1.0',
+    title: 'Boards',
+    description: 'A board worked out from its records, and where a task made into a column starts.',
+    functions: [
+      {
+        name: 'arrangedBoard',
+        options: [
+          { name: 'board', type: 'Record', doc: 'The board record, with its children hydrated.' },
+          { name: 'columns', type: 'Record[]', doc: 'Its `kind: "column"` children.' },
+          { name: 'records', type: 'Record[]', doc: 'Everything in scope.' },
+          { name: 'states', type: 'TaskState[]', doc: 'The space’s task states, in the community’s order.' },
+          {
+            name: 'involvements',
+            type: 'Involvement[]',
+            optional: true,
+            doc: 'The `Involvement` records, to read the board by who is on the work.',
+          },
+          { name: 'kinds', type: 'InvolvementType[]', optional: true, doc: 'The space’s involvement kinds.' },
+          { name: 'people', type: 'string[]', optional: true, doc: 'The chosen DIDs. Empty chooses nobody.' },
+          {
+            name: 'show',
+            type: 'string',
+            optional: true,
+            doc: 'How cards nobody chosen is on are drawn: "dim" (the default) lists them in `dimmed` and moves nothing; "hide" drops them while `count` stays true and `shown` says how many are drawn; "rows" adds a row per person plus "nobody".',
+          },
+          { name: 'only', type: 'string[]', optional: true, doc: 'A second narrowing: only these records.' },
+          {
+            name: 'onlyShow',
+            type: 'string',
+            optional: true,
+            doc: 'How cards outside `only` are drawn: "dim" or "hide".',
+          },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`); `involved` leads with them. People, rows and `involved` are persons, so somebody on two devices is one face.',
+          },
+          {
+            name: 'runs',
+            type: 'WorkflowItem[]',
+            optional: true,
+            doc: 'The runs of the space’s task workflow, where its states ask for agreement. A card with a run is drawn where its run is, and the moves waiting on agreement are read from it. Absent, every card is where its `status` says.',
+          },
+          {
+            name: 'awaitingMe',
+            type: 'boolean',
+            optional: true,
+            doc: 'Draw only the cards waiting on the viewer’s approval.',
+          },
+        ],
+        answers:
+          '{ ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }',
+        doc: 'A board worked out from its three subscriptions. `columns` are the caller’s own column records in the board’s order; `contents[columnId]` is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; `unplaced` is work no column here shows. With rows, `cells[row][columnId]` is { arranged, unarranged, count }. A drag in a column showing only part of itself passes `contents[columnId].order` on, so the hidden cards keep their places. Given `runs`, `workflow[cardId]` is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move, with the rules read from the states’ approvals and approver kinds, and `awaiting` is the cards whose waiting move the viewer’s approval would help.',
+        example:
+          'arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: vocabulary.taskStates }).columns',
+      },
+      {
+        name: 'entryFor',
+        options: [
+          { name: 'to', type: 'string', doc: 'The slug of the state the task is made in.' },
+          { name: 'states', type: 'TaskState[]', doc: 'The space’s task states.' },
+          { name: 'enabled', type: 'boolean', doc: 'Whether the space’s states ask for agreement.' },
+        ],
+        answers: '{ asks, state }',
+        doc: 'Where a task made straight into a state starts. A state that asks for agreement cannot be the one a task is born in, so `asks` is true and `state` is the first that asks for nothing: make the task there, then ask for the state. Otherwise `asks` is false and `state` is the one given.',
+        example: 'entryFor({ to: col.slug, states: vocabulary.taskStates, enabled: !!vocabulary.taskFlow }).state',
+      },
+    ],
+  },
+  {
+    id: 'requirements',
+    version: '0.3.0',
+    title: 'Requirements and workflows',
+    description:
+      'What a step or a task state asks to be there first, in words; a saved workflow laid out as lanes; and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.',
+    functions: [
+      {
+        name: 'requirementLabel',
+        options: [
+          {
+            name: 'entity',
+            type: 'string',
+            doc: 'What is asked for: comment, call, task, file, link, image, or an entity name.',
+          },
+          {
+            name: 'where',
+            type: 'Record<string, string | number | boolean>',
+            optional: true,
+            doc: 'Conditions on the entity, as a saved requirement holds them: `entity` is then read as the entity name it is, never as one of the words above.',
+          },
+          {
+            name: 'via',
+            type: 'string',
+            optional: true,
+            doc: '"responses" for something in response to the record, or empty for anywhere in the space.',
+          },
+          { name: 'min', type: 'number', optional: true, doc: 'How many. Defaults to 1.' },
+        ],
+        answers: 'string',
+        doc: 'What a step or a task state asks to be there first, in the words the app uses for it ("at least 1 comment in response to it"): a requirement a form holds and has not saved yet, or a saved one as `vocabulary.taskStates` lists it, which can be passed whole.',
+        example: 'requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })',
+      },
+      {
+        name: 'workflowDraftOpen',
+        options: [
+          {
+            name: 'definition',
+            type: 'WorkflowDefinition',
+            optional: true,
+            doc: 'A saved workflow to edit, as stored: its name, entities, hint, states and transitions.',
+          },
+          {
+            name: 'preset',
+            type: 'string',
+            optional: true,
+            doc: 'Where a new workflow starts, when there is no `definition`: "proposal" (draft, discussion, vote, adopted or rejected, withdrawn), "review" (draft, review, published, with changes sent back) or "blank" (start and done).',
+          },
+          {
+            name: 'label',
+            type: 'string',
+            optional: true,
+            doc: 'What a person called the new workflow. Its name is the words capitalised and run together ("Design review" is DesignReview), or NewWorkflow for none.',
+          },
+          {
+            name: 'entities',
+            type: 'string[]',
+            optional: true,
+            doc: 'The kinds of record a new workflow may be started on; empty for any. Defaults to tasks.',
+          },
+        ],
+        answers: '{ draft, saved, refused } | null',
+        doc: 'A workflow being written, for a template to hold in one local and change with `workflowDraftApply`: `draft` is the workflow as lanes (a main line, branches that leave it and rejoin or end, a sequence rule, and moves nothing else covers), `saved` the definition it was opened from (null for a new one), `refused` empty. Nothing is written until the host saves what `workflowDefinition` answers. Null for a definition that does not read back as lanes, which cannot be edited as lanes, and for anything else.',
+        example: "workflowDraftOpen({ preset: 'review', label: local.workflowLabel, entities: ['TaskBlock'] })",
+      },
+      {
+        name: 'workflowDraftApply',
+        options: [
+          { name: 'edit', type: 'WorkflowEdit', doc: 'What `workflowDraftOpen` or an earlier apply answered.' },
+          {
+            name: 'command',
+            type: 'WorkflowCommand',
+            doc: 'One change, by `op`: setLabel { label } (a new workflow only), setHint { hint }, setEntities { entities }, setRule { rule: next | next-and-back | any }, addStep { lane, label, after? } (at the lane’s start without `after`), removeStep { name }, moveStep { name, by: -1 | 1 }, renameStep { name, label }, setStepHint { name, hint }, updateStep { name, label?, hint?, approvals?, kind? } (as one change, renamed last), addBranch { from, label, rejoins? }, setBranchEnd { lane, rejoins? }, addException { from, to }, removeException { from, to }, addEvidence { name, entity, via?, min? } (`entity` a word such as comment, or an entity name) and removeEvidence { name, index }.',
+          },
+        ],
+        answers: '{ draft, saved, refused } | null',
+        doc: 'The edit with one change made, `refused` empty; or, where the change cannot be made — a step name already used or empty, a step or lane that is not there, a branch left hanging by removing the step it leaves from, the main line’s last step, branches where any step reaches any other, a move to itself or one already covered, a saved workflow’s name — the draft exactly as it was, with `refused` saying why in words for the person who tried. So a form that submits a change closes when `refused` is empty after it. A command it does not know leaves the edit as it was. Null when `edit` is not an edit.',
+        example: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeStep', name: step.name } })",
+      },
+      {
+        name: 'workflowDraftView',
+        options: [
+          { name: 'edit', type: 'WorkflowEdit', doc: 'The workflow being written.' },
+          {
+            name: 'workflows',
+            type: '{ name }[]',
+            optional: true,
+            doc: 'The space’s workflows (`workflows.list`), so a new one named like another is a problem.',
+          },
+          {
+            name: 'capabilities',
+            type: 'WorkflowCapabilities',
+            optional: true,
+            doc: 'What the backend can hold (`workflows.capabilities`), so a requirement it cannot is a problem.',
+          },
+          {
+            name: 'labels',
+            type: '{ slug, name }[]',
+            optional: true,
+            doc: 'The space’s involvement kinds (`vocabulary.involvementKinds`), whose names an approval rule’s kind reads as.',
+          },
+        ],
+        answers:
+          '{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } | null',
+        doc: 'The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.',
+        example:
+          'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes',
+      },
+      {
+        name: 'workflowDefinition',
+        options: [{ name: 'edit', type: 'WorkflowEdit', doc: 'The workflow being written.' }],
+        answers: 'WorkflowDefinition | null',
+        doc: 'What saving the draft writes: its states lane by lane, main line first, each with what entering it takes and its hint, and the moves its lanes, rule and exceptions make. Null when `edit` is not an edit.',
+        example: 'workflowDefinition({ edit: local.workflowEdit })',
+      },
+      {
+        name: 'workflowLanes',
+        options: [
+          {
+            name: 'definition',
+            type: 'WorkflowDefinition',
+            doc: 'A saved workflow, as stored: `workflows.details[name].definition`.',
+          },
+          {
+            name: 'steps',
+            type: 'Step[]',
+            optional: true,
+            doc: 'Its steps as the host says them, `workflows.details[name].steps`, whose words the lanes’ steps carry; a step not given is drawn by its name.',
+          },
+        ],
+        answers:
+          '{ rule, fits, lanes: { id, index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, column, lastColumn, rejoinsColumn, leavesLane, rejoinsLane, steps }[], exceptions: { from, to, fromLabel, toLabel, name }[] } | null',
+        doc: 'A saved workflow laid out as lanes for drawing: the main line across, each branch saying where it leaves and rejoins or that it ends, with `column` (step widths along from the main line’s first) and `index` (lanes down) so a line can be drawn exactly to the step it joins; the sequence rule; and the moves nothing else covers, each also listed on the step it leads into (`alsoFrom`). `fits` is false for a workflow that does not read back as lanes, drawn as one line with every other move an exception, and not edited as lanes. Lanes and steps carry an `id` by place. Null when `definition` is not one.',
+        example:
+          'workflowLanes({ definition: workflows.details[local.flow].definition, steps: workflows.details[local.flow].steps }).lanes',
+      },
+    ],
+  },
+  {
+    id: 'permissions',
+    version: '0.1.0',
+    title: 'Permissions',
+    description: 'Whether the viewer may take an action under the space’s policy.',
+    functions: [
+      {
+        name: 'can',
+        options: [
+          { name: 'policy', type: 'Policy', doc: 'The space’s policy, as the host reads it for the viewer.' },
+          {
+            name: 'action',
+            type: 'string',
+            doc: '"Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove".',
+          },
+          {
+            name: 'record',
+            type: 'Record',
+            optional: true,
+            doc: 'The record acted on, for an edit or a delete: the answer often depends on who made it.',
+          },
+        ],
+        answers: 'boolean',
+        doc: 'Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.',
+        example: "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })",
+      },
+    ],
+  },
+  {
+    id: 'records',
+    version: '0.1.0',
+    title: 'Records',
+    description:
+      'A form for making a record of any kind, as data: its rows from the kind’s declaration, and the operation’s arguments from what was typed.',
+    functions: [
+      {
+        name: 'recordForm',
+        options: [
+          { name: 'entity', type: 'string', doc: 'The kind to make.' },
+          { name: 'declared', type: 'DeclaredClass[]', doc: 'The space’s declarations: `entities.declared`.' },
+          {
+            name: 'nested',
+            type: 'boolean',
+            optional: true,
+            doc: 'A form opened inside another for one of its relations: no relation rows of its own.',
+          },
+        ],
+        answers:
+          "{ entity, label, icon, nameProperty, path: 'form' | 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null | { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } | null",
+        doc: 'The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.',
+        example: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+      },
+      {
+        name: 'recordFormArgs',
+        options: [
+          { name: 'form', type: 'RecordForm', doc: 'What `recordForm` answered.' },
+          { name: 'values', type: 'Record<string, unknown>', doc: 'Each field row’s value, by name.' },
+          {
+            name: 'entries',
+            type: 'Record<string, { id, label, entity, fields? }[]>',
+            optional: true,
+            doc: 'Each relation row’s records: one picked (its `id`) or one still to be made (with `fields`, and an `id` of the form’s own).',
+          },
+        ],
+        answers: '{ entity, fields, relations?, label } | null',
+        doc: 'What `ops.core.createRecord` is called with. A blank optional field is left out; a number row’s value is written as a number; a `name` row nobody filled takes a chosen file’s name. A relation holding only picked records goes in `fields` as a list of ids; one with a record still to be made goes in `relations` as { name, many, entries }, each entry { id } or { key, entity, fields }. A to-one keeps its first entry. `label` is what a chip for the record reads: its name, else its file’s, else the kind’s label. Null when `form` is not a form.',
+        example:
+          'recordFormArgs({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })',
+      },
+      {
+        name: 'recordFormChanged',
+        options: [
+          { name: 'form', type: 'RecordForm', doc: 'What `recordForm` answered.' },
+          { name: 'values', type: 'Record<string, unknown>', doc: 'Each field row’s value, by name.' },
+          { name: 'entries', type: 'Record<string, unknown[]>', optional: true, doc: 'Each relation row’s records.' },
+        ],
+        answers: 'boolean',
+        doc: 'Whether anything differs from how the form opened: a value other than its row’s `initial` (text compared trimmed), or a relation holding a record. For a discard question, or a guard on leaving.',
+        example:
+          'recordFormChanged({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })',
+      },
+      {
+        name: 'placedValues',
+        options: [
+          { name: 'form', type: 'RecordForm', doc: 'What `recordForm` answered.' },
+          { name: 'values', type: 'Record<string, unknown>', doc: 'The form’s values.' },
+          { name: 'detail', type: 'Place', doc: 'What a location picker reported: { latitude, longitude, … }.' },
+        ],
+        answers: 'Record<string, unknown>',
+        doc: 'The values with a picked place written in: whichever of latitude, longitude, address, city, country and countryCode the form has rows for, and `name`, where it is a row nobody filled, from the city or else the address. The values as they were when `detail` is not a place.',
+        example: 'placedValues({ form: local.recordFormModel, values: local.recordValues, detail: event.detail })',
+      },
+      {
+        name: 'placeEntry',
+        options: [
+          { name: 'declaration', type: 'DeclaredClass', doc: 'The relation target’s row of `entities.declared`.' },
+          {
+            name: 'existing',
+            type: 'Record<string, unknown>',
+            optional: true,
+            doc: 'The fields of the entry being moved, so a name typed for it survives.',
+          },
+          { name: 'detail', type: 'Place', doc: 'What a location picker reported.' },
+        ],
+        answers: '{ fields, label } | null',
+        doc: 'A picked place as the fields of a record still to be made for a relation, and its chip’s label: the place fields the target declares, over `existing`, and its name from the city or address where it has none. The label is the name, else the coordinate to four places. Null when `detail` is not a place.',
+        example:
+          "placeEntry({ declaration: find(entities.declared, { name: 'LocationBlock' }), detail: event.detail })",
+      },
+    ],
+  },
+];
+
+/** Each catalog by its id. */
+export const FUNCTION_CATALOG_OF: ReadonlyMap<string, FunctionCatalog> = new Map(
+  FUNCTION_CATALOGS.map((catalog) => [catalog.id, catalog]),
+);
+
+/** The catalog each function belongs to, by the function's name. */
+export const CATALOG_OF_FUNCTION: ReadonlyMap<string, FunctionCatalog> = new Map(
+  FUNCTION_CATALOGS.flatMap((catalog) => catalog.functions.map((fn) => [fn.name, catalog] as const)),
+);

@@ -4,7 +4,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 export interface TypePickerOptions {
   /** What choosing a kind does. `kind` is an expression naming the chosen entry — `{ label, value, via, … }`. */
   pick: (kind: string) => SchemaProp;
-  /** The kinds, as an expression. Defaults to `recordStore.creatableEntities`. */
+  /** The kinds, as an expression. Defaults to `entities.creatable`. */
   items?: string;
   /** Entity names to put first within their section, in this order — tasks and events on a canvas. */
   lead?: string[];
@@ -60,7 +60,7 @@ export interface TypePickerOptions {
  * notice one that parses and answers the wrong list.
  */
 export function typePickerLists(opts: Pick<TypePickerOptions, 'items' | 'lead' | 'composedLabel' | 'searchLocal'>) {
-  const items = opts.items ?? 'recordStore.creatableEntities';
+  const items = opts.items ?? 'entities.creatable';
   const search = opts.searchLocal ?? 'typeSearch';
   const composedLabel = opts.composedLabel ? `'${opts.composedLabel.replace(/'/g, "\\'")}'` : '';
 

@@ -1,8 +1,8 @@
 import type { StarterChoice } from '@shared/bundles/bundleStarter';
-import type { LocationData, SpaceSyncOptions } from '@shared/spaceSync';
+import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
-import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
 import type { FileData, Space } from '@we/entities';
+import type { LivePage as Page, LiveQuery } from '@we/query';
 
 /**
  * The shapes `SpaceStore` speaks in, beside the store interface itself (which is in `../SpaceStore.ts`,
@@ -10,65 +10,55 @@ import type { FileData, Space } from '@we/entities';
  */
 
 /**
- * One row of the spaces list — every joined dataset the agent can act on, space or not.
+ * One row of the person's list of spaces — what the sidebar, the home page and Settings' list of spaces
+ * all draw, and what `shell.spaces` is. Every joined dataset the agent can act on, space or not, in the
+ * person's own order (the space order kernel, `kernels/spaceOrder.ts`), with a row for joining the
+ * deployment's global space first while it is configured and not joined.
  *
  * Built over datasets rather than over `mySpaces` because a dataset that is *not* yet a WE space
  * still belongs in the list: a community synced in from another app is a thing you have joined and
  * can act on (by initializing it). A space you cannot see is a space you cannot leave.
  *
  * Shared and personal differ by exactly one field on the same model, which is a badge (`kind`), not
- * a heading — it is one list.
+ * a heading — it is one list. How to reach a space from outside is not on the row: that is
+ * `SpaceStore.spaceInvites`, which only WE's own chrome reads.
  */
-export interface SpaceListEntry {
+export interface SpaceRow {
   /**
    * The dataset id — stable whether or not a Space record exists, so it keys navigation and settings,
    * and what a page keeps the row by while its fields change, so a settings screen drawn over the
-   * list is not drawn again on every write.
+   * list is not drawn again on every write. A row to join has no dataset, and is known by `spaceId`.
    */
   id: string;
+  /** The id the space is reached at: its shared id, or the dataset's own for a personal space. */
+  spaceId: string;
   /**
    * The id of the space's own Space record — what an operation on the space names it by — or `''`
-   * for a dataset with no record (yet).
+   * for a dataset with no record (yet), and for a row to join.
    */
   recordId: string;
   name: string;
   description: string;
   avatar: string;
-  kind: 'shared' | 'personal' | 'foreign';
-  /** False for a joined dataset with no WE Space record — the "initialize" state. */
-  isWeSpace: boolean;
   /**
-   * This row's Space record has not been read yet, so `isWeSpace` and `kind` do not know yet.
+   * `personal` or `shared` for a WE space; `foreign` for a joined dataset with no WE Space record —
+   * the "initialize" state — and for one whose record has not been read yet (see `loading`);
+   * `joinable` for the deployment's global space, which the agent has not joined.
+   */
+  kind: 'personal' | 'shared' | 'foreign' | 'joinable';
+  /**
+   * This row's Space record has not been read yet, so `kind` does not know yet.
    *
    * True only for the first seconds of a boot: the space on screen is read before the app appears,
    * and the others after its first screen has drawn (see `startBoot` in `composeStores.ts`). A row that is loading is
    * not a dataset from another app, so a page must not say it is one.
    */
   loading: boolean;
-  /** Whether this agent may change what everyone here sees. See `SpaceStore.canAdministerSpace`. */
-  canAdminister: boolean;
   /**
-   * This space's module settings, carried on the row rather than fetched per space.
-   *
-   * A store read resolves a literal path, so a settings page rendered for one row of a list cannot ask
-   * for `moduleSettingsFor(<that row's uuid>)` — the same constraint that made `launchModule` take
-   * an id. Precomputing puts the answer where the row's context already reaches it.
+   * Whether this agent may change what everyone here sees, or `null` while this space's rules have
+   * not been read this session. See `PolicyStore.canAdministerSpace`.
    */
-  modules: ModuleSetting[];
-  /**
-   * This space's sections, with both layers' answers — the community's and this agent's.
-   *
-   * On the row for the same reason `modules` is: a store read resolves a literal path, so a settings
-   * page rendered per row cannot ask for the sections of "that row's space".
-   */
-  views: ViewSetting[];
-  /**
-   * Whether the interface this agent sees here has sections at all.
-   *
-   * False for a shell with a route table of its own and no `$views` marker — a showcase template,
-   * say. The settings page reads it so it can explain rather than offer switches nothing reads.
-   */
-  usesSections: boolean;
+  canAdminister: boolean | null;
   /** `'listed'` or `'hidden'` — whether this space appears on the global discovery globe. */
   discovery: string;
   /**
@@ -81,9 +71,41 @@ export interface SpaceListEntry {
   /** What the community set, so a picker can label the "follow the space" option with it. */
   defaultTemplateId: string;
   defaultThemeId: string;
+}
+
+/**
+ * What WE's own settings page draws for one held space beyond the contract's row: its modules and
+ * sections with both layers' answers, whether the interface seen there has sections at all, and this
+ * agent's template and theme overrides. Keyed by the row's id (`spaceStore.spaceFeatures`), apart
+ * from the row, which carries exactly what `shell.spaces` says it does.
+ */
+export interface SpaceFeatures {
+  /**
+   * This space's module settings. Precomputed per space, because a store read resolves a literal path:
+   * a settings page drawn for one row of a list cannot ask for "that row's space's" settings, so the
+   * answer is put where the row's id reaches it.
+   */
+  modules: ModuleSetting[];
+  /** This space's sections, with both layers' answers — the community's and this agent's. */
+  views: ViewSetting[];
+  /**
+   * Whether the interface this agent sees here has sections at all.
+   *
+   * False for a shell with a route table of its own and no `$views` marker — a showcase template,
+   * say. The settings page reads it so it can explain rather than offer switches nothing reads.
+   */
+  usesSections: boolean;
   /** This agent's override: FOLLOW_SPACE, AGENT_DEFAULT, or a concrete id. Private to this agent. */
   templateOverride: string;
   themeOverride: string;
+}
+
+/**
+ * How a space is reached from outside, and how sharing it is going — `SpaceStore.spaceInvites`, by
+ * dataset id. Off the rows of `SpaceStore.spaces` so that no app drawing a list of spaces is handed
+ * the link into every one of them.
+ */
+export interface SpaceInvite {
   /**
    * A link that gets someone else into this space, or `''` when there is nothing to share.
    *
@@ -160,43 +182,15 @@ export interface TaskStateView {
   /** The involvement kind whose holders' agreement counts, or empty for any member's. */
   approverKind: string;
   /**
-   * What must be there before a task enters this state, each with a sentence saying so — see
-   * `TaskState.evidence`. `via` is the relation the task holds them through, empty for anywhere.
+   * What must be there before a task enters this state — see `TaskState.evidence`. `via` is the
+   * relation the task holds them through, empty for anywhere. Said in words by `requirementLabel`.
    */
   evidence: {
     entity: string;
     where?: Record<string, string | number | boolean>;
     via: string;
     min: number;
-    label: string;
   }[];
-}
-
-export interface SpaceMetaUpdate {
-  name?: string;
-  description?: string;
-  discovery?: 'listed' | 'hidden';
-  location?: LocationData | null;
-}
-
-/**
- * Where a composed artifact lands, for `createPost`.
- *
- * Flat scalars rather than a nested `anchor` object because these come from a template: a schema
- * writes `args` as JSON, and `parentId` reading `"$channel.id"` is a plain context substitution
- * where a nested object would need the author to know the resolver descends into it.
- */
-export interface CreatePostOptions {
-  /** Free label for what this is. Defaults to `'post'`. */
-  kind?: string;
-  /** Id of the node to attach to. Omit for a post, which sits in the space unattached. */
-  parentId?: string;
-  /**
-   * The relation it joins on that node. Defaults to `'children'` — containment, which is what a
-   * channel message wants. Pass `'responses'` for a reply, which hangs off a node rather than
-   * sitting inside it.
-   */
-  relation?: string;
 }
 
 // Space.avatar/coverImage are typed as string (resolved data URI on read) but accept FileData on write.

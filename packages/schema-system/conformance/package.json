@@ -7,7 +7,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "record": "tsx src/record.ts && vitest run --config vitest.config.record.ts",
+    "record": "LC_ALL=en-GB tsx src/record.ts && vitest run --config vitest.config.record.ts",
     "record:tokens": "tsx src/recordTokens.ts"
   },
   "exports": {

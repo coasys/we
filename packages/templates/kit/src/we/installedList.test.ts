@@ -19,7 +19,6 @@ const options = {
   activeStorePath: 'templateStore.currentTemplate.id',
   applyAction: 'appearance.switchTemplate',
   defaultField: 'defaultTemplateId',
-  refreshAction: 'templateStore.refreshSpaceTemplates',
 };
 
 /** Every `$if` whose `then` is a button with these words, and its condition. */
@@ -47,7 +46,7 @@ describe('the space’s template list', () => {
       // Negated, whatever parentheses `expr` adds around what it splices in.
       expect(condition).toMatch(/!\(+template\.role == 'view'\)+/);
     }
-    expect(conditionsFor(tree, 'Sections')).toEqual(["template.role == 'view'"]);
+    expect(conditionsFor(tree, 'Sections')).toEqual(["shell && (template.role == 'view')"]);
   });
 
   it('is unchanged for a list with no sections in it, such as themes', () => {
