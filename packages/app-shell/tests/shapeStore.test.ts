@@ -318,6 +318,37 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(models.get('garden')!.filter((s) => s.name === 'Seed')).toHaveLength(1);
   });
 
+  it('adds nothing twice while the space on screen is still being read', async () => {
+    // The space already holds the bundle's type, under a record id of its own.
+    models.get('garden')!.push({
+      id: 'stored-Seed',
+      name: 'Seed',
+      description: '',
+      icon: 'shapes',
+      shapeId: 'we://shapes/bundle/garden-app/Seed',
+      version: 1,
+      forkedFrom: '',
+      manifest: manifestOf('Seed'),
+      editable: true,
+    });
+    let open!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (open = resolve)));
+    const store = mount();
+    await flush();
+    expect(store.shapesLoaded()).toBe(false);
+
+    const adding = store.addRecordTypes('garden-app', [{ name: 'Seed', manifest: manifestOf('Seed') }] as never);
+    open();
+    expect(await adding).toEqual([]);
+    await flush();
+    expect(
+      models
+        .get('garden')!
+        .filter((s) => s.name === 'Seed')
+        .map((s) => s.id),
+    ).toEqual(['stored-Seed']);
+  });
+
   it('opens the hint editor on the declaration, tells an edit from a read, and saves', async () => {
     const store = mount();
     await flush();

@@ -972,9 +972,17 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const dataset = target.handle;
     const onScreen = target.id === current?.id;
     const problems: string[] = [];
-    // A space not on screen has no loaded list, so its own records say what it already has.
+    /*
+      What the space already has: the loaded list for the space on screen, once it has been read.
+      Otherwise its own records say — a space not on screen has no loaded list, and the one on screen
+      reads as empty until its read lands, which would save a second record of a type it holds.
+    */
+    const loaded = onScreen && untrack(shapesLoaded);
     let present: Map<string, { shapeId?: string }>;
-    if (onScreen) {
+    // With nothing to add there is nothing to compare, and no read to make.
+    if (!types.length) {
+      present = new Map();
+    } else if (loaded) {
       present = new Map(untrack(spaceShapes).map((shape) => [shape.name, shape]));
     } else {
       present = new Map((await storage().list(dataset)).map((shape) => [shape.name, shape]));
@@ -991,7 +999,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
           problems.push(`it already has a kind of record called "${type.name}" that this app did not bring`);
         continue;
       }
-      const known = onScreen ? untrack(() => knownEntityNames()) : [...knownEntityNamesOf([], []), ...present.keys()];
+      const known = loaded ? untrack(() => knownEntityNames()) : [...knownEntityNamesOf([], []), ...present.keys()];
       const gate = validateManifest(type.manifest, {
         externalEntities: [...known, ...names.filter((name) => name !== type.name)],
       });
