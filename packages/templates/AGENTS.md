@@ -213,7 +213,14 @@ Local state (form with validation):
         "disabled": { "$": "local.loading" },
         "onClick": [
           { "$touch": "$all" },
-          { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "myStore.submit", "args": [{ "$": "local.name" }] } } }
+          { "$if": { "condition": { "$": "formValid()" }, "then": [
+            { "$setLocal": "loading", "value": true },
+            {
+              "$invoke": "myStore.submit",
+              "args": [{ "$": "local.name" }],
+              "onFinally": [{ "$setLocal": "loading", "value": false }]
+            }
+          ] } }
         ]
       }
     }
@@ -421,19 +428,26 @@ array, a missing model).
     {
       "type": "$if",
       "props": {
-        "condition": { "$": "count(local.postRows)" },
+        "condition": { "$": "local.postRowsLoaded" },
         "then": {
-          "type": "Grid",
-          "props": { "columns": 1, "gap": "400", "width": "100%" },
-          "children": [
-            {
-              "type": "$each",
-              "props": { "items": { "$": "local.postRows" }, "as": "post" },
-              "children": [{ "type": "Card", "children": ["…"] }]
-            }
-          ]
+          "type": "$if",
+          "props": {
+            "condition": { "$": "count(local.postRows)" },
+            "then": {
+              "type": "Grid",
+              "props": { "columns": 1, "gap": "400", "width": "100%" },
+              "children": [
+                {
+                  "type": "$each",
+                  "props": { "items": { "$": "local.postRows" }, "as": "post" },
+                  "children": [{ "type": "Card", "children": ["…"] }]
+                }
+              ]
+            },
+            "else": { "…": "the empty state above" }
+          }
         },
-        "else": { "…": "the empty state above" }
+        "else": { "type": "we-skeleton", "props": { "height": "140px", "width": "100%" } }
       }
     }
   ]
@@ -442,7 +456,9 @@ array, a missing model).
 
 Hoisting into `$queries` rather than leaving the query on the `$each` is what makes the count
 readable from outside the loop, and it means one subscription answers both branches — so the
-placeholder and the grid can never disagree about how many rows there are.
+placeholder and the grid can never disagree about how many rows there are. `local.postRowsLoaded`
+is false until that query answers: the skeleton holds until then, so the empty state only ever says
+"loaded and empty".
 
 ### Gate / prompt page — an icon, what this is, and what to do about it
 
@@ -796,7 +812,7 @@ resolved once in the store so a template switches on one word. Add branches for 
 
 The `$localState` holding the display is a convenience: `entities.displays['Sighting']` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-`entities.displays[row.type]` — and the same card draws every kind of record the space holds.
+`entities.displays[row.__subjectClass]` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 `ImageBlock` rather than as a string, so `display.media` is empty and `display.mediaRelation`

@@ -963,12 +963,12 @@ await space.delete();
 
 **HasMany relations**
 ```ts
-await space.addLocations(locationBlock);     // add<RelationName>(instance)
-const locs = await space.getLocations();     // get<RelationName>()
-await space.removeLocations(locationBlock);  // remove<RelationName>(instance)
+await space.addTaskStates(taskState);        // add<RelationName>(instance or id)
+await space.removeTaskStates(taskState);     // remove<RelationName>(instance or id)
+await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 ```
 
-Accessor names derive from the `@HasMany` property name: e.g. `locations` → `addLocations` / `getLocations` / `removeLocations`.
+Accessor names derive from the `@HasMany` property name: e.g. `taskStates` → `addTaskStates` / `removeTaskStates` / `setTaskStates`. There is no `get` accessor: the property holds the ids, and `include` (below) loads the records.
 
 **Anti-pattern — do not use:**
 ```ts

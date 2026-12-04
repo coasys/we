@@ -201,9 +201,9 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - button: "primary" | "secondary" — Which button starts it. Default "primary", armed as above. "secondary" is the quick form: a right-drag from a card draws a line whether or not anything is armed, leaving the left button to move cards — list it FIRST. A right-click that does not travel draws nothing, and the browser menu is kept off cards while it is listed. Touchscreens have no right-click, so keep another way to connect.
   - Example: `"behaviours": [{ "type": "connect-nodes", "options": { "button": "secondary" } }, "select", { "type": "drag-node", "options": { "pin": true } }, "pan-zoom"]`
 - `node-double-click` — Double-click a node to emit onNodeDoubleClick, with the record it stands for resolved onto the payload. Writes nothing — what opening a node means is the template's decision. Pairs with canvas-double-click, which handles the same gesture on empty canvas; list both and exactly one fires. Do NOT list it alongside expand-on-double-click, which claims the same gesture to do something else.
-  - Example: `"behaviours": ["node-double-click", "canvas-double-click", "pan-zoom", "select"]`
+  - Example: `"behaviours": ["node-double-click", "canvas-double-click", "select", "pan-zoom"]`
 - `canvas-double-click` — Double-click empty canvas to emit onCanvasDoubleClick with the world point. Writes nothing — what gets made there is the template's decision. List it BEFORE pan-zoom, which is the background fallback. Claims only the background, so it composes with expand-on-double-click: a double-click on a node opens it, one beside a node creates.
-  - Example: `"behaviours": ["canvas-double-click", "pan-zoom", "select", { "type": "drag-node", "options": { "pin": true } }]`
+  - Example: `"behaviours": ["canvas-double-click", "select", { "type": "drag-node", "options": { "pin": true } }, "pan-zoom"]`
 - `expand-on-double-click` — Double-click a node to expand it. The usual gesture on a map you also want to select on.
   - direction: "in" | "out" | "both" — Which way relations are followed when the node opens. Default "both".
   - Example: `{ "type": "expand-on-double-click", "options": { "direction": "out" } }`

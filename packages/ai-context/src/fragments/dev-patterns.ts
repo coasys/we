@@ -249,8 +249,8 @@ participant with real moving video joins the stage, which re-solves on the click
 *tile* layer, so the mesh and presence are untouched and this says nothing about signalling — it is
 a layout harness. What it does exercise is everything downstream of "there are N participants": the
 tiling solve, the spotlight's choice of axis, fit-to-content at each arrangement, the mute badge and
-the avatar fallback. The count persists in \`localStorage\` so it survives a reload, and is on screen
-so it cannot be silently left on. See \`module-system/call/src/devPeers.ts\`.
+the avatar fallback. The count is kept in memory, so a reload resets it (as does the call ending), and
+it is on screen so it cannot be silently left on. See \`module-system/call/src/devPeers.ts\`.
 
 Worth copying the shape when another module has the same problem. Two things make it safe and
 usable: the whole path is behind \`import.meta.env.DEV\`, spread conditionally into the module's
@@ -515,12 +515,12 @@ await space.delete();
 
 **HasMany relations**
 \`\`\`ts
-await space.addLocations(locationBlock);     // add<RelationName>(instance)
-const locs = await space.getLocations();     // get<RelationName>()
-await space.removeLocations(locationBlock);  // remove<RelationName>(instance)
+await space.addTaskStates(taskState);        // add<RelationName>(instance or id)
+await space.removeTaskStates(taskState);     // remove<RelationName>(instance or id)
+await space.setTaskStates([first, second]);  // set<RelationName>(list) — replaces the whole relation
 \`\`\`
 
-Accessor names derive from the \`@HasMany\` property name: e.g. \`locations\` → \`addLocations\` / \`getLocations\` / \`removeLocations\`.
+Accessor names derive from the \`@HasMany\` property name: e.g. \`taskStates\` → \`addTaskStates\` / \`removeTaskStates\` / \`setTaskStates\`. There is no \`get\` accessor: the property holds the ids, and \`include\` (below) loads the records.
 
 **Anti-pattern — do not use:**
 \`\`\`ts

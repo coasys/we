@@ -841,7 +841,8 @@ Typical form pattern — validate on submit:
 {
   "$localState": {
     "name": { "type": "string", "initial": "", "validate": [{ "rule": "required" }] },
-    "submitting": { "type": "boolean", "initial": false }
+    "submitting": { "type": "boolean", "initial": false },
+    "submitDone": { "type": "boolean", "initial": false }
   },
   "children": [
     {
@@ -862,7 +863,15 @@ Typical form pattern — validate on submit:
         "disabled": { "$": "local.submitting" },
         "onClick": [
           { "$touch": "$all" },
-          { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "store.save", "args": [{ "$": "local.name" }], "onSuccess": [{ "$setLocal": "submitDone", "value": true }] } } }
+          { "$if": { "condition": { "$": "formValid()" }, "then": [
+            { "$setLocal": "submitting", "value": true },
+            {
+              "$invoke": "store.save",
+              "args": [{ "$": "local.name" }],
+              "onSuccess": [{ "$setLocal": "submitDone", "value": true }],
+              "onFinally": [{ "$setLocal": "submitting", "value": false }]
+            }
+          ] } }
         ]
       },
       "children": ["Submit"]

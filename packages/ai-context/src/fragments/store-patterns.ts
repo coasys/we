@@ -198,7 +198,14 @@ Local state (form with validation):
         "disabled": { "$": "local.loading" },
         "onClick": [
           { "$touch": "$all" },
-          { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "myStore.submit", "args": [{ "$": "local.name" }] } } }
+          { "$if": { "condition": { "$": "formValid()" }, "then": [
+            { "$setLocal": "loading", "value": true },
+            {
+              "$invoke": "myStore.submit",
+              "args": [{ "$": "local.name" }],
+              "onFinally": [{ "$setLocal": "loading", "value": false }]
+            }
+          ] } }
         ]
       }
     }
