@@ -7,7 +7,8 @@
  *   first. Only then does the page ask for the microphone, and the fake device play the suite's
  *   recording. The executor's transcription model writes it: a real speech server, or the stub
  *   server's fixed transcript (`models.mjs`). The microphone plays it in a loop, so once every
- *   line has landed the suite stops transcribing.
+ *   line has landed the suite stops transcribing. A speech server writes each pass of the loop; the
+ *   stub server writes each line once.
  * - **stub** — typed lines, written from Node as the call's author. The Coasys app places no box to
  *   type into a call (its only composer, the Feed's, writes to the space outside any call), so the
  *   suite makes the write the transcribe module's own composer makes — `modules.transcribe.addMessage`
@@ -119,8 +120,9 @@ export function untilHeard(perspective, callId, words, timeout) {
  * waits until the control offers to start again. The call, its record and its interpretation watch stay:
  * a record's lifetime is the call's, not the toggle's (transcribe store.ts, `collectionCallId`).
  *
- * The real tier needs this because Chromium's fake microphone plays its recording in a loop: left on,
- * the transcript grows by the recording every few seconds, and so does every interpretation prompt.
+ * The real tier needs this because Chromium's fake microphone plays its recording in a loop: left on
+ * with a speech server, the transcript grows by the recording every few seconds, and so does every
+ * interpretation prompt. The stub server writes nothing after the last line (stub-llm.mjs).
  */
 export async function stopTranscribing(page) {
   await page.getByRole('button', { name: 'Stop transcribing', exact: true }).first().click();
