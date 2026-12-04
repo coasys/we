@@ -1051,6 +1051,34 @@
       "group": "chrome-only",
       "kind": "state"
     },
+    "spaceStore.spaceSync": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "spaceStore.spaceStatus": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "spaceStore.spaceLog": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "spaceStore.watchSpaceStatus": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "spaceStore.setSpaceLogLevel": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "spaceStore.followSpaceLog": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "spaceStore.copySpaceLog": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
     "spaceStore.reorderSpaces": {
       "group": "spaces",
       "kind": "action"

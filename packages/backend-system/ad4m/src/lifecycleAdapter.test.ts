@@ -432,7 +432,6 @@ describe('datasets over the SDK’s perspective list', () => {
     lifecycle.subscribe(handlers);
 
     executor.announce('perspective-updated', wirePerspective('a', 'Alpha'));
-    executor.announce('perspective-updated', { ...wirePerspective('b', 'Beta'), state: 'SYNCED' });
     // The executor's own perspectives are no datasets, whatever happens to them.
     executor.announce('perspective-added', wirePerspective('peer-2', 'Agent perspective of y'));
     executor.announce('perspective-updated', wirePerspective('peer-2', 'Agent perspective of z'));
@@ -440,6 +439,69 @@ describe('datasets over the SDK’s perspective list', () => {
     await settle();
 
     expect(heard).toEqual([]);
+  });
+
+  it('announces a change of sync state, naming the new one', async () => {
+    const { executor, lifecycle } = connect();
+    expect((await lifecycle.get('b'))?.syncState).toBe('local');
+    const updated: DatasetRef[] = [];
+    lifecycle.subscribe({ onUpdated: (ref) => updated.push(ref) });
+
+    for (const state of [
+      'NEIGHBOURHOOD_CREATION_INITIATED',
+      'LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED',
+      'SYNCED',
+      'LINK_LANGUAGE_FAILED_TO_INSTALL',
+    ]) {
+      executor.announce('perspective-updated', { ...wirePerspective('b', 'Beta'), state });
+    }
+    await settle();
+
+    expect(updated.map((ref) => [ref.id, ref.syncState])).toEqual([
+      ['b', 'creating'],
+      ['b', 'syncing'],
+      ['b', 'synced'],
+      ['b', 'failed'],
+    ]);
+  });
+
+  it('reads a dataset’s status and its sync language’s log from the executor', async () => {
+    const status = {
+      uuid: 'a',
+      state: 'NEIGHBOURHOOD_JOIN_INITIATED',
+      sync: { lastAt: 1000 },
+      outbound: { queuedDiffs: 2, queuedBytes: 300, parkedDiffs: 0 },
+      inbound: { lastDiffAt: 900 },
+      store: { links: 9, sharedLinks: 7, linksAdded: 5, linksRemoved: 1 },
+      sharedWith: 1,
+    };
+    const log = { lines: [{ seq: 4, at: 2000, level: 'warn', text: 'slow pull' }], next: 4, dropped: true };
+    const asked: Record<string, unknown>[] = [];
+    const { lifecycle } = connect({
+      'perspective.status': () => status,
+      'perspective.languageLog': (params) => (asked.push(params), log),
+    });
+
+    const { uuid: _uuid, ...rest } = status;
+    expect(await lifecycle.status!('a')).toEqual({ ...rest, id: 'a', state: 'joining' });
+    expect(await lifecycle.languageLog!('a', { after: 3, minLevel: 'warn' })).toEqual(log);
+    expect(asked).toEqual([expect.objectContaining({ uuid: 'a', after: 3, minLevel: 'warn' })]);
+  });
+
+  it('reads a refused sync log as null, and passes any other failure on', async () => {
+    const refusal = (status: number) => Object.assign(new Error(`RPC error ${status}`), { status });
+    let fails = refusal(404);
+    const { lifecycle } = connect({
+      'perspective.languageLog': () => {
+        throw fails;
+      },
+    });
+
+    expect(await lifecycle.languageLog!('a')).toBeNull();
+    fails = refusal(403);
+    expect(await lifecycle.languageLog!('a')).toBeNull();
+    fails = refusal(500);
+    await expect(lifecycle.languageLog!('a')).rejects.toThrow('RPC error 500');
   });
 
   it('announces a rename into or out of the executor’s own as a removal or an addition', async () => {

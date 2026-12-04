@@ -425,6 +425,9 @@ export const storeEntries: StoreEntry[] = [
       },
       spaceFeatures: { type: 'object' },
       spaceInvites: { type: 'object' },
+      spaceSync: { type: 'object' },
+      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'groups'] },
+      spaceLog: { type: 'object', properties: ['available', 'level', 'following', 'dropped', 'text'] },
       memberDids: { type: 'array' },
       spaceDefaultTemplateId: { type: 'string' },
       spaceDefaultThemeId: { type: 'string' },
@@ -495,6 +498,10 @@ export const storeEntries: StoreEntry[] = [
       'openRecordRef',
       'copyShareLink',
       'copyGuestLink',
+      'watchSpaceStatus',
+      'setSpaceLogLevel',
+      'followSpaceLog',
+      'copySpaceLog',
       'setModuleInstalled',
       'setModuleVisible',
       'launchModule',
@@ -1531,6 +1538,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "Record<datasetId, { modules, views, usesSections, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (SettingRow[]), its sections with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `spaceStore.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
         "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with spaceStore.spaceInvites[space.id]",
+      spaceSync:
+        "Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', \"Can't sync\"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with spaceStore.spaceSync[space.id].light",
+      spaceStatus:
+        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`, and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
+      spaceLog:
+        "{ available, level, following, dropped, text } — the log of the code that syncs the watched space: the level shown, whether it reads new lines every 2 seconds, whether lines were dropped (the log has a gap), and the lines as text, oldest first: the newest 2,000, up to 512 KiB of text, as the backend's own ring holds. Only the watched space's lines: never another's. `available` is false on a backend with no sync log, until the first read answers, and when the backend refuses the log to this agent. WE's own chrome only",
       spaceGate:
         "'join' | 'initialize' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'pending' while neither is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first three, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only",
       joiningSpace:
@@ -1579,6 +1592,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset',
       copyShareLink:
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
+      watchSpaceStatus:
+        "(id: string): shows the Status section of space `id` in spaceStatus and spaceLog, read every 5 and 2 seconds while that space's settings are open; '' stops. Settings that move straight to another space take the watch with them, as the docked panel keeps its tab; it stops by itself when those settings close or show no space, so invoke it again when the Status tab is chosen",
+      setSpaceLogLevel:
+        "(level: 'error' | 'warn' | 'info' | 'debug' | 'trace'): shows log lines at that level or more severe, reading the log again from its start",
+      followSpaceLog: '(on: boolean): follows the log, reading new lines every 2 seconds, or pauses it',
+      copySpaceLog: '(): copies the log lines shown to the clipboard, with a toast either way',
       copyGuestLink:
         "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
       setModuleInstalled:

@@ -10,6 +10,7 @@ import {
   type DatasetChangeHandlers,
   type DatasetLifecyclePort,
   type DatasetRef,
+  type DatasetSyncState,
   parseServerUrl,
   SessionTimeoutError,
   type SharingOption,
@@ -77,11 +78,30 @@ const SERVER_LINK_LANGUAGE_META = {
  */
 const SESSION_SETTLE_MS = 150_000;
 
+/**
+ * Each perspective state, as the contract names where a dataset's sync stands. Keyed by the states'
+ * values, which the type checks: the SDK's constant for the second is misspelt
+ * (`NeighboudhoodCreationInitiated`), so a key read through it would be `undefined`.
+ */
+const SYNC_STATE: Record<PerspectiveState, DatasetSyncState> = {
+  PRIVATE: 'local',
+  NEIGHBOURHOOD_CREATION_INITIATED: 'creating',
+  NEIGHBOURHOOD_JOIN_INITIATED: 'joining',
+  LINK_LANGUAGE_FAILED_TO_INSTALL: 'failed',
+  LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'syncing',
+  SYNCED: 'synced',
+};
+
+/** A state this build does not know yet counts as still syncing: neither done nor failed. */
+const syncStateOf = (state: PerspectiveState): DatasetSyncState => SYNC_STATE[state] ?? 'syncing';
+
 function toRef(p: PerspectiveProxy): DatasetRef {
   return {
     id: p.uuid,
     name: p.name,
     ...(p.sharedUrl ? { sharedUri: p.sharedUrl, sharedId: p.sharedUrl.replace(SCHEME, '') } : {}),
+    // A proxy that has not heard its state yet says nothing of it.
+    ...(p.state ? { syncState: syncStateOf(p.state) } : {}),
     handle: p,
   };
 }
@@ -325,6 +345,22 @@ export function createAd4mDatasetLifecycle(
       return client.neighbourhood.otherAgents(id);
     },
 
+    async status(id) {
+      const { uuid, state, ...rest } = await client.perspective.status(id);
+      return { id: uuid, state: syncStateOf(state), ...rest };
+    },
+
+    /** A refusal (the executor answers 403, or 404 to an agent that may not see the log) is null. */
+    async languageLog(id, options) {
+      try {
+        return await client.perspective.languageLog(id, options);
+      } catch (error) {
+        const status = rpcStatus(error);
+        if (status === 403 || status === 404) return null;
+        throw error;
+      }
+    },
+
     /**
      * Announces how each value of the SDK's perspective list differs from the one before. The SDK
      * keeps that list current from the executor's events and reads it again after a reconnect, so what
@@ -348,7 +384,9 @@ export function createAd4mDatasetLifecycle(
         for (const [id, ref] of now) {
           const was = before.get(id);
           if (!was) handlers.onAdded?.(ref);
-          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri) handlers.onUpdated?.(ref);
+          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri || was.syncState !== ref.syncState) {
+            handlers.onUpdated?.(ref);
+          }
         }
       }
 

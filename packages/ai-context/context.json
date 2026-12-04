@@ -8408,6 +8408,17 @@
         "spaceInvites": {
           "type": "object"
         },
+        "spaceSync": {
+          "type": "object"
+        },
+        "spaceStatus": {
+          "type": "object",
+          "properties": ["phase", "state", "light", "groups"]
+        },
+        "spaceLog": {
+          "type": "object",
+          "properties": ["available", "level", "following", "dropped", "text"]
+        },
         "spaceFeatures": {
           "type": "object"
         },
@@ -8461,6 +8472,10 @@
         }
       },
       "actions": [
+        "watchSpaceStatus",
+        "setSpaceLogLevel",
+        "followSpaceLog",
+        "copySpaceLog",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
@@ -8475,10 +8490,12 @@
         "agentModuleSettings": "space-settings",
         "copyGuestLink": "chrome-only",
         "copyShareLink": "chrome-only",
+        "copySpaceLog": "chrome-only",
         "createSpace": "space-admin",
         "defaultSharing": "space-admin",
         "enabledViewIds": "navigation",
         "firstScreenOpen": "content",
+        "followSpaceLog": "chrome-only",
         "foreignSpacePrefill": "space-admin",
         "initializeAsWeSpace": "space-admin",
         "interpretationTargets": "space-settings",
@@ -8489,16 +8506,24 @@
         "removeSpace": "space-admin",
         "setAgentModuleSetting": "space-settings",
         "setModuleInstalled": "agent",
+        "setSpaceLogLevel": "chrome-only",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceFeatures": "chrome-only",
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
+        "spaceLog": "chrome-only",
         "spaceModuleSettings": "space-settings",
-        "starterChoices": "space-admin"
+        "spaceStatus": "chrome-only",
+        "spaceSync": "chrome-only",
+        "starterChoices": "space-admin",
+        "watchSpaceStatus": "chrome-only"
       },
       "destructive": ["removeSpace"],
       "needsArgs": [
+        "watchSpaceStatus",
+        "setSpaceLogLevel",
+        "followSpaceLog",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
