@@ -120,7 +120,7 @@ impl Session {
         // gets the same adapter because it is the constructor's job.
         // The adapter is also the session's E3c-8a binding source: the same
         // live faces answer the gated roots.
-        let legacy = we_legacy::LegacyBindings::install(runtime.layer(), runtime.view());
+        let legacy = contract_bindings(&runtime);
         runtime.set_bindings(Arc::new(legacy));
         Self {
             runtime,
@@ -141,7 +141,7 @@ impl Session {
     /// legacy adapter installs the same as [`Session::new`]'s, and the
     /// screen lands in private ownership — the write path is unchanged.
     pub fn from_parts(mut runtime: Runtime, host: Box<dyn Host>, screen: ScreenState) -> Self {
-        let legacy = we_legacy::LegacyBindings::install(runtime.layer(), runtime.view());
+        let legacy = contract_bindings(&runtime);
         runtime.set_bindings(Arc::new(legacy));
         Self {
             runtime,
@@ -156,7 +156,7 @@ impl Session {
     /// re-install so they read the new one, else every screen member they
     /// own would answer from a view nothing refreshes.
     pub fn set_runtime(&mut self, mut runtime: Runtime) {
-        let legacy = we_legacy::LegacyBindings::install(runtime.layer(), runtime.view());
+        let legacy = contract_bindings(&runtime);
         runtime.set_bindings(Arc::new(legacy));
         self.runtime = runtime;
     }
@@ -329,4 +329,15 @@ impl Session {
     pub fn stats(&self) -> &Stats {
         self.runtime.stats()
     }
+}
+
+/// The session's binding source: the legacy store faces, with the host
+/// contracts' UI namespaces (`navigation`, `viewState`, `layout`,
+/// `presence`, `identity`, `spaceSettings`, `appearance`) bound on top as
+/// faces over them (`we-contracts`).
+fn contract_bindings(
+    runtime: &Runtime,
+) -> we_contracts::bindings::ContractBindings<we_legacy::LegacyBindings> {
+    let legacy = we_legacy::LegacyBindings::install(runtime.layer(), runtime.view());
+    we_contracts::bindings::ContractBindings::new(legacy, runtime.view())
 }

@@ -380,7 +380,7 @@ fn screen_op(
     let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Undefined);
     let text = |v: &Value| -> String { v.js_string() };
     match target {
-        "routeStore.navigate" => {
+        "routeStore.navigate" | "navigation.navigate" => {
             // The options object rides beside `to` — `{query, replace, base}`
             // — and `$nav.baseDepth` merges on top at call time
             // (invoke.ts): the route the handler sits in wins.
@@ -409,15 +409,24 @@ fn screen_op(
                 replace,
             })
         }
-        "routeStore.setParam" | "routeStore.setUrlParam" => Some(ScreenOp::SetParam {
-            name: text(&arg(0)),
-            value: match arg(1) {
-                Value::Null | Value::Undefined => None,
-                v => Some(we_screen::param_text(&v)),
-            },
-            push: None,
-        }),
-        "routeStore.goBack" | "routeStore.back" => Some(ScreenOp::Back),
+        "routeStore.setParam" | "routeStore.setUrlParam" | "navigation.setParam" => {
+            Some(ScreenOp::SetParam {
+                name: text(&arg(0)),
+                value: match arg(1) {
+                    Value::Null | Value::Undefined => None,
+                    v => Some(we_screen::param_text(&v)),
+                },
+                // The contract's `{ push?: boolean }` third argument.
+                push: match arg(2) {
+                    Value::Obj(o) => match o.get("push") {
+                        Some(Value::Bool(b)) => Some(*b),
+                        _ => None,
+                    },
+                    _ => None,
+                },
+            })
+        }
+        "routeStore.goBack" | "routeStore.back" | "navigation.back" => Some(ScreenOp::Back),
         "routeStore.goForward" | "routeStore.forward" => Some(ScreenOp::Forward),
         "shellStore.openShellView" => Some(ScreenOp::OpenShellView {
             id: text(&arg(0)),
@@ -427,23 +436,40 @@ fn screen_op(
             },
         }),
         "shellStore.closeShellView" => Some(ScreenOp::CloseShellView),
-        "shellStore.openSpaceSettings" => Some(ScreenOp::OpenSpaceSettings {
-            tab: match arg(0) {
-                Value::Str(s) => Some(s.to_string()),
-                _ => None,
-            },
-            focus: match arg(1) {
-                Value::Str(s) => Some(s.to_string()),
-                _ => None,
-            },
-        }),
+        // `layout.toggleLane` — the contract's fold flip, as the lane is now.
+        "layout.toggleLane" => {
+            let lane = text(&arg(0));
+            let collapsed = screen.shell.lanes.get(&lane).is_some_and(|l| l.collapsed);
+            Some(ScreenOp::SetLaneCollapsed {
+                lane,
+                collapsed: !collapsed,
+            })
+        }
+        "shellStore.openSpaceSettings" | "shell.openSpaceSettings" => {
+            Some(ScreenOp::OpenSpaceSettings {
+                tab: match arg(0) {
+                    Value::Str(s) => Some(s.to_string()),
+                    _ => None,
+                },
+                focus: match arg(1) {
+                    Value::Str(s) => Some(s.to_string()),
+                    _ => None,
+                },
+            })
+        }
         "shellStore.toggleSpaceSettings" => Some(ScreenOp::ToggleSpaceSettings),
-        "shellStore.openTemplatePanel" => Some(ScreenOp::OpenTemplatePanel { id: text(&arg(0)) }),
-        "shellStore.closeTemplatePanel" => Some(ScreenOp::CloseTemplatePanel { id: text(&arg(0)) }),
-        "shellStore.setLaneCollapsed" => Some(ScreenOp::SetLaneCollapsed {
-            lane: text(&arg(0)),
-            collapsed: arg(1).truthy(),
-        }),
+        "shellStore.openTemplatePanel" | "viewState.openTemplatePanel" => {
+            Some(ScreenOp::OpenTemplatePanel { id: text(&arg(0)) })
+        }
+        "shellStore.closeTemplatePanel" | "viewState.closeTemplatePanel" => {
+            Some(ScreenOp::CloseTemplatePanel { id: text(&arg(0)) })
+        }
+        "shellStore.setLaneCollapsed" | "layout.setLaneCollapsed" => {
+            Some(ScreenOp::SetLaneCollapsed {
+                lane: text(&arg(0)),
+                collapsed: arg(1).truthy(),
+            })
+        }
         // A width that is not a number is stored as nothing (`set_lane_width`
         // refuses non-finite), as the TS guard does.
         "shellStore.setLaneWidth" => Some(ScreenOp::SetLaneWidth {
@@ -461,8 +487,10 @@ fn screen_op(
             name: "join_space".to_string(),
             open: arg(0).truthy(),
         }),
-        "shellStore.resetTemplateLayout" => Some(ScreenOp::ResetTemplateLayout),
-        "themeStore.setCurrentTheme" => Some(ScreenOp::SetCurrentTheme {
+        "shellStore.resetTemplateLayout" | "layout.resetTemplateLayout" => {
+            Some(ScreenOp::ResetTemplateLayout)
+        }
+        "themeStore.setCurrentTheme" | "appearance.applyTheme" => Some(ScreenOp::SetCurrentTheme {
             theme: text(&arg(0)),
         }),
         _ => None,
