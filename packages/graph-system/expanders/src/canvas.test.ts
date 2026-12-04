@@ -2287,6 +2287,23 @@ describe('a canvas that groups what each call found', () => {
     expect(edges).toEqual([]);
   });
 
+  it('asks the calls for no count they do not declare, rather than losing them to a refused read', async () => {
+    const asked: ExpanderQuery[] = [];
+    const { context: ctx } = context(tables() as never);
+    const query = ctx.query;
+    ctx.query = async (request: ExpanderQuery) => {
+      asked.push(request);
+      return query(request);
+    };
+
+    const { nodes } = await canvasSeed().seed({ ...options, counts: ['undeclared'] }, ctx);
+
+    const callRead = asked.find((q) => q.entity === 'CollectionBlock' && Array.isArray(q.where?.id));
+    expect(callRead).toBeDefined();
+    expect(callRead?.include).toBeUndefined();
+    expect(nodes.some((n) => n.id === CALL_NODE)).toBe(true);
+  });
+
   it('says on the closed node what it holds, and how much of that is still suggested', async () => {
     const { nodes } = await feed(tables(), { pending: ['found2'], group: { ...options.group, icon: 'phone' } });
 

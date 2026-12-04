@@ -618,6 +618,17 @@ export function canvasSeed(): SeedSource {
         ...(weighed && options.weigh?.signalTypeId ? { signals: true } : {}),
       });
       const orNothing = (fields: Record<string, unknown>) => (Object.keys(fields).length ? fields : undefined);
+      /**
+       * {@link cardFields} for a read of `entity` alone, kept to the relations it declares: a count over a
+       * relation it does not have refuses a one-entity read, and that would lose every row to save a number.
+       */
+      const declaredFields = (entity: string, weighed: boolean) => {
+        const relations = new Set((shapes.find((s) => s.name === entity)?.relations ?? []).map((r) => r.name));
+        const kept = Object.entries(cardFields(weighed)).filter(([key, spec]) =>
+          relations.has(key.startsWith('$') ? (spec as { from: string }).from : key),
+        );
+        return kept.length ? Object.fromEntries(kept) : undefined;
+      };
 
       /*
         The declared relations being followed — see `relations` in the options.
@@ -1179,13 +1190,8 @@ export function canvasSeed(): SeedSource {
           remove one can tell, before it is let go, that this one has been discussed. Not weighed: a weight
           is what orders cards, and nothing orders lines.
         */
-        // Read alone, so asked only for what the type declares: a count over a relation it does not
-        // have refuses a one-entity read, and that would take every line off the canvas to save a number.
-        const relations = new Set((shapes.find((s) => s.name === connections)?.relations ?? []).map((r) => r.name));
-        const counted = Object.entries(cardFields(false)).filter(([key, spec]) =>
-          relations.has(key.startsWith('$') ? (spec as { from: string }).from : key),
-        );
-        const include = counted.length ? Object.fromEntries(counted) : undefined;
+        // Read alone, so asked only for what the type declares — see `declaredFields`.
+        const include = declaredFields(connections, false);
         // Bounded by the cards drawn rather than by `limit`, which is per kind of card: at 200 a canvas
         // of a thousand cards showed a fifth of its lines, and nothing said so.
         const lineCap = Math.max(limit, ends.length * LINES_PER_CARD);
@@ -1256,7 +1262,7 @@ export function canvasSeed(): SeedSource {
           ? await read(
               group.entity,
               { id: [...cardsOf.keys()], ...group.where },
-              orNothing(cardFields()),
+              declaredFields(group.entity, true),
               scope,
               cardCap,
             )
