@@ -113,3 +113,13 @@ The recorder is two passes: capture first (theme untouched, asserted identical o
 route), then photography — each theme switch resolves through the registered id
 (`glow` → `coasys--glow`), verifies the applied `data-we-theme`/resolved id before
 shooting, and restores the capture theme after each route.
+
+## `coasys.bundle.json`
+
+The Coasys bundle the render gates and snapshot tests were recorded against
+(`bundles/coasys.bundle.json` at the head of the `port/split` stack). `dev`
+has since moved the real bundle onto the host contracts (#643/#644/#647,
+#661/#662); the gates keep this copy so a refactor still cannot move a pixel
+unnoticed, while the app (`cargo run -p we-app`) loads the live
+`bundles/coasys.bundle.json`. Re-recording the gates against the live bundle
+needs a fresh `snapshot.json` capture from the TS app.

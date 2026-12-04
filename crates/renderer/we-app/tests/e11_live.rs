@@ -22,7 +22,7 @@ use we_expr::Value;
 use we_screen::ScreenOp;
 use we_template::ResolvedNode;
 
-const BUNDLE: &str = include_str!("../../../../bundles/coasys.bundle.json");
+const BUNDLE: &str = include_str!("../../fixtures/coasys/coasys.bundle.json");
 
 struct Rig {
     _executor: kit::Executor,

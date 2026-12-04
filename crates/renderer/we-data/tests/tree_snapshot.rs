@@ -10,7 +10,7 @@ use we_template::{AppSpec, Bundle, LocalState, StaticHost};
 
 const BUNDLE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../bundles/coasys.bundle.json"
+    "/../fixtures/coasys/coasys.bundle.json"
 ));
 const SNAPSHOT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),

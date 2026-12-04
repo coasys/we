@@ -12,7 +12,7 @@ use we_ad4m::testkit as kit;
 use we_ad4m::SpaceRow;
 use we_app::live::{bundle_allowlist, connected_facts, live_space_app, DataMode, LiveSpace};
 
-const BUNDLE: &str = include_str!("../../../../bundles/coasys.bundle.json");
+const BUNDLE: &str = include_str!("../../fixtures/coasys/coasys.bundle.json");
 
 fn tree_text(live: &mut LiveSpace) -> String {
     we_template::normal_form(&live.app.session.resolve()).to_string()

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use we_expr::{parse, print};
 
 fn bundle_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../bundles/coasys.bundle.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/coasys/coasys.bundle.json")
 }
 
 /// Every `{"$": "…"}` source in the bundle, in document order.

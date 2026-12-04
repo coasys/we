@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! cargo run -p we-data --example offline-report -- \
-//!     --bundle ../../../bundles/coasys.bundle.json \
+//!     --bundle ../fixtures/coasys/coasys.bundle.json \
 //!     --snapshot tests/data/coasys-mini.json \
 //!     --route /space/demo
 //! ```
@@ -26,7 +26,7 @@ struct Args {
 
 fn args() -> Result<Args, String> {
     let mut out = Args {
-        bundle: PathBuf::from("../../../bundles/coasys.bundle.json"),
+        bundle: PathBuf::from("../fixtures/coasys/coasys.bundle.json"),
         snapshot: PathBuf::from("tests/data/coasys-mini.json"),
         route: "/space/demo".to_string(),
         store_map: None,

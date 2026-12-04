@@ -15,7 +15,7 @@ use we_template::{AppSpec, Bundle, LocalState, ResolvedChild, ResolvedNode, Stat
 
 const BUNDLE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../bundles/coasys.bundle.json"
+    "/../fixtures/coasys/coasys.bundle.json"
 ));
 const MINI: &str = include_str!("data/coasys-mini.json");
 const MAP: &str = include_str!("../data/storemap-offline.json");

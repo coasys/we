@@ -6,7 +6,7 @@ use we_template::Bundle;
 
 const BUNDLE_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../bundles/coasys.bundle.json"
+    "/../fixtures/coasys/coasys.bundle.json"
 );
 
 #[test]

@@ -19,7 +19,7 @@ use we_template::{Bundle, ResolvedChild, ResolvedNode};
 
 const BUNDLE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../bundles/coasys.bundle.json"
+    "/../fixtures/coasys/coasys.bundle.json"
 ));
 
 const W: f32 = 1280.0;

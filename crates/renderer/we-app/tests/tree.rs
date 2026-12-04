@@ -11,7 +11,7 @@ use we_template::{Bundle, SchemaNode, StoreBag};
 
 const BUNDLE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../bundles/coasys.bundle.json"
+    "/../fixtures/coasys/coasys.bundle.json"
 ));
 const SNAPSHOT: &str = include_str!("data/tree-snapshot.json");
 

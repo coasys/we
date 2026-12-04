@@ -9,7 +9,7 @@ use we_ad4m::connect::ConnectSettings;
 use we_ad4m::testkit as kit;
 use we_app::connected::{ConnectArgs, ConnectedApp};
 
-const BUNDLE: &str = include_str!("../../../../bundles/coasys.bundle.json");
+const BUNDLE: &str = include_str!("../../fixtures/coasys/coasys.bundle.json");
 
 type H<'a> = egui_kittest::Harness<'a, Option<ConnectedApp>>;
 

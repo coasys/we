@@ -5,7 +5,7 @@ use std::process::Command;
 #[test]
 fn prints_the_space_tree_outline() {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let bundle = format!("{manifest}/../../../bundles/coasys.bundle.json");
+    let bundle = format!("{manifest}/../fixtures/coasys/coasys.bundle.json");
     let snapshot = format!("{manifest}/../we-app/tests/data/tree-snapshot.json");
     let out = Command::new(env!("CARGO_BIN_EXE_we-cli"))
         .args(["--bundle", &bundle, "--snapshot", &snapshot])

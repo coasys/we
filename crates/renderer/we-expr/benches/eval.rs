@@ -7,7 +7,7 @@ use we_expr::{eval, parse, Expr, MapEnv};
 
 fn bundle_exprs() -> Vec<Expr> {
     let path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../bundles/coasys.bundle.json");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/coasys/coasys.bundle.json");
     let json: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).expect("read bundle"))
             .expect("bundle is json");

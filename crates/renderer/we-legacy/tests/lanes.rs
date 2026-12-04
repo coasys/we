@@ -153,7 +153,7 @@ fn a_space_template_sees_only_the_lanes_it_declares() {
 fn coasys_declares_the_lane_it_reads() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../bundles/coasys.bundle.json"
+        "/../fixtures/coasys/coasys.bundle.json"
     );
     let bundle: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();

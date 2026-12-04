@@ -104,7 +104,7 @@ mod tests {
     /// cannot answer is a query the live app refuses.
     #[test]
     fn every_bundle_scope_resolves() {
-        let text = include_str!("../../../../bundles/coasys.bundle.json");
+        let text = include_str!("../../fixtures/coasys/coasys.bundle.json");
         let bundle: Value = serde_json::from_str(text).unwrap();
         let mut scopes = Vec::new();
         fn walk(v: &Value, out: &mut Vec<(String, String)>) {

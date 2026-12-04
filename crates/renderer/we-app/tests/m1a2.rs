@@ -42,7 +42,7 @@ fn a_strict_harness_gets_a_strict_frame() {
 
 const BUNDLE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../bundles/coasys.bundle.json"
+    "/../fixtures/coasys/coasys.bundle.json"
 ));
 const SNAPSHOT: &str = include_str!("../../fixtures/coasys/snapshot.json");
 const SEED_MAP: &str = include_str!("../../we-data/data/storemap-offline.json");
