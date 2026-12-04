@@ -91,10 +91,14 @@ export interface SpaceStore {
   spaceStatus: Accessor<SpaceStatusView>;
   /**
    * The log of the code that syncs that space: the level shown, whether it follows (reads new lines
-   * every 2 seconds), whether lines were dropped, and the lines as text. See {@link SpaceLogView}.
+   * every 2 seconds), whether lines were dropped, and the lines as text: the newest 2,000, up to
+   * 512 KiB of text. See {@link SpaceLogView}.
    */
   spaceLog: Accessor<SpaceLogView>;
-  /** Show the Status section of space `id`; '' for none. It stops by itself when that space's settings close. */
+  /**
+   * Show the Status section of space `id`; '' for none. Settings that move straight to another space
+   * take it with them; it stops by itself when the settings close or show no space.
+   */
   watchSpaceStatus: (id: string) => void;
   /** Show log lines at `level` (`error`, `warn`, `info`, `debug`, `trace`) or more severe. */
   setSpaceLogLevel: (level: string) => void;

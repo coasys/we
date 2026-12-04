@@ -1327,7 +1327,8 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
  *
  * Choosing a tab also says whether Status is open, which is what reads the status and stops reading
  * it (`spaceStore.watchSpaceStatus`). It is not one of the sections a control elsewhere can open
- * the panel at, so it is only ever opened by its own click.
+ * the panel at, so it is only ever opened by its own click. The tab outlives a walk to another
+ * space in the docked panel, and the store's watch goes along with it.
  */
 const TABS = [
   { key: 'about', label: 'About' },

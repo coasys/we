@@ -5,9 +5,11 @@
  * The light comes from the sync state every dataset ref already carries. One space's status is read
  * at a time: the one whose Status section is open, every 5 seconds, else the space on screen while
  * Settings is open, every 30 seconds. Nothing is read for the other spaces. The log is read every 2
- * seconds while the Status section is open and following. Both stop as soon as their section closes.
+ * seconds while the Status section is open and following. Both stop as soon as their section closes,
+ * and a read starts only once the one before it answered. The open Status section goes with the
+ * settings when they move to another space, as the docked panel does when you walk between spaces.
  */
-import type { DatasetLogLevel, DatasetLogLine, DatasetStatus } from '@we/backend-shared';
+import type { DatasetLog, DatasetLogLevel, DatasetStatus } from '@we/backend-shared';
 import type { Accessor } from '@we/reactivity';
 
 import type { SpaceContext } from './context';
@@ -24,8 +26,14 @@ import {
 const STATUS_EVERY_MS = 5_000;
 const ON_SCREEN_STATUS_EVERY_MS = 30_000;
 const LOG_EVERY_MS = 2_000;
-/** As many lines as the backend's own ring holds. Older ones are dropped, and said to be. */
+/**
+ * As many lines, and as many bytes of their text (UTF-8, as the executor counts them), as the
+ * backend's own ring holds. Older lines are dropped, and said to be.
+ */
 const LOG_LINES_KEPT = 2_000;
+const LOG_BYTES_KEPT = 512 * 1024;
+
+const utf8 = new TextEncoder();
 
 const LOG_LEVELS: readonly DatasetLogLevel[] = ['error', 'warn', 'info', 'debug', 'trace'];
 
@@ -78,15 +86,35 @@ interface StatusRead {
   failed?: boolean;
 }
 
+interface KeptLine {
+  /** The line as shown: its time, level and text. */
+  text: string;
+  /** The bytes of its text alone, as the backend's ring counts them. */
+  bytes: number;
+}
+
 interface LogRead {
   /** The space and level the lines are for. */
   key: string;
-  lines: DatasetLogLine[];
-  next?: number;
+  lines: KeptLine[];
   dropped: boolean;
 }
 
 const EMPTY_LOG: LogRead = { key: '', lines: [], dropped: false };
+
+/** `prev` with the lines `got` read after it, less the oldest ones past the budget. The newest is always kept. */
+function appendLog(prev: LogRead, got: DatasetLog): LogRead {
+  const lines = [
+    ...prev.lines,
+    ...got.lines.map((line) => ({ text: logLineText(line), bytes: utf8.encode(line.text).byteLength })),
+  ];
+  let bytes = lines.reduce((sum, line) => sum + line.bytes, 0);
+  let first = 0;
+  while (lines.length - first > 1 && (lines.length - first > LOG_LINES_KEPT || bytes > LOG_BYTES_KEPT)) {
+    bytes -= lines[first++].bytes;
+  }
+  return { key: prev.key, lines: lines.slice(first), dropped: prev.dropped || got.dropped || first > 0 };
+}
 
 /**
  * Whether this agent may read the watched space's log: '' before the first answer, `open` once a
@@ -106,15 +134,65 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
   const [following, setFollowing] = signal(true);
   const [log, setLog] = signal<LogRead>(EMPTY_LOG);
   const [access, setAccess] = signal<LogAccess>('');
+  /** Where the next read of the log of `log().key` carries on. Nothing draws it, so it is no signal. */
+  let logNext: number | undefined;
 
   /** The space whose Status section is open: '' once its settings close. */
   const watching = memo(() => {
     const id = watched();
     return id && deps.settingsOpenFor() === id ? id : '';
   });
+
+  const watch = (id: string) => {
+    if (id === untrack(watched)) return;
+    // Whether the log may be read is asked again on each watch.
+    setAccess('');
+    // A space chosen anew is followed; set first, so its reads start once, following.
+    if (!untrack(following)) setFollowing(true);
+    setWatched(id);
+  };
+
+  /*
+    Settings that move from the watched space straight to another keep their Status section open
+    there — the docked panel survives walking between spaces, and so does its tab — so the watch
+    goes with them. Settings that close, or show no space for a moment (the panel then draws its
+    note in place of the tabs), end it; so does a watch for a space whose settings are not open.
+    The settings are only read while a space is watched.
+  */
+  let wasOpen = false;
   effect(() => {
-    if (watched() && !watching()) setWatched('');
+    const id = watched();
+    const shown = id ? deps.settingsOpenFor() : null;
+    const moved = wasOpen;
+    wasOpen = !!id && id === shown;
+    if (!id || wasOpen) return;
+    if (shown && moved) watch(shown);
+    else setWatched('');
   });
+
+  /**
+   * Calls `read` now and every `every` ms until the effect that called this ends, one read at a time:
+   * a slow read is not overlapped, so an older answer never lands after a newer one. `live` says
+   * whether the effect is still on; `stop` ends the reads early.
+   */
+  const poll = (every: number, read: (live: () => boolean, stop: () => void) => Promise<unknown>) => {
+    let alive = true;
+    let busy = false;
+    const timer = platform.timers.setInterval(() => tick(), every);
+    const stop = () => platform.timers.clearInterval(timer);
+    const tick = () => {
+      if (busy) return;
+      busy = true;
+      void read(() => alive, stop).finally(() => {
+        busy = false;
+      });
+    };
+    tick();
+    onCleanup(() => {
+      alive = false;
+      stop();
+    });
+  };
 
   /** The space on screen, while Settings shows its light, when it syncs. */
   const onScreen = memo(() => {
@@ -127,23 +205,16 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
     const every = watching() ? STATUS_EVERY_MS : ON_SCREEN_STATUS_EVERY_MS;
     const lifecycle = session.lifecycle();
     if (!id || !lifecycle?.status) return;
-    let alive = true;
-    const settle = (read: StatusRead) => {
-      if (!alive) return;
-      setReads({ ...untrack(reads), [id]: read });
-      setNow(platform.now());
-    };
-    const read = () => {
-      lifecycle.status!(id).then(
+    poll(every, (live) => {
+      const settle = (read: StatusRead) => {
+        if (!live()) return;
+        setReads({ ...untrack(reads), [id]: read });
+        setNow(platform.now());
+      };
+      return lifecycle.status!(id).then(
         (status) => settle({ status }),
         () => settle({ ...untrack(reads)[id], failed: true }),
       );
-    };
-    read();
-    const timer = platform.timers.setInterval(read, every);
-    onCleanup(() => {
-      alive = false;
-      platform.timers.clearInterval(timer);
     });
   });
 
@@ -154,47 +225,32 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
     if (!id || !following() || !lifecycle?.languageLog) return;
     const key = `${id} ${minLevel}`;
     // Carry on from where a pause left off; start again for another space or level.
-    if (untrack(log).key !== key) setLog({ ...EMPTY_LOG, key });
+    if (untrack(log).key !== key) {
+      setLog({ ...EMPTY_LOG, key });
+      logNext = undefined;
+    }
     // A refused log is not asked for again until a space is watched anew.
     if (untrack(access) === 'refused') return;
-    let alive = true;
-    let busy = false;
-    const read = () => {
-      if (busy) return;
-      busy = true;
-      lifecycle.languageLog!(id, { after: untrack(log).next, minLevel })
+    poll(LOG_EVERY_MS, (live, stop) =>
+      lifecycle.languageLog!(id, { after: logNext, minLevel })
         .then((got) => {
-          if (!alive) return;
+          if (!live()) return;
           if (!got) {
             setAccess('refused');
-            platform.timers.clearInterval(timer);
+            stop();
             return;
           }
-          setAccess('open');
+          if (untrack(access) !== 'open') setAccess('open');
+          logNext = got.next;
           const prev = untrack(log);
-          const lines = [...prev.lines, ...got.lines];
-          const over = lines.length - LOG_LINES_KEPT;
-          setLog({
-            key,
-            lines: over > 0 ? lines.slice(over) : lines,
-            next: got.next,
-            dropped: prev.dropped || got.dropped || over > 0,
-          });
+          // Nothing new leaves the log, and the text drawn from it, as they are.
+          if (got.lines.length || (got.dropped && !prev.dropped)) setLog(appendLog(prev, got));
         })
         // A failed read is tried again on the next tick; the lines read so far stay.
         .catch(() => {
-          if (alive && !untrack(access)) setAccess('open');
-        })
-        .finally(() => {
-          busy = false;
-        });
-    };
-    read();
-    const timer = platform.timers.setInterval(read, LOG_EVERY_MS);
-    onCleanup(() => {
-      alive = false;
-      platform.timers.clearInterval(timer);
-    });
+          if (live() && !untrack(access)) setAccess('open');
+        }),
+    );
   });
 
   const spaceSync = memo(() => {
@@ -226,27 +282,24 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
     };
   });
 
-  const spaceLog = memo<SpaceLogView>(() => ({
-    available: !!session.lifecycle()?.languageLog && access() === 'open',
-    level: level(),
-    following: following(),
-    dropped: log().dropped,
-    text: log().lines.map(logLineText).join('\n'),
-  }));
+  const spaceLog = memo<SpaceLogView>(() => {
+    // Only the lines of the space and level shown: the log kept from another is not this one's.
+    const kept = log().key === `${watching()} ${level()}` ? log() : EMPTY_LOG;
+    return {
+      available: !!session.lifecycle()?.languageLog && access() === 'open',
+      level: level(),
+      following: following(),
+      dropped: kept.dropped,
+      text: kept.lines.map((line) => line.text).join('\n'),
+    };
+  });
 
   return {
     members: {
       spaceSync,
       spaceStatus,
       spaceLog,
-      watchSpaceStatus(id) {
-        if (id === untrack(watched)) return;
-        // Whether the log may be read is asked again on each watch.
-        setAccess('');
-        // A space chosen anew is followed; set first, so its reads start once, following.
-        if (!untrack(following)) setFollowing(true);
-        setWatched(id);
-      },
+      watchSpaceStatus: watch,
       setSpaceLogLevel(next) {
         if ((LOG_LEVELS as readonly string[]).includes(next)) setLevel(next as DatasetLogLevel);
       },

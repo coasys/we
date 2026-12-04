@@ -229,8 +229,14 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     logReads: { id: string; after?: number; minLevel?: string }[];
     openSettingsFor: (id: string | null) => void;
     openSettingsView: (open: boolean) => void;
-    /** What the backend answers next: a status, a log or null (refused), or an error it rejects with. */
-    answer: { status: DatasetStatus | Error; log: (after?: number) => DatasetLog | null | Error };
+    /**
+     * What the backend answers next: a status (or a promise of one, to hold a read open), a log or
+     * null (refused), or an error it rejects with.
+     */
+    answer: {
+      status: DatasetStatus | Error | Promise<DatasetStatus>;
+      log: (after: number | undefined, id: string) => DatasetLog | null | Error;
+    };
   }
 
   async function build(options: { withStatus?: boolean } = {}): Promise<Built> {
@@ -245,8 +251,8 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     const logReads: Built['logReads'] = [];
     const answer: Built['answer'] = {
       status: status(),
-      log: (after) => ({
-        lines: [{ seq: (after ?? 0) + 1, at: NOW, level: 'info', text: `line ${(after ?? 0) + 1}` }],
+      log: (after, id) => ({
+        lines: [{ seq: (after ?? 0) + 1, at: NOW, level: 'info', text: `${id} line ${(after ?? 0) + 1}` }],
         next: (after ?? 0) + 1,
         dropped: false,
       }),
@@ -259,11 +265,12 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
             status: (id) => {
               statusReads.push(id);
               const next = answer.status;
-              return next instanceof Error ? Promise.reject(next) : Promise.resolve({ ...next, id });
+              if (next instanceof Error) return Promise.reject(next);
+              return Promise.resolve(next).then((read) => ({ ...read, id }));
             },
             languageLog: (id, opts) => {
               logReads.push({ id, ...opts });
-              const next = answer.log(opts?.after);
+              const next = answer.log(opts?.after, id);
               return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
             },
           };
@@ -341,6 +348,85 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     await tick(10_000);
 
     expect(statusReads).toEqual([]);
+  });
+
+  it('reads again only once the last read answered, and drops an answer that comes after its section closed', async () => {
+    const { members, statusReads, openSettingsFor, answer } = await build();
+    let answerFirst!: (read: DatasetStatus) => void;
+    answer.status = new Promise<DatasetStatus>((resolve) => (answerFirst = resolve));
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+
+    // A read slower than the interval is not overlapped by the next one.
+    await tick(15_000);
+    expect(statusReads).toEqual(['ds-a']);
+
+    answer.status = status();
+    answerFirst(status());
+    await tick();
+    expect(members.spaceStatus().phase).toBe('ready');
+    await tick(5_000);
+    expect(statusReads).toEqual(['ds-a', 'ds-a']);
+
+    // Closed while a read is out: what it answers later changes nothing.
+    let answerLate!: (read: DatasetStatus) => void;
+    answer.status = new Promise<DatasetStatus>((resolve) => (answerLate = resolve));
+    await tick(5_000);
+    expect(statusReads).toHaveLength(3);
+    openSettingsFor(null);
+    answerLate(status({ outbound: { queuedDiffs: 3, queuedBytes: 900, parkedDiffs: 0 } }));
+    await tick(20_000);
+
+    expect(statusReads).toHaveLength(3);
+    expect(members.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
+  });
+
+  it('follows the settings to another space with Status open, and never shows or copies the last one’s log', async () => {
+    const { h, members, statusReads, logReads, openSettingsFor } = await build();
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+    members.followSpaceLog(false);
+    expect(members.spaceLog().text).toMatch(/ds-a line 1$/);
+
+    // The docked panel stays on Status as you walk to another space.
+    openSettingsFor('ds-b');
+    expect(members.spaceLog().text).toBe('');
+    expect(members.spaceLog().available).toBe(false);
+    await members.copySpaceLog();
+    expect(h.platform.copied).toEqual([]);
+
+    await tick();
+    expect(statusReads).toEqual(['ds-a', 'ds-b']);
+    expect(members.spaceStatus().phase).toBe('ready');
+    // Another space is followed afresh, from its own first line.
+    expect(members.spaceLog().following).toBe(true);
+    expect(logReads.at(-1)).toEqual({ id: 'ds-b', after: undefined, minLevel: 'info' });
+    expect(members.spaceLog()).toMatchObject({
+      available: true,
+      text: expect.stringMatching(/^\S+ INFO  ds-b line 1$/),
+    });
+
+    await tick(5_000);
+    expect(statusReads).toEqual(['ds-a', 'ds-b', 'ds-b']);
+  });
+
+  it('stops when the settings go to no space, and starts nothing for the next one', async () => {
+    const { members, statusReads, logReads, openSettingsFor } = await build();
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+
+    // The panel draws its "open a space" note, so the Status tab is gone with it.
+    openSettingsFor(null);
+    openSettingsFor('ds-b');
+    await tick(10_000);
+
+    expect(statusReads).toEqual(['ds-a']);
+    expect(logReads.map((r) => r.id)).toEqual(['ds-a']);
+    expect(members.spaceStatus().phase).toBe('off');
+    expect(members.spaceLog().text).toBe('');
   });
 
   it('says a failed read, keeping what an earlier one read', async () => {
@@ -468,6 +554,61 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     expect(lines[0]).toMatch(/ line 1001$/);
     expect(lines.at(-1)).toMatch(/ line 3000$/);
     expect(members.spaceLog().dropped).toBe(true);
+  });
+
+  it('keeps no more of the log than the backend’s ring holds, 512 KiB of text, dropping the oldest lines', async () => {
+    const { members, openSettingsFor, answer } = await build();
+    // 'é' is two bytes: each line is 100 KiB of text, as the ring counts it.
+    const big = 'é'.repeat(51_200);
+    answer.log = (after = 0) => ({
+      lines: [1, 2, 3].map((i) => ({ seq: after + i, at: NOW, level: 'info' as const, text: `${after + i} ${big}` })),
+      next: after + 3,
+      dropped: false,
+    });
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+    expect(members.spaceLog().dropped).toBe(false);
+
+    await tick(2_000);
+    const lines = members.spaceLog().text.split('\n');
+    // Six lines of a little over 100 KiB each: five fit, so the oldest goes.
+    expect(lines.map((line) => line.split(' ')[3])).toEqual(['2', '3', '4', '5', '6']);
+    expect(members.spaceLog().dropped).toBe(true);
+  });
+
+  it('keeps one line longer than the whole budget, as the newest there is', async () => {
+    const { members, openSettingsFor, answer } = await build();
+    answer.log = () => ({
+      lines: [
+        { seq: 1, at: NOW, level: 'info', text: 'short' },
+        { seq: 2, at: NOW, level: 'error', text: 'x'.repeat(600 * 1024) },
+      ],
+      next: 2,
+      dropped: false,
+    });
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+
+    expect(members.spaceLog().text).toMatch(/^\S+ ERROR x+$/);
+    expect(members.spaceLog().dropped).toBe(true);
+  });
+
+  it('leaves the log as it is when a read brings nothing new', async () => {
+    const { members, logReads, openSettingsFor, answer } = await build();
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+    const before = members.spaceLog();
+
+    answer.log = (after = 0) => ({ lines: [], next: after + 5, dropped: false });
+    await tick(2_000);
+    expect(members.spaceLog()).toBe(before);
+
+    // Where the next read carries on from still moves.
+    await tick(2_000);
+    expect(logReads.map((r) => r.after)).toEqual([undefined, 1, 6]);
   });
 
   it('copies the log to the clipboard', async () => {
