@@ -6,8 +6,10 @@
  * at a time: the one whose Status section is open, every 5 seconds, else the space on screen while
  * Settings is open, every 30 seconds. Nothing is read for the other spaces. The log is read every 2
  * seconds while the Status section is open and following. Both stop as soon as their section closes,
- * and a read starts only once the one before it answered. The open Status section goes with the
- * settings when they move to another space, as the docked panel does when you walk between spaces.
+ * and a read starts only once the one before it answered. A read lights its space only while that
+ * space is read: once the reads stop, the light comes from the sync state again. The open Status
+ * section goes with the settings when they move to another space, as the docked panel does when you
+ * walk between spaces.
  */
 import type { DatasetLog, DatasetLogLevel, DatasetStatus } from '@we/backend-shared';
 import type { Accessor } from '@we/reactivity';
@@ -204,6 +206,11 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
     const id = watching() || onScreen();
     const every = watching() ? STATUS_EVERY_MS : ON_SCREEN_STATUS_EVERY_MS;
     const lifecycle = session.lifecycle();
+    // A read is current only while its space is read: one no longer read could light its space from
+    // changes long since sent. The read of the space still read stays, as the last one seen.
+    const prev = untrack(reads);
+    const kept = id && lifecycle?.status && prev[id] ? { [id]: prev[id] } : {};
+    if (Object.keys(prev).some((key) => !(key in kept))) setReads(kept);
     if (!id || !lifecycle?.status) return;
     poll(every, (live) => {
       const settle = (read: StatusRead) => {

@@ -235,7 +235,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
      */
     answer: {
       status: DatasetStatus | Error | Promise<DatasetStatus>;
-      log: (after: number | undefined, id: string) => DatasetLog | null | Error;
+      log: (after: number | undefined, id: string) => DatasetLog | null | Error | Promise<DatasetLog | null>;
     };
   }
 
@@ -645,5 +645,67 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     openSettingsView(false);
     await tick(60_000);
     expect(statusReads).toHaveLength(2);
+  });
+
+  it('lights a space from a status read only while that read is current', async () => {
+    const { h, members, openSettingsFor, openSettingsView, answer } = await build();
+    answer.status = status({ outbound: { queuedDiffs: 3, queuedBytes: 900, parkedDiffs: 0 } });
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+    // While the Status section is open, the changes it read as waiting keep the light amber.
+    expect(members.spaceSync()['ds-a']).toEqual({ light: 'waiting', label: 'Syncing' });
+
+    // The settings close; sync then sends the changes, and the dataset says it is synced again.
+    openSettingsFor(null);
+    h.datasets.track({ ...(await h.datasets.get('ds-a')), syncState: 'syncing' });
+    h.datasets.track({ ...(await h.datasets.get('ds-a')), syncState: 'synced' });
+    await tick(60_000);
+    expect(members.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
+
+    // The same for the space on screen, read while Settings shows its light.
+    h.datasets.show('ds-a');
+    openSettingsView(true);
+    await tick();
+    expect(members.spaceSync()['ds-a']).toEqual({ light: 'waiting', label: 'Syncing' });
+    openSettingsView(false);
+    await tick(60_000);
+    expect(members.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
+  });
+
+  it('drops a late answer for the space the watch left, of its status and of its log', async () => {
+    const { members, statusReads, logReads, openSettingsFor, answer } = await build();
+    let answerA!: (read: DatasetStatus) => void;
+    let answerALog!: (log: DatasetLog) => void;
+    answer.status = new Promise<DatasetStatus>((resolve) => (answerA = resolve));
+    answer.log = () => new Promise<DatasetLog>((resolve) => (answerALog = resolve));
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+    expect(statusReads).toEqual(['ds-a']);
+    expect(logReads.map((r) => r.id)).toEqual(['ds-a']);
+
+    // The settings move to ds-b while the reads of ds-a are out.
+    answer.status = status({ sharedWith: 2 });
+    answer.log = (_after, id) => ({
+      lines: [{ seq: 1, at: NOW, level: 'info', text: `${id} line 1` }],
+      next: 1,
+      dropped: false,
+    });
+    openSettingsFor('ds-b');
+    await tick();
+    expect(statusReads).toEqual(['ds-a', 'ds-b']);
+    expect(logReads.map((r) => r.id)).toEqual(['ds-a', 'ds-b']);
+
+    // ds-a answers late, with changes waiting and another count of accounts: none of it is used.
+    answerA(status({ sharedWith: 7, outbound: { queuedDiffs: 3, queuedBytes: 900, parkedDiffs: 0 } }));
+    answerALog({ lines: [{ seq: 1, at: NOW, level: 'error', text: 'ds-a late' }], next: 1, dropped: false });
+    await tick();
+
+    const rows = members.spaceStatus().groups.flatMap((g) => g.rows);
+    expect(rows).toContainEqual({ label: 'Accounts on this computer', value: '2' });
+    expect(rows).not.toContainEqual({ label: 'Accounts on this computer', value: '7' });
+    expect(members.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
+    expect(members.spaceLog().text).toMatch(/^\S+ INFO  ds-b line 1$/);
   });
 });

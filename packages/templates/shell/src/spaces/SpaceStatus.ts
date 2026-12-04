@@ -45,7 +45,10 @@ const footnote = (text: string | ExpressionToken, color = 'text-faint'): SchemaN
   children: [text],
 });
 
-/** One group of rows: a title, then a label and its value on each line. */
+/**
+ * One group of rows: a title, then a label and its value on each line, in the footnote size the other
+ * space settings tabs give their details (a dataset's ID and address, a section's description).
+ */
 const group: SchemaNode = card([
   { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'group.title' }] },
   {
@@ -58,12 +61,13 @@ const group: SchemaNode = card([
         children: [
           {
             type: 'we-text',
-            props: { variant: 'body-sm', color: 'text-muted', flexShrink: 0 },
+            props: { variant: 'footnote', color: 'text-muted', flexShrink: '0' },
             children: [{ $: 'row.label' }],
           },
           {
             type: 'we-text',
-            props: { variant: 'body-sm', textAlign: 'end', wordBreak: 'break-word', minWidth: '0' },
+            // A long value (an error, an address) breaks onto more lines: the design system's default.
+            props: { variant: 'footnote', textAlign: 'end', minWidth: '0' },
             children: [{ $: 'row.value' }],
           },
         ],
