@@ -3,7 +3,7 @@
  * the lanes at the window's edges, what the content gives up and what is covered, and the actions
  * that rearrange panels without a drag — snap, fold, put a lane away, reveal, full screen, put every
  * panel away. The arithmetic is `kernels/dockLayout.ts`; this reads the registry, the window and the
- * arrangement, and hands their values to it. Part of `ShellStore` — see `../ShellStore.ts`.
+ * arrangement, and hands their values to it. Part of `LayoutStore` — see `../LayoutStore.ts`.
  */
 import { dockIsOffered } from '@shared/dockGating';
 import {
@@ -50,7 +50,6 @@ import {
   isFramed,
   onDockRegistryChanged,
 } from '@shared/registries/dockRegistry';
-import { homeLanes } from '@shared/registries/homeLanes';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
 import { templatePanelDockId } from '@shared/registries/templatePanels';
 import { type ChromeReserve, type DockAspect, type DockEdge, type DockSize } from '@we/module-shared';
@@ -58,10 +57,10 @@ import { type ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
 import type { PlatformDocument, PlatformPort } from '../../platform/port';
-import { type ShellHostState, type ShellStore } from '../ShellStore';
-import { type ShellArrangement } from './arrangement';
+import type { LayoutFrames, LayoutStore } from '../LayoutStore';
+import type { ShellStore } from '../ShellStore';
+import { type LayoutArrangement } from './arrangement';
 import { dockStyles } from './dockStyle';
-import { type ShellViews } from './views';
 
 /**
  * Read one of a dock's declared store keys.
@@ -108,17 +107,17 @@ function measureDockChrome(page: PlatformDocument, id: string): { x: number; y: 
   return x >= 0 && y >= 0 && x < outer.width && y < outer.height ? { x, y } : undefined;
 }
 
-export function createShellDocks(deps: {
+export function createLayoutDocks(deps: {
   reactivity: ReactivityPort;
   /**
    * The window the docks are sized against, its keys, the frames a panel lands over, and the
    * document the chrome insets are published on and drawn boxes measured in.
    */
   platform: Pick<PlatformPort, 'viewport' | 'listen' | 'frame' | 'document' | 'timers'>;
-  host: Pick<ShellHostState, 'appFrame' | 'appEdgeFrames' | 'laneFrames'>;
-  views: Pick<ShellViews, 'activeView' | 'setActiveView'>;
+  host: Pick<LayoutFrames, 'appFrame' | 'appEdgeFrames' | 'laneFrames' | 'homeLanes'>;
+  views: Pick<ShellStore, 'activeView' | 'closeView'>;
   arrangement: Pick<
-    ShellArrangement,
+    LayoutArrangement,
     | 'activation'
     | 'declarationFor'
     | 'declaredPanels'
@@ -135,8 +134,8 @@ export function createShellDocks(deps: {
   const page = platform.document;
   const { timers } = platform;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
-  const { appFrame, appEdgeFrames, laneFrames } = deps.host;
-  const { activeView, setActiveView } = deps.views;
+  const { appFrame, appEdgeFrames, laneFrames, homeLanes } = deps.host;
+  const { activeView, closeView } = deps.views;
   const {
     activation,
     declarationFor,
@@ -149,8 +148,12 @@ export function createShellDocks(deps: {
     sectionDockId,
     writePlacement,
   } = deps.arrangement;
-  // Docks are sized against the window, so the window is state. Tracked here rather than in each
-  // module because the whole point of the arrangement is that a module never does viewport maths.
+  /*
+    Docks are sized against the window, so the window is state. Tracked here rather than in each
+    module because the whole point of the arrangement is that a module never does viewport maths —
+    and the composition's one reading of it: whatever else asks how wide the window is (whether a
+    chat opens as a card, whether a lane keeps its width) reads it here, through the layout store.
+  */
   const [viewportSize, setViewport] = signal(platform.viewport());
   onCleanup(platform.listen('resize', () => setViewport(platform.viewport())));
   /*
@@ -981,7 +984,7 @@ export function createShellDocks(deps: {
   });
 
   const members: Pick<
-    ShellStore,
+    LayoutStore,
     | 'provideModuleGate'
     | 'dockGeometry'
     | 'contentInset'
@@ -1309,7 +1312,7 @@ export function createShellDocks(deps: {
         space's panel and not the settings page in front of it.
       */
       if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-      if (activeView()) setActiveView('');
+      if (activeView()) closeView();
       const before = dockBoxes()[id];
       // Out of sight before this, including closed a moment ago — a panel already in front, pressed
       // again, has nothing to point at.
@@ -1369,4 +1372,4 @@ export function createShellDocks(deps: {
   };
 }
 
-export type ShellDocks = ReturnType<typeof createShellDocks>;
+export type LayoutDocks = ReturnType<typeof createLayoutDocks>;

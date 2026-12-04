@@ -1,6 +1,7 @@
 import type { EntityManifestEntry, EntityManifestProperty } from '@we/backend-ad4m';
 import { toNeutralManifest } from '@we/backend-ad4m';
-import { type QueryIR, validateManifest, validateQueryAgainstManifest } from '@we/backend-shared';
+import { validateManifest, validateQueryAgainstManifest } from '@we/backend-shared';
+import { type QueryIR } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 // Terse builder for an AD4M-side property (only the fields under test vary).

@@ -116,21 +116,21 @@ export const CHROME_RAIL_WIDTH = '56px';
 const panelsToggle: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${IN_SPACE.$} && (shellStore.hasPanels || shellStore.panelsHidden)` },
+    condition: { $: `${IN_SPACE.$} && (layoutStore.hasPanels || layoutStore.panelsHidden)` },
     then: {
       type: '$if',
       props: {
-        condition: { $: 'shellStore.panelsHidden' },
+        condition: { $: 'layoutStore.panelsHidden' },
         then: railButton({
           icon: 'eye',
           tooltip: 'Show panels (Ctrl+\\)',
           active: true,
-          onClick: { $invoke: 'shellStore.togglePanelsHidden' },
+          onClick: { $invoke: 'layoutStore.togglePanelsHidden' },
         }),
         else: railButton({
           icon: 'eye-slash',
           tooltip: 'Hide panels (Ctrl+\\)',
-          onClick: { $invoke: 'shellStore.togglePanelsHidden' },
+          onClick: { $invoke: 'layoutStore.togglePanelsHidden' },
         }),
       },
     },
@@ -359,7 +359,7 @@ export const chromeRail: SchemaNode = {
           was the first answer: full screen means the app's own furniture is gone, and the way back
           is the panel's titlebar and the Escape key.
         */
-        styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" },
+        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
         transition: 'right var(--we-chrome-transition, 300ms) ease, top var(--we-chrome-transition, 300ms) ease',
       },
       /*

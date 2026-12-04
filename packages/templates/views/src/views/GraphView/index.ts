@@ -65,7 +65,7 @@ const schemaGraph: SchemaNode = {
     // before `select`, that press never reaches selection and clicking the background cannot clear it.
     behaviours: ['node-double-click', 'select', { type: 'drag-node' }, 'pan-zoom'],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     onNodeClick: selectNode,
     onSelectionChange: clearOnEmptySelection,
     onNodeDoubleClick: { $setLocal: 'cardOpen', value: true },
@@ -151,7 +151,7 @@ const knowledgeGraph: SchemaNode = {
       'pan-zoom',
     ],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     onNodeClick: selectNode,
     onSelectionChange: clearOnEmptySelection,
     onNodeDoubleClick: { $setLocal: 'cardOpen', value: true },
@@ -195,7 +195,7 @@ const contentGraph: SchemaNode = {
     // one behaviour ever sees the gesture. The panel's Open button still reaches a document here.
     behaviours: ['select', 'expand-on-double-click', 'pan-zoom'],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     onNodeClick: selectNode,
     onSelectionChange: clearOnEmptySelection,
     expandRequest,

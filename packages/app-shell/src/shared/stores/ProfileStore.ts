@@ -21,7 +21,7 @@ import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { Toasts } from '../toasts';
 import { uploadOf } from '../uploadOf';
 import type { AccountStore } from './AccountStore';
-import type { RuntimeStore } from './RuntimeStore';
+import type { ModelAdminStore } from './ModelAdminStore';
 import type { SessionStore } from './SessionStore';
 
 export interface ProfileStore {
@@ -157,7 +157,7 @@ function sameProfile(a: AgentProfileSummary | undefined, b: AgentProfileSummary 
  */
 const PERSON_MISS_RETRY_MS = 60_000;
 
-/** What the profile store reads of the runtime store: whether a first run asks about AI next. */
+/** What the profile store reads of the model-admin store: whether a first run asks about AI next. */
 export interface ProfileStoreDeps {
   reactivity: ReactivityPort;
   /** The host's first-screen gate: somebody else's profile waits for it. */
@@ -166,8 +166,8 @@ export interface ProfileStoreDeps {
   credential: Pick<Credential, 'confirmed' | 'touch' | 'read'>;
   /** What a failed write says, and where a module's `notify` lands. */
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'me' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
-  runtimeStore: Pick<RuntimeStore, 'openAiStep'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
+  modelAdminStore: Pick<ModelAdminStore, 'openAiStep'>;
   accountStore: Pick<AccountStore, 'syncDisplay'>;
   /** How a picture is scaled down and encoded before it is stored, and the clock a retry is timed on. */
   platform: Pick<PlatformPort, 'images' | 'now'>;
@@ -183,7 +183,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
   const { reactivity, firstScreen, credential, toasts } = deps;
   const { signal, memo, untrack, batch } = reactivity;
   const session = deps.sessionStore;
-  const runtime = deps.runtimeStore;
+  const modelAdmin = deps.modelAdminStore;
   const accounts = deps.accountStore;
   const { images, now } = deps.platform;
 
@@ -271,8 +271,29 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
    */
   const personMissedAt = new Map<string, number>();
 
+  /** Record that `did` speaks for `person`, and read the person's profile. */
+  function settlePerson(did: string, person: string): void {
+    personMissedAt.delete(did);
+    batch(() => {
+      personByKey.set(did, person);
+      const prev = untrack(resolvedPersons);
+      if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
+    });
+    void fetchProfile(person);
+  }
+
   function resolvePerson(did: string): void {
     if (!did || personAsked.has(did)) return;
+    // Who I am is the session's to say, from the read it made of who this device speaks for: none of
+    // my own DIDs is asked of the backend, so the person every list and check uses is that one answer.
+    // It is recorded as an answer would be, a turn later, so the people list holds my person too.
+    if (untrack(session.ownDids).includes(did)) {
+      const person = untrack(session.me)?.person;
+      if (!person || person === did) return;
+      personAsked.add(did);
+      void Promise.resolve().then(() => settlePerson(did, person));
+      return;
+    }
     const missedAt = personMissedAt.get(did);
     if (missedAt !== undefined && now() - missedAt < PERSON_MISS_RETRY_MS) return;
     const persons = untrack(session.backendPorts)?.persons;
@@ -286,13 +307,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
           personMissedAt.set(did, now());
           return;
         }
-        personMissedAt.delete(did);
-        batch(() => {
-          personByKey.set(did, person);
-          const prev = untrack(resolvedPersons);
-          if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
-        });
-        void fetchProfile(person);
+        settlePerson(did, person);
       })
       .catch((err) => {
         personAsked.delete(did);
@@ -708,7 +723,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
     // Always on: the account exists either way, and leaving someone on a spinner because a label
     // failed to write would be the worst of the available outcomes. To the AI step when there is
     // something to ask there (it finishes setting up itself), else straight to the app.
-    const asking = await runtime.openAiStep().catch((err) => {
+    const asking = await modelAdmin.openAiStep().catch((err) => {
       console.error('ProfileStore: could not decide whether to ask about AI', err);
       return false;
     });

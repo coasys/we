@@ -7,8 +7,8 @@
  * calls.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { type QueryOptions, routeQuery } from '@we/backend-shared';
 import { boundLivePool, createPredictions, getEntity, Space } from '@we/entities';
+import { type QueryOptions, routeQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { followLive } from '../src/shared/followLive';
@@ -81,7 +81,7 @@ describe("a composition's live reads", () => {
     await vi.waitFor(() => expect(currentSpace(host)?.name).toBe('Garden'));
     // The spaces list follows the space on screen live, through the same subscription.
     await vi.waitFor(() =>
-      expect((host.bag.navigation.mySpaces as () => { name?: string }[])().map((space) => space.name)).toEqual([
+      expect((host.chromeBag.shell.spaces as () => { name?: string }[])().map((space) => space.name)).toEqual([
         'Garden',
       ]),
     );

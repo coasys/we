@@ -4,7 +4,7 @@
  * The app's `chat-global`/`chat-space` declarations ride inside the same `declaredPanels()` list a
  * space template's `openPanel` resolves against — merged under the interface's, marked the app's by
  * identity (`isAppPanel`). A `viaTemplate` call that reached them opened a chat with template-chosen
- * inputs, where `chatStore.openChat` — the one way a template may ask for a chat — pins the scope
+ * inputs, where `shell.openChat` — the one way a template may ask for a chat — pins the scope
  * and fills the composer rather than sending.
  *
  * The chain is the real one: the real shell store, the app's real declarations merged the real way
@@ -19,7 +19,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { coasysApp } from '../../templates/cartridges/src/coasys/app';
 import { PanelHost, PanelSlot } from '../src/frameworks/solid/components/PanelHost';
-import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { activePanels } from '../src/shared/panelScope';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
@@ -27,10 +26,11 @@ import { provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, SPACE_TIER } from '../src/shared/registries/templateSurface';
 import { createChatStore } from '../src/shared/stores/ChatStore';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
-import { createShellStore } from '../src/shared/stores/ShellStore';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
+import { shellAndLayout } from './support/shellPorts';
 
 let agentChatMounts = 0;
 
@@ -86,27 +86,25 @@ afterEach(() => {
 });
 
 function mount() {
-  let store!: ShellStore;
+  let store!: ShellStore & LayoutStore;
   /** The space tier's bag — what a synced template's calls go through. */
-  let bag!: { viewState: Pick<ShellStore, 'openPanel'> };
+  let bag!: { viewState: Pick<ShellStore & LayoutStore, 'openPanel'> };
   const { container } = render(() => {
-    store = createShellStore({
-      reactivity: solidReactivity,
+    store = shellAndLayout(solidReactivity, {
       platform: createBrowserPlatform(),
-      host: shellHost,
       prompts: createHostPrompts(solidReactivity),
     });
     store.provideAgentDid(() => 'did:test:me');
-    bag = buildTemplateBag({ shellStore: store } as never, { grants: SPACE_TIER }) as never;
+    bag = buildTemplateBag({ shellStore: store, layoutStore: store } as never, { grants: SPACE_TIER }) as never;
     // `TemplatePanelBody` renders with the interface's own grants — this bag, in the test.
     release.push(provideTemplateBag(bag as never));
     const chatStore = createChatStore({
       reactivity: solidReactivity,
       platform: createBrowserPlatform(),
-      shellStore: store,
+      layoutStore: store,
     });
     return (
-      <StoreRegistryContext.Provider value={{ ...stores, shellStore: store, chatStore }}>
+      <StoreRegistryContext.Provider value={{ ...stores, shellStore: store, layoutStore: store, chatStore }}>
         {/* Every open instance's body, the way a frame's own PanelSlot draws it. */}
         <For each={store.panelInstances()}>{(instance) => <PanelSlot id={instance.id} />}</For>
         <PanelHost />
@@ -169,7 +167,7 @@ describe("a template's openPanel aimed at the app's chat panels", () => {
     expect(bag.viewState.openPanel('inspector', {})).not.toBe('');
     expect(store.panelInstances()).toHaveLength(1);
 
-    // And the host's own path in — `chatStore.openChat`'s, unmarked — still opens the chat.
+    // And the host's own path in — `shell.openChat`'s, unmarked — still opens the chat.
     expect(store.openPanel('chat-global', { prefill: 'x' }, { scope: 'app' })).not.toBe('');
     await vi.waitFor(() => expect(agentChatMounts).toBe(1), { timeout: 2000 });
   });

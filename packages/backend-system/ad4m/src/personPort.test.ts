@@ -3,6 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { createAd4mIdentityPort } from './identityPort';
 import { missingExecutorMethods, resetMissingExecutorMethods } from './missingMethods';
 import { createAd4mPersonPort, MISS_TTL_MS } from './personPort';
 
@@ -91,5 +92,34 @@ describe('createAd4mPersonPort', () => {
     expect(await persons.personOf(DESKTOP)).toBe(DESKTOP);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(missingExecutorMethods().map((m) => m.method)).toContain('identity.resolve');
+  });
+});
+
+/*
+  A backend offering both ports answers this device's own key with the person its status names
+  (`PersonPort`'s doc). These cases check the adapter's own mapping of what a client answers: given a
+  status and a resolution that agree, the two ports agree. They cannot show that an executor answers
+  the two calls consistently; the live conformance run is where an executor is asked.
+*/
+describe('personOf this device and the identity status', () => {
+  const client = (status: { did: string | null }, listed: Record<string, string>) => ({
+    identity: {
+      resolve: resolverFor(listed),
+      status: async () => ({ ...status, deviceKey: 'z6MkDesktop', keyId: status.did ? 'd1' : null }),
+      log: async () => ({ did: status.did, events: [] }),
+      devices: async () => [],
+    },
+  });
+
+  it('answers the person the status names', async () => {
+    const stub = client({ did: PERSON }, { [DESKTOP]: PERSON });
+    const status = await createAd4mIdentityPort(stub).status!();
+    expect(await createAd4mPersonPort(stub).personOf(DESKTOP)).toBe(status.did);
+  });
+
+  it('answers the key itself where the status names nobody', async () => {
+    const stub = client({ did: null }, {});
+    expect((await createAd4mIdentityPort(stub).status!()).did).toBeNull();
+    expect(await createAd4mPersonPort(stub).personOf(DESKTOP)).toBe(DESKTOP);
   });
 });

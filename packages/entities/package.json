@@ -29,7 +29,8 @@
   "dependencies": {
     "@we/backend-shared": "workspace:*",
     "@we/expressions": "workspace:*",
-    "@we/optimism": "workspace:*"
+    "@we/optimism": "workspace:*",
+    "@we/query": "workspace:*"
   },
   "peerDependencies": {},
   "devDependencies": {

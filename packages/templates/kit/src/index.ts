@@ -85,7 +85,7 @@ export {
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
-export { WORKFLOW, WORKFLOW_HISTORY } from './we/workflowView.ts';
+export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
   canvasEditing,
   canvasUndo,

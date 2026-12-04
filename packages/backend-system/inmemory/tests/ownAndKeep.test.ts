@@ -98,6 +98,28 @@ describe('a delete of the invoker’s own record', () => {
     expect(effectSummary(OPERATIONS.takeOff as never)).toMatchObject({ destructive: false });
   });
 
+  it('counts a record written under any of the invoker’s DIDs as theirs, and nobody else’s', async () => {
+    const PHONE = 'did:test:my-phone';
+    author = PHONE;
+    const fromPhone = await model('Signal').create(dataset, { signalTypeId: 'like', value: 1 });
+    author = OTHER;
+    const theirs = await model('Signal').create(dataset, { signalTypeId: 'like', value: 1 });
+    author = ME;
+    const invokerDids = [ME, PHONE, 'did:test:person'];
+    await runOperation('demo.takeBack', { id: fromPhone.id }, { dataset, invoker: ME, invokerDids });
+    await expect(
+      runOperation('demo.takeBack', { id: theirs.id }, { dataset, invoker: ME, invokerDids }),
+    ).rejects.toMatchObject({ class: 'precondition', code: 'notOwn' });
+    expect((await model('Signal').findAll(dataset)).map((r) => r.id)).toEqual([theirs.id]);
+  });
+
+  it('refuses a list of the invoker’s DIDs holding anything but DIDs', async () => {
+    const mine = await model('Signal').create(dataset, { signalTypeId: 'like', value: 1 });
+    await expect(
+      runOperation('demo.takeBack', { id: mine.id }, { dataset, invoker: ME, invokerDids: [ME, ''] }),
+    ).rejects.toMatchObject({ class: 'static', code: 'malformed' });
+  });
+
   it('is not destructive, and an ordering that keeps its members is not either', () => {
     expect(effectSummary(OPERATIONS.takeBack as never)).toMatchObject({
       entities: { Signal: ['deleteOwn'] },

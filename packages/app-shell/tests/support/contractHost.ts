@@ -26,7 +26,7 @@ import { getEntity, runOperation } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
-import { HOST_CONTRACTS } from '@we/schema-shared';
+import { HOST_CONTRACTS, REACTIVE_ACCESSOR } from '@we/schema-shared';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -34,11 +34,8 @@ import { createFirstScreen, type FirstScreen } from '../../src/shared/firstScree
 import { plainLiveTemplates } from '../../src/shared/liveTemplate';
 import { createTestPlatform } from '../../src/shared/platform/testPlatform';
 import type { PlatformAdapter } from '../../src/shared/platform/types';
-import { createAppFrame } from '../../src/shared/registries/appFrame';
 import { DEFAULT_APP_ID } from '../../src/shared/registries/appTemplates';
-import { createLaneFrames } from '../../src/shared/registries/homeLanes';
 import { moduleRegistry } from '../../src/shared/registries/moduleRegistry';
-import { createPanelInstances } from '../../src/shared/registries/panelInstances';
 import { setTemplatePanels } from '../../src/shared/registries/templatePanels';
 import {
   buildTemplateBag,
@@ -58,6 +55,8 @@ export interface WorldRecord {
   id: string;
   fields: Record<string, unknown>;
   relations?: Record<string, string[]>;
+  /** Who wrote it, where that is not the viewing person: a space somebody else made, say. */
+  author?: string;
 }
 
 /** A person's published profile: what they said about themselves. */
@@ -482,10 +481,6 @@ function projected(path: string, value: unknown): unknown {
         if (picked.kind === 'joinable') picked.name = HOST;
         return { ...picked, ...(links.length ? { $links: links } : {}) };
       });
-    case 'navigation.mySpaces':
-      return (value as Record<string, unknown>[])
-        .map((space) => pick(space, ['id', 'name']))
-        .sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
     case 'identity.ownProfile':
       return value ? pick(value, PROFILE_KEYS) : null;
     case 'identity.mutedDids':
@@ -560,10 +555,12 @@ function projected(path: string, value: unknown): unknown {
       return byFlow(value, (detail) => {
         const d = detail as Record<string, unknown>;
         return {
-          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'fits', 'recordsLoaded']),
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsLoaded']),
+          definition: pick(d.definition, ['states', 'transitions', 'entities']),
           steps: (d.steps as Record<string, unknown>[]).map((step) =>
             pick(step, ['name', 'final', 'approvals', 'approverKind']),
           ),
+          transitions: (d.transitions as Record<string, unknown>[]).map((move) => pick(move, ['from', 'to'])),
           records: (d.records as Record<string, unknown>[]).map((row) => ({
             ...pick(row, ['record', 'state', 'stalled']),
             walk: (row.walk as Record<string, unknown>[]).map((step) => pick(step, ['name', 'at'])),
@@ -572,7 +569,7 @@ function projected(path: string, value: unknown): unknown {
           })),
         };
       });
-    case 'workflows.history':
+    case 'workflows.moves':
       return byFlow(value, (records) =>
         Object.fromEntries(
           Object.entries(records as Record<string, Record<string, unknown>[]>).map(([record, moves]) => [
@@ -638,7 +635,7 @@ function decodeArg(host: Host, value: unknown): unknown {
     const [member, ...path] = (value as { $read: [string, ...(string | number)[]] }).$read;
     return path.reduce<unknown>(
       (at, key) => (at as Record<string | number, unknown> | undefined)?.[key],
-      host.untrack(() => read(host.bag, member)),
+      host.untrack(() => read(host.bag, member, host.chromeBag)),
     );
   }
   if (value && typeof value === 'object' && '$file' in value) {
@@ -671,9 +668,13 @@ export interface Host {
   untrack: ReactivityPort['untrack'];
 }
 
-function read(bag: Stores, path: string): unknown {
+function read(bag: Stores, path: string, chrome?: Stores): unknown {
   const [namespace, member] = path.split('.');
-  const value = bag[namespace]?.[member];
+  /*
+    A member a space template is not granted — the person's list of spaces, `spaces` — is read as the
+    app's own chrome reads it: what the contract fixes is the value, and who may read it is its group.
+  */
+  const value = bag[namespace]?.[member] ?? chrome?.[namespace]?.[member];
   if (value === undefined) throw new Error(`${path} is not a member this host provides`);
   return typeof value === 'function' ? (value as () => unknown)() : value;
 }
@@ -683,7 +684,7 @@ const snapshot = (host: Host, path: string): string =>
     plain(
       projected(
         path,
-        host.untrack(() => read(host.bag, path)),
+        host.untrack(() => read(host.bag, path, host.chromeBag)),
       ),
     ),
   );
@@ -742,9 +743,6 @@ export const neutralContractHost: ContractHostKit = {
     const [first, ...rest] = entries;
     const platform = createTestPlatform({ url: first });
     for (const entry of rest) platform.history.push(entry);
-    const { appFrame, appEdgeFrames } = createAppFrame(reactivity);
-    const { laneFrames } = createLaneFrames(reactivity);
-    const { publishPanelInstances } = createPanelInstances(reactivity);
     const ignore = () => {};
     return {
       reactivity,
@@ -753,7 +751,6 @@ export const neutralContractHost: ContractHostKit = {
       firstScreen: createFirstScreen({ signal: reactivity.signal }),
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
-      shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances },
       spaceHost: { signalOrder: createSignalOrder(reactivity) },
       close: () => {},
     };
@@ -830,7 +827,16 @@ export async function backendFor(world: ContractWorld) {
       // dataset's id, and for a shared space by its shared id too.
       const link =
         record.entity === 'Space' && space ? { uuid: space.id, ...(space.shared ? { url: space.id } : {}) } : {};
-      await getEntity(record.entity).create(handle, { ...record.fields, ...link } as never, { id: record.id } as never);
+      actingAs = record.author;
+      try {
+        await getEntity(record.entity).create(
+          handle,
+          { ...record.fields, ...link } as never,
+          { id: record.id } as never,
+        );
+      } finally {
+        actingAs = undefined;
+      }
     }
     for (const record of records) {
       for (const [relation, ids] of Object.entries(record.relations ?? {})) {
@@ -959,8 +965,8 @@ export function compose(
           throw new Error(`${name}: "${options.dataset}" names no dataset this host holds`);
         const dataset = named ?? registry.datasetStore.currentDataset()?.handle;
         if (!invoker || !dataset) throw new Error(`${name} has nobody signed in, or no space to run in`);
-        const recordUndo = registry.historyStore.recorder(options?.history, { dataset, invoker }, name);
-        return registry.operations.invoke(name, params, { dataset, invoker, ...(recordUndo ? { recordUndo } : {}) });
+        const recordUndo = registry.historyStore.recorder(options?.history, { dataset }, name);
+        return registry.operations.invoke(name, params, { dataset, ...(recordUndo ? { recordUndo } : {}) });
       },
     };
     const withOps = { ...registry, ops } as unknown as Stores;
@@ -1055,9 +1061,13 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   }
   worldMade = madeBy(input.world);
   worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
-  worldWorkflows = new Set(
-    (input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
-  );
+  worldWorkflows = new Set([
+    ...(input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
+    // A workflow the case itself saves is the world's too, by the name the case gave it.
+    ...[...(input.setup ?? []), ...(input.action ? [{ action: input.action, args: input.args ?? [] }] : [])]
+      .filter((step) => step.action === 'workflows.save')
+      .map((step) => (step.args[0] as { name?: string } | undefined)?.name ?? ''),
+  ]);
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed({
     ...SEED,
@@ -1125,7 +1135,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       for (const path of STATE_MEMBERS) {
         let last = snapshot(host, path);
         env.reactivity.effect(() => {
-          const now = JSON.stringify(plain(projected(path, read(host.bag, path))));
+          const now = JSON.stringify(plain(projected(path, read(host.bag, path, host.chromeBag))));
           if (now !== last) changed.add(path);
           last = now;
         });
@@ -1178,5 +1188,54 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     provideSeed(SEED as never);
     env.close();
     await tick(50);
+  }
+}
+
+/**
+ * Every state member a space template can read, as it reads it, once a host over `world` has booted
+ * at `address` and settled: by the name the template writes (`navigation.viewNav`,
+ * `spaceStore.firstScreenOpen`), each as plain JSON. What a template can learn there and nothing else — for
+ * a test asking whether something outside the space on screen shows through.
+ */
+export async function spaceTierReads(world: ContractWorld, address: string): Promise<Record<string, string>> {
+  worldMade = madeBy(world);
+  provideSeed({ ...SEED } as never);
+  const env = neutralContractHost.open([address]);
+  const ports = await backendFor(world);
+  const { host, dispose } = compose(env, ports, world.prompts);
+  try {
+    const session = host.stores.sessionStore as { bootState: () => string };
+    const started = Date.now();
+    while (session.bootState() !== 'ready') {
+      if (Date.now() - started > 8000) throw new Error('the host never finished booting');
+      await tick(20);
+    }
+    env.firstScreen.answered();
+    env.firstScreen.drawn();
+    await settle(host);
+    await tick(300);
+    await settle(host);
+    const out: Record<string, string> = {};
+    host.untrack(() => {
+      for (const [namespace, members] of Object.entries(host.bag)) {
+        if (!members || typeof members !== 'object') continue;
+        for (const [member, value] of Object.entries(members)) {
+          if (typeof value !== 'function' || !(value as { [REACTIVE_ACCESSOR]?: boolean })[REACTIVE_ACCESSOR]) continue;
+          try {
+            // A record's write stamp is the backend's, and differs between any two runs.
+            out[`${namespace}.${member}`] =
+              JSON.stringify(plain((value as () => unknown)()), (key, v: unknown) =>
+                key === 'timestamp' ? undefined : v,
+              ) ?? 'undefined';
+          } catch (error) {
+            out[`${namespace}.${member}`] = `threw ${(error as Error).message}`;
+          }
+        }
+      }
+    });
+    return out;
+  } finally {
+    dispose();
+    env.close();
   }
 }

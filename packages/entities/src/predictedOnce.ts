@@ -10,13 +10,8 @@
  * every live read uses (`withPredictedPages`): drawn at once, and once the run has landed, retired by
  * the next read that carries the write — the read the holder triggers when it does.
  */
-import {
-  createLiveQuery,
-  type EntityClass as BackendEntityClass,
-  type LivePage,
-  type LiveQuery,
-  type QueryOptions,
-} from '@we/backend-shared';
+import { type EntityClass as BackendEntityClass } from '@we/backend-shared';
+import { createLiveQuery, type LivePage, type LiveQuery, type QueryOptions } from '@we/query';
 
 import { getEntity } from './entityRegistry';
 import { withPredictedPages } from './predictions/live';

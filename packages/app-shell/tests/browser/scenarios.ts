@@ -2670,6 +2670,8 @@ const coasysTreeDna = (): Scenario => {
             retired: false,
           },
         ],
+      },
+      policyStore: {
         policy: {
           loaded: true,
           sentences: ['Members can make anything.', 'People can change and delete what they made.'],
@@ -2699,10 +2701,16 @@ const coasysTreeDna = (): Scenario => {
         ],
         // As the record catalog answers it: the plumbing is WE's, so only the other app's class is foreign.
         declared: [
-          { name: 'Hive', source: 'space', plumbing: false, properties: ['name', 'frames'] },
+          { name: 'Hive', source: 'space', plumbing: false, properties: ['name', 'frames'], shapeId: 'shape-hive' },
           { name: 'Placement', source: 'core', plumbing: true, properties: [] },
           { name: 'TaskBlock', source: 'core', plumbing: false, properties: [] },
-          { name: 'Question', source: 'foreign', plumbing: false, properties: [] },
+          {
+            name: 'Question',
+            source: 'foreign',
+            plumbing: false,
+            properties: [],
+            targetClass: 'conv://Question',
+          },
         ],
         displays: {
           Question: { label: 'Question', icon: 'cube', fields: [] },
@@ -3037,14 +3045,9 @@ const spaceSettingsRows = (): Scenario => {
     kind: 'shared',
     loading: false,
     canAdminister: true,
-    modules: [],
-    views: [],
-    usesSections: true,
     location: null,
     defaultTemplateId: '',
     defaultThemeId: '',
-    templateOverride: '',
-    themeOverride: '',
   });
   const settingRow = (key: string, label: string, value: boolean) => ({
     id: `call.${key}`,
@@ -3068,6 +3071,12 @@ const spaceSettingsRows = (): Scenario => {
       spaceStore: {
         get spaces() {
           return [spaceRow()];
+        },
+        // What WE's settings show of the space beside its row: built afresh too, as a memo makes it.
+        get spaceFeatures() {
+          return {
+            'space-1': { modules: [], views: [], usesSections: true, templateOverride: '', themeOverride: '' },
+          };
         },
         mutedDids: [],
         members: [],
@@ -3129,17 +3138,15 @@ const spacePeople = (): Scenario => ({
           kind: 'shared',
           loading: false,
           canAdminister: true,
-          modules: [],
-          views: [],
-          usesSections: true,
           location: null,
         },
       ],
+      spaceFeatures: { 'space-1': { modules: [], views: [], usesSections: true } },
       spaceModuleSettings: [],
       myModuleSettings: [],
       agentModuleSettings: [],
-      policy: { loaded: true, preset: 'community', sentences: [] },
     },
+    policyStore: { policy: { loaded: true, preset: 'community', sentences: [] } },
   },
 });
 

@@ -78,9 +78,8 @@ export const storeEntries: StoreEntry[] = [
       canRestartNetwork: { type: 'boolean' },
       canManageApps: { type: 'boolean' },
       canManageLanguages: { type: 'boolean' },
-      canManageAi: { type: 'boolean' },
-      canConfigureAi: { type: 'boolean' },
       canConfigureExecutor: { type: 'boolean' },
+      executorOnServer: { type: 'boolean' },
       unsupportedCapabilities: { type: 'array', properties: ['name', 'firstSeen'] },
       mcpEnabled: { type: 'boolean' },
       mcpPort: { type: 'number' },
@@ -92,6 +91,57 @@ export const storeEntries: StoreEntry[] = [
       canBackUp: { type: 'boolean' },
       logLevels: { type: 'array', properties: ['crate', 'level'] },
       backupStatus: { type: 'string' },
+      languages: { type: 'array', properties: ['address', 'name', 'system'] },
+      trustedAgents: { type: 'array' },
+      authorizedApps: {
+        type: 'array',
+        properties: ['id', 'name', 'description', 'url', 'iconUrl', 'capabilities', 'revoked'],
+      },
+      networkMetrics: { type: 'string' },
+      peerInfos: { type: 'array' },
+      peerInfosReadable: { type: 'string' },
+      pending: { type: 'array' },
+      error: { type: 'string' },
+      pendingConsent: { type: 'object', properties: ['kind', 'title', 'message', 'app', 'peerId'] },
+      consentSecret: { type: 'string' },
+    },
+    actions: [
+      'setMcpEnabled',
+      'setMcpPort',
+      'setLogLevel',
+      'removeLogLevel',
+      'exportDatabase',
+      'importDatabase',
+      'restartExecutor',
+      'setExecutorConfigValue',
+      'loadExecutorLogTail',
+      'loadLanguages',
+      'installLanguage',
+      'removeLanguage',
+      'loadTrustedAgents',
+      'trustAgent',
+      'untrustAgent',
+      'loadAuthorizedApps',
+      'revokeApp',
+      'removeApp',
+      'loadNetworkMetrics',
+      'copyNetworkMetrics',
+      'restartNetwork',
+      'loadPeerInfos',
+      'copyPeerInfos',
+      'addPeerInfos',
+      'approveConsent',
+      'denyConsent',
+      'dismissConsentSecret',
+    ],
+  },
+  {
+    name: 'modelAdminStore',
+    state: {
+      pending: { type: 'array' },
+      error: { type: 'string' },
+      canManageAi: { type: 'boolean' },
+      canConfigureAi: { type: 'boolean' },
       aiModels: {
         type: 'array',
         properties: [
@@ -192,30 +242,8 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
       aiSetupOptions: { type: 'array' },
-      languages: { type: 'array', properties: ['address', 'name', 'system'] },
-      trustedAgents: { type: 'array' },
-      authorizedApps: {
-        type: 'array',
-        properties: ['id', 'name', 'description', 'url', 'iconUrl', 'capabilities', 'revoked'],
-      },
-      networkMetrics: { type: 'string' },
-      peerInfos: { type: 'array' },
-      peerInfosReadable: { type: 'string' },
-      pending: { type: 'array' },
-      error: { type: 'string' },
-      pendingConsent: { type: 'object', properties: ['kind', 'title', 'message', 'app', 'peerId'] },
-      consentSecret: { type: 'string' },
     },
     actions: [
-      'setMcpEnabled',
-      'setMcpPort',
-      'setLogLevel',
-      'removeLogLevel',
-      'exportDatabase',
-      'importDatabase',
-      'restartExecutor',
-      'setExecutorConfigValue',
-      'loadExecutorLogTail',
       'loadAiModels',
       'loadAiTasks',
       'newAiModel',
@@ -244,24 +272,6 @@ export const storeEntries: StoreEntry[] = [
       'removeLocalAi',
       'skipAiSetup',
       'finishAiSetup',
-      'loadLanguages',
-      'installLanguage',
-      'removeLanguage',
-      'loadTrustedAgents',
-      'trustAgent',
-      'untrustAgent',
-      'loadAuthorizedApps',
-      'revokeApp',
-      'removeApp',
-      'loadNetworkMetrics',
-      'copyNetworkMetrics',
-      'restartNetwork',
-      'loadPeerInfos',
-      'copyPeerInfos',
-      'addPeerInfos',
-      'approveConsent',
-      'denyConsent',
-      'dismissConsentSecret',
     ],
   },
   {
@@ -272,10 +282,7 @@ export const storeEntries: StoreEntry[] = [
       // the wrong name while rejecting the right one.
       datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
-      currentDatasetCid: { type: 'string' },
       currentDatasetEntities: { type: 'array' },
-      currentDatasetEntitiesLoaded: { type: 'boolean' },
-      joinedSpaceCids: { type: 'array' },
       systemDatasetUuids: { type: 'array' },
       rootDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       personalDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
@@ -286,7 +293,7 @@ export const storeEntries: StoreEntry[] = [
       marketplaceConfigured: { type: 'boolean' },
       marketplaceJoined: { type: 'boolean' },
     },
-    actions: ['reorderDatasets'],
+    actions: [],
   },
   {
     name: 'profileStore',
@@ -393,7 +400,6 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'spaceStore',
     state: {
-      mySpaces: { type: 'array', model: 'Space' },
       spaceGate: { type: 'string' },
       spacePath: { type: 'string' },
       joiningSpace: { type: 'string' },
@@ -411,28 +417,22 @@ export const storeEntries: StoreEntry[] = [
           'kind',
           'loading',
           'canAdminister',
-          'modules',
-          'views',
-          'usesSections',
           'discovery',
           'location',
           'defaultTemplateId',
           'defaultThemeId',
-          'templateOverride',
-          'themeOverride',
         ],
       },
+      spaceFeatures: { type: 'object' },
       spaceInvites: { type: 'object' },
       memberDids: { type: 'array' },
       spaceDefaultTemplateId: { type: 'string' },
       spaceDefaultThemeId: { type: 'string' },
       currentSpace: { type: 'object', model: 'Space' },
       foreignSpacePrefill: { type: 'object', properties: ['name', 'description', 'avatar'] },
-      missingModules: { type: 'array' },
       activeModules: {
         type: 'array',
       },
-      canAdministerCurrentSpace: { type: 'boolean' },
       moduleInstallSettings: {
         type: 'array',
         properties: ['id', 'name', 'description', 'icon', 'installed', 'surface', 'switchable', 'capabilities'],
@@ -483,31 +483,35 @@ export const storeEntries: StoreEntry[] = [
         type: 'array',
         properties: ['id', 'name', 'slug', 'semantic', 'reflexive', 'appliesTo', 'icon', 'color', 'retired'],
       },
-      policy: { type: 'object', properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences'] },
-      unreadNodeIds: { type: 'array' },
-      myMentions: { type: 'array', properties: ['id', 'author', 'createdAt', 'verdict'] },
     },
     actions: [
       'createSpace',
       'shareSpace',
-      'uploadFile',
       'joinSpace',
       'initializeAsWeSpace',
       'removeSpace',
       'prepareSpaceImage',
-      'createRole',
-      'grantRole',
-      'revokeRole',
-      'setPolicyPreset',
       'navigateToSpace',
       'openRecordRef',
       'copyShareLink',
       'copyGuestLink',
-      'exportInterpretationLog',
       'setModuleInstalled',
       'setModuleVisible',
       'launchModule',
     ],
+  },
+  {
+    name: 'interpretationStore',
+    state: {},
+    actions: ['exportInterpretationLog'],
+  },
+  {
+    name: 'policyStore',
+    state: {
+      canAdministerCurrentSpace: { type: 'boolean' },
+      policy: { type: 'object', properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences'] },
+    },
+    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset'],
   },
   {
     name: 'shapeStore',
@@ -583,7 +587,6 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'editorStore',
     state: {
-      isReadOnly: { type: 'boolean' },
       pickerOpen: { type: 'boolean' },
       pickerAction: { type: 'string' },
       pickerDefaultName: { type: 'string' },
@@ -600,8 +603,6 @@ export const storeEntries: StoreEntry[] = [
       joinSpaceOpen: { type: 'boolean' },
       joinSpaceLink: { type: 'string' },
       pendingScreenSources: { type: 'array' },
-      collapsedLanes: { type: 'array' },
-      customisingLayout: { type: 'boolean' },
     },
     actions: [
       'openView',
@@ -612,9 +613,15 @@ export const storeEntries: StoreEntry[] = [
       'openJoinSpace',
       'chooseScreenSource',
       'scrollToId',
-      'toggleLane',
-      'setLaneCollapsed',
     ],
+  },
+  {
+    name: 'layoutStore',
+    state: {
+      collapsedLanes: { type: 'array' },
+      customisingLayout: { type: 'boolean' },
+    },
+    actions: ['toggleLane', 'setLaneCollapsed'],
   },
   {
     name: 'chatStore',
@@ -653,8 +660,7 @@ export const storeEntries: StoreEntry[] = [
       runs: { type: 'object' },
       byRecord: { type: 'object' },
       details: { type: 'object' },
-      history: { type: 'object' },
-      definitions: { type: 'object' },
+      moves: { type: 'object' },
       active: {
         type: 'array',
         properties: [
@@ -672,7 +678,7 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
     },
-    actions: ['loadHistory', 'start', 'move', 'withdraw', 'saveWorkflow', 'deleteWorkflow'],
+    actions: ['loadMoves', 'start', 'move', 'withdraw', 'save', 'remove'],
   },
   {
     name: 'identityStore',
@@ -694,7 +700,7 @@ export const storeEntries: StoreEntry[] = [
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
     },
-    actions: ['open', 'makeIdentity', 'startWithoutIdentity'],
+    actions: ['makeIdentity', 'startWithoutIdentity'],
   },
   {
     name: 'deviceStore',
@@ -717,8 +723,15 @@ export const storeEntries: StoreEntry[] = [
       devicesLoaded: { type: 'boolean' },
       canManage: { type: 'boolean' },
       error: { type: 'string' },
+      canSwitch: { type: 'boolean' },
+      servers: { type: 'array', properties: ['id', 'name', 'subtitle', 'icon', 'current', 'canRemove'] },
+      servingProblem: { type: 'string' },
+      sessionEnded: { type: 'object', properties: ['reason', 'id', 'name', 'message'] },
+      serverAddress: { type: 'string' },
+      serverError: { type: 'string' },
+      serverBusy: { type: 'boolean' },
     },
-    actions: ['addDevice', 'unlink', 'revoke'],
+    actions: ['addDevice', 'unlink', 'revoke', 'setServerAddress', 'addServer', 'serveFrom', 'removeServer'],
   },
   {
     name: 'clockStore',
@@ -748,7 +761,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string[] — the segments BELOW the space prefix, which is a template\'s own coordinate space. A template mounted at /space/<id> reading its own screens wants this: at /space/abc/canvas/notes it is ["canvas", "notes"], whatever prefix the host mounts the template under. Not for a record\'s id, which is a query value: navigation.params.id. Reading `segments` by index pins a template to the host\'s prefix and breaks when it moves.',
       params:
         "Record<string, string> — the URL's query parameters, reactive; read one as { $: 'navigation.params.<name>' }. Prefer $localState with syncParam for fields a view owns; read params directly only for parameters something else writes",
-      mySpaces: 'array of Space objects — every space the agent holds, across all joined datasets',
       spacePath:
         "string — the path a space's own pages hang off (`/space/<segment>`), empty outside a space. For a link that has to reach the space's own pages from any surface, the shell overlay included, whose '~/' is the overlay's own root: recordLink builds on it. Within a template, write '~/' instead. The segment is the neighbourhood CID for a shared space and the dataset id for a personal one — only the URL says which",
       viewNav:
@@ -868,7 +880,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       currentSpace:
         "Space | null — the current space model (all Space fields: uuid, url, name, description, access, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on local.spaceLandmarksLoaded",
       canAdministerCurrentSpace:
-        'boolean — whether this agent may change what every member of the space on screen sees. The readable form of canAdministerSpace, which an expression cannot call. Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space',
+        'boolean — whether this person administers the space on screen: they hold its admin role, or made it while nobody does; a personal space is its owner’s. The same answer the admin-only operations check, whatever the rules say about changing the rules (that is can() with Policy.edit). Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space',
       spaceDefaultTemplateId: "string — the current space's default template ID (empty string when no space is active)",
       spaceDefaultThemeId:
         "string — the current space's default theme ID (empty string when no space is active). The counterpart to spaceDefaultTemplateId; compare against it to mark which theme a space is currently on",
@@ -971,13 +983,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       byRecord:
         'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
       details:
-        "Record<workflow, { name, label, hint, entities, rule, fits, editable, archived, lanes, exceptions, steps, records, recordsLoaded }> — by name, every workflow not put away, drawn, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `lanes` is the workflow as a main line and branches: each { index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, steps }, every step { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint }, `requires` being each thing entering it takes as a short phrase. `rule` is 'next', 'next-and-back' or 'any'; `exceptions` the moves nothing else covers, { from, to, fromLabel, toLabel, name }. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it",
-      history:
-        "Record<workflow, Record<recordId, { from, to, fromLabel, toLabel, approvers, at, when, evidence, note }[]>> — the moves a record made in a workflow, oldest first, filled by loadHistory; `when` is `at` as an ISO date. Read as `workflows.history[name][record]` (the kit's WORKFLOW_HISTORY), undefined until asked for",
+        "Record<workflow, { name, label, hint, entities, editable, archived, rule, definition, steps, transitions, records, recordsLoaded }> — by name, every workflow not put away, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `definition` is the workflow as stored — what workflowDraftOpen opens an edit from, and what workflowLanes lays out as lanes to draw. `steps` are { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint, alsoFrom }, `requires` being each thing entering it takes as a short phrase; `transitions` every move it allows, { from, to, fromLabel, toLabel }; `rule` is 'next', 'next-and-back' or 'any'. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it",
+      active:
+        '{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow it can be started on, across all of them, latest activity first; a record in two workflows is two rows. `lastActivity` is an ISO date, empty where unknown. The task workflow is not among them: the board is where a task is',
+      moves:
+        "Record<workflow, Record<recordId, { from, to, fromLabel, toLabel, approvers, at, when, evidence, note }[]>> — the moves a record made in a workflow, oldest first, filled by loadMoves; `when` is `at` as an ISO date. Read as `workflows.moves[name][record]` (the kit's WORKFLOW_MOVES), undefined until asked for",
     },
     actions: {
-      loadHistory:
-        '(workflow: string, record: string): reads the moves a record made in a workflow into workflows.history[workflow][record] — for an expanded row',
+      loadMoves:
+        '(workflow: string, record: string): reads the moves a record made in a workflow into workflows.moves[workflow][record] — for an expanded row. Reads only',
+      save: '(definition: WorkflowDefinition, isNew: boolean): writes a workflow — a new one, or an edit of one by its name — as workflowDefinition of a draft says it, and resolves with its name. Refused for anybody who does not administer the space, for the task workflow, for one `editable` is false on, for a new one named like another, and for what the backend cannot hold',
+      remove:
+        '(name: string): deletes a workflow nothing is going through. Refused as save is, and for one a record is still in: archive that instead (ops.core.setWorkflowArchived), which keeps its records',
       start: '(workflow: string, record: string): puts a record through a workflow, at its first step. Anybody may',
       move: "(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once the move has happened its status is written; a board chains ops.core.moveCard on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused",
       withdraw:
@@ -1014,6 +1031,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
+      reorderSpaces:
+        "(ids: string[]): keeps the person's spaces in a new order, by row id — the order shell.spaces lists them in from then on. Private to the person. Needs the spaces capability",
+      openChat:
+        "(request?: { datasetId?, spaceName?, draft?, prefill? }): opens the host's conversation with the assistant. From a space's template it is always the space on screen's, so name no space; `draft` or `prefill` is put in the composer for the person to send, never sent",
+      startFork:
+        "(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press",
+      startFresh: "(): opens the host's dialog for naming a new, empty template. Needs a press",
+      enterTemplateEditing:
+        "(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead",
+      enterThemeEditing:
+        "(themeId?: string): opens the host's theme editor on that theme, else the one being edited, else the theme on screen",
+      startThemeFork:
+        "(themeId?: string): opens the host's dialog for naming a new theme, a copy of the one named or of the theme on screen. Needs a press",
       launchModule:
         "(id: string): presses a launcher by its row's id — opens its panel, closes it if it is in sight, brings it into sight if it is hidden, or does what the module's launcher does. Needs a press",
     },
@@ -1051,8 +1081,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, bots, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
-      isDevelopment:
-        'boolean — whether this is a development build. A fact about the build. Do NOT gate developer-only UI on it; gate on devTools',
       devFeatures:
         'boolean — whether this build has developer features at all: a dev server, or a deploy of work in progress (a preview). The ceiling devTools sits under. Gate the way to the developer switch on this',
       devTools:
@@ -1113,32 +1141,96 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork',
       canManageApps: 'boolean — gate the authorized-apps section on this',
       canManageLanguages: 'boolean — gate the languages section on this',
-      canManageAi: 'boolean — gate the AI section on this',
-      canConfigureAi:
-        "boolean — the models can be changed, not just listed. False for a guest on somebody else's node, which grants reading the models but refuses changing them. Gate add/edit/remove/set-default controls on this and the section itself on canManageAi",
-      canConfigureExecutor: 'boolean — this host starts the backend, so how it starts it can be changed. False on web',
+      canConfigureExecutor:
+        'boolean — how the backend starts can be changed: this host starts it, or it is a server this person operates. False on web, and on a server where they are only an agent',
+      executorOnServer:
+        'boolean — the backend is a server reached by its address, not this computer; keys only its own machine may change show "Only from that computer" and are not editable',
       unsupportedCapabilities:
         "{ name, firstSeen }[] — capabilities this backend was asked for and does not have, `name` being the backend's own word for each (its RPC method name), so it can be searched for in that backend's source. What a node running an older build looks like from inside the app: the adapter degrades rather than failing, so the symptom is a part of the app quietly doing less, and this is the only thing connecting that to the node. EMPTY MEANS NOTHING HAS BEEN REFUSED YET, not that the backend is current — nothing is recorded until something asks — so say as much rather than rendering silence as health",
       mcpEnabled: 'boolean — whether the backend serves MCP on its next start',
       mcpPort: 'number — the port MCP is served on',
       executorRestartPending: 'boolean — settings were changed that the running backend has not picked up',
       executorConfigFile:
-        'string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. Gate the config rows on it',
+        'string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. It names that file only: gate the config rows on canConfigureExecutor, which also offers a server’s rows',
       executorConfigRows:
         '{ id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer',
       executorLogTail:
         'string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs',
-      canRestartExecutor: 'boolean — the host starts the backend, so a restart can be offered',
+      canRestartExecutor:
+        'boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only',
       canBackUp:
         'boolean — a database export/import can be offered: the backend writes the file and the host can name one. False on web',
       logLevels:
         '{ crate, level }[] — per-crate log levels the user has set, sorted. Empty means the backend own defaults are in use',
       backupStatus: 'string — what the last export or import did, for display. Empty until one runs',
+      languages:
+        'InstalledLanguage[] — language plugins installed in this backend (address, name, system). Empty until loadLanguages() runs',
+      trustedAgents: 'string[] — trusted peer ids. Empty until loadTrustedAgents() runs',
+      authorizedApps:
+        'AuthorizedApp[] — external apps holding credentials (id, name, description, url, iconUrl, capabilities, revoked). Empty until loadAuthorizedApps() runs',
+      networkMetrics:
+        'string — backend diagnostic blob, already formatted for reading (indented JSON, hashes decoded). Show it in a read-only CodeEditor with language json. Empty until requested, and emptied again while a fetch runs',
+      peerInfos:
+        "string[] — the peer-discovery records this node holds, exactly as the backend gave them: what copyPeerInfos copies. Opaque — don't display them, show peerInfosReadable",
+      peerInfosReadable:
+        'string — the same records decoded for reading, as indented JSON (agent, space, dates, url, signature). Show it in a read-only CodeEditor with language json. Empty until loadPeerInfos() runs',
+      pending:
+        "string[] — names of the actions with a runtime call in flight. A control's spinner reads its own: { $: \"'loadPeerInfos' in runtimeStore.pending\" }",
+      error: 'string — the last runtime error, for display',
+      pendingConsent:
+        "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
+      consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
+    },
+    actions: {
+      setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
+      setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
+      setLogLevel:
+        '(crate: string, level: string): sets one crate log level — adds it when not already set, so there is no separate add. Levels: error, warn, info, debug, trace',
+      removeLogLevel: '(crate: string): drops an override, returning that crate to the backend default',
+      exportDatabase: '(): asks for a file, then has the backend write everything to it',
+      importDatabase: '(): asks for a file, then has the backend read it back in',
+      restartExecutor:
+        '(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error',
+      setExecutorConfigValue:
+        '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
+      loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
+      loadLanguages: '(): fetches the installed languages',
+      installLanguage: '(address: string): installs a language by content address, then reloads the list',
+      removeLanguage: '(address: string): removes an installed language. Refuses the backend own system languages',
+      loadTrustedAgents: '(): fetches the trusted-agent list',
+      trustAgent: '(id: string): trusts a peer, then reloads the list',
+      untrustAgent: '(id: string): untrusts a peer, then reloads the list',
+      loadAuthorizedApps: '(): fetches apps holding credentials against this agent',
+      revokeApp: "(id: string): invalidates an app's tokens, keeping the grant listed",
+      removeApp: '(id: string): forgets the grant entirely',
+      loadNetworkMetrics: '(): fetches the diagnostic blob',
+      copyNetworkMetrics:
+        '(): copies the loaded metrics to the clipboard, with a toast either way. Takes no text: a copy action names what it copies',
+      restartNetwork: '(): restarts the peer-networking layer',
+      loadPeerInfos:
+        "(): fetches the peer-discovery records this node holds — its own and every peer it knows. Can take tens of seconds on a busy node; show a state on 'loadPeerInfos' in pending",
+      copyPeerInfos: '(): copies the loaded peer records as a JSON array addPeerInfos accepts, with a toast either way',
+      addPeerInfos:
+        '(text: string): adds pasted peer records (JSON array or one per line). Resolves true when added — clear the paste box on result in onSuccess, since onSuccess also fires after a failure',
+      approveConsent: '(): grants the pending request',
+      denyConsent: '(): declines the pending request',
+      dismissConsentSecret: '(): clears the confirmation code display',
+    },
+  },
+  modelAdminStore: {
+    state: {
+      pending:
+        'string[] — the model-admin actions with a call in flight, by name: { $: "\'saveAiModel\' in modelAdminStore.pending" } spins a control for its own call',
+      error:
+        "string — the last model-admin error, for display: the AI sections' own line, apart from the runtime's (runtimeStore.error)",
+      canManageAi: 'boolean — gate the AI section on this',
+      canConfigureAi:
+        "boolean — the models can be changed, not just listed. False for a guest on somebody else's node, which grants reading the models but refuses changing them. Gate add/edit/remove/set-default controls on this and the section itself on canManageAi",
       aiModels:
         "AiModelView[] — the node's models, each a reference to a model a server (endpoint) serves: id, name, kind ('llm' | 'embedding' | 'transcription' | 'speech'), endpointId, remoteModel (the id the server knows it by), status ({ state: 'ready' | 'missing' | 'pulling' | 'endpoint-down' | 'unknown', progress, detail — the server's reason where it gave one }), isDefault, and its display strings kindLabel, endpointName, statusText, ready. Empty until loadAiModels() runs; statuses follow the backend's events while settings are open",
       aiTasks: 'AiTask[] — named prompts apps registered against a model (id, name, modelId, systemPrompt)',
       aiForm:
-        "AiModelForm | null — the model form while it is open, null when closed: { id, name, kind, endpointId, remoteModel }. Read with runtimeStore.aiForm.<field>, write with setAiFormField. An empty name saves as the model's id",
+        "AiModelForm | null — the model form while it is open, null when closed: { id, name, kind, endpointId, remoteModel }. Read with modelAdminStore.aiForm.<field>, write with setAiFormField. An empty name saves as the model's id",
       aiFormComplete: 'boolean — the open model form names a server and a model on it',
       aiFormDirty:
         "boolean — the open model form has been edited since it opened. What a discard guard reads; compared against a snapshot taken on open, so looking at a model's settings and closing again asks nothing",
@@ -1167,7 +1259,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       localAi:
         'LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read',
       aiSetupOptions:
-        "('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in runtimeStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up",
+        "('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in modelAdminStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up",
       aiDetectedEndpoints:
         "{ kind, baseUrl, capabilities, models, label, detail }[] — model servers running on the node's machine that are not added yet, found when settings open or by detectAiEndpoints(). One press from use: addDetectedEndpoint(baseUrl)",
       aiInstallLinks:
@@ -1183,37 +1275,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string — why the open server form's key holds Save, or empty: the address moved away from the one the stored key was set for and no new key was typed. Bind it to the key field's error",
       aiServiceOptions:
         "{ label, value }[] — the kinds of server an endpoint can be (Ollama, llama-server, vLLM, a speech server, Anthropic, OpenAI, OpenRouter…) plus 'custom', for a we-select bound to aiEndpointForm.service. Pass the value to setAiService, which sets the kind and a starting address",
-      languages:
-        'InstalledLanguage[] — language plugins installed in this backend (address, name, system). Empty until loadLanguages() runs',
-      trustedAgents: 'string[] — trusted peer ids. Empty until loadTrustedAgents() runs',
-      authorizedApps:
-        'AuthorizedApp[] — external apps holding credentials (id, name, description, url, iconUrl, capabilities, revoked). Empty until loadAuthorizedApps() runs',
-      networkMetrics:
-        'string — backend diagnostic blob, already formatted for reading (indented JSON, hashes decoded). Show it in a read-only CodeEditor with language json. Empty until requested, and emptied again while a fetch runs',
-      peerInfos:
-        "string[] — the peer-discovery records this node holds, exactly as the backend gave them: what copyPeerInfos copies. Opaque — don't display them, show peerInfosReadable",
-      peerInfosReadable:
-        'string — the same records decoded for reading, as indented JSON (agent, space, dates, url, signature). Show it in a read-only CodeEditor with language json. Empty until loadPeerInfos() runs',
-      pending:
-        "string[] — names of the actions with a runtime call in flight. A control's spinner reads its own: { $: \"'loadPeerInfos' in runtimeStore.pending\" }",
-      error: 'string — the last runtime error, for display',
-      pendingConsent:
-        "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
-      consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
     },
     actions: {
-      setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
-      setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
-      setLogLevel:
-        '(crate: string, level: string): sets one crate log level — adds it when not already set, so there is no separate add. Levels: error, warn, info, debug, trace',
-      removeLogLevel: '(crate: string): drops an override, returning that crate to the backend default',
-      exportDatabase: '(): asks for a file, then has the backend write everything to it',
-      importDatabase: '(): asks for a file, then has the backend read it back in',
-      restartExecutor:
-        '(): starts the backend over so written settings take effect — where it keeps a config file, by asking it to restart, and the app starts it again with the same arguments and reloads. Does not return',
-      setExecutorConfigValue:
-        '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
-      loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
       loadAiModels: '(): fetches the models and the servers they run on',
       loadAiTasks: '(): fetches the prompts apps registered against a model',
       newAiModel: '(): opens the model form empty, on the first server that can serve a language model',
@@ -1254,39 +1317,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(): leaves a first run's AI step (sessionStore.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account",
       finishAiSetup:
         "(): leaves a first run's AI step with what was set up on it, and keeps that answer. Offer it once something is set up: a model, or local AI installing or installed",
-      loadLanguages: '(): fetches the installed languages',
-      installLanguage: '(address: string): installs a language by content address, then reloads the list',
-      removeLanguage: '(address: string): removes an installed language. Refuses the backend own system languages',
-      loadTrustedAgents: '(): fetches the trusted-agent list',
-      trustAgent: '(id: string): trusts a peer, then reloads the list',
-      untrustAgent: '(id: string): untrusts a peer, then reloads the list',
-      loadAuthorizedApps: '(): fetches apps holding credentials against this agent',
-      revokeApp: "(id: string): invalidates an app's tokens, keeping the grant listed",
-      removeApp: '(id: string): forgets the grant entirely',
-      loadNetworkMetrics: '(): fetches the diagnostic blob',
-      copyNetworkMetrics:
-        '(): copies the loaded metrics to the clipboard, with a toast either way. Takes no text: a copy action names what it copies',
-      restartNetwork: '(): restarts the peer-networking layer',
-      loadPeerInfos:
-        "(): fetches the peer-discovery records this node holds — its own and every peer it knows. Can take tens of seconds on a busy node; show a state on 'loadPeerInfos' in pending",
-      copyPeerInfos: '(): copies the loaded peer records as a JSON array addPeerInfos accepts, with a toast either way',
-      addPeerInfos:
-        '(text: string): adds pasted peer records (JSON array or one per line). Resolves true when added — clear the paste box on result in onSuccess, since onSuccess also fires after a failure',
-      approveConsent: '(): grants the pending request',
-      denyConsent: '(): declines the pending request',
-      dismissConsentSecret: '(): clears the confirmation code display',
     },
   },
   datasetStore: {
     state: {
       datasets: 'array of dataset handles (all joined datasets)',
       currentDataset: 'dataset handle | null (the dataset currently being viewed)',
-      currentDatasetCid: 'string | undefined — the neighbourhood CID of the current dataset (prefix stripped)',
       currentDatasetEntities:
         'EntityManifestEntry[] (non-WE SHACL models from the current dataset, by name; injected as externalEntities into AI messages)',
-      currentDatasetEntitiesLoaded:
-        'boolean — currentDatasetEntities has been read for the dataset on screen. They arrive a few round trips after the switch, so until this is true an empty list means "not read yet" rather than "none"',
-      joinedSpaceCids: 'string[] — CIDs of every joined shared dataset',
       systemDatasetUuids: 'string[] — uuids of the system datasets (we-root, we-personal, we-test)',
       rootDataset:
         "dataset handle | null — the app's configuration (we-root): AgentSettings, templates, themes, per-space preferences. Chrome tier only",
@@ -1307,7 +1345,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     actions: {
       removeDataset:
         '(uuid: string): removes a dataset from the backend and from local state. The low-level half of spaceStore.removeSpace, which also clears the global-discovery listing — call that from a template, and this only for a dataset that is not a space',
-      reorderDatasets: '(newOrder: string[]): reorders the sidebar items by UUID array',
     },
   },
   profileStore: {
@@ -1381,7 +1418,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setUseTemplateTheme:
         '(enabled: boolean): persists whether templates may bring their own theme. Boolean, so a switch can pass `event.detail` bare',
       createTheme:
-        "(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to editorStore.enterThemeEditing to edit it",
+        "(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to shell.enterThemeEditing to edit it",
       startThemeFork:
         "(sourceId?: string): opens the host's dialog for naming a fork of that theme, or a new theme without one. Writes nothing — the theme is made by a press in that dialog — so any list of themes may offer it",
       cancelThemeFork: '(): closes that dialog without making anything',
@@ -1457,7 +1494,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setAppTemplate:
         "(id: string): chooses the app this agent is in, everywhere — persisted to AgentSettings.appTemplateId. Safe mode always draws WE's own",
       saveTemplateAs:
-        "(schema: TemplateSchema, destination?: 'root' | 'space', options?: { activate?: boolean; rename?: boolean }): saves a schema as a new template in your library or in the current space, and makes it the template on screen unless activate is false. A copy saved beside the built-in it came from is named (yours) unless rename is false. Resolves true on success. The editor's fork path; prefer editorStore.startFork from chrome",
+        "(schema: TemplateSchema, destination?: 'root' | 'space', options?: { activate?: boolean; rename?: boolean }): saves a schema as a new template in your library or in the current space, and makes it the template on screen unless activate is false. A copy saved beside the built-in it came from is named (yours) unless rename is false. Resolves true on success. The editor's fork path; prefer shell.startFork from chrome",
       publishToSpace:
         '(datasetId: string, spaceName: string): copies the current template into that space, so its members get it. Resolves true on success',
       deleteMarketplaceTemplate:
@@ -1478,10 +1515,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string[] — ids of the sections the community has turned on here. What a route body is gated on; not the nav list, which also drops this agent's hidden ones — hiding a section for yourself must not make its URL refuse you",
       mutedAgents:
         'MutedAgent[] — the full mute records (did, description), for a settings list that wants the note as well as the DID',
-      unreadNodeIds:
-        "string[] — ids of the containers in this space holding something newer than this agent's marker for them, or never read. What an unread dot reads: { $: 'channel.id in spaceStore.unreadNodeIds' }. Ids rather than counts, since a count needs every child's timestamp",
-      myMentions:
-        "{ id, author, createdAt, verdict? }[] — messages in this space that mention this agent — posts and transcript or Feed lines alike — newest first, the fifty most recent. createdAt is the backend’s comparable timestamp. verdict is present only where the backend could not confirm the signing device spoke for its person: 'cantCheck' or 'flagged', drawn as a quiet mark beside the byline. Asked from the agent’s end through the backend’s references, one lookup per space",
       firstScreenOpen:
         "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'spaceStore.firstScreenOpen' } }",
       starterChoices:
@@ -1493,7 +1526,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       interpretationTargets:
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: entities.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
       spaces:
-        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId, modules, views, usesSections, templateOverride, themeOverride }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. modules, views, usesSections and the two overrides are WE's own columns, not the contract's. No row carries a link into its space: that is spaceInvites",
+        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. No row carries a link into its space: that is spaceInvites",
+      spaceFeatures:
+        "Record<datasetId, { modules, views, usesSections, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (SettingRow[]), its sections with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `spaceStore.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
         "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with spaceStore.spaceInvites[space.id]",
       spaceGate:
@@ -1506,14 +1541,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '{ spaceId, message } | null — the last join failure, ready to display. Carries the space so a gate can tell whether the failure is its own: compare joinError.spaceId against the route segment, or a bare message follows the user to the next unjoined space they open',
       foreignSpacePrefill:
         '{ name, description, avatar } | null — detected from a foreign app\'s own model (e.g. Flux\'s Community) for prefilling the "Initialize as WE space" gate; null once the dataset is a WE space or no recognized foreign model is found',
-      policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
       sharingOptions:
         '{ label, value, icon, description, servers }[] — how a shared space can sync, for a we-select, default first; value is what createSpace takes. Labelled by how it syncs ("Peer-to-peer", "Server") rather than by the backend’s own name for it, and `description` is one sentence on what choosing it means — bind a we-form-field’s description to the selected entry’s. `servers` is, for a server option, a second we-select’s { label, value }[]: the servers it can sync through, default first and named by host, then "Custom…" (value \'custom\') for typing an http(s) address in; empty for a peer-to-peer option. Only options this deployment can fill in are listed. Empty until the backend answers, and on a backend with no choice to offer',
       defaultSharing:
         'string — the option publishing uses when none is chosen: the backend’s default, empty until it answers. Show it as the picker’s value while nothing is chosen — { $: "local.sharing ? local.sharing : spaceStore.defaultSharing" } — and pass the bare choice to createSpace, rather than copying it into local state, which freezes whatever it was at that moment',
-      missingModules:
-        'string[] — of those, the ones this agent has not installed. Non-empty means the template is mounting a component nothing provides, so part of the page silently renders nothing. Empty in the ordinary case',
       activeModules:
         'string[] — what actually renders here for this agent: registered \u2229 installed \u2229 enabled, less the modules muted in this space. Module chrome and the launcher rail gate on this; enabledModules alone is not sufficient',
       moduleInstallSettings:
@@ -1546,37 +1577,34 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(name: string, description: string, avatarValue?: File | string | null): installs WE's Space SDNA into the current, already-joined, foreign-native dataset (e.g. one synced in from Flux) and creates a Space entity in place — access is always 'shared' since the dataset is already a published neighbourhood",
       removeSpace:
         '(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset',
-      createRole:
-        '(config: { name, description? }): names a role this community holds — "Moderator", "Steward". Its slug is derived from the name and fixed: grants and rules hold it. A name already used is refused, in a toast. Only whoever administers the space; rejects otherwise',
-      grantRole:
-        '(slug: string, agent: string): gives a member the role. Holding it already changes nothing. Only whoever administers the space; rejects otherwise',
-      setPolicyPreset:
-        "(preset: 'open' | 'community'): replaces the space's policy with a preset — a new version of it, judged like any change to the rules by the version in force, so it rejects for anybody that version does not let change them. Choosing the preset already in force changes nothing",
-      revokeRole:
-        '(slug: string, agent: string): takes the role from a member. The last admin cannot lose `admin` — somebody else has to be made one first — and is told so in a toast. Only whoever administers the space',
-      unreadNodeIds:
-        'string[] — ids of containers in this space holding something newer than your read marker. The read side of `ReadMarker`: use it for unread dots with `{ "$": "channel.id in spaceStore.unreadNodeIds" }` rather than recomputing a `$latestChild` projection and a comparison per row',
-      myMentions:
-        "{ id, author, createdAt, verdict? }[] — nodes in this space that name you, newest first. verdict ('cantCheck' | 'flagged') appears only where the author's signature could not be confirmed. The read side of `WeNode.mentions`, which the composer writes from the @mentions in a post",
-      uploadFile:
-        '(file: File, name?: string): stores a file and returns the URL to reference it by, or null. Images are compressed on the way through. For a template doing its own media UI — without it, only the block composer could accept an upload',
       copyShareLink:
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       copyGuestLink:
         "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
-      exportInterpretationLog:
-        "(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like the transcribe module’s exportTranscript",
       setModuleInstalled:
         '(moduleId: string, installed: boolean): turns a module on or off for this agent in every space. Personal — writes AgentSettings.installedModules in the root dataset, so no other member sees it',
       launchModule:
         "(moduleId: string): invokes that module's declared launcher action. Takes an id rather than a path because $invoke resolves a literal string, so a rail iterating over modules cannot build modules.<id>.<method> itself",
     },
   },
-  recordStore: {
+  policyStore: {
     state: {
-      canvasHistory:
-        "{ canUndo, canRedo, undoLabel, redoLabel } — for a canvas read as a tree only, whose drops are still this store's: whether there is anything to undo or redo there, and what. Everything else on a canvas is undone through the history contract, history.of['canvas:' + canvas]. Gate a control on canUndo rather than hiding it: a disabled key with a tooltip naming the act says more than an absence does",
+      policy:
+        "{ loaded, preset, permissions, frozen, me, roles, sentences } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
     },
+    actions: {
+      createRole:
+        '(config: { name, description? }): names a role this community holds — "Moderator", "Steward". Its slug is derived from the name and fixed: grants and rules hold it. A name already used is refused, in a toast. Only whoever administers the space; rejects otherwise',
+      grantRole:
+        '(slug: string, agent: string): gives a member the role. Holding it already changes nothing. Only whoever administers the space; rejects otherwise',
+      revokeRole:
+        '(slug: string, agent: string): takes the role from a member. The last admin cannot lose `admin` — somebody else has to be made one first — and is told so in a toast. Only whoever administers the space',
+      setPolicyPreset:
+        "(preset: 'open' | 'community'): replaces the space's policy with a preset — a new version of it, judged like any change to the rules by the version in force, so it rejects for anybody that version does not let change them. Choosing the preset already in force changes nothing",
+    },
+  },
+  recordStore: {
+    state: {},
     actions: {
       deleteRecords:
         "(records): deletes several records for everyone in the space, asking ONCE. Takes the graph's onDeleteSelection or onSelectionAction `records` as they arrive — [{ recordId, recordType }]. The host raises its own confirmation and counts the list, which is why this exists: a template looping record.delete stacks one dialog per card. Irreversible and outside the undo history — a delete drops the record's links and a re-create earns a new id, so anything pointing at the old record breaks",
@@ -1603,8 +1631,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(id: string): rewrites a Relationship's dedup key (`connection`) from its label and both ends' titles, which is how an interpretation pass reads the structure people drew. updateRecordField does it already; call this after saving a Relationship's label through record.update",
       setSpaceTypePresentation:
         "(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through entities.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id",
-      setSpaceTypeColor:
-        "(spaceId: string, nodeType: string, color): sets the colour every card of one type is drawn in across the whole space — the community's key, which a canvas falls back to where it has no colour of its own for that type. Pass spaceSettings.currentSpace.id. Read the result back with a TypeStyle query scoped { anchor: 'Space', via: 'typeStyles', anchorId: spaceSettings.currentSpace.id }. An empty colour clears it",
       createCardOnCanvas:
         "(editorState, { canvas, at? }): composes a card onto a canvas and records where it sits, as one write. Without `at` the card lands in the canvas's tray.",
     },
@@ -1696,8 +1722,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   editorStore: {
     state: {
-      isReadOnly:
-        "boolean — the template on screen cannot be saved in place (a built-in, or somebody else's): offer Fork rather than Edit. Answers for the template rendered, so do not use it to gate per-row controls in a list — switcherGroups carries `editable` per row",
       pickerOpen: 'boolean — the fork/fresh naming dialog is showing',
       pickerAction: "'fork' | 'fresh' — which the open picker is for",
       pickerDefaultName: 'string — what the picker’s name field starts with',
@@ -1749,16 +1773,48 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
       pendingLeave:
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
-      layoutPinned:
-        'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       createSpaceOpen:
         'boolean — the create-space modal is open. Shell state because more than one place opens it; bind the modal’s open prop to this and close it with setCreateSpaceOpen. A template opens it with shell.openCreateSpace',
       joinSpaceOpen:
         'boolean — the join-a-space dialog is open, where somebody pastes an address they were sent. Shell state for createSpaceOpen’s reason, opened from the same two places. It exists because a share link only opens itself on the web: a desktop build has no address bar and registers no protocol handler, so an address arriving by any other route needs somewhere to go',
       pendingScreenSources:
         'ScreenSource[] \u2014 the screens and windows the host is waiting for somebody to choose between ({ id, name, thumbnail }), or empty. Non-empty only on a desktop host whose OS draws no picker of its own, and only while a share is being asked for: on the web, on macOS 15+ and under a Wayland portal the OS or the browser asks instead',
+    },
+    actions: {
+      openModulePanel:
+        '(dockId: string): opens one of a module’s panels, by its dock id (`<moduleId>:<name>`). The host holds whether most panels are open, so this is where the flag lives; a module that owns its own flag is asked through the actions it named instead',
+      confirmDestructive:
+        '(): runs the destructive action the host is asking about. Host chrome only, for the reason pendingDestructive is: an action able to answer its own confirmation is the confirmation being skipped',
+      cancelDestructive: '(): refuses it. The waiting action resolves as though it had been blocked',
+      confirmJoin: '(): agrees to the join a template asked for, which then goes ahead. Host chrome only',
+      cancelJoin: '(): refuses it. The template’s call answers as a blocked one and nothing changes',
+      confirmLeave:
+        '(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only',
+      cancelLeave:
+        '(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were',
+      openView:
+        '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
+      setCreateSpaceOpen:
+        '(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page\u2019s $localState because more than one place opens it — the settings page and the sidebar\u2019s spaces group — and a page-scoped flag could only be set from inside that page',
+      openCreateSpace: '(): opens the create-space modal. A template calls it as shell.openCreateSpace',
+      setJoinSpaceOpen:
+        '(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant',
+      openJoinSpace:
+        '(link?: string): opens the join-a-space dialog, holding the address given. A template calls it as shell.openJoinSpace',
+      chooseScreenSource:
+        '(sourceId: string): answers the host\u2019s "which screen do you want to share" with one of pendingScreenSources, or an empty id to cancel \u2014 which the page receives as the same refusal a browser\u2019s own picker gives when dismissed. Host chrome only: a `getDisplayMedia` is outstanding the whole time the prompt is up',
+      closeView: '(): closes the currently open shell overlay',
+      openSpaceSettings:
+        '(tab?: string, focus?: string): opens that panel, on a tab and about a record when given them, without closing it again. For a control that sits on the very fields it leads to (the About view\u2019s pencil), where a toggle would break the promise to show them',
+      closeSpaceSettings: '(): closes the space-settings panel',
+    },
+  },
+  layoutStore: {
+    state: {
+      layoutPinned:
+        'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       dockGeometry:
-        "Record<dockId, DockGeometry> — every registered panel's resolved box (top, left, width, height, edge, mode) and its state — hidden behind another tab, collapsed to its bar, stowed in a lane collapsed to its edge, and which of those its titlebar may offer (canCollapse, canStow). Read a field as { $: \"shellStore.dockGeometry['<id>'].<field>\" } — by index, since a dock id holds a colon; the frame a panel is wrapped in binds its geometry this way so a move rewrites props rather than remounting",
+        "Record<dockId, DockGeometry> — every registered panel's resolved box (top, left, width, height, edge, mode) and its state — hidden behind another tab, collapsed to its bar, stowed in a lane collapsed to its edge, and which of those its titlebar may offer (canCollapse, canStow). Read a field as { $: \"layoutStore.dockGeometry['<id>'].<field>\" } — by index, since a dock id holds a colon; the frame a panel is wrapped in binds its geometry this way so a move rewrites props rather than remounting",
       contentInset:
         '{ top, right, bottom, left } in pixels — what the content viewport gives up to panels that displace it. Read it to keep your own fixed chrome clear of docked panels',
       coveredInset:
@@ -1784,10 +1840,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '{ top, left, width, height, title } | null — the outline following the cursor while one TAB is dragged out of a stack. A panel is moved instead, and so is a whole stack — whose other tabs ride along hidden — so this is null for both of those and between drags',
       panelSupplied:
         "Record<moduleId, boolean> — modules whose panel this interface supplies itself, by declaring a `meta.panels` entry that names the module and carries a `node`. What a module's dock frame asks before drawing its own contents; the module still owns whether the panel is open and how big it is",
-      layoutNames:
-        'string[] — the arrangements saved for the interface on screen, by name, sorted. The three-rung chain has one user slot; these are how to keep more than one — a “recording” and a “reviewing” for the same template. Empty for an interface with none',
-      activeLayout:
-        "string — the saved layout the arrangement on screen is, or '' once anything has been moved since. Mark the matching row as selected",
       panelsHidden:
         'boolean — somebody has put every panel away at once, from the rail or with Cmd/Ctrl+\\. The panels are also away while a shell overlay (settings, profile, about) is open, which is not this and does not set it. Either way they are hidden, never unmounted, and the content gets the room they took',
       hasPanels: 'boolean — some panel is open on screen to put away. What the hide-all toggle is gated on',
@@ -1831,8 +1883,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): puts every panel away at once, or brings them all back exactly as they were — hidden, never unmounted, with the content given their room while they are away. Does nothing while a shell overlay is up, when the panels are away already. Asking for one panel (revealDock, a rail launcher) brings them all back',
       toggleStowLane:
         "(id: string): collapses the whole displacing lane this panel is in to a strip at its edge naming its panels, or opens it again. Every panel keeps its size, which tab is showing and whether it is folded; the content is hidden, never unmounted. Offered on the lane's first titlebar — read dockGeometry[id].canStow — and a press anywhere on the strip opens it",
-      openModulePanel:
-        '(dockId: string): opens one of a module’s panels, by its dock id (`<moduleId>:<name>`). The host holds whether most panels are open, so this is where the flag lives; a module that owns its own flag is asked through the actions it named instead',
       closeModulePanel:
         '(dockId: string): closes one of a module’s panels. What the titlebar’s close button calls for a host-owned panel',
       toggleModulePanel:
@@ -1847,39 +1897,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'stackDock(id: string, position: number): stacks a panel onto a floating one so the two share a seat and a tab strip — what a drop into the middle of a float does. Two panels in open space are in no lane, so `position` indexes the floating panels a drop could land on rather than naming one',
       insertHome:
         "(id: string, lane: string, position: number): drops a panel into a home lane at that position along it, renumbering the lane. Only a template's own sections land in one, and only where the lane's `accepts` allows",
-      saveArrangementAsTemplate:
-        '(): saves the arrangement on screen as a template of your own — a copy of the schema with the resolved placements written into its meta.panels and nothing else changed. The explicit bridge from arranging to authoring. Resolves true on success. Pair with layoutDirty',
-      confirmDestructive:
-        '(): runs the destructive action the host is asking about. Host chrome only, for the reason pendingDestructive is: an action able to answer its own confirmation is the confirmation being skipped',
-      cancelDestructive: '(): refuses it. The waiting action resolves as though it had been blocked',
-      confirmJoin: '(): agrees to the join a template asked for, which then goes ahead. Host chrome only',
-      cancelJoin: '(): refuses it. The template’s call answers as a blocked one and nothing changes',
-      confirmLeave:
-        '(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only',
-      cancelLeave:
-        '(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were',
-      openView:
-        '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
-      setCreateSpaceOpen:
-        '(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page\u2019s $localState because more than one place opens it — the settings page and the sidebar\u2019s spaces group — and a page-scoped flag could only be set from inside that page',
-      openCreateSpace: '(): opens the create-space modal. A template calls it as shell.openCreateSpace',
-      setJoinSpaceOpen:
-        '(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant',
-      openJoinSpace:
-        '(link?: string): opens the join-a-space dialog, holding the address given. A template calls it as shell.openJoinSpace',
-      chooseScreenSource:
-        '(sourceId: string): answers the host\u2019s "which screen do you want to share" with one of pendingScreenSources, or an empty id to cancel \u2014 which the page receives as the same refusal a browser\u2019s own picker gives when dismissed. Host chrome only: a `getDisplayMedia` is outstanding the whole time the prompt is up',
-      closeView: '(): closes the currently open shell overlay',
       resetDockToLayout:
         '(panelId: string): puts a panel back where meta.panels asked for it, forgetting where it was dragged. Forgets rather than rewrites, so the panel keeps following the layout afterwards \u2014 including when the template changes it. Pair with layoutPinned',
       saveLayout:
         '(name: string): saves the arrangement on screen under a name — its panels’ placements, which tab of each seat is showing, and which panels are closed. Scoped to the template, as placements are. Replaces a layout of that name',
-      applyLayout:
-        '(name: string): puts the arrangement back to a saved layout. What the layout does not mention returns to what meta.panels declared, exactly as a reset would leave it',
-      deleteLayout: '(name: string): forgets a saved layout',
-      openSpaceSettings:
-        '(tab?: string, focus?: string): opens that panel, on a tab and about a record when given them, without closing it again. For a control that sits on the very fields it leads to (the About view\u2019s pencil), where a toggle would break the promise to show them',
-      closeSpaceSettings: '(): closes the space-settings panel',
     },
   },
   appStore: {
@@ -1896,7 +1917,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   presenceStore: {
     state: {
-      calls: 'Map<callId, PresentAgent[]> — the calls running in this space right now and who is in each',
       focusDepth:
         "FocusDepth — how much of this agent's location peers are shown: the space only, the section, or the exact path",
     },
@@ -1938,7 +1958,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string — why the last read or change failed, ready to show, or empty. A change never rejects: it resolves "failed" and the reason is here, so draw it beside the control that asked',
     },
     actions: {
-      open: "(change: { kind: 'create' } | { kind: 'add-device' } | { kind: 'unlink', keyId } | { kind: 'revoke', keyId }): runs a change and resolves with its outcome once it ends; the backend asks the person itself, wherever it keeps the master key, and everything is read again then. Words, passphrases and keys never reach the app",
       makeIdentity: '(): "Make my identity here" — runs `create`',
       startWithoutIdentity:
         '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
@@ -1952,8 +1971,25 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canManage:
         'boolean — Link a device, Unlink device or Lost or stolen can be offered: this computer keeps the master key of the identity',
       error: 'string — why the last read failed, or empty',
+      canSwitch:
+        "boolean — a server can be added and chosen to serve this session: the backend logs in to one with this computer's device key",
+      servers:
+        "{ id, name, subtitle, icon, current, canRemove }[] — the devices that can serve this session: 'this-computer' first, then each server added by its address (`subtitle` is the address). `current` marks the one serving now; `canRemove` is a server that is not",
+      servingProblem:
+        'string — why the chosen server is not serving this session, so this computer serves instead, or empty',
+      sessionEnded:
+        "{ reason, id, name, message } | null — the server serving this session ended it: `reason` 'revoked' (this device was removed from the identity) or 'ended'; `message` says it. Offer serveFrom('this-computer') beside it",
+      serverAddress: 'string — the address typed into Add a server',
+      serverError: 'string — why adding or choosing a server did not work, or empty',
+      serverBusy: 'boolean — a server is being added, or a device chosen',
     },
     actions: {
+      setServerAddress: '(address: string): sets the address typed into Add a server',
+      addServer:
+        "(): logs in to the server at serverAddress with this computer's device key and lists it once it lets this computer in; a refusal lands in serverError. Resolves with { ok, id } or { ok: false, reason, message }",
+      serveFrom:
+        "(id: string): serves this session from that device ('this-computer' or a server's id) from now on; the app starts over against it",
+      removeServer: '(id: string): forgets that server. Not the one serving now',
       addDevice:
         '(): adds a device — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again',
       unlink:
@@ -2017,14 +2053,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hasActivity:
         'boolean — whether there is anything to show at all. Counts settled rows too, so a bar gated on it does not vanish the instant a pass finishes and take its result with it',
       runningPasses: 'InterpretationActivityView[] — the passes still in flight, for a readout that lists them',
-      settledPasses: 'InterpretationActivityView[] — the passes that have finished, newest first',
       settledCount: 'number — how many have finished. What a collapsed "N interpretations processed" line counts',
       capable:
         'boolean — whether this node can interpret AT ALL, as distinct from being able to and having no model configured. Answered by asking the backend rather than by testing the client library, so it is false against a node whose executor predates the interpretation stack. False means no fix exists from inside the app — say so rather than offering a control that cannot work',
     },
     actions: {
-      dismissSettled:
-        '(): forgets every finished row, leaving anything still running. A running pass is not this agent’s to dismiss',
+      exportInterpretationLog:
+        "(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like the transcribe module’s exportTranscript",
     },
   },
 };

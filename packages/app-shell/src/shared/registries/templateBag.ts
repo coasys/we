@@ -9,7 +9,7 @@
  * every site renders one author's work.
  *
  * A **template panel** is not such a site. Its frame is chrome — the grip, the snap menu and the
- * reset all name `host-layout` members a template must never have — and its *contents* are the
+ * reset all name `chrome-only` members a template must never have — and its *contents* are the
  * template's. One tree, two authors. Rendered whole through the chrome bag, as it was, a template's
  * panel node could name `runtimeStore`, `editorStore` and every other chrome-only member: a
  * capability escalation through `meta.panels`, reached by declaring a panel rather than by being
@@ -94,4 +94,24 @@ export function provideSignInBag(bag: Stores): () => void {
 /** The pre-sign-in bag, or `null` before the provider has built one. */
 export function signInBag(): Stores | null {
   return signIn;
+}
+
+/*
+  The bag WE's own built-in sections and templates are drawn with where they hold more than the space
+  tier — see `builtInGrants.ts`. The Cards and Globe sections are drawn inside a template's routes, so
+  `GrantedView` takes this one from here, the way a panel body takes the template's.
+*/
+let builtIn: Stores | null = null;
+
+/** Publish the built-ins' bag. Returns the take-back. */
+export function provideBuiltInBag(bag: Stores): () => void {
+  builtIn = bag;
+  return () => {
+    if (builtIn === bag) builtIn = null;
+  };
+}
+
+/** The built-ins' bag, or `null` before the provider has built one. */
+export function builtInBag(): Stores | null {
+  return builtIn;
 }

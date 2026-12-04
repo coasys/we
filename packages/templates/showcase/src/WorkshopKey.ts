@@ -257,7 +257,7 @@ export const LINK_DEFAULT = 'var(--we-color-accent-300)';
  * Held as `TypeStyle` rows on the space like every other colour here, under a name no entity can
  * have. A `TypeStyle` is already "a colour the community keeps on its space under a name", which is
  * exactly what these are — and storing them the same way means they arrive in the same
- * subscription, clear the same way (`setSpaceTypeColor` with an empty colour deletes the row), and
+ * subscription, clear the same way (`colorSpaceType` with an empty colour takes the colour away), and
  * need no field on `Space`, no store action and no migration for three more colours.
  *
  * The `@` is what keeps them out of everything that reads the key *as* a key. A model name is a bare
@@ -644,15 +644,17 @@ function canvasRow(opts: {
   icon: string;
   label: string | ExpressionToken;
 }): SchemaNode {
-  const write = (color: SchemaProp): SchemaProp => ({
-    $invoke: 'recordStore.setSpaceTypeColor',
-    args: [{ $: 'spaceSettings.currentSpace.id' }, opts.key, color],
+  // `color` is an expression: the op takes one object, and an event read nested in a literal one would
+  // be read when the row is drawn rather than when the colour is picked.
+  const write = (color: string): SchemaProp => ({
+    $invoke: 'ops.core.colorSpaceType',
+    args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: '${opts.key}', color: ${color} }` }],
   });
   return keyRow({
-    mark: picker({ $: opts.fill }, write({ $: 'event.detail' })),
+    mark: picker({ $: opts.fill }, write('event.detail')),
     icon: opts.icon,
     label: opts.label,
-    trailing: resetButton({ $: opts.chosen }, write('')),
+    trailing: resetButton({ $: opts.chosen }, write("''")),
   });
 }
 
@@ -789,8 +791,8 @@ function kindRow(kind: string): SchemaNode {
     mark: picker(
       { $: kindColour(kind) },
       {
-        $invoke: 'recordStore.setSpaceTypeColor',
-        args: [{ $: 'spaceSettings.currentSpace.id' }, { $: kind }, { $: 'event.detail' }],
+        $invoke: 'ops.core.colorSpaceType',
+        args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: ${kind}, color: event.detail }` }],
       },
     ),
     icon: { $: kindIcon(kind) },
@@ -804,8 +806,8 @@ function kindRow(kind: string): SchemaNode {
           // Only once the community has chosen one: every kind has a hue of its own to go back to.
           { $: kindChosen(kind) },
           {
-            $invoke: 'recordStore.setSpaceTypeColor',
-            args: [{ $: 'spaceSettings.currentSpace.id' }, { $: kind }, ''],
+            $invoke: 'ops.core.colorSpaceType',
+            args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: ${kind}, color: '' }` }],
           },
         ),
         shownToggle(kind),

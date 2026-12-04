@@ -23,7 +23,7 @@
  * what a prediction touched; a changed one is a new object of the row's own class, so its methods
  * still work.
  */
-import { matchesWhere, RECORD_TYPE_KEY } from '@we/backend-shared';
+import { matchesWhere, RECORD_TYPE_KEY } from '@we/query';
 
 import type { PredictedWrite, Prediction } from './registry';
 

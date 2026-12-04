@@ -139,7 +139,7 @@ const rail: SchemaNode = railShell({
           railItem({
             icon: 'sparkle',
             label: 'AI chat',
-            onClick: { $invoke: 'chatStore.openChat' },
+            onClick: { $invoke: 'shell.openChat' },
           }),
         ],
       },
@@ -175,7 +175,7 @@ const rail: SchemaNode = railShell({
       // The rail's only group: folded, it would leave the rail empty. See `railGroup`'s `foldable`.
       foldable: false,
       reorderable: true,
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       after: addSpace,
       children: [
         {
@@ -270,7 +270,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
             // Out of the way while a panel covers the window, without forgetting what it held.
             {
               type: 'Column',
-              props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+              props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
               children: [rail],
             },
             // Not inside the rail's column: the first run covers the whole window, a maximised panel

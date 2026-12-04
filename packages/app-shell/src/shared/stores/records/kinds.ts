@@ -29,7 +29,7 @@ export interface RecordKindsDeps extends RecordContext {
 export interface RecordKinds
   extends
     RecordCatalogPart,
-    Pick<RecordStore, 'provideVocabularies' | 'provideSpaceRecord' | 'setSpaceTypeColor' | 'setSpaceTypePresentation'> {
+    Pick<RecordStore, 'provideVocabularies' | 'provideSpaceRecord' | 'setSpaceTypePresentation'> {
   /** The schema behind a model's name here — see `kindSchemaOf`. */
   schemaFor: (entity: string) => KindSchema | undefined;
   /**
@@ -171,43 +171,10 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
     }
   }
 
-  async function setSpaceTypeColor(spaceId: string, nodeType: string, color: unknown): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset || !spaceId || !nodeType) return;
-    const raw = color !== null && typeof color === 'object' && 'detail' in color ? color.detail : color;
-    const value = typeof raw === 'string' ? raw : '';
-    // The relation's own predicate, not `children`: a space is not a container and a key is not one
-    // of its contents. It is what `Space.typeStyles` reads through.
-    const parent = spaceTypeStyles(spaceId);
-
-    try {
-      const existing = (await TypeStyle.findAll(dataset.handle, { parent })) as KeyRow[];
-      const rows = existing.filter((row) => row.nodeType === nodeType);
-      if (!value) {
-        // Clearing deletes. `''` cannot be stored — the model layer's update skips it — and the canvas
-        // sentinel would leave a row every reader has to know to ignore. A row that also says how
-        // the type is laid out is written again with that alone.
-        const kept = rows.map(presentationOf).find((p) => Object.keys(p).length);
-        await runOp(
-          'core.restyleSpaceType',
-          { space: spaceId, nodeType, fields: kept ? presentationFields(kept) : {} },
-          dataset.handle,
-        );
-        return;
-      }
-      // Two people colouring the same kind at once can leave two rows; the write settles it.
-      await runOp('core.colorSpaceType', { space: spaceId, nodeType, color: value }, dataset.handle);
-    } catch (error) {
-      console.error("RecordStore: colouring a type in the space's key failed", error);
-      toasts.error('Could not save that colour.');
-    }
-  }
-
   return {
     ...catalog,
     provideVocabularies: vocabularies.provide,
     provideSpaceRecord,
-    setSpaceTypeColor,
     setSpaceTypePresentation,
     schemaFor,
     entityClass,

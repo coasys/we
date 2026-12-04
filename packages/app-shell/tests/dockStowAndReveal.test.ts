@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLAPSED_PX, STRIP_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
-import type { ShellStore } from '../src/shared/stores/ShellStore';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { reactivityPorts } from './support/engines';
 import { buildShell } from './support/shellPorts';
 
@@ -29,7 +29,7 @@ function openBoth(edge: 'left' | 'top') {
 }
 
 /** Stack B into A's seat, on whichever edge they opened. */
-function stack(shell: ShellStore, edge: 'left' | 'top') {
+function stack(shell: Pick<LayoutStore, 'insertDock'>, edge: 'left' | 'top') {
   shell.insertDock(B, edge, 0, 'tab', 0);
 }
 

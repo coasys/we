@@ -8,14 +8,8 @@
  */
 import { hostSourceBag } from '@shared/sources';
 import { componentRegistry } from '@solid/registries/componentRegistry';
-import {
-  type AdapterCapabilities,
-  irToFlatQuery,
-  planQuery,
-  pooledReads,
-  type QueryAdapter,
-  type QueryIR,
-} from '@we/backend-shared';
+import { pooledReads } from '@we/backend-shared';
+import { type AdapterCapabilities, irToFlatQuery, planQuery, type QueryAdapter, type QueryIR } from '@we/query';
 import type { SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { discussionSection } from '@we/template-kit';

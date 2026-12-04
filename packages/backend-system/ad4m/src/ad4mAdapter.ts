@@ -36,28 +36,24 @@
  */
 import { Ad4mModel, type PerspectiveProxy, type Query } from '@coasys/ad4m';
 import type {
-  AdapterCapabilities,
-  CapabilityGap,
   DatasetHandle,
   EntityClass as RendererEntityClass,
   EphemeralPort,
+  RendererDataBindings,
+} from '@we/backend-shared';
+import { DEVELOPMENT_BUILD, frozenInDev, type LivePool, type LiveSource } from '@we/backend-shared';
+import { type EntityClass as Ad4mEntityClass, getEntity, getEntityForDataset } from '@we/entities';
+import type {
+  AdapterCapabilities,
+  CapabilityGap,
   Filter,
   QueryAdapter,
   QueryIR,
   QueryOptions,
   QueryPlan,
-  RendererDataBindings,
   Scope,
-} from '@we/backend-shared';
-import {
-  DEVELOPMENT_BUILD,
-  frozenInDev,
-  irToFlatQuery,
-  type LivePool,
-  type LiveSource,
-  planQuery,
-} from '@we/backend-shared';
-import { type EntityClass as Ad4mEntityClass, getEntity, getEntityForDataset } from '@we/entities';
+} from '@we/query';
+import { irToFlatQuery, planQuery } from '@we/query';
 
 import { toAd4mPredicate } from './containment';
 import type { EntityManifestEntry } from './manifestTypes';

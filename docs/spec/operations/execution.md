@@ -8,20 +8,39 @@ here applies whichever it is.
 
 An operation is run by an **invocation**:
 
-| Field          | Value                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| `operation`    | The qualified name, `<namespace>.<name>`.                                                  |
-| `version`      | Optional. The version of the declaring manifest the caller wrote against.                  |
-| `args`         | A JSON object of param name to value. Absent means `{}`.                                   |
-| `invoker`      | The id of the agent the operation acts as. Bound as `invoker`.                             |
-| `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.               |
-| `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)). |
-| `dataset`      | The dataset every step reads and writes.                                                   |
+| Field          | Value                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `operation`    | The qualified name, `<namespace>.<name>`.                                                                 |
+| `version`      | Optional. The version of the declaring manifest the caller wrote against.                                 |
+| `args`         | A JSON object of param name to value. Absent means `{}`.                                                  |
+| `invoker`      | The id of the key the operation acts as. Bound as `invoker`.                                              |
+| `invokerDids`  | Optional. Every id that is the invoker, as a list. Bound as `invokerDids` ([below](#who-the-invoker-is)). |
+| `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.                              |
+| `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)).                |
+| `dataset`      | The dataset every step reads and writes.                                                                  |
 
-For a live call the host MUST fill `invoker` with the agent actually making the call (never a value
-the caller chose), `invokedAt` with the current time, and `invocationId` with a fresh value that no
-other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply that
-invocation's original `invoker`, `invokedAt` and `invocationId`.
+For a live call the host MUST fill `invoker` with the key actually making the call (never a value
+the caller chose), `invokerDids` with what the host knows of whose key it is (never a value the
+caller chose either), `invokedAt` with the current time, and `invocationId` with a fresh value that
+no other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply
+that invocation's original `invoker`, `invokedAt` and `invocationId`.
+
+### Who the invoker is
+
+`invoker` is the key the operation's writes are signed with. A person may speak from several keys
+(one per device), so a record the person wrote on another device names another key as its
+`author`. `invokerDids` is every id that is the invoker, in this order: `invoker` first, then the
+person's other keys, then the id of the person itself, last. Where a host knows no more, or the
+invocation leaves it out, it is `[invoker]`. A list given without `invoker` in it has `invoker` put
+first; a list holding anything but non-empty text fails with static `malformed`.
+
+The two answer different questions:
+
+- **Authorship** is matched against the whole list: a record is the invoker's when its `author` is
+  any of `invokerDids` ([`delete`](#delete) with `own`; `author: { not: { "$": "invokerDids" } }` in a
+  find, for "by somebody else"). What a key wrote while it spoke for the person stays theirs.
+- **Roles** are matched against the person alone, `last(invokerDids)`: a grant names a person, and a
+  grant under one of their keys is not the person holding the role.
 
 An operation reads no clock: `invokedAt` is the only time it knows, so a replay computes the same
 values.
@@ -46,7 +65,7 @@ Before any step runs, `args` is checked against the operation's `params`:
 An expression may read only these names, and nothing else (no host state, no viewer, no clock):
 
 - each declared param, by name;
-- `invoker` and `invokedAt`;
+- `invoker`, `invokerDids` and `invokedAt`;
 - the `as` of every step before it in the same list of steps, or in an enclosing list;
 - inside a `forEach` body, the loop's `as`, and the names bound earlier in the same iteration;
 - inside a comprehension, its variable ([Comprehensions](expressions.md#comprehensions)).
@@ -55,8 +74,8 @@ A name bound inside a `forEach` body is scoped to its iteration and is not visib
 step's own `as` is not visible in its own `when` or body. `returns` sees the names visible after the
 last top-level step.
 
-A called operation runs with its own names: its params (from the call's `args`), `invoker` and
-`invokedAt` (the same as the caller's), and its own steps' names. It sees none of the caller's.
+A called operation runs with its own names: its params (from the call's `args`), `invoker`,
+`invokerDids` and `invokedAt` (the same as the caller's), and its own steps' names. It sees none of the caller's.
 
 Reading a name that is not bound is caught statically ([Static checks](format.md#static-checks)); a
 runner MUST also refuse it at run time, with static `unboundName`, since an operation may reach a
@@ -151,8 +170,8 @@ the step runs fails with static `notLeaf`, before anything is written; so does a
 2. If the record exists (made or read by this operation, or committed), it is deleted in the
    operation's transaction. If it does not, the step does nothing: the state asked for already holds.
    With `own`, a record that exists, that this operation did not create, and that is not the
-   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is not
-   `invoker`; with a field's name, one whose value of that field is not `invoker`.
+   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is none of
+   `invokerDids`; with a field's name, one whose value of that field is none of them.
 
    With `duplicateOf`, which is evaluated to an id, a record that exists is deleted only when that
    id names a different record, both are found by a read of the entity under `under` (its `anchorId`
@@ -359,19 +378,19 @@ SHA-256 colliding. A runner MUST refuse an empty `invocationId` (static `malform
 
 **The dataset's identity domain.** A dataset that stands for one thing (a space) holds a record
 naming that thing (the space's own `Space` record). Its id is the dataset's **identity domain**: the
-record is written first, before anything else in the dataset, reaches every agent that holds the
+record is written first, before anything else in the dataset, reaches everyone who holds the
 dataset, and never changes. A dataset that names nothing (a personal one, one the host keeps for its
 own configuration) has no domain. The host says which record names a dataset; the runner takes the
 domain from the invocation's dataset, it is not an argument, and no expression reads it. With it,
 an identity names a record within that space and nowhere else: two spaces' `done` are two records,
-as they are two things, while every agent holding one space derives the same id for its `done`. A
+as they are two things, while everyone holding one space derives the same id for its `done`. A
 dataset without a domain keeps the shorter framing, and the same identity in two such datasets gives
 the same id in each, which the data model allows (ids are unique within a dataset).
 
-**A domain that has not arrived.** An agent can hold a dataset that names itself before it holds
+**A domain that has not arrived.** A person can hold a dataset that names itself before it holds
 the record that names it: a member who has joined a space whose own record has not synced to them
 yet. Its domain is then **arriving**. A runner MUST NOT derive an identity id in such a dataset
-without the domain: that id would name another record than every agent holding the record names. An
+without the domain: that id would name another record than everyone holding the record names. An
 identity-keyed `create` there fails with precondition `spaceNotReady`, and nothing the operation
 wrote lands; run again once the record is held, it succeeds. A host that knows the record is coming
 MAY wait for it, briefly, before saying the domain is arriving. Which datasets name themselves is the
@@ -381,7 +400,7 @@ host's to say, as their domain is: a dataset that names nothing is never arrivin
 > states, its roles) is written when the space is made, before it is shared, and an address exists
 > only once it is. Ids derived within the address would differ from the ones the vocabulary was
 > seeded with, so the same slug made after sharing would name a second record. The space's own
-> record exists before the vocabulary and is the same on every agent, shared or not.
+> record exists before the vocabulary and is the same for everyone, shared or not.
 
 > **Why the two never collide.** Without a domain the list has an even number of elements (the
 > empty string, the entity, then a field and a value per field); with one it has an odd number. The
@@ -419,8 +438,8 @@ through the write check.
 
 Preconditions (`find` with `one`, `check`, strict `link`/`unlink`, `expect`) hold **on this replica,
 at the time they are evaluated** (or, for `expect`, at commit). They are not serialisable across
-agents: two agents on two replicas can each pass a check that their writes together break. An
-operation that needs a guarantee across agents cannot get it from this version of the format.
+people: two people on two replicas can each pass a check that their writes together break. An
+operation that needs a guarantee across people cannot get it from this version of the format.
 
 > **Why.** "All or nothing, here" is what every backend can promise, and is what a person pressing a
 > button needs; agreement across replicas is a property of the network beneath, not of the
@@ -436,7 +455,7 @@ ordered by this. An invocation whose args fail the [args check](#args) has no ke
 anyway.
 
 The key orders the runs **one host** starts, and nothing more. It is a queue in that host, not a
-lock in the dataset: another agent's runs, and the same agent's runs on another device, are not in
+lock in the dataset: another person's runs, and the same person's runs on another device, are not in
 it, and [Atomicity](#atomicity)'s rule on preconditions is all that covers them. Two devices pressing
 "react" at once can each find no reaction and each make one.
 
@@ -472,8 +491,9 @@ before they land by running it twice with **one invocation**: first speculativel
   as the real run will, telling it the write is speculative, so a check that reports a refusal to
   the person reports the real run's and not the speculation's as well. What it recorded is the
   **prediction**.
-- **The real run** is the invocation as this spec describes it, with the same `invocationId` and
-  `invokedAt`.
+- **The real run** is the invocation as this spec describes it, with the same `invocationId`,
+  `invokedAt`, `invoker` and `invokerDids`. A speculation given fewer of the invoker's ids than the
+  real run would refuse what the real run allows, and draw nothing for a press that works.
 
 Because a created record's id derives from the invocation and the step ([Ids](#ids)), and an
 identity id from the entity and the identity, the records the prediction draws have exactly the ids
@@ -487,7 +507,7 @@ the real run gives them. Reconciling is therefore a matter of ids, not of resemb
 3. When the real run fails, the prediction is withdrawn.
 4. When it succeeds, each read keeps the prediction until that read's answer has moved: its records
    now say what was predicted (the real rows have arrived), or say something else than they did
-   when the run returned (another agent's write landed, and the real rows win). A backstop retires
+   when the run returned (another person's write landed, and the real rows win). A backstop retires
    a prediction no read ever answers.
 5. Predictions are about a dataset, and a host drops them when it stops showing that dataset.
 
@@ -539,7 +559,7 @@ A write the check refuses fails the operation with precondition `refused`, carry
 reason as its message, and (by [atomicity](#atomicity)) leaves nothing behind.
 
 **The check sees the transaction's own staged writes.** A write to a record the operation created
-earlier is judged against that staged record, with the agent who wrote it as its author; a write to a record it
+earlier is judged against that staged record, with the key that wrote it as its author; a write to a record it
 edited or deleted earlier is judged against the edit or the absence. Reads (`find`) do not see staged
 writes; the check does.
 

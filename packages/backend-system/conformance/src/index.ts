@@ -32,17 +32,14 @@ import {
   type DatasetHandle,
   type EntityManifest,
   itemFor,
-  type LivePage as Page,
-  type LiveQuery,
-  RECORD_TYPE_KEY,
   type RendererDataBindings,
-  type Snapshot,
   unionByFanOut,
   type WorkflowDefinition,
   type WorkflowView,
 } from '@we/backend-shared';
 import { type EntityWrite, getEntity, registerEntityWriteCheck } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type LivePage as Page, type LiveQuery, RECORD_TYPE_KEY, type Snapshot } from '@we/query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { describeEmptyValues, EMPTY_VALUE_CASES, type EmptyValueCase } from './emptyValues';

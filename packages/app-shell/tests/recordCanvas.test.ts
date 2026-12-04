@@ -14,7 +14,7 @@ import { createRecordConnections } from '../src/shared/stores/records/connection
 import { canvasChildren, operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 const CANVAS = 'canvas-1';
 type Row = Record<string, unknown> & { id: string };
@@ -32,6 +32,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function build(): RecordCanvas {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let canvas!: RecordCanvas;
     disposers.push(
       reactivity.root(() => {
@@ -46,7 +47,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
         const kinds = createRecordKinds({
           ...context,

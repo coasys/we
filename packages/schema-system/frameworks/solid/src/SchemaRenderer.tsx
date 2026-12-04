@@ -1,5 +1,6 @@
-import type { EntityClass, QueryAdapter, RendererStores } from '@we/backend-shared';
-import { combineEntityRows, entityNamesOf, routeQuery } from '@we/backend-shared';
+import type { EntityClass, RendererStores } from '@we/backend-shared';
+import type { QueryAdapter } from '@we/query';
+import { combineEntityRows, entityNamesOf, routeQuery } from '@we/query';
 import { solidReactivity } from '@we/reactivity-solid';
 import type {
   LeaveGuardsBinding,

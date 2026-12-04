@@ -40,22 +40,24 @@
 import { readFileSync } from 'node:fs';
 
 import {
-  combineEntityRows,
   type DatasetHandle,
   type EntityClass,
   type EntityManifest,
   type EntitySchema,
+  manifestEntries,
+  type RendererDataBindings,
+} from '@we/backend-shared';
+import { getEntity } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
+import {
+  combineEntityRows,
   type FlatQuery,
   isAbsent,
   type LivePage as Page,
   type LiveQuery,
-  manifestEntries,
   type Query,
-  type RendererDataBindings,
   routeQuery,
-} from '@we/backend-shared';
-import { getEntity } from '@we/entities';
-import { CORE_MANIFEST } from '@we/entities/manifest';
+} from '@we/query';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ConformanceHarness, ConformanceSubject, QueryVectorCase } from './index';

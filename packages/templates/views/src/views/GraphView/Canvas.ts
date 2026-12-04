@@ -193,7 +193,7 @@ const canvasCards: SchemaNode = {
     // risk worth guarding against is rearranging somebody else's canvas by accident.
     controls: ['zoom-in', 'zoom-out', 'fit', 'lock'],
     height: '100%',
-    revision: { $: '`${datasetStore.currentDataset.id}:${local.revision}`' },
+    revision: { $: '`${spaceSettings.currentSpace.id}:${local.revision}`' },
     /*
       Cards can be taken elsewhere — a Pocket, a folder, another space's feed.
 

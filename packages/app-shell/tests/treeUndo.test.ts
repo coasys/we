@@ -45,7 +45,9 @@ const shapeStub = {
 
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
+
+runTestOperationsAs(sessionStub);
 
 /** Ask this check before every write, in place of the one this file registered before. */
 let releaseWriteCheck = (): void => {};

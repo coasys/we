@@ -120,6 +120,16 @@ through the record, which is an edit.) For the same reason, setting a relation's
   policy only ever allows: under `open`, where a member may edit anything, a member could otherwise
   lower a state's approvals, move their task and put them back. An edit giving those fields the values
   they hold already passes, so a rename that sends the whole state is a rename.
+- **Who administers a space** is one answer everywhere (`administers()` in `spacePolicy.ts`): a person
+  holding a standing `admin` grant; or, while nobody holds one, the person who made the space. Once
+  anybody holds an admin grant the maker is one person among the rest, and when every grant has been
+  revoked it falls back to the maker again. The agreement rule above, the operations below and what
+  the host offers all ask it. On the host it is the policy store (`stores/PolicyStore.ts`, over
+  `stores/policy/`): `canAdministerSpace(id)` for any space the person holds — `null` while that
+  space's roles have not been read, which a settings page says rather than guessing — and
+  `canAdministerCurrentSpace`, which templates read as `spaceSettings.canAdministerCurrentSpace`. The
+  write check the composition registers is the policy store's, then the space store's agreement
+  rule.
 - **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
@@ -149,15 +159,18 @@ out from what it writes, is for.
   space, which the write check holds for every write (see "What agreement asks for" above): an
   operation's, `core.editRecord`'s, `core.deleteRecords`'s or a raw one. `core.updateTaskState` (when
   given any of those), `core.addTaskStateEvidence`, `core.removeTaskStateEvidence` and
-  `core.setTaskWorkflowRule` also read the invoker's `admin` grant inside the operation and fail with
-  `notAdmin` without a standing one, so they say why before anything is tried, and a host running them
-  with no write check of WE's holds the rule as well. The grant names a person and the invoker is the
-  key they write with, so this holds where a person is one key.
+  `core.setTaskWorkflowRule` also ask inside the operation whether the invoker administers the space,
+  as defined above — a standing `admin` grant, or the space's maker while nobody holds one — and fail
+  with `notAdmin` otherwise, so they say why before anything is tried, and a host running them with no
+  write check of WE's holds the rule as well. The grant names a person and the invoker is the
+  key they write with, so the grant is matched against the invoker's person, the last of the
+  operation's `invokerDids`, as the write check matches roles by person. A grant under one of their
+  other keys does not count.
 - **What the space's own conversation is interpreted for** is whoever administers the space's to
   change as well: interpreting sends members' words to a model, so whether the messages typed outside
   calls are interpreted, and whether a new conversation starts out interpreted, is theirs.
   `core.setCollectionInterpretation` on the space's own collection (`Space.root`) and
-  `core.setSpaceInterpretation` when given `autoInterpret` read the same grant and fail with `notAdmin`;
+  `core.setSpaceInterpretation` when given `autoInterpret` ask the same question and fail with `notAdmin`;
   a call's own setting is its participants', and which models a new conversation looks for is judged by
   the policy like any other setting. Unlike agreement, this is held only inside those operations, so
   under `open` an edit of the same fields made another way is judged by the policy alone. A screen asks
@@ -208,8 +221,12 @@ closed names its actions.
   every member uses a version of WE that has it. A write made by other software straight to the
   space's data, or by a version from before policies, is not judged. Counting only permitted writes
   when reading is the next step for the production adapter.
+- **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
+  this device speaks for (the same read `identity.ownDids` and the identity store come from), and
+  never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
   `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
-  a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
-  directly, which is exact wherever a person is one key; a template's own "is this mine" reads
+  a person's other computer is judged as theirs. `can()` reads a record's author the same way, through
+  the host's `personOf`, so it and the write check give one answer, and the composer leaves out no
+  edit to a block the viewer wrote on another device. A template's own "is this mine" reads
   `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").

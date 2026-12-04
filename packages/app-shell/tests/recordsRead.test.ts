@@ -7,7 +7,6 @@
  * the Feed, whose activity finds run in one `Promise.all`, that one class was the whole Feed in
  * every space with its own SHACL classes.
  */
-import { createLiveQuery } from '@we/backend-shared';
 import {
   type EntityClass,
   mergeDynamicEntities,
@@ -15,6 +14,7 @@ import {
   registerEntity,
   unregisterEntity,
 } from '@we/entities';
+import { createLiveQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '../src/shared/recordsRead';

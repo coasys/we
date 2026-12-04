@@ -129,7 +129,8 @@ the same dataset run one after another.
 | `object`  | A JSON object (not an array, not `null`). |
 | `json`    | Anything.                                 |
 
-A param name MUST match `[A-Za-z_][A-Za-z0-9_]*`, MUST NOT be `invoker` or `invokedAt`, and MUST NOT
+A param name MUST match `[A-Za-z_][A-Za-z0-9_]*`, MUST NOT be `invoker`, `invokerDids` or `invokedAt`
+(the names every invocation binds, so no caller can supply them), and MUST NOT
 be an expression keyword (`true`, `false`, `null`, `in`). How args are checked against params is in
 [Execution: args](execution.md#args).
 
@@ -256,7 +257,7 @@ Edits one record's fields.
 | `entity`      | yes                         | An entity.                                                                                                                                                                                  |
 | `oneOf`       | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                                                                                                                    |
 | `id`          | yes                         | A value giving the record or its id.                                                                                                                                                        |
-| `own`         | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker.                                                                                           |
+| `own`         | no                          | `true`: only a record the invoker made, from any of `invokerDids`. A field's name: only a record whose field is one of them.                                                                |
 | `inverse`     | no                          | `{ "fields": [names], "parent"?: { "id", "relation", "entity"? }, "unless"?: where }`: what a run keeps so an undo can make the record again. The entity MUST be a literal [leaf](#leaves). |
 | `duplicateOf` | no                          | A value giving the record this one duplicates, or its id. With it, `same` and `under` are required.                                                                                         |
 | `same`        | with `duplicateOf`          | A literal list of field names the two records must hold alike.                                                                                                                              |
@@ -424,9 +425,9 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
    `transitive`, `moveTo` on an `unlink` only.
 2. Every name an expression reads is bound where it reads it ([Names and
    scope](execution.md#names-and-scope)).
-3. No `as` reuses a name already visible where it is bound (a param, `invoker`, `invokedAt`, an
-   earlier step's `as`, an enclosing loop's item). No param is named `invoker` or `invokedAt`, and no
-   param or `as` is an expression keyword.
+3. No `as` reuses a name already visible where it is bound (a param, `invoker`, `invokerDids`,
+   `invokedAt`, an earlier step's `as`, an enclosing loop's item). No param is named `invoker`,
+   `invokerDids` or `invokedAt`, and no param or `as` is an expression keyword.
 4. Every expression parses ([Grammar](expressions.md#grammar)) and calls only core functions, each
    with an argument count its signature allows ([Core functions](expressions.md#core-functions)).
 5. Every entity named, in a step or a `oneOf`, is known, counting inherited properties and relations;

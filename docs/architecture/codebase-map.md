@@ -65,7 +65,7 @@ presence, transcription, model manifest), `@we/backend-ad4m` implements them aga
 and `@we/backend-inmemory` is the reference implementation the boot tests run against. The query
 language the ports speak (the IR and its compiler, `QueryAdapter` and its planning, routing, live
 queries) is `@we/query`, which has no dependencies so a graph seed or a store can describe a read
-without the backend contract; `@we/backend-shared` re-exports it.
+without the backend contract, and is imported from there by everything that speaks it.
 `@we/backend-conformance` holds one suite of the contract's behaviour that every backend runs: the
 in-memory one in its ordinary tests, the AD4M one against a real executor (`test:live`).
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
@@ -74,9 +74,10 @@ state to schemas. The renderer, the design system and the module contract never 
 
 The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
 `composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
-the stores it reads. The five largest are an
+the stores it reads. The largest are an
 interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
-`stores/records/`, `stores/template/`, `stores/runtime/`), so a template still reads `spaceStore.x`.
+`stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`), so a
+template still reads `spaceStore.x`.
 The workflow store is composed over `stores/workflow/`: one watch per workflow, built before the space
 store, and the space's task states as a workflow, which the space store builds and fronts. The
 interpretation store is composed over `stores/interpretation/`: what each space extracts and the

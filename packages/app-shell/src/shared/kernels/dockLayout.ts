@@ -61,7 +61,7 @@
  * viewport each function is given (`Viewport.frame`), so an answer depends on its arguments alone and
  * a vector names its frame among them. The answers are geometry: lengths in pixels as numbers, and
  * which panel paints over which as a rank (0 at the back). How a renderer draws them is its own — the
- * shell formats them as CSS for its frames (`stores/shell/dockStyle.ts`).
+ * shell formats them as CSS for its frames (`stores/layout/dockStyle.ts`).
  *
  * What is not here is what a host reads from its own screen: which panels are registered and what
  * each asks for, how recently each was touched, where a lane's section or a template's outlet is
@@ -1083,7 +1083,7 @@ export interface DockGeometry {
   contentsFaded?: boolean;
   /**
    * Every panel is going away or coming back — put away from the rail, or behind a shell overlay. The
-   * frame fades out whole while this is true. See `shellStore.panelsHidden`.
+   * frame fades out whole while this is true. See `layoutStore.panelsHidden`.
    */
   awayFaded?: boolean;
   /**
@@ -1136,7 +1136,7 @@ export interface DockGeometry {
    * under the call bar.
    *
    * Only the horizontal edges, because the app's own rails hide while a panel is maximised — see
-   * `shellStore.panelMaximised`. What is left over the panel is whatever the modules have declared
+   * `layoutStore.panelMaximised`. What is left over the panel is whatever the modules have declared
    * at the top and bottom, which is exactly the band `chrome` carries.
    */
   padTop?: number;
@@ -3006,7 +3006,7 @@ export function displacingLanes(requests: DockRequest[], viewport: Viewport): Di
  * - a maximised one covers the whole window, and the rail hides rather than dodging it.
  *
  * Full screen means the app's own furniture is gone, and the way back out is the panel's
- * titlebar and the Escape key. See `shellStore.panelMaximised`.
+ * titlebar and the Escape key. See `layoutStore.panelMaximised`.
  *
  * So a panel could only ever be found here through a *disagreement* between two ways of measuring
  * one edge — a resolved box rounding where an inset does not, say — and what it reported then was

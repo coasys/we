@@ -8,7 +8,6 @@
  * reads hold. Then the backend answers, the real run lands, and the stored rows say the same.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import type { LivePage, LiveQuery } from '@we/backend-shared';
 import {
   getEntity,
   getEntityForDataset,
@@ -17,6 +16,7 @@ import {
   withPredictions,
 } from '@we/entities';
 import { POLLS_MANIFEST } from '@we/module-polls';
+import type { LivePage, LiveQuery } from '@we/query';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -24,7 +24,7 @@ import { createRecordCanvas } from '../src/shared/stores/records/canvas';
 import { createRecordConnections } from '../src/shared/stores/records/connections';
 import { canvasChildren, operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 const ME = 'did:test:me';
 
@@ -235,6 +235,7 @@ describe('drawn before any read answers', () => {
     const two = await backend('TaskBlock').create(handle, { title: 'Two' });
     const reactivity = createTestReactivity();
     const sessionStore = { me: () => ({ did: ME }) } as never;
+    runTestOperationsAs(sessionStore);
     const context = {
       reactivity,
       toasts: { info: () => 0, success: () => 0, warning: () => 0, error: () => 0 },
@@ -246,7 +247,7 @@ describe('drawn before any read answers', () => {
         datasets: () => [],
       } as never,
       operations: testOperations,
-      runOp: operationRunner(sessionStore, testOperations),
+      runOp: operationRunner(testOperations),
     };
     const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [], shapesLoaded: () => true } });
     const connections = createRecordConnections({ ...context, kinds });

@@ -13,7 +13,7 @@
  *    schema read back as one — is the store's; everything here speaks in manifests.
  *
  * 2. **The shape wizard's draft.** Form state lives here rather than in `$localState` because the
- *    rows are structured, interdependent and validated as a whole (the `runtimeStore.aiForm`
+ *    rows are structured, interdependent and validated as a whole (the `modelAdminStore.aiForm`
  *    precedent). Both authoring frontends — the structured editor and the LLM flow — fill this
  *    same draft; everything from the draft down is one code path.
  *

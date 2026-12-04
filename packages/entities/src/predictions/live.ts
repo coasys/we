@@ -25,8 +25,8 @@
  * One-shot reads (`findAll`, `findOne`) draw only predictions still running: by the time a run has
  * returned, a read made afterwards is answered from the committed rows themselves.
  */
-import type { LivePage, LiveQuery } from '@we/backend-shared';
 import { DEFAULT_TTL_MS, done, hold, type Holds, reconcile } from '@we/optimism';
+import type { LivePage, LiveQuery } from '@we/query';
 
 import { applyPrediction, predictionFingerprint, type ReadShape, readShapeOf } from './overlay';
 import { datasetKey, type Prediction, type PredictionSource } from './registry';

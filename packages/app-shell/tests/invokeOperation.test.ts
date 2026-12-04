@@ -18,7 +18,7 @@ import { runWithGesture } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildTemplateBag, type OperationHost, SPACE_TIER } from '../src/shared/registries/templateSurface';
-import { composeWriteCheck } from '../src/shared/stores/space/roles';
+import { composeWriteCheck } from '../src/shared/stores/policy/writeCheck';
 import { testOperations, testPredictions } from './support/operations';
 
 const ME = 'did:test:me';

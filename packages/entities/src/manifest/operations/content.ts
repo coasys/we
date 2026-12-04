@@ -288,7 +288,8 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
 
     It refuses when somebody else has built on the post: a reply to it, somebody on it or on a block
     in it, a reaction to any of them. Those are theirs, and taking the post away takes away what they
-    were about. The finds are the operation's own, so the refusal holds for every caller; the way
+    were about. Somebody else is an author none of the invoker's DIDs (`invokerDids`): a reply the
+    person wrote on their other device is their own. The finds are the operation's own, so the refusal holds for every caller; the way
     round it is a moderator's delete (`core.deleteRecords`), which is destructive, and asked about.
     Replies are never deleted here: a reply is its replier's.
   */
@@ -314,7 +315,7 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
           as: 'replies',
           entity: 'CollectionBlock',
           scope: { anchor: 'CollectionBlock', via: 'responses', anchorId: { $: 'post' } },
-          where: { author: { not: { $: 'invoker' } } },
+          where: { author: { not: { $: 'invokerDids' } } },
           limit: 1,
         },
       },
@@ -324,7 +325,7 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
           entity: 'Involvement',
           where: {
             node: { $: 'concat([post], (parts ?? []).map(p, p.id))' },
-            author: { not: { $: 'invoker' } },
+            author: { not: { $: 'invokerDids' } },
           },
           limit: 1,
         },
@@ -342,7 +343,7 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
                 as: 'reactions',
                 entity: 'Signal',
                 scope: { anchor: 'WeNode', via: 'signals', anchorId: { $: 'node' } },
-                where: { author: { not: { $: 'invoker' } } },
+                where: { author: { not: { $: 'invokerDids' } } },
                 limit: 1,
               },
             },

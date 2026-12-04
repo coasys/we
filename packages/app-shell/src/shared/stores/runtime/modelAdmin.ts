@@ -1,7 +1,7 @@
 /**
  * Model administration, over `ModelAdminPort`: the models the backend runs, the servers they run on,
- * AI installed on the node's own machine, and a first run's AI step. Part of `RuntimeStore` — see
- * `../RuntimeStore.ts`.
+ * AI installed on the node's own machine, and a first run's AI step. The part of `ModelAdminStore` —
+ * see `../ModelAdminStore.ts`.
  *
  * Administration, not use: what a model is asked goes through the backend's language model port,
  * which modules reach through their host services. This part only sets models up.
@@ -29,7 +29,7 @@ import type { ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
 import type { PlatformPort } from '../../platform/port';
-import type { RuntimeSession, RuntimeShell, RuntimeStore } from '../RuntimeStore';
+import type { ModelAdminSession, ModelAdminShell, ModelAdminStore } from '../ModelAdminStore';
 import {
   AI_SERVICES,
   type AiEndpointForm,
@@ -74,9 +74,9 @@ import { describeLocalAi, isManaged, type LocalAiView, reduceProgress } from './
  */
 const AI_STEP_READ_MS = 5000;
 
-/** The runtime store's members this part provides. */
+/** The model-admin store's members this part provides: all but its call runner's. */
 export type ModelAdmin = Pick<
-  RuntimeStore,
+  ModelAdminStore,
   | 'canManageAi'
   | 'canConfigureAi'
   | 'aiModels'
@@ -138,10 +138,10 @@ export type ModelAdmin = Pick<
 
 export interface ModelAdminDeps {
   reactivity: ReactivityPort;
-  /** The runtime store's call runner, shared so one error slot and one in-flight list serve the page. */
+  /** The store's call runner: its one error slot and in-flight list. */
   calls: Pick<RuntimeCalls, 'run' | 'pending' | 'error'>;
-  sessionStore: RuntimeSession;
-  shellStore: RuntimeShell;
+  sessionStore: ModelAdminSession;
+  shellStore: ModelAdminShell;
   /** Where the node's answer to the setup step is kept, and the timer bounding how long it is asked. */
   platform: Pick<PlatformPort, 'storage' | 'timers'>;
 }
@@ -377,8 +377,10 @@ export function createModelAdmin(deps: ModelAdminDeps): ModelAdmin {
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const [models, endpoints, local] = [canManageAi(), canManageAiEndpoints(), canUseLocalAi()];
+    const tasks = models && shell.activeView() === 'settings';
     untrack(() => {
       if (models) void loadAiModels();
+      if (tasks) void loadAiTasks();
       if (endpoints) void detectAiEndpoints();
       if (local) void loadLocalAi();
     });

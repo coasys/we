@@ -19,6 +19,7 @@ import {
   type DatasetLifecyclePort,
   type EphemeralPort,
   type IdentityCapabilities,
+  type IdentityStatusView,
   isSessionTimeout,
   NO_IDENTITY_CAPABILITIES,
   trace,
@@ -26,7 +27,7 @@ import {
 import { DEV_FEATURES, devToolsEnabled, setDevToolsMuted, setTestPeopleOn, testPeopleEnabled } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import type { BackendAccountInfo, BackendConnector, BackendHostInfo } from '../backend/types';
+import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -99,6 +100,14 @@ export interface SessionStore {
    * read it as `identity.ownDids`, the one answer to "is this me".
    */
   ownDids: Accessor<string[]>;
+  /**
+   * What the backend said of this device's identity at the last `refreshMe` — the same read `me`'s
+   * person came from, so the identity store and every "is this me" never answer from two reads. Null
+   * before one, without a key log, and once nobody is signed in.
+   */
+  identityStatus: Accessor<IdentityStatusView | null>;
+  /** Why the last read of it failed, or ''. `identityStatus` then holds the read before. */
+  identityStatusError: Accessor<string>;
   port: Accessor<number | undefined>;
   token: Accessor<string | undefined>;
   serverUrl: Accessor<string | undefined>;
@@ -128,12 +137,10 @@ export interface SessionStore {
    * identity port, so Settings draws those sections as "coming soon" rather than hiding them.
    */
   identityCapabilities: Accessor<IdentityCapabilities>;
-  /** Whether this is a development build. A fact about the build, and only that. */
-  isDevelopment: Accessor<boolean>;
   /**
    * Whether this build has developer features: a dev server, or a deploy of work in progress
    * (Netlify's `dev` and its previews). The ceiling for every developer affordance, and what shows
-   * Settings → Developer. Not `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
+   * Settings → Developer. Not the platform's `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
    */
   devFeatures: Accessor<boolean>;
   /**
@@ -142,7 +149,7 @@ export interface SessionStore {
    * A dev build with the switch thrown looks like a shipped one, so a developer can check what a
    * user actually sees without building for production. Settings → Developer holds the switch.
    *
-   * Gate developer-only UI on this rather than on `isDevelopment`, which stays honest about the
+   * Gate developer-only UI on this rather than on the platform's `isDevelopment`, which stays honest about the
    * build and so cannot be overridden without lying.
    */
   devTools: Accessor<boolean>;
@@ -284,6 +291,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
+  const [identityStatus, setIdentityStatus] = flag<IdentityStatusView | null>(null);
+  const [identityStatusError, setIdentityStatusError] = flag('');
   // Held as one string, so a `me` replaced with the same DIDs hands back the same list.
   const ownDidsKey = memo(() => {
     const self = me();
@@ -295,7 +304,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     return key ? key.split('\n') : [];
   });
   const [port, setPort] = flag<number | undefined>(undefined);
-  const [token, setToken] = flag<string | undefined>(undefined);
+  // The connection details as the connector handed them over, kept whole rather than copied out:
+  // a connector whose token renews defines `token` as a getter (see BackendConnectionDetails), so
+  // `token()` reads it each time it is asked and an embedded app never gets a token that has expired.
+  const [connectionDetails, setConnectionDetails] = flag<BackendConnectionDetails | undefined>(undefined);
+  const token = (): string | undefined => connectionDetails()?.token;
   const [serverUrl, setServerUrl] = flag<string | undefined>(undefined);
   const [isGuest, setIsGuest] = flag(false);
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
@@ -387,11 +400,17 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
           : { person: did, dids: did ? [did] : [] };
       setMe({ ...identity, ...known });
       // A key log that cannot be read now keeps what was known, rather than dropping my other devices.
-      const self = await selfAcrossDevices(did, backendPorts()?.identity, known);
+      const { status, error, ...self } = await selfAcrossDevices(did, backendPorts()?.identity, known);
+      if (agentSession() !== session) return;
       // Set again only when the key log changed the answer: everything keyed on `me` re-reads on a
-      // new value, and without a key log there is nothing new to read.
+      // new value, and without a key log there is nothing new to read. The status comes from the same
+      // read, so it is set in the same change; a failed read keeps the status read before.
       const changed = self.person !== known.person || self.dids.join() !== known.dids.join();
-      if (changed && agentSession() === session) setMe({ ...identity, ...self });
+      batch(() => {
+        if (changed) setMe({ ...identity, ...self });
+        if (!error) setIdentityStatus(status);
+        setIdentityStatusError(error);
+      });
     } catch (error) {
       console.error('SessionStore: refreshMe error', error);
     }
@@ -429,6 +448,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setClient(c);
       setBackendPorts(ports);
       const session = ports.agentSession;
+      // Another backend is another person, or the same one reached afresh: nothing read of who this
+      // device speaks for carries over.
+      batch(() => {
+        setIdentityStatus(null);
+        setIdentityStatusError('');
+      });
       setAgentSession(session);
       setLifecycle(ports.lifecycle);
 
@@ -437,7 +462,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         // flush effect reads all three), so url must be in place before port/token trigger it.
         if (connection.url) setServerUrl(connection.url);
         setPort(connection.port);
-        setToken(connection.token);
+        setConnectionDetails(connection);
       }
 
       trace('boot', 'connected', {
@@ -637,7 +662,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     } catch (err) {
       console.error('SessionStore: could not end the session cleanly', err);
     } finally {
-      setMe(undefined);
+      batch(() => {
+        setMe(undefined);
+        setIdentityStatus(null);
+        setIdentityStatusError('');
+      });
       setIdentityCapabilities(NO_IDENTITY_CAPABILITIES);
       settingUp = false;
       setBootState('login');
@@ -663,6 +692,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     backendPorts,
     me,
     ownDids,
+    identityStatus,
+    identityStatusError,
     port,
     token,
     serverUrl,
@@ -670,7 +701,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     hostAccount,
     isGuest,
     identityCapabilities,
-    isDevelopment: () => platform.isDevelopment,
     devFeatures: () => DEV_FEATURES,
     devTools,
     setDevTools,

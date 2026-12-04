@@ -12,7 +12,11 @@
  * A module's functions are not here: they are the module's, tested with it.
  */
 import { recordForm } from '../../../../app-shell/src/shared/kernels/recordForm.ts';
-import { workflowDraftApply, workflowDraftOpen } from '../../../../app-shell/src/shared/sources/workflowEdit.ts';
+import {
+  workflowDefinition,
+  workflowDraftApply,
+  workflowDraftOpen,
+} from '../../../../app-shell/src/shared/sources/workflowEdit.ts';
 import { CATALOG_OF_FUNCTION } from '../../../shared/src/index.ts';
 import { decodeValue, type EncodedValue, encodeValue } from '../encode';
 
@@ -24,15 +28,27 @@ export interface FunctionCatalogCase {
   options: EncodedValue;
   /** The instant, as ISO 8601, the host's clock reads while the case is judged. */
   now?: string;
+  /**
+   * What the host lends the function beside its options (`FunctionHost`), for a case whose answer
+   * depends on it. `persons` maps a key to the person it speaks for; a key it does not name is its
+   * own person. Absent: every key is its own person.
+   */
+  host?: { persons: Record<string, string> };
 }
 
 const U = { $undefined: true } as const;
-const H = (name: string, options: EncodedValue, now?: string): FunctionCatalogCase => ({
+const H = (
+  name: string,
+  options: EncodedValue,
+  now?: string,
+  host?: FunctionCatalogCase['host'],
+): FunctionCatalogCase => ({
   id: '',
   catalog: '',
   name,
   options,
   ...(now ? { now } : {}),
+  ...(host ? { host } : {}),
 });
 const numbered = (cases: FunctionCatalogCase[]): FunctionCatalogCase[] => {
   const seen = new Map<string, number>();
@@ -215,6 +231,42 @@ const CASES: FunctionCatalogCase[] = [
   H('can', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
   H('can', { action: 'CollectionBlock.delete', record: U }),
   H('can', U),
+  // The record was signed on another of the viewer's devices: its author is read as their person.
+  H(
+    'can',
+    {
+      policy: {
+        loaded: true,
+        format: 1,
+        frozen: true,
+        permissions: [{ action: 'CollectionBlock.edit', by: ['author'] }],
+        me: 'did:p',
+        roles: [],
+      },
+      action: 'CollectionBlock.edit',
+      record: { id: 'p:1', author: 'did:k1' },
+    },
+    undefined,
+    { persons: { 'did:k1': 'did:p', 'did:k2': 'did:p' } },
+  ),
+  // Somebody else's device speaks for somebody else.
+  H(
+    'can',
+    {
+      policy: {
+        loaded: true,
+        format: 1,
+        frozen: true,
+        permissions: [{ action: 'CollectionBlock.edit', by: ['author'] }],
+        me: 'did:p',
+        roles: [],
+      },
+      action: 'CollectionBlock.edit',
+      record: { id: 'p:1', author: 'did:k3' },
+    },
+    undefined,
+    { persons: { 'did:k1': 'did:p', 'did:k3': 'did:q' } },
+  ),
   /* ---- signalTypesByUse with an order settled earlier ---- */
   // The settled order wins over use, whatever the counts now say.
   H('signalTypesByUse', {
@@ -721,6 +773,30 @@ function WORKFLOW_EDIT_CASES(): FunctionCatalogCase[] {
     H('workflowDefinition', { edit: E(withComment) }),
     H('workflowDefinition', { edit: null }),
     H('workflowDefinition', U),
+
+    // A saved workflow laid out as lanes: one line, one with a branch, one that does not read back as lanes.
+    H('workflowLanes', { definition: encodeValue(definition) }),
+    H('workflowLanes', {
+      definition: encodeValue(definition),
+      steps: [
+        { name: 'draft', label: 'Being written', requires: [] },
+        { name: 'published', label: 'Out', requires: ['2 people agree'] },
+      ],
+    }),
+    H('workflowLanes', { definition: encodeValue(workflowDefinition({ edit: review })) }),
+    H('workflowLanes', {
+      definition: encodeValue({
+        name: 'Loose',
+        entities: [],
+        states: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        transitions: [
+          { from: 'a', to: 'c' },
+          { from: 'c', to: 'b' },
+        ],
+      }),
+    }),
+    H('workflowLanes', { definition: 'not a definition' }),
+    H('workflowLanes', U),
   ];
 }
 

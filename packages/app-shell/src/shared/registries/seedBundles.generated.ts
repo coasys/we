@@ -61,7 +61,7 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'Column',
-                  props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+                  props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
                   children: [
                     {
                       type: 'Column',
@@ -157,7 +157,7 @@ export const seedBundles: Bundle[] = [
                                     py: '300',
                                     px: { $: 'local.railInset' },
                                     label: 'AI chat',
-                                    onClick: { $invoke: 'chatStore.openChat' },
+                                    onClick: { $invoke: 'shell.openChat' },
                                     bg: { $: "false ? 'accent-soft' : ''" },
                                     color: { $: "false ? 'accent-text' : 'text-muted'" },
                                     hoverProps: {
@@ -271,10 +271,7 @@ export const seedBundles: Bundle[] = [
                                         direction: 'vertical',
                                         gap: 'var(--we-space-200)',
                                         width: '100%',
-                                        onReorder: {
-                                          $invoke: 'datasetStore.reorderDatasets',
-                                          args: [{ $: 'arg.detail' }],
-                                        },
+                                        onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
                                       },
                                       children: [
                                         {
@@ -1299,11 +1296,9 @@ export const seedBundles: Bundle[] = [
                               },
                               then: [
                                 {
-                                  $invoke: 'chatStore.openChat',
+                                  $invoke: 'shell.openChat',
                                   args: [
-                                    {
-                                      $: '{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }',
-                                    },
+                                    { $: '{ spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }' },
                                   ],
                                 },
                                 { $setLocal: 'findQuery', value: '' },
@@ -1819,7 +1814,7 @@ export const seedBundles: Bundle[] = [
                               value: 'group|workflows',
                               open: { $: "'group|workflows' in local.openRows" },
                               onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|workflows' },
-                              expandable: { $: 'count(workflowStore.active) > 0' },
+                              expandable: { $: 'count(workflows.active) > 0' },
                             },
                             children: [
                               {
@@ -1839,11 +1834,11 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'count(workflowStore.active)' },
+                                          condition: { $: 'count(workflows.active)' },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
-                                            children: [{ $: 'count(workflowStore.active)' }],
+                                            children: [{ $: 'count(workflows.active)' }],
                                           },
                                         },
                                       },
@@ -1853,7 +1848,7 @@ export const seedBundles: Bundle[] = [
                               },
                               {
                                 type: '$each',
-                                props: { items: { $: 'workflowStore.active' }, as: 'run' },
+                                props: { items: { $: 'workflows.active' }, as: 'run' },
                                 children: [
                                   {
                                     type: 'we-tree-item',
@@ -2044,14 +2039,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                               },
                                             ],
                                           },
@@ -2065,7 +2060,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
                                   },
                                   as: 'group',
                                 },
@@ -2474,7 +2469,7 @@ export const seedBundles: Bundle[] = [
                                                   variant: 'ghost',
                                                   square: true,
                                                   label: 'New template',
-                                                  onClick: { $invoke: 'editorStore.startFresh' },
+                                                  onClick: { $invoke: 'shell.startFresh' },
                                                 },
                                                 children: [{ type: 'we-icon', props: { name: 'plus' } }],
                                               },
@@ -2601,10 +2596,7 @@ export const seedBundles: Bundle[] = [
                                                               $invoke: 'appearance.switchTemplate',
                                                               args: [{ $: 'template.id' }],
                                                             },
-                                                            {
-                                                              $invoke: 'editorStore.enterTemplateEditing',
-                                                              args: ['edit'],
-                                                            },
+                                                            { $invoke: 'shell.enterTemplateEditing', args: ['edit'] },
                                                           ],
                                                         },
                                                         children: [
@@ -2635,7 +2627,7 @@ export const seedBundles: Bundle[] = [
                                                           $invoke: 'appearance.switchTemplate',
                                                           args: [{ $: 'template.id' }],
                                                         },
-                                                        { $invoke: 'editorStore.startFork' },
+                                                        { $invoke: 'shell.startFork' },
                                                       ],
                                                     },
                                                     children: [
@@ -2659,7 +2651,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
                                   },
                                   as: 'group',
                                 },
@@ -3028,7 +3020,7 @@ export const seedBundles: Bundle[] = [
                                               variant: 'ghost',
                                               square: true,
                                               label: 'New theme',
-                                              onClick: { $invoke: 'themeStore.startThemeFork' },
+                                              onClick: { $invoke: 'shell.startThemeFork' },
                                             },
                                             children: [{ type: 'we-icon', props: { name: 'plus' } }],
                                           },
@@ -3145,7 +3137,7 @@ export const seedBundles: Bundle[] = [
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
-                                                          $invoke: 'editorStore.enterThemeEditing',
+                                                          $invoke: 'shell.enterThemeEditing',
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                       ],
@@ -3174,7 +3166,7 @@ export const seedBundles: Bundle[] = [
                                                   color: 'text-faint',
                                                   hoverProps: { color: 'text' },
                                                   onClick: [
-                                                    { $invoke: 'themeStore.startThemeFork', args: [{ $: 'theme.id' }] },
+                                                    { $invoke: 'shell.startThemeFork', args: [{ $: 'theme.id' }] },
                                                   ],
                                                 },
                                                 children: [
@@ -21786,7 +21778,7 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "'transcribe' in spaceStore.activeModules" },
+                        condition: { $: '!!modules.transcribe' },
                         then: {
                           type: 'we-tooltip',
                           props: { content: 'Interpretation', placement: 'bottom' },
@@ -22452,7 +22444,7 @@ export const seedBundles: Bundle[] = [
                                     args: [
                                       'vocabulary',
                                       {
-                                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (shapeStore.spaceShapes.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id) ?? '' : ''",
+                                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (entities.declared.find(c, c.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]) && c.source == 'space').shapeId) ?? '' : ''",
                                       },
                                     ],
                                   },
@@ -26901,7 +26893,7 @@ export const seedBundles: Bundle[] = [
                                                         $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems) > 0 || !workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
                                                       },
                                                       onClick: {
-                                                        $invoke: 'workflowStore.saveWorkflow',
+                                                        $invoke: 'workflows.save',
                                                         args: [
                                                           { $: 'workflowDefinition({ edit: local.workflowEdit })' },
                                                           {
@@ -27776,7 +27768,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'workflows.details[navigation.params.flow].editable && workflows.details[navigation.params.flow].fits',
+                                                                    $: 'workflows.details[navigation.params.flow].editable && workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).fits',
                                                                   },
                                                                   then: {
                                                                     type: 'we-button',
@@ -27786,7 +27778,7 @@ export const seedBundles: Bundle[] = [
                                                                       onClick: {
                                                                         $setLocal: 'workflowEdit',
                                                                         value: {
-                                                                          $: 'workflowDraftOpen({ definition: workflowStore.definitions[navigation.params.flow] })',
+                                                                          $: 'workflowDraftOpen({ definition: workflows.details[navigation.params.flow].definition })',
                                                                         },
                                                                       },
                                                                     },
@@ -27838,7 +27830,7 @@ export const seedBundles: Bundle[] = [
                                                                       size: 'sm',
                                                                       variant: 'ghost',
                                                                       onClick: {
-                                                                        $invoke: 'workflowStore.deleteWorkflow',
+                                                                        $invoke: 'workflows.remove',
                                                                         args: [{ $: 'navigation.params.flow' }],
                                                                         onSuccess: [
                                                                           {
@@ -27892,7 +27884,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: '!workflows.details[navigation.params.flow].fits',
+                                                        $: '!workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).fits',
                                                       },
                                                       then: {
                                                         type: 'we-text',
@@ -28004,7 +27996,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: 'workflows.details[navigation.params.flow].lanes',
+                                                                $: 'workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).lanes',
                                                               },
                                                               as: 'lane',
                                                             },
@@ -28477,7 +28469,7 @@ export const seedBundles: Bundle[] = [
                                                                           label: 'What has happened to it',
                                                                           onClick: [
                                                                             {
-                                                                              $invoke: 'workflows.loadHistory',
+                                                                              $invoke: 'workflows.loadMoves',
                                                                               args: [
                                                                                 { $: 'navigation.params.flow' },
                                                                                 { $: 'rec.record' },
@@ -28711,7 +28703,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$each',
                                                                         props: {
                                                                           items: {
-                                                                            $: 'workflows.history[navigation.params.flow][rec.record] ?? []',
+                                                                            $: 'workflows.moves[navigation.params.flow][rec.record] ?? []',
                                                                           },
                                                                           as: 'step',
                                                                         },
@@ -28797,7 +28789,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: '!count(workflows.history[navigation.params.flow][rec.record] ?? [])',
+                                                                            $: '!count(workflows.moves[navigation.params.flow][rec.record] ?? [])',
                                                                           },
                                                                           then: {
                                                                             type: 'we-text',
@@ -30365,7 +30357,7 @@ export const seedBundles: Bundle[] = [
                         args: [
                           'vocabulary',
                           {
-                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (shapeStore.spaceShapes.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id) ?? '' : ''",
+                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (entities.declared.find(c, c.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]) && c.source == 'space').shapeId) ?? '' : ''",
                           },
                         ],
                       },
@@ -30420,7 +30412,7 @@ export const seedBundles: Bundle[] = [
                     type: '$if',
                     props: {
                       condition: {
-                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceSettings.policy.sentences) == 0",
+                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceSettings.policy.sentences) == 0",
                       },
                       then: {
                         type: 'we-text',
@@ -30445,7 +30437,7 @@ export const seedBundles: Bundle[] = [
                             type: '$each',
                             props: {
                               items: {
-                                $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
                               },
                               as: 'group',
                             },
@@ -30934,7 +30926,7 @@ export const seedBundles: Bundle[] = [
                             type: '$each',
                             props: {
                               items: {
-                                $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
+                                $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
                               },
                               as: 'group',
                             },

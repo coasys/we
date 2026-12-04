@@ -311,10 +311,10 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   },
   {
     id: 'requirements',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Requirements and workflows',
     description:
-      'What a step or a task state asks to be there first, in words, and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.',
+      'What a step or a task state asks to be there first, in words; a saved workflow laid out as lanes; and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.',
     functions: [
       {
         name: 'requirementLabel',
@@ -424,6 +424,27 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         doc: 'What saving the draft writes: its states lane by lane, main line first, each with what entering it takes and its hint, and the moves its lanes, rule and exceptions make. Null when `edit` is not an edit.',
         example: 'workflowDefinition({ edit: local.workflowEdit })',
       },
+      {
+        name: 'workflowLanes',
+        options: [
+          {
+            name: 'definition',
+            type: 'WorkflowDefinition',
+            doc: 'A saved workflow, as stored: `workflows.details[name].definition`.',
+          },
+          {
+            name: 'steps',
+            type: 'Step[]',
+            optional: true,
+            doc: 'Its steps as the host says them, `workflows.details[name].steps`, whose words the lanes’ steps carry; a step not given is drawn by its name.',
+          },
+        ],
+        answers:
+          '{ rule, fits, lanes: { id, index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, column, lastColumn, rejoinsColumn, leavesLane, rejoinsLane, steps }[], exceptions: { from, to, fromLabel, toLabel, name }[] } | null',
+        doc: 'A saved workflow laid out as lanes for drawing: the main line across, each branch saying where it leaves and rejoins or that it ends, with `column` (step widths along from the main line’s first) and `index` (lanes down) so a line can be drawn exactly to the step it joins; the sequence rule; and the moves nothing else covers, each also listed on the step it leads into (`alsoFrom`). `fits` is false for a workflow that does not read back as lanes, drawn as one line with every other move an exception, and not edited as lanes. Lanes and steps carry an `id` by place. Null when `definition` is not one.',
+        example:
+          'workflowLanes({ definition: workflows.details[local.flow].definition, steps: workflows.details[local.flow].steps }).lanes',
+      },
     ],
   },
   {
@@ -449,7 +470,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
           },
         ],
         answers: 'boolean',
-        doc: 'Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.',
+        doc: 'Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.',
         example: "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })",
       },
     ],

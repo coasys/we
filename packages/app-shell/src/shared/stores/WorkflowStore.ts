@@ -53,15 +53,16 @@ import { stateLabelOf, workflowLabelOf as labelOfName } from '../workflowDraft';
 import { subjectLabel, type SubjectName, subjectTitleOf } from '../workflowSubjects';
 import {
   editorView,
-  historyView,
+  movesView,
+  type RecordMoveView,
   type RecordView,
   recordView,
   refusalWords,
-  type StepHistoryView,
   type WorkflowEditorView,
   type WorkflowLabels,
 } from '../workflowViews';
 import type { DatasetStore } from './DatasetStore';
+import type { PolicyStore } from './PolicyStore';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
 import type { TaskStateWorkflow } from './workflow/taskStateWorkflow';
@@ -91,8 +92,17 @@ export interface WorkflowSummaryView {
 }
 
 /** One workflow, drawn, and the records going through it. */
-export interface WorkflowDetailView extends WorkflowEditorView {
+/**
+ * A workflow as a host says it: its definition, what each step asks in words, the moves between them
+ * and the records going through it. How it is laid out as lanes is not here — it is the
+ * `workflowLanes` function's, over `definition` and `steps`.
+ */
+export interface WorkflowDetailView extends Omit<WorkflowEditorView, 'fits' | 'lanes' | 'exceptions'> {
   label: string;
+  /** The workflow as stored — what the editor opens it from (`workflowDraftOpen`), and lanes are read from. */
+  definition: WorkflowDefinition;
+  /** Every move its definition allows, by step and in words. */
+  transitions: { from: string; to: string; fromLabel: string; toLabel: string }[];
   editable: boolean;
   archived: boolean;
   /** Newest first. */
@@ -161,13 +171,8 @@ export interface WorkflowStore {
   byRecord: Accessor<Record<string, RecordWorkflowChip[]>>;
   /** By name: every workflow not put away, drawn, once its definition has been read. */
   details: Accessor<Record<string, WorkflowDetailView>>;
-  /** By workflow, then record: a record's moves, once asked for with `loadHistory`. */
-  history: Accessor<Record<string, Record<string, StepHistoryView[]>>>;
-  /**
-   * By name: every workflow's definition read so far, as stored — what the editor opens a saved one
-   * from (`workflowDraftOpen`).
-   */
-  definitions: Accessor<Record<string, WorkflowDefinition>>;
+  /** By workflow, then record: a record's moves, once asked for with `loadMoves`. */
+  moves: Accessor<Record<string, Record<string, RecordMoveView[]>>>;
   /**
    * Every record still going through a workflow it can be started on — not at a final step — across
    * all of them, the one with the latest activity first. A record in two workflows is two rows.
@@ -175,7 +180,7 @@ export interface WorkflowStore {
   active: Accessor<ActiveRunView[]>;
 
   refreshWorkflows: () => Promise<void>;
-  loadHistory: (workflow: string, record: string) => Promise<void>;
+  loadMoves: (workflow: string, record: string) => Promise<void>;
 
   start: (workflow: string, record: string) => Promise<void>;
   /**
@@ -192,8 +197,9 @@ export interface WorkflowStore {
    * cannot write, for a `isNew` one whose name another workflow has, and for anything the backend
    * would refuse — each said in a toast.
    */
-  saveWorkflow: (definition: WorkflowDefinition, isNew: boolean) => Promise<string>;
-  deleteWorkflow: (name: string) => Promise<void>;
+  save: (definition: WorkflowDefinition, isNew: boolean) => Promise<string>;
+  /** Delete a workflow nothing is going through. Refused as `save` is, and for one something is in. */
+  remove: (name: string) => Promise<void>;
 }
 
 /** A workflow's name as a person reads it: "DesignReview" → "Design review"; the task states' own by what they are. */
@@ -222,9 +228,8 @@ const stillRunning = (definition: WorkflowDefinition | undefined) => {
 /** A time from the backend as an ISO date, for a we-timestamp; empty where there is none. */
 const isoOf = (ms: number | undefined): string => (ms === undefined ? '' : new Date(ms).toISOString());
 
-/** What the workflow store reads of the space store: its words for steps, and who may edit. */
+/** What the workflow store reads of the space store: its words for steps. */
 export interface WorkflowSpace {
-  canAdministerCurrentSpace: Accessor<boolean>;
   /** The space's task states, whose names the task-state workflow's steps read as. */
   taskStates: Accessor<{ slug: string; name: string }[]>;
   /** The space's involvement kinds, whose names an approval rule's kind reads as. */
@@ -246,9 +251,11 @@ export interface WorkflowStoreDeps {
   /** The host's first-screen gate: the list is the sidebar's, and waits for it. */
   firstScreen: Pick<FirstScreen, 'open'>;
   toasts: Pick<Toasts, 'error' | 'info'>;
-  sessionStore: Pick<SessionStore, 'backendPorts' | 'me'>;
+  sessionStore: Pick<SessionStore, 'backendPorts' | 'me' | 'ownDids'>;
   datasetStore: Pick<DatasetStore, 'isWeSpace' | 'currentDataset' | 'currentDatasetEntities'>;
   spaceStore: WorkflowSpace;
+  /** Who may edit the space's workflows: whoever administers it. */
+  policyStore: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   /** The models the space adopted, which name a record. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   parts: WorkflowStoreParts;
@@ -267,11 +274,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   const handle = () => datasetStore.currentDataset()?.handle;
   const datasetId = () => datasetStore.currentDataset()?.id ?? '';
   // Every DID that is me: an ask made on my other computer is mine here too.
-  const me = () => session.me()?.dids ?? session.me()?.did;
+  const me = () => session.ownDids();
 
   const workflowsAvailable = () => Boolean(port() && handle());
   const capabilities = () => port()?.capabilities ?? null;
-  const canEdit = () => workflowsAvailable() && spaceStore.canAdministerCurrentSpace();
+  const canEdit = () => workflowsAvailable() && deps.policyStore.canAdministerCurrentSpace();
 
   /**
    * Words for a workflow's steps. The task-state workflow's steps are the space's task states, so they read as
@@ -575,8 +582,16 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const labels = labelsFor(name);
       const { model } = toLanes(definition);
       const summary = summaries.get(name);
+      const { fits: _fits, lanes: _lanes, exceptions: _exceptions, ...view } = editorView(definition, labels);
       out[name] = {
-        ...editorView(definition, labels),
+        ...view,
+        definition,
+        transitions: definition.transitions.map(({ from, to }) => ({
+          from,
+          to,
+          fromLabel: labels.state(from),
+          toLabel: labels.state(to),
+        })),
         label: workflowLabelOf(name),
         editable: summary?.editable ?? false,
         archived: summary?.archived ?? false,
@@ -589,18 +604,18 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     return out;
   });
 
-  const [history, setHistory] = signal<Record<string, Record<string, StepHistoryView[]>>>({});
+  const [moves, setMoves] = signal<Record<string, Record<string, RecordMoveView[]>>>({});
 
-  async function loadHistory(workflow: string, record: string): Promise<void> {
+  async function loadMoves(workflow: string, record: string): Promise<void> {
     const p = port();
     const h = handle();
     if (!p || !h || !workflow || !record) return;
     const asked = datasetId();
     try {
-      const moves = await p.history(h, workflow, record);
+      const made = await p.history(h, workflow, record);
       if (datasetId() !== asked) return;
-      const held = untrack(history);
-      setHistory({ ...held, [workflow]: { ...held[workflow], [record]: historyView(moves, labelsFor(workflow)) } });
+      const held = untrack(moves);
+      setMoves({ ...held, [workflow]: { ...held[workflow], [record]: movesView(made, labelsFor(workflow)) } });
     } catch (error) {
       console.error('WorkflowStore: could not read that record’s history', error);
       toasts.error('Could not read what happened to that record');
@@ -795,7 +810,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         if (space !== seenSpace) {
           seenSpace = space;
           setDefinitions({});
-          setHistory({});
+          setMoves({});
           setSubjects({});
           searched.clear();
         }
@@ -813,16 +828,15 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     runs,
     byRecord,
     details,
-    history,
-    definitions,
+    moves,
     active,
     refreshWorkflows,
-    loadHistory,
+    loadMoves,
     start,
     move,
     withdraw,
-    saveWorkflow,
-    deleteWorkflow,
+    save: saveWorkflow,
+    remove: deleteWorkflow,
   };
 
   return store;

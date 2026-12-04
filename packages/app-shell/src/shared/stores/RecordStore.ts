@@ -280,20 +280,6 @@ export interface RecordStore {
    */
   setTypeColor: (canvas: string, nodeType: string, color: unknown) => Promise<void>;
   /**
-   * Set the colour every card of one type is drawn in, everywhere in this space.
-   *
-   * The space's key — `Space.typeStyles` — which is what a canvas falls back to where it has no
-   * opinion of its own. `setTypeColor` answers for one board; this answers for the community, and it
-   * is the one the workshop's key writes, since a call's canvas is not a board anybody wants to
-   * recolour every meeting.
-   *
-   * Takes the space's record id rather than reading it, for the reason every canvas action takes a
-   * canvas: this store knows datasets, not spaces, and a template has `spaceSettings.currentSpace.id` to
-   * hand. An empty colour *deletes* the record rather than writing the unset sentinel, so the list a
-   * key reads back never carries a row that means nothing.
-   */
-  setSpaceTypeColor: (spaceId: string, nodeType: string, color: unknown) => Promise<void>;
-  /**
    * Say how every record of one type is laid out in this space — a card's title, summary, picture
    * and listed fields, a field's control, the fields its form asks for — over the model's own.
    * Only what `presentation` sets is overridden; `null` puts the type back to the model's. The
@@ -321,7 +307,7 @@ export interface RecordStoreDeps {
   reactivity: ReactivityPort;
   toasts: Toasts;
   /** Who writes — every write runs as the signed-in agent. */
-  sessionStore: Pick<SessionStore, 'me'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids'>;
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
   shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
@@ -334,7 +320,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const datasetStore = deps.datasetStore;
   const session = deps.sessionStore;
   const { operations } = deps;
-  const runOp = operationRunner(session, operations);
+  const runOp = operationRunner(operations);
   const context = { reactivity, toasts, sessionStore: session, datasetStore, operations, runOp };
 
   const kinds = createRecordKinds({ ...context, shapeStore: deps.shapeStore });
@@ -389,7 +375,6 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     entitiesLoaded: kinds.entitiesLoaded,
     provideVocabularies: kinds.provideVocabularies,
     provideSpaceRecord: kinds.provideSpaceRecord,
-    setSpaceTypeColor: kinds.setSpaceTypeColor,
     setSpaceTypePresentation: kinds.setSpaceTypePresentation,
     rekeyConnection,
     createCardOnCanvas: onCanvas.createCardOnCanvas,

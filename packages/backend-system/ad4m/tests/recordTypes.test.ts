@@ -7,8 +7,9 @@
  * class of the same name stay apart.
  */
 import { Ad4mModel } from '@coasys/ad4m';
-import { createLivePool, createLiveQuery, type LiveSource, pooledReads } from '@we/backend-shared';
+import { createLivePool, type LiveSource, pooledReads } from '@we/backend-shared';
 import { getEntityTargetClass, registerDynamicEntities, registerEntity, unregisterEntity } from '@we/entities';
+import { createLiveQuery } from '@we/query';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ad4mRendererEntities } from '../src/ad4mAdapter';

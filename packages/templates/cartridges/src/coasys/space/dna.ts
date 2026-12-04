@@ -60,10 +60,9 @@ export const WE_CLASSES = `distinct(${VOCABULARY_CLASSES}, ${BLOCK_CLASSES})`;
  * comes first. Where a class comes from is not recorded anywhere, so it is shown rather than grouped
  * by. The names are the vocabulary map's own (`OTHER_APP_CLASS_NAMES`).
  */
-const OTHER_ENTITIES = 'datasetStore.currentDatasetEntities';
 export const OTHER_CLASSES = [
   OTHER_APP_CLASS_NAMES,
-  `.map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(${OTHER_ENTITIES}, { name: n }).targetClass, n)) ?? '' })`,
+  `.map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })`,
 ].join('');
 
 /**
@@ -226,7 +225,7 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
 ];
 
 /** The class in focus as the community's Shape, where it is one of theirs — what its settings know it by. */
-const MODEL_SHAPE = `shapeStore.spaceShapes.find(s, s.name == (${DNA_ID})).id`;
+const MODEL_SHAPE = `entities.declared.find(c, c.name == (${DNA_ID}) && c.source == 'space').shapeId`;
 
 /**
  * Where the definitions are edited, from the bar of either view of them: the space's vocabulary
