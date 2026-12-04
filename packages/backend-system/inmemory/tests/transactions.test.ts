@@ -12,6 +12,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { compileEntities, runInMemoryTransaction } from '../src/entities';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const MANIFEST: EntityManifest = {
   version: '1',
   entities: {
@@ -31,7 +38,7 @@ beforeEach(() => {
   dataset = { id: 'ds-transactions', tables: {} };
 });
 
-afterEach(() => registerEntityWriteCheck(null));
+afterEach(() => releaseWriteCheck());
 
 const texts = async () => (await Note.findAll(dataset)).map((note) => note.text).sort();
 
@@ -94,7 +101,7 @@ describe('the in-memory transaction', () => {
   });
 
   it('puts back what the commit had made when a later write in it is refused', async () => {
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.entity === 'Note' && write.kind === 'create' && write.data?.text === 'refused') {
         throw new Error('refused');
       }

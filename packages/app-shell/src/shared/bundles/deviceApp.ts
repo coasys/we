@@ -23,6 +23,9 @@
 import type { ThemeData } from '@we/entities';
 import type { BundleBrand, SchemaNode } from '@we/schema-shared';
 
+import { createPersisted, parsedOr } from '../persisted';
+import type { PlatformStorage } from '../platform/port';
+
 const KEY = 'we:device-app';
 const VERSION = 1;
 
@@ -36,39 +39,24 @@ export interface DeviceApp {
   themes?: ThemeData[];
 }
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
+const keptApp = (store: PlatformStorage) =>
+  createPersisted<DeviceApp | null>(store, KEY, (stored) => {
+    const parsed = parsedOr(stored, null) as Partial<DeviceApp> | null;
+    return parsed?.v === VERSION && typeof parsed.bundleId === 'string' ? (parsed as DeviceApp) : null;
+  });
+
+export function readDeviceApp(store: PlatformStorage): DeviceApp | null {
+  return keptApp(store).read();
 }
 
-export function readDeviceApp(): DeviceApp | null {
-  const raw = storage()?.getItem(KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<DeviceApp>;
-    if (parsed.v !== VERSION || typeof parsed.bundleId !== 'string') return null;
-    return parsed as DeviceApp;
-  } catch {
-    return null;
-  }
+/**
+ * Keep what the app in use looks like for the next boot. Written only when it changed. Full or
+ * refused, the next boot draws WE's sign-in screen, which is what it did before this.
+ */
+export function writeDeviceApp(store: PlatformStorage, app: Omit<DeviceApp, 'v'>): void {
+  keptApp(store).write({ v: VERSION, ...app });
 }
 
-/** Keep what the app in use looks like for the next boot. Written only when it changed. */
-export function writeDeviceApp(app: Omit<DeviceApp, 'v'>): void {
-  const store = storage();
-  if (!store) return;
-  const next = JSON.stringify({ v: VERSION, ...app });
-  if (store.getItem(KEY) === next) return;
-  try {
-    store.setItem(KEY, next);
-  } catch {
-    // Full or refused: the next boot draws WE's sign-in screen, which is what it did before this.
-  }
-}
-
-export function forgetDeviceApp(): void {
-  storage()?.removeItem(KEY);
+export function forgetDeviceApp(store: PlatformStorage): void {
+  keptApp(store).forget();
 }

@@ -917,6 +917,22 @@ describe('carrying a card off the canvas', () => {
     cleanup();
   });
 
+  it('reports the cards a move carried, each once, the dragged one at its own place', async () => {
+    const { surface, dropped, cleanup } = await canvas();
+
+    drag(surface, 120, 90);
+
+    const [end] = dropped as {
+      recordId: string;
+      x: number;
+      y: number;
+      cards: { recordId: string; x: number; y: number }[];
+    }[];
+    expect(end.cards[0]).toMatchObject({ recordId: end.recordId, x: end.x, y: end.y });
+    expect(new Set(end.cards.map((card) => card.recordId)).size).toBe(end.cards.length);
+    cleanup();
+  });
+
   it('hands the cards to a zone the release lands in, and reports no move', async () => {
     const { surface, gathered, dropped, cleanup } = await canvas();
 

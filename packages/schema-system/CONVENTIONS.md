@@ -28,8 +28,8 @@ no renderer — the entity layer evaluating a declared operation — can run it 
 engine: `ast.ts` (the grammar and why it is closed), `lexer.ts`/`parser.ts`, `printer.ts` (canonical
 round trip for the editor), `evaluate.ts` (total, inert, reactive), `check.ts` (column-precise
 static checking), `functions.ts` (the core library). `shared/src/propResolvers/expression.ts` is
-the dispatcher branch that evaluates it, and `shared/src/formFunctions.ts` registers the form-state
-readers, which are the renderer's and so not core.
+the dispatcher branch that evaluates it, and `shared/src/rendererFunctions.ts` registers the
+form-state readers and `formatJson`, which are the renderer's and so not core.
 
 **Rules:**
 

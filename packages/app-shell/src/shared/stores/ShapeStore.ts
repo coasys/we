@@ -13,7 +13,7 @@
  *    schema read back as one — is the store's; everything here speaks in manifests.
  *
  * 2. **The shape wizard's draft.** Form state lives here rather than in `$localState` because the
- *    rows are structured, interdependent and validated as a whole (the `runtimeStore.aiForm`
+ *    rows are structured, interdependent and validated as a whole (the `modelAdminStore.aiForm`
  *    precedent). Both authoring frontends — the structured editor and the LLM flow — fill this
  *    same draft; everything from the draft down is one code path.
  *
@@ -41,6 +41,8 @@ import type { BundleRecordType } from '@we/schema-shared';
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
+import { interpretationCandidatesOf } from '../kernels/recordCatalog';
+import type { PlatformPort } from '../platform/port';
 import {
   declaredHintsOf,
   type HintEditorState,
@@ -73,7 +75,7 @@ import {
   nameOptionsOf,
 } from '../shapes/shapeWizard';
 import {
-  interpretationCandidatesOf,
+  CORE_CATALOG,
   knownEntityNames as knownEntityNamesOf,
   type RelationshipTargetOption,
   relationshipTargetOptions,
@@ -105,23 +107,8 @@ export interface ShapeStore {
   /** Entities offering hint tuning here: core interpretable vocabulary plus this space's shapes. */
   hintEntities: Accessor<HintEntityView[]>;
   /**
-   * Entity names an interpretation pass *could* write here — core vocabulary that declares itself
-   * extractable, plus every adopted shape that does.
-   *
-   * Candidacy, not a decision. Which of these a call actually looks for is two layers down: the
-   * space names its defaults (`spaceStore.interpretationTargets`) and a call may add or remove for
-   * itself. Read this to offer a choice, and to *display* findings — a card should show a record
-   * somebody interpreted an hour ago even if the target has since been switched off.
-   */
-  interpretationCandidates: Accessor<string[]>;
-  /**
-   * `interpretationCandidates` is the whole list. Core vocabulary is in it at once; this space's models
-   * and the classes it already had arrive a few round trips later, so until this is true the list
-   * may be missing members that are coming.
-   */
-  interpretationCandidatesLoaded: Accessor<boolean>;
-  /**
-   * The same candidacy, answered for a dataset that may not be the one on screen: its shapes and
+   * What an interpretation pass could write in a dataset that may not be the one on screen — the
+   * candidacy `recordStore.interpretable` lists for the space on screen: its shapes and
    * its foreign classes read through the handle, so a call asking about its own space while
    * another is up narrows by the rule the live list does. Async — both are a read.
    *
@@ -171,7 +158,7 @@ export interface ShapeStore {
 
   // Actions — wizard
   /** Open the wizard: empty for a new model, or pre-filled from a stored shape's definition. */
-  openShapeWizard: (shapeRecordId?: string) => void;
+  openModelEditor: (shapeRecordId?: string) => void;
   cancelShapeWizard: () => void;
   /** Set a top-level draft field: 'name' | 'description' | 'icon' | 'classHint'. */
   setShapeField: (field: 'name' | 'description' | 'icon' | 'classHint', value: string) => void;
@@ -279,17 +266,18 @@ export interface ShapeStore {
    */
   addRecordTypes: (bundleId: string, types: readonly BundleRecordType[], datasetId?: string) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
-  deleteShape: (shapeRecordId: string) => Promise<void>;
+  deleteModel: (shapeRecordId: string) => Promise<void>;
 
   // Actions — hints
-  openHintEditor: (entity: string) => Promise<void>;
+  openModelHints: (entity: string) => Promise<void>;
   closeHintEditor: () => void;
   /**
    * Whether the open hint editor holds unsaved edits — what a discard guard reads.
    *
    * A store rather than a `$localState` expression, because the rows come from the model's
-   * declaration: a schema has no set of local names it could test. Same reason
-   * `recordStore.recordDraftDirty` exists.
+   * declaration and the draft is held here with them: a schema has no set of local names it could
+   * test. A record form, whose values a template holds in one object local, asks the same question
+   * with `recordFormChanged` instead.
    */
   hintEditorDirty: () => boolean;
   /** key is 'class' for the class hint, or a property's name. */
@@ -310,10 +298,12 @@ export interface ShapeStoreDeps {
   toasts: Pick<Toasts, 'success' | 'error'>;
   sessionStore: Pick<SessionStore, 'backendPorts'>;
   datasetStore: ShapeDatasets;
+  /** The clock loads are traced on, and a new model's id. */
+  platform: Pick<PlatformPort, 'elapsed' | 'randomId'>;
 }
 
 export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
-  const { reactivity, toasts } = deps;
+  const { reactivity, toasts, platform } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
@@ -403,21 +393,6 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   const hintEntities = memo<HintEntityView[]>(() => hintEntitiesOf(spaceShapes()));
 
-  // What could be interpreted in this space — see `interpretationCandidatesOf`.
-  const candidatesRead = memo(() =>
-    interpretationCandidatesOf(spaceShapes(), datasetStore.currentDatasetEntities(), getRegisteredEntityNames()),
-  );
-  effect(() => {
-    const { shadowed } = candidatesRead();
-    if (shadowed.length)
-      console.warn(
-        `extraction: not offering ${shadowed.map((n) => `"${n}"`).join(', ')} from this space's own classes — ` +
-          `WE has a class of the same name, which the name would extract into instead`,
-      );
-  });
-
-  const interpretationCandidates = memo<string[]>(() => candidatesRead().candidates);
-
   /*
     The same rule read through a handle rather than the signals a switch fills — SpaceStore's
     off-screen collection reads ask about the collection's own dataset, which may not be the one
@@ -448,18 +423,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       foreign.map((m) => m.name),
     );
     return {
-      candidates: interpretationCandidatesOf(shapes, foreign, getRegisteredEntityNames()).candidates,
+      candidates: interpretationCandidatesOf(CORE_CATALOG, shapes, foreign, getRegisteredEntityNames()).candidates,
       installed: allForeign.map((m) => m.name),
     };
   }
-
-  /*
-    Whether the candidates are whole. A picker shows the core classes at once; a standing watch
-    waits for the rest, because a watch registered from part of the list is removed and registered
-    again when the rest arrives — writes to the shared graph from every member, ending where they
-    started.
-  */
-  const interpretationCandidatesLoaded = memo(() => shapesLoaded() && datasetStore.currentDatasetEntitiesLoaded());
 
   const relationshipTargets = memo<RelationshipTargetOption[]>(() =>
     relationshipTargetOptions(spaceShapes(), datasetStore.currentDatasetEntities()),
@@ -499,9 +466,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     if (!ports || !dataset) return;
     const view = { name: shape.name, shapeId: shape.shapeId.replace('we://shapes/', '') };
     const manifest = shape.manifest;
-    const started = performance.now();
+    const started = platform.elapsed();
     const classes = ports.declareInDataset(dataset, manifest, { moduleId: `shape/${view.shapeId}` });
-    const declared = performance.now();
+    const declared = platform.elapsed();
     try {
       if (install) await ports.installModules(dataset, Object.values(classes));
     } catch (err) {
@@ -513,7 +480,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       name: view.name,
       classes: Object.keys(classes).length,
       declareMs: Math.round(declared - started),
-      ensureMs: Math.round(performance.now() - declared),
+      ensureMs: Math.round(platform.elapsed() - declared),
     });
   }
 
@@ -536,10 +503,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       return;
     }
     setShapesLoaded(false);
-    const started = performance.now();
+    const started = platform.elapsed();
     let step = started;
     const lap = () => {
-      const now = performance.now();
+      const now = platform.elapsed();
       const ms = Math.round(now - step);
       step = now;
       return ms;
@@ -568,8 +535,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
         space: uuid,
         models: adopted.size,
         adoptMs: lap(),
-        totalMs: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        totalMs: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
       if (current()) setSpaceShapes(views);
     } catch (err) {
@@ -590,7 +557,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Wizard actions ────────────────────────────────────────────────────────────
 
-  function openShapeWizard(shapeRecordId?: string): void {
+  function openModelEditor(shapeRecordId?: string): void {
     // A schema $invoke with no declared args passes the DOM event as the first argument, so
     // anything but a real id means "new model" — without this, the New button arrived carrying a
     // MouseEvent and the wizard refused to open.
@@ -897,7 +864,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       setDraftErrors([]);
     });
     try {
-      const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || crypto.randomUUID();
+      const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || platform.randomId();
       const lowered = draftToManifest(draft, shapeUuid);
       if (!lowered.ok) {
         batch(() => {
@@ -1044,7 +1011,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
-  async function deleteShape(shapeRecordId: string): Promise<void> {
+  async function deleteModel(shapeRecordId: string): Promise<void> {
     const dataset = untrack(handle);
     if (!dataset) return;
     try {
@@ -1059,7 +1026,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Hint editor actions ───────────────────────────────────────────────────────
 
-  async function openHintEditor(entity: string): Promise<void> {
+  async function openModelHints(entity: string): Promise<void> {
     const ports = untrack(schemas);
     const dataset = untrack(handle);
     if (!ports || !dataset) return;
@@ -1150,7 +1117,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     try {
       await ports.resetInterpretationHints(dataset, editor.entity);
       toasts.success(`Hints for ${editor.entity} reset to defaults`);
-      await openHintEditor(editor.entity);
+      await openModelHints(editor.entity);
     } catch (err) {
       console.error('ShapeStore: resetting hints failed', err);
       toasts.error('Resetting hints failed.');
@@ -1169,8 +1136,6 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     aiAvailable,
     generating,
     hintEntities,
-    interpretationCandidates,
-    interpretationCandidatesLoaded,
     interpretationCandidatesFor,
     provideInterpretationEnroller: interpretationEnroller.provide,
     relationshipTargets,
@@ -1179,7 +1144,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     draftNameMember,
     hintEditor,
     hintBusy,
-    openShapeWizard,
+    openModelEditor,
     cancelShapeWizard,
     setShapeField,
     setIdentityMember,
@@ -1207,8 +1172,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     cancelDiscard,
     saveShapeDraft,
     addRecordTypes,
-    deleteShape,
-    openHintEditor,
+    deleteModel,
+    openModelHints,
     closeHintEditor,
     hintEditorDirty,
     setHintDraft,

@@ -209,7 +209,7 @@ node is in (`$nav`, from `buildRoutes`) and hands that depth to `navigate` at th
 moment of the press, so a path that arrives with the event resolves too. The
 router resolves it against its own address, never the browser's. A relative
 `href` is resolved by the renderer itself (`resolveHref` in `@we/schema-shared`),
-by the same rule, from the navigation profile's `currentPath`, `segments` and
+by the same rule, from the navigation contract's `currentPath`, `segments` and
 `templateSegments`: no host router is asked, so another host draws the same
 links.
 

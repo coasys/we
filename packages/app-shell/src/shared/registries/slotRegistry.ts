@@ -36,12 +36,16 @@ import {
   createSpaceModalMount,
   destructivePrompt,
   installPrompt,
+  joinPrompt,
   joinSpaceModalMount,
+  leavePrompt,
+  modelEditorMount,
   namePrompt,
   removeAccountModal,
   safeModeBanner,
   screenSourcePrompt,
   sidebar,
+  spaceGate,
   templateEditor,
   templateNameDialog,
   themeNameDialog,
@@ -65,6 +69,13 @@ export interface SlotEntry extends SlotContribution {
 const ANCHOR_ORDER: CoreSlotAnchor[] = ['overlay', 'dock-left', 'dock-right', 'dock-bottom', 'banner'];
 
 const isCoreAnchor = (anchor: SlotAnchor): anchor is CoreSlotAnchor => (ANCHOR_ORDER as string[]).includes(anchor);
+
+/**
+ * Where the host draws what stands in place of a space's routes — not chrome around the app, so not
+ * in {@link ANCHOR_ORDER}: the template's own area draws it, by id (`core:spaceGate`), and only while
+ * the space at the address cannot be drawn. See `spaceGateFor` in `@we/schema-shared`.
+ */
+export const SPACE_ROUTE_ANCHOR: CoreSlotAnchor = 'space-route';
 
 /**
  * Registration is observable, because chrome no longer all arrives before the first render.
@@ -186,14 +197,15 @@ function resolveValue(value: unknown): unknown {
  * The host's safety prompts — the slots nothing may replace, remove or re-register.
  *
  * Each of these asks a person a question whose answer protects them: whether to let an app in,
- * whether to install a stranger's template, whether to delete something, which screen to share,
- * whether to remove an account. A prompt drawn by anything other than the host is worth nothing,
+ * whether to install a stranger's template, whether to delete something, whether to join a space a
+ * template asked to join, which screen to share, whether to remove an account. A prompt drawn by anything other than the host is worth nothing,
  * because the thing being asked about could word it, restyle it or leave it out. So they are fixed:
  * a seed white-labels everything else through {@link slotRegistry.replace}, and is refused these.
  *
  * They also render apart from the rest of the chrome, in a layer of their own that holds the top
  * layer while one is open and makes everything else inert — see `TemplateProvider`. A new safety
- * prompt is one more id here, and gets all of that by being listed.
+ * prompt is one more id here, and gets all of that by being listed — and one more beside it in the
+ * host's prompts (`stores/prompts.ts`), which hold what each is waiting on.
  */
 export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:consentPrompt',
@@ -203,6 +215,8 @@ export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:installPrompt',
   'core:bundlePrompt',
   'core:destructivePrompt',
+  'core:joinPrompt',
+  'core:leavePrompt',
 ]);
 
 export const isProtectedSlot = (id: string): boolean => PROTECTED_SLOTS.has(id);
@@ -301,7 +315,9 @@ export const slotRegistry = {
 
   /** Every anchor something has been contributed to, for reporting one nobody provides. */
   contributedAnchors(): string[] {
-    return [...new Set(registry.all().map((entry) => entry.anchor))].filter((a) => !isCoreAnchor(a));
+    return [...new Set(registry.all().map((entry) => entry.anchor))].filter(
+      (a) => !isCoreAnchor(a) && a !== SPACE_ROUTE_ANCHOR,
+    );
   },
 
   /**
@@ -387,6 +403,8 @@ export function registerCoreSlots(): void {
   // `shellStore.joinSpaceOpen`. The two are mutually exclusive in practice (one menu, two items),
   // so the order between them decides nothing; it sits next to the one it belongs with.
   slotRegistry.register({ id: 'core:joinSpace', anchor: 'overlay', node: joinSpaceModalMount, order: 5 });
+  // The model editor and AI hints, asked for by the settings and by templates alike (`shell.openModelEditor`).
+  slotRegistry.register({ id: 'core:modelEditor', anchor: 'overlay', node: modelEditorMount, order: 5 });
   // Naming a fork or a new template. Opened from the template picker, which is in the app's rail, and
   // from the inspector while the app itself is edited — so it is drawn here, outside the app, where
   // editing the app cannot make it inert and an app without the rail cannot leave it out.
@@ -427,6 +445,17 @@ export function registerCoreSlots(): void {
     never resolves. See DestructivePrompt.schema.ts.
   */
   slotRegistry.register({ id: 'core:destructivePrompt', anchor: 'overlay', node: destructivePrompt, order: 9 });
+  /*
+    The host's own question before a space a template asked to join: a safety prompt, so protected,
+    and beside the destructive one because it too holds a template's call open until it is answered.
+  */
+  slotRegistry.register({ id: 'core:joinPrompt', anchor: 'overlay', node: joinPrompt, order: 9 });
+  /*
+    The host's own question before a navigation away from work a template's guard says would be
+    lost: a safety prompt, so protected, and beside the other two because it too holds something —
+    the router's navigation — until it is answered. See LeavePrompt.schema.ts.
+  */
+  slotRegistry.register({ id: 'core:leavePrompt', anchor: 'overlay', node: leavePrompt, order: 9 });
   // What safe mode is, and the way out of it. Not a safety prompt — it asks nothing — so a seed may
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });
@@ -439,4 +468,11 @@ export function registerCoreSlots(): void {
   // The one place feature modules are opened from. Core rather than a module contribution, because
   // only the host can stop launchers colliding — see ChromeRail.schema.ts.
   slotRegistry.register({ id: 'core:chromeRail', anchor: 'dock-right', node: chromeRail, order: 10 });
+  /*
+    What stands at a space's address while the space cannot be drawn — one not joined, or a dataset
+    that is not a WE space. In place of the space's routes rather than over them, so no space template
+    mounts beneath it; not a safety prompt, so a seed or an app may redraw it, placing WE's parts for
+    the steps. See `spaceGate` in `@we/template-shell`.
+  */
+  slotRegistry.register({ id: 'core:spaceGate', anchor: SPACE_ROUTE_ANCHOR, node: spaceGate, order: 0 });
 }

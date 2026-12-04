@@ -5,10 +5,12 @@
  * templates actually reach — never from a list the author wrote. A claim and a fact can disagree, and
  * the screen is where somebody decides whether to trust a stranger's app.
  *
- * Each template is judged at the tier it will be drawn with: the app around every space at the chrome
- * tier, because it is drawn as the agent's own chrome, and space templates and sections at the space
- * tier, the tier every space's template has. So "what it will be able to do" is the union of what each
- * piece can reach where it lands.
+ * Each template is judged at the tier it will be drawn with: the app around every space and its pages
+ * at the app tier, the most an install can grant; its sign-in screen at the fixed tier every sign-in
+ * screen gets, since consent cannot be read before anybody has signed in; and space templates and
+ * sections at the space tier, the tier every space's template has. So "what it will be able to do" is
+ * the union of what each piece can reach where it lands. WE's own parts an app places (`host.*`) are
+ * not the app's and count for nothing here: they are drawn with WE's grants.
  *
  * Pure apart from what is passed in, so the decisions are testable without an app.
  */
@@ -18,13 +20,20 @@ import {
   type Bundle,
   bundleThemes,
   declaredModules,
+  hostOnlyUses,
   type SchemaNode,
   TEMPLATE_SCHEMA_VERSION,
   type TemplateSchema,
 } from '@we/schema-shared';
 
 import { operationSurface } from '../registries/operationGroups';
-import { type CapabilityGroup, CHROME_TIER, SPACE_TIER } from '../registries/templateSurface';
+import {
+  APP_TIER,
+  type CapabilityGroup,
+  PRE_SIGN_IN_TIER,
+  SPACE_TIER,
+  WE_HOST_ONLY_MEMBERS,
+} from '../registries/templateSurface';
 import { acceptTemplate, describeCapabilities } from '../templateAcceptance';
 
 /** What the judge needs to know about this build and this agent. */
@@ -67,6 +76,8 @@ export interface BundleJudgement {
     brand?: string;
     /** Whether it draws its own sign-in screen. */
     bootScreen?: boolean;
+    /** Whether it draws its own space gate. */
+    spaceGate?: boolean;
   };
   /** What it will be able to do, in the words a person reads. */
   capabilities: string[];
@@ -80,6 +91,12 @@ export interface BundleJudgement {
   modulesToTurnOn: { id: string; name: string }[];
   /** Modules this build does not have. Those parts of the app will be empty; nothing can fix that here. */
   modulesNotInBuild: string[];
+  /**
+   * "Works only in WE: …", where any piece names a member outside every host contract, said in a
+   * sentence. A label, never a refusal: such an app installs and works here, and the person is told
+   * it would not elsewhere.
+   */
+  weOnly?: string;
 }
 
 /**
@@ -116,6 +133,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
   const groups = new Set<CapabilityGroup>();
   const blocked = new Set<string>();
   const modules = new Set<string>();
+  /** Every member outside every host contract a piece names. */
+  const hostOnly = new Set<string>();
 
   /*
     Its own operations are not registered until it is installed, so a template of its invoking one
@@ -147,28 +166,35 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     accepted.blocked.forEach((reference) => blocked.add(reference.path));
     accepted.refusedElements.forEach((tag) => blocked.add(`<${tag}>`));
     for (const id of [...deps.requiredBy(accepted.schema), ...modulesNamedBy(accepted.schema)]) modules.add(id);
+    for (const use of hostOnlyUses(accepted.schema, WE_HOST_ONLY_MEMBERS)) hostOnly.add(use.member);
   };
 
   const shells = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
   const sections = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
-  if (bundle.app) judge(bundle.app, CHROME_TIER, `Its app "${bundle.app.meta?.name ?? bundle.app.id}"`);
+  if (bundle.app) judge(bundle.app, APP_TIER, `Its app "${bundle.app.meta?.name ?? bundle.app.id}"`);
   /*
-    A sign-in screen is drawn as the app is, at the chrome tier — judged as a template of its own so
-    what it reaches counts towards what the person is agreeing to. It must place the host's
+    A sign-in screen is drawn before anybody has signed in, at the fixed pre-sign-in tier — judged as
+    a template of its own so what it reaches counts towards what the person is agreeing to. It must place the host's
     `CredentialField`: a screen with no password field of the host's could only collect a password
     in a field of its own, which signs nobody in (see `protected-pieces.md`).
   */
   if (bundle.bootScreen) {
-    judge(bootScreenTemplate(bundle), CHROME_TIER, 'Its sign-in screen');
+    judge(bootScreenTemplate(bundle), PRE_SIGN_IN_TIER, 'Its sign-in screen');
     if (!placesCredentialField(bundle.bootScreen))
       refusals.push(
         "Its sign-in screen has no password field — neither the host's (CredentialField) nor WE's sign-in form (host.signIn.form)",
       );
   }
+  /*
+    What stands at a space's address while the space cannot be drawn: the app's own, drawn as the app
+    is and judged at its tier. Its steps are WE's parts, drawn with WE's own grants whatever it places
+    around them.
+  */
+  if (bundle.spaceGate) judge(spaceGateTemplate(bundle), APP_TIER, 'Its space gate');
   for (const template of [...shells, ...sections])
     judge(template, SPACE_TIER, `"${template.meta?.name ?? template.id}"`);
-  // A page is the app's own, drawn above everything as the app's chrome is: the same tier.
-  for (const page of bundle.pages ?? []) judge(page, CHROME_TIER, `Its page "${page.meta?.name ?? page.id}"`);
+  // A page is the app's own, drawn above everything as the app is: the same tier.
+  for (const page of bundle.pages ?? []) judge(page, APP_TIER, `Its page "${page.meta?.name ?? page.id}"`);
 
   // A record type is validated against the core vocabulary and the bundle's other record types — so
   // a sighting may point at a species the same bundle brings.
@@ -227,6 +253,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       workflows: (bundle.workflows ?? []).map((workflow) => workflow.name),
       ...(bundle.brand ? { brand: bundle.brand.name } : {}),
       ...(bundle.bootScreen ? { bootScreen: true } : {}),
+      ...(bundle.spaceGate ? { spaceGate: true } : {}),
     },
     capabilities: describeCapabilities([...groups]),
     groups: [...groups].sort(),
@@ -236,6 +263,11 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       .filter((id) => deps.hasModule(id) && !deps.moduleInstalled(id))
       .map((id) => ({ id, name: deps.moduleName(id) })),
     modulesNotInBuild: needed.filter((id) => !deps.hasModule(id)),
+    ...(hostOnly.size
+      ? {
+          weOnly: `Works only in WE: uses ${hostOnly.size} member${hostOnly.size === 1 ? '' : 's'} no other host has`,
+        }
+      : {}),
   };
 }
 
@@ -250,6 +282,15 @@ export function bootScreenTemplate(bundle: Pick<Bundle, 'bootScreen' | 'name'>):
     ...(bundle.bootScreen as SchemaNode),
     schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: `${bundle.name} sign-in`, description: 'The sign-in screen', icon: 'sign-in', role: 'app' },
+  };
+}
+
+/** A bundle's space gate as a template, so it is accepted and judged as one — an app's own chrome. */
+export function spaceGateTemplate(bundle: Pick<Bundle, 'spaceGate' | 'name'>): TemplateSchema {
+  return {
+    ...(bundle.spaceGate as SchemaNode),
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
+    meta: { name: `${bundle.name} space gate`, description: 'A space not held', icon: 'door', role: 'app' },
   };
 }
 

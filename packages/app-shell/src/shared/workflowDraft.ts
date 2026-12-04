@@ -1,14 +1,15 @@
 /**
- * A workflow being edited, and every edit a person can make to it — as pure functions over a value, so the
- * store holding the draft is a signal and these, and every edit is testable without one.
+ * A workflow being edited, and every edit a person can make to it — as pure functions over a value, so
+ * the template holding the draft holds a value, and every edit is testable without one. The
+ * `requirements` function catalog wraps these as commands (`sources/workflowEdit.ts`).
  *
  * Each edit either returns the next draft or a sentence saying why it cannot be made. Nothing here
- * writes anywhere: saving is the store's, through the workflow port, and what a backend refuses it says
- * with {@link validateWorkflowDefinition} before anything is sent.
+ * writes anywhere: saving is the workflow store's, through the workflow port, and what a backend
+ * refuses it says with {@link validateWorkflowDefinition} before anything is sent.
  */
 import type { Requirement, WorkflowDefinition, WorkflowState } from '@we/backend-shared';
 
-import { toDefinition, toLanes, type WorkflowLanes, type WorkflowSequenceRule } from './workflowLanes';
+import { toDefinition, toLanes, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
 
 export interface WorkflowDraft {
   name: string;
@@ -51,6 +52,21 @@ export const definitionOf = (draft: WorkflowDraft): WorkflowDefinition =>
   toDefinition(draft, draft.model, draft.states);
 
 const allStates = (draft: WorkflowDraft) => draft.model.lanes.flatMap((lane) => lane.states);
+
+/** A workflow's name from what a person typed: its words, capitalised and run together. */
+export function workflowNameOf(label: string): string {
+  return label
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('');
+}
+
+/** A workflow's name as a person reads it: "DesignReview" → "Design review". */
+export function workflowLabelOf(name: string): string {
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 /** A state name from what a person typed: lower case, words joined by `-`. */
 export function stateNameOf(label: string): string {

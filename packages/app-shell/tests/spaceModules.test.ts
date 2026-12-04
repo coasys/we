@@ -16,6 +16,7 @@ import { createSpaceModules, type SpaceModules } from '../src/shared/stores/spac
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
+import { testPredictions } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const host = { backend: 'inmemory', framework: 'solid' };
@@ -48,6 +49,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     for (const id of registered.splice(0)) moduleRegistry.unregister(id);
+    // What one case's operations drew belongs to that case's backend.
+    testPredictions.clear();
   });
 
   interface Built {
@@ -82,11 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: { currentSpace: onScreen, showOnScreen: () => {} },
-        });
+        const writes = createSpaceWrites(h.ctx);
         modules = createSpaceModules({
           ...h.ctx,
           templateStore: {
@@ -95,8 +94,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             defaultTemplateId: () => '',
             currentTemplate: { type: 'Column' },
           } as never,
-          shellStore: {
-            provideModuleGate: () => {},
+          layoutStore: {
             dockGeometry: () => ({}),
             revealDock: () => {},
             toggleModulePanel: () => {},
@@ -107,6 +105,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
+    // As `wireHost` registers them.
+    for (const [name, steps] of Object.entries(modules.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     await spaces.members.loadSpaces();
     h.datasets.show('ds-a');
     const ds = await h.datasets.get('ds-a');
@@ -115,10 +116,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   /** What the space on screen's record now says, as the live read would bring it. */
-  async function reread({ h, spaces, setOnScreen }: Built) {
+  async function reread({ h, setOnScreen }: Built) {
     const ds = await h.datasets.get('ds-a');
     const [stored] = await Space.findAll(ds.handle, {});
-    spaces.holdSpace(stored, ds);
     setOnScreen(stored);
   }
 
@@ -134,10 +134,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const built = await build();
     const { modules } = built;
     expect(modules.members.activeModules()).toEqual(['notes', 'polls', 'pocket']);
+    // The gate the shell is lent answers the same.
+    expect(modules.moduleGate('notes')).toBe(true);
+    expect(modules.moduleGate('unknown')).toBe(false);
 
-    await modules.members.setModuleEnabled('notes', false);
+    // As Settings invokes it.
+    const space = built.spaces.heldSpace(await built.h.datasets.get('ds-a'))!;
+    await built.h.ctx.runCore('setModuleEnabled', { space: space.id, module: 'notes', on: false });
     await reread(built);
     expect(modules.members.enabledModules()).toEqual(['polls']);
+    expect(modules.moduleGate('notes')).toBe(false);
     expect(modules.members.activeModules()).toEqual(['polls', 'pocket']);
 
     await modules.members.setModuleVisible('polls', false);
@@ -166,6 +172,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('hands the rail the same row while nothing about its button changes', async () => {
     const { modules, h } = await build();
+    // Read before the module arrives, as the rail has by then.
+    const before = modules.members.moduleLaunchers();
     register(
       mod('timer', {
         manifest: { id: 'timer', name: 'Timer', scope: 'agent' },
@@ -173,7 +181,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         createStore: () => ({ start: () => {} }),
       }),
     );
-    const before = modules.members.moduleLaunchers();
     // The registry is not reactive, so the list is read again once something it follows changes.
     h.setAgentSettings({ installedModules: ['notes', 'polls', 'pocket', 'timer'] });
     const rows = modules.members.moduleLaunchers();

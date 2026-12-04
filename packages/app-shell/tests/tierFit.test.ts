@@ -19,11 +19,13 @@ import {
   consentPrompt,
   consentSecret,
   createSpaceModalMount,
+  modelEditorMount,
   namePrompt,
   removeAccountModal,
 } from '@we/template-shell';
 import { describe, expect, it } from 'vitest';
 
+import { builtInTemplateGrants, builtInViewGrants } from '../src/shared/registries/builtInGrants';
 import { bundledModules } from '../src/shared/registries/bundledModules';
 import { dockFrame } from '../src/shared/registries/dockRegistry';
 import { templateRegistry } from '../src/shared/registries/templateRegistry';
@@ -49,8 +51,9 @@ describe('the bundled templates', () => {
     expect(bundled.length).toBeGreaterThan(0);
   });
 
-  it.each(bundled.filter(([id]) => !CHROME_TEMPLATES.has(id)))('%s fits the space tier', (_id, template) => {
-    const { blocked } = inspectTemplateSurface(template, SPACE_TIER);
+  // The space tier, and what a built-in holds beyond it as WE's own (`builtInGrants.ts`).
+  it.each(bundled.filter(([id]) => !CHROME_TEMPLATES.has(id)))('%s fits the space tier', (id, template) => {
+    const { blocked } = inspectTemplateSurface(template, [...SPACE_TIER, ...builtInTemplateGrants(id)]);
     expect(blocked.map((reference) => reference.path)).toEqual([]);
   });
 
@@ -84,8 +87,17 @@ describe("a space's views", () => {
     expect(views.length).toBeGreaterThan(0);
   });
 
-  it.each(views)('%s fits the space tier', (_id, view) => {
-    expect(inspectTemplateSurface(view, SPACE_TIER).blocked.map((r) => r.path)).toEqual([]);
+  it.each(views)('%s fits the space tier', (id, view) => {
+    const grants = [...SPACE_TIER, ...builtInViewGrants(id)];
+    expect(inspectTemplateSurface(view, grants).blocked.map((r) => r.path)).toEqual([]);
+  });
+
+  it('holds the list of spaces only where a built-in marks which are joined', () => {
+    // Without what the built-ins hold, Cards and the Globe would name a member the space tier lacks.
+    const blocked = (id: string) =>
+      inspectTemplateSurface(views.find(([view]) => view === id)![1], SPACE_TIER).blocked.map((r) => r.path);
+    expect(blocked('cards')).toContain('shell.spaces');
+    expect(blocked('globe')).toContain('shell.spaces');
   });
 });
 
@@ -93,13 +105,13 @@ describe("a space's views", () => {
  * Every bundled feature module's chrome.
  *
  * A module's bar, panel and launcher are schema exactly as a template is, and they name host store
- * members — `identity.memberDids`, `shellStore.toggleMaximiseDock`, `presence.peers`. Nothing
+ * members — `identity.memberDids`, `layoutStore.toggleMaximiseDock`, `presence.peers`. Nothing
  * checked them. `modules.<id>.…` is ungated by design (a module's own store is not in the manifest
  * and cannot be), so what is under test is the *host* members a module reaches for: a renamed one,
  * or one nobody classified, and the module's chrome quietly renders with a dead control in it.
  *
  * At the chrome tier, because that is where module chrome renders — a docked panel legitimately
- * drives `host-layout`. The question here is existence and classification, not privilege.
+ * drives `chrome-only`. The question here is existence and classification, not privilege.
  */
 describe('bundled module chrome', () => {
   // The globe and the graph take a component from the host; nothing here renders one, so a stub is
@@ -121,7 +133,7 @@ describe('bundled module chrome', () => {
       inspectTemplateSurface(definition, CHROME_TIER).allowed.map((reference) => reference.path),
     );
 
-    expect(named).toContain('spaceStore.root');
+    expect(named).toContain('interpretationStore.exportInterpretationLog');
   });
 });
 
@@ -160,6 +172,7 @@ describe('the chrome the shell renders', () => {
       judged here.
     */
     ['createSpaceModal', createSpaceModalMount],
+    ['modelEditor', modelEditorMount],
     ['consentPrompt', consentPrompt],
     ['consentSecret', consentSecret],
     ['namePrompt', namePrompt],
@@ -182,17 +195,17 @@ describe('the chrome the shell renders', () => {
     );
     const paths = allowed.map((reference) => reference.path);
 
-    expect(paths).toContain('shellStore.beginDockResize');
-    expect(paths.some((path) => path.startsWith('shellStore.dockGeometry'))).toBe(true);
+    expect(paths).toContain('layoutStore.beginDockResize');
+    expect(paths.some((path) => path.startsWith('layoutStore.dockGeometry'))).toBe(true);
   });
 
   it('keeps the app furniture out of a space template', () => {
-    // The other direction: `host-layout` is chrome-tier, so a template cannot move the app's docks.
+    // The other direction: `chrome-only` is chrome-tier, so a template cannot move the app's docks.
     const { blocked } = inspectTemplateSurface(
       dockFrame({ id: 'call', edge: 'left' } as never, { type: 'Column' } as never),
       SPACE_TIER,
     );
-    expect(blocked.map((reference) => reference.path)).toContain('shellStore.beginDockResize');
+    expect(blocked.map((reference) => reference.path)).toContain('layoutStore.beginDockResize');
   });
 });
 

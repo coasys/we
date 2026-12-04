@@ -18,7 +18,7 @@ import {
   securityPage,
   thisDevicePage,
 } from './AccountSettingsPages.ts';
-import { aiSection } from './AiSettings.schema.ts';
+import { aiSection, modelAdminError } from './AiSettings.schema.ts';
 import { spaceChecklist } from './BundlePrompt.schema.ts';
 import { keyLogPage } from './IdentitySettingsPages.ts';
 import { languagesLocalState, languagesSection } from './LanguageSettings.schema.ts';
@@ -734,13 +734,13 @@ const themeModeRow = (where: string): SchemaNode => ({
           type: 'we-select',
           props: {
             fit: true,
-            value: { $: 'themeStore.themeMode' },
+            value: { $: 'appearance.themeMode' },
             options: [
               { label: 'Follow system', value: 'system' },
               { label: 'Light', value: 'light' },
               { label: 'Dark', value: 'dark' },
             ],
-            onChange: { $invoke: 'themeStore.setThemeMode', args: [{ $: 'event.detail' }] },
+            onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
           },
         },
       ],
@@ -1333,7 +1333,7 @@ const spaceActions: SchemaNode = {
         text: 'Create New Space',
         variant: 'solid',
         height: '40px',
-        onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+        onClick: { $invoke: 'shell.openCreateSpace' },
       },
     },
     {
@@ -1342,7 +1342,7 @@ const spaceActions: SchemaNode = {
         text: 'Join a Space',
         variant: 'soft',
         height: '40px',
-        onClick: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+        onClick: { $invoke: 'shell.openJoinSpace' },
       },
     },
   ],
@@ -1588,7 +1588,7 @@ export const settingsTemplate: TemplateSchema = {
     { path: '/spaces/space', ...page([spaceSettingsPage]) },
     { path: '/modules', ...page([modulesSection]) },
     { path: '/camera', ...page([deviceSection]) },
-    { path: '/ai', ...page([runtimeError, aiSection]) },
+    { path: '/ai', ...page([modelAdminError, aiSection]) },
     // The pages these used to have, kept so a link into them still lands somewhere: their sections
     // now sit behind This device's Advanced switch.
     {
@@ -1637,7 +1637,7 @@ export const settingsTemplate: TemplateSchema = {
                   {
                     type: '$if',
                     props: {
-                      condition: { $: 'runtimeStore.canManageAi' },
+                      condition: { $: 'modelAdminStore.canManageAi' },
                       then: navItem('AI models', 'sparkle', '/ai'),
                     },
                   },

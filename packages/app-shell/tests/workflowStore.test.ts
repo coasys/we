@@ -14,7 +14,9 @@ import type { WorkflowDefinition } from '@we/backend-shared';
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/WorkflowStore';
+import { TASK_WORKFLOW } from '../src/shared/taskWorkflow';
 import { reactivityPorts } from './support/engines';
 
 const dataset = { id: 'space-1' };
@@ -63,6 +65,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let space: Accessor<{ id: string }>;
   let setSpace: Setter<{ id: string }>;
   const disposers: (() => void)[] = [];
+  /** The workflows the space has put away. */
+  let archived: string[] = [];
 
   beforeEach(() => {
     reactivity = makePort();
@@ -70,6 +74,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [foreignModels, setForeignModels] = reactivity.signal<unknown[]>([]);
     [adoptedShapes, setAdoptedShapes] = reactivity.signal<unknown[]>([]);
     [space, setSpace] = reactivity.signal(dataset);
+    archived = [];
     registered.clear();
     failing.clear();
     for (const key of Object.keys(stored)) delete stored[key];
@@ -78,41 +83,51 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  /** Builds the store with a workflow over `record` started and open. */
-  async function openOn(workflow: string, record: string, entities: string[] = []): Promise<WorkflowStore> {
+  /** Builds the store with a workflow over `record` started. */
+  async function startedOn(workflow: string, record: string, entities: string[] = []): Promise<WorkflowStore> {
     await workflowPort.install(dataset, { ...REVIEW, name: workflow, entities });
     const store = mount();
-    await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toContain(workflow));
-    await store.startWorkflow(workflow, record);
-    await store.openWorkflow(workflow);
+    await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain(workflow));
+    await store.start(workflow, record);
     return store;
   }
-  const spaceStub = {
-    taskStates: () => [],
-    involvementTypes: () => [],
-    archivedWorkflows: () => [],
-    canAdministerCurrentSpace: () => true,
-  };
-
-  function mount(): WorkflowStore {
+  function mount({ admin = true }: { admin?: boolean } = {}): WorkflowStore {
+    const spaceStub = {
+      taskStates: () => [],
+      involvementKinds: () => [],
+    };
     let store!: WorkflowStore;
     disposers.push(
       reactivity.root(() => {
+        const sessionStore = {
+          me: () => ({ id: 'did:test:me', did: 'did:test:me' }),
+          ownDids: () => ['did:test:me'],
+          backendPorts: () => ({ workflows: workflowPort }),
+        } as never;
+        const datasetStore = {
+          isWeSpace: () => true,
+          currentDataset: () => ({ id: space().id, handle: space() }),
+          currentDatasetEntities: foreignModels,
+        } as never;
         store = createWorkflowStore({
           reactivity,
           firstScreen: { open: () => true },
           toasts: { error: () => {}, info: () => {} },
-          sessionStore: {
-            me: () => ({ id: 'did:test:me', did: 'did:test:me' }),
-            backendPorts: () => ({ workflows: workflowPort }),
-          } as never,
-          datasetStore: {
-            isWeSpace: () => true,
-            currentDataset: () => ({ id: space().id, handle: space() }),
-            currentDatasetEntities: foreignModels,
-          } as never,
+          sessionStore,
+          datasetStore,
           spaceStore: spaceStub,
+          policyStore: { canAdministerCurrentSpace: () => admin },
           shapeStore: { spaceShapes: adoptedShapes } as never,
+          parts: {
+            watches: createWorkflowWatches({ reactivity, sessionStore, datasetStore }),
+            taskWorkflow: {
+              archivedWorkflows: () => archived,
+              moveTask: () => Promise.resolve('moved'),
+              withdrawTask: () => Promise.resolve(),
+              taskFlow: () => undefined,
+              taskRuns: () => undefined,
+            },
+          },
         });
       }),
     );
@@ -131,9 +146,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await workflowPort.install(dataset, REVIEW);
       const store = mount();
 
-      await vi.waitFor(() => expect(store.workflows().map((f) => f.name)).toEqual(['review']));
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['review']));
       await vi.waitFor(() =>
-        expect(store.workflows()[0]).toMatchObject({
+        expect(store.list()[0]).toMatchObject({
           steps: [
             { name: 'draft', final: false },
             { name: 'published', final: true },
@@ -141,7 +156,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           moves: [{ from: 'draft', to: 'published' }],
         }),
       );
-      expect(store.startable().map((f) => f.name)).toEqual(['review']);
+      expect(store.list().map((f) => f.name)).toEqual(['review']);
     });
 
     // The Social DNA graph draws a line from a workflow to each of these.
@@ -149,7 +164,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await workflowPort.install(dataset, { ...REVIEW, entities: ['Post'] });
       const store = mount();
 
-      await vi.waitFor(() => expect(store.workflows()[0]?.entities).toEqual(['Post']));
+      await vi.waitFor(() => expect(store.list()[0]?.entities).toEqual(['Post']));
     });
   });
 
@@ -157,8 +172,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // On a shared node the list takes seconds, and an empty list before it answers read as "no workflows".
     it('says it has not answered until it has', async () => {
       const store = mount();
-      expect(store.workflowsLoaded()).toBe(false);
-      await vi.waitFor(() => expect(store.workflowsLoaded()).toBe(true));
+      expect(store.listLoaded()).toBe(false);
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
     });
   });
 
@@ -167,44 +182,40 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('says where it can be moved next', async () => {
       await workflowPort.install(dataset, REVIEW);
       const store = mount();
-      await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toContain('review'));
-      await store.startWorkflow('review', 'r1');
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('review'));
+      await store.start('review', 'r1');
       await vi.waitFor(() =>
-        expect(store.recordWorkflows()['r1']?.[0]).toMatchObject({ next: [{ name: 'published' }], asks: [] }),
+        expect(store.byRecord()['r1']?.[0]).toMatchObject({ next: [{ name: 'published' }], asks: [] }),
       );
     });
   });
 
-  describe('edits a form submits', () => {
-    // A form closes in its action's `onSuccess`, which only fires for a promise, so an edit that
-    // returned nothing left every one of the workflow editor's dialogs open after it had done its work.
-    it('resolves when the edit applies, so the form closes', async () => {
+  describe('saving a workflow the template wrote', () => {
+    const CHECKS: WorkflowDefinition = { ...REVIEW, name: 'Checks' };
+
+    it('writes it, holds its definition and lists it, answering its name', async () => {
       const store = mount();
-      await expect(store.newWorkflow('blank', 'Checks')).resolves.toBeUndefined();
-      expect(store.draft()?.label).toBe('Checks');
-      await expect(store.addStep(0, 'Review', 'start')).resolves.toBeUndefined();
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      await expect(store.save(CHECKS, true)).resolves.toBe('Checks');
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('Checks'));
+      await vi.waitFor(() => expect(store.details().Checks?.definition).toEqual(CHECKS));
     });
 
-    it('rejects when the edit is refused, so the form stays open with what was typed', async () => {
+    it('refuses a new one named like another, and one a backend would refuse', async () => {
+      await workflowPort.install(dataset, CHECKS);
       const store = mount();
-      await store.newWorkflow('blank', 'Checks');
-      await store.addStep(0, 'Review', 'start');
-      await expect(store.addStep(0, 'Review', 'start')).rejects.toThrow();
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('Checks'));
+      await expect(store.save(CHECKS, true)).rejects.toThrow('There is already a workflow called "Checks".');
+      await expect(store.save({ ...CHECKS, name: 'not a name' }, true)).rejects.toThrow('not a workflow name');
+      // Saving an edit of it keeps its name.
+      await expect(store.save({ ...CHECKS, hint: 'Checked first.' }, false)).resolves.toBe('Checks');
     });
-  });
 
-  describe('a requirement the form adds', () => {
-    it('stores "a comment" as a reply post, said in words', async () => {
-      const store = mount();
-      await store.newWorkflow('blank', 'Checks');
-      await store.addEvidence('done', 'comment', 'responses');
-      const done = store
-        .draft()
-        ?.lanes.flatMap((lane) => lane.steps)
-        .find((step) => step.name === 'done');
-      expect(done?.requires).toContain('at least 1 comment in response to it');
-      // The key alone would read the same in words; what matters is the record it asks for.
-      expect(done?.evidence).toEqual([expect.objectContaining({ entity: 'CollectionBlock', via: 'responses' })]);
+    it('refuses anybody who does not administer the space', async () => {
+      const store = mount({ admin: false });
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      await expect(store.save(CHECKS, true)).rejects.toThrow('Only whoever administers this space');
+      expect(store.details().Checks).toBeUndefined();
     });
   });
 
@@ -219,7 +230,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await workflowPort.start(dataset, 'counted', 'c2');
       await workflowPort.move(dataset, 'counted', 'c2', 'published');
       const store = mount();
-      await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'counted')?.running).toBe(1));
+      await vi.waitFor(() => expect(store.list().find((f) => f.name === 'counted')?.running).toBe(1));
     });
 
     // The list is read once, so a count copied from it never moved: a run started here, or by
@@ -228,13 +239,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const LIVE: WorkflowDefinition = { ...REVIEW, name: 'live' };
       await workflowPort.install(dataset, LIVE);
       const store = mount();
-      await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(0));
-      await store.startWorkflow('live', 'l1');
-      await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(1));
+      await vi.waitFor(() => expect(store.list().find((f) => f.name === 'live')?.running).toBe(0));
+      await store.start('live', 'l1');
+      await vi.waitFor(() => expect(store.list().find((f) => f.name === 'live')?.running).toBe(1));
       await workflowPort.start(dataset, 'live', 'l2');
-      await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(2));
-      await store.moveRecord('live', 'l1', 'published');
-      await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(1));
+      await vi.waitFor(() => expect(store.list().find((f) => f.name === 'live')?.running).toBe(2));
+      await store.move('live', 'l1', 'published');
+      await vi.waitFor(() => expect(store.list().find((f) => f.name === 'live')?.running).toBe(1));
     });
   });
 
@@ -254,10 +265,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('lists the records still running, the one with the latest activity first, finished ones left out', async () => {
       await workflowPort.install(dataset, STAGED);
       const store = mount();
-      await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toContain('staged'));
-      await store.startWorkflow('staged', 'a1');
-      await store.startWorkflow('staged', 'a2');
-      await store.moveRecord('staged', 'a1', 'review');
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('staged'));
+      await store.start('staged', 'a1');
+      await store.start('staged', 'a2');
+      await store.move('staged', 'a1', 'review');
       await workflowPort.start(dataset, 'staged', 'a3', { at: 'published' });
 
       const staged = () => store.active().filter((row) => row.workflow === 'staged');
@@ -267,31 +278,31 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     /*
-    Opening a workflow read its definition again after dropping the one held, so until the read landed
-    `open` was null — the tree lit Active flows instead of the record chosen — and none of its records
-    counted as running, so its rows went and came back. Each row has an id, so a list keeps it in place.
-  */
-    it('keeps the workflow open and its records listed while it is read again', async () => {
+      Reading a workflow again kept nothing in its place until the read landed: the workflow drawn went
+      to nothing — the tree lit Active flows instead of the record chosen — and none of its records
+      counted as running, so its rows went and came back. Each row has an id, so a list keeps it in place.
+    */
+    it('keeps a workflow drawn and its records listed while the list is read again', async () => {
       await workflowPort.install(dataset, { ...STAGED, name: 'kept' });
       const store = mount();
-      await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toContain('kept'));
-      await store.startWorkflow('kept', 'k1');
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('kept'));
+      await store.start('kept', 'k1');
       await vi.waitFor(() => expect(store.active().find((row) => row.workflow === 'kept')?.id).toBe('kept|k1'));
-      await store.openWorkflow('kept');
+      await vi.waitFor(() => expect(store.details().kept?.records.map((r) => r.id)).toEqual(['k1']));
 
-      const reopening = store.openWorkflow('kept');
-      expect(store.open()?.label).toBe('Kept');
+      const reading = store.refreshWorkflows();
+      expect(store.details().kept?.label).toBe('Kept');
       expect(store.active().filter((row) => row.workflow === 'kept')).toHaveLength(1);
-      await reopening;
-      expect(store.open()?.records.map((r) => r.id)).toEqual(['k1']);
+      await reading;
+      expect(store.details().kept?.records.map((r) => r.id)).toEqual(['k1']);
     });
 
     // Only the open workflow's records were named, so a list across every flow read "Record 3f9a2c".
-    it('names a record of a workflow nobody has opened', async () => {
+    it('names a record of every workflow, not only one a page shows', async () => {
       stored.TaskBlock = [{ id: 'n1', title: 'Fix the roof' }];
       await workflowPort.install(dataset, { ...STAGED, name: 'unopened' });
       const store = mount();
-      await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toContain('unopened'));
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('unopened'));
       await workflowPort.start(dataset, 'unopened', 'n1');
       await vi.waitFor(() =>
         expect(store.active().find((row) => row.record === 'n1')).toMatchObject({
@@ -299,17 +310,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           kind: 'Task',
         }),
       );
-      expect(store.open()).toBeNull();
     });
   });
 
-  describe('a record going through the open workflow', () => {
+  describe('a record going through a workflow, drawn', () => {
     // Every row read "Untitled": a record of the space's own model was looked for before that model was
     // registered, the miss was kept for good, and its naming field was not one the store knew.
     it("is named by its model's naming field once the space's models are read", async () => {
       stored.Proposal = [{ id: 'r9', headline: 'Fix the roof' }];
-      const store = await openOn('proposals', 'r9');
-      await vi.waitFor(() => expect(store.open()?.records.map((r) => r.title)).toEqual(['Record r9']));
+      const store = await startedOn('proposals', 'r9');
+      await vi.waitFor(() => expect(store.details().proposals?.records.map((r) => r.title)).toEqual(['Record r9']));
 
       registered.add('Proposal');
       setForeignModels([
@@ -329,7 +339,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
       ]);
       await vi.waitFor(() =>
-        expect(store.open()?.records[0]).toMatchObject({
+        expect(store.details().proposals?.records[0]).toMatchObject({
           title: 'Fix the roof',
           kind: 'Proposal',
           stateLabel: 'Draft',
@@ -340,12 +350,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // The foreign snapshot is read on navigation; a model made in this session is only in `spaceShapes`.
     it('is found in a model the space adopts after its models were read', async () => {
       stored.Sighting = [{ id: 's1', title: 'Saw a fox' }];
-      const store = await openOn('sightings', 's1');
-      await vi.waitFor(() => expect(store.open()?.records.map((r) => r.title)).toEqual(['Record s1']));
+      const store = await startedOn('sightings', 's1');
+      await vi.waitFor(() => expect(store.details().sightings?.records.map((r) => r.title)).toEqual(['Record s1']));
 
       registered.add('Sighting');
       setAdoptedShapes([...adoptedShapes(), shape('Sighting', { title: { type: 'string' } })]);
-      await vi.waitFor(() => expect(store.open()?.records[0]).toMatchObject({ title: 'Saw a fox', kind: 'Sighting' }));
+      await vi.waitFor(() =>
+        expect(store.details().sightings?.records[0]).toMatchObject({ title: 'Saw a fox', kind: 'Sighting' }),
+      );
     });
 
     // `buildEntityManifest` names no property, so a declared title has to come from the adopted shape.
@@ -356,47 +368,91 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ...adoptedShapes(),
         shape('Pitch', { title: { type: 'string' }, headline: { type: 'string' } }, { title: 'headline' }),
       ]);
-      const store = await openOn('pitches', 'p1');
-      await vi.waitFor(() => expect(store.open()?.records[0]).toMatchObject({ kind: 'Pitch' }));
-      expect(store.open()?.records[0]?.title).toBe('Fix the roof');
+      const store = await startedOn('pitches', 'p1');
+      await vi.waitFor(() => expect(store.details().pitches?.records[0]).toMatchObject({ kind: 'Pitch' }));
+      expect(store.details().pitches?.records[0]?.title).toBe('Fix the roof');
     });
 
     // A failed read is not an answer: the record is looked for again rather than kept as a miss.
     it('is looked for again after a read that failed', async () => {
       stored.Memo = [{ id: 'm1', title: 'Rent is due' }];
       registered.add('Memo');
-      // Opening reads the definition again, which runs the lookup twice: both fail.
-      failing.set('Memo', 2);
-      const store = await openOn('memos', 'm1', ['Memo']);
+      // The first read fails.
+      failing.set('Memo', 1);
+      const store = await startedOn('memos', 'm1', ['Memo']);
       await vi.waitFor(() => expect(failing.get('Memo')).toBe(0));
-      expect(store.open()?.records[0]?.title).toBe('Record m1');
+      expect(store.details().memos?.records[0]?.title).toBe('Record m1');
 
       // The run moving is the next time the list changes; the record is looked for again then.
-      await store.moveRecord('memos', 'm1', 'published');
-      await vi.waitFor(() => expect(store.open()?.records[0]?.title).toBe('Rent is due'));
+      await store.move('memos', 'm1', 'published');
+      await vi.waitFor(() => expect(store.details().memos?.records[0]?.title).toBe('Rent is due'));
     });
   });
 
   describe('another space', () => {
     // Forgetting the last space and reading the next were five sibling effects, right only in the
     // order Solid happened to run them; they are one now, forgetting first.
-    it('forgets the open workflow and the last space’s definitions, and lists the new space’s', async () => {
+    it('forgets the last space’s workflows, definitions and history, and lists the new space’s', async () => {
       const other = { id: 'space-2' };
       await workflowPort.install(dataset, REVIEW);
       await workflowPort.install(other, { ...REVIEW, name: 'elsewhere', states: [{ name: 'only' }], transitions: [] });
       const store = mount();
-      await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toEqual(['review']));
-      await store.openWorkflow('review');
-      expect(store.open()?.label).toBe('Review');
-      await store.newWorkflow('blank', 'Checks');
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['review']));
+      await store.start('review', 'r1');
+      await store.loadMoves('review', 'r1');
+      await vi.waitFor(() => expect(store.details().review?.label).toBe('Review'));
 
       setSpace(other);
-      expect(store.open()).toBeNull();
-      expect(store.draft()).toBeNull();
-      expect(store.workflowsLoaded()).toBe(false);
-      await vi.waitFor(() => expect(store.workflows().map((f) => f.name)).toEqual(['elsewhere']));
-      await vi.waitFor(() => expect(store.workflows()[0]?.steps.map((step) => step.name)).toEqual(['only']));
-      expect(store.workflowsLoaded()).toBe(true);
+      expect(store.details()).toEqual({});
+      expect(store.moves()).toEqual({});
+      expect(store.listLoaded()).toBe(false);
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['elsewhere']));
+      await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']));
+      expect(store.listLoaded()).toBe(true);
+    });
+  });
+
+  describe('every workflow the space runs', () => {
+    const TASKS: WorkflowDefinition = { ...REVIEW, name: TASK_WORKFLOW, entities: ['TaskBlock'] };
+
+    // A card's chips and a record's inspector skipped the task states' own workflow, so a template had
+    // no way to read a task's place in it but the board's own wrapper.
+    it('holds the task-state workflow beside the rest, in runs, byRecord and details', async () => {
+      await workflowPort.install(dataset, TASKS);
+      await workflowPort.install(dataset, REVIEW);
+      await workflowPort.start(dataset, TASK_WORKFLOW, 't1');
+      await workflowPort.start(dataset, 'review', 't1');
+      const store = mount();
+      await vi.waitFor(() => expect(store.runs()[TASK_WORKFLOW]?.map((run) => run.record)).toEqual(['t1']));
+      await vi.waitFor(() =>
+        expect(
+          store
+            .byRecord()
+            .t1?.map((chip) => chip.workflow)
+            .sort(),
+        ).toEqual([TASK_WORKFLOW, 'review'].sort()),
+      );
+      await vi.waitFor(() => expect(Object.keys(store.details()).sort()).toEqual([TASK_WORKFLOW, 'review'].sort()));
+      expect(store.details()[TASK_WORKFLOW]?.editable).toBe(false);
+      expect(store.list().find((f) => f.name === TASK_WORKFLOW)?.entities).toEqual(['TaskBlock']);
+    });
+
+    it('leaves a workflow put away out of runs and details, and lists it', async () => {
+      archived = ['review'];
+      await workflowPort.install(dataset, REVIEW);
+      await workflowPort.start(dataset, 'review', 'r1');
+      const store = mount();
+      await vi.waitFor(() => expect(store.list().map((f) => [f.name, f.archived])).toEqual([['review', true]]));
+      expect(store.runs()).toEqual({});
+      expect(store.details()).toEqual({});
+    });
+
+    it('answers what a move came to, and reads a record’s moves into its workflow’s history', async () => {
+      const store = await startedOn('review', 'r1');
+      await expect(store.move('review', 'r1', 'published')).resolves.toBe('moved');
+      await expect(store.move('review', 'r1', 'draft')).resolves.toBe('not-allowed');
+      await store.loadMoves('review', 'r1');
+      expect(store.moves().review?.r1?.map((step) => [step.from, step.to])).toEqual([['draft', 'published']]);
     });
   });
 });

@@ -31,7 +31,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
 - `schema` — Maps the dataset's own entity types and the relations between them — one node per type. Picks up model types installed after the template was written, so it suits spaces whose vocabulary is open-ended.
   - entities: string[] — Restrict to these types; omit for all of them.
   - Example: `{ "source": "schema" }`
-- `canvas` — A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through recordStore.placeOnCanvas. Loads nothing until a canvas is chosen.
+- `canvas` — A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through ops.core.placeCards with the drag's event.cards. Loads nothing until a canvas is chosen.
   - canvas: string — Record id of the canvas (required).
   - contains: string[] — Types the canvas may hold beyond whatever its placements name — read together, in one query. Defaults to the block vocabulary; anything *placed* is loaded whether or not it is listed.
   - via: string — Relation holding the contents. Defaults to "children".

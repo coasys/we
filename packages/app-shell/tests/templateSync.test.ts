@@ -4,10 +4,10 @@
  * The parts of live template sync that decide something. The watching and applying are in
  * TemplateStore; what a push looks like from each backend is pinned in templateWatch.test.ts.
  */
-import type { TemplateSchema } from '@we/schema-shared';
+import { sameTemplateContent, type TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { remoteUpdateFor, sameTemplateContent, templateChanges } from '../src/shared/templateSync';
+import { remoteUpdateFor, templateChanges } from '../src/shared/templateSync';
 
 const row = (id: string, version: number, updatedAt = version * 10) => ({ id, version, updatedAt });
 

@@ -63,8 +63,11 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { BRAND_NAME } from './we/brand.ts';
+export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
+export { GENERATED_BY } from './we/generatedBy.ts';
 export { modelMark } from './we/modelMark.ts';
-export { moveTaskMenu, PENDING, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
+export { moveTaskMenu, PENDING, SPACE_BOARD_ARGS, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
 export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
 export { adminSection } from './we/adminSection.ts';
 export type { AdminSectionOptions } from './we/adminSection.ts';
@@ -75,9 +78,21 @@ export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
 export { profileEditor, profilePage } from './we/profile.ts';
 export { modelEditorModals } from './we/modelEditor.ts';
-export { FLOWS_LOCALS, workflowModals, workflowPane, workflowsPage, workflowsSection } from './we/workflows.ts';
+export {
+  ADDRESS_FLOW,
+  type FlowChoice,
+  FLOWS_LOCALS,
+  LOCAL_FLOW,
+  workflowModals,
+  workflowPane,
+  workflowsPage,
+  workflowsSection,
+} from './we/workflows.ts';
+export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
   canvasEditing,
+  canvasUndo,
+  canvasUndoKey,
   CANVAS_CARDS_PER_KIND,
   CANVAS_MAX_CARDS,
   canvasSeedOptions,
@@ -165,6 +180,7 @@ export type { SignalDisplayOptions } from './we/signalDisplay.ts';
 export { createSignalTypeModal, newSignalTypeButton } from './we/signalTypeForm.ts';
 export type { CreateSignalTypeModalOptions } from './we/signalTypeForm.ts';
 export { discussionSection } from './we/discussion.ts';
+export { deletePost, postParts } from './we/posts.ts';
 export type { DiscussionSectionOptions } from './we/discussion.ts';
 export {
   fillForSemantic,
@@ -180,5 +196,5 @@ export type { PeopleAtPathOptions } from './we/peopleAtPath.ts';
 export type { PeopleRowOptions } from './we/peopleRow.ts';
 export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
-export { recordFormModal } from './we/recordForm.ts';
-export type { RecordFormModalOptions } from './we/recordForm.ts';
+export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
+export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';

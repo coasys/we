@@ -7,8 +7,11 @@
  * because localhost *is* a secure context. These tests are the only place that difference is
  * expressible.
  */
-import { copyText } from '@shared/utils';
+import { createBrowserPlatform } from '@shared/platform/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/** The browser's platform, whose `copyText` every copy in the app goes through. */
+const platform = createBrowserPlatform();
 
 const originalClipboard = Object.getOwnPropertyDescriptor(globalThis.navigator, 'clipboard');
 
@@ -29,7 +32,7 @@ describe('copyText', () => {
     const exec = vi.fn().mockReturnValue(true);
     document.execCommand = exec;
 
-    expect(await copyText('hello')).toBe(true);
+    expect(await platform.copyText('hello')).toBe(true);
     expect(writeText).toHaveBeenCalledWith('hello');
     // The legacy path leaves a textarea and moves focus; it must not run when it is not needed.
     expect(exec).not.toHaveBeenCalled();
@@ -42,7 +45,7 @@ describe('copyText', () => {
     const exec = vi.fn().mockReturnValue(true);
     document.execCommand = exec;
 
-    expect(await copyText('hello')).toBe(true);
+    expect(await platform.copyText('hello')).toBe(true);
     expect(exec).toHaveBeenCalledWith('copy');
   });
 
@@ -52,7 +55,7 @@ describe('copyText', () => {
     const exec = vi.fn().mockReturnValue(true);
     document.execCommand = exec;
 
-    expect(await copyText('hello')).toBe(true);
+    expect(await platform.copyText('hello')).toBe(true);
     expect(exec).toHaveBeenCalledWith('copy');
   });
 
@@ -60,7 +63,7 @@ describe('copyText', () => {
     setClipboard(undefined);
     document.execCommand = vi.fn().mockReturnValue(false);
 
-    expect(await copyText('hello')).toBe(false);
+    expect(await platform.copyText('hello')).toBe(false);
   });
 
   it('leaves no textarea behind and restores focus', async () => {
@@ -70,7 +73,7 @@ describe('copyText', () => {
     document.body.appendChild(button);
     button.focus();
 
-    await copyText('hello');
+    await platform.copyText('hello');
 
     expect(document.querySelectorAll('textarea')).toHaveLength(0);
     expect(document.activeElement).toBe(button);

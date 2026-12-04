@@ -19,7 +19,7 @@ export class VideoBlock extends WeNode {
   @Property({ through: 'we://url', required: true })
   url: string = '';
 
-  @Property({ through: 'we://duration' })
+  @Property({ through: 'we://duration', datatype: 'xsd://decimal' })
   duration: number = 0;
 
   @Property({ through: 'we://thumbnail' })
@@ -28,6 +28,6 @@ export class VideoBlock extends WeNode {
   @Property({ through: 'we://provider' })
   provider: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 }

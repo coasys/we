@@ -20,7 +20,7 @@ import { brandMark } from './brandMark';
 
 /**
  * The collapsed width, matching `SHELL_SIDEBAR_WIDTH` in TemplateLayout — which is what the page
- * beside it is inset by, and what `dockGeometry`'s `SIDEBAR_PX` does arithmetic with. Three places
+ * beside it is inset by, and what the dock layout kernel's `SIDEBAR_PX` does arithmetic with. Three places
  * that have to agree; this is the one a reader of the sidebar will find.
  */
 const COLLAPSED_WIDTH = '80px';
@@ -68,7 +68,7 @@ const rail: SchemaNode = railShell({
     // No box of its own — `we-tooltip` is `display: contents`, so the Column below is the flex
     // child the rail sizes, exactly as it was before the tooltip was wrapped around it.
     type: 'we-tooltip',
-    props: { content: { $: '`About ${templateStore.brand.name}`' }, placement: 'right' },
+    props: { content: { $: '`About ${appearance.brand.name}`' }, placement: 'right' },
     children: [
       {
         type: 'Column',
@@ -79,7 +79,7 @@ const rail: SchemaNode = railShell({
           ax: 'center',
           ay: 'center',
           cursor: 'pointer',
-          onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+          onClick: { $invoke: 'shell.openView', args: ['about'] },
         },
         children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
       },
@@ -107,11 +107,8 @@ const rail: SchemaNode = railShell({
           then: railItem({
             icon: 'flask',
             label: 'Schema Tests',
-            active: { $: "shellStore.activeShellView == 'schema-tests'" },
-            onClick: [
-              { $invoke: 'appStore.deactivateApp' },
-              { $invoke: 'shellStore.openShellView', args: ['schema-tests'] },
-            ],
+            active: { $: "shell.activeView == 'schema-tests'" },
+            onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['schema-tests'] }],
           }),
         },
       },
@@ -155,14 +152,14 @@ const rail: SchemaNode = railShell({
     railItem({
       icon: 'user',
       label: 'Profile',
-      active: { $: "shellStore.activeShellView == 'profile'" },
-      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['profile'] }],
+      active: { $: "shell.activeView == 'profile'" },
+      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['profile'] }],
     }),
     railItem({
       icon: 'gear',
       label: 'Settings',
-      active: { $: "shellStore.activeShellView == 'settings'" },
-      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['settings'] }],
+      active: { $: "shell.activeView == 'settings'" },
+      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }],
     }),
     // Only where the seed names a marketplace: without one the overlay is a dead end saying so.
     {
@@ -172,11 +169,8 @@ const rail: SchemaNode = railShell({
         then: railItem({
           icon: 'storefront',
           label: 'Marketplace',
-          active: { $: "shellStore.activeShellView == 'marketplace'" },
-          onClick: [
-            { $invoke: 'appStore.deactivateApp' },
-            { $invoke: 'shellStore.openShellView', args: ['marketplace'] },
-          ],
+          active: { $: "shell.activeView == 'marketplace'" },
+          onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['marketplace'] }],
         }),
       },
     },
@@ -187,7 +181,7 @@ const rail: SchemaNode = railShell({
       reorderable: true,
       // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
       // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       /*
         The two ways a space gets into this list, behind one `+`.
 
@@ -227,13 +221,13 @@ const rail: SchemaNode = railShell({
             {
               $if: {
                 condition: { $: "arg.id == 'create'" },
-                then: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                then: { $invoke: 'shell.openCreateSpace' },
               },
             },
             {
               $if: {
                 condition: { $: "arg.id == 'join'" },
-                then: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+                then: { $invoke: 'shell.openJoinSpace' },
               },
             },
           ],
@@ -242,13 +236,13 @@ const rail: SchemaNode = railShell({
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+          props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
-              id: { $: 'space.uuid' },
-              // Seeded by uuid, not name: the generated colour is this space's identity, so it
+              id: { $: 'space.id' },
+              // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
+              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
               label: { $: 'space.name' },
               active: { $: 'space.spaceId == navigation.segments[1]' },
               onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
@@ -320,9 +314,9 @@ const rail: SchemaNode = railShell({
                   onClick: {
                     $if: {
                       condition: { $: "app.id == 'we'" },
-                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.closeShellView' }],
+                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.closeView' }],
                       else: [
-                        { $invoke: 'shellStore.closeShellView' },
+                        { $invoke: 'shell.closeView' },
                         { $invoke: 'appStore.activateApp', args: [{ $: 'app.id' }] },
                       ],
                     },
@@ -356,7 +350,7 @@ export const sidebar: SchemaNode = {
     then: {
       type: 'Column',
       props: {
-        styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" },
+        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
       },
       children: [rail],
     },

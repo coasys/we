@@ -1,10 +1,11 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { modelEditorModals, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
+import { sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 /**
  * The Models section of space settings: the content models this space defines, and per-space tuning of
  * interpretation hints — for the space's own models and for the core vocabulary (tasks, events) alike.
- * The editors themselves are the template kit's `modelEditorModals`, which the Social DNA page shares.
+ * The editors themselves are the template kit's `modelEditorModals`, which the host mounts once and
+ * this section opens through the `shell` contract, as the Social DNA page does.
  *
  * Where the interface on screen has a Social DNA page, that page is where models are edited, and this
  * section says so and links to it. Settings are the same for every template, and most have no such
@@ -72,7 +73,7 @@ const shapeRow: SchemaNode = {
               props: {
                 variant: 'ghost',
                 size: 'sm',
-                onClick: { $invoke: 'shapeStore.openHintEditor', args: [{ $: 'shape.name' }] },
+                onClick: { $invoke: 'shell.openModelHints', args: [{ $: 'shape.name' }] },
               },
               children: [
                 { type: 'we-icon', props: { name: 'sparkle' } },
@@ -88,7 +89,7 @@ const shapeRow: SchemaNode = {
                 size: 'sm',
                 square: true,
                 label: { $: "'Edit ' + shape.name" },
-                onClick: { $invoke: 'shapeStore.openShapeWizard', args: [{ $: 'shape.id' }] },
+                onClick: { $invoke: 'shell.openModelEditor', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
             },
@@ -105,7 +106,7 @@ const shapeRow: SchemaNode = {
                   does not have, since it is handed the arguments of the call it is guarding.
                   See DestructivePrompt.schema.ts.
                 */
-                onClick: { $invoke: 'shapeStore.deleteShape', args: [{ $: 'shape.id' }] },
+                onClick: { $invoke: 'shell.deleteModel', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
             },
@@ -146,7 +147,7 @@ const hintEntityRow: SchemaNode = {
       props: {
         variant: 'ghost',
         size: 'sm',
-        onClick: { $invoke: 'shapeStore.openHintEditor', args: [{ $: 'entity.entity' }] },
+        onClick: { $invoke: 'shell.openModelHints', args: [{ $: 'entity.entity' }] },
       },
       children: [
         { type: 'we-icon', props: { name: 'sparkle' } },
@@ -212,7 +213,7 @@ const builtInHints: SchemaNode[] = [
         props: { variant: 'footnote', color: 'text-faint' },
         children: [
           {
-            $: '`Ship with ${templateStore.brand.name}. Their structure is fixed, but how AI interprets them here is yours to tune.`',
+            $: '`Ship with ${appearance.brand.name}. Their structure is fixed, but how AI interprets them here is yours to tune.`',
           },
         ],
       },
@@ -226,7 +227,6 @@ const builtInHints: SchemaNode[] = [
       },
     ],
   },
-  ...modelEditorModals,
 ];
 
 export const modelsSection: SchemaNode = sectionCard({
@@ -242,7 +242,7 @@ export const modelsSection: SchemaNode = sectionCard({
           variant: 'soft',
           size: 'sm',
           onClick: [
-            { $invoke: 'shellStore.closeSpaceSettings' },
+            { $invoke: 'shell.closeSpaceSettings' },
             {
               $invoke: 'navigation.navigate',
               args: [{ $: "navigation.spacePath + '/dna'" }, { query: { dna: 'all' } }],
@@ -256,7 +256,7 @@ export const modelsSection: SchemaNode = sectionCard({
       },
       else: {
         type: 'we-button',
-        props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shapeStore.openShapeWizard' } },
+        props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openModelEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
           { type: 'we-text', children: ['New model'] },

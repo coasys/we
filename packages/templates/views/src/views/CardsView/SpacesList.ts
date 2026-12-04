@@ -5,7 +5,7 @@ export const spacesList: SchemaNode = cardList({
   query: {
     entity: 'Space',
     where: {
-      url: { not: { $: 'datasetStore.currentDatasetCid' } },
+      url: { not: { $: 'spaceSettings.currentSpace.url' } },
       OR: [{ name: { contains: { $: 'local.searchText' } } }, { description: { contains: { $: 'local.searchText' } } }],
     },
     limit: 20,
@@ -181,7 +181,7 @@ export const spacesList: SchemaNode = cardList({
             then: {
               type: '$if',
               props: {
-                condition: { $: 'space.url in datasetStore.joinedSpaceCids' },
+                condition: { $: "space.url in shell.spaces.filter(s, s.kind != 'joinable').map(s, s.spaceId)" },
                 then: {
                   type: 'we-button',
                   props: {
@@ -204,7 +204,7 @@ export const spacesList: SchemaNode = cardList({
                     onClick: [
                       { $setLocal: 'joining', value: true },
                       {
-                        $invoke: 'spaceStore.joinSpace',
+                        $invoke: 'navigation.joinSpace',
                         args: [{ $: 'space.url' }],
                         onSuccess: [{ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.url' }] }],
                         onError: [{ $setLocal: 'joining', value: false }],

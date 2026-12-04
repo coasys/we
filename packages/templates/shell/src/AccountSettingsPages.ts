@@ -13,11 +13,16 @@ import { accountSettings } from './AccountSettings.schema.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
 import {
   addDeviceButton,
+  addServerForm,
   deviceList,
   deviceListFootnote,
   identityProblem,
   keyLogSummary,
   makeIdentityCard,
+  servingFootnote,
+  servingList,
+  servingProblem,
+  sessionEndedNotice,
 } from './IdentitySettingsPages.ts';
 import { profileEditor } from './Profile.schema.ts';
 import { mcpServer } from './RuntimeSettings.schema.ts';
@@ -60,8 +65,9 @@ const identifier: SchemaNode = {
         {
           type: 'we-text',
           props: { fontFamily: 'mono', truncate: true, flex: '1', minWidth: '0' },
-          // The person's `did:scid` once they have made one; the session's own key before then.
-          children: [{ $: 'identityStore.did ? identityStore.did : me.did' }],
+          // Who I am: the person once they have made an identity, this device's own key before then.
+          // The last of `identity.ownDids`, the one answer the host gives everywhere.
+          children: [{ $: 'last(identity.ownDids)' }],
         },
         {
           type: 'we-tooltip',
@@ -76,7 +82,7 @@ const identifier: SchemaNode = {
                 label: 'Copy identifier',
                 onClick: {
                   $invoke: 'clipboard.copy',
-                  args: [{ $: 'identityStore.did ? identityStore.did : me.did' }, 'Identifier'],
+                  args: [{ $: 'last(identity.ownDids)' }, 'Identifier'],
                 },
               },
               children: [{ type: 'we-icon', props: { name: 'copy' } }],
@@ -88,10 +94,10 @@ const identifier: SchemaNode = {
     {
       type: 'we-text',
       props: { variant: 'footnote', color: 'text-muted' },
-      // Only what is true today: spaces still name each device by its own key, not the identity.
+      // Spaces show a person by their identity, whichever device signed what they wrote.
       children: [
         {
-          $: "identityStore.did ? 'Shared by all your devices. For now, spaces still show each device by its own key.' : 'This device’s key. Spaces show you by it.'",
+          $: "identityStore.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
         },
       ],
     },
@@ -111,8 +117,8 @@ const avatar: SchemaNode = {
     uploadLabel: 'Add photo',
     editLabel: 'Change photo',
     fontSize: '200',
-    onImageChange: { $invoke: 'profileStore.updateProfileImage', args: ['avatar', { $: 'arg' }] },
-    onImageRemove: { $invoke: 'profileStore.clearProfileImage', args: ['avatar'] },
+    onImageChange: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', { $: 'arg' }] },
+    onImageRemove: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', null] },
   },
 };
 
@@ -325,6 +331,7 @@ export const devicesPage: SchemaNode = {
   children: [
     heading('Devices', 'This computer and the devices you link to it.'),
     identityProblem,
+    sessionEndedNotice,
     thisDeviceRow,
     comingSoon({
       available: can('devices'),
@@ -345,11 +352,13 @@ export const devicesPage: SchemaNode = {
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
     comingSoon({
-      available: can('switchDevice'),
+      // The backend's `switchDevice` and a host that keeps the account's servers.
+      available: { $: 'deviceStore.canSwitch' },
       icon: 'arrows-left-right',
-      title: 'Where to keep your spaces',
+      title: 'Which device serves you',
       description: 'Open your spaces from this computer or from a host you run.',
       preview: [actions('Switch device')],
+      children: [servingProblem, servingList, addServerForm, servingFootnote],
     }),
   ],
 };

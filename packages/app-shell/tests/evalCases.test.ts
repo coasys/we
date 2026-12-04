@@ -47,7 +47,8 @@ describe('the eval’s starting templates', () => {
     same object — so `ensureNodeIds` over an authored tree hands the same id to several positions:
     62 of them on trello, 343 on workshop. The editor never does that, because it compacts first
     and compaction gives every use its own `$ref`. That ordering is the whole reason ids are
-    trustworthy, and it is one line in `EditorStore.sendMessage` with nothing holding it in place.
+    trustworthy, and it is one line in the editing session's `sendMessage` (`@we/editor/session`)
+    with nothing holding it in place.
 
     This fails if the two steps are ever swapped, or if something new numbers a tree it has not
     compacted — which is a live risk for anything that builds a skeleton or an outline to send.
@@ -95,9 +96,10 @@ describe('each eval case', () => {
     });
 
     it('passes, and validates, when done by hand', () => {
-      const solved = evalCase.solve(startingTemplate(evalCase.template));
+      const start = startingTemplate(evalCase.template);
+      const solved = evalCase.solve(start);
       expect(evalCase.check(solved)).toBe(true);
-      expect(validationErrors(solved, context)).toEqual([]);
+      expect(validationErrors(solved, context, start)).toEqual([]);
     });
 
     /*
@@ -121,10 +123,11 @@ describe('each eval case', () => {
       is the step between, asserted on its own, so a fault there cannot be read as a result.
     */
     it('survives the compaction the harness sends through', () => {
-      const solved = evalCase.solve(startingTemplate(evalCase.template));
+      const start = startingTemplate(evalCase.template);
+      const solved = evalCase.solve(start);
       const roundTripped = expandDefinitions(compactDefinitions(structuredClone(solved)).schema);
       expect(evalCase.check(roundTripped as typeof solved)).toBe(true);
-      expect(validationErrors(roundTripped, context)).toEqual([]);
+      expect(validationErrors(roundTripped, context, start)).toEqual([]);
     });
   });
 });

@@ -1,5 +1,11 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { chooseTemplate, OTHER_APP_CLASS_NAMES, SPACE_TEMPLATE_CHOICES, workflowPane } from '@we/template-kit';
+import {
+  chooseTemplate,
+  LOCAL_FLOW,
+  OTHER_APP_CLASS_NAMES,
+  SPACE_TEMPLATE_CHOICES,
+  workflowPane,
+} from '@we/template-kit';
 
 import { FLOW_DEFINITIONS } from './dna.ts';
 import { dnaPage } from './paths.ts';
@@ -12,27 +18,30 @@ import { dnaPage } from './paths.ts';
  * space's own models in full; one of WE's classes is there only where something links to it, as a locked
  * reference, and the rest stay in the sidebar's tree. Pressing a node opens its
  * editor beside the graph, and the card at the end of a band makes a new one. The editors are the ones
- * the settings and the Workflows page use, through the same store actions; the modals they open are
- * mounted on the route.
+ * the settings and the Workflows page use: the host's model dialogs (`shell.openModelEditor`), and the
+ * kit's workflow editor, whose modals are mounted on the route.
  */
 
-/** The seed's lists, each from the store that holds it. */
+/** Whoever administers the space may write its flows. */
+const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
+
+/** The seed's lists, each from the contract that holds it. */
 const SEED_OPTIONS = {
   flows: {
     // A task-state workflow is the one kind whose moves write a field of its records: their status.
-    $: `${FLOW_DEFINITIONS}.map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.managedBy == 'task-states' ? 'status' : '' })`,
+    $: `${FLOW_DEFINITIONS}.map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })`,
   },
   // The space's own models first, then another app's: the order the band is drawn in.
   models: {
     $: [
-      'distinct(shapeStore.spaceShapes.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }),',
+      'distinct(entities.spaceModels.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }),',
       `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n }))`,
     ].join(' '),
   },
   templates: { $: SPACE_TEMPLATE_CHOICES },
-  known: { $: 'recordStore.creatableEntities.map(k, { name: k.value, label: k.label, icon: k.icon })' },
+  known: { $: 'entities.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
-    $: "workflowStore.canEdit ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }",
+    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }`,
   },
 };
 
@@ -44,9 +53,11 @@ const pick = (value: string): SchemaProp => ({ $setLocal: 'picked', value: { $: 
 const when = (condition: string, then: SchemaProp): SchemaProp => ({ $if: { condition: { $: condition }, then } });
 
 const NODE_CLICK: SchemaProp[] = [
-  when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shapeStore.openShapeWizard' }),
+  when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shell.openModelEditor' }),
   when("event.type == 'dna-add' && event.data.name == 'flows'", { $setLocal: 'newWorkflowOpen', value: true }),
-  when("event.type == 'dna-flow'", { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'event.data.name' }] }),
+  // The flow shown is the page's own (`LOCAL_FLOW`), and choosing one drops a draft, as its page does.
+  when("event.type == 'dna-flow'", { $setLocal: 'workflowEdit', value: null }),
+  when("event.type == 'dna-flow'", LOCAL_FLOW.set({ $: 'event.data.name' })),
   // A new flow's draft opens the panel by itself, and a new model has its own wizard.
   pick("event.type != 'dna-add' ? event.type + '|' + event.data.name : local.picked"),
 ];
@@ -172,14 +183,16 @@ const actions = (children: SchemaNode[]): SchemaNode => ({
 });
 
 const hintsButton = (entity: string): SchemaNode =>
-  button('AI hints', 'sparkle', { $invoke: 'shapeStore.openHintEditor', args: [{ $: entity }] });
+  button('AI hints', 'sparkle', { $invoke: 'shell.openModelHints', args: [{ $: entity }] });
 
 const recordsButton = (name: string): SchemaNode => button('See records', 'list', dnaPage(`'model|' + ${name}`));
 
 /** One of the space's own models: what it is, and every action on one. */
-const SPACE_MODEL = `shapeStore.spaceShapes.filter(s, s.name == (${PICKED_ID}))`;
-const SHAPE_ENTITY = 'shape.manifest.entities[shape.name]';
-const SHAPE_RELATION = `${SHAPE_ENTITY}.relations[field]`;
+const SPACE_MODEL = `entities.spaceModels.filter(s, s.name == (${PICKED_ID}))`;
+/** Its fields and relations, as the class declares them. A model that cannot be adopted declares none. */
+const DECLARED = `find(entities.declared, { name: ${PICKED_ID}, source: 'space' })`;
+const FIELD_COUNT = `(count(keys(${DECLARED}.fields)) + count(keys(${DECLARED}.relations)))`;
+const SHAPE_RELATION = `${DECLARED}.relations[field]`;
 const SHAPE_TARGET = `(${SHAPE_RELATION}.target ? ${SHAPE_RELATION}.target : 'anything')`;
 
 /** Every field of a model, however many its card lists. */
@@ -189,12 +202,12 @@ const fieldList: SchemaNode = {
   children: [
     {
       type: '$each',
-      props: { items: { $: `keys(${SHAPE_ENTITY}.properties)` }, as: 'field' },
+      props: { items: { $: `keys(${DECLARED}.fields)` }, as: 'field' },
       children: [text({ $: 'field' }, { variant: 'footnote' })],
     },
     {
       type: '$each',
-      props: { items: { $: `keys(${SHAPE_ENTITY}.relations)` }, as: 'field' },
+      props: { items: { $: `keys(${DECLARED}.relations)` }, as: 'field' },
       children: [
         {
           type: 'Row',
@@ -206,7 +219,7 @@ const fieldList: SchemaNode = {
               props: { size: 'xs' },
               children: [
                 {
-                  $: `${SHAPE_RELATION}.cardinality == 'many' ? \`[\${${SHAPE_TARGET}}]\` : \`→ \${${SHAPE_TARGET}}\``,
+                  $: `${SHAPE_RELATION}.many ? \`[\${${SHAPE_TARGET}}]\` : \`→ \${${SHAPE_TARGET}}\``,
                 },
               ],
             },
@@ -227,7 +240,9 @@ const spaceModel: SchemaNode = {
       children: [
         header({ $: "shape.icon ? shape.icon : 'cube'" }, { $: 'shape.name' }),
         text(
-          { $: "`${shape.propertyCount} ${plural(shape.propertyCount, 'field', 'fields')} · v${shape.version}`" },
+          {
+            $: `${DECLARED} ? \`\${${FIELD_COUNT}} \${plural(${FIELD_COUNT}, 'field', 'fields')} · v\${shape.version}\` : \`v\${shape.version}\``,
+          },
           { variant: 'footnote', color: 'text-muted' },
         ),
         text({ $: 'shape.description' }),
@@ -241,13 +256,13 @@ const spaceModel: SchemaNode = {
           button(
             'Edit model',
             'pencil-simple',
-            { $invoke: 'shapeStore.openShapeWizard', args: [{ $: 'shape.id' }] },
+            { $invoke: 'shell.openModelEditor', args: [{ $: 'shape.id' }] },
             'soft',
           ),
           hintsButton('shape.name'),
           recordsButton('shape.name'),
           // The host asks before it runs — see DestructivePrompt.schema.ts.
-          button('Delete', 'trash', { $invoke: 'shapeStore.deleteShape', args: [{ $: 'shape.id' }] }),
+          button('Delete', 'trash', { $invoke: 'shell.deleteModel', args: [{ $: 'shape.id' }] }),
         ]),
       ],
     },
@@ -255,7 +270,7 @@ const spaceModel: SchemaNode = {
 };
 
 /** A model the space did not write: one of WE's, whose AI hints are still the space's, or another app's. */
-const CORE_MODEL = `count(shapeStore.hintEntities.filter(h, h.source == 'core' && h.entity == (${PICKED_ID})))`;
+const CORE_MODEL = `(${PICKED_ID}) in entities.hintable`;
 const otherModel: SchemaNode = {
   type: 'Column',
   props: { gap: '300' },
@@ -271,7 +286,7 @@ const otherModel: SchemaNode = {
           children: [
             text(
               {
-                $: '`Ships with ${templateStore.brand.name}. Its structure is fixed; how AI interprets it here is yours to tune.`',
+                $: '`Ships with ${appearance.brand.name}. Its structure is fixed; how AI interprets it here is yours to tune.`',
               },
               { color: 'text-muted' },
             ),
@@ -334,7 +349,7 @@ const forKind = (type: string, then: SchemaNode, otherwise?: SchemaNode): Schema
 const panel: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'workflowStore.draft || local.picked' },
+    condition: { $: 'local.workflowEdit || local.picked' },
     then: {
       type: 'Column',
       props: {
@@ -351,7 +366,7 @@ const panel: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: `workflowStore.draft || ${PICKED_KIND} == 'dna-flow'` },
+            condition: { $: `local.workflowEdit || ${PICKED_KIND} == 'dna-flow'` },
             then: {
               type: 'Column',
               props: { gap: '300', width: '100%' },
@@ -359,7 +374,7 @@ const panel: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: '!workflowStore.draft' },
+                    condition: { $: '!local.workflowEdit' },
                     then: {
                       type: 'Row',
                       props: { ax: 'end' },
@@ -367,7 +382,7 @@ const panel: SchemaNode = {
                     },
                   },
                 },
-                workflowPane(),
+                workflowPane(LOCAL_FLOW),
               ],
             },
             else: forKind(
@@ -398,7 +413,7 @@ export const dnaGraph: SchemaNode = {
           // The graph frames what it first draws, so it waits for the lists it is drawn from.
           type: '$if',
           props: {
-            condition: { $: 'shapeStore.shapesLoaded && workflowStore.workflowsLoaded' },
+            condition: { $: 'entities.entitiesLoaded && workflows.listLoaded' },
             then: graph,
             else: {
               type: 'Column',

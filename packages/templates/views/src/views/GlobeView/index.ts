@@ -21,6 +21,13 @@ export const globeView: TemplateSchema = {
     // The narrow case `keepAlive` exists for: rebuilding a Cesium viewer on every return to this
     // section costs a visible reload of the whole globe.
     keepAlive: true,
+    // Its button for a new space opens the host's dialog, where the host has one; and which listed
+    // spaces the person has joined is the host's list of them, which only a host drawing app chrome has.
+    requires: {
+      contracts: ['navigation', 'view-state', 'identity', 'space-settings'],
+      optionalContracts: ['shell'],
+      optionalModules: ['globe'],
+    },
   },
   type: 'Column',
   props: { width: '100%', height: '100%' },
@@ -29,7 +36,7 @@ export const globeView: TemplateSchema = {
     spaceRows: {
       entity: 'Space',
       where: {
-        url: { not: { $: 'datasetStore.currentDatasetCid' } },
+        url: { not: { $: 'spaceSettings.currentSpace.url' } },
         name: { contains: { $: 'local.searchText' } },
       },
       include: { location: true },
@@ -280,14 +287,20 @@ export const globeView: TemplateSchema = {
                     onSearch: { $setLocal: 'searchText', value: { $: 'event' } },
                   },
                 },
-                // Create Space Button
+                // Create Space Button, where the host has a dialog to make one
                 {
-                  type: 'we-button',
+                  type: '$if',
                   props: {
-                    text: 'Create New Space',
-                    variant: 'solid',
-                    height: '40px',
-                    onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                    condition: { $: 'shell' },
+                    then: {
+                      type: 'we-button',
+                      props: {
+                        text: 'Create New Space',
+                        variant: 'solid',
+                        height: '40px',
+                        onClick: { $invoke: 'shell.openCreateSpace' },
+                      },
+                    },
                   },
                 },
               ],

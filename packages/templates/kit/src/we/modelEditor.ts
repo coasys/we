@@ -3,12 +3,12 @@ import type { SchemaNode } from '@we/schema-shared';
 
 /**
  * Editing a space's models: the wizard that creates and edits one, the editor of its interpretation
- * hints, and the two questions the wizard asks before throwing work away. Shared by the settings'
- * Models section and the Social DNA page — each mounts `modelEditorModals` and opens them through
- * `shapeStore`.
+ * hints, and the two questions the wizard asks before throwing work away. The host mounts
+ * `modelEditorModals` once, as chrome; the settings' Models section and a template's own page open
+ * them through `shell.openModelEditor` and `shell.openModelHints`.
  *
  * All form state lives in `shapeStore` rather than `$localState`: the wizard's rows are
- * structured, interdependent and validated as a whole (the `runtimeStore.aiForm` precedent), and
+ * structured, interdependent and validated as a whole (the `modelAdminStore.aiForm` precedent), and
  * the LLM flow fills the same draft — both frontends share one review path.
  */
 
@@ -1224,7 +1224,7 @@ const replaceFieldsConfirmModal: SchemaNode = confirmModal({
   confirm: { $invoke: 'shapeStore.generateShapeFields' },
 });
 
-/** The modals `shapeStore` opens. Mount once on a screen that offers to edit a model. */
+/** The modals `shapeStore` opens. The host mounts them once. */
 export const modelEditorModals: SchemaNode[] = [
   { type: '$if', props: { condition: { $: 'shapeStore.shapeDraft' }, then: shapeWizardModal } },
   { type: '$if', props: { condition: { $: 'shapeStore.hintEditor' }, then: hintEditorModal } },

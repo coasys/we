@@ -46,6 +46,8 @@ export interface InstalledBundle {
   brand?: BundleBrand;
   /** Its sign-in screen, kept whole for the same reason. */
   bootScreen?: SchemaNode;
+  /** Its space gate, kept whole for the same reason. */
+  spaceGate?: SchemaNode;
 }
 
 /** The themes an install wrote, whichever field it recorded them in. */
@@ -95,6 +97,7 @@ export function installedEntry(
     ...(meta.digest ? { digest: meta.digest } : {}),
     ...(pieces.brand ? { brand: pieces.brand } : {}),
     ...(pieces.bootScreen ? { bootScreen: pieces.bootScreen } : {}),
+    ...(pieces.spaceGate ? { spaceGate: pieces.spaceGate } : {}),
   };
 }
 

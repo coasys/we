@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode } from '@we/schema-shared';
-import { emptyNote, FLOWS_LOCALS, modelEditorModals, workflowModals } from '@we/template-kit';
+import { emptyNote, FLOWS_LOCALS, workflowModals } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import {
@@ -150,7 +150,6 @@ export const dnaRoute: RouteSchema = {
         },
       },
     },
-    ...modelEditorModals,
     ...workflowModals,
   ],
 };

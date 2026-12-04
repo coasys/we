@@ -2,7 +2,7 @@
  * A workflow as a template draws it: lanes of labelled steps, each step's requirements as words, and a
  * record's walk — computed here, from the definition, so a schema arranges values and decides nothing.
  *
- * Framework-neutral and pure, like `workflowLanes.ts` and `workflowDraft.ts` beside it; `WorkflowStore` is the
+ * Framework-neutral and pure, like `workflowDraft.ts` beside it and the lanes kernel (`kernels/workflowLanes.ts`); `WorkflowStore` is the
  * Solid binding that feeds these the live definition and the records going through it.
  */
 import type {
@@ -17,10 +17,10 @@ import type {
 import { allowedMoves, approvalsFor, evidenceFor } from '@we/backend-shared';
 
 import { subjectOfEvidence } from './evidenceSubjects';
+import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
 import { selfDids } from './personProfile';
 import { modelLabel } from './shapes/recordDisplay';
 import { stateLabelOf } from './workflowDraft';
-import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './workflowLanes';
 import { subjectLabel, type SubjectName } from './workflowSubjects';
 
 /** The role task states and the workflow editor both write: holders of an involvement kind on the record. */
@@ -207,19 +207,30 @@ function stepView(definition: WorkflowDefinition, name: string, labels: Workflow
   };
 }
 
-/** A definition as the editor draws it — the same view whether it is being edited or only shown. */
-export function editorView(
-  definition: WorkflowDefinition,
-  labels: WorkflowLabels = defaultLabels,
-  model?: WorkflowLanes,
-): WorkflowEditorView {
+/** A workflow as lanes, drawn: what `workflowLanes` answers, and the part of the editor's view that is lanes. */
+export interface LanesView {
+  rule: WorkflowSequenceRule;
+  /** The definition reads back as lanes, so it can be edited as lanes. */
+  fits: boolean;
+  lanes: LaneView[];
+  exceptions: ExceptionView[];
+}
+
+/**
+ * A definition laid out as lanes — the main line, branches saying where each leaves and rejoins, and
+ * the moves nothing else covers — with each lane's steps those of `steps` (`stepView`'s rows, already
+ * in words), so a host's labels for its steps are the lanes' too. A step `steps` lacks is drawn by its
+ * name. Pure and over the definition alone: a second host lays a stored workflow out the same way.
+ */
+export function lanesOf(definition: WorkflowDefinition, steps: readonly StepView[], model?: WorkflowLanes): LanesView {
   const read = model ? { model, fits: true } : toLanes(definition);
   const finals = new Set(finalStates(definition));
-  const label = (name: string | undefined) => (name ? labels.state(name) : '');
+  const byName = new Map(steps.map((step) => [step.name, step]));
+  const labelOf = (name: string) => byName.get(name)?.label ?? stateLabelOf(name);
+  const label = (name: string | undefined) => (name ? labelOf(name) : '');
+  const stepOf = (name: string): StepView =>
+    byName.get(name) ?? stepView(definition, name, { state: labelOf, kind: stateLabelOf }, finals);
   return {
-    name: definition.name,
-    entities: [...definition.entities],
-    hint: definition.hint ?? '',
     rule: read.model.rule,
     fits: read.fits,
     // `columnOf` is complete once every lane is placed, which it is by the time these are built.
@@ -237,18 +248,34 @@ export function editorView(
       leavesLane: lane.leaves ? (laneOf.get(lane.leaves) ?? -1) : -1,
       rejoinsLane: lane.rejoins ? (laneOf.get(lane.rejoins) ?? -1) : -1,
       steps: lane.states.map((name) => ({
-        ...stepView(definition, name, labels, finals),
-        alsoFrom: read.model.exceptions.filter((m) => m.to === name).map((m) => labels.state(m.from)),
+        ...stepOf(name),
+        alsoFrom: read.model.exceptions.filter((m) => m.to === name).map((m) => labelOf(m.from)),
       })),
     })),
     exceptions: read.model.exceptions.map((m) => ({
       from: m.from,
       to: m.to,
-      fromLabel: labels.state(m.from),
-      toLabel: labels.state(m.to),
+      fromLabel: labelOf(m.from),
+      toLabel: labelOf(m.to),
       name: m.name ?? '',
     })),
-    steps: definition.states.map((s) => stepView(definition, s.name, labels, finals)),
+  };
+}
+
+/** A definition as the editor draws it — the same view whether it is being edited or only shown. */
+export function editorView(
+  definition: WorkflowDefinition,
+  labels: WorkflowLabels = defaultLabels,
+  model?: WorkflowLanes,
+): WorkflowEditorView {
+  const finals = new Set(finalStates(definition));
+  const steps = definition.states.map((s) => stepView(definition, s.name, labels, finals));
+  return {
+    name: definition.name,
+    entities: [...definition.entities],
+    hint: definition.hint ?? '',
+    ...lanesOf(definition, steps, model),
+    steps,
   };
 }
 
@@ -330,7 +357,7 @@ export function recordView(
   };
 }
 
-export interface StepHistoryView {
+export interface RecordMoveView {
   from: string;
   to: string;
   fromLabel: string;
@@ -347,7 +374,7 @@ export interface StepHistoryView {
 const isoOf = (ms: number | null | undefined): string =>
   typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : '';
 
-export const historyView = (steps: Move[], labels: WorkflowLabels = defaultLabels): StepHistoryView[] =>
+export const movesView = (steps: Move[], labels: WorkflowLabels = defaultLabels): RecordMoveView[] =>
   steps.map((step) => ({
     from: step.from,
     to: step.to,

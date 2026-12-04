@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { render } from '@solidjs/testing-library';
+import { type RendererStores } from '@we/backend-shared';
 import {
   type AdapterCapabilities,
+  createLiveView,
   irToFlatQuery,
   planQuery,
   type QueryAdapter,
   type QueryIR,
-  type RendererStores,
-} from '@we/backend-shared';
+} from '@we/query';
 import type { SchemaNode } from '@we/schema-shared';
 import { createRoot, createSignal } from 'solid-js';
 import { render as webRender } from 'solid-js/web';
@@ -210,6 +211,32 @@ describe('$query token', () => {
     // Initially empty
     const el = container.querySelector('[data-testid="data"]');
     expect(el?.textContent).toBe('[]');
+  });
+
+  it("draws a view's rows when it answers after failing to open", async () => {
+    // A backend's pooled view: its question failed to open, and is opened again until it answers.
+    const view = createLiveView<{ results: unknown[] }>(() => undefined);
+    const MockEntity = { query: vi.fn(() => view.live), findAll: vi.fn() };
+    const onError = vi.fn();
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => MockEntity,
+      $onError: onError,
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      props: { data: { $query: { entity: 'Post', subscribe: true } } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+
+    view.fail(new Error('the dataset is still loading'));
+    await tick();
+    expect(onError).toHaveBeenCalledOnce();
+
+    view.offer({ results: [{ id: 'p1', title: 'Back' }] });
+    await tick();
+    expect(container.querySelector('[data-testid="data"]')?.textContent).toBe('[{"id":"p1","title":"Back"}]');
   });
 
   it('updates when subscription pushes new results', async () => {

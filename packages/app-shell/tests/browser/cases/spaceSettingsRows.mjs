@@ -1,7 +1,7 @@
 /**
  * A space's settings keep their rows while the store hands out new lists.
  *
- * The store builds `spaceList` and `spaceModuleSettings` afresh on every change, as a memo does —
+ * The store builds `shell.spaces` and `spaceModuleSettings` afresh on every change, as a memo does —
  * no reconcile, no object held from one answer to the next. Two things a remount would lose, each
  * checked across a change to the row it sits in:
  *

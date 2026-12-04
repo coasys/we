@@ -32,13 +32,13 @@ export class SignalType extends WeNode {
   @Property({ through: 'we://icon_secondary' })
   iconSecondary: string = '';
 
-  @Property({ through: 'we://step' })
+  @Property({ through: 'we://step', datatype: 'xsd://decimal' })
   step: number = 1;
 
-  @Property({ through: 'we://range_min' })
+  @Property({ through: 'we://range_min', datatype: 'xsd://decimal' })
   rangeMin: number = 0;
 
-  @Property({ through: 'we://range_max' })
+  @Property({ through: 'we://range_max', datatype: 'xsd://decimal' })
   rangeMax: number = 1;
 
   @Property({ through: 'we://mode' })
@@ -50,7 +50,7 @@ export class SignalType extends WeNode {
   @Property({ through: 'we://semantic' })
   semantic: SignalSemantic = 'custom';
 
-  @Property({ through: 'we://allow_change' })
+  @Property({ through: 'we://allow_change', datatype: 'xsd://boolean' })
   allowChange: boolean = true;
 
   /**
@@ -62,17 +62,17 @@ export class SignalType extends WeNode {
    * 'like' }).id`), and a re-created type is a new record with a new id, so "delete it and add
    * it back" does not restore the history either. The rows are simply stranded.
    *
-   * Retiring is the reversible version of that decision, and it matches what `deleteShape`
+   * Retiring is the reversible version of that decision, and it matches what `deleteModel`
    * already does one layer up: the definition stops being offered, the instances keep their
    * data, and putting the type back brings every reaction with it.
    */
-  @Property({ through: 'we://retired' })
+  @Property({ through: 'we://retired', datatype: 'xsd://boolean' })
   retired: boolean = false;
 
   /** Reserved for future categorical signal support */
   @Property({ through: 'we://signal_value_type' })
   valueType: string = 'numeric';
 
-  @Property({ through: 'we://schema_version' })
+  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
   schemaVersion: number = 1;
 }

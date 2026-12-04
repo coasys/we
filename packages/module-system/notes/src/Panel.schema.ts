@@ -415,6 +415,6 @@ export const panel: SchemaNode = {
  */
 export const toggleButton: SchemaNode = {
   type: 'we-button',
-  props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'spaceStore.launchModule', args: ['notes:main'] } },
+  props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] } },
   children: [{ type: 'we-icon', props: { name: 'note' } }],
 };

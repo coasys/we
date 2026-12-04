@@ -126,7 +126,7 @@ describe('kindFor', () => {
  * A connection is shown even though it cannot be created from the picker.
  *
  * These are two questions and the store answered them with one list. `Relationship` is excluded from
- * `creatableEntities` on purpose — a connection is *drawn* between two things rather than filled in
+ * `creatable` on purpose — a connection is *drawn* between two things rather than filled in
  * from a form, so offering it there would offer two endpoints nobody had chosen — and `displays` was
  * derived from that list, which quietly made "cannot be created here" mean "cannot be displayed".
  *
