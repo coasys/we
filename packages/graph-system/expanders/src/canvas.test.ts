@@ -12,6 +12,7 @@ import { NODE_TYPE_KEY } from '@we/graph-protocol';
 import { describe, expect, it } from 'vitest';
 
 import { canvasSeed, PLACEMENT_UNSET } from './canvas';
+import { readRelations } from './relations';
 import { weighSignals } from './weighing';
 
 const SHAPES: EntityShape[] = [
@@ -2219,5 +2220,230 @@ describe('canvasSeed — a level of the relation pull is one read per relation',
     const forPositions = queries.filter((q) => q.entity === 'Position' && q.scope?.direction === 'in');
     expect(forPositions).toHaveLength(1);
     expect(forPositions[0].scope?.anchorId).toEqual(expect.arrayContaining(['t1', 't2']));
+  });
+});
+
+describe('a canvas that groups what each call found', () => {
+  const CALL_NODE = 'we-graph://entity/ds/CollectionBlock/call1';
+  const task = (id: string) => `we-graph://entity/ds/TaskBlock/${id}`;
+  // What the call found: it holds each by its `extracted` link.
+  const found = (id: string, title: string) => ({
+    id,
+    title,
+    extractedFrom: 'call1',
+    __CollectionBlock_extracted: 'call1',
+  });
+  // A placement is a child of the canvas it arranges.
+  const place = (id: string, canvas: string, node: string, x: number, y: number, nodeType = 'TaskBlock') => ({
+    id,
+    __CollectionBlock_children: canvas,
+    node,
+    nodeType,
+    x,
+    y,
+  });
+  const tables = (placements: Record<string, unknown>[] = []) => ({
+    Placement: placements,
+    CollectionBlock: [{ id: 'call1', kind: 'call', title: 'Weekly sync' }],
+    TaskBlock: [
+      found('found1', 'Book the hall'),
+      found('found2', 'Print the posters'),
+      { id: 'typed', title: 'Said in the feed', extractedFrom: 'space' },
+      { id: 'byHand', title: 'Made by hand' },
+    ],
+    Relationship: [
+      { id: 'r1', source: 'found1', target: 'found2' },
+      { id: 'r2', source: 'found2', target: 'byHand' },
+    ],
+  });
+  const options = {
+    canvas: 'b1',
+    contains: ['TaskBlock'],
+    origin: 'extractedFrom',
+    connections: 'Relationship',
+    group: { entity: 'CollectionBlock', where: { kind: 'call' } },
+  };
+  /** The Feed's read: a canvas whose placements are `b1`'s children and whose tray is every record. */
+  const feed = (rows: Record<string, unknown[]>, more: Record<string, unknown> = {}) =>
+    canvasSeed().seed({ ...options, ...more }, context(rows as never).context);
+  /** The call's own canvas: the call is the canvas, and its cards are what it holds as found. */
+  const callView = (rows: Record<string, unknown[]>) =>
+    canvasSeed().seed(
+      { ...options, group: undefined, canvas: 'call1', members: { id: 'call1', via: 'extracted' } },
+      // No scoped read is answered by shortcut, so membership is what the rows say.
+      context(rows as never, undefined, 'no-canvas').context,
+    );
+  const ids = (nodes: { id: string }[]) => nodes.map((n) => n.id).sort();
+
+  it('draws one closed node for a call, and leaves what no call found as it was', async () => {
+    const { nodes, edges } = await feed(tables());
+
+    expect(ids(nodes)).toEqual([CALL_NODE, task('byHand'), task('typed')]);
+    const call = nodes.find((n) => n.id === CALL_NODE)!;
+    expect(call).toMatchObject({ kind: 'cluster', type: 'origin', label: 'Weekly sync' });
+    // Its own origin, so a lens scoped to the call keeps it.
+    expect(call.data?.origin).toBe('call1');
+    // No line runs from an item to the rest of the canvas.
+    expect(edges).toEqual([]);
+  });
+
+  it('asks the calls for no count they do not declare, rather than losing them to a refused read', async () => {
+    const asked: ExpanderQuery[] = [];
+    const { context: ctx } = context(tables() as never);
+    const query = ctx.query;
+    ctx.query = async (request: ExpanderQuery) => {
+      asked.push(request);
+      return query(request);
+    };
+
+    const { nodes } = await canvasSeed().seed({ ...options, counts: ['undeclared'] }, ctx);
+
+    const callRead = asked.find((q) => q.entity === 'CollectionBlock' && Array.isArray(q.where?.id));
+    expect(callRead).toBeDefined();
+    expect(callRead?.include).toBeUndefined();
+    expect(nodes.some((n) => n.id === CALL_NODE)).toBe(true);
+  });
+
+  it('says on the closed node what it holds, and how much of that is still suggested', async () => {
+    const { nodes } = await feed(tables(), { pending: ['found2'], group: { ...options.group, icon: 'phone' } });
+
+    expect(nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({
+      holds: 2,
+      holding: 'TaskBlock TaskBlock',
+      suggested: 1,
+      icon: 'phone',
+    });
+  });
+
+  it('changes nothing but the count on the canvas when a call finds more', async () => {
+    const before = await feed(tables([place('p1', 'b1', 'byHand', 10, 20)]));
+    const grown = tables([place('p1', 'b1', 'byHand', 10, 20)]);
+    grown.TaskBlock.push(found('found3', 'Order the chairs'));
+    const after = await feed(grown);
+
+    const places = (nodes: typeof before.nodes) => nodes.map((n) => [n.id, n.data?.x, n.data?.y]);
+    expect(places(after.nodes)).toEqual(places(before.nodes));
+    expect(after.edges).toEqual(before.edges);
+    expect(after.nodes.find((n) => n.id === CALL_NODE)?.data?.holds).toBe(3);
+  });
+
+  it.each([
+    ['hidden by id', { hidden: ['call1'] }],
+    ['of a hidden type', { hiddenTypes: ['CollectionBlock'] }],
+    ['left off by a clause', { hideWhere: { 'data.origin': 'call1', kind: 'cluster' } }],
+  ])('draws no node for a call that is %s, and leaves its items loose', async (_name, putAway) => {
+    // With a place of its own on the canvas too: that card is the call, and goes with it.
+    for (const placements of [[], [place('p1', 'b1', 'call1', 1, 2, 'CollectionBlock')]]) {
+      const { nodes, edges } = await feed(tables(placements), putAway);
+
+      expect(ids(nodes)).toEqual(['byHand', 'found1', 'found2', 'typed'].map(task));
+      expect(edges.map((e) => e.id).sort()).toEqual(['canvas-connection|r1', 'canvas-connection|r2']);
+    }
+  });
+
+  it('neither counts a hidden item nor draws a call whose items are all hidden', async () => {
+    const one = await feed(tables(), { hidden: ['found1'] });
+    expect(one.nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({ holds: 1, holding: 'TaskBlock' });
+
+    const all = await feed(tables(), { hidden: ['found1', 'found2'] });
+    expect(ids(all.nodes)).not.toContain(CALL_NODE);
+  });
+
+  it('groups only the records both the clause and its own ids name', async () => {
+    const grouped = async (id: string[]) =>
+      ids((await feed(tables(), { group: { entity: 'CollectionBlock', where: { kind: 'call', id } } })).nodes);
+
+    expect(await grouped(['another'])).toEqual(['byHand', 'found1', 'found2', 'typed'].map(task));
+    expect(await grouped(['another', 'call1'])).toEqual([CALL_NODE, task('byHand'), task('typed')]);
+  });
+
+  it('puts the call where its own placement says, as one node', async () => {
+    const { nodes } = await feed(tables([place('p1', 'b1', 'call1', 300, 200, 'CollectionBlock')]));
+
+    expect(nodes.filter((n) => n.id === CALL_NODE)).toHaveLength(1);
+    expect(nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({ x: 300, y: 200 });
+  });
+
+  it('keeps an item inside its call however it is placed on the canvas', async () => {
+    const rows = tables([place('p2', 'b1', 'found1', 40, 50)]);
+
+    expect(ids((await feed(rows)).nodes)).toEqual([CALL_NODE, task('byHand'), task('typed')]);
+    // And the place it has there says nothing about where it stands in the call.
+    expect((await callView(rows)).nodes.find((n) => n.id === task('found1'))?.data?.x).toBeUndefined();
+  });
+
+  it("reads a call's own canvas as exactly what it found and the lines between them", async () => {
+    const { nodes, edges } = await callView(tables([place('p3', 'call1', 'found1', 70, 80)]));
+
+    expect(ids(nodes)).toEqual([task('found1'), task('found2')]);
+    expect(edges.map((e) => e.id)).toEqual(['canvas-connection|r1']);
+    expect(nodes.find((n) => n.id === task('found1'))?.data).toMatchObject({ x: 70, y: 80 });
+  });
+
+  it('keeps the place of an item its placement read as something else', async () => {
+    // AD4M can answer a suggestion's placement with the overlay written over it: none of its fields,
+    // and a class this dataset has no shape for.
+    const rows = {
+      'ad4m://InterpretationOverlay': [{ id: 'found1' }],
+      ...tables([place('p1', 'call1', 'found1', 40, 50)]),
+    };
+
+    expect((await callView(rows)).nodes.find((n) => n.id === task('found1'))).toMatchObject({
+      label: 'Book the hall',
+      data: { x: 40, y: 50, origin: 'call1' },
+    });
+  });
+
+  it('says nothing about a read that failed because it was replaced', async () => {
+    const { context: ctx } = context(tables());
+    const warnings: string[] = [];
+    const replaced = new AbortController();
+    replaced.abort();
+    const aborting: ExpanderContext = {
+      ...ctx,
+      query: () => Promise.reject(new DOMException('Aborted', 'AbortError')),
+      warn: (message) => warnings.push(message),
+    };
+
+    await canvasSeed().seed(options, aborting, replaced.signal);
+    expect(warnings).toEqual([]);
+
+    // A read that fails while still wanted is said.
+    await canvasSeed().seed(options, aborting, new AbortController().signal);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('says nothing about a relation read stopped because it was replaced', async () => {
+    const { context: ctx } = context(tables());
+    const warnings: string[] = [];
+    const aborting: ExpanderContext = {
+      ...ctx,
+      query: () => Promise.reject(new DOMException('Aborted', 'AbortError')),
+      warn: (message) => warnings.push(message),
+    };
+    const request = {
+      context: aborting,
+      dataset: 'ds',
+      type: 'TaskBlock',
+      ids: ['found1'],
+      forward: [{ holder: 'TaskBlock', name: 'assignee', target: 'CollectionBlock' }],
+    };
+    const read = (signal: AbortSignal) =>
+      readRelations({ ...request, signal } as unknown as Parameters<typeof readRelations>[0]);
+
+    const replaced = new AbortController();
+    replaced.abort();
+    await read(replaced.signal);
+    expect(warnings).toEqual([]);
+
+    await read(new AbortController().signal);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('groups nothing unless asked', async () => {
+    const { nodes } = await feed(tables(), { group: undefined });
+
+    expect(ids(nodes)).toEqual(expect.arrayContaining([task('found1'), task('found2')]));
+    expect(nodes.some((n) => n.kind === 'cluster')).toBe(false);
   });
 });

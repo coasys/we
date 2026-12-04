@@ -13400,6 +13400,138 @@
       }
     },
     {
+      "id": "token.top.300.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "top": "300"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "top": "var(--we-space-300)"
+      },
+      "resolved": {
+        "top": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.top.300.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "top": "300"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "top": "var(--we-space-300)"
+      },
+      "resolved": {
+        "top": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.top.300.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "top": "300"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "top": "var(--we-space-300)"
+      },
+      "resolved": {
+        "top": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.top.300.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "top": "300"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "top": "var(--we-space-300)"
+      },
+      "resolved": {
+        "top": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.top.300.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "top": "300"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "top": "var(--we-space-300)"
+      },
+      "resolved": {
+        "top": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 9.75
+        }
+      }
+    },
+    {
+      "id": "token.top.300.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "top": "300"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "top": "var(--we-space-300)"
+      },
+      "resolved": {
+        "top": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
       "id": "token.left.300.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -13792,6 +13924,138 @@
           "token": "100",
           "var": "--we-space-100",
           "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.right.300.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "right": "300"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "right": "var(--we-space-300)"
+      },
+      "resolved": {
+        "right": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.right.300.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "right": "300"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "right": "var(--we-space-300)"
+      },
+      "resolved": {
+        "right": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.right.300.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "right": "300"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "right": "var(--we-space-300)"
+      },
+      "resolved": {
+        "right": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.right.300.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "right": "300"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "right": "var(--we-space-300)"
+      },
+      "resolved": {
+        "right": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.right.300.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "right": "300"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "right": "var(--we-space-300)"
+      },
+      "resolved": {
+        "right": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 9.75
+        }
+      }
+    },
+    {
+      "id": "token.right.300.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "right": "300"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "right": "var(--we-space-300)"
+      },
+      "resolved": {
+        "right": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
         }
       }
     },

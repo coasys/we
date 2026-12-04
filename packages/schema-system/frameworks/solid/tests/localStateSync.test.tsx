@@ -173,3 +173,29 @@ describe('$localState syncParam and the address changing', () => {
     expect(container.querySelector('[data-testid="counted"]')).toBe(counted);
   });
 });
+
+describe('$localState persisted over an expression initial', () => {
+  // An object initial can only be written as an expression, which the renderer also follows.
+  it('keeps the stored value on mount, and still follows the initial when it changes', async () => {
+    localStorage.setItem('we-local:cards.contentType', JSON.stringify('templates'));
+    const around: SchemaNode = {
+      type: 'div',
+      $localState: { fallback: { type: 'string', initial: 'posts' } as never },
+      children: [
+        { type: 'Probe', props: { value: 'change', set: { $setLocal: 'fallback', value: 'users' } as never } },
+        {
+          ...node({ initial: { $: 'local.fallback' }, persist: 'cards.contentType' }),
+          children: [{ type: 'span', children: [{ $: 'local.contentType' }] }],
+        },
+      ],
+    };
+    const { container } = render(() => <RenderSchema node={around} stores={{}} registry={registry} />);
+    const shown = () => container.querySelector('span')?.textContent;
+    await Promise.resolve();
+    expect(shown()).toBe('templates');
+
+    (container.querySelector('[data-testid="probe"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(shown()).toBe('users');
+  });
+});

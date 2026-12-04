@@ -17,7 +17,7 @@ import { callFeedView, feedPanel, feedView } from './Feed.schema';
 import { FEED_MANIFEST } from './operations';
 import { createFeedStore } from './store';
 
-export { type FeedFind, readFeedWindow } from './feed';
+export { type FeedFind, readFeedWindow, summarise } from './feed';
 export { callFeedView, feedPanel, feedView } from './Feed.schema';
 export { FEED_MANIFEST } from './operations';
 export { createFeedStore } from './store';

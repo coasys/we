@@ -126,6 +126,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             "How much each person's voice counts in `weigh` — `did=50,did=0` in whole percent, anyone not named in full; 0 leaves them out. Applied to the answers already read, so changing it re-weighs the canvas with no query — a slider can drive it. The seed reports who answered as `onSeedSummary`'s `voices`: `{ author, cards, mean }`, the busiest first.",
         },
         { name: 'limit', type: 'number', description: 'Rows per type. Default 200.' },
+        {
+          name: 'group',
+          type: '{ entity: string; where?: object; untitled?: string; icon?: string }',
+          description:
+            'Draw what came from one record as that record\'s single node. Cards whose `data.origin` (needs `origin`) is a record of `entity` matching `where` leave the canvas, and the record is drawn once as a node of `kind: \'cluster\'`, labelled with its title (or `untitled`). Its data carries what a host draws it from: `holds` (how many are inside), `holding` (the kind of each, space separated), `suggested` (how many are still pending), `createdAt` and `icon`. The node takes a placement like any card. A grouped card stays off, with its lines, even where it has a placement of its own; to see what is inside, draw the record\'s own canvas (`canvas` the record, `members` what it holds), whose placements are its own. For example `{ "entity": "CollectionBlock", "where": { "kind": "call" } }` makes each call one node.',
+        },
       ],
       example: `{ "source": "canvas", "options": { "canvas": { "$": "local.canvasId" } } }`,
     },

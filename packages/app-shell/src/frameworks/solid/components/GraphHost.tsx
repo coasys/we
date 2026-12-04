@@ -40,7 +40,14 @@ import { withPredictedReads } from '../../../shared/predictedBindings';
 import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
 import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
 import { chromeBag } from '../../../shared/registries/templateBag';
-import { CANVAS_RECORD_CARD, type CanvasCard, canvasCard } from '../../../shared/shapes/canvasCard';
+import {
+  CANVAS_GROUP_CARD,
+  CANVAS_RECORD_CARD,
+  type CanvasCard,
+  canvasCard,
+  type CanvasGroup,
+  canvasGroup,
+} from '../../../shared/shapes/canvasCard';
 import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
@@ -235,6 +242,18 @@ function RecordCard(props: { node: GraphNode }) {
       />
     </>
   );
+}
+
+/** The `content: 'group'` a canvas names for a record drawn closed — see the canvas seed's `group`. */
+function GroupCard(props: { node: GraphNode }) {
+  const [card, setCard] = createStore<CanvasGroup>(canvasGroup('', undefined));
+  createComputed(() => setCard(reconcile(canvasGroup(props.node.label ?? '', props.node.data))));
+  return RenderSchema({
+    node: CANVAS_GROUP_CARD,
+    stores: NO_STORES,
+    registry: NO_COMPONENTS,
+    context: { card },
+  });
 }
 
 export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
@@ -441,7 +460,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   });
 
   const host: GraphViewProps['host'] = {
-    nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard },
+    nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard, group: GroupCard },
     // A card's score for the reaction a tree is ordered by, and the reader's own answer — see `ReactionBadge`.
     nodeBadges: { reaction: ReactionBadge },
     // The header controls a template may name — colour, shape, scale. See `graphControls`.

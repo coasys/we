@@ -926,7 +926,10 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false}}');
+    // Nor on a node standing for a group of cards, where it would delete the record behind it.
+    expect(json).toContain(
+      '"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false},"kind":{"not":"cluster"}}',
+    );
   });
 
   it('places the transcribe module’s transcript panel rather than writing a second one', () => {

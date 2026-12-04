@@ -745,6 +745,113 @@ describe('the Coasys cartridge', () => {
       );
     });
 
+    // The inspector's delete would take the record with it, and a call's node only stands for what the
+    // call holds.
+    it("opens a card in the inspector, and not a call's node", () => {
+      const graph = findNode(canvasPane, (n) => n.type === 'GraphView')!;
+      const { onNodeClick } = graph.props as { onNodeClick: { $if: { condition: unknown } } };
+      const pressed = (kind: string) => at([], { view: 'canvas' }, { event: { kind } })(onNodeClick.$if.condition);
+      expect(pressed('entity')).toBe(true);
+      expect(pressed('cluster')).toBe(false);
+    });
+
+    /*
+      A call opens beside the Feed, in a view of its own graph. The Feed's nodes are where people put
+      them, and a call that opened into them would have to move some.
+    */
+    describe('a call opened', () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- props read at any depth
+      type Props = Record<string, any>;
+      const feed = graph.props as Props;
+      const frame = findNode(
+        canvasPane,
+        (n) =>
+          n.type === '$if' && JSON.stringify((n.props as Props | undefined)?.then ?? '').includes('"via":"extracted"'),
+      )!;
+      const view = () => findNode((frame?.props as Props).then, (n) => n.type === 'GraphView')!.props as Props;
+      const onFeed = (callView: unknown, extra: Record<string, unknown> = {}) =>
+        at([], { view: 'canvas' }, { local: { callView, spaceLandmarks: feedCanvas }, ...extra });
+      const focused = (id: string, callView: unknown) =>
+        at(['record'], { kind: 'call', id, view: 'canvas' }, { local: { callView } });
+      const feedCanvas = [{ id: 'l1', name: 'canvas', node: 'space-canvas' }];
+      const closed = { at: '', id: '' };
+
+      it('leaves the Feed graph alone: nothing on it opens', () => {
+        expect(feed.open).toBeUndefined();
+        expect(feed.onNodeOpen).toBeUndefined();
+        expect(feed.expansion.expanders).toBeUndefined();
+        const { onNodeAction: _opens, ...drawn } = feed;
+        expect(JSON.stringify(drawn)).not.toContain('callView');
+      });
+
+      it('is asked for by a button in the corner of its node', () => {
+        expect(feed.nodeActions[0]).toMatchObject({ id: 'open-call', corner: true, when: { kind: 'cluster' } });
+        const { condition, then } = feed.onNodeAction[0].$if;
+        const pressed = onFeed(closed, { event: { action: 'open-call', recordId: 'call-1' } });
+        expect(pressed(condition)).toBe(true);
+        expect(then.$setLocal).toBe('callView');
+        expect(pressed(then.value)).toEqual({ at: '', id: 'call-1' });
+      });
+
+      it('shows the one asked for, or the one in focus until it is closed', () => {
+        const shown = () => view().seeds.options.members.id;
+        expect(onFeed(closed)(shown())).toBe('');
+        expect(onFeed({ at: '', id: 'call-1' })(shown())).toBe('call-1');
+        expect(focused('call-9', closed)(shown())).toBe('call-9');
+        expect(focused('call-9', { at: 'call-9', id: '' })(shown())).toBe('');
+        expect(focused('call-9', { at: 'call-9', id: 'call-2' })(shown())).toBe('call-2');
+        // Closed while one call was in focus says nothing about the next.
+        expect(focused('call-8', { at: 'call-9', id: '' })(shown())).toBe('call-8');
+        const close = findNode((frame.props as Props).then, (n) => (n.props as Props | undefined)?.label === 'Close')!;
+        expect(focused('call-9', closed)((close.props as Props).onClick.value)).toEqual({ at: 'call-9', id: '' });
+      });
+
+      it('is that call’s own canvas: what it found, placed by its own placements', () => {
+        const { source, options } = view().seeds;
+        const opened = onFeed({ at: '', id: 'call-1' });
+        expect(source).toBe('canvas');
+        expect(opened(options.canvas)).toBe('call-1');
+        expect(opened(options.members.id)).toBe('call-1');
+        expect(options.members.via).toBe('extracted');
+        expect(options.group).toBeUndefined();
+        expect(options.hideWhere).toBeUndefined();
+      });
+
+      it('drags, sweeps and joins its cards, as the Feed canvas does', () => {
+        expect(view().behaviours).toEqual(
+          expect.arrayContaining([
+            { type: 'drag-node', options: { pin: true } },
+            { type: 'connect-nodes', options: { button: 'secondary' } },
+            'marquee-select',
+            'select',
+            'pan-zoom',
+          ]),
+        );
+      });
+
+      it('writes what is arranged in it against the call, and nothing against the Feed', () => {
+        const moved = onFeed(
+          { at: '', id: 'call-1' },
+          { event: { cards: [{ recordId: 't1', recordType: 'TaskBlock', x: 1, y: 2 }] } },
+        );
+        const canvasWritten = (props: Props) => (moved(props.onNodeDragEnd.$if.then.args[0]) as Props).canvas;
+        expect(canvasWritten(view())).toBe('call-1');
+        expect(canvasWritten(feed)).toBe('space-canvas');
+        // Nothing is carried in or out: what a call's canvas holds is what the call found.
+        expect(view().onDrop).toBeUndefined();
+        expect(view().carry).toBeUndefined();
+        // And deleting what is selected there goes through the contract, which the host confirms.
+        expect(view().onDeleteSelection[0].$if.then.$invoke).toBe('ops.core.deleteRecords');
+      });
+
+      // Page and Canvas swap the whole pane, and the call somebody opened is theirs to find again.
+      it('stays open across a switch of mode', () => {
+        expect((canvasPane.$localState as Record<string, { persist?: string }>).callView.persist).toBe(
+          'coasys.canvas.callOpen',
+        );
+      });
+    });
+
     /*
       Pressing a node of the map only opened the inspector, so the map stayed lit for whatever the tree
       had chosen and the tree lit nothing new. It moves the focus now, as the tree does, and the tree
