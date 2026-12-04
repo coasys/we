@@ -30,12 +30,12 @@ Host contracts come first. A contract's members are written under its namespace 
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
 - identity (identity 0.4.0): ownProfile, ownProfileLoaded, profiles, memberDids, ownDids, mutedDids, readMarkers, markRead, updateOwnProfile, setOwnProfileImage, updateOwnLocation
 - spaceSettings (space-settings 0.3.0): currentSpace, canAdministerCurrentSpace, spaceDefaultTemplateId, spaceDefaultThemeId, myModuleSettings, prepareSpaceImage, setViewVisible, setModuleVisible, setMyModuleSetting, policy
-- appearance (appearance 0.3.0): switcherGroups, currentSwitcherId, templateOverrideOptions, builtInThemes, installedThemes, spaceThemes, themeOverrideOptions, currentThemeId, spaceThemePinned, switchTemplate, setSpaceTemplateOverride, applyTheme, clearSpaceThemePin, setSpaceThemeOverride, brand, themeMode, setThemeMode
+- appearance (appearance 0.4.0): switcherGroups, currentSwitcherId, templateOverrideOptions, builtInThemes, installedThemes, spaceThemes, themeOverrideOptions, currentThemeId, spaceThemePinned, switchTemplate, setSpaceTemplateOverride, applyTheme, clearSpaceThemePin, setSpaceThemeOverride, brand, themeMode, setThemeMode
 - vocabulary (vocabulary 0.1.0): taskStates, offeredTaskStates, involvementKinds, offeredInvolvementKinds, taskFlow, vocabularyLoaded
-- entities (entities 0.3.0): displays, kinds, creatable, declared, interpretable, entitiesLoaded
+- entities (entities 0.4.0): displays, kinds, creatable, declared, spaceModels, hintable, interpretable, entitiesLoaded
 - workflows (workflows 0.2.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, active, moves, start, move, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.3.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.4.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, openModelEditor, openModelHints, deleteModel, reorderSpaces, openChat, startFork, startFresh, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.4.0):
 - State:
@@ -123,9 +123,9 @@ spaceSettings (the space-settings contract, 0.3.0):
   - setModuleVisible(moduleId: string, visible: boolean, spaceUuid?): shows or hides a module for this agent in one space, without changing what the community runs. Private: written to the root dataset, never to the space. Phrased positively so a switch can pass `event.detail` bare — wrapping it in another token would evaluate at render time and send a constant
   - setMyModuleSetting(group: string, key: string, value?, spaceUuid?): the same, for this agent in one space. Private — written to the root dataset, never to the space. Omitting `value` clears it
 
-appearance (the appearance contract, 0.3.0):
+appearance (the appearance contract, 0.4.0):
 - State:
-  - switcherGroups: TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable }[] }. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.
+  - switcherGroups: TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable, renders }[] }. `renders` names the record types a template declares it draws (its meta.recordViews and meta.draws), and is empty for most. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.
   - currentSwitcherId: string — the id the template switcher should show as selected. The switcher's own spelling of the current template: it differs from currentTemplate.id while a space override or a preview is in effect
   - templateOverrideOptions: { label, value }[] — options for the per-space template override picker: "Use the space’s default" (space-default), "Use my default" (agent-default), then every template. Each of the first two names what it resolves to. Pre-built because a schema can map a store array into options but cannot prepend one, and without those entries overriding would be one-way
   - builtInThemes: array of ThemeData objects — built-in registry themes (origin: "built-in", always available)
@@ -154,12 +154,14 @@ vocabulary (the vocabulary contract, 0.1.0):
   - vocabularyLoaded: boolean — the space’s task states, its kinds of involvement and its order of states have all answered, so an empty list is empty rather than not yet arrived. True outside a space
 - Actions:
 
-entities (the entities contract, 0.3.0):
+entities (the entities contract, 0.4.0):
 - State:
   - displays: Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'entities.displays[row.type]' } — and render the fields with $each; see "A record of any type" in Common Patterns
   - kinds: { label, value, icon, hue, group }[] — every kind of record that can be shown here: what can be made, then every core block and the kinds read without being made (a drawn connection, the space's vocabulary). hue is the palette hue the kind is drawn in where the community has chosen no colour — WE's own kinds have one chosen for what they are, and any other takes one from its name, the same everywhere. For colouring cards by kind: the kit's kindColour reads the community's choice first
   - creatable: { label, value, icon, hue, group, description, via }[] — the content a person can create here, each with the one-line `description` from its manifest (or the shape's), ready for a we-select: this space's own models first, then WE's built-in blocks, each group by label. A built-in entity is here when it is a block there is a way to make — `authoring` fields (via 'form') or `composed` (via 'composer': a CollectionBlock, which is a note or a post, written in BlockComposer). Not blocks — spaces, templates, vocabulary entries, drawn Relationships — are never here. Filter by `via` for what a surface can host: a record form's type selector lists `entities.creatable.filter(k, k.via == 'form')`; a canvas's 'add' chooser lists them all and opens the composer for 'composer'
   - declared: { name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `entities.declared.filter(c, c.source == 'foreign' && !c.plumbing)`
+  - spaceModels: { id, name, icon, description, version, problems }[] — the models THIS space defines, including any that could not be adopted (`problems` says why; empty for a healthy one, and `declared` lists only the healthy). `id` is what shell.openModelEditor and shell.deleteModel take
+  - hintable: string[] — WE's built-in entities whose AI hints a space may tune (TaskBlock, EventBlock, Relationship). The space's own models are tunable too; pass either name to shell.openModelHints
   - interpretable: string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (spaceStore.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off
   - entitiesLoaded: boolean — the space's own models and the classes it already had have both been read. Until then the lists are missing members that are coming; wait for this before treating one as decided
 - Actions:
@@ -190,7 +192,7 @@ history (the history contract, 0.1.0):
   - undo(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press
   - redo(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press
 
-shell (the shell contract, 0.3.0):
+shell (the shell contract, 0.4.0):
 - State:
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
@@ -203,6 +205,9 @@ shell (the shell contract, 0.3.0):
   - closeSpaceSettings(): closes the space's settings
   - openCreateSpace(): opens the host's dialog for making a space; the person fills it in. Needs a press
   - openJoinSpace(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press
+  - openModelEditor(id?: string): opens the host's model wizard — empty for a new model of this space, or holding the stored one named (an entities.spaceModels id) to edit it. The person saves it there. Needs a press
+  - openModelHints(entity: string): opens the host's editor for how AI interprets one kind of record in this space — an entities.hintable name or one of the space's own models. Needs a press
+  - deleteModel(id: string): takes a model definition out of the space, by its entities.spaceModels id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press
   - reorderSpaces(ids: string[]): keeps the person's spaces in a new order, by row id — the order shell.spaces lists them in from then on. Private to the person. Needs the spaces capability
   - openChat(request?: { datasetId?, spaceName?, draft?, prefill? }): opens the host's conversation with the assistant. From a space's template it is always the space on screen's, so name no space; `draft` or `prefill` is put in the composer for the person to send, never sent
   - startFork(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press
@@ -581,7 +586,6 @@ shapeStore (WE-host-only):
   - confirmDiscard: boolean — the "discard this model?" confirmation is showing
   - hintEditorDirty: whether the open hint editor holds edits that closing would lose. What a discard guard reads: the rows come from the model’s declaration, so a schema has no set of local names it could test. Compares against the state the editor opened in, so an editor somebody only read closes without a question
 - Actions:
-  - openShapeWizard(shapeRecordId?): opens the model wizard — empty for a new model, or pre-filled from a stored shape to edit it
   - cancelShapeWizard(): closes the wizard, discarding the draft
   - setShapeField(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field
   - setIdentityMember(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag
@@ -600,8 +604,6 @@ shapeStore (WE-host-only):
   - requestCloseWizard(): closes the wizard, asking first when there is work to lose. Wire the modal's own close to this so a backdrop click is guarded too
   - cancelDiscard(): dismisses the discard confirmation and keeps the wizard open
   - saveShapeDraft(): validates, stores and adopts the draft. Errors land in draftErrors; success closes the wizard and the new entity becomes queryable via $query in this space
-  - deleteShape(shapeRecordId): removes a model definition from the space. Existing entries keep their data; only the definition goes
-  - openHintEditor(entity): opens per-space AI-hint tuning for an entity (core or space-defined)
   - closeHintEditor(): closes the hint editor, discarding unsaved edits. Pair it with hintEditorDirty in a discardGuard rather than wiring it to a modal’s close directly
   - setHintDraft(key, value): sets one hint in the open editor — key is 'class' or a property's name
   - saveHintEditor(): writes the hints to this space and marks them customized, so schema refreshes stop reverting them

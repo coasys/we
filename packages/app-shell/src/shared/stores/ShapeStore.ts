@@ -158,7 +158,7 @@ export interface ShapeStore {
 
   // Actions — wizard
   /** Open the wizard: empty for a new model, or pre-filled from a stored shape's definition. */
-  openShapeWizard: (shapeRecordId?: string) => void;
+  openModelEditor: (shapeRecordId?: string) => void;
   cancelShapeWizard: () => void;
   /** Set a top-level draft field: 'name' | 'description' | 'icon' | 'classHint'. */
   setShapeField: (field: 'name' | 'description' | 'icon' | 'classHint', value: string) => void;
@@ -266,10 +266,10 @@ export interface ShapeStore {
    */
   addRecordTypes: (bundleId: string, types: readonly BundleRecordType[], datasetId?: string) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
-  deleteShape: (shapeRecordId: string) => Promise<void>;
+  deleteModel: (shapeRecordId: string) => Promise<void>;
 
   // Actions — hints
-  openHintEditor: (entity: string) => Promise<void>;
+  openModelHints: (entity: string) => Promise<void>;
   closeHintEditor: () => void;
   /**
    * Whether the open hint editor holds unsaved edits — what a discard guard reads.
@@ -557,7 +557,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Wizard actions ────────────────────────────────────────────────────────────
 
-  function openShapeWizard(shapeRecordId?: string): void {
+  function openModelEditor(shapeRecordId?: string): void {
     // A schema $invoke with no declared args passes the DOM event as the first argument, so
     // anything but a real id means "new model" — without this, the New button arrived carrying a
     // MouseEvent and the wizard refused to open.
@@ -1011,7 +1011,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
-  async function deleteShape(shapeRecordId: string): Promise<void> {
+  async function deleteModel(shapeRecordId: string): Promise<void> {
     const dataset = untrack(handle);
     if (!dataset) return;
     try {
@@ -1026,7 +1026,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Hint editor actions ───────────────────────────────────────────────────────
 
-  async function openHintEditor(entity: string): Promise<void> {
+  async function openModelHints(entity: string): Promise<void> {
     const ports = untrack(schemas);
     const dataset = untrack(handle);
     if (!ports || !dataset) return;
@@ -1117,7 +1117,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     try {
       await ports.resetInterpretationHints(dataset, editor.entity);
       toasts.success(`Hints for ${editor.entity} reset to defaults`);
-      await openHintEditor(editor.entity);
+      await openModelHints(editor.entity);
     } catch (err) {
       console.error('ShapeStore: resetting hints failed', err);
       toasts.error('Resetting hints failed.');
@@ -1144,7 +1144,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     draftNameMember,
     hintEditor,
     hintBusy,
-    openShapeWizard,
+    openModelEditor,
     cancelShapeWizard,
     setShapeField,
     setIdentityMember,
@@ -1172,8 +1172,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     cancelDiscard,
     saveShapeDraft,
     addRecordTypes,
-    deleteShape,
-    openHintEditor,
+    deleteModel,
+    openModelHints,
     closeHintEditor,
     hintEditorDirty,
     setHintDraft,

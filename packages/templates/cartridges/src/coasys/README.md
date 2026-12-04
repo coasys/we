@@ -19,7 +19,8 @@ file in Settings.
 | `space/tree.ts`                         | The tree: the Feed, calls, running flows, people, Social DNA, themes                                            |
 | `space/dna.ts`                          | Social DNA, named once: Models (the space's and other apps' classes), WE's, flows, the focus, crumbs            |
 | `space/vocabulary.ts`                   | WE's vocabulary classes as Social DNA shows them — labels, glyphs, the store list two of them are read from     |
-| `space/socialDna.ts`                    | The Social DNA page: Models, Flows, Templates, Built in, a class's records, the policy                          |
+| `space/socialDna.ts`                    | The Social DNA page: the graph, a class's records, the policy                                                   |
+| `space/dnaGraph.ts`                     | The graph of the space's flows, models and templates, and the editor beside it                                  |
 | `space/views.ts`                        | The pages: the Feed, the flows, and a call's own page                                                           |
 | `space/canvas.ts`                       | Canvas mode: the space's canvas, dimmed to what the tree has chosen, and the vocabulary map                     |
 | `space/bar.ts`                          | The bar over every view, with the Page / Canvas switch at its end                                               |
@@ -61,6 +62,15 @@ the chosen thing's page. Canvas shows the space's canvas with that focus applied
 was not found in it, a person what they did not make, a workflow what is not going through it —
 or, for anything of Social DNA, the vocabulary map with that lit. The two maps stay apart: the canvas
 is what the space holds, arranged by people; the vocabulary is what it has defined, laid out by itself.
+
+Social DNA's page is a graph in three bands, flows, models and templates (the `social-dna` seed in the
+`bands` layout). A line is drawn only for what the data says: a flow applies to the models it names, the
+task-state flow changes `status`, a model refers to the models its relations target, and a template renders
+what it declares (`meta.recordViews`, `meta.draws`). The models band draws the space's own models (and
+other apps' classes) in full; one of WE's classes is there only where something links to it, as a locked
+card with its name, and the others are read from the tree. Pressing a node edits it beside the graph, and
+the card at the end of a band makes a new flow or model. The settings' Models section links here when the
+template has this page. WE's vocabulary and the policy are edited in the settings, and read from the tree.
 
 The mode is `?view=canvas`, which every navigation the space makes carries (`withView` in
 `space/paths.ts`), so it stays on while somebody moves around the tree. The canvas is drawn beside the

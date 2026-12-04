@@ -19,6 +19,7 @@ import {
   consentPrompt,
   consentSecret,
   createSpaceModalMount,
+  modelEditorMount,
   namePrompt,
   removeAccountModal,
 } from '@we/template-shell';
@@ -171,6 +172,7 @@ describe('the chrome the shell renders', () => {
       judged here.
     */
     ['createSpaceModal', createSpaceModalMount],
+    ['modelEditor', modelEditorMount],
     ['consentPrompt', consentPrompt],
     ['consentSecret', consentSecret],
     ['namePrompt', namePrompt],

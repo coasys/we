@@ -275,6 +275,8 @@ const ENTITIES = [
   'entities.kinds',
   'entities.creatable',
   'entities.declared',
+  'entities.spaceModels',
+  'entities.hintable',
   'entities.interpretable',
   'entities.entitiesLoaded',
 ];
@@ -456,6 +458,12 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   // The garden with a kind of record of its own.
   modelled: {
     ...COMMUNITY,
+    spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
+  },
+  // The same, for somebody who answers "yes" to every prompt the host puts to them.
+  prunes: {
+    ...COMMUNITY,
+    prompts: 'accept',
     spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
   },
   // The garden running workflows of its own.
@@ -1741,6 +1749,36 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['shell.activeView', 'shell.spaces'],
     action: 'shell.openJoinSpace',
     args: ['neighbourhood://example-meadow'],
+  }),
+  c({
+    id: 'shell.open-model-editor',
+    contract: 'shell',
+    note: 'Asking for the host’s model editor makes, changes and removes no model.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'entities.spaceModels'],
+    action: 'shell.openModelEditor',
+    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+  }),
+  c({
+    id: 'shell.open-model-hints',
+    contract: 'shell',
+    note: 'Asking for the host’s AI hints dialog changes no model.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'entities.spaceModels', 'entities.hintable'],
+    action: 'shell.openModelHints',
+    args: ['TaskBlock'],
+  }),
+  c({
+    id: 'shell.delete-model',
+    contract: 'shell',
+    note: 'A model the person agrees to delete leaves the community’s own.',
+    world: 'prunes',
+    address: '/space/garden',
+    observe: ['entities.spaceModels'],
+    action: 'shell.deleteModel',
+    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
   }),
   c({
     id: 'shell.launchers-as-joined',

@@ -309,7 +309,7 @@ describe('retiring a signal type keeps what people gave', () => {
       reactions on one person's click, in a shared dataset every member can write to, irreversibly,
       and it cannot even be guaranteed: a peer offline during the sweep re-orphans immediately.
 
-    `retired` is the reversible answer, and it is what `deleteShape` already does one layer up:
+    `retired` is the reversible answer, and it is what `deleteModel` already does one layer up:
     the definition stops being offered, the instances keep their data.
   */
   it('leaves every signal in place, and keeps resolving the type behind them', async () => {

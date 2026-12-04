@@ -3667,6 +3667,11 @@
           "optional": true
         },
         {
+          "name": "pressableCards",
+          "type": "boolean",
+          "optional": true
+        },
+        {
           "name": "showControls",
           "type": "boolean",
           "optional": true
@@ -6720,6 +6725,12 @@
         "declared": {
           "type": "array"
         },
+        "spaceModels": {
+          "type": "array"
+        },
+        "hintable": {
+          "type": "array"
+        },
         "interpretable": {
           "type": "array"
         },
@@ -6733,6 +6744,8 @@
         "kinds": "recordStore",
         "creatable": "recordStore",
         "declared": "recordStore",
+        "spaceModels": "recordStore",
+        "hintable": "recordStore",
         "interpretable": "recordStore",
         "entitiesLoaded": "recordStore"
       }
@@ -6858,6 +6871,9 @@
         "closeSpaceSettings",
         "openCreateSpace",
         "openJoinSpace",
+        "openModelEditor",
+        "openModelHints",
+        "deleteModel",
         "reorderSpaces",
         "openChat",
         "startFork",
@@ -6877,6 +6893,9 @@
         "closeSpaceSettings": "shellStore",
         "openCreateSpace": "shellStore",
         "openJoinSpace": "shellStore",
+        "openModelEditor": "shapeStore",
+        "openModelHints": "shapeStore",
+        "deleteModel": "shapeStore",
         "reorderSpaces": "spaceStore",
         "openChat": "chatStore",
         "startFork": "editorStore",
@@ -6887,8 +6906,17 @@
         "moduleLaunchers": "spaceStore",
         "launchModule": "spaceStore"
       },
-      "ambient": ["closeView", "closeSpaceSettings", "startFork", "startFresh", "startThemeFork"],
-      "needsArgs": ["openView", "reorderSpaces", "launchModule"]
+      "ambient": [
+        "closeView",
+        "closeSpaceSettings",
+        "openModelEditor",
+        "openModelHints",
+        "startFork",
+        "startFresh",
+        "startThemeFork"
+      ],
+      "destructive": ["deleteModel"],
+      "needsArgs": ["openView", "openModelHints", "deleteModel", "reorderSpaces", "launchModule"]
     },
     {
       "name": "accountStore",
@@ -8226,7 +8254,6 @@
         }
       },
       "actions": [
-        "openShapeWizard",
         "cancelShapeWizard",
         "setShapeField",
         "setIdentityMember",
@@ -8245,8 +8272,6 @@
         "requestCloseWizard",
         "cancelDiscard",
         "saveShapeDraft",
-        "deleteShape",
-        "openHintEditor",
         "closeHintEditor",
         "setHintDraft",
         "saveHintEditor",
@@ -8263,7 +8288,6 @@
         "commitDraft": "space-settings",
         "confirmDiscard": "space-settings",
         "confirmReplaceFields": "space-settings",
-        "deleteShape": "space-settings",
         "draftErrors": "space-settings",
         "draftNameMember": "space-settings",
         "editingShapeId": "space-settings",
@@ -8279,8 +8303,6 @@
         "interpretationNeedsIdentity": "space-settings",
         "memberOptions": "space-settings",
         "nameOptions": "space-settings",
-        "openHintEditor": "space-settings",
-        "openShapeWizard": "space-settings",
         "relationshipTargets": "space-settings",
         "removeMember": "space-settings",
         "reorderMembers": "space-settings",
@@ -8302,7 +8324,6 @@
         "toggleMemberExpanded": "space-settings"
       },
       "ambient": [
-        "openShapeWizard",
         "cancelShapeWizard",
         "setShapeField",
         "setIdentityMember",
@@ -8318,11 +8339,9 @@
         "cancelReplaceFields",
         "requestCloseWizard",
         "cancelDiscard",
-        "openHintEditor",
         "closeHintEditor",
         "setHintDraft"
       ],
-      "destructive": ["deleteShape"],
       "needsArgs": [
         "setShapeField",
         "setIdentityMember",
@@ -8332,8 +8351,6 @@
         "setMemberField",
         "reorderMembers",
         "toggleMemberExpanded",
-        "deleteShape",
-        "openHintEditor",
         "setHintDraft"
       ]
     },
@@ -13488,6 +13505,10 @@
           "category": "seed"
         },
         {
+          "id": "social-dna",
+          "category": "seed"
+        },
+        {
           "id": "dataset",
           "category": "seed"
         },
@@ -13548,6 +13569,10 @@
           "category": "layout"
         },
         {
+          "id": "bands",
+          "category": "layout"
+        },
+        {
           "id": "manual",
           "category": "layout"
         },
@@ -13569,6 +13594,10 @@
         },
         {
           "id": "scaleWithZoom",
+          "category": "style"
+        },
+        {
+          "id": "labelPlate",
           "category": "style"
         },
         {

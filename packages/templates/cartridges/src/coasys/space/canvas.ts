@@ -165,7 +165,7 @@ const OPEN_IN_INSPECTOR: SchemaProp = {
 
 /**
  * The vocabulary map with the Social DNA in focus, drawn over the canvas in Canvas mode — how the
- * definitions connect, where the Social DNA page (`socialDna.ts`) lists them to read through.
+ * definitions connect, where the Social DNA page (`socialDna.ts`) draws flows, models and templates in bands.
  */
 const dnaMap: SchemaNode = vocabularyMap({
   // Its kind opened, and the definition chosen opened into what it is.
@@ -431,5 +431,6 @@ export const canvasPane: SchemaNode = {
     heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     newThingChooser(CANVAS),
     newNoteModal(CANVAS),
+    // The wizard the Social DNA bar's "Edit model" opens — see `editDna`.
   ],
 };

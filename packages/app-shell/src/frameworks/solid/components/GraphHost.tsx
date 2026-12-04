@@ -45,6 +45,7 @@ import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
+import { DefinitionCard } from './DefinitionCard';
 import { nodeControls } from './graphControls';
 import { liveSurfaceMarks, liveSurfaceRegion, registerLiveCanvas } from './LiveView';
 import { ReactionBadge } from './ReactionBadge';
@@ -441,7 +442,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   });
 
   const host: GraphViewProps['host'] = {
-    nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard },
+    nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard, definition: DefinitionCard },
     // A card's score for the reaction a tree is ordered by, and the reader's own answer — see `ReactionBadge`.
     nodeBadges: { reaction: ReactionBadge },
     // The header controls a template may name — colour, shape, scale. See `graphControls`.

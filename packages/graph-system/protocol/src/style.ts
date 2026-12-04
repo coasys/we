@@ -290,6 +290,11 @@ export interface EdgeStyle {
   showLabel?: boolean;
   labelColor?: string;
   /**
+   * Draw the label as a chip — body-sized text on a plate. For a label that is part of what the drawing
+   * says and has to be read at a glance; the plate covers the line under it.
+   */
+  labelPlate?: boolean;
+  /**
    * Which side of each node the line leaves and arrives on — see {@link EdgeSide}.
    *
    * Normally derived from where the two nodes are, which is right on a canvas: a line between two cards

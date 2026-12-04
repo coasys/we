@@ -23,7 +23,7 @@ import { type NewRecord, trace } from '@we/backend-shared';
 import { asFileField, decodeTemplateFile, encodeTemplateFile, Template } from '@we/entities';
 import { latest } from '@we/module-shared';
 import type { TemplateMeta, TemplateSchema } from '@we/schema-shared';
-import { TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
+import { parseRecordViewKey, TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
 
 import { APP_TIER, type CapabilityGroup, CHROME_TIER, SPACE_TIER } from '../../registries/templateSurface';
 import { acceptTemplate, describeAcceptance, describeRefusal } from '../../templateAcceptance';
@@ -256,6 +256,14 @@ export function createTemplateLibrary(ctx: TemplateContext) {
       // rows, and is not part of any identity the template registry knows about.
       // Not one an installed app brought, which is that app's: editing it means forking it.
       editable: !isBuiltInTemplateId(t.id || '') && !t.source,
+      renders: [
+        ...new Set(
+          [
+            ...Object.keys(t.meta?.recordViews ?? {}).map((key) => parseRecordViewKey(key)?.entity),
+            t.meta?.draws?.entity,
+          ].filter((entity) => entity !== undefined),
+        ),
+      ],
     }));
 
   // Grouped template data for the template switcher UI — flat name/icon fields allow $filter in schemas

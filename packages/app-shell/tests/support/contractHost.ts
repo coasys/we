@@ -499,7 +499,7 @@ function projected(path: string, value: unknown): unknown {
       return (value as { items: Record<string, unknown>[] }[]).map((group) => ({
         items: group.items
           .filter((item) => named(switched(item.id)) !== HOST)
-          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable']), id: switched(item.id) })),
+          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable', 'renders']), id: switched(item.id) })),
       }));
     case 'appearance.currentSwitcherId':
       return named(switched(value));
@@ -603,6 +603,11 @@ function projected(path: string, value: unknown): unknown {
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
     case 'entities.declared':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
+    case 'entities.spaceModels':
+      // A model's id is the backend's to mint; a case that needs one reads it (see `decodeArg`).
+      return (value as Record<string, unknown>[]).map((row) =>
+        pick(row, ['name', 'icon', 'description', 'version', 'problems']),
+      );
     case 'spaceSettings.policy':
       // Each rule in the host's words is the host's; the rules themselves are the contract.
       return pick(value, ['loaded', 'preset', 'format', 'permissions', 'frozen', 'me', 'roles']);
