@@ -54,7 +54,7 @@ const shapeStub = {
   shapesLoaded: () => true,
 };
 
-import { canvasEditing, canvasUndoKey } from '@we/template-kit';
+import { canvasDelete, canvasEditing, canvasUndoKey, inspectorPanel } from '@we/template-kit';
 
 import { createHistoryStore } from '../src/shared/stores/HistoryStore';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
@@ -153,6 +153,20 @@ describe('deleting from a canvas, and its undo', () => {
     expect(press).toContain(`history: ${canvasUndoKey(CANVAS)}`);
     expect(press).not.toContain('recordStore.deleteRecords');
     expect(JSON.stringify(editing.onSelectionAction)).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+  });
+
+  it('deletes a card from its own menu under the same key', () => {
+    const menu = JSON.stringify(editing.onNodeAction);
+    expect(menu).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+    expect(menu).not.toContain('record.delete');
+  });
+
+  it('deletes from an inspector beside the canvas under its key, when given the canvas’s delete', () => {
+    const beside = JSON.stringify(inspectorPanel({ deleteRecords: canvasDelete(CANVAS) }));
+    expect(beside).toContain(`history: ${canvasUndoKey(CANVAS)}, label: 'delete'`);
+    expect(beside).not.toContain('"$invoke":"record.delete"');
+    // An inspector on its own still deletes the record directly.
+    expect(JSON.stringify(inspectorPanel())).toContain('"$invoke":"record.delete"');
   });
 
   it('still deletes through the record store while the canvas is a tree, whose undo that store holds', () => {

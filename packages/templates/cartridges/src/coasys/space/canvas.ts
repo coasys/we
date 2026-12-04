@@ -108,7 +108,7 @@ const SCOPED = `(${CALL}) || (${CALLS}) || (${PERSON}) || (${WORKFLOW_SHOWN})`;
 
 /** The space's canvas — its `canvas` landmark, whose placements are its children. */
 const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
-const CANVAS = { $: CANVAS_EXPR };
+export const CANVAS = { $: CANVAS_EXPR };
 
 /** A record's own page, which a double-click opens. */
 const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";

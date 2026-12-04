@@ -63,6 +63,7 @@ import {
   answerButton,
   askWhatGoesHere,
   BACK_TO_CHOOSER,
+  canvasDelete,
   canvasEditing,
   canvasSeedOptions,
   canvasUndo,
@@ -3639,6 +3640,8 @@ export const workshopTemplate: TemplateSchema = {
           call: CALL,
           empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
           workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+          // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
+          deleteRecords: canvasDelete(SPACE_CANVAS),
         }),
         title: 'Inspector',
         snap: 'right',

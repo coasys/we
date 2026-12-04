@@ -3361,8 +3361,15 @@ export const seedBundles: Bundle[] = [
                                       color: 'danger-text',
                                       label: 'Delete this record',
                                       onClick: {
-                                        $invoke: 'record.delete',
-                                        args: [{ $: 'navigation.params.cardType' }, { $: 'navigation.params.card' }],
+                                        $invoke: 'ops.core.deleteRecords',
+                                        args: [
+                                          {
+                                            $: '{ records: [{ recordId: navigation.params.card, recordType: navigation.params.cardType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
+                                          },
+                                          {
+                                            $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
+                                          },
+                                        ],
                                       },
                                     },
                                     children: [{ type: 'we-icon', props: { name: 'trash' } }],
@@ -22972,8 +22979,15 @@ export const seedBundles: Bundle[] = [
                                   $if: {
                                     condition: { $: "event.action == 'delete'" },
                                     then: {
-                                      $invoke: 'record.delete',
-                                      args: [{ $: 'event.recordType' }, { $: 'event.recordId' }],
+                                      $invoke: 'ops.core.deleteRecords',
+                                      args: [
+                                        {
+                                          $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
+                                        },
+                                        {
+                                          $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
+                                        },
+                                      ],
                                     },
                                   },
                                 },

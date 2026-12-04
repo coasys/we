@@ -87,6 +87,7 @@ export {
 } from './we/workflows.ts';
 export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
+  canvasDelete,
   canvasEditing,
   canvasUndo,
   canvasUndoKey,

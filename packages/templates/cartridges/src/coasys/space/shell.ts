@@ -1,7 +1,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
-import { inspectorPanel } from '@we/template-kit';
+import { canvasDelete, inspectorPanel } from '@we/template-kit';
 
-import { CALL, canvasPane } from './canvas.ts';
+import { CALL, CANVAS, canvasPane } from './canvas.ts';
 import { IN_CANVAS, INSPECTOR_PANEL } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
@@ -79,6 +79,8 @@ export const coasysSpace: TemplateSchema & { id: string } = {
           empty: 'Choose something in the tree, or on the canvas, to look inside it.',
           close: CLOSE_INSPECTOR,
           workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+          // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
+          deleteRecords: canvasDelete(CANVAS),
         }),
         title: 'Inspector',
         home: 'inspector',
