@@ -28,10 +28,11 @@ import { createSpaceGovernance } from './policy/writeCheck';
 
 export interface PolicyStore {
   /**
-   * Whether this agent may change what every member of that space sees — or `null` while that space's
+   * Whether this agent may change what every member of that space sees, by the id of the space's dataset
+   * here (never the `uuid` on its record: that is the creator's id for it) — or `null` while that space's
    * rules have not been read this session. See {@link PolicyStore.governance}.
    */
-  canAdministerSpace: (uuid: string) => boolean | null;
+  canAdministerSpace: (datasetId: string) => boolean | null;
   /** The same, about the space on screen, as something an expression can read. */
   canAdministerCurrentSpace: Accessor<boolean>;
   /**
