@@ -1,16 +1,18 @@
 /**
- * viewSwitcher — the way a reader switches one view slot to another view, for themselves.
+ * viewSwitcher — the way a reader switches one view slot to another view, or makes a new one.
  *
  * A view slot (`$viewSlot`) is a place a space template draws one view, and which other views can
  * take (see `viewSlots.ts` in the schema system). This is its switcher: a menu of the views that fit
- * the slot — the template's own first — with the one showing ticked. Choosing one writes the reader's
- * choice into the address (`view-<slot>`), so a link opens the same view and nobody else's default
- * changes; choosing the template's own takes the choice out again. Making a view the default for
- * everyone is in the space's settings, under Views.
+ * the slot — the space's default first — with the one showing marked, and at its foot a way to make a
+ * new view for it. Choosing a view writes the reader's choice into the address (`view-<slot>`), so a
+ * link opens the same view and nobody else's default changes; choosing the default takes the choice
+ * out again. Making a view the default for everyone is in the space's settings, under Views.
  *
- * Drawn only while the slot has a view to switch to, so a space with none installed shows nothing
- * new. Put it beside the slot, not in it: a view the slot shows instead of the template's would take
- * its switcher with it.
+ * A new view is named in the host's dialog, then made drawing what the slot hands over, shown in the
+ * slot and edited there (`shell.startView`, where the host provides the shell contract).
+ *
+ * Put it beside the slot, not in it: a view the slot shows instead of the template's would take its
+ * switcher with it.
  */
 import type { SchemaNode } from '@we/schema-shared';
 
@@ -20,6 +22,10 @@ const SLOT = (slot: string) => `find(spaceStore.viewSlots, { id: '${slot}' })`;
 /** What the reader has chosen for the slot, or '' for whatever the space shows. */
 const CHOSEN = (slot: string) => `navigation.params['view-${slot}'] ?? ''`;
 
+/** The entries that are not views — the default and a new view — by ids no view can have. */
+const DEFAULT = '$default';
+const NEW_VIEW = '$new';
+
 export function viewSwitcher(slot: string): SchemaNode {
   const options = `${SLOT(slot)}.options`;
   // What shows when the reader has chosen nothing: the community's choice, else the template's.
@@ -27,7 +33,7 @@ export function viewSwitcher(slot: string): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `count(${options}) > 0` },
+      condition: { $: SLOT(slot) },
       then: {
         type: 'DropdownMenu',
         props: {
@@ -37,10 +43,21 @@ export function viewSwitcher(slot: string): SchemaNode {
           size: 'sm',
           itemSize: 'sm',
           placement: 'bottom-end',
+          // Choosing a view is one act among several that ends the menu, so they are actions marked
+          // `selected`, not toggles. Making one is offered only where the host has an editor to make it in.
           items: {
-            $: `concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: (${showing}) == '' }], ${options}.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == (${showing}) }))`,
+            $: `concat([{ id: '${DEFAULT}', label: 'The space’s default', selected: (${showing}) == '' }], ${options}.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == (${showing}) }), shell ? [{ type: 'divider' }, { id: '${NEW_VIEW}', label: 'New view for ' + ${SLOT(slot)}.label + '…', icon: 'plus' }] : [])`,
           },
-          onSelect: { $invoke: 'navigation.setParam', args: [`view-${slot}`, { $: 'arg.id ? arg.id : null' }] },
+          onSelect: {
+            $if: {
+              condition: { $: `arg.id == '${NEW_VIEW}'` },
+              then: { $invoke: 'shell.startView', args: [{ $: SLOT(slot) }] },
+              else: {
+                $invoke: 'navigation.setParam',
+                args: [`view-${slot}`, { $: `arg.id == '${DEFAULT}' ? null : arg.id` }],
+              },
+            },
+          },
         },
       },
     },
