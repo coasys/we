@@ -3272,6 +3272,7 @@ export const seedBundles: Bundle[] = [
                     },
                   },
                   signalTypes: { entity: 'SignalType', subscribe: true },
+                  spaceLandmarks: { entity: 'SpaceLandmark' },
                 },
                 children: [
                   {

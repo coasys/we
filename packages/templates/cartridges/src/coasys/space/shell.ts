@@ -1,5 +1,5 @@
 import type { TemplateSchema } from '@we/schema-shared';
-import { canvasDelete, inspectorPanel } from '@we/template-kit';
+import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS, canvasPane } from './canvas.ts';
 import { IN_CANVAS, INSPECTOR_PANEL } from './paths.ts';
@@ -74,14 +74,19 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
       {
         id: INSPECTOR_PANEL,
-        node: inspectorPanel({
-          call: { $: CALL },
-          empty: 'Choose something in the tree, or on the canvas, to look inside it.',
-          close: CLOSE_INSPECTOR,
-          workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
-          // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
-          deleteRecords: canvasDelete(CANVAS),
-        }),
+        node: (() => {
+          const panel = inspectorPanel({
+            call: { $: CALL },
+            empty: 'Choose something in the tree, or on the canvas, to look inside it.',
+            close: CLOSE_INSPECTOR,
+            workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+            // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
+            deleteRecords: canvasDelete(CANVAS),
+          });
+          // The landmarks bound in the panel's own scope, so that delete can name the canvas; only the
+          // canvas pane bound them, and from here the key read as `canvas:` with no canvas.
+          return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
+        })(),
         title: 'Inspector',
         home: 'inspector',
         snap: 'right',

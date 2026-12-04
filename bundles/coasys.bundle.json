@@ -3381,7 +3381,8 @@
                     "$": "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''"
                   }
                 },
-                "signalTypes": { "entity": "SignalType", "subscribe": true }
+                "signalTypes": { "entity": "SignalType", "subscribe": true },
+                "spaceLandmarks": { "entity": "SpaceLandmark" }
               },
               "children": [
                 {

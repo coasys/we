@@ -2453,3 +2453,13 @@ describe('the workshop’s space-wide views', () => {
     expect(calendar).toContain('(e.id in first(local.calendarFrom).extracted)');
   });
 });
+
+describe('the workshop’s inspector', () => {
+  // As the Coasys space's: its delete names the canvas through the landmarks, bound in its own scope.
+  it('binds the space’s landmarks, so its delete can name the canvas', () => {
+    const workshop = showcase.workshopTemplate as Schema & { meta?: { panels?: TemplatePanel[] } };
+    const inspector = workshop.meta?.panels?.find((panel) => panel.id === 'inspector');
+    expect((inspector?.node as { $queries?: Record<string, unknown> }).$queries).toHaveProperty('spaceLandmarks');
+    expect(JSON.stringify(inspector?.node)).toContain('ops.core.deleteRecords');
+  });
+});
