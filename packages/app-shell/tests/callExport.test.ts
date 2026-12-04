@@ -4,7 +4,6 @@ import {
   formatInterpretationLog,
   type InterpretationLogInput,
   plainFields,
-  transcriptLine,
 } from '@shared/interpretation/callExport';
 import { describe, expect, it } from 'vitest';
 
@@ -24,15 +23,6 @@ const input = (overrides: Partial<InterpretationLogInput> = {}): InterpretationL
   amendments: [],
   nameFor,
   ...overrides,
-});
-
-describe('the transcript line', () => {
-  it('marks what was not spoken, and only that', () => {
-    const turn = { speaker: 'did:key:anna', text: 'hi', timestamp: 't' };
-    expect(transcriptLine(turn, nameFor)).toBe('Anna, t: hi');
-    expect(transcriptLine({ ...turn, source: 'typed' }, nameFor)).toBe('Anna, t (typed): hi');
-    expect(transcriptLine({ ...turn, source: 'corrected' }, nameFor)).toBe('Anna, t (corrected): hi');
-  });
 });
 
 describe('the file name', () => {

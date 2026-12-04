@@ -1,0 +1,676 @@
+[
+  {
+    "name": "disabled: an edit into any state passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "done"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "disabled"
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "unknown: an edit that changes the state is refused as unreadable",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "doing"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "unknown"
+      }
+    },
+    "output": {
+      "reason": "unreadable",
+      "action": "TaskBlock.edit"
+    }
+  },
+  {
+    "name": "unknown: an edit of another field passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "title": "Ship it today"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "unknown"
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "unknown: re-writing the state the record holds passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "todo"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "unknown"
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "unknown: a create with a state is refused as unreadable",
+    "input": {
+      "action": "TaskBlock.create",
+      "kind": "create",
+      "data": {
+        "title": "Ship it",
+        "status": "todo"
+      },
+      "before": null,
+      "stateField": "status",
+      "workflow": {
+        "status": "unknown"
+      }
+    },
+    "output": {
+      "reason": "unreadable",
+      "action": "TaskBlock.create"
+    }
+  },
+  {
+    "name": "enabled: a create at a state that asks for nothing passes",
+    "input": {
+      "action": "TaskBlock.create",
+      "kind": "create",
+      "data": {
+        "title": "Ship it",
+        "status": "todo"
+      },
+      "before": null,
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: a create into a state that asks for agreement is refused",
+    "input": {
+      "action": "TaskBlock.create",
+      "kind": "create",
+      "data": {
+        "title": "Ship it",
+        "status": "review"
+      },
+      "before": null,
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": {
+      "reason": "needs-agreement",
+      "action": "TaskBlock.create",
+      "state": "Review"
+    }
+  },
+  {
+    "name": "enabled: an edit of another field passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "title": "Ship it today"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: an edit to the state the record holds passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "todo"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: an edit back to an agreement state the record already holds passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "review"
+      },
+      "before": {
+        "status": "review"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: an edit into a state that asks for nothing passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "doing"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: an edit into an agreement state nobody agreed to is refused",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "review"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": {
+      "reason": "needs-agreement",
+      "action": "TaskBlock.edit",
+      "state": "Review"
+    }
+  },
+  {
+    "name": "enabled: an edit into the agreement state the workflow has the record in passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "review"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      },
+      "agreed": "review"
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: an edit into an agreement state the workflow has the record elsewhere is refused",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "review"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      },
+      "agreed": "doing"
+    },
+    "output": {
+      "reason": "needs-agreement",
+      "action": "TaskBlock.edit",
+      "state": "Review"
+    }
+  },
+  {
+    "name": "enabled: a state that asks only for something to be there still asks",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "proof"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "proof",
+            "name": "Proven",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": {
+      "reason": "needs-agreement",
+      "action": "TaskBlock.edit",
+      "state": "Proven"
+    }
+  },
+  {
+    "name": "enabled: a state the space does not have asks for nothing",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "archived"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "enabled: clearing the state passes",
+    "input": {
+      "action": "TaskBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": ""
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": "status",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "an entity with no state field: every write passes",
+    "input": {
+      "action": "CollectionBlock.edit",
+      "kind": "edit",
+      "data": {
+        "status": "review"
+      },
+      "before": {
+        "status": "todo",
+        "title": "Ship it"
+      },
+      "stateField": null,
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": null
+  },
+  {
+    "name": "a state field by another name is the one judged",
+    "input": {
+      "action": "Ticket.edit",
+      "kind": "edit",
+      "data": {
+        "stage": "review"
+      },
+      "before": {
+        "stage": "todo"
+      },
+      "stateField": "stage",
+      "workflow": {
+        "status": "enabled",
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "needsAgreement": false
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "needsAgreement": false
+          },
+          {
+            "slug": "review",
+            "name": "Review",
+            "needsAgreement": true
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "needsAgreement": true
+          }
+        ]
+      }
+    },
+    "output": {
+      "reason": "needs-agreement",
+      "action": "Ticket.edit",
+      "state": "Review"
+    }
+  }
+]

@@ -80,12 +80,12 @@ makes a module do anything (a call module's opener joins a call).
 
 Implemented by: [`templatePanels.ts`](../../../packages/app-shell/src/shared/registries/templatePanels.ts),
 [`panelScope.ts`](../../../packages/app-shell/src/shared/panelScope.ts) (`activePanels`),
-[`dockGeometry.ts`](../../../packages/app-shell/src/shared/dockGeometry.ts) (`resolvePlacement`),
+[`dockLayout.ts`](../../../packages/app-shell/src/shared/kernels/dockLayout.ts) (`resolvePlacement`),
 [`ShellStore.ts`](../../../packages/app-shell/src/shared/stores/ShellStore.ts).
 Pinned by: the panel vectors (`panels.json`: `panels.active.*`, `panels.placement.suggestion`,
 `panels.placement.declaration`, `panels.placement.disposition`, `panels.placement.template-switch`
 and the rest; [Conformance](conformance.md#running-each-family)),
-[`dockGeometry.test.ts`](../../../packages/app-shell/tests/dockGeometry.test.ts), and the
+[`dockLayoutHelpers.test.ts`](../../../packages/app-shell/tests/dockLayoutHelpers.test.ts), and the
 dock layout's recorded vectors ([`dockLayout.json`](../../../packages/app-shell/src/shared/kernels/vectors/dockLayout.json),
 scenarios over the entry points named in [`kernels/dockLayout.ts`](../../../packages/app-shell/src/shared/kernels/dockLayout.ts)).
 

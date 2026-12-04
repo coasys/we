@@ -8,6 +8,7 @@ import {
   formModal,
   landmark,
   landmarksQuery,
+  SPACE_BOARD_ARGS,
   taskBoard,
 } from '@we/template-kit';
 
@@ -87,7 +88,7 @@ const createModal: SchemaNode = formModal({
     args: [
       {
         title: { $: 'local.boardTitle' },
-        states: { $: 'spaceStore.offeredTaskStates.map(s, s.slug)' },
+        states: { $: 'vocabulary.offeredTaskStates.map(s, s.slug)' },
         parent: ANCHOR_ID,
       },
     ],
@@ -140,8 +141,8 @@ const boardRow: SchemaNode = {
 /**
  * The list of boards, with the space's own offered first.
  *
- * The Everything row is offered whether or not the board exists yet — `openBoardFor` finds it or
- * makes it and returns the id either way, so the row behaves identically before and after, and
+ * The Everything row is offered whether or not the board exists yet — `core.makeSpaceBoard` finds it
+ * or makes it and returns the id either way, so the row behaves identically before and after, and
  * nothing is written until somebody opens it. Hidden while anchored: a call's boards are its own,
  * and "everything in the space" is not one of them.
  */
@@ -159,8 +160,8 @@ const boardList: SchemaNode = {
             variant: 'bare',
             width: '100%',
             onClick: {
-              $invoke: 'spaceStore.openBoardFor',
-              args: ['', 'Everything'],
+              $invoke: 'ops.core.makeSpaceBoard',
+              args: [{ $: SPACE_BOARD_ARGS }],
               onSuccess: [{ $setLocal: 'boardId', value: { $: 'result' } }],
             },
           },
@@ -257,7 +258,11 @@ export const boardsView: TemplateSchema = {
     role: 'view',
     // The task board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so
     // a deployment without extraction sees the dependency rather than a board with dead buttons.
-    requires: { modules: ['transcribe'] },
+    requires: {
+      contracts: ['navigation', 'identity', 'space-settings', 'vocabulary', 'workflows'],
+      functions: ['boards'],
+      modules: ['transcribe'],
+    },
     segment: 'boards',
   },
   type: 'Column',

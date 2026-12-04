@@ -54,8 +54,8 @@ to follow the list, or a community that turns off whichever section their shell 
 lands on a 404 in their own space.
 
 A shell may have no marker at all — the showcase templates don't, and a Discord-shaped space having
-channels rather than sections is a design rather than an omission. `spaceList[].usesSections` reports
-this so the settings page explains instead of offering switches nothing reads.
+channels rather than sections is a design rather than an omission. `usesSections` on each row of
+`shell.spaces` reports this so the settings page explains instead of offering switches nothing reads.
 
 The expansion happens once in `TemplateProvider`, before `buildRoutes`, so everything downstream —
 the router, `keepAlive` stubs, `$nav` base depths — sees an ordinary route tree and knows nothing
@@ -148,11 +148,11 @@ the first two; not yet.
 
 ## Where to look
 
-| What                            | Where                                                                                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| The marker and its expansion    | `packages/schema-system/shared/src/viewRoutes.ts`                                                                |
-| Resolution rules (pure, tested) | `packages/app-shell/src/shared/viewResolution.ts`                                                                |
-| The three layers, wired         | `packages/app-shell/src/shared/stores/space/modules.ts` (`spaceStore.spaceViews` / `viewNav` / `setViewEnabled`) |
-| Built-in views                  | `packages/templates/views/`                                                                                      |
-| Which ones this build ships     | `we-seed.json`'s `views` → `bundledViews.generated.ts`                                                           |
-| Configuring them                | Settings → Spaces & data → a space → Sections                                                                    |
+| What                            | Where                                                                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The marker and its expansion    | `packages/schema-system/shared/src/viewRoutes.ts`                                                                                                                          |
+| Resolution rules (pure, tested) | `packages/app-shell/src/shared/viewResolution.ts`                                                                                                                          |
+| The three layers, wired         | `packages/app-shell/src/shared/stores/space/modules.ts` (`spaceStore.spaceViews` / `viewNav`; the community's list written by `core.setViewEnabled` / `core.reorderViews`) |
+| Built-in views                  | `packages/templates/views/`                                                                                                                                                |
+| Which ones this build ships     | `we-seed.json`'s `views` → `bundledViews.generated.ts`                                                                                                                     |
+| Configuring them                | Settings → Spaces & data → a space → Sections                                                                                                                              |

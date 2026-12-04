@@ -285,7 +285,7 @@ describe('BlockComposer save handshake', () => {
           type: 'BlockComposer',
           props: {
             onReady: { $setLocal: 'savePost', value: { $: 'event.save' } },
-            onSave: { $invoke: 'spaceStore.createPost', args: [{ $: 'arg' }] },
+            onSave: { $invoke: 'recordStore.createCardOnCanvas', args: [{ $: 'arg' }, { canvas: 'c1' }] },
           },
         },
       ],
@@ -631,7 +631,7 @@ describe('a dialog asking about what the host asks about anyway', () => {
     ({ type: '$if', props: { condition: { $: 'true' }, then: { type: 'we-modal', children } } }) as SchemaNode;
   const deleteButton = {
     type: 'we-button',
-    props: { onClick: { $invoke: 'spaceStore.deleteCollection', args: ['c1'] } },
+    props: { onClick: { $invoke: 'spaceStore.removeSpace', args: ['s1'] } },
   };
 
   it('warns about a confirmation in front of a delete', () => {
@@ -1077,5 +1077,30 @@ describe('children that are never drawn', () => {
   it("accepts a $slot in a fragment, which may be a module's chrome", () => {
     const node = { type: 'Row', children: [{ type: '$slot', props: { anchor: 'call-controls' } }] } as SchemaNode;
     expect(messages(node, 'error')).toEqual([]);
+  });
+});
+
+describe('leaveGuard', () => {
+  const form = (leaveGuard: unknown): SchemaNode =>
+    ({
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard,
+      children: [{ type: 'we-text', children: [{ $: 'local.draft' }] }],
+    }) as SchemaNode;
+
+  it("reads `when` in the node's own scope, its locals included", () => {
+    expect(messages(form({ when: { $: "local.draft != ''" }, message: 'Your note is not saved.' }), 'error')).toEqual(
+      [],
+    );
+  });
+
+  it('judges `when` as an expression, as it would a prop', () => {
+    expect(messages(form({ when: { $: 'local.missing' } }), 'error').join(' ')).toMatch(/missing/);
+  });
+
+  it('refuses a guard with no `when`, and a message that is not text', () => {
+    expect(messages(form({ message: 'Unsaved' }), 'error').join(' ')).toMatch(/leaveGuard is/);
+    expect(messages(form({ when: true, message: 3 }), 'error').join(' ')).toMatch(/leaveGuard.message is text/);
   });
 });

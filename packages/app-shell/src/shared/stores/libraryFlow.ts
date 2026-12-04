@@ -19,6 +19,7 @@ import { distinctSignal } from '../distinctSignal';
 import { selfDids } from '../personProfile';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
+import type { PromptCell } from './prompts';
 
 /** The fields of a stored template or theme the flow reads and writes. */
 export interface LibraryRecord {
@@ -48,6 +49,8 @@ export interface LibraryFlowDeps<R extends LibraryRecord, J> {
   toasts: Toasts;
   /** How a screenshot is scaled down and encoded before it is shared — the platform's. */
   images: ImageCodec;
+  /** The clock a screenshot's file name is stamped with — the platform's. */
+  now: () => number;
   entity: LibraryEntity<R>;
   /** What one is called in a sentence — `'template'`, `'theme'`. */
   noun: string;
@@ -65,10 +68,12 @@ export interface LibraryFlowDeps<R extends LibraryRecord, J> {
    */
   judge: (listing: R, destination: InstallDestination) => J | { refused: string };
   /**
-   * Whether a person is asked before it is written. A template is — the dialog names what it will
-   * be able to do — so the judgement waits in `pendingInstall`; a theme carries no grants to name.
+   * Where the judgement waits for a person's answer, when one is asked before it is written: the
+   * host's install prompt (`./prompts.ts`). A template is asked about — the dialog names what it will
+   * be able to do — so it waits there, read back as `pendingInstall`; a theme carries no grants to
+   * name, passes none, and is written as soon as it is judged.
    */
-  asks: boolean;
+  asks?: PromptCell<HeldInstall<J> | null>;
   /** Write what was judged. Throws when it could not, which the flow reports. */
   apply: (judged: J, destination: InstallDestination) => Promise<void>;
   /** Said once a person confirms, before writing — a template some of which will not run here. */
@@ -96,6 +101,13 @@ export interface ShareRequest {
   content: Record<string, unknown>;
 }
 
+/** A judged listing waiting on a person's answer, with where it was to go. */
+export interface HeldInstall<J> {
+  judged: J;
+  listingId: string;
+  destination: InstallDestination;
+}
+
 export interface LibraryFlow<J> {
   /** What a long action is doing right now — `'publish-marketplace'`, `'marketplace-install:<id>'` — or null. */
   operationLoading: () => string | null;
@@ -117,9 +129,9 @@ export interface LibraryFlow<J> {
 }
 
 /** A screenshot, as the image record the marketplace holds for a listing. */
-async function uploadScreenshot(images: ImageCodec, marketplace: unknown, file: File): Promise<unknown> {
+async function uploadScreenshot(images: ImageCodec, at: number, marketplace: unknown, file: File): Promise<unknown> {
   return ImageBlock.create(marketplace, {
-    src: asFileField(await compressImageToFileData(images, file, `screenshot-${Date.now()}`)),
+    src: asFileField(await compressImageToFileData(images, file, `screenshot-${at}`)),
     altText: 'Screenshot',
     version: 1,
   });
@@ -131,11 +143,8 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
   const { reactivity, toasts, entity, noun } = deps;
   const Noun = capitalised(noun);
   const [operationLoading, setOperationLoading] = distinctSignal<string | null>(reactivity, null);
-  const [pending, setPending] = reactivity.signal<{
-    judged: J;
-    listingId: string;
-    destination: InstallDestination;
-  } | null>(null);
+  // Nothing is ever held for a kind that is not asked about, so its cell stays empty.
+  const [pending, setPending] = deps.asks ?? distinctSignal<HeldInstall<J> | null>(reactivity, null);
 
   async function publish(request: PublishRequest): Promise<boolean> {
     const marketplace = deps.marketplace();
@@ -161,7 +170,7 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
         a failed upload never reaches the assignment and the listing keeps what it had.
       */
       const uploaded = await Promise.all(
-        request.screenshots.map((file) => uploadScreenshot(deps.images, marketplace, file)),
+        request.screenshots.map((file) => uploadScreenshot(deps.images, deps.now(), marketplace, file)),
       );
       if (existing) {
         existing.name = request.name;

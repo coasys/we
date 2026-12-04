@@ -268,7 +268,7 @@ describe.each(reactivityPorts)('routeStore, under %s', (_name, makePort) => {
       expect(nav).toHaveBeenLastCalledWith('/settings', undefined);
     });
 
-    it('a link drawn from its profile members leads where navigate goes', () => {
+    it('a link drawn from its contract members leads where navigate goes', () => {
       platform.setUrl('/space/abc/board');
       const store = mountStore();
       const nav = vi.fn();

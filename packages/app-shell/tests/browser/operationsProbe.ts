@@ -8,8 +8,14 @@
  * a case can look at the screen while the write is still on its way — which is the only moment
  * drawing it before it lands is visible at all.
  */
+import type { InvokeOptions } from '@shared/invokeOperation';
 import { withPredictedReads } from '@shared/predictedBindings';
-import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  CHROME_TIER,
+  type OperationRunOptions,
+  SPACE_TIER,
+} from '@shared/registries/templateSurface';
 import { hostSourceBag } from '@shared/sources';
 import { createSpaceList } from '@shared/stores/space/spaces';
 import { componentRegistry } from '@solid/registries/componentRegistry';
@@ -20,6 +26,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { giveSignal } from '@we/template-kit';
 import { spaceSettingsPanel } from '@we/template-shell';
+import { eventsTemplate } from '@we/template-showcase';
 import { render } from 'solid-js/web';
 
 import { testOperations, testPredictions } from '../support/operations';
@@ -37,12 +44,85 @@ const model = (name: string) =>
 let waiting: (() => void)[] = [];
 let held = true;
 let dispose: (() => void) | undefined;
-let invoke: ((name: string, params: Record<string, unknown>) => Promise<unknown>) | undefined;
+let invoke:
+  ((name: string, params: Record<string, unknown>, options?: Partial<InvokeOptions>) => Promise<unknown>) | undefined;
 
 /** The records a case addresses, by name. */
 export type ProbeIds = Record<string, string>;
 
-async function seed(kind: 'reaction' | 'board', dataset: unknown): Promise<{ node: SchemaNode; ids: ProbeIds }> {
+async function seed(
+  kind: 'reaction' | 'board' | 'preview' | 'events',
+  dataset: unknown,
+): Promise<{ node: SchemaNode; ids: ProbeIds }> {
+  if (kind === 'events') {
+    /*
+      The Events template over one event, in a space whose answers are going and maybe: a press on
+      one is `core.respond`, drawn before it lands, and read back from the involvements.
+    */
+    for (const kind of ANSWERS)
+      await model('InvolvementType').create(dataset, {
+        name: kind.name,
+        slug: kind.slug,
+        semantic: kind.semantic,
+        reflexive: true,
+      });
+    const event = await model('CollectionBlock').create(dataset, { kind: 'event', title: 'Harvest supper' });
+    return { node: eventsTemplate, ids: { event: event.id } };
+  }
+  if (kind === 'preview') {
+    /*
+      One card placed twice on a canvas, as a peer's concurrent drop leaves it: a colour previewed on
+      both placements, then committed through `core.placeCard`, which finds the drawn one, writes it
+      and takes the duplicate away.
+    */
+    await model('CollectionBlock').create(dataset, { kind: 'canvas' }, { id: 'canvas' });
+    const onCanvas = { parent: { id: 'canvas', relation: 'children', entity: 'CollectionBlock' } };
+    const place = (x: number) =>
+      model('Placement').create(dataset, { node: 'card', nodeType: 'TaskBlock', x, y: 0, color: 'blue' }, onCanvas);
+    const [first, second] = [await place(10), await place(20)];
+    const key = (id: string) => `'colour ${id}'`;
+    const preview = (id: string) => ({
+      $invoke: 'ops.core.editRecord',
+      args: [{ entity: 'Placement', id, fields: { color: 'red' } }, { preview: { $: key(id) } }],
+    });
+    const node: SchemaNode = {
+      type: 'Column',
+      $queries: { placements: { entity: 'Placement', where: { node: 'card' }, order: { x: 'asc' } } },
+      children: [
+        {
+          type: 'we-text',
+          props: { id: 'colours' },
+          children: [{ $: "'colours ' + join(local.placements.map(p, p.color), ',')" }],
+        },
+        {
+          type: 'we-button',
+          props: { id: 'preview', onClick: [preview(first.id), preview(second.id)] },
+          children: ['Preview'],
+        },
+        {
+          type: 'we-button',
+          props: {
+            id: 'commit',
+            onClick: {
+              $invoke: 'ops.core.placeCard',
+              args: [
+                {
+                  canvas: 'canvas',
+                  node: 'card',
+                  fields: { color: 'red' },
+                  create: false,
+                },
+                { replacesPreview: [`colour ${first.id}`, `colour ${second.id}`] },
+              ],
+            },
+          },
+          children: ['Commit'],
+        },
+      ],
+    };
+    return { node, ids: { first: first.id, second: second.id } };
+  }
+
   if (kind === 'reaction') {
     const post = await model('CollectionBlock').create(dataset, { kind: 'post', title: 'A post' });
     const like = await model('SignalType').create(dataset, { name: 'Like', slug: 'like', mode: 'toggle' });
@@ -119,7 +199,8 @@ async function mountDefaults(): Promise<ProbeIds> {
       ? new Promise<void>((resolve) => waiting.push(resolve)).then(() => runInMemoryTransaction(target, fn))
       : runInMemoryTransaction(target, fn),
   );
-  let spaceList!: () => unknown[];
+  let spaceRows!: () => unknown[];
+  let spaceInvites!: () => unknown;
   const disposeParts = solidReactivity.root(() => {
     const spaces = createSpaceList({
       ...h.ctx,
@@ -127,18 +208,17 @@ async function mountDefaults(): Promise<ProbeIds> {
       templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
       shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
     });
-    spaceList = solidReactivity.memo(() =>
-      h.ctx.datasetStore.orderedDatasets().map((d) =>
-        spaces.listRow(d, () => ({
-          canAdminister: true,
-          modules: [],
-          views: [],
-          usesSections: true,
-          templateOverride: '',
-          themeOverride: '',
-        })),
-      ),
+    spaceRows = solidReactivity.memo(() =>
+      spaces.spaceRows(() => ({
+        canAdminister: true,
+        modules: [],
+        views: [],
+        usesSections: true,
+        templateOverride: '',
+        themeOverride: '',
+      })),
     );
+    spaceInvites = spaces.members.spaceInvites;
     void spaces.members.loadSpaces();
   });
   const template = (id: string, name: string) => ({ id, type: 'Column', meta: { name, icon: 'layout' } });
@@ -170,8 +250,11 @@ async function mountDefaults(): Promise<ProbeIds> {
       themeOverrideOptions: [],
     },
     spaceStore: {
-      get spaceList() {
-        return spaceList();
+      get spaces() {
+        return spaceRows();
+      },
+      get spaceInvites() {
+        return spaceInvites();
       },
       mutedDids: [],
       myModuleSettings: [],
@@ -199,8 +282,16 @@ async function mountDefaults(): Promise<ProbeIds> {
   return { space: 'ds-a' };
 }
 
+/** Going and maybe, as a space's reflexive involvement kinds read. */
+const ANSWERS = [
+  { id: 'k-going', name: 'Going', slug: 'going', semantic: 'committed', reflexive: true, appliesTo: [], icon: '' },
+  { id: 'k-maybe', name: 'Maybe', slug: 'maybe', semantic: 'interested', reflexive: true, appliesTo: [], icon: '' },
+];
+
 /** Mount the probe's schema over a fresh in-memory dataset, real runs held. Resolves with the ids it seeded. */
-export async function operationsProbe(kind: 'reaction' | 'board' | 'defaults'): Promise<ProbeIds> {
+export async function operationsProbe(
+  kind: 'reaction' | 'board' | 'preview' | 'events' | 'defaults',
+): Promise<ProbeIds> {
   dispose?.();
   testPredictions.clear();
   waiting = [];
@@ -231,12 +322,24 @@ export async function operationsProbe(kind: 'reaction' | 'board' | 'defaults'): 
     } as never),
     testPredictions,
   );
-  invoke = (name, params) => testOperations.invoke(name, params, { dataset, invoker: ME });
+  invoke = (name, params, options) => testOperations.invoke(name, params, { ...options, dataset, invoker: ME });
   const stores = {
     ...bindings,
     $me: { did: ME },
     $sources: hostSourceBag(),
-    ops: { run: (name: string, params?: Record<string, unknown>) => invoke!(name, params ?? {}) },
+    // The space's answers, as its vocabulary offers them — what the Events template reads.
+    spaceStore: { involvementKinds: ANSWERS, offeredInvolvementKinds: ANSWERS, mutedDids: [], members: [] },
+    profileStore: { profiles: [] },
+    // Every DID that is the viewer, which the template's answers are read against.
+    sessionStore: { ownDids: [ME] },
+    ops: {
+      // The bag's preview options pass through as the host's do; its dataset is the probe's.
+      run: (name: string, params?: Record<string, unknown>, options?: OperationRunOptions) => {
+        const { dataset: _named, space: _space, ...rest } = options ?? {};
+        return invoke!(name, params ?? {}, rest);
+      },
+      previewLayer: () => testOperations.previewLayer(),
+    },
   };
 
   const host = document.getElementById('mount') as HTMLElement;

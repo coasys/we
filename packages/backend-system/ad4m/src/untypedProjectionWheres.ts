@@ -28,10 +28,12 @@
  * Only on a one-class read through the renderer (`$query`), at the top level and below typed
  * includes. Delete this once a pinned executor resolves the `where` against each member's own class.
  */
-import type { DatasetHandle, EntityClass, LivePage, LiveQuery, QueryOptions } from '@we/backend-shared';
-import { mapLiveQuery } from '@we/backend-shared';
+import type { DatasetHandle, EntityClass } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import type { LivePage, LiveQuery, QueryOptions } from '@we/query';
+import { mapLiveQuery } from '@we/query';
 
+import { copyRow } from './recordTypes';
 import { coreEntities, relationsOf } from './relationPredicates';
 
 type Row = Record<string, unknown>;
@@ -170,7 +172,11 @@ async function matching(
 const membersOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : value == null ? [] : [value]).filter((id): id is string => typeof id === 'string');
 
-/** Answer every projection this sent as a list, in place, on `rows` and below them, and give the rows. */
+/**
+ * `rows` with every projection this sent as a list answered, on them and below them. The rows given
+ * are never changed — one question's rows are shared by every reader of it — so each record comes
+ * back as a copy of its class carrying the answers.
+ */
 async function fill(
   rows: readonly unknown[],
   level: Level,
@@ -178,7 +184,8 @@ async function fill(
   deps: UntypedWhereDeps,
   ctl?: { signal?: AbortSignal },
 ): Promise<unknown[]> {
-  const records = rows.filter((row): row is Row => !!row && typeof row === 'object');
+  const out = rows.map((row) => (!!row && typeof row === 'object' ? copyRow(row as Row, {}) : row));
+  const records = out.filter((row): row is Row => !!row && typeof row === 'object');
   for (const [key, spec] of Object.entries(level.opts.include ?? {})) {
     if (key.startsWith('$')) {
       if (!answered(level.entity, spec)) continue;
@@ -199,16 +206,23 @@ async function fill(
     }
     for (const sub of below(level.entity, key, spec)) {
       if (!asks(sub)) continue;
+      const isItem = (item: unknown): item is Row => !!item && typeof item === 'object';
       const nested = records.flatMap((row) => {
         const value = row[key];
-        return (Array.isArray(value) ? value : value == null ? [] : [value]).filter(
-          (item): item is Row => !!item && typeof item === 'object',
-        );
+        return (Array.isArray(value) ? value : value == null ? [] : [value]).filter(isItem);
       });
-      if (nested.length) await fill(nested, sub, dataset, deps, ctl);
+      if (!nested.length) continue;
+      const filled = await fill(nested, sub, dataset, deps, ctl);
+      const answer = new Map<unknown, unknown>(nested.map((item, i) => [item, filled[i]]));
+      for (const row of records) {
+        const value = row[key];
+        row[key] = Array.isArray(value)
+          ? (value as unknown[]).map((item) => answer.get(item) ?? item)
+          : (answer.get(value) ?? value);
+      }
     }
   }
-  return rows as unknown[];
+  return out;
 }
 
 /**

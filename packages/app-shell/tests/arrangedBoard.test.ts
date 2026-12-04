@@ -667,23 +667,21 @@ describe('a board over task states that ask for agreement', () => {
   // `status` still says todo; the workflow has moved on. The workflow is what the board shows.
   const moved = { id: 't1', status: 'todo' };
   const waitingCard = { id: 't2', status: 'doing' };
-  const workflow = {
-    view: {
-      workflow: 'TaskStates',
-      items: [
-        { record: 't1', state: 'doing', since: 1, waiting: [], stalled: false },
-        { record: 't2', state: 'doing', since: 2, waiting: [{ to: 'done', approvers: [ANA] }], stalled: false },
-      ],
-    },
-    rules: { done: { approvals: 1, approverKind: 'reviewer' } },
-  };
+  // The runs the space's task workflow holds; the rules come from the states, as the space lists them.
+  const runs = [
+    { record: 't1', state: 'doing', since: 1, waiting: [], stalled: false },
+    { record: 't2', state: 'doing', since: 2, waiting: [{ to: 'done', approvers: [ANA] }], stalled: false },
+  ];
+  const agreeing = states.map((state) =>
+    state.slug === 'done' ? { ...state, approvals: 1, approverKind: 'reviewer' } : state,
+  );
   const base = {
     ...gathering([todoCol, doingCol, doneCol]),
     records: [moved, waitingCard],
-    states,
+    states: agreeing,
     kinds,
     involvements: [{ node: 't2', agent: BEN, kind: 'reviewer' }],
-    workflow,
+    runs,
   };
 
   it('puts a card in the column the workflow has it in, whatever its status says', () => {
@@ -715,8 +713,13 @@ describe('a board over task states that ask for agreement', () => {
     expect(view.contents.c2.shown).toBe(1);
   });
 
-  it('reads status, and describes nothing, where the space has no workflow', () => {
-    const view = arrangedBoard({ ...base, workflow: null, me: BEN });
+  it('reads the rules from the states it is given', () => {
+    const anybody = arrangedBoard({ ...base, states, me: ANA });
+    expect(anybody.workflow.t2).toMatchObject({ needs: 1, counted: 1, approverKind: '' });
+  });
+
+  it('reads status, and describes nothing, where no runs are given', () => {
+    const view = arrangedBoard({ ...base, runs: null, me: BEN });
     expect(view.contents.c1.unarranged.map((r) => r.id)).toEqual(['t1']);
     expect(view.workflow).toEqual({});
   });

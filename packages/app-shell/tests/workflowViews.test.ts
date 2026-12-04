@@ -4,15 +4,15 @@
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
+import { toLanes } from '../src/shared/kernels/workflowLanes';
 import { definitionOf, presetDraft } from '../src/shared/workflowDraft';
-import { toLanes } from '../src/shared/workflowLanes';
 import {
   approvalsRule,
   editorView,
   evidenceLabel,
-  historyView,
   involvementRole,
   kindOf,
+  movesView,
   recordView,
   refusalWords,
 } from '../src/shared/workflowViews';
@@ -165,7 +165,7 @@ describe('rules from the editor', () => {
   });
 
   it('labels a history step in words', () => {
-    expect(historyView([{ from: 'draft', to: 'review', approvers: ['did:a'], evidence: ['x'], at: 5 }])).toEqual([
+    expect(movesView([{ from: 'draft', to: 'review', approvers: ['did:a'], evidence: ['x'], at: 5 }])).toEqual([
       {
         from: 'draft',
         to: 'review',

@@ -10,7 +10,7 @@
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
 import { markdownToBlocks, registerCoreBlocks } from '@we/block-shared';
-import { decodeTemplateFile, getEntity } from '@we/entities';
+import { decodeTemplateFile, getEntity, runOperation } from '@we/entities';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { bindRecordToolset, type RecordHost, runAgentConversation, UNTRUSTED_NOTE } from '../src/core/conversation';
@@ -73,7 +73,7 @@ const lastResult = (request: ConversationRequest) => results(request).at(-1) ?? 
 const madeId = (text: string) => /: ([^\s.]+)\.?$/.exec(text)?.[1] ?? '';
 
 const turns = (request: string): ConversationTurn[] => [{ role: 'user', text: request }];
-const tools = () => createDataToolset({ dataset, invoker: 'did:test:me' });
+const tools = () => createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation });
 
 describe('the feed agent, against a real backend', () => {
   it('makes a task where it was asked, and offers the person a way to it', async () => {
@@ -334,6 +334,7 @@ describe('a new kind of record', () => {
     const withModels = createDataToolset({
       dataset,
       invoker: 'did:test:me',
+      invoke: runOperation,
       defineModel: async (d) => (defined.push(d), d.name),
     });
     const asked: string[] = [];
@@ -374,7 +375,12 @@ describe('a new kind of record', () => {
   });
 
   it('refuses a name that is taken, and properties it cannot store', async () => {
-    const withModels = createDataToolset({ dataset, invoker: 'did:test:me', defineModel: async (d) => d.name });
+    const withModels = createDataToolset({
+      dataset,
+      invoker: 'did:test:me',
+      invoke: runOperation,
+      defineModel: async (d) => d.name,
+    });
     expect(
       (await withModels.call('define_model', { name: 'TaskBlock', properties: [{ name: 'x', type: 'string' }] })).text,
     ).toMatch(/^Error: There is already/);
@@ -404,7 +410,7 @@ describe('what an agent writes, marked as a model’s', () => {
 
   it('marks a record it creates with the run, and a post it writes', async () => {
     const run = await model('ModelRun').create(dataset, { kind: 'agent' });
-    const toolset = createDataToolset({ dataset, invoker: 'did:test:me', run: run.id });
+    const toolset = createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation, run: run.id });
 
     const made = await toolset.call('create_record', {
       entity: 'TaskBlock',
@@ -422,11 +428,14 @@ describe('what an agent writes, marked as a model’s', () => {
   it('keeps what it changed on an existing record as amendments naming the run', async () => {
     const task = await model('TaskBlock').create(dataset, { title: 'Buy paint', status: 'todo' });
     const run = await model('ModelRun').create(dataset, { kind: 'agent' });
-    await createDataToolset({ dataset, invoker: 'did:test:me', run: run.id }).call('update_record', {
-      entity: 'TaskBlock',
-      id: task.id,
-      fields: { status: 'done', title: 'Buy paint' },
-    });
+    await createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation, run: run.id }).call(
+      'update_record',
+      {
+        entity: 'TaskBlock',
+        id: task.id,
+        fields: { status: 'done', title: 'Buy paint' },
+      },
+    );
 
     const amendments = await model('Amendment').findAll(dataset);
     // The title did not change, so only the status is recorded.

@@ -1,5 +1,6 @@
 import { describeEffects } from '@we/entities';
 
+import { formatCatalogFunction } from './fragments/schema-operators.js';
 import type {
   AssembledContext,
   ComponentEntry,
@@ -347,6 +348,22 @@ function formatOperations(operations: OperationEntry[]): string {
     'record it is handed: the same call may delete a post and be refused a task state, failing with',
     'result.code notGranted.',
     '',
+    'To show what an operation would write while somebody is still choosing (a colour under the',
+    'pointer, a value while a slider moves), PREVIEW it: the same call with { "preview": "<key>" } as',
+    "its second argument. Nothing is written; the writes are drawn on this template's own surface and",
+    'nowhere else, and it answers with what the operation would answer, or nothing when it would fail.',
+    'A preview needs no press and is never confirmed. Another preview under the same key replaces it;',
+    '{ "preview": "<key>", "end": true } takes it away (a picker closed without choosing). Commit with',
+    'the real call and { "replacesPreview": "<key>" } (or a list of keys): its own drawing takes the',
+    "preview's place in one step, so nothing flashes back. The key is yours: give each thing previewed",
+    "its own, such as 'colour ' + card.id.",
+    'To let the person undo a call, give it { "history": "<key>", "label": "move card" } as its second',
+    'argument: the host remembers what undoes it, and history.undo(key) / history.redo(key) put it',
+    'back or do it again, whole or not at all; read history.of[key].canUndo ?? false for the button. The',
+    "key is the template's own (one per canvas, such as 'canvas:' + canvas.id). Calls with the same",
+    '"coalesce" under one key, nothing undone between, are one act.',
+    '{ "onInput": { "$invoke": "ops.core.editRecord", "args": [{ "entity": "Placement", "id": { "$": "p.id" }, "fields": { "color": { "$": "event.detail" } } }, { "preview": { "$": "\'colour \' + p.id" } }] } }',
+    '',
     'The namespace is who declared it: core for WE, a module id for a module, a bundle id for an app.',
     'An app installed at runtime brings its own, which this list does not show.',
   ];
@@ -447,9 +464,8 @@ function formatModules(modules: ModuleCatalogEntry[]): string {
     }
     if (mod.components.length) lines.push(`- Components: ${mod.components.join(', ')}`);
     if (mod.functions.length) {
-      lines.push('- Functions:');
-      for (const fn of mod.functions)
-        lines.push(`  - ${fn.name}(${fn.params.join(', ')}) — ${fn.doc}  e.g. ${fn.example}`);
+      lines.push('- Functions (a call names this module in meta.requires):');
+      for (const fn of mod.functions) lines.push(`  - ${formatCatalogFunction(fn)}`);
     }
     if (mod.views.length) {
       lines.push(

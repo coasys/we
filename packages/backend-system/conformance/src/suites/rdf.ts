@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 
 import type { OperationDefinition } from '@we/backend-shared';
 import type { OperationEffects } from '@we/entities';
-import { CORE_OPERATIONS } from '@we/entities/manifest';
+import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import jsonld from 'jsonld';
 
 import { summaryOf } from './effects';
@@ -276,7 +276,7 @@ export interface RdfCase {
 }
 
 /** WE's core operations, as one manifest. */
-export const CORE_DOCUMENT: OperationsDocument = { version: '1', operations: CORE_OPERATIONS };
+export const CORE_DOCUMENT: OperationsDocument = { version: CORE_MANIFEST.version, operations: CORE_OPERATIONS };
 
 export const RDF_CASES: RdfCase[] = [
   {

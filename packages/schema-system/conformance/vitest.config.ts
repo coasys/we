@@ -5,13 +5,13 @@ import { defineConfig } from 'vitest/config';
 
 // Tests that mount the real RouteStore over a real jsdom history — the same reason app-shell keeps
 // a second project: the node project resolves solid-js to its SSR build, where effects never run.
-const SOLID_TESTS = ['tests/navigation.test.tsx', 'tests/render.test.tsx', 'tests/profiles.test.tsx'];
+const SOLID_TESTS = ['tests/navigation.test.tsx', 'tests/render.test.tsx', 'tests/contracts.test.tsx'];
 // The recorder is NOT a test: `pnpm record` runs it through vitest.config.record.ts, and it must
 // not execute here or `pnpm test` would rewrite the vectors it then compares.
 const RECORD_TESTS = [
   'tests/record-navigation.test.tsx',
   'tests/record-render.test.tsx',
-  'tests/record-profiles.test.tsx',
+  'tests/record-contracts.test.tsx',
 ];
 
 // The vectors pin src, not a built dist. The recorder's mounted RouteStore imports
@@ -35,14 +35,17 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // `@shared` for the profile vectors' host with no framework, which composes app-shell's stores.
+        // `@shared` for the contract vectors' host with no framework, which composes app-shell's stores.
         resolve: { alias: { ...SRC, '@shared': RENDER_ALIASES['@shared'] } },
         test: {
           name: 'node',
           globals: true,
           // Vectors are recorded under TZ=UTC (record.ts); the calendar host sources are
-          // timezone-sensitive, so the comparison must run in the same zone for everyone.
-          env: { TZ: 'UTC' },
+          // timezone-sensitive, so the comparison must run in the same zone for everyone. And in one
+          // locale: a month's label is the default locale's ("Sept" in en-GB, "Sep" in en-US). The
+          // runtime reads it once, at start, so it is set here, in the environment each test process
+          // starts with, rather than in a setup file.
+          env: { TZ: 'UTC', LC_ALL: 'en-GB' },
           include: ['tests/**/*.test.{ts,tsx}'],
           exclude: ['**/node_modules/**', ...SOLID_TESTS, ...RECORD_TESTS],
         },
@@ -57,7 +60,7 @@ export default defineConfig({
         test: {
           name: 'solid',
           globals: true,
-          env: { TZ: 'UTC' },
+          env: { TZ: 'UTC', LC_ALL: 'en-GB' },
           environment: 'jsdom',
           include: SOLID_TESTS,
         },

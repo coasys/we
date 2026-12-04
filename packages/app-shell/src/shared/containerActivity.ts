@@ -1,5 +1,6 @@
 /**
- * Unread dots and mentions, answered from one read of a space's containers.
+ * Unread dots and mentions, answered from one read of a space's containers. Which containers are
+ * unread is the unread kernel's (`kernels/unreadContainers.ts`); who is mentioned is here.
  *
  * Both used to read every `CollectionBlock` in the space with every field. On a real space that is
  * two reads of ~450 KB each, about 11 s apiece against a remote backend, and nearly all of it `children`
@@ -38,50 +39,6 @@ export interface ContainerActivity {
   partOf?: unknown;
   $latestChild?: unknown;
   $latestReply?: unknown;
-}
-
-const idOf = (value: unknown): string => {
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return idOf(value[0]);
-  return (value as { id?: string } | undefined)?.id ?? '';
-};
-
-const createdAtOf = (value: unknown): string => {
-  const at = (value as { createdAt?: unknown } | undefined)?.createdAt;
-  return typeof at === 'string' ? at : '';
-};
-
-/**
- * Containers holding something newer than this agent's marker for them — said in them directly, or
- * in reply to something that is.
- *
- * A container with *no* marker counts as unread — it has never been opened, so everything in it is
- * new. That case has to be written down rather than falling out of the comparison, because `>`
- * against `undefined` is false and would have read as "nothing new here". ISO-8601 UTC compares
- * lexicographically in chronological order — see `ReadMarker`.
- */
-export function unreadContainerIds(
-  containers: readonly ContainerActivity[],
-  markers: readonly { nodeId: string; lastReadAt: string }[],
-): string[] {
-  const lastReadOf = new Map(markers.map((m) => [m.nodeId, m.lastReadAt]));
-  // The newest reply under anything in each container, credited to that container.
-  const replyIn = new Map<string, string>();
-  for (const node of containers) {
-    const at = createdAtOf(node.$latestReply);
-    const home = idOf(node.partOf);
-    if (at && home && at > (replyIn.get(home) ?? '')) replyIn.set(home, at);
-  }
-  return containers
-    .filter((container) => {
-      const child = createdAtOf(container.$latestChild);
-      const reply = replyIn.get(container.id) ?? '';
-      const latest = child > reply ? child : reply;
-      if (!latest) return false;
-      const marker = lastReadOf.get(container.id);
-      return marker === undefined || latest > marker;
-    })
-    .map((container) => container.id);
 }
 
 /**

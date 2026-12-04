@@ -144,7 +144,8 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       source: [
         fragment('schema-operators'),
         'packages/schema-system/expressions/src/functions.ts',
-        'packages/schema-system/shared/src/formFunctions.ts',
+        'packages/schema-system/shared/src/rendererFunctions.ts',
+        'packages/schema-system/shared/src/catalogs/functions.ts',
         'packages/app-shell/src/shared/sources/index.ts',
         DEV_PATTERNS,
       ],
@@ -234,7 +235,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
         fragment('stores'),
         'packages/app-shell/src/shared/stores',
         'packages/app-shell/src/shared/registries/templateSurface.ts',
-        'packages/schema-system/shared/src/profiles',
+        'packages/schema-system/shared/src/contracts',
       ],
       related: [TEMPLATES],
       parts: [sections.stores],

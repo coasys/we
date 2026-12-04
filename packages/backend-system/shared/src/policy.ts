@@ -156,7 +156,13 @@ export type Refusal =
    * read succeeded and the space's own record is not there yet: a space this agent knows, still
    * syncing, rather than a read that failed.
    */
-  | { reason: 'unreadable'; action: string; arriving?: true };
+  | { reason: 'unreadable'; action: string; arriving?: true }
+  /**
+   * The write puts a record into a state that asks for agreement before work enters it, and nobody has
+   * agreed to that move. The move is asked for instead, and the record follows once it happens.
+   * `state` is the state's name, as the person reads it.
+   */
+  | { reason: 'needs-agreement'; action: string; state: string };
 
 /** A refusal as an error, so a write that is not allowed rejects with one. */
 export class PolicyRefusal extends Error {
@@ -184,6 +190,8 @@ export function describeRefusal(refusal: Refusal): string {
       return refusal.arriving
         ? 'This space is still arriving. Try again in a moment.'
         : "This space's rules could not be loaded, so changes are paused. Try again in a moment.";
+    case 'needs-agreement':
+      return `Moving this to ${refusal.state} needs agreement. Ask for the move instead.`;
   }
 }
 

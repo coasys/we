@@ -35,18 +35,26 @@ const datasetStub = {
   datasets: () => [],
   personalDataset: () => null,
   currentDatasetEntities: () => [],
+  currentDatasetEntitiesLoaded: () => true,
 };
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
 const shapeStub = {
   spaceShapes: () => [],
-  interpretationCandidates: () => [],
-  interpretationCandidatesLoaded: () => true,
+  shapesLoaded: () => true,
 };
 
-import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
+
+runTestOperationsAs(sessionStub);
+
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
 
 /*
   Run once under each engine (Solid, the test port, Vue). Each store is built in a root of its own
@@ -82,7 +90,6 @@ function mount(): RecordStore {
         datasetStore: datasetStub as never,
         sessionStore: sessionStub as never,
         shapeStore: shapeStub as never,
-        platform: createTestPlatform(),
       });
     }),
   );
@@ -130,7 +137,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  registerEntityWriteCheck(null);
+  releaseWriteCheck();
   registerTransactionRunner(runInMemoryTransaction);
   testPredictions.clear();
 });
@@ -282,19 +289,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   describe('connections drawn before they land', () => {
     /** Every write the predictions draw now, across the invocations still pending. */
     const predicted = () => testPredictions.for(handle).flatMap((prediction) => prediction.writes);
+    /** A line drawn between two cards, as a canvas writes one: the declared operation, at once. */
+    const connect = () =>
+      testOperations.invoke(
+        'core.connectRecords',
+        { source: 'a', sourceType: 'Card', target: 'x', targetType: 'Card', sourceTitle: 'a', targetTitle: 'x' },
+        { dataset: handle, invoker: 'did:key:z6Mk' },
+      );
     const waitForPrediction = async () => {
       for (let i = 0; i < 40 && !predicted().length; i++) await new Promise((r) => setTimeout(r, 0));
     };
 
     it('draws a line somebody drew at once, with the id the write gives it', async () => {
-      const store = mount();
+      mount();
       const land = holdWrites();
-      const writing = store.connectNodesNow({
-        sourceId: 'a',
-        sourceType: 'Card',
-        targetId: 'x',
-        targetType: 'Card',
-      } as never);
+      const writing = connect();
       await waitForPrediction();
       const [line] = predicted();
       expect(line).toMatchObject({ kind: 'create', entity: 'Relationship', fields: { source: 'a', target: 'x' } });
@@ -327,12 +336,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('never draws a line whose write is refused', async () => {
-      const store = mount();
-      registerEntityWriteCheck((write) => {
+      mount();
+      useWriteCheck((write) => {
         if (write.entity === 'Relationship' && write.kind === 'create')
           throw Object.assign(new Error('refused'), { name: 'PolicyRefusal' });
       });
-      await store.connectNodesNow({ sourceId: 'a', sourceType: 'Card', targetId: 'x', targetType: 'Card' } as never);
+      await expect(connect()).rejects.toThrow('refused');
       expect(predicted()).toEqual([]);
     });
   });

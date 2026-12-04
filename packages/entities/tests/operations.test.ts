@@ -5,6 +5,7 @@
  * show, since its fields are all its own.
  */
 import type { EntityManifest, OperationDefinition } from '@we/backend-shared';
+import { CORE_FUNCTIONS, evaluateExpression, getFunction, parseCached } from '@we/expressions';
 import { describe, expect, it } from 'vitest';
 
 import { type EntityClass, registerEntity, unregisterEntity } from '../src/entityRegistry';
@@ -642,3 +643,51 @@ describe('the catalogue', () => {
 });
 
 const PINNED_ID = 'urn:uuid:2ddc1399-ea85-86eb-add9-4f8c93c81318';
+
+describe('core.createTaskState’s column', () => {
+  /** The states the nested `core.addStateColumn` is handed, worked out from what the finds read. */
+  function boardStates(scope: Record<string, unknown>): unknown {
+    const call = CORE_OPERATIONS.createTaskState.steps.find((step) => 'call' in step) as unknown as {
+      call: { args: { states: { $: string } } };
+    };
+    return evaluateExpression(parseCached(call.call.args.states.$), {
+      root: (name) => (name in scope ? { bound: true, value: scope[name] } : { bound: false, value: undefined }),
+      call: (name, args) =>
+        CORE_FUNCTIONS.has(name) ? getFunction(name)!.impl(args, { context: {}, stores: {} }) : undefined,
+    });
+  }
+
+  it('passes the community’s order, then states it has not placed, withdrawn ones left out, and the new one last', () => {
+    const known = [
+      { id: 'todo', slug: 'todo', name: 'To do' },
+      { id: 'review', slug: 'review', name: 'Review' },
+      { id: 'old', slug: 'old', name: 'Old', retired: true },
+      { id: 'doing', slug: 'doing', name: 'Doing' },
+      { id: 'new', slug: 'blocked', name: 'Blocked' },
+    ];
+    expect(
+      boardStates({
+        space: 'space',
+        spaces: [{ id: 'other' }, { id: 'space', taskStates: ['doing', 'old', 'todo', 'gone'] }],
+        known,
+        made: known[4],
+      }),
+    ).toEqual([
+      { slug: 'doing', name: 'Doing' },
+      { slug: 'todo', name: 'To do' },
+      { slug: 'review', name: 'Review' },
+      { slug: 'blocked', name: 'Blocked' },
+    ]);
+  });
+
+  it('passes the states as found when the community has placed none, in the one space the dataset holds', () => {
+    const known = [
+      { id: 'todo', slug: 'todo', name: 'To do' },
+      { id: 'new', slug: 'blocked', name: 'Blocked' },
+    ];
+    expect(boardStates({ spaces: [{ id: 'space' }], known, made: known[1] })).toEqual([
+      { slug: 'todo', name: 'To do' },
+      { slug: 'blocked', name: 'Blocked' },
+    ]);
+  });
+});

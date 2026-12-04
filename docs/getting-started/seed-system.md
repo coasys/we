@@ -256,8 +256,11 @@ not have (an old `roles`, say) fails `validate:seed` rather than being ignored.
 ### `host`
 
 Optional shell white-labeling: `host.theme` (color/font overrides),
-`host.ui.bootScreen` (a schema node replacing the default boot screen) and `host.ui.app` (the app the
-deployment opens in, `we-app` for WE's own; without it, the first built-in bundle bringing an app).
+`host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
+schema node replacing what stands at a space's address while the space cannot be drawn, placing
+`host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
+space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
+it, the first built-in bundle bringing an app).
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
@@ -275,7 +278,7 @@ template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
 The safety prompts (`consentPrompt`, `consentSecret`, `installPrompt`,
-`destructivePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
+`destructivePrompt`, `leavePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
 are the host asking somebody a question, and a question drawn by anything else
 is worth nothing. See `PROTECTED_SLOTS` in the slot registry.
 

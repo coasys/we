@@ -305,14 +305,16 @@ const datasetStub = {
   datasets: () => [],
   personalDataset: () => null,
   currentDatasetEntities: () => ENTRIES,
+  currentDatasetEntitiesLoaded: () => true,
 };
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
-const shapeStub = { spaceShapes: () => [], interpretationCandidates: () => [] };
+const shapeStub = { spaceShapes: () => [], shapesLoaded: () => true };
 
-import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
+
+runTestOperationsAs(sessionStub);
 
 /*
   Run once under each engine (Solid, the test port, Vue). Each store is built in a root of its own
@@ -340,7 +342,6 @@ function mount(): RecordStore {
         datasetStore: datasetStub as never,
         sessionStore: sessionStub as never,
         shapeStore: shapeStub as never,
-        platform: createTestPlatform(),
       });
     }),
   );

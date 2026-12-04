@@ -20,7 +20,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import type { EntityEntry, ModuleCatalogEntry, SourceEntry } from '@we/schema-shared';
+import type { CatalogFunction, EntityEntry, ModuleCatalogEntry } from '@we/schema-shared';
 
 interface SeedModule {
   id: string;
@@ -47,7 +47,7 @@ export interface DefinitionLike {
     settings?: { key: string; label: string; description?: string; type: string; levels: readonly string[] }[];
     activities?: Record<string, Record<string, string>>;
     components?: Record<string, unknown>;
-    functions?: { name: string; params: readonly string[]; doc: string; example: string }[];
+    functions?: CatalogFunction[];
     views?: { id?: string; meta?: { name?: string; segment?: string } }[];
     blocks?: { entity: string; nodeType?: string; card: string }[];
   };
@@ -165,9 +165,10 @@ export function catalogueModule(
     })),
     activities: contributes?.activities ?? {},
     components: Object.keys(contributes?.components ?? {}).sort(),
-    functions: (contributes?.functions ?? []).map<SourceEntry>((fn) => ({
+    functions: (contributes?.functions ?? []).map<CatalogFunction>((fn) => ({
       name: fn.name,
-      params: [...fn.params],
+      options: fn.options.map((option) => ({ ...option })),
+      answers: fn.answers,
       doc: fn.doc,
       example: fn.example,
     })),
@@ -240,16 +241,20 @@ export async function extractModules(
     const pkg = entry.package ?? `@we/module-${entry.id}`;
     try {
       const loaded = (await import(pkg)) as {
-        createModule?: (host: { components: Record<string, unknown> }) => DefinitionLike;
+        createModule?: (host: {
+          components: Record<string, unknown>;
+          functions: Record<string, (options: never) => unknown>;
+        }) => DefinitionLike;
       };
       if (typeof loaded.createModule !== 'function') {
         console.warn(`  ⚠ ${pkg} exports no createModule; module "${entry.id}" is not catalogued`);
         continue;
       }
-      // Components are the host's to lend; the catalogue only needs their names, which the module
-      // records whatever it is handed.
+      // Components and functions are the host's to lend; the catalogue only needs their names and
+      // descriptions, which the module records whatever it is handed.
       const definition = loaded.createModule({
         components: new Proxy({}, { get: (_target, name) => (typeof name === 'string' ? `<${name}>` : undefined) }),
+        functions: {},
       });
       out.push(catalogueModule(definition, shared));
       onDefinition?.(definition);
