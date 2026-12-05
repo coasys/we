@@ -27,7 +27,7 @@ there. A key in a sealed file opens from either app with its passphrase. On Linu
 the same Secret Service.
 
 The crate runs the identity client's flows — make the identity, add a device, unlink one, revoke
-one — and reaches the executor only over its RPC with the admin credential. It is its own crate so
+one — and reaches the executor only over its RPC with the custody credential. It is its own crate so
 nothing of it links the executor; `tests/boundary.rs` keeps it so. No Windows: the desktop apps
 start there without identity.
 
@@ -44,9 +44,16 @@ ended — never a screen. See each app's `DEVELOPMENT.md`.
 
 ## The sidecar
 
-`we-custody --executor-port <port> [--custody-dir <dir>]`, with the executor's admin credential in
-`AD4M_ADMIN_CREDENTIAL` (never an argument: `ps` shows arguments to every user). It takes no
-identity store setting: it asks the executor which store it uses, as below. It speaks lines of JSON on stdin and stdout
+`we-custody --executor-port <port> [--custody-dir <dir>]`. It reaches the executor with the
+**custody credential** — the one the executor's `--custody-channel` admits, distinct from the admin
+credential the app's window gets — and reads it from the **first line of its stdin**, before any
+request. Never an argument (`ps` shows arguments to every user) and never the environment (a process's
+`/proc/<pid>/environ` is readable through the executor by whoever holds the admin credential): the
+sidecar refuses to start with `AD4M_CUSTODY_CREDENTIAL` or `AD4M_CUSTODY_CREDENTIAL_FILE` set, or
+without a non-blank first line ending in a newline (exit 2). The executor takes the same credential
+the same way: started with `--custody-channel`, it reads the first line of its own stdin and exits 78
+if either variable is set. It takes no identity store setting: it asks the executor which store it
+uses, as below. After the credential line it speaks lines of JSON on stdin and stdout
 (`src/sidecar.rs`):
 
 ```text
