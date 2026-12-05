@@ -2115,10 +2115,13 @@ const spaceSettingsPanelScenario = (scale?: number): Scenario => {
     },
     tables: {},
     stores: {
-      shellStore: { narrowWindow: windowWidth < 640, spaceSettingsTab: 'about', spaceSettingsFocus: '' },
+      shellStore: { spaceSettingsTab: 'about', spaceSettingsFocus: '' },
+      layoutStore: { narrowWindow: windowWidth < 640 },
       datasetStore: { currentDataset: { id: 'space-1' } },
+      // Under their store names: the harness lends `shell.spaces` and `appearance.brand` from these.
       spaceStore: {
-        spaceList: [{ id: 'space-1', name: 'Club Business', kind: 'shared', isWeSpace: true, canAdminister: false }],
+        spaces: [{ id: 'space-1', name: 'Club Business', kind: 'shared', canAdminister: false }],
+        spaceInvites: {},
       },
       templateStore: { brand: { name: 'WE' } },
       sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
@@ -2520,7 +2523,7 @@ const coasysBar = (): Scenario => {
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
     },
   };
 };
@@ -2547,7 +2550,7 @@ const coasysCallBar = (live = true): Scenario => {
     tables: {},
     stores: {
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
         transcribe: {
@@ -2614,7 +2617,7 @@ const coasysFlowsPage = (): Scenario => {
         setParam: () => {},
         navigate: () => {},
       },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
       spaceStore: { currentSpace: { id: 'space-1', root: 'root' }, spacePath: '/space/s1' },
       workflowStore: {
         workflowsAvailable: true,
@@ -2682,7 +2685,7 @@ const coasysCallsPage = (): Scenario => {
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: [{ recordId: 'call-3', count: 2 }] },
         transcribe: { exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id) },
@@ -3720,7 +3723,7 @@ const coasysTreeSection = (): Scenario => ({
   node: { type: 'Column', props: { width: '100%', height: '500px', bg: 'chrome' }, children: [treeSection] },
   stores: {
     routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
-    shellStore: { collapsedLanes: [] },
+    layoutStore: { collapsedLanes: [] },
     spaceStore: {
       currentSpace: { name: 'Community', description: 'A space for the people building it.', id: 'space-1' },
       activeModules: [],
