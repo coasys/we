@@ -16,24 +16,24 @@ we-layout <- we-egui <- we-app (the only crates that use egui)
 we-metrics is a leaf below we-template, we-style and we-layout.
 ```
 
-| crate          | what it is                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| `we-expr`      | `Value`, `Namespace`, `Env`, `parse`/`eval`: the expression language. No I/O.                  |
-| `we-screen`    | `ScreenState`, `Navigator`, the back stack.                                                    |
-| `we-metrics`   | Font and root pixel metrics, the one place they are defined.                                   |
-| `we-template`  | Bundle and `SchemaNode` types, the resolver (`SchemaNode` → `ResolvedNode`), handlers, queries. |
-| `we-legacy`    | The store members old bundles read, generated from the TS template surface.                    |
-| `we-contracts` | The UI host contracts (`docs/spec/host-contracts`) and their vector runner.                    |
-| `we-session`   | A session: bundle + bindings + screen, the unit a renderer drives.                             |
-| `we-data`      | The data boundary: store map, offline snapshots, query IR, natives, write planning.            |
-| `we-catalog`   | The widget catalog and the fallback for unknown widgets.                                       |
-| `we-cli`       | Prints a bundle's resolved tree as an outline (no renderer needed).                            |
-| `we-style`     | `Style`: design-system props resolved under a theme (the theme CSS from `packages/design-system`). |
+| crate          | what it is                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| `we-expr`      | `Value`, `Namespace`, `Env`, `parse`/`eval`: the expression language. No I/O.                         |
+| `we-screen`    | `ScreenState`, `Navigator`, the back stack.                                                           |
+| `we-metrics`   | Font and root pixel metrics, the one place they are defined.                                          |
+| `we-template`  | Bundle and `SchemaNode` types, the resolver (`SchemaNode` → `ResolvedNode`), handlers, queries.       |
+| `we-legacy`    | The store members old bundles read, generated from the TS template surface.                           |
+| `we-contracts` | The UI host contracts (`docs/spec/host-contracts`) and their vector runner.                           |
+| `we-session`   | A session: bundle + bindings + screen, the unit a renderer drives.                                    |
+| `we-data`      | The data boundary: store map, offline snapshots, query IR, natives, write planning.                   |
+| `we-catalog`   | The widget catalog and the fallback for unknown widgets.                                              |
+| `we-cli`       | Prints a bundle's resolved tree as an outline (no renderer needed).                                   |
+| `we-style`     | `Style`: design-system props resolved under a theme (the theme CSS from `packages/design-system`).    |
 | `we-layout`    | Layout of a `ResolvedNode` tree with taffy, plus the style defaults and prop readers renderers share. |
-| `we-tui`       | Terminal renderer (ratatui): paints `ResolvedNode` + `Style` in cells. `cargo run -p we-tui`.     |
-| `we-egui`      | egui renderer: widgets, paint and input over `ResolvedNode` + `Style` + `we-layout`'s `Layout`.    |
-| `we-app`       | The eframe binary (offline): `cargo run -p we-app -- --coasys index --theme glow`.            |
-| `we-fixtures`  | Test-only: the recorded fixtures, fetched and sha256-checked.                                  |
+| `we-tui`       | Terminal renderer (ratatui): paints `ResolvedNode` + `Style` in cells. `cargo run -p we-tui`.         |
+| `we-egui`      | egui renderer: widgets, paint and input over `ResolvedNode` + `Style` + `we-layout`'s `Layout`.       |
+| `we-app`       | The eframe binary (offline): `cargo run -p we-app -- --coasys index --theme glow`.                    |
+| `we-fixtures`  | Test-only: the recorded fixtures, fetched and sha256-checked.                                         |
 
 ## Fixtures
 
