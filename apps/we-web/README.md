@@ -51,12 +51,19 @@ ADAM Connect can run the executor inside the tab ("Run ADAM in this browser", co
 a Worker of the page runs the web executor's Wasm, and the agent lives in the browser's storage
 (OPFS). No Launcher, no node.
 
-**Until a Connect release carries it**, link a local build. Nothing here is committed:
+**Assets.** None to deploy: the pinned `@coasys/ad4m-connect` fetches the executor's files itself,
+from the `@coasys/ad4m-executor` package of its own commit or version — the pkg.pr.new snapshot of
+the ad4m pin when the pin is a snapshot (the sha is baked into connect's dist), else the npm
+tarball of its version. `webExecutor.assetBaseUrl` remains the override should a deploy ever need
+one; nothing sets it.
+
+To try a connect change that is not released, link a local build. Nothing here is committed:
 
 ```bash
-# in your ad4m checkout, on a branch with #2100
-cd connect && pnpm install && pnpm build && pnpm run build:web-executor
-# needs web-executor/pkg/web: bash scripts/web-executor/build.sh web (see connect/README)
+# in your ad4m checkout
+cd connect && pnpm install && pnpm build
+# pin the executor the same way the snapshot publish does: build with
+# AD4M_EXECUTOR_SNAPSHOT=<your-ad4m-commit> so the dist reads that commit's pkg.pr.new snapshot
 
 # in this repo
 node scripts/link-local-connect.mjs /path/to/ad4m   # or AD4M_CHECKOUT=/path/to/ad4m
@@ -64,23 +71,18 @@ cd apps/we-web && pnpm dev                          # restart if it was running
 cd ../.. && node scripts/link-local-connect.mjs --unlink   # back to the pinned release
 ```
 
-The script symlinks `apps/we-web/node_modules/@coasys/ad4m-connect` to `<ad4m>/connect` and copies
-`connect/dist/ad4m-web-executor/` (worker.js plus two Wasm files and the host shim, ~16 MB) to
-`public/ad4m-web-executor/`, which `.gitignore` leaves out. `pnpm install` undoes the symlink.
+The script symlinks `apps/we-web/node_modules/@coasys/ad4m-connect` to `<ad4m>/connect`.
+`pnpm install` undoes the symlink.
 
-**Assets.** The connector sets `webExecutor.assetBaseUrl` to `<BASE_URL>ad4m-web-executor/`, so
-the files are found from any route (`/space/<id>` included). A deploy must put the four files
-there, or change `WEB_EXECUTOR_OPTIONS` in `src/platform/ad4mConnector.ts` to a CDN. One tab per
-origin runs the executor and the others reach it, so every tab must use these same settings;
-`ad4mConnector.ts` is the only place WE calls `getAd4mConnect`.
+**What changes in the app.** In browser mode the agent owns its executor, and Connect says so:
+`core.capabilities` answers the operator's grant and `core.operator` is true — the connector
+forwards both rather than reading a token that does not exist — and there is no connection URL
+(`connection()` is absent).
 
-**What changes in the app.** In browser mode the agent owns its executor: the connector passes
-`operator: true` and every capability, rather than reading a token that does not exist, and has no
-connection URL (`connection()` is `null`).
-
-**CSP.** No change needed: `script-src` already has `'wasm-unsafe-eval'` and `blob:` (language
-bundles), `worker-src 'self'` covers worker.js, and the Wasm is fetched from `'self'`. Checked with
-the production build and the `_headers` policy on every response, worker.js included.
+**CSP.** No change needed: `script-src` already has `'wasm-unsafe-eval'` and `blob:` (the Worker
+script, run from a blob: URL since a Worker cannot come from another origin), `worker-src 'self'
+blob:` covers it, and `connect-src` already reaches the package host (`https:`). Checked with the
+production build and the `_headers` policy on every response.
 
 **Limits.** Embedded apps (iframes such as Flux) cannot reach an executor in a Worker of this tab
 yet: they get a URL or the shell's WebSocket proxy, and neither leads there. In browser mode the
