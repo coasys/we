@@ -15,7 +15,7 @@
 import Ad4mConnect from '@coasys/ad4m-connect/core';
 import type { BackendConnector, BackendInitResult, GuestJoinTarget } from '@we/app-shell/shared';
 import { parseGuestLink } from '@we/app-shell/shared';
-import { capabilitiesFromToken, createAd4mBackendPorts } from '@we/backend-ad4m';
+import { createAd4mBackendPorts } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
 export type { GuestJoinTarget };
@@ -61,7 +61,9 @@ export function createGuestConnector(hostUrl: string): BackendConnector {
       });
 
       const client = await core.connectAsGuest(hostUrl);
-      const capabilities = capabilitiesFromToken(core.token);
+      // The grant inside the token the node handed out, read by Connect (`null` when the token is
+      // no readable grant — unknown, which the ports treat as "could be anything").
+      const capabilities = core.capabilities;
 
       return {
         client,

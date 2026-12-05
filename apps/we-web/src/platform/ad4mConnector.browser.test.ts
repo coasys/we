@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   options: [] as Options[],
   mode: 'browser' as string | undefined,
   token: '',
+  operator: true,
+  capabilities: null as unknown,
   multiUserCalls: 0,
 }));
 
@@ -49,6 +51,14 @@ vi.mock('@coasys/ad4m-connect', () => ({
       get token() {
         return state.token;
       },
+      // What Connect answers in this mode — the operator's grant in the browser, the token's at a
+      // node. The connector forwards it; which answer is right is Connect's own test.
+      get operator() {
+        return state.operator;
+      },
+      get capabilities() {
+        return state.capabilities;
+      },
       // Connect keeps its default localhost URL in browser mode; nothing listens there.
       baseUrl: 'http://localhost:12000',
       port: 12000,
@@ -63,6 +73,9 @@ vi.mock('@coasys/ad4m-connect', () => ({
 const GRANT = 'eyJhbGciOiJFUzI1NiJ9.eyJjYXBhYmlsaXRpZXMiOnsiY2FwYWJpbGl0aWVzIjpbXX19.c2ln';
 const IMPORT_TIMEOUT = 30_000;
 
+/** The operator's grant, as Connect's `capabilities` answers it for the in-tab executor. */
+const ALL = [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }];
+
 beforeEach(() => {
   state.options = [];
   state.multiUserCalls = 0;
@@ -74,30 +87,40 @@ afterEach(() => {
 });
 
 describe('ad4mConnector in browser mode', () => {
-  it('is the operator with every capability, without reading the token', { timeout: IMPORT_TIMEOUT }, async () => {
-    const { ad4mConnector, ALL_CAPABILITIES } = await import('./ad4mConnector');
-    state.mode = 'browser';
-    state.token = '';
+  it(
+    'forwards the operator grant Connect answers, without reading the token',
+    { timeout: IMPORT_TIMEOUT },
+    async () => {
+      const { ad4mConnector } = await import('./ad4mConnector');
+      state.mode = 'browser';
+      state.token = '';
+      state.operator = true;
+      state.capabilities = ALL;
 
-    await ad4mConnector.initialize({} as never);
+      await ad4mConnector.initialize({} as never);
 
-    const options = state.options.at(-1)!;
-    expect(options.operator).toBe(true);
-    expect(options.administersNode).toBe(true);
-    expect(options.capabilities).toEqual(ALL_CAPABILITIES);
-    // A single-user executor in this tab: no round trip asking whether it is shared.
-    expect(state.multiUserCalls).toBe(0);
-  });
+      const options = state.options.at(-1)!;
+      expect(options.operator).toBe(true);
+      expect(options.administersNode).toBe(true);
+      expect(options.capabilities).toEqual(ALL);
+      // A single-user executor in this tab: no round trip asking whether it is shared.
+      expect(state.multiUserCalls).toBe(0);
+    },
+  );
 
-  it('stays the operator even if Connect holds a grant', { timeout: IMPORT_TIMEOUT }, async () => {
-    const { ad4mConnector, ALL_CAPABILITIES } = await import('./ad4mConnector');
+  it('forwards Connect’s answer even when Connect holds a grant', { timeout: IMPORT_TIMEOUT }, async () => {
+    // The token may still say "grant" (it is not the session's authority — the Worker socket is
+    // the operator), so the connector must not read it: it forwards `core.operator`/`capabilities`.
+    const { ad4mConnector } = await import('./ad4mConnector');
     state.mode = 'browser';
     state.token = GRANT;
+    state.operator = true;
+    state.capabilities = ALL;
 
     await ad4mConnector.initialize({} as never);
 
     expect(state.options.at(-1)!.operator).toBe(true);
-    expect(state.options.at(-1)!.capabilities).toEqual(ALL_CAPABILITIES);
+    expect(state.options.at(-1)!.capabilities).toEqual(ALL);
   });
 
   it('has no connection URL and forwards nothing to embedded apps', { timeout: IMPORT_TIMEOUT }, async () => {
@@ -121,6 +144,9 @@ describe('ad4mConnector in node mode (unchanged)', () => {
     const { ad4mConnector } = await import('./ad4mConnector');
     state.mode = 'node';
     state.token = GRANT;
+    // What Connect answers for a grant token (its own decode is tested on the ad4m side).
+    state.operator = false;
+    state.capabilities = [];
 
     const result = await ad4mConnector.initialize({} as never);
 
