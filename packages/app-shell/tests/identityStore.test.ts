@@ -205,7 +205,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         sessionReads();
         identity = createIdentityStore({ reactivity, platform, sessionStore: sessionStub });
-        deviceStore = createDeviceStore({ reactivity, toasts, sessionStore: sessionStub, identityStore: identity });
+        deviceStore = createDeviceStore({
+          reactivity,
+          platform,
+          toasts,
+          sessionStore: sessionStub,
+          identityStore: identity,
+        });
       }),
     );
     return { identity, devices: deviceStore };
@@ -1166,6 +1172,39 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await deviceStore.removeMaster()).toBe('done');
       await flush();
       expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
+    });
+
+    it('reads whether a key has ended against the host’s clock', async () => {
+      const END = 4_000_000_000;
+      platform = createTestPlatform({ now: () => (END + 60) * 1000 });
+      const ending = devices.map((d) => (d.keyId === 'd2' ? { ...d, expires: END } : d));
+      setPorts({ identity: backend({ did: DID, events: [incept, add], devices: ending }).port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.valid])).toEqual([
+        ['d1', true],
+        ['d2', false],
+      ]);
+    });
+
+    it('leaves a bot key out of the devices: Bots manages it', async () => {
+      const botKey: DeviceKeyView = {
+        keyId: 'd3',
+        sign: 'z6MkBot',
+        author: 'did:key:z6MkBot',
+        thisDevice: false,
+        addedSeq: 2,
+        unlinkedSeq: null,
+        revokedSeq: null,
+        bot: { can: ['read', 'write'], expires: 4_000_000_000 },
+        expires: 4_000_000_000,
+      };
+      setPorts({ identity: backend({ did: DID, events: [incept, add], devices: [...devices, botKey] }).port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => d.keyId)).toEqual(['d1', 'd2']);
     });
   });
 

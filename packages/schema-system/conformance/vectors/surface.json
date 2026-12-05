@@ -19,6 +19,7 @@
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
     "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself",
+    "bots": "See the bots that act for you and what they did, and change, pause or revoke what each may do, and revoke its key",
     "spaces": "See which spaces you're in"
   },
   "tiers": {
@@ -61,6 +62,7 @@
       "clipboard",
       "keys",
       "devices",
+      "bots",
       "spaces"
     ]
   },
@@ -2117,6 +2119,9 @@
     "shellStore.rememberShellPath": {
       "wiring": true
     },
+    "shellStore.shellPage": {
+      "wiring": true
+    },
     "shellStore.viewPath": {
       "wiring": true
     },
@@ -2983,6 +2988,146 @@
     "deviceStore.removeServer": {
       "group": "devices",
       "kind": "action"
+    },
+    "botStore.available": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.canAdd": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.bots": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.loaded": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.error": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.created": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.createError": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.creating": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.selected": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.editor": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.conflict": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.saving": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.activity": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.activityLoaded": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.hasOlder": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.loadingOlder": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.refresh": {
+      "wiring": true
+    },
+    "botStore.addBot": {
+      "group": "bots",
+      "kind": "action"
+    },
+    "botStore.create": {
+      "group": "bots",
+      "kind": "action"
+    },
+    "botStore.dismissCreated": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.select": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.close": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.toggleSpace": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.toggleAction": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.setDays": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.resetDraft": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
+    },
+    "botStore.saveGrant": {
+      "group": "bots",
+      "kind": "action"
+    },
+    "botStore.pause": {
+      "group": "bots",
+      "kind": "action"
+    },
+    "botStore.resume": {
+      "group": "bots",
+      "kind": "action"
+    },
+    "botStore.revoke": {
+      "group": "bots",
+      "kind": "action",
+      "destructive": true
+    },
+    "botStore.keyRevokeError": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.revoking": {
+      "group": "bots",
+      "kind": "state"
+    },
+    "botStore.loadOlder": {
+      "group": "bots",
+      "kind": "action",
+      "ambient": true
     },
     "workflowStore.workflowsAvailable": {
       "group": "content",

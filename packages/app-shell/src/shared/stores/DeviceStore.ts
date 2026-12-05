@@ -30,6 +30,7 @@ import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type DeviceRow, deviceRows, lastRotation, type RequestRow, requestRows } from '../identityRows';
+import type { PlatformPort } from '../platform/port';
 import type { Toasts } from '../toasts';
 import type { IdentitySession, IdentityStore } from './IdentityStore';
 
@@ -205,11 +206,14 @@ export interface DeviceStore {
 
 export function createDeviceStore({
   reactivity,
+  platform,
   toasts,
   sessionStore: session,
   identityStore: identity,
 }: {
   reactivity: ReactivityPort;
+  /** The clock a device key's end is read against. */
+  platform: Pick<PlatformPort, 'now'>;
   /** Where a server ending this session is said, wherever the person is. */
   toasts: Pick<Toasts, 'error' | 'remove'>;
   sessionStore: IdentitySession;
@@ -286,7 +290,13 @@ export function createDeviceStore({
   // The record's names cannot have been read here then: whatever came is not this computer's to show.
   const names = () => (encMismatch() ? [] : (identity.custody()?.devices ?? []));
   const rows = memo(() =>
-    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog())),
+    deviceRows(
+      raw(),
+      names(),
+      identity.custody()?.endedHolders ?? [],
+      lastRotation(identity.keyLog()),
+      Math.floor(platform.now() / 1000),
+    ),
   );
   // The words go to the custody service, which the `recoveryWords` capability says is here.
   const words = () => session.identityCapabilities().recoveryWords && identity.canChange();
