@@ -36,7 +36,9 @@ export const CANVAS_VIEW_LOCALS: Record<'collapsed' | 'within' | 'sizeByWeight' 
 
 /** What the canvas seed is handed as `view`. */
 export const CANVAS_VIEW_SEED: SchemaProp = {
-  $: '{ collapsed: local.collapsed, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
+  // Tree cards never take the dot form: `TREE_CARD_STYLE` would leave them at full size but with the
+  // dot rule's `contentMinZoom`, showing only a label.
+  $: `{ collapsed: local.collapsed, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: ${TREE_ON} ? false : local.dots } }`,
 };
 
 /**

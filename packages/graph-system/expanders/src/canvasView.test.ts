@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyView,
   canvasView,
   cardShape,
   childCounts,
@@ -78,5 +79,28 @@ describe('canvas view', () => {
       { id: 'q', parent: 'p' },
     ];
     expect(visibleCards(cyc, new Set(['p']), D)).toEqual(new Set(['p']));
+  });
+
+  it('keeps the smallest card of an all-collapsed parent cycle drawn', () => {
+    const cyc: ViewCard[] = [{ id: 'q', parent: 'p' }, { id: 'p', parent: 'q' }, { id: 'z' }];
+    expect(visibleCards(cyc, new Set(['p', 'q']), D)).toEqual(new Set(['p', 'z']));
+  });
+
+  it('forwards signalsCount so signalWeight counts it', () => {
+    const nodes = [{ id: 'we-graph://entity/d/T/a', data: { signalsCount: 3 } }];
+    const out = applyView(nodes, [], { config: { dots: true, signalWeight: 1, dotMaxWeight: 0 } });
+    expect(out.nodes[0].data).toMatchObject({ viewForm: 'card' });
+    const none = applyView(nodes, [], { config: { dots: true, signalWeight: 0, dotMaxWeight: 0 } });
+    expect(none.nodes[0].data).toMatchObject({ viewForm: 'dot' });
+  });
+
+  it('stands the nearest drawn ancestor in for a focus a collapse hid', () => {
+    const nodes: { id: string; data?: Record<string, unknown> }[] = [
+      { id: 'we-graph://entity/d/T/a', data: {} },
+      { id: 'we-graph://entity/d/T/b', data: { origin: 'a' } },
+      { id: 'we-graph://entity/d/T/c', data: { origin: 'b' } },
+    ];
+    const out = applyView(nodes, [], { collapsed: ['a'], focus: 'c' });
+    expect(out.nodes.map((n) => n.data?.inFocus)).toEqual([true]);
   });
 });

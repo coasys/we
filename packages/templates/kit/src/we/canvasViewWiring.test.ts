@@ -41,6 +41,13 @@ describe('the canvas view, wired', () => {
     });
   });
 
+  it('never asks for dots in tree mode', () => {
+    const seed = (CANVAS_VIEW_SEED as { $: string }).$;
+    const local = { collapsed: [], within: '', sizeByWeight: false, dots: true };
+    expect(run(seed, { local: { ...local, treeMode: true } })).toMatchObject({ config: { dots: false } });
+    expect(run(seed, { local: { ...local, treeMode: false } })).toMatchObject({ config: { dots: true } });
+  });
+
   it('draws a card in the box the seed sized, with the collapse badge; a dot without content', () => {
     const rules = [{ style: { shape: 'card', width: 200, height: 140, content: 'record' } }, ...CANVAS_VIEW_STYLE];
     const draw = (n: GraphNode) => nodeVisual(n, resolveStyle(n, rules as never) as never, {} as never);

@@ -115,6 +115,21 @@ export function visibleCards(
     }
     if (!hidden) visible.add(id);
   }
+  // A parent cycle whose cards are all collapsed would hide itself entirely, with no badge left to
+  // reopen it. Keep the smallest id of each such cycle drawn.
+  const done = new Set<string>();
+  for (const id of [...ids].sort()) {
+    if (visible.has(id) || done.has(id)) continue;
+    const cycle = [id];
+    let p = parentOf.get(id);
+    while (p && p !== id && cycle.length <= ids.size) {
+      cycle.push(p);
+      p = parentOf.get(p);
+    }
+    if (p !== id) continue; // not on a cycle
+    cycle.forEach((c) => done.add(c));
+    if (!cycle.some((c) => visible.has(c))) visible.add([...cycle].sort()[0]);
+  }
   return visible;
 }
 
@@ -190,7 +205,9 @@ export function applyView<N extends ViewNode, E extends ViewEdge>(
   const cards: ViewCard[] = nodes.map((n) => {
     const origin = n.data?.origin;
     const parent = typeof origin === 'string' && present.has(origin) && origin !== ids.get(n.id) ? origin : undefined;
-    return { id: ids.get(n.id)!, ...(parent ? { parent } : {}) };
+    const count = n.data?.signalsCount;
+    const signals = typeof count === 'number' ? count : undefined;
+    return { id: ids.get(n.id)!, ...(parent ? { parent } : {}), ...(signals !== undefined ? { signals } : {}) };
   });
   const collapsed = new Set(view.collapsed ?? []);
   const drawn = canvasView(cards, collapsed, config);
@@ -199,6 +216,18 @@ export function applyView<N extends ViewNode, E extends ViewEdge>(
   if (view.focus && present.has(view.focus)) {
     inFocus.add(view.focus);
     const parentOf = new Map(cards.map((c) => [c.id, c.parent]));
+    if (!drawn.has(view.focus)) {
+      // Focus on a card a collapse has hidden: the nearest drawn ancestor stands in for it, so the
+      // canvas never dims every card it draws.
+      const seen = new Set([view.focus]);
+      for (let p = parentOf.get(view.focus); p && !seen.has(p); p = parentOf.get(p)) {
+        seen.add(p);
+        if (drawn.has(p)) {
+          inFocus.add(p);
+          break;
+        }
+      }
+    }
     for (const card of cards) {
       const seen = new Set<string>([card.id]);
       for (let p = parentOf.get(card.id); p && !seen.has(p); p = parentOf.get(p)) {
