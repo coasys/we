@@ -41,7 +41,7 @@ export function neighbourhoodUriOf(input: string): string {
   } else if (raw.toLowerCase().startsWith(SCHEME)) {
     id = raw.slice(SCHEME.length);
   }
-  if (!id || !/^[A-Za-z0-9._-]{1,128}$/.test(id)) {
+  if (!id || !/^[A-Za-z0-9._-]{1,128}$/.test(id) || !/[A-Za-z0-9]/.test(id)) {
     // Named so the shell can tell an address problem from a transport failure by identity.
     const error = new Error(
       `join: "${raw}" is not a neighbourhood address. Expected a share link, a neighbourhood:// address, or the id.`,

@@ -98,9 +98,12 @@ export function isAllowedGuestHost(candidate: string): boolean {
   return isLoopback(url.hostname) || isPrivateNetwork(url.hostname);
 }
 
-/** What a space id is made of: a dataset id or neighbourhood CID, `[A-Za-z0-9._-]`, bounded. */
+/**
+ * What a space id is made of: a dataset id or neighbourhood CID, `[A-Za-z0-9._-]`, bounded, with at
+ * least one letter or digit, so `.` and `..` never become a path segment in `/space/ID`.
+ */
 export function isSpaceId(id: string): boolean {
-  return /^[A-Za-z0-9._-]{1,128}$/.test(id);
+  return /^[A-Za-z0-9._-]{1,128}$/.test(id) && /[A-Za-z0-9]/.test(id);
 }
 
 /** `decodeURIComponent` throws on a stray `%`. A link that cannot be read is not a link. */

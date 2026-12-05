@@ -64,6 +64,14 @@ describe('sharedIdOf', () => {
   });
 });
 
+describe('neighbourhoodUriOf', () => {
+  it('refuses an id made only of dots, which would be a path segment, not a space', () => {
+    for (const raw of ['..', 'neighbourhood://.', 'https://we.example/space/..'])
+      expect(() => neighbourhoodUriOf(raw)).toThrow(/not a neighbourhood address/);
+    expect(neighbourhoodUriOf('neighbourhood://Qm.hood')).toBe('neighbourhood://Qm.hood');
+  });
+});
+
 describe('sharingOptions', () => {
   it('reads an older executor that lists bare addresses, and drops anything with none', async () => {
     const client = mockClient([HOLOCHAIN]);
