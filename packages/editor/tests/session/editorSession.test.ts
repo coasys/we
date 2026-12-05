@@ -54,7 +54,14 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
   });
 
   function mount(
-    options: { screen?: TemplateSchema; firstScreenOpen?: boolean; now?: number; owned?: (id: string) => boolean } = {},
+    options: {
+      screen?: TemplateSchema;
+      firstScreenOpen?: boolean;
+      now?: number;
+      owned?: (id: string) => boolean;
+      /** An agent on the backend, recording what it is handed. */
+      agentRuns?: unknown[];
+    } = {},
   ) {
     const { signal, untrack } = reactivity;
     const told: string[] = [];
@@ -131,7 +138,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
           made.push({ ...schema, ...(where === 'space' ? { _fromSpace: 'space-1' } : {}) } as TemplateSchema);
           return true;
         },
-        storedAt: () => undefined,
+        storedAt: (t) => (options.agentRuns ? { dataset: 'ds', recordId: `rec-${t.id}` } : undefined),
         writtenElsewhere: async (_t, run) => ({ result: await run(), stored: undefined }),
         onReplacedUnderSession: (p) => {
           probe = p;
@@ -156,7 +163,13 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
         opened: (theme) => ({ ...theme, overrides: '{"opened":true}' }),
         rebased: (theme, preset) => ({ ...theme, css: `/* ${preset ?? 'none'} */` }),
       },
-      assistant: { languageModel: () => languageModel as never, agents: () => undefined },
+      assistant: {
+        languageModel: () => languageModel as never,
+        agents: () =>
+          options.agentRuns
+            ? ({ run: async (request: unknown) => (options.agentRuns!.push(request), { text: 'Done.' }) } as never)
+            : undefined,
+      },
       chats: {
         home: () => 'root',
         about: async (templateId) => {
@@ -245,6 +258,21 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     expect(edit.target()).toMatchObject({ kind: 'view', id: made[0].id });
     expect(session.isEditingTemplate()).toBe(true);
     expect(session.editView('no-such-view')).toBe(false);
+  });
+
+  it('hands a page’s edit to the backend’s agent, and keeps a view’s for its own loop', async () => {
+    const agentRuns: unknown[] = [];
+    const { session, made } = mount({ agentRuns });
+    session.enterTemplateEditing();
+    await session.sendMessage('Make the header blue');
+    expect(agentRuns).toHaveLength(1);
+
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
+    await session.confirmPicker('Map', 'map', 'space');
+    expect(session.editView(made[0].id!)).toBe(true);
+    await session.sendMessage('Change the heading');
+    // Not handed over: a backend's released tools can be older than view slots.
+    expect(agentRuns).toHaveLength(1);
   });
 
   it('opens a session on the template on screen and docks the chat; a built-in offers its fork instead', () => {

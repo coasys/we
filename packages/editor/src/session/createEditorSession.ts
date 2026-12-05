@@ -901,6 +901,13 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   async function sendViaAgent(text: string): Promise<boolean> {
     const agents = host.assistant.agents();
     const template = edit.template();
+    /*
+      Not a view: the editor's own loop edits one. A backend carries a released copy of the template
+      tools, which can be older than this editor, and one older than view slots refuses every change
+      to a view that says what it draws in today's form (a list of subjects) — a heading's text
+      included. The editor validates with its own build, which reads the form it writes.
+    */
+    if (template.meta?.role === 'view') return false;
     const stored = agents && !isReadOnly() ? templates.storedAt(template) : undefined;
     if (!agents || !stored) return false;
 
