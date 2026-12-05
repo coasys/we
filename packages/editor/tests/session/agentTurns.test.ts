@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { agentTurns, type PanelMessage } from '../../src/session/agentTurns';
+import { agentTurns, framedRequest, type PanelMessage } from '../../src/session/agentTurns';
 
 describe('the conversation an agent is sent', () => {
   it('is what was said, in order, the request last', () => {
@@ -37,5 +37,30 @@ describe('the conversation an agent is sent', () => {
       { role: 'assistant', content: '', status: 'streaming' },
     ];
     expect(agentTurns(messages, 'Colour the bylines')).toEqual([{ role: 'user', text: 'Colour the bylines' }]);
+  });
+});
+
+describe('the request as the agent is handed it', () => {
+  it('says a view is being edited, what it is handed, and that the request is a change to it', () => {
+    const framed = framedRequest(
+      {
+        meta: {
+          name: 'Channel view',
+          role: 'view',
+          draws: [{ subject: 'record', entity: 'CollectionBlock', kind: 'channel' }],
+        },
+      },
+      'please list the users in the space in this view',
+    );
+    expect(framed).toContain('the view "Channel view"');
+    expect(framed).toContain('handed a channel as `subject`');
+    expect(framed).toContain('as a change to make to it');
+    expect(framed.endsWith('please list the users in the space in this view')).toBe(true);
+  });
+
+  it('names a whole template as a template', () => {
+    expect(framedRequest({ meta: { name: 'Coasys' } }, 'Make the header blue')).toMatch(
+      /^This conversation edits the template "Coasys"\./,
+    );
   });
 });

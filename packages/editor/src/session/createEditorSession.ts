@@ -32,7 +32,7 @@ import {
 
 import type { ChatMessage, ChatSummary, EditorSession, EditorSessionHost } from '../hostTypes';
 import { deepClone } from '../utils';
-import { agentTurns } from './agentTurns';
+import { agentTurns, framedRequest } from './agentTurns';
 import { isEditorChord, pressEditorChord } from './editorChord';
 import { createThemeDraft } from './themeDraft';
 
@@ -899,7 +899,7 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
       const { result, stored: after } = await templates.writtenElsewhere(template, () =>
         agents.run({
           dataset: stored.dataset,
-          turns: agentTurns(messages(), text),
+          turns: agentTurns(messages(), framedRequest(template, text)),
           about: { entity: 'Template', id: stored.recordId },
           mayEdit: true,
         }),
