@@ -7,3 +7,7 @@ target/
 !/fixtures/coasys/README.md
 /we-data/tests/vectors/locale_compare.json
 /we-app/tests/coasys/
+# egui_kittest writes these next to a baseline when a snapshot differs.
+**/tests/snapshots/*.new.png
+**/tests/snapshots/*.diff.png
+**/tests/snapshots/*.old.png
