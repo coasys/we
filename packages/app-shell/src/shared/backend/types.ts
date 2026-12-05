@@ -100,6 +100,16 @@ export interface BackendInitResult {
    */
   guest?: boolean;
   /**
+   * Why embedded apps (iframes such as Flux) cannot reach this backend, when they cannot. The shell
+   * shows this text in place of the iframe instead of mounting an app that would wait for
+   * credentials that never come.
+   *
+   * Set by the web connector when ADAM runs inside this tab (ADAM Connect's browser mode): the
+   * executor lives in a Worker of this page and has no URL an iframe could open. Absent everywhere
+   * else.
+   */
+  embedsUnavailable?: string;
+  /**
    * End this app's connection to the backend, for backends where the session *is* the connection.
    *
    * Supplied by the connector rather than sitting on a port, because it is the connector that knows

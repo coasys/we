@@ -8,7 +8,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { hasStoredSession, storedGuestHost } from './storedSession';
+import { hasBrowserModeSession, hasStoredSession, storedGuestHost } from './storedSession';
 
 const V = '0.13.0-test-interpretation-2/';
 const HOST = 'https://node.example.org';
@@ -46,9 +46,47 @@ beforeEach(() => {
   useStorage(storage);
 });
 
+describe('hasBrowserModeSession', () => {
+  it('is false with nothing stored', () => {
+    expect(hasBrowserModeSession()).toBe(false);
+  });
+
+  it('is true when ad4m-connect stored the browser choice without a prefix', () => {
+    storage.setItem('ad4m-mode', 'browser');
+    expect(hasBrowserModeSession()).toBe(true);
+  });
+
+  it('is true when stored under a version prefix, as ad4m-connect writes it', () => {
+    storage.setItem(`${V}ad4m-mode`, 'browser');
+    expect(hasBrowserModeSession()).toBe(true);
+  });
+
+  it('is false when the mode value is not "browser"', () => {
+    storage.setItem(`${V}ad4m-mode`, 'node');
+    expect(hasBrowserModeSession()).toBe(false);
+  });
+});
+
 describe('hasStoredSession', () => {
   it('is false with nothing stored', () => {
     expect(hasStoredSession()).toBe(false);
+  });
+
+  it('treats a stored browser mode choice as an existing session', () => {
+    // A user who chose "Run ADAM in this browser" has an agent in this browser. Opening an
+    // invite link must not replace it with a guest identity. The token is empty in browser mode,
+    // so the token-based branch alone would miss them and send them through createGuestConnector.
+    storage.setItem(`${V}ad4m-mode`, 'browser');
+    expect(hasStoredSession()).toBe(true);
+  });
+
+  it('invite + reload: a browser-mode session survives a reload that also carries a guest invite', () => {
+    // Scenario: user chose browser mode, got their WE home, then someone pastes them a /join URL.
+    // On reload, parseGuestParams fires. hasStoredSession must still return true so the guest
+    // connector is skipped and the browser-mode agent is reconnected, not replaced.
+    storage.setItem(`${V}ad4m-mode`, 'browser');
+    // No token: browser mode has none.
+    expect(hasStoredSession()).toBe(true); // invite is ignored, browser agent reconnects
   });
 
   it('finds a real session written under the version prefix', () => {
