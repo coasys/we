@@ -3,7 +3,7 @@
  *
  * A tap reports the pointer arriving and nothing reports it leaving, so the rail that opened on
  * hover opened under the first tap and stayed open over the page that tap led to. Below the `sm`
- * breakpoint (`shellStore.narrowWindow`) it now opens only from the button in its top square, and
+ * breakpoint (`layoutStore.narrowWindow`) it now opens only from the button in its top square, and
  * every row that goes somewhere closes it on the way. A desktop window keeps the hover rail and
  * WE's mark: every one of these is gated on `narrowWindow`, so nothing here reaches a desktop.
  */
@@ -34,7 +34,7 @@ function walk(node: unknown, out: Node[] = []): Node[] {
 
 const nodes = walk(sidebar);
 const props = (n: Node) => (n.props ?? {}) as Node;
-const narrow = { $: 'shellStore.narrowWindow' };
+const narrow = { $: 'layoutStore.narrowWindow' };
 const closeOnPhone = { $if: { condition: narrow, then: { $setLocal: 'expanded', value: false } } };
 
 /** What a press does, as a list, whether a node says it as one handler or several. */
@@ -44,7 +44,7 @@ const handlers = (value: unknown): unknown[] => (Array.isArray(value) ? value : 
 function goesSomewhere(list: unknown[]): boolean {
   return list.some((h) => {
     const invoke = (h as { $invoke?: string }).$invoke ?? '';
-    return /openShellView|navigate|activateApp|selectSpace|joinSpace|createSpace/.test(invoke);
+    return /openView|navigate|activateApp|selectSpace|joinSpace|createSpace/.test(invoke);
   });
 }
 
@@ -58,13 +58,13 @@ describe('the sidebar at phone width', () => {
     expect(props(menu!).onClick).toEqual({ $toggleLocal: 'expanded' });
     expect(props(menu!).label).toEqual({ $: "local.expanded ? 'Close menu' : 'Open menu'" });
     // The desktop branch is WE's mark, opening About, as it always was.
-    expect(JSON.stringify(props(header!).else)).toContain('landing-page');
+    expect(JSON.stringify(props(header!).else)).toContain('"$invoke":"shell.openView","args":["about"]');
   });
 
   it('does not open the rail under the pointer', () => {
     const shell = nodes.find((n) => props(n).onMouseEnter !== undefined);
     expect(props(shell!).onMouseEnter).toEqual({
-      $if: { condition: { $: '!shellStore.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
+      $if: { condition: { $: '!layoutStore.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
     });
   });
 

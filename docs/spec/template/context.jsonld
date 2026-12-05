@@ -21,6 +21,7 @@
     "props": "we:props",
     "$localState": { "@id": "we:localState", "@type": "@json" },
     "$queries": { "@id": "we:queries", "@type": "@json" },
+    "leaveGuard": { "@id": "we:leaveGuard", "@type": "@json" },
     "styles": { "@id": "we:styles", "@type": "@json" },
     "theme": { "@id": "we:theme", "@type": "@json" },
     "meta": { "@id": "we:meta", "@type": "@json" }

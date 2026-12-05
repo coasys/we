@@ -69,7 +69,7 @@ function ChatStores(props: ParentProps) {
   const chatStore = createChatStore({
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
-    shellStore: stores.shellStore!,
+    layoutStore: stores.layoutStore!,
   });
   return (
     <StoreRegistryContext.Provider value={{ ...stores, chatStore }}>{props.children}</StoreRegistryContext.Provider>

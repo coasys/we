@@ -34,6 +34,7 @@
 //! its params are read from the line's own text into a step input that wipes its secrets when
 //! dropped, read or not. `tests/step_input_wipe.rs` checks no freed block keeps one.
 
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -204,7 +205,7 @@ pub enum Read {
 ///
 /// The buffer is allocated once at [`MAX_LINE`] and a read never asks for more, so it never moves,
 /// which would leave a copy behind in the allocation it left. A line read is moved out whole and
-/// wiped when its request has been answered; a line too long is wiped as it is read.
+/// wiped when its request has been read from it; a line too long is wiped as it is read.
 pub struct Lines {
     buf: Zeroizing<Vec<u8>>,
     /// Reading to the end of a line already refused as too long.
@@ -230,7 +231,14 @@ impl Lines {
         if !ended && read > 0 && self.buf.len() < MAX_LINE {
             return Ok(Read::Partial);
         }
-        let end = !ended && read == 0;
+        // A full buffer holds a whole line only when input ends there. Looking takes nothing from
+        // `input`, and a look cut short is made again: a full buffer reads no more.
+        let end = !ended
+            && if self.buf.len() == MAX_LINE {
+                input.fill_buf().await?.is_empty()
+            } else {
+                read == 0
+            };
         if !ended && !end {
             // Full, and no newline yet.
             self.buf.zeroize();
@@ -272,8 +280,9 @@ where
                         continue;
                     }
                     let (custody, tx) = (custody.clone(), tx.clone());
+                    let answered = answer(custody, line);
                     tokio::spawn(async move {
-                        let _ = tx.send(answer(&custody, &line).await);
+                        let _ = tx.send(answered.await);
                     });
                 }
                 Ok(Read::TooLong) => {
@@ -348,50 +357,78 @@ struct StepParams {
     input: StepInput,
 }
 
-/// The answer line to one request line.
-async fn answer(custody: &CustodyHandle, line: &[u8]) -> String {
-    let not_json = || json!({ "id": null, "error": "not JSON" }).to_string();
-    let Ok(line) = std::str::from_utf8(line) else {
-        return not_json();
-    };
-    // Checked whole first, so a line that is not JSON is told apart from one that is not a request.
-    if serde_json::from_str::<&RawValue>(line).is_err() {
-        return not_json();
-    }
-    let request = match serde_json::from_str::<Request>(line) {
-        Ok(request) => request,
-        Err(_) => {
-            let id = serde_json::from_str::<IdOnly>(line).map_or(Value::Null, |only| only.id);
-            return json!({ "id": id, "error": "not a request" }).to_string();
+/// The answer line to one request line. The request is read and the line dropped before this
+/// returns: a line can hold the 12 words or a passphrase, and the answer can be minutes away.
+fn answer<L: AsRef<[u8]>>(custody: CustodyHandle, line: L) -> impl Future<Output = String> {
+    let read = read_request(line.as_ref());
+    drop(line);
+    async move {
+        let (id, asked) = match read {
+            Ok(read) => read,
+            Err(refused) => return refused,
+        };
+        let result = match asked {
+            Ok(call) => call.run(&custody).await,
+            Err(error) => Err(error),
+        };
+        match result {
+            Ok(result) => json!({ "id": id, "result": result }),
+            Err(error) => json!({ "id": id, "error": error }),
         }
-    };
-    match call(custody, &request.method, request.params).await {
-        Ok(result) => json!({ "id": request.id, "result": result }),
-        Err(error) => json!({ "id": request.id, "error": error }),
+        .to_string()
     }
-    .to_string()
 }
 
-async fn call(
-    custody: &CustodyHandle,
-    method: &str,
-    params: Option<&RawValue>,
-) -> Result<Value, String> {
-    let fail = |e: crate::CustodyError| e.to_string();
-    let result = match method {
-        "publicState" => serde_json::to_value(custody.public_state().await.map_err(fail)?),
-        "start" => {
-            let StartParams { step } = params_of(method, params)?;
-            serde_json::to_value(Shown::of(custody.start(step).await.map_err(fail)?))
-        }
-        "step" => {
-            let StepParams { input } = params_of(method, params)?;
-            serde_json::to_value(Shown::of(custody.step(input).await.map_err(fail)?))
-        }
-        "cancel" => serde_json::to_value(custody.cancel().await.map(Shown::of)),
-        _ => return Err(format!("unknown method `{method}`")),
-    };
-    result.map_err(|e| e.to_string())
+/// The id of the request on `line` and what it asks for, or why its method or params are refused.
+/// `Err` is the whole answer to a line that is not a request.
+fn read_request(line: &[u8]) -> Result<(Value, Result<Call, String>), String> {
+    let not_json = || json!({ "id": null, "error": "not JSON" }).to_string();
+    let line = std::str::from_utf8(line).map_err(|_| not_json())?;
+    // Checked whole first, so a line that is not JSON is told apart from one that is not a request.
+    if serde_json::from_str::<&RawValue>(line).is_err() {
+        return Err(not_json());
+    }
+    let request = serde_json::from_str::<Request>(line).map_err(|_| {
+        let id = serde_json::from_str::<IdOnly>(line).map_or(Value::Null, |only| only.id);
+        json!({ "id": id, "error": "not a request" }).to_string()
+    })?;
+    let asked = Call::read(&request.method, request.params);
+    Ok((request.id, asked))
+}
+
+/// A request's method with its params, borrowing nothing from its line.
+enum Call {
+    PublicState,
+    Start(IdentityStep),
+    Step(StepInput),
+    Cancel,
+}
+
+impl Call {
+    fn read(method: &str, params: Option<&RawValue>) -> Result<Call, String> {
+        Ok(match method {
+            "publicState" => Call::PublicState,
+            "start" => Call::Start(params_of::<StartParams>(method, params)?.step),
+            "step" => Call::Step(params_of::<StepParams>(method, params)?.input),
+            "cancel" => Call::Cancel,
+            _ => return Err(format!("unknown method `{method}`")),
+        })
+    }
+
+    async fn run(self, custody: &CustodyHandle) -> Result<Value, String> {
+        let fail = |e: crate::CustodyError| e.to_string();
+        let result = match self {
+            Call::PublicState => serde_json::to_value(custody.public_state().await.map_err(fail)?),
+            Call::Start(step) => {
+                serde_json::to_value(Shown::of(custody.start(step).await.map_err(fail)?))
+            }
+            Call::Step(input) => {
+                serde_json::to_value(Shown::of(custody.step(input).await.map_err(fail)?))
+            }
+            Call::Cancel => serde_json::to_value(custody.cancel().await.map(Shown::of)),
+        };
+        result.map_err(|e| e.to_string())
+    }
 }
 
 /// The params of `method`, with an error that never repeats them.
@@ -561,6 +598,63 @@ mod tests {
             assert_eq!(lines.buf.capacity(), MAX_LINE);
         }
         assert_eq!(seen, ["first\r", "", "<too long>", "second"]);
+    }
+
+    /// A last line with no newline is a line up to the longest one, and too long past it.
+    #[tokio::test]
+    async fn a_last_line_of_exactly_the_longest_length_is_read_and_one_byte_more_is_not() {
+        for (length, expected) in [(MAX_LINE, "line"), (MAX_LINE + 1, "<too long>")] {
+            let text = "y".repeat(length);
+            let mut input = tokio::io::BufReader::with_capacity(7, text.as_bytes());
+            let mut lines = Lines::default();
+            let mut seen = Vec::new();
+            loop {
+                match lines.read(&mut input).await.unwrap() {
+                    Read::Line(line) => {
+                        assert_eq!(line.len(), length);
+                        seen.push("line");
+                    }
+                    Read::TooLong => seen.push("<too long>"),
+                    Read::Partial => {}
+                    Read::End => break,
+                }
+                assert_eq!(lines.buf.capacity(), MAX_LINE);
+            }
+            assert_eq!(seen, [expected], "{length}");
+        }
+    }
+
+    /// A request line can hold a passphrase: it is dropped (and so wiped) once its request is read,
+    /// not kept while custody works on the step.
+    #[tokio::test]
+    async fn a_request_line_is_dropped_before_its_answer_is_awaited() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        struct Watched(&'static str, Arc<AtomicBool>);
+        impl AsRef<[u8]> for Watched {
+            fn as_ref(&self) -> &[u8] {
+                self.0.as_bytes()
+            }
+        }
+        impl Drop for Watched {
+            fn drop(&mut self) {
+                self.1.store(true, Ordering::SeqCst);
+            }
+        }
+
+        for text in [
+            r#"{"id":1,"method":"step","params":{"input":{"kind":"passphrase","passphrase":"p","confirm":"p"}}}"#,
+            r#"{"id":1,"method":"start","params":{"step":{"kind":"create"}}}"#,
+            r#"{"id":1,"method":"publicState"}"#,
+            r#"{"id":1,"method":"cancel"}"#,
+            r#"{"id":1}"#,
+        ] {
+            let dropped = Arc::new(AtomicBool::new(false));
+            let answered = answer(custody(), Watched(text, dropped.clone()));
+            assert!(dropped.load(Ordering::SeqCst), "{text}");
+            let answer: Value = serde_json::from_str(&answered.await).unwrap();
+            assert_eq!(answer["id"], 1, "{text}");
+        }
     }
 
     fn env(vars: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {

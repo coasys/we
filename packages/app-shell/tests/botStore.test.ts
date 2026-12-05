@@ -33,6 +33,8 @@ let changeOutcome: 'done' | 'cancelled' | 'failed' = 'done';
 let changeError = '';
 // What a finished key revoke does to the bot as the port reads it.
 let onChange: (change: IdentityChange) => void = () => undefined;
+// The host's clock, in milliseconds: the real one unless a test sets another.
+let clock = Date.now();
 
 import { BOT_LOG_PAGE, type BotStore, createBotStore } from '../src/shared/stores/BotStore';
 
@@ -133,6 +135,7 @@ function mount(): BotStore {
     disposers.push(dispose);
     store = createBotStore({
       reactivity: solidReactivity,
+      platform: { now: () => clock },
       sessionStore: sessionStore as never,
       identityStore: identityStore as never,
       spaceStore: spaceStore as never,
@@ -153,6 +156,24 @@ const entry = (id: number, allowed: boolean): BotActivityView => ({
   refusal: allowed ? null : 'bot-grant',
 });
 
+const HOST_NOW = 4_000_000_000;
+
+describe('the host’s clock', () => {
+  it('counts a grant’s days from it, not from the machine’s own', async () => {
+    const fake = fakePort();
+    clock = HOST_NOW * 1000;
+    setPorts({ identity: { bots: fake.port } });
+    const store = mount();
+    await settle();
+    store.select(BOT);
+    store.toggleSpace(SHARED);
+    store.toggleAction('read');
+    store.setDays('1');
+    expect(await store.saveGrant()).toBe(true);
+    expect(fake.sent[0].expires).toBe(HOST_NOW + 86_400);
+  });
+});
+
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
 });
@@ -165,6 +186,7 @@ beforeEach(() => {
   changeOutcome = 'done';
   changeError = '';
   onChange = () => undefined;
+  clock = Date.now();
 });
 
 describe('botStore', () => {

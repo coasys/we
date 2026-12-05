@@ -105,6 +105,36 @@ impl Parts {
     }
 }
 
+/// What an answer says when the request could not be removed from the box (the desktop's words).
+const NOT_REMOVED: &str = "The request wasn't removed and may still show in Requests.";
+
+/// What an answer's screen says did not follow: the record's change, and the request's removal.
+/// The answer stands either way, so neither is an error. `None` when both followed.
+fn answered_note(answered: requests::Answered) -> Option<String> {
+    let late = |done: &str, record: Result<u64, ClientError>| {
+        record
+            .err()
+            .map(|e| format!("{done} Your device list shows this after its next change. ({e})"))
+    };
+    let (record, deleted) = match answered {
+        requests::Answered::MasterSent { sent, deleted } => {
+            (late("Master key sent.", sent.record), deleted)
+        }
+        requests::Answered::Revoked { revoked, deleted } => {
+            (late("Devices removed.", revoked.record), deleted)
+        }
+        // Only an answer with the words rotates, which the phone does not take.
+        requests::Answered::Rotated { rotated, deleted } => {
+            (late("Master key replaced.", rotated.record), deleted)
+        }
+    };
+    let left = deleted.err().map(|e| format!("{NOT_REMOVED} ({e})"));
+    match (record, left) {
+        (Some(record), Some(left)) => Some(format!("{record} {left}")),
+        (record, left) => record.or(left),
+    }
+}
+
 /// `ClientError` as the app sees it.
 pub(crate) fn phone_error(e: ClientError) -> PhoneKeyError {
     match e {
@@ -125,6 +155,11 @@ pub(crate) fn phone_error(e: ClientError) -> PhoneKeyError {
         ClientError::OfferEnded(reason) => ended(reason),
         ClientError::NotAKeeper(key) => PhoneKeyError::NotAKeeper { key },
         ClientError::NeedsWords => PhoneKeyError::NeedsWords,
+        // The vault's compare-and-set refused this flow (the desktop's words).
+        ClientError::SignedMeanwhile { .. } => PhoneKeyError::Refused {
+            reason: "Another change to your identity finished first. Nothing was sent. Try again."
+                .into(),
+        },
         other => PhoneKeyError::Refused {
             reason: other.to_string(),
         },
@@ -580,24 +615,10 @@ impl PhoneIdentity {
             &OsRandom,
         ))
         .map_err(phone_error)?;
-        let note = |what: &str, e: ClientError| format!("{what} ({e})");
-        let note = match answered {
-            requests::Answered::MasterSent(sent) => sent
-                .record
-                .err()
-                .map(|e| note("Master key sent. Your device list shows this after its next change.", e)),
-            requests::Answered::Revoked(revoked) => revoked
-                .record
-                .err()
-                .map(|e| note("Devices removed. Your device list shows this after its next change.", e)),
-            requests::Answered::Rotated { deleted, .. } => deleted
-                .err()
-                .map(|e| note("Master key replaced. The request may still show on your other devices until it expires.", e)),
-        };
         Ok(AnswerView {
             kind: request_kind(&request.body).to_string(),
             device,
-            note,
+            note: answered_note(answered),
         })
     }
 
@@ -729,5 +750,50 @@ impl PhoneIdentity {
         ))
         .ok()
         .map(|_| fixed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ad4m_identity_client::flows::master::Sent;
+
+    fn sent(record: Result<u64, ClientError>, deleted: Result<(), ClientError>) -> Option<String> {
+        answered_note(requests::Answered::MasterSent {
+            sent: Sent {
+                message_id: "m1".into(),
+                record,
+            },
+            deleted,
+        })
+    }
+
+    #[test]
+    fn a_flow_that_signed_second_is_told_to_try_again() {
+        match phone_error(ClientError::SignedMeanwhile { seq: 3 }) {
+            PhoneKeyError::Refused { reason } => assert_eq!(
+                reason,
+                "Another change to your identity finished first. Nothing was sent. Try again."
+            ),
+            other => panic!("a refusal, not {other:?}"),
+        }
+    }
+
+    // The answer stands whatever did not follow it, and each part that did not is said: the
+    // record's change, and a request that stays in the box.
+    #[test]
+    fn an_answer_says_what_did_not_follow_it() {
+        let late = || ClientError::Step("later");
+        assert_eq!(sent(Ok(2), Ok(())), None);
+        let left = sent(Ok(2), Err(late())).unwrap();
+        assert!(left.starts_with(NOT_REMOVED), "{left}");
+        let unlisted = sent(Err(late()), Ok(())).unwrap();
+        assert!(unlisted.starts_with("Master key sent."), "{unlisted}");
+        assert!(!unlisted.contains(NOT_REMOVED), "{unlisted}");
+        let both = sent(Err(late()), Err(late())).unwrap();
+        assert!(
+            both.starts_with("Master key sent.") && both.contains(NOT_REMOVED),
+            "{both}"
+        );
     }
 }

@@ -186,7 +186,7 @@ export function sectionsContext(preamble: string, reference: string): PreparedCo
                 stores: {
                   type: 'array',
                   items: { type: 'string' },
-                  description: 'Profile namespaces or store names, e.g. "navigation" or "spaceStore".',
+                  description: 'Contract namespaces or store names, e.g. "navigation" or "spaceStore".',
                 },
               },
               required: ['stores'],
@@ -217,7 +217,7 @@ interface Entries {
 /** Component entries start `- name (Kind)`, `- name — description` or a bare `- name`. */
 const COMPONENT_ENTRY = /^- ([A-Za-z][\w-]*)(?: \(| —|$)/;
 /**
- * Entries start with the name a template writes and what it is — `navigation (the navigation profile,
+ * Entries start with the name a template writes and what it is — `navigation (the navigation contract,
  * 1.0.0):`, `spaceStore (WE-host-only):` — and are asked for by that name.
  */
 const STORE_ENTRY = /^([a-z]\w*)(?: \([^)]*\))?:$/;
@@ -334,7 +334,7 @@ function componentsIn(node: unknown, found = new Set<string>()): Set<string> {
 }
 
 /**
- * Profile namespaces and stores named anywhere in the template or the request, as written — a store
+ * Contract namespaces and stores named anywhere in the template or the request, as written — a store
  * by its name alone (`spaceStore`), a namespace by a member read off it (`navigation.params`), since
  * a namespace is often an ordinary word.
  */
@@ -346,6 +346,9 @@ function storesIn(known: ReadonlySet<string>, ...texts: string[]): Set<string> {
   }
   return found;
 }
+
+/** The most of a budget any one reference entry may take. */
+const ENTRY_SHARE = 0.25;
 
 /** The component and store entries a request implicates, as `selectReference` picks them. */
 export interface SelectedReference {
@@ -364,8 +367,9 @@ export interface SelectedReference {
  *
  * This is what makes a small model edit well. Given the entries up front it uses them; left to ask,
  * it does not — on a 4B, 0.1 reference calls a case against Sonnet's 1.2 (`aiInfra.ts`). `budget`
- * caps the entries' characters, since on a large template "every component it uses" is most of the
- * registry; what the cap leaves out is named, so it is still one lookup away.
+ * caps the characters of the entries and of the intro to each section they come from, since on a
+ * large template "every component it uses" is most of the registry; what the cap leaves out is
+ * named, so it is still one lookup away.
  */
 export function selectReference(
   reference: string,
@@ -386,7 +390,16 @@ export function selectReference(
     What fits the budget is decided with the request's own words first — they say what the change is
     about, where the template's tags only say what it might touch — and stores before components'
     long tail. The entries then come out in the order `lookup` has always written them.
+
+    No one entry may take more than a share of the budget. A store's entry can run to nearly the
+    whole of it, and taken greedily it would leave out every component the template uses; named
+    instead, it is still one lookup away, and the components a change most often touches still fit.
+
+    A section's intro is printed above its first entry, so it is paid for with that entry. The stores
+    intro lists every host contract's members, and grows with each contract a host adds; left out of
+    the count, it pushed the answer past its budget by however much it had grown.
   */
+  const largest = budget * ENTRY_SHARE;
   const priority: [Entries, string][] = [
     ...named.map((name): [Entries, string] => [components, name]),
     ...[...wantedStores].map((name): [Entries, string] => [stores, name]),
@@ -394,15 +407,18 @@ export function selectReference(
   ];
   const kept = new Set<string>();
   const omitted: string[] = [];
+  const opened = new Set<Entries>();
   let left = budget;
   for (const [from, name] of priority) {
     const key = `${from === stores ? 's' : 'c'}:${name}`;
     const entry = from.entries.get(name);
     if (!entry || kept.has(key) || omitted.includes(name)) continue;
-    if (entry.length > left) omitted.push(name);
+    const cost = entry.length + (opened.has(from) ? 0 : from.intro.length);
+    if (cost > left || entry.length > largest) omitted.push(name);
     else {
       kept.add(key);
-      left -= entry.length;
+      opened.add(from);
+      left -= cost;
     }
   }
   const pick = (from: Entries, names: Set<string>, prefix: string) =>
@@ -460,7 +476,7 @@ export function lookupContext(
             stores: {
               type: 'array',
               items: { type: 'string' },
-              description: 'Profile namespaces or store names, e.g. "navigation" or "spaceStore".',
+              description: 'Contract namespaces or store names, e.g. "navigation" or "spaceStore".',
             },
             sections: { type: 'array', items: { type: 'string', enum: Object.keys(LOOKUP_SECTIONS) } },
           },

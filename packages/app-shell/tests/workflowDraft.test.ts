@@ -5,6 +5,7 @@
 import { validateWorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
+import { finalStates } from '../src/shared/kernels/workflowLanes';
 import {
   addBranch,
   addException,
@@ -24,7 +25,6 @@ import {
   stateNameOf,
   type WorkflowDraft,
 } from '../src/shared/workflowDraft';
-import { finalStates } from '../src/shared/workflowLanes';
 
 const ok = (edit: DraftEdit): WorkflowDraft => {
   if (isRefusal(edit)) throw new Error(edit.refused);

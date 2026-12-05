@@ -1,7 +1,7 @@
 /**
  * Which sections a space has, resolved — as pure functions.
  *
- * Pure for the reason `dockGeometry` is: this is the part with real edge cases and no way to see
+ * Pure for the reason the dock layout kernel is: this is the part with real edge cases and no way to see
  * them in a render. A section list that silently drops an id, loses its order, or hands two views
  * the same segment produces a page that looks fine and navigates wrongly, and the difference between
  * right and wrong is never visible on screen — only in the list.

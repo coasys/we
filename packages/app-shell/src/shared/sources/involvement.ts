@@ -58,7 +58,7 @@ export interface InvolvementKindInput {
 
 export interface InvolvementOptions {
   rows?: InvolvementRowInput[] | null;
-  /** `spaceStore.involvementTypes` — withdrawn kinds included, since somebody may still hold one. */
+  /** `vocabulary.involvementKinds` — withdrawn kinds included, since somebody may still hold one. */
   types?: InvolvementKindInput[] | null;
   /**
    * The viewer, for `answers`, and to lead `dids` when they are in it: `identity.ownDids` (every DID

@@ -8,7 +8,6 @@
  * reads hold. Then the backend answers, the real run lands, and the stored rows say the same.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import type { LivePage, LiveQuery } from '@we/backend-shared';
 import {
   getEntity,
   getEntityForDataset,
@@ -17,15 +16,15 @@ import {
   withPredictions,
 } from '@we/entities';
 import { POLLS_MANIFEST } from '@we/module-polls';
+import type { LivePage, LiveQuery } from '@we/query';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createBoardActions } from '../src/shared/boards';
 import { createRecordCanvas } from '../src/shared/stores/records/canvas';
 import { createRecordConnections } from '../src/shared/stores/records/connections';
 import { canvasChildren, operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 const ME = 'did:test:me';
 
@@ -165,16 +164,12 @@ describe('drawn before any read answers', () => {
     const pool = await follow('TaskBlock', { order: { createdAt: 'asc' } });
     const reads = holdReads(['CollectionBlock', 'TaskBlock']);
 
-    const actions = createBoardActions({
-      operations: testOperations,
-      dataset: () => handle as never,
-      invoker: () => ME,
-      offeredStates: () => [],
-      notify: (message) => {
-        throw new Error(message);
-      },
-    });
-    const moved = actions.moveCardToColumn(todo.id, done.id, task.id);
+    // A drop where nothing asks for agreement: the move is the one write, with the arrangement.
+    const moved = testOperations.invoke(
+      'core.moveCard',
+      { to: done.id, from: todo.id, card: task.id },
+      { dataset: handle, invoker: ME },
+    );
     const arranged = (id: string) => (columns().find((row) => row.id === id)?.arranges ?? []) as string[];
     expect(await until(() => arranged(done.id).includes(task.id))).toBe(true);
     expect(arranged(todo.id)).not.toContain(task.id);
@@ -240,6 +235,7 @@ describe('drawn before any read answers', () => {
     const two = await backend('TaskBlock').create(handle, { title: 'Two' });
     const reactivity = createTestReactivity();
     const sessionStore = { me: () => ({ did: ME }) } as never;
+    runTestOperationsAs(sessionStore);
     const context = {
       reactivity,
       toasts: { info: () => 0, success: () => 0, warning: () => 0, error: () => 0 },
@@ -247,15 +243,16 @@ describe('drawn before any read answers', () => {
       datasetStore: {
         currentDataset: () => ({ id: 'ds-drawn', handle, name: 'Drawn' }),
         currentDatasetEntities: () => [],
+        currentDatasetEntitiesLoaded: () => true,
         datasets: () => [],
       } as never,
       operations: testOperations,
-      runOp: operationRunner(sessionStore, testOperations),
+      runOp: operationRunner(testOperations),
     };
-    const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [] } });
+    const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [], shapesLoaded: () => true } });
     const connections = createRecordConnections({ ...context, kinds });
     const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
-    await canvas.placeOnCanvas(CANVAS, one.id, 'TaskBlock', 10, 10);
+    await canvas.writePlacement(CANVAS, one.id, 'TaskBlock', 10, 10);
 
     // The canvas's reads: its placements with their cards, and the lines from the cards it draws.
     const placements = await follow('Placement', {
@@ -267,14 +264,14 @@ describe('drawn before any read answers', () => {
     await follow('TaskBlock', {});
     const reads = holdReads(['Placement', 'Relationship', 'TaskBlock']);
 
-    const styling = canvas.setCardStyle(CANVAS, one.id, 'color', 'danger-100');
+    const styling = canvas.stylePlacement(CANVAS, one.id, { color: 'danger-100' });
     expect(await until(() => placements()[0]?.color === 'danger-100')).toBe(true);
     expect(reads.answered()).toBe(0);
 
     const drawing = connections.connect(
       handle,
       { source: one.id, sourceType: 'TaskBlock', target: two.id, targetType: 'TaskBlock' },
-      { key: await connections.keyFor(handle, { id: one.id, type: 'TaskBlock' }, { id: two.id, type: 'TaskBlock' }) },
+      await connections.titlesFor(handle, { id: one.id, type: 'TaskBlock' }, { id: two.id, type: 'TaskBlock' }),
     );
     expect(await until(() => lines().some((row) => row.target === two.id))).toBe(true);
     expect(reads.answered()).toBe(0);

@@ -1,4 +1,5 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { BRAND_NAME } from '@we/template-kit';
 
 import forBuilders from '../assets/CTAv1/ForBuilders.jpg';
 import forCommunities from '../assets/CTAv1/ForCommunitiesLarge.jpg';
@@ -1525,7 +1526,7 @@ const weAboutPage: SchemaNode = {
               props: {
                 text: 'Back to WE',
                 variant: 'soft',
-                onClick: { $invoke: 'shellStore.closeShellView', args: [] },
+                onClick: { $invoke: 'shell.closeView', args: [] },
               },
             },
           ],
@@ -1536,7 +1537,7 @@ const weAboutPage: SchemaNode = {
 };
 
 /**
- * The About page of an app that brings its own brand (`templateStore.brand`): its mark, its name and
+ * The About page of an app that brings its own brand (`appearance.brand`): its mark, its name and
  * what it says about itself. WE's page is about WE, so a whitelabelled app gets its own here rather
  * than WE's marketing.
  */
@@ -1555,25 +1556,25 @@ const brandAboutPage: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'templateStore.brand.mark' },
+                condition: { $: 'appearance.brand.mark' },
                 then: {
                   type: 'we-image',
-                  props: { src: { $: 'templateStore.brand.mark' }, alt: '', width: '96px', height: '96px' },
+                  props: { src: { $: 'appearance.brand.mark' }, alt: '', width: '96px', height: '96px' },
                 },
               },
             },
             {
               type: 'we-text',
               props: { variant: 'heading-xl', tag: 'h1', textAlign: 'center' },
-              children: [{ $: 'templateStore.brand.name' }],
+              children: [{ $: BRAND_NAME }],
             },
           ],
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'templateStore.brand.about' },
-            then: { type: 'we-markdown', props: { content: { $: 'templateStore.brand.about' } } },
+            condition: { $: 'appearance.brand.about' },
+            then: { type: 'we-markdown', props: { content: { $: 'appearance.brand.about' } } },
           },
         },
       ],
@@ -1589,7 +1590,7 @@ export const landingPageTemplate: TemplateSchema = {
   children: [
     {
       type: '$if',
-      props: { condition: { $: 'templateStore.brand.active' }, then: brandAboutPage, else: weAboutPage },
+      props: { condition: { $: 'appearance.brand.active' }, then: brandAboutPage, else: weAboutPage },
     },
   ],
 };

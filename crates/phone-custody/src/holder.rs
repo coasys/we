@@ -149,6 +149,10 @@ fn await_command(
     }
 }
 
+/// The linked screen's note for a master key that did not reach the new device.
+const MASTER_NOT_SENT: &str =
+    "The master key couldn't be sent. On that device, use Ask for master key.";
+
 #[allow(clippy::too_many_arguments)]
 fn run(
     parts: &Parts,
@@ -228,10 +232,10 @@ fn run(
         let mut notes = Vec::new();
         let master_sent = match linked.master {
             Some(Ok(_)) => true,
+            // The phone runs no push retry (`flows::master::retry_pushes`), listed or not, so
+            // it promises none: the new device asks for the key.
             Some(Err(e)) => {
-                notes.push(format!(
-                    "The master key wasn't sent yet. It's sent again later. ({e})"
-                ));
+                notes.push(format!("{MASTER_NOT_SENT} ({e})"));
                 false
             }
             None => false,

@@ -161,7 +161,7 @@ interface RailShellBase {
    * For a touch screen. A tap is reported as the pointer arriving, and nothing reports it leaving
    * until the next tap lands somewhere else, so a hover rail on a phone opens under the first press
    * and stays open over the page it led to. An expression, because it is a fact about the window
-   * rather than about the rail (WE's sidebar passes `shellStore.narrowWindow`): below it, put a
+   * rather than about the rail (WE's sidebar passes `layoutStore.narrowWindow`): below it, put a
    * control in the `header` carrying `{ $toggleLocal: 'expanded' }`. Leaving still closes the rail,
    * which on a touch screen is the next press landing outside it.
    *
@@ -352,7 +352,7 @@ export function railButton(opts: RailButtonOptions): SchemaNode {
  * One row of a `railShell`. Every row on a rail is one of these, including a module's launcher: a
  * module's own button part (`notes.toggleButton`) is a plain icon button for anywhere, and placed on a
  * rail it neither labels itself when the rail opens nor matches the rows around it. Draw the launcher
- * as a row instead — `onClick: { $invoke: 'spaceStore.launchModule', args: ['notes:main'] }`.
+ * as a row instead — `onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] }`.
  */
 export interface RailItemOptions {
   label: Content;

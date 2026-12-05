@@ -226,6 +226,27 @@ describe('the write check', () => {
     });
   });
 
+  it('leaves what moving work into a state asks for to whoever administers the space, under any preset', async () => {
+    const open = (me: string) => setup(me, { ...standing, policy: OPEN_POLICY });
+    const review = () => ({ author: 'did:admin', name: 'Review', approvals: 2, approverKind: 'reviewer' });
+    const edit = (data: Record<string, unknown>, entity = 'TaskState') =>
+      write({ entity, kind: 'edit', id: 's1', data, record: review });
+    // Everything else a member may do under `open`, renaming the state included.
+    await expect(open('did:ann')(edit({ name: 'Checking' }))).resolves.toBeUndefined();
+    await expect(open('did:ann')(edit({ name: 'Checking', approvals: 2 }))).resolves.toBeUndefined();
+    for (const data of [{ approvals: 0 }, { approverKind: '' }, { evidence: [{ entity: 'comment' }] }]) {
+      await expect(open('did:ann')(edit(data))).rejects.toMatchObject({
+        refusal: { reason: 'not-permitted', action: 'TaskState.edit' },
+      });
+      await expect(open('did:admin')(edit(data))).resolves.toBeUndefined();
+    }
+    await expect(
+      open('did:ann')(write({ entity: 'TaskState', kind: 'delete', id: 's1', record: review })),
+    ).rejects.toThrow(PolicyRefusal);
+    await expect(open('did:ann')(edit({ taskWorkflowRule: 'next' }, 'Space'))).rejects.toThrow(PolicyRefusal);
+    await expect(open('did:ann')(edit({ name: 'Garden' }, 'Space'))).resolves.toBeUndefined();
+  });
+
   it('does not judge a write to anything that is not a space', async () => {
     await expect(setup('did:muted', null)(write({}))).resolves.toBeUndefined();
   });

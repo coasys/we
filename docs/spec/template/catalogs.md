@@ -11,14 +11,15 @@ the format ([How the format evolves](degradation-and-versioning.md#how-the-forma
 The vocabulary every host provides, all of it. A template that names only the core catalog draws the
 same on every conforming host.
 
-| Part                          | What it holds                                                                                              |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Layout components             | `Column`, `Row`, `Grid`, `Card`, `Canvas` and the other components of the design system's component layer. |
-| Controls and primitives       | `we-button`, `we-input`, `we-select`, `we-text`, `we-icon` and every other `we-` element.                  |
-| Design-system props           | The layout and style props every component and primitive takes (`gap`, `p`, `width`, `tone`, `*UpProps`).  |
-| Tokens and colour roles       | The spacing, radius, type, colour and motion scales, and the roles a theme maps colours to.                |
-| Theme parameters and families | What a node's `theme` and a theme may set.                                                                 |
-| Transitions                   | The effects of `enterTransition` and `exitTransition` ([Transitions](blocks.md#transitions)).              |
+| Part                          | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout components             | `Column`, `Row`, `Grid`, `Card`, `Canvas` and the other components of the design system's component layer.                                                                                                                                                                                                                                                                                                                                          |
+| Controls and primitives       | `we-button`, `we-input`, `we-select`, `we-text`, `we-icon` and every other `we-` element.                                                                                                                                                                                                                                                                                                                                                           |
+| A record form                 | `RecordForm`: a form for making one record of any kind, drawn by the host from the kind's row of `entities.declared` (the `records` function catalog's `recordForm`) and saved through the template's own `ops.core.createRecord`, or `ops.core.connectRecords` for a connection, under the template's grants. A host provides it where it provides `entities` and those operations. What is typed into it is the form's own: no contract holds it. |
+| Design-system props           | The layout and style props every component and primitive takes (`gap`, `p`, `width`, `tone`, `*UpProps`).                                                                                                                                                                                                                                                                                                                                           |
+| Tokens and colour roles       | The spacing, radius, type, colour and motion scales, and the roles a theme maps colours to.                                                                                                                                                                                                                                                                                                                                                         |
+| Theme parameters and families | What a node's `theme` and a theme may set.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Transitions                   | The effects of `enterTransition` and `exitTransition` ([Transitions](blocks.md#transitions)).                                                                                                                                                                                                                                                                                                                                                       |
 
 Where each part is listed today is in the footer of this section. The design-system props and the
 tokens have vectors of their own (`style.json`, `tokens/*.json`, [Conformance](conformance.md#the-files)).
@@ -61,7 +62,9 @@ Everything else a template may name belongs to an extension catalog, which a hos
   (`meta.panels` entries naming `module`) and its components. Each module is a catalog of its own.
 - **Engines** — a graph's expanders and layouts, a globe's layers: the names a component's
   configuration props accept.
-- **Host functions** — computation a host registers ([Host functions](expressions.md#host-functions)).
+- **Function catalogs** — computation a host lends to expressions, in named, versioned sets
+  ([Host functions](expressions.md#host-functions); the catalogs: [Function catalogs](../host-functions/catalogs.md)).
+  A module may lend functions of its own, named with its id first.
 - **Foreign elements** — custom elements outside `we-` that a deployment names (a library's chart).
 - **Block content types** — the kinds of content a composer stores and draws.
 
@@ -75,16 +78,18 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "profiles": ["navigation", "view-state"], "modules": ["call"], "optionalModules": ["flux"] }
+"requires": { "contracts": ["navigation", "view-state"], "optionalContracts": ["shell"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"] }
 ```
 
-| Key               | Value                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles`        | The [capability profiles](../profiles/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                        |
-| `modules`         | The modules whose store (`modules.<id>.<member>`), parts (`$part`) or panels (`meta.panels` naming `module`) it names and cannot work without.    |
-| `optionalModules` | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works. |
+| Key                 | Value                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts`         | The [host contracts](../host-contracts/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                                      |
+| `optionalContracts` | The contracts whose members it names and does without where a host does not provide them, gating those parts on the namespace read whole (`{ "$": "shell" }`).   |
+| `functions`         | The [function catalogs](../host-functions/catalogs.md) whose functions it calls, by id (`calendar`, `reactions`). A catalog id is written here and nowhere else. |
+| `modules`           | The modules whose store (`modules.<id>.<member>`), parts (`$part`), panels (`meta.panels` naming `module`) or functions it names and cannot work without.        |
+| `optionalModules`   | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
 
-`requires` holds these three keys only; any other is an error, since a host cannot tell an extension
+`requires` holds these five keys only; any other is an error, since a host cannot tell an extension
 it may skip from one the template cannot work without. A module in both lists is required.
 
 **Absent, nothing is promised.** A template with no `requires` is written for one host (in WE, WE's
@@ -93,15 +98,22 @@ own), may name whatever that host offers, and is checked as before.
 **Written, it is a promise a host reads before drawing.** A validator MUST then report as an error:
 
 - a module the template names that neither `modules` nor `optionalModules` lists;
-- when `profiles` is written, a profile whose namespace the template names that `profiles` does not
-  list, and an id in `profiles` that is not a profile.
+- when `contracts` or `functions` is written, a function catalog the template calls that `functions`
+  does not list, and an id in `functions` that is not a catalog. A call names a catalog whether it is
+  written `f(x)` or `x.f()`; a core function or a renderer's own names none;
+- when `contracts` is written, a contract whose namespace the template names that neither `contracts`
+  nor `optionalContracts` lists, and an id in `contracts` that is not a contract;
+- wherever `optionalContracts` is written, an id in it that is not a contract.
 
-**Writing `profiles` declares the template portable**: it runs on any host that provides those
-profiles and modules. A validator SHOULD warn about every [host-only](../profiles/README.md#we-host-only)
-member such a template uses, since it would not run elsewhere. `profiles: []` is a template that
-needs no profile at all, only records and operations. `modules` written alone keeps the older
+**Writing `contracts` declares the template portable**: it runs on any host that provides those
+contracts and modules. A validator MUST report each [host-only](../host-contracts/README.md#we-host-only)
+member such a template uses as an error, since it would not run elsewhere; a deployment MAY hold its
+own templates to a recorded baseline while they convert, a count per member that a template may not
+rise above and is lowered as uses are converted away, and MAY require every space and view template it
+ships to write `contracts`. `contracts: []` is a template that
+needs no contract at all, only records and operations. `modules` written alone keeps the older
 meaning — a template for its own host saying which modules it leans on — and does not declare the
-template portable.
+template portable; nor does `functions` written alone.
 
 A host that lacks a module a template's `modules` lists:
 
@@ -116,51 +128,62 @@ A module in `optionalModules` does none of this. A host MUST install the templat
 NOT report it as missing, and MUST NOT keep it on for the template's sake. Listing a module there
 only tells a validator the template names it knowingly.
 
-A validator that knows the deployment's modules reports a module in `modules` that it lacks.
+A validator that knows the deployment's modules reports as an error a module in `modules` that it
+lacks, and a member of a module's store (`modules.<id>.<member>`) that the module does not declare
+public; a module's store cannot stand in for a host member. It never reports a module in
+`optionalModules` as missing: what a template reads of one draws no value where it is absent.
+
+A contract in `optionalContracts` is the same promise for a contract. A host that does not provide it
+MUST still draw the template; reading the contract's namespace whole is then no value, where a host
+that provides it reads `true` ([Reach](expressions.md#reach)), so a template draws a button from
+`shell` only under `{ "$": "shell" }`. A contract in both lists is required.
 
 > **Why declare.** A host can walk the component types a template mounts, but a module named inside
-> an expression or a part is invisible to that walk, and a profile member reads as no value on a host
-> without the profile. A template that says what it needs lets a host refuse or warn before anything
+> an expression or a part is invisible to that walk, and a contract member reads as no value on a host
+> without the contract. A template that says what it needs lets a host refuse or warn before anything
 > is drawn, instead of degrading part by part, and lets a validator hold a shared template to what it
 > claims.
 
-> **Planned.** Versions in `profiles` (each profile at the version the template was written
-> against, once profiles leave draft), and `requires` for the other extension catalogs: engines, host
-> functions, foreign elements.
+> **Planned.** Versions in `contracts` and `functions` (each at the version the template was written
+> against, once they leave draft), and `requires` for the other extension catalogs: engines and
+> foreign elements.
 
 ---
 
 Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`TemplateMeta.requires`),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
-required modules), [`requires.ts`](../../../packages/schema-system/shared/src/profiles/requires.ts)
-(`catalogsNamedBy`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
-(refusal at install), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
+required modules, `withHostOnlyBaseline`), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
+(`catalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
+(`FUNCTION_CATALOGS`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
+(refusal at install), [`we-validate-schemas.ts`](../../../packages/schema-system/shared/src/cli/we-validate-schemas.ts)
+and [`portability-baseline.json`](../../../packages/schema-system/shared/portability-baseline.json)
+(WE's own templates, which must declare, and their baseline), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
 (`isUndefinedWeElement`).
-Pinned by: validate vectors `validate.requires.*`;
+Pinned by: validate vectors `validate.requires.*`, `validate.portable.*` and `validate.builtin.*`;
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
 [`templateAcceptance.test.ts`](../../../packages/app-shell/tests/templateAcceptance.test.ts).
 
-## Profiles
+## Contracts
 
-A **profile** is the part of a host's bag that is neither a store of a module nor the core library:
-the host state and actions a template reaches beyond records, queries and operations. Seven are
-specified, each a versioned member list with change events, in
-[Capability profiles](../profiles/README.md): `navigation`, `view-state`, `layout`, `presence`,
-`identity`, `space-settings` and `appearance`. A template writes each profile's members under the
-profile's namespace (`navigation.params`, `viewState.openPanel`, `spaceSettings.currentSpace`), never
+A **contract** is the part of a host's bag that is neither a store of a module nor the core library:
+the host state and actions a template reaches beyond records, queries and operations. Each is a
+versioned member list with change events, specified in [Host contracts](../host-contracts/README.md):
+`navigation`, `view-state`, `layout`, `presence`, `identity`, `space-settings`, `appearance`,
+`vocabulary`, `entities`, `workflows` and `shell`. A template writes each contract's members under the
+contract's namespace (`navigation.params`, `viewState.openPanel`, `spaceSettings.currentSpace`), never
 under a store. Each member keeps the [capability group](safety.md#capability-grants) that grants it.
 
 Beside them are the host values every host provides by name (`me`, the person viewing;
 `currentDataset`, the dataset on screen; the person's profile as `$agent` binds it) and the actions on
-records (`record.*`), specified with the format itself. A member a host offers outside every profile
-is [host-only](../profiles/README.md#we-host-only): a template naming one depends on that host, and a
+records (`record.*`), specified with the format itself. A member a host offers outside every contract
+is [host-only](../host-contracts/README.md#we-host-only): a template naming one depends on that host, and a
 validator says so.
 
 ---
 
-Implemented by: [`profiles.ts`](../../../packages/schema-system/shared/src/profiles/profiles.ts),
+Implemented by: [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts)
 (`withHostOnlyReport`).
-Pinned by: the profile vectors (`navigation.*`, `view-state.*` and the rest, in
-[`profiles.json`](../../../packages/schema-system/conformance/vectors/profiles.json)),
-[`profilesCoverage.test.ts`](../../../packages/schema-system/conformance/tests/profilesCoverage.test.ts).
+Pinned by: the contract vectors (`navigation.*`, `view-state.*` and the rest, in
+[`contracts.json`](../../../packages/schema-system/conformance/vectors/contracts.json)),
+[`contractsCoverage.test.ts`](../../../packages/schema-system/conformance/tests/contractsCoverage.test.ts).

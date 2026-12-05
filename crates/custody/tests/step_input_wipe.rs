@@ -1,11 +1,17 @@
 //! A word or passphrase a request line carries is wiped, not just freed, on the way through the
 //! sidecar: the line buffer, the request read from it, and a step input that is refused, malformed
-//! or never read. Every heap block freed while the sidecar serves is checked for the secret.
+//! or never read. Every heap block of bytes freed while the sidecar serves is checked for the
+//! secret.
 //!
-//! A test binary of its own, because it replaces the allocator. What it cannot see is outside the
-//! process (the window's fields, the host's IPC message) or not in this path: a string with JSON
-//! escapes in it is unescaped into serde_json's scratch buffer, which nothing wipes (the 12 words
-//! and a typed passphrase do not normally have any).
+//! A test binary of its own, because it replaces the allocator. Only blocks allocated with an
+//! alignment of 1 are read: those are the byte buffers (`String`, `Vec<u8>`), which have no
+//! padding, and the allocator zeroes every block it hands out, so each of their bytes is
+//! initialized. A larger alignment can hold padding, which must not be read.
+//!
+//! What it cannot see is a copy inside such a larger block, one outside the process (the window's
+//! fields, the host's IPC message) or one not in this path: a string with JSON escapes in it is
+//! unescaped into serde_json's scratch buffer, which nothing wipes (the 12 words and a typed
+//! passphrase do not normally have any).
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -21,16 +27,19 @@ const SECRET: &[u8] = b"wipe-me-correct-horse-battery-staple-0451";
 static WATCHING: AtomicBool = AtomicBool::new(false);
 static FREED_WITH_SECRET: AtomicUsize = AtomicUsize::new(0);
 
-/// The system allocator, counting the blocks freed with the secret still in them while watching.
+/// The system allocator, counting the byte blocks freed with the secret still in them while
+/// watching.
 struct Watching;
 
 unsafe impl GlobalAlloc for Watching {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        System.alloc(layout)
+        // Zeroed, so no byte of a block read in `dealloc` is uninitialized. `realloc` is the
+        // default one, which allocates through here too.
+        System.alloc_zeroed(layout)
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        if WATCHING.load(Ordering::SeqCst) && layout.size() >= SECRET.len() {
+        if WATCHING.load(Ordering::SeqCst) && layout.align() == 1 && layout.size() >= SECRET.len() {
             let block = std::slice::from_raw_parts(ptr, layout.size());
             if block.windows(SECRET.len()).any(|w| w == SECRET) {
                 FREED_WITH_SECRET.fetch_add(1, Ordering::SeqCst);
@@ -75,7 +84,12 @@ fn a_secret_in_a_request_line_is_wiped_whether_the_step_reads_it_or_not() {
         .enable_all()
         .build()
         .unwrap();
+    // The watch sees a byte buffer freed with the secret in it: without this, a count of none
+    // would prove nothing.
+    let unwiped = SECRET.to_vec();
     WATCHING.store(true, Ordering::SeqCst);
+    drop(unwiped);
+    assert_eq!(FREED_WITH_SECRET.swap(0, Ordering::SeqCst), 1);
     runtime.block_on(async {
         let custody = spawn(
             DesktopVault::new(Box::new(MemoryStore::new()), PendingIncepts::memory()),

@@ -39,6 +39,7 @@ const DOCUMENT_KEYS = [
   'routes',
   '$localState',
   '$queries',
+  'leaveGuard',
   '$defs',
   'id',
   'key',

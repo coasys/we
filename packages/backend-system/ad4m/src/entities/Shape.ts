@@ -54,7 +54,7 @@ export class Shape extends WeNode {
    * wrote them (v1 keeps edits additive, so every version reads all data); the field exists so
    * versioning strategies stay open — see the migration discussion in the model-authoring plan.
    */
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 1;
 
   /** Lineage: the `shapeId@version` this shape was copied or forked from, empty for an original. */

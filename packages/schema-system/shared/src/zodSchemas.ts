@@ -287,16 +287,8 @@ const zSetLocalToken = z.union([
   z.object({ $setLocal: z.string().min(1), merge: z.record(z.string(), z.unknown()) }).strict(),
 ]);
 const zTouchToken = z.object({ $touch: z.string().min(1) }).strict();
-// `'$scope'` is the one value defined: a field name here used to be accepted and then ignored, the
-// handler resetting the whole scope whatever it named. A refinement rather than a literal, so a
-// union of tokens reports this message rather than another branch's unrecognised key.
-const zResetLocalToken = z
-  .object({
-    $resetLocal: z
-      .string()
-      .refine((v) => v === '$scope', '$resetLocal resets the whole enclosing scope and takes only "$scope".'),
-  })
-  .strict();
+// `'$scope'` resets the whole scope; any other value names the one field to reset.
+const zResetLocalToken = z.object({ $resetLocal: z.string().min(1) }).strict();
 const zToggleLocalToken = z.object({ $toggleLocal: z.string().min(1) }).strict();
 const zToggleLocalInToken = z.object({ $toggleLocalIn: z.string().min(1), value: z.unknown() }).strict();
 const zCallLocalToken = z.object({ $callLocal: z.string().min(1) }).strict();
@@ -415,6 +407,8 @@ function schemaNodeShape() {
     styles: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
     $localState: zLocalStateDeclaration.optional(),
     $queries: zQueriesDeclaration.optional(),
+    // Ask before navigating away while `when` holds — see routing.md, "Leaving with unsaved work".
+    leaveGuard: z.object({ when: lazySchemaProp, message: z.string().optional() }).strict().optional(),
     // Root only in practice, but declared here because the shape is checked node by node.
     $defs: z.record(z.string(), lazySchemaNode).optional(),
     // Set when a shared shape was given a copy of its own — see `definitions.ts`.
@@ -517,10 +511,12 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     segment: z.string().optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
-    /** The profiles and modules (required and optional) this interface names. See `TemplateMeta.requires`. */
+    /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */
     requires: z
       .object({
-        profiles: z.array(z.string()).optional(),
+        contracts: z.array(z.string()).optional(),
+        optionalContracts: z.array(z.string()).optional(),
+        functions: z.array(z.string()).optional(),
         modules: z.array(z.string()).optional(),
         optionalModules: z.array(z.string()).optional(),
       })
@@ -625,6 +621,7 @@ export const zTemplateSchema: z.ZodType<TemplateSchema> = z
     schemaVersion: z.number().int().positive(),
     meta: zTemplateMeta,
     _fromSpace: z.boolean().optional(),
+    _fromStranger: z.boolean().optional(),
     source: z.object({ bundle: z.string(), version: z.string(), piece: z.string() }).strict().optional(),
   })
   .strict();
