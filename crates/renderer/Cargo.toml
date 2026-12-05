@@ -2,15 +2,52 @@
 # Solid one, that runs a WE bundle. Own workspace beside `crates/custody`, with its
 # own Cargo.lock; nothing here is published.
 #
+# Dependency direction, never the other way:
+#   we-expr <- we-screen <- we-template <- we-data
+#   we-metrics is a leaf below we-template.
+# we-expr, we-screen, we-template, we-data and we-metrics must build for
+# wasm32-unknown-unknown and must not depend on tokio.
+#
 # Recorded test fixtures are not in the tree: `scripts/fetch-fixtures.sh` writes
 # them, and `we-fixtures` gives tests one checked way to read them.
 [workspace]
 resolver = "2"
 members = [
     "we-fixtures",
+    "we-metrics",
+    "we-expr",
+    "we-screen",
+    "we-template",
+    "we-legacy",
+    "we-contracts",
+    "we-data",
+    "we-catalog",
+    "we-session",
+    "we-cli",
 ]
 
 [workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# `preserve_order` makes serde_json::Map an IndexMap, so object key order survives
+# a JSON round trip — the template language's objects keep insertion order, as in JS.
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+thiserror = "2"
+log = "0.4"
+async-trait = "0.1"
+unicode-normalization = "0.1"
+base64 = "0.22"
+smallvec = "1"
 sha2 = "0.10"
 
 we-fixtures = { path = "we-fixtures" }
+we-metrics = { path = "we-metrics" }
+we-expr = { path = "we-expr" }
+we-screen = { path = "we-screen" }
+we-template = { path = "we-template" }
+we-legacy = { path = "we-legacy" }
+we-contracts = { path = "we-contracts" }
+we-data = { path = "we-data" }
+we-catalog = { path = "we-catalog" }
+we-session = { path = "we-session" }
+we-cli = { path = "we-cli" }
