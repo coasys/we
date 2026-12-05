@@ -121,3 +121,20 @@ describe('transportGaveUp and joinErrorMessage', () => {
     expect(joinErrorMessage(new Error('No neighbourhood at that address'))).toMatch(/Check the link/);
   });
 });
+
+describe('address errors are never transport failures', () => {
+  it('does not treat a JoinAddressError whose text mentions timeout/websocket as a gave-up call', () => {
+    let own: unknown;
+    try {
+      joinTargetOf('https://we.example/join/abc123?timeout=1');
+    } catch (e) {
+      own = e;
+    }
+    expect(transportGaveUp(own)).toBe(false);
+    const named = Object.assign(new Error('join: "other://websocket" is not a neighbourhood address'), {
+      name: 'JoinAddressError',
+    });
+    expect(transportGaveUp(named)).toBe(false);
+    expect(joinErrorMessage(named)).toBe(named.message);
+  });
+});

@@ -625,6 +625,11 @@ describe('datasets over the SDK’s perspective list', () => {
     }
     expect(executor.count('neighbourhood.join')).toBe(0);
   });
+
+  it('names the refusal so the shell does not mistake it for a transport failure', async () => {
+    const { lifecycle } = connect({ 'neighbourhood.join': () => null });
+    await expect(lifecycle.join!('other://websocket')).rejects.toMatchObject({ name: 'JoinAddressError' });
+  });
 });
 
 /**

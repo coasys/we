@@ -53,6 +53,13 @@ export class JoinAddressError extends Error {
 }
 
 /**
+ * An address rejection from this store or from a backend adapter. Matched by name, since an adapter
+ * cannot import the class; its message is for the person and says nothing about the transport.
+ */
+export const isJoinAddressError = (error: unknown): error is Error =>
+  error instanceof JoinAddressError || (error instanceof Error && error.name === 'JoinAddressError');
+
+/**
  * What to hand the backend, given what the caller had.
  *
  * Three forms are read, and nothing else:
@@ -127,6 +134,7 @@ export const JOIN_SLOW_AFTER_MS = 8_000;
  * pasted a bad link watching a spinner until the recovery window ran out.
  */
 export function transportGaveUp(error: unknown): boolean {
+  if (isJoinAddressError(error)) return false;
   const raw = error instanceof Error ? error.message : String(error);
   return /timed out|timeout|\b408\b|\b503\b|websocket|network error|failed to fetch|fetch failed/i.test(raw);
 }
@@ -140,7 +148,7 @@ export function transportGaveUp(error: unknown): boolean {
  * hands back the one it already made rather than making another.
  */
 export const joinErrorMessage = (error: unknown): string =>
-  error instanceof JoinAddressError
+  isJoinAddressError(error)
     ? error.message
     : transportGaveUp(error)
       ? 'This is taking longer than expected. The space may still be joining in the background — try again in a minute.'
