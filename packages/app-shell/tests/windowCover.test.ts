@@ -62,7 +62,7 @@ function tab(shift = false): boolean {
 
 /**
  * The app as TemplateProvider draws it: its layer, the chrome nesting the rail, the page beside it.
- * `narrow` answers the window's own question — `shellStore.narrowWindow`; a phone unless said
+ * `narrow` answers the window's own question — `layoutStore.narrowWindow`; a phone unless said
  * otherwise, which is where every plain cover here already holds.
  */
 function app(narrow: () => boolean = () => true) {

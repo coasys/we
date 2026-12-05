@@ -212,6 +212,7 @@ export const instagramTemplate: TemplateSchema = {
     icon: 'image',
     // The triptych's shared theme — see the Timeline template. Dark also lets photographs carry the page.
     themeId: 'dark',
+    requires: { contracts: ['navigation', 'identity', 'space-settings'] },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },

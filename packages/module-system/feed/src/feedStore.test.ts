@@ -176,8 +176,8 @@ function suggestions(signal: ReturnType<typeof reactive>['signal'], staged: stri
 }
 
 /**
- * A Feed over `s`, given its space collection by the host as the app gives it: `spaceStore.root`, a
- * signal. `setRoot` moves it, as switching space does.
+ * A Feed over `s`, given its space collection by the host as the app gives it: `spaceRoot`, a
+ * signal off the space on screen's record. `setRoot` moves it, as switching space does.
  */
 function mount(s: ReturnType<typeof space>, interpretation?: unknown, r = reactive(), initialRoot = 'root-1') {
   const [spaceRoot, setRoot] = r.signal(initialRoot);
@@ -331,7 +331,7 @@ describe('where the Feed starts from', () => {
   it('takes the space collection from the host and reads no Space of its own', async () => {
     /*
       The Feed used to find the collection by reading the Space record with its root included — the
-      same read the host had already made for `spaceStore.root`, so opening a space paid for it twice
+      same read the host had already made for the space on screen, so opening a space paid for it twice
       and the Feed's copy answered no sooner than the host's.
     */
     vi.useFakeTimers();

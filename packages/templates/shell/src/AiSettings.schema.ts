@@ -19,7 +19,7 @@ import { adminSection, confirmModal, discardGuard, emptyNote } from '@we/templat
  * only through "This device". Before anything is set up, the page asks which of three ways to go
  * (this device, a model server, or skip), the choice the launcher's onboarding offers.
  *
- * Both forms live in `runtimeStore` rather than in `$localState`: their fields depend on each other
+ * Both forms live in `modelAdminStore` rather than in `$localState`: their fields depend on each other
  * (the kind of model decides which servers fit, the server decides which models are listed), and a
  * schema can express that only as nested conditionals over state it cannot compute from. With the
  * form in the store, each input reads one field and writes one field.
@@ -45,8 +45,8 @@ function endpointField(label: string, name: string, placeholder = ''): SchemaNod
         type: 'we-input',
         props: {
           placeholder,
-          value: { $: `runtimeStore.aiEndpointForm.${name}` },
-          onInput: { $invoke: 'runtimeStore.setAiEndpointField', args: [name, { $: 'event.detail' }] },
+          value: { $: `modelAdminStore.aiEndpointForm.${name}` },
+          onInput: { $invoke: 'modelAdminStore.setAiEndpointField', args: [name, { $: 'event.detail' }] },
         },
       },
     ],
@@ -62,8 +62,8 @@ function formFooter(close: SchemaProp, save: string, complete: string): SchemaNo
       // calls run: a pull can run for twenty minutes, and `run` clears the error as a call starts.
       type: '$if',
       props: {
-        condition: { $: 'runtimeStore.error' },
-        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'runtimeStore.error' }] },
+        condition: { $: 'modelAdminStore.error' },
+        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'modelAdminStore.error' }] },
       },
     },
     {
@@ -76,9 +76,9 @@ function formFooter(close: SchemaProp, save: string, complete: string): SchemaNo
           type: 'we-button',
           props: {
             text: 'Save',
-            loading: { $: `'${save}' in runtimeStore.pending` },
-            disabled: { $: `!runtimeStore.${complete}` },
-            onClick: { $invoke: `runtimeStore.${save}` },
+            loading: { $: `'${save}' in modelAdminStore.pending` },
+            disabled: { $: `!modelAdminStore.${complete}` },
+            onClick: { $invoke: `modelAdminStore.${save}` },
           },
         },
       ],
@@ -98,9 +98,9 @@ const apiKeyField: SchemaNode = {
   type: 'we-form-field',
   props: {
     label: 'API key',
-    error: { $: 'runtimeStore.aiApiKeyError' },
+    error: { $: 'modelAdminStore.aiApiKeyError' },
     description: {
-      $: "!runtimeStore.aiEndpointForm.apiKeyStored ? 'Only a hosted service or a server started with one needs a key.' : runtimeStore.aiEndpointForm.apiKey ? 'Replaces the key that is set when you save.' : runtimeStore.aiEndpointForm.apiKeyRemoved ? 'The key that is set is removed when you save.' : 'A key is set. The node keeps it and never shows it — type a new one to replace it.'",
+      $: "!modelAdminStore.aiEndpointForm.apiKeyStored ? 'Only a hosted service or a server started with one needs a key.' : modelAdminStore.aiEndpointForm.apiKey ? 'Replaces the key that is set when you save.' : modelAdminStore.aiEndpointForm.apiKeyRemoved ? 'The key that is set is removed when you save.' : 'A key is set. The node keeps it and never shows it — type a new one to replace it.'",
     },
   },
   children: [
@@ -115,24 +115,24 @@ const apiKeyField: SchemaNode = {
             minWidth: '0',
             type: 'password',
             placeholder: {
-              $: "runtimeStore.aiEndpointForm.apiKeyStored ? 'Leave empty to keep the key that is set' : 'None'",
+              $: "modelAdminStore.aiEndpointForm.apiKeyStored ? 'Leave empty to keep the key that is set' : 'None'",
             },
-            value: { $: 'runtimeStore.aiEndpointForm.apiKey' },
-            onInput: { $invoke: 'runtimeStore.setAiEndpointField', args: ['apiKey', { $: 'event.detail' }] },
+            value: { $: 'modelAdminStore.aiEndpointForm.apiKey' },
+            onInput: { $invoke: 'modelAdminStore.setAiEndpointField', args: ['apiKey', { $: 'event.detail' }] },
           },
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.aiEndpointForm.apiKeyStored && !runtimeStore.aiEndpointForm.apiKey' },
+            condition: { $: 'modelAdminStore.aiEndpointForm.apiKeyStored && !modelAdminStore.aiEndpointForm.apiKey' },
             then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
-                text: { $: "runtimeStore.aiEndpointForm.apiKeyRemoved ? 'Keep key' : 'Remove key'" },
+                text: { $: "modelAdminStore.aiEndpointForm.apiKeyRemoved ? 'Keep key' : 'Remove key'" },
                 onClick: {
-                  $invoke: 'runtimeStore.setAiEndpointField',
-                  args: ['apiKeyRemoved', { $: '!runtimeStore.aiEndpointForm.apiKeyRemoved' }],
+                  $invoke: 'modelAdminStore.setAiEndpointField',
+                  args: ['apiKeyRemoved', { $: '!modelAdminStore.aiEndpointForm.apiKeyRemoved' }],
                 },
               },
             },
@@ -149,8 +149,8 @@ const apiKeyField: SchemaNode = {
   taken when the form opened, so opening a server to look at it and closing again asks nothing.
 */
 const endpointGuard = discardGuard({
-  dirty: { $: 'runtimeStore.aiEndpointFormDirty' },
-  close: { $invoke: 'runtimeStore.closeAiEndpointForm' },
+  dirty: { $: 'modelAdminStore.aiEndpointFormDirty' },
+  close: { $invoke: 'modelAdminStore.closeAiEndpointForm' },
   title: 'Discard these settings?',
   body: 'The changes you have made to this server will be lost.',
 });
@@ -167,7 +167,7 @@ const endpointForm: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'heading-md' },
-          children: [{ $: "runtimeStore.aiEndpointForm.id ? 'Edit model server' : 'Add a model server'" }],
+          children: [{ $: "modelAdminStore.aiEndpointForm.id ? 'Edit model server' : 'Add a model server'" }],
         },
         {
           type: 'we-form-field',
@@ -176,9 +176,9 @@ const endpointForm: SchemaNode = {
             {
               type: 'we-select',
               props: {
-                value: { $: 'runtimeStore.aiEndpointForm.service' },
-                options: { $: 'runtimeStore.aiServiceOptions' },
-                onChange: { $invoke: 'runtimeStore.setAiService', args: [{ $: 'event.detail' }] },
+                value: { $: 'modelAdminStore.aiEndpointForm.service' },
+                options: { $: 'modelAdminStore.aiServiceOptions' },
+                onChange: { $invoke: 'modelAdminStore.setAiService', args: [{ $: 'event.detail' }] },
               },
             },
           ],
@@ -194,12 +194,12 @@ const endpointForm: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: "runtimeStore.aiEndpointForm.kind == 'ollama'" },
+            condition: { $: "modelAdminStore.aiEndpointForm.kind == 'ollama'" },
             then: {
               type: 'we-form-field',
               props: {
                 label: 'Context limit',
-                error: { $: 'runtimeStore.aiMaxContextError' },
+                error: { $: 'modelAdminStore.aiMaxContextError' },
                 description:
                   'The most tokens of context to load a model with — a limit, not a request. Ollama reserves memory for the whole window up front, so a model advertising a long one can spill off a small graphics card onto the CPU and answer several times slower. Leave empty for the default.',
               },
@@ -211,9 +211,9 @@ const endpointForm: SchemaNode = {
                     min: '1',
                     step: '1024',
                     placeholder: 'e.g. 32768',
-                    value: { $: 'runtimeStore.aiEndpointForm.maxContext' },
+                    value: { $: 'modelAdminStore.aiEndpointForm.maxContext' },
                     onInput: {
-                      $invoke: 'runtimeStore.setAiEndpointField',
+                      $invoke: 'modelAdminStore.setAiEndpointField',
                       args: ['maxContext', { $: 'event.detail' }],
                     },
                   },
@@ -231,8 +231,8 @@ const endpointForm: SchemaNode = {
 };
 
 const modelGuard = discardGuard({
-  dirty: { $: 'runtimeStore.aiFormDirty' },
-  close: { $invoke: 'runtimeStore.closeAiForm' },
+  dirty: { $: 'modelAdminStore.aiFormDirty' },
+  close: { $invoke: 'modelAdminStore.closeAiForm' },
   title: 'Discard these settings?',
   body: 'The changes you have made to this model will be lost.',
 });
@@ -249,7 +249,7 @@ const modelForm: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'heading-md' },
-          children: [{ $: "runtimeStore.aiForm.id ? 'Edit model' : 'Add a model'" }],
+          children: [{ $: "modelAdminStore.aiForm.id ? 'Edit model' : 'Add a model'" }],
         },
         {
           type: 'we-form-field',
@@ -258,14 +258,14 @@ const modelForm: SchemaNode = {
             {
               type: 'we-select',
               props: {
-                value: { $: 'runtimeStore.aiForm.kind' },
+                value: { $: 'modelAdminStore.aiForm.kind' },
                 options: [
                   { label: 'Language model', value: 'llm' },
                   { label: 'Embeddings', value: 'embedding' },
                   { label: 'Transcription', value: 'transcription' },
                   { label: 'Speech', value: 'speech' },
                 ],
-                onChange: { $invoke: 'runtimeStore.setAiFormField', args: ['kind', { $: 'event.detail' }] },
+                onChange: { $invoke: 'modelAdminStore.setAiFormField', args: ['kind', { $: 'event.detail' }] },
               },
             },
           ],
@@ -275,18 +275,18 @@ const modelForm: SchemaNode = {
           props: {
             label: 'Server',
             description: {
-              $: "count(runtimeStore.aiEndpointOptions) ? '' : 'No added server can serve this. Add one under Model servers first.'",
+              $: "count(modelAdminStore.aiEndpointOptions) ? '' : 'No added server can serve this. Add one under Model servers first.'",
             },
           },
           children: [
             {
               type: 'we-select',
               props: {
-                value: { $: 'runtimeStore.aiForm.endpointId' },
+                value: { $: 'modelAdminStore.aiForm.endpointId' },
                 placeholder: 'Choose a server',
-                options: { $: 'runtimeStore.aiEndpointOptions' },
-                disabled: { $: '!count(runtimeStore.aiEndpointOptions)' },
-                onChange: { $invoke: 'runtimeStore.setAiFormField', args: ['endpointId', { $: 'event.detail' }] },
+                options: { $: 'modelAdminStore.aiEndpointOptions' },
+                disabled: { $: '!count(modelAdminStore.aiEndpointOptions)' },
+                onChange: { $invoke: 'modelAdminStore.setAiFormField', args: ['endpointId', { $: 'event.detail' }] },
               },
             },
           ],
@@ -298,7 +298,7 @@ const modelForm: SchemaNode = {
             // What the server knows the model by. Listed once the server has answered, and typed
             // where it has not — a model an Ollama does not have yet can be named and downloaded.
             description: {
-              $: "runtimeStore.aiDiscoveredModelHint ? runtimeStore.aiDiscoveredModelHint : runtimeStore.aiRecommendedModel ? `Recommended: ${runtimeStore.aiRecommendedModel}` : ''",
+              $: "modelAdminStore.aiDiscoveredModelHint ? modelAdminStore.aiDiscoveredModelHint : modelAdminStore.aiRecommendedModel ? `Recommended: ${modelAdminStore.aiRecommendedModel}` : ''",
             },
           },
           children: [
@@ -311,16 +311,16 @@ const modelForm: SchemaNode = {
                   props: {
                     flex: '1',
                     minWidth: '0',
-                    value: { $: 'runtimeStore.aiForm.remoteModel' },
+                    value: { $: 'modelAdminStore.aiForm.remoteModel' },
                     placeholder: 'e.g. qwen3:8b',
-                    options: { $: 'runtimeStore.aiDiscoveredModelOptions' },
-                    onChange: { $invoke: 'runtimeStore.setAiFormField', args: ['remoteModel', { $: 'arg' }] },
+                    options: { $: 'modelAdminStore.aiDiscoveredModelOptions' },
+                    onChange: { $invoke: 'modelAdminStore.setAiFormField', args: ['remoteModel', { $: 'arg' }] },
                   },
                 },
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.canDiscoverAiModels && runtimeStore.aiForm.endpointId' },
+                    condition: { $: 'modelAdminStore.canDiscoverAiModels && modelAdminStore.aiForm.endpointId' },
                     then: {
                       type: 'we-tooltip',
                       props: { content: 'Ask the server again which models it has' },
@@ -329,8 +329,8 @@ const modelForm: SchemaNode = {
                           type: 'we-button',
                           props: {
                             variant: 'ghost',
-                            loading: { $: "'discoverAiModels' in runtimeStore.pending" },
-                            onClick: { $invoke: 'runtimeStore.discoverAiModels' },
+                            loading: { $: "'discoverAiModels' in modelAdminStore.pending" },
+                            onClick: { $invoke: 'modelAdminStore.discoverAiModels' },
                           },
                           children: [{ type: 'we-icon', props: { name: 'arrows-clockwise' } }],
                         },
@@ -350,19 +350,19 @@ const modelForm: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.aiPullText' },
+            condition: { $: 'modelAdminStore.aiPullText' },
             then: {
               type: 'Row',
               props: { gap: '200', ay: 'center' },
               children: [
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
-                footnote({ $: 'runtimeStore.aiPullText' }),
+                footnote({ $: 'modelAdminStore.aiPullText' }),
               ],
             },
             else: {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.aiCanPull' },
+                condition: { $: 'modelAdminStore.aiCanPull' },
                 then: {
                   type: 'Row',
                   props: { gap: '300', ay: 'center', wrap: true },
@@ -374,7 +374,7 @@ const modelForm: SchemaNode = {
                         size: 'sm',
                         variant: 'soft',
                         text: 'Download it to the server',
-                        onClick: { $invoke: 'runtimeStore.pullAiModel' },
+                        onClick: { $invoke: 'modelAdminStore.pullAiModel' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'download-simple' } }],
                     },
@@ -392,8 +392,8 @@ const modelForm: SchemaNode = {
               type: 'we-input',
               props: {
                 placeholder: 'The model’s id when left empty',
-                value: { $: 'runtimeStore.aiForm.name' },
-                onInput: { $invoke: 'runtimeStore.setAiFormField', args: ['name', { $: 'event.detail' }] },
+                value: { $: 'modelAdminStore.aiForm.name' },
+                onInput: { $invoke: 'modelAdminStore.setAiFormField', args: ['name', { $: 'event.detail' }] },
               },
             },
           ],
@@ -413,7 +413,7 @@ function rowActions(edit: string, remove: string, id: string, also = ''): Schema
   return {
     type: '$if',
     props: {
-      condition: { $: also ? `runtimeStore.canConfigureAi && ${also}` : 'runtimeStore.canConfigureAi' },
+      condition: { $: also ? `modelAdminStore.canConfigureAi && ${also}` : 'modelAdminStore.canConfigureAi' },
       then: {
         type: 'Row',
         props: { gap: '200', ay: 'center' },
@@ -450,7 +450,12 @@ const endpointCard: SchemaNode = {
             { type: 'we-badge', props: { size: 'xs' }, children: [{ $: 'endpoint.kindLabel' }] },
           ],
         },
-        rowActions('runtimeStore.editAiEndpoint', 'runtimeStore.removeAiEndpoint', 'endpoint.id', 'endpoint.editable'),
+        rowActions(
+          'modelAdminStore.editAiEndpoint',
+          'modelAdminStore.removeAiEndpoint',
+          'endpoint.id',
+          'endpoint.editable',
+        ),
       ],
     },
     // Its address is a port the backend chose and may change at the next start: what it is matters more.
@@ -499,15 +504,15 @@ const detectedRow: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'runtimeStore.canConfigureAi' },
+        condition: { $: 'modelAdminStore.canConfigureAi' },
         then: {
           type: 'we-button',
           props: {
             size: 'sm',
             variant: 'soft',
             text: 'Add',
-            loading: { $: "'addDetectedEndpoint' in runtimeStore.pending" },
-            onClick: { $invoke: 'runtimeStore.addDetectedEndpoint', args: [{ $: 'found.baseUrl' }] },
+            loading: { $: "'addDetectedEndpoint' in modelAdminStore.pending" },
+            onClick: { $invoke: 'modelAdminStore.addDetectedEndpoint', args: [{ $: 'found.baseUrl' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'plus' } }],
         },
@@ -519,23 +524,23 @@ const detectedRow: SchemaNode = {
 const endpointsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageAiEndpoints' },
+    condition: { $: 'modelAdminStore.canManageAiEndpoints' },
     then: adminSection({
       title: 'Model servers',
       icon: 'hard-drives',
-      refresh: 'runtimeStore.loadAiModels',
+      refresh: 'modelAdminStore.loadAiModels',
       children: [
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.aiEndpoints)' },
+            condition: { $: 'count(modelAdminStore.aiEndpoints)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.aiEndpoints' }, as: 'endpoint' },
+                  props: { items: { $: 'modelAdminStore.aiEndpoints' }, as: 'endpoint' },
                   children: [endpointCard],
                 },
               ],
@@ -547,7 +552,7 @@ const endpointsSection: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.aiDetectedEndpoints)' },
+            condition: { $: 'count(modelAdminStore.aiDetectedEndpoints)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
@@ -555,7 +560,7 @@ const endpointsSection: SchemaNode = {
                 { type: 'we-text', props: { variant: 'overline', color: 'text-muted' }, children: ['On this machine'] },
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.aiDetectedEndpoints' }, as: 'found' },
+                  props: { items: { $: 'modelAdminStore.aiDetectedEndpoints' }, as: 'found' },
                   children: [detectedRow],
                 },
               ],
@@ -564,7 +569,7 @@ const endpointsSection: SchemaNode = {
             else: {
               type: '$if',
               props: {
-                condition: { $: '!count(runtimeStore.aiEndpoints) && count(runtimeStore.aiInstallLinks)' },
+                condition: { $: '!count(modelAdminStore.aiEndpoints) && count(modelAdminStore.aiInstallLinks)' },
                 then: {
                   type: 'Row',
                   props: { gap: '200', ay: 'center', wrap: true },
@@ -572,7 +577,7 @@ const endpointsSection: SchemaNode = {
                     footnote('No model server is running on the node’s machine. Install one, then look again:'),
                     {
                       type: '$each',
-                      props: { items: { $: 'runtimeStore.aiInstallLinks' }, as: 'link' },
+                      props: { items: { $: 'modelAdminStore.aiInstallLinks' }, as: 'link' },
                       children: [
                         {
                           type: 'we-link',
@@ -590,7 +595,7 @@ const endpointsSection: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.canConfigureAi' },
+            condition: { $: 'modelAdminStore.canConfigureAi' },
             then: {
               type: 'Row',
               props: { gap: '200' },
@@ -601,7 +606,7 @@ const endpointsSection: SchemaNode = {
                     text: 'Add a server',
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'runtimeStore.newAiEndpoint' },
+                    onClick: { $invoke: 'modelAdminStore.newAiEndpoint' },
                   },
                   children: [{ type: 'we-icon', props: { name: 'plus' } }],
                 },
@@ -611,8 +616,8 @@ const endpointsSection: SchemaNode = {
                     text: 'Look on this machine',
                     size: 'sm',
                     variant: 'ghost',
-                    loading: { $: "'detectAiEndpoints' in runtimeStore.pending" },
-                    onClick: { $invoke: 'runtimeStore.detectAiEndpoints' },
+                    loading: { $: "'detectAiEndpoints' in modelAdminStore.pending" },
+                    onClick: { $invoke: 'modelAdminStore.detectAiEndpoints' },
                   },
                   children: [{ type: 'we-icon', props: { name: 'magnifying-glass' } }],
                 },
@@ -656,19 +661,19 @@ const modelCard: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.canConfigureAi && !model.isDefault' },
+                condition: { $: 'modelAdminStore.canConfigureAi && !model.isDefault' },
                 then: {
                   type: 'we-button',
                   props: {
                     text: 'Make default',
                     variant: 'ghost',
                     size: 'sm',
-                    onClick: { $invoke: 'runtimeStore.setDefaultAiModel', args: [{ $: 'model.id' }] },
+                    onClick: { $invoke: 'modelAdminStore.setDefaultAiModel', args: [{ $: 'model.id' }] },
                   },
                 },
               },
             },
-            rowActions('runtimeStore.editAiModel', 'runtimeStore.removeAiModel', 'model.id'),
+            rowActions('modelAdminStore.editAiModel', 'modelAdminStore.removeAiModel', 'model.id'),
           ],
         },
       ],
@@ -706,13 +711,13 @@ const taskCard: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.canConfigureAi' },
+            condition: { $: 'modelAdminStore.canConfigureAi' },
             then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
                 size: 'sm',
-                onClick: { $invoke: 'runtimeStore.removeAiTask', args: [{ $: 'task.id' }] },
+                onClick: { $invoke: 'modelAdminStore.removeAiTask', args: [{ $: 'task.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
             },
@@ -739,7 +744,7 @@ const taskCard: SchemaNode = {
 // ── This device ─────────────────────────────────────────────────────────────────
 
 /** Nothing is set up yet: no server, and local AI not installed. When Settings offers the choice. */
-const UNSET = '!runtimeStore.localAi.installed && !count(runtimeStore.aiEndpoints)';
+const UNSET = '!modelAdminStore.localAi.installed && !count(modelAdminStore.aiEndpoints)';
 
 /**
  * One of the three ways to get AI, as a card that is chosen by pressing it. A bare button around a
@@ -747,11 +752,11 @@ const UNSET = '!runtimeStore.localAi.installed && !count(runtimeStore.aiEndpoint
  * holding an icon, a title and two lines of text overflows it.
  */
 function setupChoice(value: string, icon: string, title: string, text: string): SchemaNode {
-  // Offered only where this connection can act on it — see `runtimeStore.aiSetupOptions`.
+  // Offered only where this connection can act on it — see `modelAdminStore.aiSetupOptions`.
   return {
     type: '$if',
     props: {
-      condition: { $: `'${value}' in runtimeStore.aiSetupOptions` },
+      condition: { $: `'${value}' in modelAdminStore.aiSetupOptions` },
       then: setupCard(value, icon, title, text),
     },
   };
@@ -925,11 +930,11 @@ function lines(items: string, color: string | { $: string } = 'text-muted'): Sch
 const installButton: SchemaNode = {
   type: 'we-button',
   props: {
-    text: { $: 'runtimeStore.localAi.installLabel' },
+    text: { $: 'modelAdminStore.localAi.installLabel' },
     size: 'sm',
-    disabled: { $: '!runtimeStore.localAi.canInstall' },
-    loading: { $: 'runtimeStore.localAi.installing' },
-    onClick: { $invoke: 'runtimeStore.installLocalAi' },
+    disabled: { $: '!modelAdminStore.localAi.canInstall' },
+    loading: { $: 'modelAdminStore.localAi.installing' },
+    onClick: { $invoke: 'modelAdminStore.installLocalAi' },
   },
   children: [{ type: 'we-icon', props: { name: 'download' } }],
 };
@@ -943,7 +948,7 @@ const installButton: SchemaNode = {
 const localActions: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canConfigureLocalAi' },
+    condition: { $: 'modelAdminStore.canConfigureLocalAi' },
     else: footnote('Set up local AI in the ADAM launcher on this node, or ask its operator.'),
     then: {
       type: 'Row',
@@ -952,7 +957,7 @@ const localActions: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.localAi.installed' },
+            condition: { $: 'modelAdminStore.localAi.installed' },
             // A failed server is offered both: Start tries it again, Stop lets it go.
             then: {
               type: 'Row',
@@ -961,17 +966,17 @@ const localActions: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.localAi.anyRunning' },
+                    condition: { $: 'modelAdminStore.localAi.anyRunning' },
                     then: {
                       type: 'we-button',
                       props: {
                         text: 'Stop',
                         size: 'sm',
                         variant: 'soft',
-                        loading: { $: "'stopLocalAi' in runtimeStore.pending" },
+                        loading: { $: "'stopLocalAi' in modelAdminStore.pending" },
                         // An install stops and starts the servers itself.
-                        disabled: { $: 'runtimeStore.localAi.installing' },
-                        onClick: { $invoke: 'runtimeStore.stopLocalAi' },
+                        disabled: { $: 'modelAdminStore.localAi.installing' },
+                        onClick: { $invoke: 'modelAdminStore.stopLocalAi' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'stop' } }],
                     },
@@ -980,15 +985,15 @@ const localActions: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.localAi.canStart' },
+                    condition: { $: 'modelAdminStore.localAi.canStart' },
                     then: {
                       type: 'we-button',
                       props: {
                         text: 'Start',
                         size: 'sm',
-                        loading: { $: "'startLocalAi' in runtimeStore.pending" },
-                        disabled: { $: 'runtimeStore.localAi.installing' },
-                        onClick: { $invoke: 'runtimeStore.startLocalAi' },
+                        loading: { $: "'startLocalAi' in modelAdminStore.pending" },
+                        disabled: { $: 'modelAdminStore.localAi.installing' },
+                        onClick: { $invoke: 'modelAdminStore.startLocalAi' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'play' } }],
                     },
@@ -1007,14 +1012,14 @@ const localActions: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.localAi.installed && runtimeStore.localAi.incomplete' },
+            condition: { $: 'modelAdminStore.localAi.installed && modelAdminStore.localAi.incomplete' },
             then: installButton,
           },
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.localAi.installed && !runtimeStore.localAi.installing' },
+            condition: { $: 'modelAdminStore.localAi.installed && !modelAdminStore.localAi.installing' },
             then: {
               type: 'we-button',
               props: {
@@ -1057,8 +1062,8 @@ const removeLocalModal: SchemaNode = confirmModal({
     ),
   ],
   confirmLabel: 'Remove',
-  confirm: { $invoke: 'runtimeStore.removeLocalAi', args: [{ $: 'local.removeLocalFiles' }] },
-  busy: { $: "'removeLocalAi' in runtimeStore.pending" },
+  confirm: { $invoke: 'modelAdminStore.removeLocalAi', args: [{ $: 'local.removeLocalFiles' }] },
+  busy: { $: "'removeLocalAi' in modelAdminStore.pending" },
 });
 
 const localSection = (shown: string): SchemaNode => ({
@@ -1075,12 +1080,12 @@ const localSection = (shown: string): SchemaNode => ({
         adminSection({
           title: 'This device',
           icon: 'cpu',
-          refresh: 'runtimeStore.loadLocalAi',
+          refresh: 'modelAdminStore.loadLocalAi',
           children: [
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.localAi.loaded' },
+                condition: { $: 'modelAdminStore.localAi.loaded' },
                 then: {
                   type: 'Column',
                   props: { gap: '300' },
@@ -1093,12 +1098,12 @@ const localSection = (shown: string): SchemaNode => ({
                         {
                           type: 'we-text',
                           props: { variant: 'label' },
-                          children: [{ $: 'runtimeStore.localAi.device' }],
+                          children: [{ $: 'modelAdminStore.localAi.device' }],
                         },
-                        lines('runtimeStore.localAi.gpus'),
-                        footnote({ $: 'runtimeStore.localAi.compute' }),
-                        footnote({ $: 'runtimeStore.localAi.budget' }),
-                        lines('runtimeStore.localAi.notes', 'text-faint'),
+                        lines('modelAdminStore.localAi.gpus'),
+                        footnote({ $: 'modelAdminStore.localAi.compute' }),
+                        footnote({ $: 'modelAdminStore.localAi.budget' }),
+                        lines('modelAdminStore.localAi.notes', 'text-faint'),
                       ],
                     },
                     // What an install brings, and whether it fits.
@@ -1108,27 +1113,29 @@ const localSection = (shown: string): SchemaNode => ({
                       children: [
                         {
                           type: '$each',
-                          props: { items: { $: 'runtimeStore.localAi.items' }, as: 'item' },
+                          props: { items: { $: 'modelAdminStore.localAi.items' }, as: 'item' },
                           children: [planRow],
                         },
-                        lines('runtimeStore.localAi.planNotes', 'text-muted'),
-                        lines('runtimeStore.localAi.unavailable', 'warning-text'),
-                        lines('runtimeStore.localAi.reasons', {
-                          $: "runtimeStore.localAi.fits ? 'text-muted' : 'danger-text'",
+                        lines('modelAdminStore.localAi.planNotes', 'text-muted'),
+                        lines('modelAdminStore.localAi.unavailable', 'warning-text'),
+                        lines('modelAdminStore.localAi.reasons', {
+                          $: "modelAdminStore.localAi.fits ? 'text-muted' : 'danger-text'",
                         }),
                         {
                           type: 'we-text',
                           props: {
                             variant: 'label',
-                            color: { $: "runtimeStore.localAi.fits ? 'text' : 'danger-text'" },
+                            color: { $: "modelAdminStore.localAi.fits ? 'text' : 'danger-text'" },
                           },
-                          children: [{ $: 'runtimeStore.localAi.summary' }],
+                          children: [{ $: 'modelAdminStore.localAi.summary' }],
                         },
                         {
                           type: '$if',
                           props: {
                             // Said before the rest of a partial install too: it is the same install.
-                            condition: { $: '!runtimeStore.localAi.installed || runtimeStore.localAi.incomplete' },
+                            condition: {
+                              $: '!modelAdminStore.localAi.installed || modelAdminStore.localAi.incomplete',
+                            },
                             then: footnote(
                               'An install cannot be cancelled, and it continues if you close Settings. When it is installed, the model servers start each time the node starts.',
                             ),
@@ -1139,7 +1146,7 @@ const localSection = (shown: string): SchemaNode => ({
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'runtimeStore.localAi.progress' },
+                        condition: { $: 'modelAdminStore.localAi.progress' },
                         then: {
                           type: 'Column',
                           props: { gap: '200' },
@@ -1147,15 +1154,15 @@ const localSection = (shown: string): SchemaNode => ({
                             {
                               type: 'we-progress-bar',
                               props: {
-                                value: { $: 'runtimeStore.localAi.progress.percent' },
+                                value: { $: 'modelAdminStore.localAi.progress.percent' },
                                 max: 100,
                                 size: 'sm',
-                                tone: { $: "runtimeStore.localAi.progress.failed ? 'danger' : 'accent'" },
+                                tone: { $: "modelAdminStore.localAi.progress.failed ? 'danger' : 'accent'" },
                               },
                             },
                             footnote(
-                              { $: 'runtimeStore.localAi.progress.text' },
-                              { $: "runtimeStore.localAi.progress.failed ? 'danger-text' : 'text-muted'" },
+                              { $: 'modelAdminStore.localAi.progress.text' },
+                              { $: "modelAdminStore.localAi.progress.failed ? 'danger-text' : 'text-muted'" },
                             ),
                           ],
                         },
@@ -1165,14 +1172,16 @@ const localSection = (shown: string): SchemaNode => ({
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'runtimeStore.localAi.installed && count(runtimeStore.localAi.runtimes)' },
+                        condition: {
+                          $: 'modelAdminStore.localAi.installed && count(modelAdminStore.localAi.runtimes)',
+                        },
                         then: {
                           type: 'Column',
                           props: { gap: '200' },
                           children: [
                             {
                               type: '$each',
-                              props: { items: { $: 'runtimeStore.localAi.runtimes' }, as: 'runtime' },
+                              props: { items: { $: 'modelAdminStore.localAi.runtimes' }, as: 'runtime' },
                               children: [runtimeRow],
                             },
                           ],
@@ -1188,7 +1197,7 @@ const localSection = (shown: string): SchemaNode => ({
           ],
         }),
         // The operator's, as the button that opens it is: never mounted where Remove could not work.
-        { type: '$if', props: { condition: { $: 'runtimeStore.canConfigureLocalAi' }, then: removeLocalModal } },
+        { type: '$if', props: { condition: { $: 'modelAdminStore.canConfigureLocalAi' }, then: removeLocalModal } },
       ],
     },
   },
@@ -1205,32 +1214,49 @@ const localSection = (shown: string): SchemaNode => ({
  * choice's own heading; the step draws a larger one above it instead (`aiSetupHeading('step')`).
  */
 export function aiSetupFlow(settled: string, heading = true): SchemaNode[] {
-  const choosing = `!(${settled}) && count(runtimeStore.aiSetupOptions) > 1`;
+  const choosing = `!(${settled}) && count(modelAdminStore.aiSetupOptions) > 1`;
   return [
     setupChooser(choosing, heading),
-    localSection(`runtimeStore.canUseLocalAi && ((${settled}) || local.aiSetup == 'local')`),
+    localSection(`modelAdminStore.canUseLocalAi && ((${settled}) || local.aiSetup == 'local')`),
     // The model servers, unless the choice went another way.
     { type: '$if', props: { condition: { $: `!(${choosing}) || local.aiSetup == 'server'` }, then: endpointsSection } },
   ];
 }
 
 /** The models, each with what it is for and the server that serves it, and a way to add one. */
+/**
+ * The AI sections' own error slot: every model-admin action routes through it, as every runtime action
+ * routes through `runtimeError`. A page carrying an AI section carries this one; a refused install or
+ * a server that would not answer says so here, and not on the runtime's line.
+ */
+export const modelAdminError: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'modelAdminStore.error' },
+    then: {
+      type: 'we-alert',
+      props: { tone: 'danger' },
+      children: [{ $: 'modelAdminStore.error' }],
+    },
+  },
+};
+
 export const aiModelsSection: SchemaNode = adminSection({
   title: 'Models',
   icon: 'sparkle',
-  refresh: 'runtimeStore.loadAiModels',
+  refresh: 'modelAdminStore.loadAiModels',
   children: [
     {
       type: '$if',
       props: {
-        condition: { $: 'count(runtimeStore.aiModels)' },
+        condition: { $: 'count(modelAdminStore.aiModels)' },
         then: {
           type: 'Column',
           props: { gap: '200' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'runtimeStore.aiModels' }, as: 'model' },
+              props: { items: { $: 'modelAdminStore.aiModels' }, as: 'model' },
               children: [modelCard],
             },
           ],
@@ -1243,7 +1269,7 @@ export const aiModelsSection: SchemaNode = adminSection({
     {
       type: '$if',
       props: {
-        condition: { $: 'runtimeStore.canConfigureAi' },
+        condition: { $: 'modelAdminStore.canConfigureAi' },
         then: {
           type: 'Row',
           children: [
@@ -1254,8 +1280,8 @@ export const aiModelsSection: SchemaNode = adminSection({
                 size: 'sm',
                 variant: 'soft',
                 // A model names a server, so with none to name there is nothing to add yet.
-                disabled: { $: 'runtimeStore.canManageAiEndpoints && !count(runtimeStore.aiEndpoints)' },
-                onClick: { $invoke: 'runtimeStore.newAiModel' },
+                disabled: { $: 'modelAdminStore.canManageAiEndpoints && !count(modelAdminStore.aiEndpoints)' },
+                onClick: { $invoke: 'modelAdminStore.newAiModel' },
               },
               children: [{ type: 'we-icon', props: { name: 'plus' } }],
             },
@@ -1268,14 +1294,14 @@ export const aiModelsSection: SchemaNode = adminSection({
 
 /** The model form and the server form, each while it is open. Place once, beside the sections. */
 export const aiForms: SchemaNode[] = [
-  { type: '$if', props: { condition: { $: 'runtimeStore.aiForm' }, then: modelForm } },
-  { type: '$if', props: { condition: { $: 'runtimeStore.aiEndpointForm' }, then: endpointForm } },
+  { type: '$if', props: { condition: { $: 'modelAdminStore.aiForm' }, then: modelForm } },
+  { type: '$if', props: { condition: { $: 'modelAdminStore.aiEndpointForm' }, then: endpointForm } },
 ];
 
 export const aiSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageAi' },
+    condition: { $: 'modelAdminStore.canManageAi' },
     then: {
       type: 'Column',
       props: { gap: '600' },
@@ -1291,19 +1317,19 @@ export const aiSection: SchemaNode = {
         adminSection({
           title: 'Tasks',
           icon: 'list-checks',
-          refresh: 'runtimeStore.loadAiTasks',
+          refresh: 'modelAdminStore.loadAiTasks',
           children: [
             {
               type: '$if',
               props: {
-                condition: { $: 'count(runtimeStore.aiTasks)' },
+                condition: { $: 'count(modelAdminStore.aiTasks)' },
                 then: {
                   type: 'Column',
                   props: { gap: '200' },
                   children: [
                     {
                       type: '$each',
-                      props: { items: { $: 'runtimeStore.aiTasks' }, as: 'task' },
+                      props: { items: { $: 'modelAdminStore.aiTasks' }, as: 'task' },
                       children: [taskCard],
                     },
                   ],

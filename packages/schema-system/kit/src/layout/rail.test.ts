@@ -213,7 +213,7 @@ describe('a compact rail', () => {
 
   it('draws not even its bar while something has the whole window', () => {
     /*
-      `barHidden` — the caller's read of `shellStore.chromeCovered`, a store-free stand-in here —
+      `barHidden` — the caller's read of `layoutStore.chromeCovered`, a store-free stand-in here —
       takes the shut bar away while a cover holds the whole window, chrome and all. A bar left
       drawn would stand over a cover it can no longer be cleared of.
     */
@@ -250,7 +250,7 @@ describe('a compact rail', () => {
 
   it('shuts what a caller calls shut — a lane is not the rail’s local', () => {
     // The Coasys tree is a PanelLane on a phone: its rows fold the lane, not `expanded`.
-    const fold = { $invoke: 'shellStore.setLaneCollapsed', args: ['tree', true] };
+    const fold = { $invoke: 'layout.setLaneCollapsed', args: ['tree', true] };
     expect(closeWhenCompact(compact, fold)).toEqual({ $if: { condition: compact, then: fold } });
   });
 });

@@ -8,8 +8,9 @@
  * shape a seed sends, named by where it is built, so a change to either side shows up as this test.
  */
 import { createAd4mQueryAdapter } from '@we/backend-ad4m';
-import { type FlatQuery, manifestEntries, routeQuery } from '@we/backend-shared';
+import { manifestEntries } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type FlatQuery, routeQuery } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 const adapter = createAd4mQueryAdapter(() => manifestEntries(CORE_MANIFEST));

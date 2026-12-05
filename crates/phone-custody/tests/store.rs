@@ -133,11 +133,13 @@ impl HttpClient for RouterHttp {
     }
 }
 
-/// The phone's transport: blocking, as the app's is. `offline` answers no request.
+/// The phone's transport: blocking, as the app's is. `offline` answers no request;
+/// `inbox_down` answers a put into a device's inbox as a store that is busy.
 struct PhoneHttp {
     rt: Arc<Runtime>,
     router: Router,
     offline: AtomicBool,
+    inbox_down: AtomicBool,
     sent: AtomicUsize,
 }
 
@@ -149,6 +151,16 @@ impl StoreTransport for PhoneHttp {
             });
         }
         self.sent.fetch_add(1, Ordering::SeqCst);
+        if self.inbox_down.load(Ordering::SeqCst)
+            && request.method == "PUT"
+            && request.url.contains("/v1/inbox/")
+        {
+            return Ok(StoreReply {
+                status: 503,
+                headers: Vec::new(),
+                body: Vec::new(),
+            });
+        }
         let request = HttpRequest {
             method: request.method,
             url: request.url,
@@ -316,6 +328,7 @@ fn phone(world: &World, protection: &str) -> Phone {
         rt: world.rt.clone(),
         router: world.router.clone(),
         offline: AtomicBool::new(false),
+        inbox_down: AtomicBool::new(false),
         sent: AtomicUsize::new(0),
     });
     let master = MasterKeystore::new(protection);
@@ -825,8 +838,9 @@ fn a_take_while_the_record_waits_for_reattestation_marks_the_phone_with_the_mast
 }
 
 // The same take, with the record's prompt cancelled: the phone keeps master #1 and owes the
-// record its mark. No message waits after a restart, and "Take the master key" is still offered:
-// the take makes the mark now (one prompt, for the record), with the person's consent.
+// record its mark. The message stays, so after a restart "Take the master key" is still offered:
+// the take keeps the key again, makes the mark (its two prompts, with the person's consent) and
+// only then acknowledges the message.
 #[test]
 fn a_mark_a_cancelled_take_still_owes_is_made_by_a_take_after_a_restart() {
     let world = world();
@@ -884,7 +898,7 @@ fn a_mark_a_cancelled_take_still_owes_is_made_by_a_take_after_a_restart() {
         .unwrap();
     assert_ne!(opened.record.devices["d2"].master_index, Some(1));
 
-    // A restart: no message waits, the mark is still owed, and the take makes it.
+    // A restart: the message waits and the mark is still owed; the take makes it.
     let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
     assert!(
         restarted.master_waiting().unwrap(),
@@ -898,7 +912,10 @@ fn a_mark_a_cancelled_take_still_owes_is_made_by_a_take_after_a_restart() {
     assert_eq!(repaired.note, None, "the mark was made");
     assert_eq!(
         phone.master.prompts()[2..],
-        ["Confirm it's you to update your devices".to_string()]
+        [
+            "Confirm it's you to keep the master key on this phone".to_string(),
+            "Confirm it's you to update your devices".to_string()
+        ]
     );
     assert!(!restarted.master_waiting().unwrap());
     assert_eq!(restarted.take_master(false).unwrap(), None);
@@ -1031,6 +1048,68 @@ fn the_phone_adds_a_device_by_its_code() {
     assert_eq!(me.holds_master, "yes");
     assert_eq!(me.master_index, Some(0));
     assert!(me.may_keep_master);
+}
+
+// The store takes no inbox message while the phone adds a computer, so the master key push stays
+// on the retry list. The next flow the person confirms on the phone sends it, behind a prompt of
+// its own; a read of the phone's screens sends nothing and asks nothing.
+#[test]
+fn a_master_key_push_that_failed_goes_after_the_next_confirmed_flow() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 55);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+
+    let desktop = computer(&world, 5);
+    let prepared = world
+        .on(desktop.exec.rpc().call("identity.prepareDevice", json!({})))
+        .unwrap();
+    let code = prepared["device"].as_str().unwrap().to_string();
+    let link = phone.identity.scan_device(code).unwrap();
+    assert!(matches!(link.next().unwrap(), LinkStep::TicketSent { .. }));
+    let inbox = world
+        .on(desktop.exec.rpc().call("identity.inbox", json!({})))
+        .unwrap();
+    let offer_id = inbox[0]["offerId"].as_str().unwrap().to_string();
+    assert!(matches!(link.next().unwrap(), LinkStep::Claimed { .. }));
+    phone.http.inbox_down.store(true, Ordering::SeqCst);
+    link.confirm(Some("Desktop".into()), true).unwrap();
+    let LinkStep::Linked {
+        master_sent, note, ..
+    } = link.next().unwrap()
+    else {
+        panic!("expected the link");
+    };
+    assert!(!master_sent);
+    assert!(note.is_some());
+    phone.http.inbox_down.store(false, Ordering::SeqCst);
+    world.on(desktop.exec.accept_join(&offer_id)).unwrap();
+
+    // Reads raise no prompt and send nothing.
+    let prompts = phone.master.prompts().len();
+    phone.identity.devices().unwrap();
+    phone.identity.requests().unwrap();
+    assert!(!phone.identity.master_waiting().unwrap());
+    assert_eq!(phone.identity.take_master(false).unwrap(), None);
+    assert_eq!(phone.master.prompts().len(), prompts);
+    assert!(world
+        .on(take_master(&desktop.exec, &desktop.vault, &OsRandom))
+        .unwrap()
+        .is_none());
+
+    phone.identity.revoke(vec!["d1".into()]).unwrap();
+    assert_eq!(
+        phone.master.prompts().last().map(String::as_str),
+        Some("Confirm it's you to send the master key")
+    );
+    assert_eq!(phone.master.prompts().len(), prompts + 2);
+    let taken = world
+        .on(take_master(&desktop.exec, &desktop.vault, &OsRandom))
+        .unwrap()
+        .expect("the push went again");
+    assert_eq!(taken.did, did);
 }
 
 // A computer that adds the phone through a node offer cannot tell it is a phone (a claim carries

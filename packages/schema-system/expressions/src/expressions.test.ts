@@ -539,7 +539,7 @@ describe('checking', () => {
     const [issue] = checkExpression(parseExpression('count(spaceStore.memberDids)'), moved);
     expect(issue.severity).toBe('error');
     expect(issue.message).toBe(
-      'spaceStore.memberDids is not reachable under its store: it is a profile member, written identity.memberDids',
+      'spaceStore.memberDids is not reachable under its store: it is a contract member, written identity.memberDids',
     );
   });
 

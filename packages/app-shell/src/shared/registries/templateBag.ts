@@ -9,7 +9,7 @@
  * every site renders one author's work.
  *
  * A **template panel** is not such a site. Its frame is chrome — the grip, the snap menu and the
- * reset all name `host-layout` members a template must never have — and its *contents* are the
+ * reset all name `chrome-only` members a template must never have — and its *contents* are the
  * template's. One tree, two authors. Rendered whole through the chrome bag, as it was, a template's
  * panel node could name `runtimeStore`, `editorStore` and every other chrome-only member: a
  * capability escalation through `meta.panels`, reached by declaring a panel rather than by being
@@ -73,7 +73,12 @@ export function templateSurface(): SurfaceState | null {
 }
 
 /*
-  The chrome bag, lent for the mirror-image case.
+  The chrome bag, lent for the mirror-image cases.
+
+  WE's own parts placed by an app (`host.sidebar`, `host.signIn.form`) are host-authored, and an app
+  somebody installed is drawn with a narrower bag than chrome. `HostPartBody` draws each such part
+  with this one, so the sign-in form inside an installed app's screen keeps its AI setup step though
+  the app could not name one member of it.
 
   A module's declared card — the part a block contribution names — is module-authored, and a module
   renders against the chrome bag exactly as its panels do. But the card is drawn *inside* a
@@ -94,4 +99,46 @@ export function provideChromeBag(bag: Stores): () => void {
 /** The chrome bag, or `null` before the provider has built one. */
 export function chromeBag(): Stores | null {
   return chrome;
+}
+
+/*
+  The pre-sign-in bag, for an installed app's own sign-in screen.
+
+  The screen is placed in the boot-screen slot, which is drawn with the chrome bag; the screen itself
+  is a stranger's, so `AppSignInScreen` draws it with this instead. WE's sign-in form inside it is a
+  host part, and goes back to the chrome bag through `HostPartBody`.
+*/
+let signIn: Stores | null = null;
+
+/** Publish the pre-sign-in bag. Returns the take-back. */
+export function provideSignInBag(bag: Stores): () => void {
+  signIn = bag;
+  return () => {
+    if (signIn === bag) signIn = null;
+  };
+}
+
+/** The pre-sign-in bag, or `null` before the provider has built one. */
+export function signInBag(): Stores | null {
+  return signIn;
+}
+
+/*
+  The bag WE's own built-in sections and templates are drawn with where they hold more than the space
+  tier — see `builtInGrants.ts`. The Cards and Globe sections are drawn inside a template's routes, so
+  `GrantedView` takes this one from here, the way a panel body takes the template's.
+*/
+let builtIn: Stores | null = null;
+
+/** Publish the built-ins' bag. Returns the take-back. */
+export function provideBuiltInBag(bag: Stores): () => void {
+  builtIn = bag;
+  return () => {
+    if (builtIn === bag) builtIn = null;
+  };
+}
+
+/** The built-ins' bag, or `null` before the provider has built one. */
+export function builtInBag(): Stores | null {
+  return builtIn;
 }

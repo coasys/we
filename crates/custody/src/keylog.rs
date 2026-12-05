@@ -9,6 +9,7 @@
 
 use ad4m_identity_core::link::{ClaimBody, CLAIM_DOMAIN};
 use ad4m_identity_core::{verify_signed, Event, KeyLife, Op};
+use std::collections::BTreeMap;
 
 /// A device key as the log lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,12 +66,10 @@ pub fn device(events: &[Event], key_id: &str) -> Option<LoggedDevice> {
 /// write drops the entries of ended keys.
 pub fn ended_holders(events: &[Event]) -> Vec<String> {
     let mut last_rotation: Option<usize> = None;
-    // Each key with the position of the event that first ended it.
-    let mut first_end: Vec<(String, usize)> = Vec::new();
+    // Each key with the position of the event that first ended it, in key id order.
+    let mut first_end: BTreeMap<String, usize> = BTreeMap::new();
     let mut end = |id: &str, at: usize| {
-        if !first_end.iter().any(|(known, _)| known == id) {
-            first_end.push((id.to_string(), at));
-        }
+        first_end.entry(id.to_string()).or_insert(at);
     };
     for (at, event) in events.iter().enumerate() {
         match &event.op {
@@ -83,14 +82,12 @@ pub fn ended_holders(events: &[Event]) -> Vec<String> {
             _ => {}
         }
     }
-    let mut holders: Vec<String> = first_end
+    first_end
         .into_iter()
         .filter(|(_, ended)| last_rotation.is_none_or(|rotated| *ended > rotated))
         .map(|(id, _)| id)
         .filter(|id| device(events, id).is_some_and(|d| d.may_keep_master))
-        .collect();
-    holders.sort();
-    holders
+        .collect()
 }
 
 /// Whether the log lists device `key_id` as one that may keep the master key, not revoked, with an

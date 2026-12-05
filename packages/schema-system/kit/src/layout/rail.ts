@@ -170,7 +170,7 @@ interface RailShellBase {
    * opened under the first press and stayed open over the page it led to.
    *
    * An expression, because it is a fact about the window rather than about the rail (WE's sidebar
-   * passes `shellStore.narrowWindow`; a space's template answers to its own surface's tier instead —
+   * passes `layoutStore.narrowWindow`; a space's template answers to its own surface's tier instead —
    * the window is chrome's to read).
    */
   compact?: SchemaProp;
@@ -185,7 +185,7 @@ interface RailShellBase {
    * the bar is the rail's own to remove, and a bar left drawn stands over a cover it can no longer
    * be cleared of. Scoped to `shut`, because the bar is all the rail is then; an open rail is a
    * cover itself and is never asked to hide. The caller passes the same fact the frame reads
-   * (`shellStore.chromeCovered`).
+   * (`layoutStore.chromeCovered`).
    */
   barHidden?: SchemaProp;
 }
@@ -343,7 +343,7 @@ export function railShell(opts: RailShellOptions): SchemaNode {
  *
  * What shuts defaults to the rail's own `expanded` flag. A caller whose openness lives elsewhere
  * passes `then` — a space tree drawn as a `PanelLane` on a phone rather than as a compact rail,
- * whose rows fold the lane (`shellStore.setLaneCollapsed`) instead of clearing a local here.
+ * whose rows fold the lane (`layout.setLaneCollapsed`) instead of clearing a local here.
  */
 export function closeWhenCompact(compact: SchemaProp, then?: SchemaProp): SchemaProp {
   return { $if: { condition: compact, then: then ?? { $setLocal: 'expanded', value: false } } };
@@ -424,7 +424,7 @@ export function railButton(opts: RailButtonOptions): SchemaNode {
  * One row of a `railShell`. Every row on a rail is one of these, including a module's launcher: a
  * module's own button part (`notes.toggleButton`) is a plain icon button for anywhere, and placed on a
  * rail it neither labels itself when the rail opens nor matches the rows around it. Draw the launcher
- * as a row instead — `onClick: { $invoke: 'spaceStore.launchModule', args: ['notes:main'] }`.
+ * as a row instead — `onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] }`.
  */
 export interface RailItemOptions {
   label: Content;

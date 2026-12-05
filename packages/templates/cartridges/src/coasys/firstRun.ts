@@ -122,7 +122,7 @@ export const coasysFirstRun: SchemaNode = {
           children: [
             {
               type: 'we-image',
-              props: { src: { $: 'templateStore.brand.mark' }, alt: 'Coasys', width: '28px', height: '28px' },
+              props: { src: { $: 'appearance.brand.mark' }, alt: 'Coasys', width: '28px', height: '28px' },
             },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Coasys'] },
             { type: 'we-text', props: { color: 'text-muted' }, children: ['Identity'] },

@@ -65,7 +65,7 @@ presence, transcription, model manifest), `@we/backend-ad4m` implements them aga
 and `@we/backend-inmemory` is the reference implementation the boot tests run against. The query
 language the ports speak (the IR and its compiler, `QueryAdapter` and its planning, routing, live
 queries) is `@we/query`, which has no dependencies so a graph seed or a store can describe a read
-without the backend contract; `@we/backend-shared` re-exports it.
+without the backend contract, and is imported from there by everything that speaks it.
 `@we/backend-conformance` holds one suite of the contract's behaviour that every backend runs: the
 in-memory one in its ordinary tests, the AD4M one against a real executor (`test:live`).
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
@@ -74,9 +74,15 @@ state to schemas. The renderer, the design system and the module contract never 
 
 The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
 `composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
-the stores it reads. The three largest are an
+the stores it reads. The largest are an
 interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
-`stores/records/`), so a template still reads `spaceStore.x`. Components reach them with
+`stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`), so a
+template still reads `spaceStore.x`.
+The workflow store is composed over `stores/workflow/`: one watch per workflow, built before the space
+store, and the space's task states as a workflow, which the space store builds and fronts. The
+interpretation store is composed over `stores/interpretation/`: what each space extracts and the
+extraction runtime, which the space store builds and fronts too.
+What every safety prompt is waiting on is held once, by the host's prompts (`stores/prompts.ts`). Components reach them with
 `useStore` (`frameworks/solid/stores/`, the only Solid piece). The pure algorithms a second host has
 to agree with — board arrangement, tree ranks, connection keys, the dock layout, block flattening —
 are kernels with recorded vectors (`app-shell/src/shared/kernels/`, `flattenBlocks` in
@@ -181,13 +187,16 @@ beside the canonical fields. Content is data, never evaluated.
 every save because reading a post is one file read rather than a hydration per block, and
 regenerable from the models (`loadBlocks`). Nothing is rewritten in place.
 
-**Save.** The composer's `onSave` hands `spaceStore.createPost` / `updatePost` a
-`ContentDocument` — `{ blocks, base }`, where `base` is the keys of the blocks that were loaded.
-`writePost` uploads file assets, plans each block's id, encodes the blob, the `textContent` search
-index and the mentions, and runs `core.createPost`, which writes the root, its blocks and the
-`we://mention` edges as one operation. `reconcileBlocks` updates blocks whose key survived, creates the
-rest, and computes removals against `base` rather than current state, so a block another agent
-added mid-edit is kept. It refuses any collection whose `mode` is not `document`.
+**Save.** The composer writes the post itself (`saveComposition`, with what the host lends it as
+`BlockHostProvider`'s `writes`): the template says only what it is and where it goes (`kind`,
+`container` / `respondsTo`, or `post` for an edit). A new post: `planPost` uploads file assets, plans
+each block's id, encodes the blob, the `textContent` search index and the mentions, and the composer
+runs `core.createPost`, which writes the root, its blocks and the `we://mention` edges as one
+operation. An edit: `preparePostEdit` reads the blocks stored now and the kernel `planPostEdit` works
+out what changed, what is new, the order and what the author took out — against `base`, the keys of
+the blocks that were loaded, so a block another agent added mid-edit is kept — and `core.updatePost`
+writes it as one. An edit of a block the person may not edit is left out, and they are told. It
+refuses any collection whose `mode` is not `document`.
 
 **The editor** (`block-solid/src/editor/`). One ProseMirror document per composition, the schema
 built from the block registry: text containers are textblocks, registered blocks are atoms with

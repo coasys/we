@@ -1,25 +1,40 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
+import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
-import { collectionFacts } from '@shared/destructiveFacts';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
+import { BUILT_IN_EXTRA_GROUPS, builtInTemplateGrants, builtInViewGrants } from '@shared/registries/builtInGrants';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
+import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '@shared/registries/sectionRoutes';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
-import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
-import { buildTemplateBag, CHROME_TIER, type OperationHost, SPACE_TIER } from '@shared/registries/templateSurface';
+import {
+  provideBuiltInBag,
+  provideChromeBag,
+  provideSignInBag,
+  provideTemplateBag,
+} from '@shared/registries/templateBag';
+import {
+  buildTemplateBag,
+  type CapabilityGroup,
+  CHROME_TIER,
+  dropPreviews,
+  type OperationHost,
+  PRE_SIGN_IN_TIER,
+  SPACE_TIER,
+} from '@shared/registries/templateSurface';
+import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
-import { readSpaceRoot } from '@shared/spaceLandmarks';
+import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
-import { copyText } from '@shared/utils';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
 
-import { signalOrder } from '../../../shared/signalOrder';
 import { installWindowCover } from '../windowCover';
 
 /** The part of a registered entity class a record write by name uses. */
@@ -39,12 +54,12 @@ import { chromeComponentRegistry, componentRegistry as registry } from '@solid/r
 import { Route, Router } from '@solidjs/router';
 import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
-import { toastService } from '@we/components/solid';
+import { RecordFormHostContext, toastService } from '@we/components/solid';
 import type { DatasetProxy } from '@we/entities';
 import { getEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
-import type { TemplateSchema } from '@we/schema-shared';
+import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
@@ -58,16 +73,16 @@ import {
 import type { OwnerRef, VisualEditorContextValue } from '@we/schema-solid';
 import { RenderSchema, VisualEditorProvider } from '@we/schema-solid';
 import { RECORD_ROUTE_PATH, recordPage } from '@we/template-views';
-import { createEffect, createMemo, createSignal, getOwner, onCleanup, onMount, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup, onMount, Show, untrack } from 'solid-js';
 
 import { createCollabSession } from '../collab/collabSession';
 import { EdgeLanes } from '../components/EdgeLanes';
 import { moduleBlockDisplays } from '../components/moduleBlockDisplays';
 import { PanelHost } from '../components/PanelHost';
+import { drawRecordForm } from '../components/RecordFormHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { appFrame, declareAppEdges, declareAppFrame, taskWorkflowLive } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
@@ -77,11 +92,16 @@ export default function TemplateProvider() {
   const sessionStore = useStore('sessionStore');
   const accountStore = useStore('accountStore');
   const runtimeStore = useStore('runtimeStore');
+  const modelAdminStore = useStore('modelAdminStore');
   const datasetStore = useStore('datasetStore');
   const profileStore = useStore('profileStore');
   const editorStore = useStore('editorStore');
+  /** The editing session behind that stub — whether visual editing is on. */
+  const editorSession = useStore('editorSession');
   const appStore = useStore('appStore');
   const spaceStore = useStore('spaceStore');
+  const policyStore = useStore('policyStore');
+  const historyStore = useStore('historyStore');
   const shapeStore = useStore('shapeStore');
   const recordStore = useStore('recordStore');
   const themeStore = useStore('themeStore');
@@ -91,8 +111,11 @@ export default function TemplateProvider() {
   /** What the editor edits — the app is an edit surface only while it is the target. */
   const editTarget = useStore('editTarget');
   const routeStore = useStore('routeStore');
+  // The leave guards the templates hold, which the main router asks before it moves.
+  const leaveGuards = useStore('leaveGuards');
   const platform = usePlatform();
   const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const chatStore = useStore('chatStore');
   const presenceStore = useStore('presenceStore');
   const interpretationStore = useStore('interpretationStore');
@@ -119,13 +142,17 @@ export default function TemplateProvider() {
   // asks for the whole window — a phone's thread — it holds none at all, so the surface the cover
   // stands in reaches every edge and the cover has it (see `windowCover.ts`).
   createEffect(() =>
-    declareAppFrame(templateStore.appTemplate().meta?.frame, shellStore.narrowWindow(), shellStore.chromeCovered()),
+    layoutStore.declareAppFrame(
+      templateStore.appTemplate().meta?.frame,
+      layoutStore.narrowWindow(),
+      layoutStore.chromeCovered(),
+    ),
   );
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
-  createEffect(() => declareAppEdges(templateStore.appTemplate().meta?.edges));
+  createEffect(() => layoutStore.declareAppEdges(templateStore.appTemplate().meta?.edges));
 
   createEffect(() => {
-    const frame = appFrame();
+    const frame = layoutStore.appFrame();
     document.documentElement.style.setProperty('--we-sidebar-width', `${frame.left}px`);
     document.documentElement.style.setProperty('--we-chrome-rail-width', `${frame.right}px`);
   });
@@ -167,28 +194,43 @@ export default function TemplateProvider() {
 
   /*
     Declared operations from a template: the dataset named the way `record.create` takes one (the
-    space on screen when none is), the signed-in agent as invoker, and the bag's judgement of an
+    space on screen when none is), run as whoever is signed in, and the bag's judgement of an
     entity chosen at call time. Run as the host runs every operation (`operations.invoke`): drawn before
     it lands, queued by its `serial` key, and a failure said once, so a press that did nothing never
     does so silently; the error still reaches the template's onError.
   */
   const operationHost: OperationHost = {
     run: async (name, params, options) => {
-      const invoker = sessionStore.me()?.did;
-      if (!invoker) throw new Error('Sign in to do this.');
+      // A preview with nowhere to run, or nobody signed in, previews nothing: nobody pressed anything.
       // A space named by its dataset id answers only for a space this agent holds; anything else is
       // refused rather than run in the space on screen, which is not the one asked for.
       const named = options?.space ? datasetStore.datasets().find((d) => d.id === options.space) : undefined;
       if (options?.space && !named) throw new Error('That space is not one you are in.');
       const dataset = named?.handle ?? resolveDataset(options?.dataset) ?? datasetStore.currentDataset()?.handle;
+      if (!dataset && options?.preview) return undefined;
       if (!dataset) throw new Error('Open a space to do this.');
       return operations.invoke(name, params, {
         dataset,
-        invoker,
         notify: (message) => toastService.error(message),
         ...(options?.admitChosen ? { admitChosen: options.admitChosen } : {}),
+        // The bag's own layer, and what the template asked of it — see `operationNamespaces`.
+        ...(options?.previews ? { previews: options.previews } : {}),
+        ...(options?.preview ? { preview: options.preview } : {}),
+        ...(options?.replacesPreview ? { replacesPreview: options.replacesPreview } : {}),
+        // What undoes the run, remembered under the key the template named for its owner.
+        ...(options?.history
+          ? {
+              recordUndo: historyStore.recorder(
+                options.history,
+                { dataset, ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}) },
+                name,
+              ),
+            }
+          : {}),
       });
     },
+    // One per bag: what a surface previews is drawn on that surface alone.
+    previewLayer: () => operations.previewLayer(),
   };
 
   /**
@@ -213,16 +255,12 @@ export default function TemplateProvider() {
   }
 
   /**
-   * The space collection of a dataset — where its top-level records live. The space on screen
-   * answers from the store; any other is read, since a call can outlive the view of its space.
+   * The space collection of a dataset — where its top-level records live: its Space record's, as the
+   * spaces list holds it for every space, since a call can outlive the view of its space. Read once
+   * where the list has no row for it yet.
    */
   async function spaceRootOf(dataset: DatasetProxy): Promise<string> {
-    if (dataset === datasetStore.currentDataset()?.handle && spaceStore.root()) return spaceStore.root();
-    try {
-      return (await readSpaceRoot(dataset))?.root ?? '';
-    } catch {
-      return '';
-    }
+    return spaceRootIn(dataset, datasetStore.datasets(), spaceStore.mySpaces());
   }
 
   /**
@@ -343,11 +381,7 @@ export default function TemplateProvider() {
           (await recordModel(entity).findAll(handle, query)) as unknown as Record<string, unknown>[],
         update: (handle, entity, id, fields) => updateInDataset(entity, id, fields, handle),
         remove: (handle, entity, id) => recordModel(entity).delete(handle, id),
-        run: (handle, name, args) => {
-          const invoker = sessionStore.me()?.did;
-          if (!invoker) throw new Error(`${name}: nobody is signed in`);
-          return operations.invoke(name, args, { dataset: handle, invoker });
-        },
+        run: (handle, name, args) => operations.invoke(name, args, { dataset: handle }),
         invoker: () => sessionStore.me()?.did,
       }),
 
@@ -402,14 +436,12 @@ export default function TemplateProvider() {
 
       /*
         A declared operation from a module store: the dataset named by URI as every write here is, an
-        unresolvable name refusing rather than running elsewhere, and the signed-in agent as invoker.
+        unresolvable name refusing rather than running elsewhere, run as whoever is signed in.
       */
       runOperation: async (name, args, target) => {
         const dataset = moduleTarget(target?.dataset);
         if (!dataset) throw new Error(`${name}: no dataset to run it in`);
-        const invoker = sessionStore.me()?.did;
-        if (!invoker) throw new Error(`${name}: nobody is signed in`);
-        return operations.invoke(name, args, { dataset, invoker });
+        return operations.invoke(name, args, { dataset });
       },
 
       removeEntity: async (entity, id, options) => {
@@ -455,17 +487,21 @@ export default function TemplateProvider() {
     sessionStore,
     accountStore,
     runtimeStore,
+    modelAdminStore,
     datasetStore,
     profileStore,
     editorStore,
     appStore,
     spaceStore,
+    policyStore,
     shapeStore,
     recordStore,
+    historyStore,
     themeStore,
     templateStore,
     routeStore,
     shellStore,
+    layoutStore,
     chatStore,
     presenceStore,
     interpretationStore,
@@ -495,7 +531,7 @@ export default function TemplateProvider() {
     clipboard: {
       copy: async (text: unknown, what?: unknown) => {
         const named = typeof what === 'string' && what ? what : 'Text';
-        if (await copyText(typeof text === 'string' ? text : JSON.stringify(text ?? ''))) {
+        if (await platform.copyText(typeof text === 'string' ? text : JSON.stringify(text ?? ''))) {
           toastService.success(`${named} copied`);
         } else {
           toastService.error(`Could not copy the ${named.toLowerCase()}`);
@@ -521,6 +557,9 @@ export default function TemplateProvider() {
         return { path, root: templateRootDepth(path) };
       },
     },
+    // The renderer's binding behind a node's `leaveGuard`: it holds a guard while the node is
+    // mounted, and nothing more — whether to ask is `TemplateLayout`'s, through the whole registry.
+    $leaveGuards: { hold: leaveGuards.hold },
     // Template-facing vocabulary (templates read `$me.did`), as opposed to the renderer-facing
     // bindings below: the renderer never reads `$me` itself, it resolves like any `$store` path.
     $me: templateMe,
@@ -597,78 +636,27 @@ export default function TemplateProvider() {
     than a memo, because a source is a pure function and there is nothing here to react to.
   */
   /*
-    The host's own functions, then the ones registered modules lend — `contributes.functions`. A
-    module may not shadow a host function: the host's vocabulary is what every template was written
-    against, and a module redefining `calendarMonth` would change every calendar at once. Reported,
-    since a silently ignored contribution is the failure this codebase most often meets.
+    The catalog functions, then the ones registered modules lend — `contributes.functions`. A module
+    may not shadow a catalog function: the catalogs are what every template was written against, and
+    a module redefining `calendarMonth` would change every calendar at once. A module's names carry
+    its id (`lintModule`), so this is a backstop; reported, since a silently ignored contribution is
+    the failure this codebase most often meets.
   */
   // Who each DID speaks for, which every function is lent: a template has no value that says it.
   const functionHost = { personOf: profileStore.personOf };
   const hostSources = hostSourceBag(functionHost);
   const moduleSources: Record<string, (options: unknown) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
-    if (fn.name in hostSources) {
-      console.warn(`module "${fn.moduleId}" function "${fn.name}" would shadow a host function and was not registered`);
+    if (fn.name in hostSources || fn.name in moduleSources) {
+      console.warn(
+        `module "${fn.moduleId}" function "${fn.name}" would shadow another function and was not registered`,
+      );
       continue;
     }
     const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
     moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
   }
-  const sources = { ...hostSources, ...moduleSources };
-  const arrangedBoardSource = sources.arrangedBoard;
-  stores.$sources = {
-    ...sources,
-    // Where the space's states ask for agreement, a card is where its run is. See `taskWorkflow.ts`.
-    arrangedBoard: (options: unknown) => arrangedBoardSource({ ...(options ?? {}), workflow: taskWorkflowLive.view() }),
-    /*
-      The order a record's reactions are drawn in, settled once and then held.
-
-      Here rather than in the fragment, because the fragment cannot hold anything: a reaction
-      surface sits inside an `$each` over a query, a subscription answers with fresh objects, and
-      Solid's keyed `<For>` therefore remounts the row — taking any `$localState` initial with it.
-      Writing a reaction re-runs the query that feeds the row you wrote it on, so a snapshot taken
-      at mount was re-taken on exactly the events it was meant to be stable across.
-
-      `of` is the record. Without one there is nothing to key on and the live order is the answer,
-      which is right for a caller that is not drawing a particular record's reactions.
-    */
-    signalTypesByUse: (options: unknown) => {
-      const given = (options ?? {}) as { of?: unknown; limit?: unknown };
-      if (typeof given.of !== 'string') return sources.signalTypesByUse(given);
-
-      /*
-        The WHOLE order is settled, and the limit applied after.
-
-        A compact row asks for four; storing those four as the order would throw away where
-        everything else stood, so opening the sheet — which asks for all of them — would settle a
-        fresh order for the tail every time it opened.
-      */
-      const all = sources.signalTypesByUse({
-        ...given,
-        limit: undefined,
-        order: signalOrder.held(given.of),
-      }) as unknown[];
-      const record = given.of;
-      signalOrder.settle(
-        record,
-        all.map((type) => (type as { id?: unknown }).id).filter((id): id is string => typeof id === 'string'),
-      );
-      /*
-        The order lives exactly as long as this drawing does.
-
-        Held for the session instead, selecting another card and coming back showed the first card's
-        order from minutes ago, with a reaction since given sitting halfway down a list that claims
-        to be sorted by use. Released when the owner goes away, it still survives the remount a
-        subscription causes — that disposes and rebuilds inside one batch, so the order is asked for
-        again before the deferred release fires — and is forgotten once the reader has moved on.
-
-        Only where there is an owner to hang it on: a source called outside a reactive computation
-        has nothing to be cleaned up with, and `onCleanup` there warns and does nothing.
-      */
-      if (getOwner()) onCleanup(() => signalOrder.release(record));
-      return typeof given.limit === 'number' && given.limit >= 0 ? all.slice(0, given.limit) : all;
-    },
-  };
+  stores.$sources = { ...hostSources, ...moduleSources };
 
   const BINDING_KEYS = [
     '$getEntity',
@@ -774,38 +762,74 @@ export default function TemplateProvider() {
     page leaves with JavaScript still running — so only a page that hung or crashed leaves it
     behind for the next boot. See `safeMode.ts`.
   */
-  onCleanup(installSafeModeShortcut(window));
-  onCleanup(installRenderSettleOnExit(window));
+  onCleanup(installSafeModeShortcut(platform, templateStore.safeMode()));
+  onCleanup(installRenderSettleOnExit(platform));
   const chromeBag = buildTemplateBag(stores, { grants: CHROME_TIER, gesture: 'report' });
+  onCleanup(() => dropPreviews(chromeBag));
   /*
-    The space bag, with the host's own confirmation in front of every destructive action.
+    The bags for a stranger's work — a space template, an installed app — with the host's own
+    confirmation in front of every destructive action.
 
-    Only this bag. Chrome is authored here, in this repo, and asks its own questions where it needs
-    to — `removeAccountModal`, the account-removal flow, the editor's discard guards — so guarding
-    it too would put two dialogs in front of one click. A space template is the case the flag was
-    invented for: it arrives from a stranger, so whether it asks before deleting is the stranger's
-    decision, and this takes that decision away from them.
+    Not the chrome bag. Chrome is authored here, in this repo, and asks its own questions where it
+    needs to — `removeAccountModal`, the account-removal flow, the editor's discard guards — so
+    guarding it too would put two dialogs in front of one click. A stranger's template is the case the
+    flag was invented for: whether it asks before deleting is the stranger's decision, and this takes
+    that decision away from them.
   */
   /*
     Lent to `TemplatePanelBody`, which renders a template's panel contents inside a chrome-authored
     frame. Grants follow authorship, not render site — see `shared/registries/templateBag.ts`.
   */
-  const templateBag = buildTemplateBag(stores, {
-    grants: SPACE_TIER,
-    // What a delete takes with it is counted by the host, from the data, while it asks.
-    onDestructive: (path, args) =>
-      shellStore.requestDestructive(
-        path,
-        args,
-        path === 'spaceStore.deleteCollection'
-          ? collectionFacts(datasetStore.currentDataset()?.handle, typeof args[0] === 'string' ? args[0] : '')
-          : undefined,
-      ),
-    // Enforced: this is the bag a stranger's template renders against.
-    gesture: 'enforce',
+  /*
+    The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
+    template, an installed app, its sign-in screen, in the host's own words.
+  */
+  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
+  // And before a space a stranger's template asks to join: joining shares who the person is.
+  const confirmJoin = (link: string) => shellStore.requestJoin(link);
+  const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
+    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin }, owner);
+
+  /*
+    Whose undo stacks each bag reaches: the template on screen for a space's, the app for an app's
+    and its pages'. One template's keys are never another's (`history` in `templateSurface.ts`).
+  */
+  const templateOwner = () => `template:${templateStore.currentSwitcherId()}`;
+  const templateBag = strangerBag(SPACE_TIER, templateOwner);
+  /*
+    WE's own built-in sections and templates that hold more than the space tier — the person's list of
+    spaces, for Cards, the Globe and the Default template's home page (`builtInGrants.ts`) — drawn as
+    the template on screen otherwise is.
+  */
+  const builtInBag = strangerBag([...SPACE_TIER, ...BUILT_IN_EXTRA_GROUPS], templateOwner);
+  const appOwner = () => `app:${templateStore.appTemplateId()}`;
+  onCleanup(() => dropPreviews(templateBag));
+  onCleanup(() => dropPreviews(builtInBag));
+
+  /*
+    The app around every space, drawn with the bag its source earns — see `bundles/appTier.ts`. WE's
+    own app, and one made here, are chrome. An installed app is a stranger's work, so it gets the
+    stranger's bag at what was agreed for it: gestures enforced, and the host asking before anything
+    destructive. Rebuilt only when that answer changes, which remounts the app.
+  */
+  const appBag = createMemo(() => {
+    const grants = templateStore.appGrants();
+    if (!grants) return chromeBag;
+    const bag = strangerBag(grants, appOwner);
+    // The app is remounted with a new bag, and what the old one previewed goes with it.
+    onCleanup(() => dropPreviews(bag));
+    return bag;
   });
+  /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
+  const pageTier = (page: TemplateSchema) => {
+    const grants = templateStore.grantsOf(page);
+    return grants ? { bag: strangerBag(grants, appOwner), grants } : { bag: chromeBag, grants: CHROME_TIER };
+  };
+  // An installed app's own sign-in screen, at the fixed tier every such screen gets. See `AppSignInScreen`.
+  onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
 
@@ -954,7 +978,7 @@ export default function TemplateProvider() {
     the app is inert behind it and Tab stays inside it. See `windowCover.ts`.
   */
   onMount(() => {
-    if (appLayer) onCleanup(installWindowCover(appLayer, shellStore.narrowWindow));
+    if (appLayer) onCleanup(installWindowCover(appLayer, layoutStore.narrowWindow));
   });
   createEffect(() => {
     if (!asking() || !promptLayer) return;
@@ -985,105 +1009,6 @@ export default function TemplateProvider() {
    * A template with no marker passes through untouched, so this costs nothing for the showcase
    * templates and for anything installed that predates views.
    */
-  /**
-   * What a section's route renders when the space does not have that section.
-   *
-   * Two situations reach this, and only one of them lasts. If the space still has *other* sections,
-   * the effect below has already moved you and this is at most a frame — so it draws nothing, rather
-   * than flashing a message about a state that is over before it can be read. If the space has no
-   * sections at all there is nowhere to move to, and that is the case worth explaining: it is not
-   * that one page is missing, it is that nobody has put anything in this space yet.
-   *
-   * The button leads to where that is fixed. Offered to everyone rather than gated on
-   * `canAdministerSpace`, for the reason the About pencil is: the page it opens shows the space's
-   * configuration either way, and a control that vanishes for most members makes "where do I even
-   * look" depend on who is asking.
-   *
-   * Host-supplied rather than written inside `expandViewRoutes`, which has no business inventing UI
-   * text no template could restyle.
-   */
-  const noSectionsNode = {
-    type: '$if',
-    props: {
-      condition: { $: 'count(spaceStore.enabledViewIds)' },
-      // Other sections exist and the redirect is already on its way — say nothing.
-      else: {
-        type: 'Column',
-        props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
-        children: [
-          { type: 'we-icon', props: { name: 'squares-four', size: 'xl', color: 'text-faint' } },
-          {
-            type: 'we-text',
-            props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-            children: ["This space doesn't have any sections"],
-          },
-          {
-            type: 'we-text',
-            props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
-            children: [
-              'Sections are the pages a space is made of — posts, a calendar, a map. Turn some on to give this space something to show.',
-            ],
-          },
-          {
-            type: 'we-button',
-            props: {
-              variant: 'solid',
-              // The dataset id, never the route segment: for a shared space the segment is the
-              // neighbourhood CID, and the settings page keys off the dataset id.
-              onClick: {
-                $invoke: 'shellStore.openShellView',
-                args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
-              },
-            },
-            children: [
-              { type: 'we-icon', props: { name: 'gear' } },
-              { type: 'we-text', children: ['Choose sections'] },
-            ],
-          },
-        ],
-      },
-    },
-  };
-
-  /**
-   * What an address deeper in a space draws when it names nothing the space has — a page of another
-   * template, or a mistyped one. It used to be the host's not-found, and before that a redirect to
-   * the first section, which threw away a link into the space's own template while that template
-   * was still arriving. It says what happened and offers the way in, rather than deciding for them.
-   */
-  const notHereNode = {
-    type: '$if',
-    props: {
-      condition: { $: 'count(navigation.viewNav)' },
-      then: {
-        type: 'Column',
-        props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
-        children: [
-          { type: 'we-icon', props: { name: 'signpost', size: 'xl', color: 'text-faint' } },
-          {
-            type: 'we-text',
-            props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-            children: ["This page isn't part of this space"],
-          },
-          {
-            type: 'we-text',
-            props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
-            children: ['The link may be to a page another template has, or one that has moved.'],
-          },
-          {
-            type: 'we-button',
-            props: {
-              variant: 'solid',
-              onClick: { $invoke: 'navigation.navigate', args: [{ $: 'first(navigation.viewNav).path' }] },
-            },
-            children: [{ $: '`Go to ${first(navigation.viewNav).label}`' }],
-          },
-        ],
-      },
-      else: noSectionsNode,
-    },
-  };
-
   /**
    * What the space's content area shows while its own data is still arriving — a space joined a
    * moment ago, whose record names the template it shows. Drawing the agent's default instead, then
@@ -1118,6 +1043,36 @@ export default function TemplateProvider() {
   };
   const CHOOSING_SPACE_TEMPLATE = 'choosing-space-template';
 
+  /*
+    The space gate: what stands in place of the space's routes while the space at the address cannot
+    be drawn — one this person has not joined, or a dataset another app made that is not a WE space
+    (`spaceStore.spaceGate`, by the rule in `spaceGateFor`). In place of, not over: the router is
+    keyed on it, so while it stands no space template is mounted and no `$query` of one is asked of a
+    dataset that is not there or not WE's.
+
+    The app's own gate where the app in use brings one, drawn with the app's bag; otherwise the slot's
+    (WE's, or the seed's) with the chrome bag. Either places WE's parts for the two cases, which draw
+    with WE's own grants. Nothing at all while neither case is settled.
+  */
+  const SPACE_GATE = 'space-gate';
+  const gated = () => spaceStore.spaceGate() !== null;
+  const gateSettled = createMemo(() => {
+    const kind = spaceStore.spaceGate();
+    return kind === 'join' || kind === 'initialize';
+  });
+  const spaceGateView = createMemo<{ node: SchemaNode; stores: Stores } | null>(() => {
+    if (!gateSettled()) return null;
+    const own = templateStore.appSpaceGate();
+    slotVersion();
+    const written = own ?? slotRegistry.nodeOf('core:spaceGate');
+    if (!written) return null;
+    const expanded = resolveParts(written);
+    const node = Array.isArray(expanded)
+      ? { type: 'Column', props: { styles: { display: 'contents' } }, children: expanded }
+      : expanded;
+    return { node, stores: own ? appBag() : chromeBag };
+  });
+
   /** The space on screen is waiting for its own record. */
   const loadingSpaceData = () => {
     const id = datasetStore.currentDataset()?.id;
@@ -1149,6 +1104,27 @@ export default function TemplateProvider() {
 
   /** Their first path segment — what the redirect compares a URL against. */
   const HOST_ROUTE_SEGMENTS = new Set([RECORD_ROUTE_PATH.split('/')[1]]);
+
+  /*
+    A built-in section that holds more than the space tier stands in the route as `GrantedView`, which
+    draws the built-in itself with the built-ins' bag — and only the built-in: a section installed or
+    copied under another id is drawn as it is, with the template's. Declared before the memo below,
+    which reads it as it is created.
+  */
+  const grantedSection = (view: ResolvedView): ResolvedView =>
+    builtInViewGrants(view.id).length && view.schema === viewRegistry[view.id]
+      ? {
+          ...view,
+          // The section's meta (its segment, whether it is kept alive) and nothing of its tree.
+          schema: {
+            schemaVersion: view.schema.schemaVersion,
+            id: view.id,
+            meta: view.schema.meta,
+            type: 'GrantedView',
+            props: { view: view.id },
+          },
+        }
+      : view;
 
   /*
     Every space template lives under `/space/:spaceId`, and the host is what puts it there.
@@ -1189,8 +1165,8 @@ export default function TemplateProvider() {
     */
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
-        expandViewRoutes(routes, spaceStore.routableViews(), {
-          activeIds: 'spaceStore.enabledViewIds',
+        expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
+          activeIds: ENABLED_SECTIONS,
           notInSpace: noSectionsNode,
           notHere: notHereNode,
           extraRoutes: extras,
@@ -1226,6 +1202,8 @@ export default function TemplateProvider() {
    * Sorted, because the table is a set of paths and the router matches rather than scans.
    */
   const routeKey = createMemo(() => {
+    // First: while the gate stands, nothing of the space's template is mounted, whatever else holds.
+    if (gated()) return SPACE_GATE;
     // Its own key, so the router remounts against the real routes once the data is here — reading
     // the address as it stands, which is the link that brought somebody in.
     if (loadingSpaceData()) return LOADING_SPACE_DATA;
@@ -1377,7 +1355,8 @@ export default function TemplateProvider() {
   */
   let landedTemplate: string | undefined;
   createEffect(() => {
-    if (routeKey() === LOADING_SPACE_DATA || routeKey() === CHOOSING_SPACE_TEMPLATE) return;
+    if (routeKey() === LOADING_SPACE_DATA || routeKey() === CHOOSING_SPACE_TEMPLATE || routeKey() === SPACE_GATE)
+      return;
     const id = templateSchema.id || 'empty';
     const previous = landedTemplate;
     landedTemplate = id;
@@ -1400,7 +1379,7 @@ export default function TemplateProvider() {
 
   // TemplateLayout receives stores via closure — SolidJS Router requires `root` to be
   // a component type, so we wrap it to pass stores through.
-  const Layout = (props: { children?: unknown }) => {
+  const Layout = (props: { children?: unknown; gate?: boolean }) => {
     /*
       Read once: the router's children build its route outlet on every read, so reading them again
       would mount a second copy of the routes. And read late — where the template's root draws its
@@ -1409,15 +1388,23 @@ export default function TemplateProvider() {
     */
     let outlet: { value: unknown } | undefined;
     return TemplateLayout({
-      stores: templateBag,
+      // The Default template's home page lists the person's spaces, as WE's own: see `builtInGrants.ts`.
+      stores: builtInTemplateGrants(untrack(() => templateStore.currentTemplate?.id) ?? '').length
+        ? builtInBag
+        : templateBag,
       chromeStores: chromeBag,
+      pageTier,
       hostStores: stores,
+      ...(props.gate ? { gate: spaceGateView } : {}),
       get children() {
         outlet ??= { value: untrack(() => props.children) };
         return outlet.value as never;
       },
     });
   };
+
+  // The same layout with the space gate in the template's place — see `spaceGateView`.
+  const GateLayout = (props: { children?: unknown }) => Layout({ ...props, gate: true });
 
   // Visual editor context — lives here (above the Router) so context is available to all
   /**
@@ -1473,7 +1460,7 @@ export default function TemplateProvider() {
   const [selectedNodeId, setSelectedNodeId] = createSignal<string | null>(null);
   const [selectedOwner, setSelectedOwner] = createSignal<OwnerRef | null>(null);
   const nodeRegistry = new Map<string, HTMLElement>();
-  const isVisualMode = () => editorStore.contentMode() === 'visual' && editorStore.isEditingTemplate();
+  const isVisualMode = () => editorSession.contentMode() === 'visual' && editorSession.isEditingTemplate();
 
   createEffect(() => {
     if (!isVisualMode()) {
@@ -1568,76 +1555,96 @@ export default function TemplateProvider() {
         if (!profile) void profileStore.fetchProfile(did);
         return profile ? { name: profile.name || undefined, avatar: profile.avatar || undefined } : undefined;
       }}
+      // How a composer writes a post itself, planned there and run as every operation here is: the
+      // template only says where the post goes and what happens once it is saved.
+      writes={createComposerWrites({
+        operations,
+        policy: () => policyStore.policy(),
+        personOf: (did) => profileStore.personOf(did),
+        taskStates: () => spaceStore.taskStates(),
+        taskFlow: () => spaceStore.taskFlow(),
+        move: (workflow, record, to) => workflowStore.move(workflow, record, to),
+        toasts: toastService,
+      })}
     >
       <BlockDisplayOverrides overrides={moduleBlockDisplays()}>
-        <VisualEditorProvider value={visualEditorCtx}>
-          {/* Everything but the safety prompts, made inert while one is open. A box-less wrapper, so
+        {/* Every `RecordForm` a template places is drawn by the host, over that template's bag. */}
+        <RecordFormHostContext.Provider value={drawRecordForm}>
+          <VisualEditorProvider value={visualEditorCtx}>
+            {/* Everything but the safety prompts, made inert while one is open. A box-less wrapper, so
            nothing below lays out any differently for being inside it. */}
-          <div ref={appLayer} style={{ display: 'contents' }}>
-            {/* Shell chrome — stable, never remounts. Chrome tier: this is host-authored. */}
-            <div
-              style={{ display: 'contents' }}
-              data-we-app-chrome=""
-              ref={(el) =>
-                createEffect(() =>
-                  appEditing() ? el.setAttribute(EDIT_SURFACE_ATTR, '') : el.removeAttribute(EDIT_SURFACE_ATTR),
-                )
-              }
-            >
-              <RenderSchema node={appSchema} stores={chromeBag} registry={chromeComponentRegistry} />
-            </div>
-            <RenderSchema node={shellSchema} stores={chromeBag} registry={chromeComponentRegistry} />
-            {/* The lanes pushing the content aside at the window's edges. */}
-            <EdgeLanes />
-            {/* Every panel, drawn once here, inside these providers, and moved to its place. */}
-            <PanelHost />
+            <div ref={appLayer} style={{ display: 'contents' }}>
+              {/* The app — WE's own, at the chrome tier; or an installed one, at what it was granted. */}
+              <div
+                style={{ display: 'contents' }}
+                data-we-app-chrome=""
+                ref={(el) =>
+                  createEffect(() =>
+                    appEditing() ? el.setAttribute(EDIT_SURFACE_ATTR, '') : el.removeAttribute(EDIT_SURFACE_ATTR),
+                  )
+                }
+              >
+                <Show when={appBag()} keyed>
+                  {(bag) => <RenderSchema node={appSchema} stores={bag} registry={chromeComponentRegistry} />}
+                </Show>
+              </div>
+              <RenderSchema node={shellSchema} stores={chromeBag} registry={chromeComponentRegistry} />
+              {/* The lanes pushing the content aside at the window's edges. */}
+              <EdgeLanes />
+              {/* Every panel, drawn once here, inside these providers, and moved to its place. */}
+              <PanelHost />
 
-            {/* Router — keyed on the template ID *and* the resolved section list, since both decide what
+              {/* Router — keyed on the template ID *and* the resolved section list, since both decide what
            `buildRoutes` produces. Adding, removing or reordering a section remounts the space's
            content, which is the same trade template switching already makes: both are rare,
            deliberate acts, and a router whose route table changed underneath it is worse. */}
-            <Show when={routeKey()} keyed>
-              {(key) => (
-                <Router root={Layout}>
-                  {key === LOADING_SPACE_DATA ? (
-                    <Route
-                      path="*"
-                      component={() => RenderSchema({ node: loadingSpaceDataNode, stores: templateBag, registry })}
-                    />
-                  ) : key === CHOOSING_SPACE_TEMPLATE ? (
-                    <Route
-                      path="*"
-                      component={() => RenderSchema({ node: choosingSpaceTemplateNode, stores: templateBag, registry })}
-                    />
-                  ) : (
-                    [
-                      buildRoutes(templateBag, routesWithViews()),
+              <Show when={routeKey()} keyed>
+                {(key) => (
+                  <Router root={key === SPACE_GATE ? GateLayout : Layout}>
+                    {key === SPACE_GATE ? (
+                      <Route path="*" component={() => null} />
+                    ) : key === LOADING_SPACE_DATA ? (
+                      <Route
+                        path="*"
+                        component={() => RenderSchema({ node: loadingSpaceDataNode, stores: templateBag, registry })}
+                      />
+                    ) : key === CHOOSING_SPACE_TEMPLATE ? (
                       <Route
                         path="*"
                         component={() =>
-                          routesWithViews().length
-                            ? RenderSchema({ node: notFoundNode, stores: templateBag, registry })
-                            : null
+                          RenderSchema({ node: choosingSpaceTemplateNode, stores: templateBag, registry })
                         }
-                      />,
-                    ]
-                  )}
-                </Router>
-              )}
-            </Show>
+                      />
+                    ) : (
+                      [
+                        buildRoutes(templateBag, routesWithViews()),
+                        <Route
+                          path="*"
+                          component={() =>
+                            routesWithViews().length
+                              ? RenderSchema({ node: notFoundNode, stores: templateBag, registry })
+                              : null
+                          }
+                        />,
+                      ]
+                    )}
+                  </Router>
+                )}
+              </Show>
 
-            {/* Persistent app iframes (e.g. Flux) — stable, never remounts. Rendered after the
+              {/* Persistent app iframes (e.g. Flux) — stable, never remounts. Rendered after the
            keyed Router (both are DOM order stacking, so this preserves the original
            on-top-of-template paint order) so switching templates doesn't reload embedded apps. */}
-            <PersistentAppFrames stores={stores} />
-          </div>
+              <PersistentAppFrames stores={stores} />
+            </div>
 
-          {/* The host's safety prompts — see `promptSchema`. Last, so a prompt mounting in the same
+            {/* The host's safety prompts — see `promptSchema`. Last, so a prompt mounting in the same
            frame as anything above it still enters the top layer after it. */}
-          <div ref={promptLayer} data-we-host-prompts style={{ display: 'contents' }}>
-            <RenderSchema node={promptSchema} stores={chromeBag} registry={chromeComponentRegistry} />
-          </div>
-        </VisualEditorProvider>
+            <div ref={promptLayer} data-we-host-prompts style={{ display: 'contents' }}>
+              <RenderSchema node={promptSchema} stores={chromeBag} registry={chromeComponentRegistry} />
+            </div>
+          </VisualEditorProvider>
+        </RecordFormHostContext.Provider>
       </BlockDisplayOverrides>
     </BlockHostProvider>
   );

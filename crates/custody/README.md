@@ -111,16 +111,19 @@ step is cancelled and the process exits 0, so it never outlives its host; a bad 
 Log lines go to stderr and carry no secret.
 
 A request line is at most 64 KiB (`MAX_LINE`); a longer one is answered `"line too long"` with
-`"id": null`, and the line after it is read as usual.
+`"id": null`, and the line after it is read as usual. A last line of exactly that length, ended by
+the end of input rather than a newline, is read.
 
 **What is wiped, and what is not.** The master key, the seed and the words are held in `Secret`s and
 `Zeroizing` buffers inside this crate, wiped when the step that made them ends. A word or a passphrase
 the person types reaches the sidecar in a request line, and from there the copies this crate makes
-are wiped (the exceptions are listed below): the line is read into a buffer allocated once and wiped (`sidecar::Lines`), its params are
+are wiped (the exceptions are listed below): the line is read into a buffer allocated once (`sidecar::Lines`) and wiped as soon as its request
+has been read, before custody is asked to answer it; its params are
 read from the line's own text with no intermediate JSON value, and the step input holds each secret
 in a `TypedSecret`, which wipes itself when dropped — when the step reads it, refuses it, is
 cancelled before reading it, or the input is malformed. `tests/step_input_wipe.rs` replaces the
-allocator and checks that no block freed while the sidecar serves still holds the secret. The Tauri
+allocator and checks that no byte block (alignment 1: strings and byte buffers) freed while the
+sidecar serves still holds the secret; a copy inside a block of larger alignment is not seen. The Tauri
 app's command takes the same `StepInput`, so the copy custody keeps is wiped there too.
 
 The copies made before the sidecar have no such guarantee, and cannot be given one:
@@ -223,11 +226,17 @@ incept only; the master key stays where it rests.
 The same folder keeps what the identity client asks its vault to remember, none of it secret:
 
 - `pending-publishes.json`: a signed key-log event not yet seen in a served log, one per identity, so
-  a publish whose answer was lost is sent again rather than signed over. One whose publish the store
-  refused stays kept, written with `"refused": true`, and is not sent again, also after a restart.
-  Keeping an event again clears the mark, and forgetting the event removes it.
+  a publish whose answer was lost is sent again rather than signed over. Keeping is a
+  compare-and-set: a flow that finds another event at its seq or past it, in that slot or in the head
+  mark below, keeps and publishes nothing, unless it is the kept event its log check chose to
+  replace. One whose publish the store refused stays kept, written with `"refused": true`, and is not
+  sent again, also after a restart. Keeping an event again clears the mark, and forgetting the event
+  removes it.
 - `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
-  older, or another branch, is refused before the master key signs or seals anything.
+  older, or another branch, is refused before the master key signs or seals anything. Noting a head
+  is a compare-and-set under the folder's lock: the mark rises only to a head whose log holds it.
+  Where the mark holds another event at that seq, or is below it on a branch the head's log does not
+  have, it stays and the flow stops. A head below the mark leaves it.
 - `record-seen.json`: what this computer has accepted of the private record (its version, and the
   counters of the recovery attestations and of each device's holder fact, `holderFacts`), so an older
   one served back is refused.
@@ -235,6 +244,27 @@ The same folder keeps what the identity client asks its vault to remember, none 
 The two mark files are noted in `custody-metadata.json` and never removed. One that is noted but gone
 is an error, not an empty start, since an empty start would accept the older log or record. No step in
 the app resets a lost mark (`src/pending.rs`).
+
+One more list, `owed-marks.json`, names the identities whose private record may not yet say what
+this computer keeps of their master key. The entry is made before a key is stored or promoted, under
+the same lock, so a stop at any point leaves it. It is cleared only when the holder mark written
+from the kept key lands (the identity client's `hold_mark`), and only if the custody epoch is still
+the one that write started from, compared and removed under one lock: the entry stays when the kept
+key changed during the write. A mark a flow wrote itself does not clear the entry, so the next try
+writes it once more. Each `publicState` tries, with no key sent again and signed by the device key,
+so a later run of either app finishes it; so do a link, unlink, revoke, answered request, master key
+replacement and restore, before their last screen. A record whose recovery key waits for the
+master's attestation needs the master's signature: `publicState` gives it where the store unlocks
+itself; where the key is sealed the entry stays until one of those steps, which holds the
+passphrase, signs it. Forgetting a key adds no entry.
+
+Beside it, `custody-notes.json` holds the identity client's custody notes: per identity and device
+key, that device's account of its own custody decisions (a key kept here whose record mark is owed,
+a release). The notes do not replace `owed-marks.json`. The client reads the note to know that a
+take or promote here still owes its mark, so `publicState` runs `refresh_master` for it, and while
+it stays owed `publicState` answers `masterWaiting`, so that `take-master` makes the mark from the
+note, after asking a sealed item's passphrase. The notes are not secret, and a notes file that was
+written and is gone is an error, never "no note".
 
 ## Devices and the master key
 
@@ -315,32 +345,55 @@ write, is what the Devices page shows and decides neither.
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated
 data, so an item whose index was edited does not open. A keychain item has it as an attribute
 (`coasys-master-index:<n>`) written in the same `SecItemAdd` as the key. An item kept before the
-index was stored with the key answers `null`, and the log decides. `publicState` reports
-`holdsMaster: { index }`.
+index was stored with the key answers `null`; it still unlocks, and the log decides whether it signs.
+`publicState` reports `holdsMaster: { index }`.
+
+That index is not worked out afterwards: a key saved without one (by an earlier development build)
+is not replaced ("Also replace master key" on a revoke included), restored over or removed here. Each
+of those steps says so and changes nothing, and
+"Remove from this computer" reports the key removed only when the vault no longer holds it. To go on,
+delete the item by hand: `coasys.identity/<scid>` in the macOS keychain (service `org.coasys.app`) or
+the Linux Secret Service, or `<scid>.bin` in the custody folder. A keychain that cannot give an item's
+attributes without the person reads the same way.
 
 **A rotation stages the new key before it publishes.** The new master key goes to a staged slot
 beside the kept one (`coasys.identity.staged/<scid>`; `<scid>.staged.bin` in the folder), in the
 same store and sealed the same way. Once the `rotate` is published, the staged key is promoted over
-the kept one in one store operation: a rename of the file, one `SecItemUpdate`, or a copy and a
-delete in the Secret Service. If the publish is refused, the staged key is discarded — only the one
+the kept one: a rename of the file, or a copy and a delete in the Secret Service. The macOS keychain
+cannot rename over an item, so the kept item is first renamed `coasys.identity/<scid>.previous`, then
+the staged one takes its name, and the previous one is deleted; a move that fails puts it back. A stop
+between the first two leaves the kept slot empty until the next promote of the staged key, which
+finishes the switch. With nothing in the kept slot, the staged key is renamed in the store that holds
+it. If the publish is refused, the staged key is discarded — only the one
 that rotation staged. Each stage carries the staging flow's token beside its index, authenticated the
 same way: in a sealed item's header (`coasys-custody/3`), or after the index in the keychain comment
 (`coasys-master-index:<n>;owner:<hex>`). A rotation's discard names its token and leaves a key
 another app staged since. A newer stage replaces any staged key, whoever staged it. A key staged
 before tokens were kept has none, and only a read whose log is past it discards it. A read that
 forgets a replaced kept key (the log is past it and no key waits in the inbox) leaves the staged slot
-alone, since a rotation's publish may be on its way. `remove-master` (the logout) forgets the kept
-key and discards a staged key at or behind the log's current master, which the next read would
+alone, since a rotation's publish may be on its way. `remove-master` (the logout) writes the record
+first (this computer keeps no master key), then acknowledges every master-key message waiting in its
+inbox, so a later take cannot bring the removed key back, and only then forgets the kept
+key. A write or an acknowledgement that is not answered stops it there, with the key still in the
+vault: the remove screen says so and asks again (`remove-master` with `error`). It also discards a staged key at or behind the log's current master, which the next read would
 otherwise promote or keep, bringing back the key just removed; a staged key ahead of the log is
 another app's rotation in flight and stays for its owner. That rule is the identity client's
 (`remove_master`); the service removes nothing after it.
 
-**Every write and read of the slots is made under the custody folder's lock** (`pending-incepts.lock`,
-an advisory lock every current build takes): store, stage, promote, discard and forget, and the public
-reads `master_index`, `staged_index`, `holds` and `needs_passphrase_for`. A read on another handle
-therefore waits out a write under way rather than seeing it half done (the keychain replaces an item
-by delete, then add). The vault's own steps, which already hold the lock, read through lock-free
-helpers; the lock is never taken twice.
+**Every write of the slots, and each public read named here, is made under the custody folder's
+lock** (`pending-incepts.lock`, an advisory lock every current build takes): store, stage, promote,
+discard and forget, and the reads `master_index`, `staged_index`, `holds` and `needs_passphrase_for`. Those reads on another
+handle therefore wait out a write under way rather than seeing it half done (the keychain replaces an
+item by delete, then add). The read of the key itself to unlock it takes no folder lock, so one made
+between that delete and add can find nothing. The vault's own steps, which already hold the lock, read
+through lock-free helpers; the lock is never taken twice.
+
+**Where the Secret Service keeps an item is noted beside the files** (`<scid>.platform`,
+`<scid>.staged.platform`), so that while the service cannot be reached an item it may hold is refused
+rather than taken for absent. The note is written, and synced to disk with its folder, before the
+service is asked to keep the item (a note that cannot be synced sends nothing), and
+removed only once the service says the item is not there, under a lock of its own (`platform.lock`):
+a stop, a power loss or a lost reply can leave a note with no item, never an item with no note.
 
 **A key prepared for one store is written only to that kind of store.** The Argon2id seal is slow, so
 the key is made ready — sealed, or kept as it is for a store that unlocks itself — before the lock is
@@ -380,8 +433,16 @@ nothing, and another identity's lost epoch stays lost. Any step that stops on a 
 happened and names both steps. Forgetting a record's high-water mark (`record_seen_reset`) is likewise explicit, and
 leaves a mark that it was reset rather than lost; it is also how a lost `record-seen.json` (or one
 identity's mark in it) is repaired, one identity at a time: another identity's mark that went with
-the file stays an error until it is reset too. A `record-seen.json` of another layout (one written by
-an earlier development build) fails the same way, never as a reset: delete it, or reset each identity.
+the file stays an error until it is reset too.
+
+A `record-seen.json` of another layout (one written by an earlier development build) fails the same
+way, never as a reset, and `record_seen_reset` cannot repair it: it reads the whole file first, and
+nothing in the app calls it. Repair it by hand with both apps closed. The file is a JSON array with
+one entry per identity: replace only the entry that does not read with
+`{"scid":"<scid>","seen":null}`, and keep the others. Every identity that
+`custody-metadata.json` lists under `entries` → `record-seen.json` must keep an entry. The next record
+served for a replaced identity is accepted as the first. Deleting the file instead makes every listed
+identity an error.
 
 The epoch is bumped, durably, **before** the key is written, under the same lock. A write that then
 fails may still have bumped it, so the epoch can change when the kept key did not. The client's
@@ -392,7 +453,9 @@ let a crash between the two leave a newer key under an old epoch, which a stale 
 Promoting can fail after the publish, for example when the keychain refuses the update or the unlock
 is cancelled. The key **was** replaced all the same. The window says so ("New master key not saved",
 `master-not-kept`), and "Enter recovery phrase" rotates once more and keeps that
-key. A staged key left by a failed promote is promoted the next time `publicState` reads the key log
+key. The note of that second rotation replaces what the first left undone of its hand-over (apps not
+reached, device list not updated); a warning that an answered request was not removed and may still
+show in Requests stays. A staged key left by a failed promote is promoted the next time `publicState` reads the key log
 and finds its index current. Every app on the computer shares this folder, so a read may meet a
 rotation in flight: a staged index ahead of the log is left alone until its publish lands, and only
 a staged index behind the log is discarded. Promotion is tied to the master index, which the words
@@ -402,7 +465,11 @@ against tampering.
 
 Restore works the same way: the rotation is published first, then the lock-out is a `revoke` of the
 ticked devices from the `since` the person picked (the same "Missing since" wording as the revoke
-screen; empty is now). A failed revoke is `rotated-not-revoked` above. If adding this computer fails after
+screen; empty is now). A failed revoke is `rotated-not-revoked` above. When "Revoke now" itself fails
+for another reason (the log cannot be read or has moved), the step still says the master key was
+replaced, and to restore with the phrase again to revoke the devices. A computer not linked yet that
+already keeps a sealed key of this identity asks for that key's passphrase, once the words have named
+the identity, even where a new key would go to a store that asks for none. If adding this computer fails after
 that, the window says the identity is restored but this computer is not linked yet
 (`restore-not-linked`), and "Try again" adds it from the same flow. No screen after a publish says
 "Nothing changed". Neither screen is a step's last: closing the window cancels what is waiting, and
@@ -415,19 +482,29 @@ entry in the private record and, if chosen, the master key sealed to the device'
 What did not happen yet is said on the last screen (`Linked.note`):
 
 - **The master key** a device was given waits in `<custody dir>/pending-pushes.json` until the store
-  took it. The list is retried each time a link or an answer unlocks this computer's master key, and
+  answers its put: it took it, or refused it for good (any refusal but a 5xx or 429). A failure
+  before the put keeps it. The list is retried each time a step that has the passphrase (link, unlink, revoke, answer, replace or restore) unlocks this computer's master key, and
   when `publicState` finds the key held in a store that unlocks itself.
 - **The private record** (names, kinds, who keeps the master key) is written after each link,
   revoke, rename and answer; the client merges a write that raced another device's. A write that
   fails is said on the last screen and not retried: the device shows by its key id until it is
-  named, and `rename` writes its whole entry when the record lacks one. A write the store's answer
+  named, and `rename` writes its whole entry when the record lacks one (this computer's own holder
+  fact is owed instead, see Marks above). A write the store's answer
   does not prove is said as "Saved, but this device could not confirm it. Try again."
 
 On the device, a master key waiting in its inbox is taken by `publicState` without asking where the
 store unlocks itself (the macOS keychain): the key is then behind the OS unlock like any other, and
-the device marks itself a holder in the private record. A sealed store (a passphrase file, the Linux
+the device marks itself a holder in the private record (a mark that fails is owed, see Marks above). A sealed store (a passphrase file, the Linux
 Secret Service) needs the passphrase, so there the person takes it with `take-master`, which asks
 for one, or a new one when this computer keeps no master key yet.
+
+A take keeps the key, writes the record, and only then acknowledges the inbox message. A record
+write that fails leaves the message, so `masterWaiting` stays and a later take writes the record, or
+finds it written by the owed mark (above), and acknowledges (`MasterTaken.note` says the device list
+does not show it yet). A write refused because the record's recovery key waits for the new master's
+attestation is made by the master just taken (`complete_pending_mark`), and the key is then taken
+once more to acknowledge the message; `refresh_master` does both itself. An acknowledgement that
+fails is logged, and the next take only acknowledges.
 
 `publicState` carries what the Devices page draws: `devices` (the private record's names, kinds and
 `holdsMaster`: `true`, `false` or `"offered"`), `requests` (what other devices asked, never their

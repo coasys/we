@@ -9,11 +9,14 @@
 import type { BackendConnector } from '@shared/backend/types';
 import type { BundlePieces } from '@shared/bundles/bundlePieces';
 import type { BaseConnection, BaseExecutorState, BaseHost } from '@shared/platform/baseHost';
+import { createBrowserPlatform } from '@shared/platform/browser';
 import type { PlatformAdapter } from '@shared/platform/types';
+import { type BaseStore, createBaseStore } from '@shared/stores/BaseStore';
 import { render, screen } from '@solidjs/testing-library';
 import type { IdentityCustodyView } from '@we/backend-shared';
+import { solidReactivity } from '@we/reactivity-solid';
 import { baseFallback } from '@we/template-shell';
-import type { JSX } from 'solid-js';
+import { createRoot, type JSX } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mounted = vi.hoisted(() => ({ backends: [] as BackendConnector[], apps: 0 }));
@@ -32,14 +35,14 @@ vi.mock('../src/frameworks/solid/providers/PlatformProvider', () => ({
   },
 }));
 
-import { BaseBoot, deploymentBase, handBackOnFailure } from '../src/frameworks/solid/base/BaseApp';
-import { NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
-import type { BaseStore } from '../src/frameworks/solid/stores/BaseStore';
+import { baseBag, BaseBoot, deploymentBase, handBackOnFailure } from '../src/frameworks/solid/base/BaseApp';
+import { credential, NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
+import { BASE_TIER, PRE_SIGN_IN_TIER, TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
 import type { WeSeedFile } from '../src/types/seed';
 
 const HERE: BaseConnection = { id: 'this-device', kind: 'this-device', label: 'This computer', detail: 'Here' };
 const SEED = { host: { ui: {} } } as unknown as WeSeedFile;
-const PLATFORM = {} as PlatformAdapter;
+const PLATFORM = createBrowserPlatform() as PlatformAdapter;
 
 async function until(check: () => boolean, ms = 2_000) {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 5))) if (check()) return;
@@ -75,6 +78,47 @@ afterEach(() => {
   mounted.backends = [];
   mounted.apps = 0;
   localStorage.clear();
+});
+
+describe('what a base screen is drawn with', () => {
+  const build = () => {
+    let store!: BaseStore;
+    const dispose = createRoot((d) => {
+      store = createBaseStore({ kind: 'computer', connections: async () => [HERE] } as unknown as BaseHost, {
+        brand: { name: 'Test', mark: '' },
+        onHandOff: async () => {},
+        reactivity: solidReactivity,
+        platform: PLATFORM,
+        credential,
+      });
+      return d;
+    });
+    return { store, dispose };
+  };
+
+  it('is the sign-in screen’s three groups, with the identity’s custody and its devices', () => {
+    expect([...BASE_TIER]).toEqual(['session', 'appearance', 'navigation', 'keys', 'devices']);
+    expect(BASE_TIER.slice(0, PRE_SIGN_IN_TIER.length)).toEqual([...PRE_SIGN_IN_TIER]);
+  });
+
+  it('is a bag of baseStore alone, holding every member a template may name and none of the wiring', () => {
+    const { store, dispose } = build();
+    try {
+      const bag = baseBag(store) as unknown as Record<string, Record<string, unknown>>;
+      const stores = Object.keys(bag).filter((key) => key.endsWith('Store'));
+      expect(stores).toEqual(['baseStore']);
+      const surface = Object.entries(TEMPLATE_SURFACE.baseStore!);
+      const named = surface.flatMap(([name, spec]) => (spec === 'wiring' ? [] : [[name, spec] as const]));
+      // Nothing of the store is past the tier: a member added outside it would be dropped here.
+      for (const [, spec] of named) expect(BASE_TIER).toContain(spec.group);
+      expect(Object.keys(bag.baseStore).sort()).toEqual(named.map(([name]) => name).sort());
+      expect(bag.baseStore).toHaveProperty('devices');
+      expect(bag.baseStore).toHaveProperty('did');
+      expect(bag.baseStore).not.toHaveProperty('handBack');
+    } finally {
+      dispose();
+    }
+  });
 });
 
 describe('handBackOnFailure', () => {

@@ -22,6 +22,6 @@ export class CodeBlock extends WeNode {
   @Property({ through: 'we://title' })
   title: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 }

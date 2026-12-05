@@ -1,5 +1,5 @@
 /**
- * `shellStore.narrowWindow` — whether the window is a phone held upright.
+ * `layoutStore.narrowWindow` — whether the window is a phone held upright.
  *
  * WE's chrome reads it to stop the sidebar opening under a touch: a tap reports the pointer
  * arriving and nothing reports it leaving, so a rail that opens on hover stayed open over the page.
@@ -8,13 +8,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { NARROW_WINDOW_PX } from '../src/shared/dockGeometry';
+import { NARROW_WINDOW_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
-import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { APP_TIER, TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
-describe.each(reactivityPorts)('shellStore.narrowWindow under %s', (_name, makePort) => {
+describe.each(reactivityPorts)('layoutStore.narrowWindow under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => disposers.splice(0).forEach((dispose) => dispose()));
 
@@ -34,7 +34,10 @@ describe.each(reactivityPorts)('shellStore.narrowWindow under %s', (_name, makeP
     expect(narrowWindow()).toBe(false);
   });
 
-  it('is chrome-tier state: an app template reads it, a space template answers to its surface', () => {
-    expect(TEMPLATE_SURFACE.shellStore?.narrowWindow).toEqual({ group: 'host-layout', kind: 'state' });
+  // The Coasys app's rail is a bar on a phone, and an installed app is not granted `chrome-only`.
+  it('is view state: an installed app’s own rail reads it, as the app chrome does', () => {
+    expect(TEMPLATE_SURFACE.layoutStore?.narrowWindow).toEqual({ group: 'view-state', kind: 'state' });
+    expect(APP_TIER).toContain('view-state');
+    expect(APP_TIER).not.toContain('chrome-only');
   });
 });

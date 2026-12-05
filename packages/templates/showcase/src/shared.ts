@@ -3,7 +3,7 @@
  *
  * Kept here rather than in `@we/template-kit` because they are *these templates'* decisions, not
  * reusable vocabulary: the kit's threshold is three real uses of a shape that a template outside
- * this package would also want, and a "compose a message" modal wired to `spaceStore.createPost`
+ * this package would also want, and a "compose a message" modal whose composer writes the post itself
  * with a fixed kind is a decision about how this demo works. Promoting it would put a showcase's
  * choices into the shared vocabulary, which is how a kit becomes a framework.
  *
@@ -57,42 +57,40 @@ export const MODE = { document: 'document', feed: 'feed' } as const;
  * A composer modal that writes a composed artifact into this space.
  *
  * A thin wrapper over the kit's `composerModal`, which owns the save handshake — see its docstring
- * for why that handshake is not optional and how it fails when skipped. All this adds is the WE
- * action and its arguments: one call for posts, messages, replies and cards, because they differ
- * only in `kind` and where they anchor.
+ * for why that handshake is not optional and how it fails when skipped. The composer writes the post
+ * itself; all this adds is what it is and where it goes: one call for posts, messages, replies and
+ * cards, because they differ only in `kind` and where they anchor.
  */
 export function composerModal(opts: {
   /** `$localState` boolean on an ancestor of the *opening button*, not merely of this modal. */
   openLocal: string;
   title: string;
   kind: string;
-  /** Id of the node to attach to. Omit for a post, which sits loose in the space. */
+  /** Id of the node to attach to. Omit for a post, which goes in the space's own collection. */
   parentId?: SchemaProp;
   /** `'children'` (inside a container, the default) or `'responses'` (a reply). */
   relation?: string;
   saveLabel?: string;
-  /**
-   * Handlers run after a successful save, beside the kit's own close — `result` is what `createPost`
-   * answered with, the new record's id. How a board arranges the card it just composed.
-   */
+  /** Handlers run whenever the modal closes — saved, cancelled or dismissed. */
   onClose?: SchemaProp[];
+  /**
+   * Handlers run after a successful save, beside the kit's own close — `arg` is the new post's id.
+   * How a board arranges the card it just composed.
+   */
+  onSaved?: SchemaProp[];
 }): SchemaNode {
+  const responds = opts.relation === 'responses' && opts.parentId !== undefined;
   return kitComposerModal({
     openLocal: opts.openLocal,
     title: opts.title,
     saveLabel: opts.saveLabel ?? 'Post',
     ...(opts.onClose && { onClose: opts.onClose }),
-    saveAction: {
-      $invoke: 'spaceStore.createPost',
-      // `'$arg'` first: `createPost(json, options)`.
-      args: [
-        { $: 'arg' },
-        {
-          kind: opts.kind,
-          ...(opts.parentId !== undefined && { parentId: opts.parentId }),
-          ...(opts.relation && { relation: opts.relation }),
-        },
-      ],
+    ...(opts.onSaved && { onSaved: opts.onSaved }),
+    writes: {
+      kind: opts.kind,
+      ...(responds
+        ? { respondsTo: opts.parentId }
+        : { container: opts.parentId ?? { $: 'spaceSettings.currentSpace.root' } }),
     },
   });
 }
@@ -141,7 +139,13 @@ export function newContainerModal(opts: {
         },
         // Inside the container named, or else at the space's top level — its collection — so a new
         // channel is one of the space's children rather than a record nothing contains.
-        { parent: { id: opts.parentId ?? { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+        {
+          parent: {
+            id: opts.parentId ?? { $: 'spaceSettings.currentSpace.root' },
+            relation: 'children',
+            entity: 'CollectionBlock',
+          },
+        },
       ],
       ...(opts.navigateTo && {
         onSuccess: [{ $invoke: 'navigation.navigate', args: [opts.navigateTo, { $: '{ query: { id: result.id } }' }] }],

@@ -2,9 +2,9 @@
  * A space's settings panel on a phone is a list of its sections, then a section under Back — and on
  * a desktop the tabs, as they were.
  *
- * On a phone the panel covers the window (`PanelLane`'s `foldEmpty`), and its five tabs across the
+ * On a phone the panel covers the window (`PanelLane`'s `foldEmpty`), and its tabs across the
  * top scrolled sideways: "Features" was cut at the edge and Vocabulary off the screen, and a person
- * had to know to swipe for them. Below `sm` (`shellStore.narrowWindow`, the window rather than the
+ * had to know to swipe for them. Below `sm` (`layoutStore.narrowWindow`, the window rather than the
  * panel's own box, which is as narrow as a phone's on a desktop) the two take turns the way app
  * Settings does on a phone: the list, then the section chosen, with Back to the list.
  *
@@ -25,7 +25,8 @@ const handlers = (value: unknown): Node[] => (Array.isArray(value) ? value : val
 function value(prop: unknown, state: State): unknown {
   if (!prop || typeof prop !== 'object' || !('$' in prop)) return prop;
   const roots: Record<string, unknown> = {
-    shellStore: { narrowWindow: state.narrow, spaceSettingsTab: state.openedOn },
+    layoutStore: { narrowWindow: state.narrow },
+    shellStore: { spaceSettingsTab: state.openedOn },
     local: { tab: state.tab, tabPage: state.tabPage, tabFrom: state.tabFrom },
     datasetStore: { currentDataset: { id: 'space-1' } },
     // The panel asks whether a space is open by the name a template reads it under.
@@ -114,7 +115,7 @@ function press(button: Node, state: State): State {
   return next;
 }
 
-const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary'];
+const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Workflows'];
 
 describe("a space's settings on a phone", () => {
   it('opens on the list of its sections, with no tab strip and no section yet', () => {

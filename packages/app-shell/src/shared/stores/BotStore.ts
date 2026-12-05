@@ -41,6 +41,7 @@ import {
   toggleAction as toggledAction,
   toggleSpace as toggledSpace,
 } from '../botRows';
+import type { PlatformPort } from '../platform/port';
 import type { IdentitySession, IdentityStore } from './IdentityStore';
 import type { ShellStore } from './ShellStore';
 import type { SpaceStore } from './SpaceStore';
@@ -160,14 +161,17 @@ export interface BotStoreDeps {
   identityStore: IdentityStore;
   spaceStore: Pick<SpaceStore, 'mySpaces'>;
   shellStore: Pick<ShellStore, 'shellPage'>;
+  /** The clock a grant's and a key's end are read against. */
+  platform: Pick<PlatformPort, 'now'>;
 }
 
-const now = () => Math.floor(Date.now() / 1000);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function createBotStore(deps: BotStoreDeps): BotStore {
   const { reactivity, sessionStore: session, identityStore: identity, spaceStore: spaces, shellStore: shell } = deps;
   const { signal, memo, effect, untrack } = reactivity;
+  /** Unix seconds, as the grant and the key log write them. */
+  const now = () => Math.floor(deps.platform.now() / 1000);
   const port = (): BotPort | null => session.backendPorts()?.identity?.bots ?? null;
   const available = () => session.identityCapabilities().bots && !!port();
 

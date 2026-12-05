@@ -9,24 +9,17 @@
 import { solidReactivity } from '@we/reactivity-solid';
 
 import { createPretendPeople } from '../../../shared/pretendPeople';
-import { createAppFrame } from '../../../shared/registries/appFrame';
-import { createLaneFrames } from '../../../shared/registries/homeLanes';
-import { createPanelInstances } from '../../../shared/registries/panelInstances';
-import { signalOrder } from '../../../shared/signalOrder';
-import { createTaskWorkflowLive } from '../../../shared/taskWorkflowLive';
+import { createSignalOrder } from '../../../shared/signalOrder';
 import { chromeCovered } from '../windowCover';
 
-/** The space's task workflow as the board draws it. See `shared/taskWorkflowLive.ts`. */
-export const taskWorkflowLive = createTaskWorkflowLive(solidReactivity.signal);
+/** The order each record's reactions were held in on a press, until the address changes. See `shared/signalOrder.ts`. */
+export const signalOrder = createSignalOrder(solidReactivity);
 
-export const { appFrame, declareAppFrame, appEdgeFrames, declareAppEdges } = createAppFrame(solidReactivity);
-export const { declareLaneFrame, laneFrames } = createLaneFrames(solidReactivity);
-export const { panelInstances, publishPanelInstances } = createPanelInstances(solidReactivity);
 export const { pretendPeople, pretendSettings, actingAs, setPretendCount, actAs, answerAs, forgetPretendAnswers } =
   createPretendPeople(solidReactivity);
 
-/** What the shell store reads and publishes of the host state above — see `ShellHostState`. */
-export const shellHost = { appFrame, appEdgeFrames, laneFrames, publishPanelInstances, chromeCovered };
+/** What the layout store reads of the page — see `LayoutHostState`. */
+export const layoutHost = { chromeCovered };
 
 /** What the space store writes of the host state above — see `SpaceHostState`. */
-export const spaceHost = { signalOrder, taskWorkflowLive };
+export const spaceHost = { signalOrder };

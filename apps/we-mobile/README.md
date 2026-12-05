@@ -146,7 +146,11 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   so a store cannot serve the phone an older device list after a restart; the highest log head the
   master key was used at, which only rises; and each identity's event kept to publish again, marked
   if the store refused it. A record that cannot be read is an error in Settings, never a list of
-  unnamed devices. A lost head mark is an error too, and the phone has no way to reset it.
+  unnamed devices. A lost head mark is an error too, and the phone has no way to reset it. A take
+  keeps the key, writes the record, and only then acknowledges the inbox message, so a record
+  write that fails leaves the take to be accepted again. A master key the phone could not get to
+  the store for another device goes again after a later take, answer or revoke, behind a prompt of
+  its own: the phone has no unlock step, and opening its screens raises no prompt.
 - **The identity page.** `/mobile/identity.html` (`src/identity/`) is the shared identity window
   (`@we/identity-window`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
   page of its own, so no template, module or store code runs beside it. It wears the Coasys app's

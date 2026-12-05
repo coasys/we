@@ -58,7 +58,7 @@ import uniffi.we_phone_custody.StoreConfig
  * The identity through the store (every call needs a joined phone):
  *
  *   identityStatus()                → {did, keyId, fingerprint, revoked, masterIndex, protection, store, head, biometrics}
- *   takeMaster()                    → {taken: {did, index, note} | null}      (one prompt)
+ *   takeMaster()                    → {taken: {did, index, note} | null}      (one prompt to keep it, one more when the record waits on the new master)
  *   askForMaster()                  → {requestId, keyId, fingerprint, code}
  *   requests()                      → {requests: [{id, kind, by, device, fingerprint, code, targets, rotate, expires, problem}]}
  *   answer({id})                    → {kind, device, note}                     (one prompt)
@@ -70,6 +70,9 @@ import uniffi.we_phone_custody.StoreConfig
  *   linkConfirm({link, name?, keepMaster}) → {}                                (the person types the other device's code; a biometric of its own to send the master key)
  *   linkCancel({link})              → {}
  *   scanCode({prefix, title?})      → {text}                                   (the camera; rejects `Cancelled` or `CameraDenied`)
+ *
+ * `takeMaster`, `answer` and `revoke` also send a master key an earlier call of this phone could not
+ * get to the store, behind one more prompt; they prompt for it only when such a send is left.
  *
  * Who may call: only over Capacitor's web-message transport ([viaWebMessageListener]; every call is
  * refused on its silent `addJavascriptInterface` fallback). [CallerDocument] tracks which document

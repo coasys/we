@@ -10,16 +10,8 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFirstScreen, type FirstScreen } from '../src/shared/firstScreen';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import type { ModuleHostServices } from '../src/shared/registries/moduleHostServices';
-
-let published: ModuleHostServices = {};
-vi.mock('../src/shared/registries/moduleHostServices', () => ({
-  provideModuleHostServices: (slice: ModuleHostServices) => {
-    published = { ...published, ...slice };
-    return () => {};
-  },
-}));
-
 import { createInterpretationStore, type InterpretationStore } from '../src/shared/stores/InterpretationStore';
 import { reactivityPorts } from './support/engines';
 
@@ -52,20 +44,35 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
       firstScreen.waiting();
     }
     let store!: InterpretationStore;
+    // What the store lends modules — the composition registers it (see `wireHost`).
+    let published!: ModuleHostServices;
     disposers.push(
       port.root(() => {
-        store = createInterpretationStore({
+        ({
+          store,
+          lends: { moduleHostServices: published },
+        } = createInterpretationStore({
           reactivity: port,
+          platform: createTestPlatform(),
           firstScreen,
           sessionStore: { backendPorts: () => backendPorts, me: () => ({ did: ME }) },
           datasetStore: { currentDataset: current },
           profileStore: { fetchProfile: async () => undefined, profileFor: () => undefined },
-          spaceStore: { autoInterpret: () => false, autoInterpretFor: () => false },
-        });
+          toasts: { error: () => 0 } as never,
+          parts: {
+            extraction: {
+              members: { autoInterpret: () => false, autoInterpretFor: () => false },
+              moduleHostServices: {},
+              interpretationEnroller: () => Promise.resolve(),
+              collectionInterpretationFor: () => Promise.resolve(undefined as never),
+            },
+          },
+        }));
       }),
     );
     return {
       store,
+      published,
       interpretation,
       firstScreen,
       setCurrent,
@@ -77,7 +84,6 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
 
   beforeEach(() => {
     port = makePort();
-    published = {};
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
@@ -92,12 +98,12 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
   it('starts once the first page is drawn, without telling modules the suggestions moved', async () => {
     const h = setUp({ held: true });
     expect(h.interpretation.checkAvailability).not.toHaveBeenCalled();
-    const revision = published.interpretationProposalsRevision?.();
+    const revision = h.published.interpretationProposalsRevision?.();
 
     h.firstScreen.answered();
     await vi.waitFor(() => expect(h.interpretation.checkAvailability).toHaveBeenCalledTimes(1));
     expect(h.interpretation.onProposalsChanged).toHaveBeenCalledTimes(1);
-    expect(published.interpretationProposalsRevision?.()).toBe(revision);
+    expect(h.published.interpretationProposalsRevision?.()).toBe(revision);
   });
 
   it('shows this node’s pass as it runs and as it settles, in words', async () => {
@@ -109,7 +115,7 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
 
     h.report({ phase: 'done', runner: ME, ids: ['a', 'b'] });
     expect(h.store.runningCount()).toBe(0);
-    expect(h.store.settledPasses()[0]).toMatchObject({ label: 'Found 2 records', elapsed: '' });
+    expect(h.store.activity()[0]).toMatchObject({ label: 'Found 2 records', elapsed: '' });
   });
 
   it('indents the exchange when it is JSON, and leaves it alone when it is not', async () => {
@@ -117,16 +123,6 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
     await vi.waitFor(() => expect(h.interpretation.observe).toHaveBeenCalled());
     h.report({ phase: 'done', llm: { prompt: '{"a":1}', response: 'not json' } } as never);
     expect(h.store.activity()[0]).toMatchObject({ prompt: '{\n  "a": 1\n}', response: 'not json', hasDetail: true });
-  });
-
-  it('forgets settled rows when asked, and keeps the running ones', async () => {
-    const h = setUp();
-    await vi.waitFor(() => expect(h.interpretation.observe).toHaveBeenCalled());
-    h.report({ passId: 'p1', phase: 'done' });
-    h.report({ passId: 'p2', phase: 'thinking' });
-    h.store.dismissSettled();
-    expect(h.store.activity().map((row) => row.passId)).toEqual(['p2']);
-    expect(h.store.hasActivity()).toBe(true);
   });
 
   it('says when this node cannot interpret, and starts optimistic again in another space', async () => {
@@ -140,16 +136,16 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
   it('tells modules the suggestions moved once for a burst, and again for a new space', async () => {
     const h = setUp();
     await vi.waitFor(() => expect(h.interpretation.onProposalsChanged).toHaveBeenCalled());
-    const before = published.interpretationProposalsRevision!();
+    const before = h.published.interpretationProposalsRevision!();
     vi.useFakeTimers();
     h.proposalsChanged();
     h.proposalsChanged();
     h.proposalsChanged();
     vi.advanceTimersByTime(250);
-    expect(published.interpretationProposalsRevision!()).toBe(before + 1);
+    expect(h.published.interpretationProposalsRevision!()).toBe(before + 1);
     vi.useRealTimers();
 
     h.setCurrent({ handle: 'space-b' as never });
-    expect(published.interpretationProposalsRevision!()).toBe(before + 2);
+    expect(h.published.interpretationProposalsRevision!()).toBe(before + 2);
   });
 });

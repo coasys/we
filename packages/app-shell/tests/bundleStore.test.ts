@@ -9,8 +9,11 @@ import type { ReactivityPort, Setter } from '@we/reactivity';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createFileTable, type FileTable } from '../src/shared/fileTable';
+import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { reactivityPorts } from './support/engines';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -46,6 +49,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let toasts: string[];
   let written: string[];
   let settingsWrites: unknown[];
+  let platform: TestPlatform;
+  let files: FileTable;
   let setLoading: Setter<boolean>;
   let setLibrary: Setter<TemplateSchema[]>;
 
@@ -65,7 +70,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         store = createBundleStore({
           reactivity,
+          platform,
+          prompts: createHostPrompts(reactivity),
+          files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
+          policyStore: { governance: () => Promise.resolve(null) },
           sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
           datasetStore: {
             agentSettings: settings as never,
@@ -97,7 +106,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           shapeStore: { spaceShapes: () => [], addRecordTypes: async () => [] },
           spaceStore: {
-            spaceList: spaces,
+            spaces,
+            spaceFeatures: () => ({}),
             installedModules: () => [],
             setModuleInstalled: async () => {},
             setViewEnabled: async () => {},
@@ -113,7 +123,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     toasts = [];
     written = [];
     settingsWrites = [];
-    localStorage.clear();
+    platform = createTestPlatform();
+    files = createFileTable(platform);
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
@@ -132,8 +143,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('asks about an app read from a file, in words, and forgets it when cancelled', async () => {
     const store = mount();
-    // As a we-file-upload reports it: an event carrying a list of one.
-    await store.installFromFile({ detail: [fileOf(GARDEN)] });
+    // As a we-file-upload reports it: an event carrying a list of one token, the file held by the host.
+    const token = await files.hold(fileOf(GARDEN));
+    await store.installFromFile({ detail: [token] });
     expect(store.pendingInstall()).toMatchObject({
       name: 'Garden',
       version: '1.0.0',
@@ -145,6 +157,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.pendingInstall()?.adds[0]).toContain('Garden shell');
     store.cancelInstall();
     expect(store.pendingInstall()).toBeNull();
+    // Read here and never stored, so it is let go of as it is read.
+    expect(files.take(token)).toBeUndefined();
   });
 
   it('installs through the template library and the settings, then says so', async () => {
@@ -174,21 +188,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('keeps the app for the next reload once the library has answered, and only when it changes', async () => {
     mount();
     await flush();
-    const key = Object.keys(localStorage).find((k) => k.includes(DID));
+    const key = [...platform.storage.entries.keys()].find((k) => k.includes(DID));
     // Not while the library is still loading: the snapshot would be of the stand-in.
     expect(key).toBeUndefined();
     setLibrary([shell('kept', 'Kept') as never]);
     setLoading(false);
     await flush();
-    const stored = Object.keys(localStorage).filter((k) => k.includes(DID));
+    const stored = [...platform.storage.entries.keys()].filter((k) => k.includes(DID));
     expect(stored).toHaveLength(1);
-    const first = localStorage.getItem(stored[0]);
+    const first = platform.storage.getItem(stored[0]);
     expect(first).toContain('kept');
 
     // Written over by hand: an unchanged snapshot is not written again.
-    localStorage.setItem(stored[0], 'untouched');
+    platform.storage.setItem(stored[0], 'untouched');
     setLibrary([shell('kept', 'Kept') as never]);
     await flush();
-    expect(localStorage.getItem(stored[0])).toBe('untouched');
+    expect(platform.storage.getItem(stored[0])).toBe('untouched');
   });
 });

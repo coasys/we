@@ -28,7 +28,8 @@ function value(prop: unknown, state: State): unknown {
     local: { settingsPage: state.settingsPage },
     navigation: { currentPath: state.path, segments: state.path.split('/').filter(Boolean) },
     // Every entry offered, so every one is checked.
-    runtimeStore: { canManageAi: true, canManageApps: true },
+    runtimeStore: { canManageApps: true },
+    modelAdminStore: { canManageAi: true },
     sessionStore: { devFeatures: true },
     modules: { call: true },
   };

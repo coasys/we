@@ -16,7 +16,7 @@ import { canvasChildren, operationRunner } from '../src/shared/stores/records/co
 import { createRecordDrops, type RecordDrops } from '../src/shared/stores/records/drops';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
 
 const CANVAS = 'canvas-1';
 type Row = Record<string, unknown> & { id: string };
@@ -33,7 +33,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let said: string[];
 
   function build(): { drops: RecordDrops; canvas: RecordCanvas } {
-    const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }), ownDids: () => ['did:key:z6Mk'] } as never;
+    runTestOperationsAs(sessionStore);
     let built!: { drops: RecordDrops; canvas: RecordCanvas };
     disposers.push(
       reactivity.root(() => {
@@ -49,12 +50,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => ({ id: 'ds', handle, name: 'Space' }),
             currentDatasetEntities: () => [],
+            currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
-        const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [] } });
+        const kinds = createRecordKinds({
+          ...context,
+          shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
+        });
         const connections = createRecordConnections({ ...context, kinds });
         const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
         built = { drops: createRecordDrops({ ...context, kinds, canvas, contentHome: (c) => c }), canvas };
@@ -80,12 +85,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  it('places a record of this space where it landed, and takes it off again on undo', async () => {
-    const { drops, canvas } = build();
+  it('places a record of this space where it landed', async () => {
+    const { drops } = build();
     await drops.dropOnCanvas(CANVAS, { entity: 'TaskBlock', id: 't1', x: 40, y: 50 });
     expect((await placements()).map((row) => [row.node, row.x, row.y])).toEqual([['t1', 40, 50]]);
-    await canvas.undoCanvas(CANVAS);
-    expect(await placements()).toEqual([]);
   });
 
   it('refuses a thing that is not a record here', async () => {

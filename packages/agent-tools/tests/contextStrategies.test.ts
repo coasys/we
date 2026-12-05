@@ -11,7 +11,13 @@ import type { SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { chatSystemPreamble } from '../src/templates/chatSystemPrompt';
-import { fullContext, lookupContext, sectionsContext, splitReference } from '../src/templates/contextStrategies';
+import {
+  fullContext,
+  lookupContext,
+  sectionsContext,
+  selectReference,
+  splitReference,
+} from '../src/templates/contextStrategies';
 
 const call = (name: string, args: Record<string, unknown> = {}) => ({ id: 'c', name, arguments: args });
 /** A Stores entry's heading: the name a template writes, then what it is. */
@@ -101,6 +107,18 @@ describe('the lookup strategy', () => {
     expect(prepared.system).toMatch(entry('spaceStore'));
     // Not implicated, so left to a lookup.
     expect(prepared.system).not.toMatch(entry('themeStore'));
+  });
+
+  it('names an entry too large for its share of the budget rather than letting it crowd out the rest', () => {
+    const request = 'Show the member count from spaceStore';
+    const avatarOnly = { type: 'we-avatar', meta: { name: 'T', description: '', icon: 'cube' } };
+    const subject = { request, schema: avatarOnly };
+    const spaceStore = selectReference(schemaContext, subject).stores.find((text) => entry('spaceStore').test(text))!;
+    // A budget the store's entry alone would fit, with nothing to spare for the components.
+    const selected = selectReference(schemaContext, subject, spaceStore.length + 100);
+
+    expect(selected.omitted).toContain('spaceStore');
+    expect(selected.components.some((text) => /^- we-avatar /m.test(text))).toBe(true);
   });
 
   it('looks up components, stores and sections by name, several at once', () => {
