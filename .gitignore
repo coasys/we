@@ -36,6 +36,11 @@ apps/we-electron/electron/seed-servers.js
 # Context eval results — a run's numbers are read and summarised into a PR or note, not tracked.
 packages/app-shell/eval/results/
 
+# UniFFI's Swift/Kotlin output — regenerated on demand by uniffi-bindgen
+# (`cargo run -p we-ffi --features cli --bin uniffi-bindgen`), so tracking it
+# would only ever commit a stale snapshot of src/.
+crates/renderer/we-ffi/generated/
+
 # Another seed's generated files (WE_SEED=seeds/<name>.seed.json), written beside the package that
 # generates them instead of over WE's checked-in ones. See scripts/seed.cjs.
 .seed-build/
