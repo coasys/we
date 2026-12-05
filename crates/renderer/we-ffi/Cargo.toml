@@ -1,0 +1,41 @@
+# UniFFI bindings over `we-session` — the seam a SwiftUI or Compose front end
+# mounts on: the Rust template engine runs the session, the native side draws
+# the flat node list and sends events back.
+#
+# Native-only: the whole crate compiles empty for `wasm32` (the workspace's
+# wasm check covers every member, and the FFI surface has no business there).
+[package]
+name = "we-ffi"
+version = "0.1.0"
+edition = "2021"
+description = "UniFFI bindings over we-session — resolve, dispatch, poll and the secret-input channel for native front ends"
+publish = false
+
+[lib]
+# cdylib: what uniffi-bindgen reads its embedded metadata from, and what the
+# mobile builds link (a staticlib comes when the XCFramework/AAR work lands).
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# The bindgen entry point: `cargo run -p we-ffi --features cli --bin uniffi-bindgen -- …`.
+cli = ["uniffi/cli"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+uniffi = "0.33"
+zeroize = { version = "1", features = ["alloc"] }
+serde_json.workspace = true
+thiserror.workspace = true
+we-expr.workspace = true
+we-screen.workspace = true
+we-template.workspace = true
+we-catalog.workspace = true
+we-session.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
