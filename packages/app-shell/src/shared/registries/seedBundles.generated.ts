@@ -2808,6 +2808,98 @@ export const seedBundles: Bundle[] = [
                                                       },
                                                     },
                                                   },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: {
+                                                        $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+                                                      },
+                                                      then: {
+                                                        type: 'we-tooltip',
+                                                        props: { content: 'Edit this view', placement: 'top' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'ghost',
+                                                              square: true,
+                                                              size: 'sm',
+                                                              color: 'text-faint',
+                                                              hoverProps: { color: 'text' },
+                                                              onClick: [
+                                                                {
+                                                                  $invoke: 'navigation.setParam',
+                                                                  args: [
+                                                                    { $: "'view-' + slot.id" },
+                                                                    { $: 'option.id' },
+                                                                  ],
+                                                                },
+                                                                {
+                                                                  $if: {
+                                                                    condition: { $: "slot.id == 'canvas'" },
+                                                                    then: {
+                                                                      $invoke: 'navigation.setParam',
+                                                                      args: ['view', 'canvas'],
+                                                                    },
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $if: {
+                                                                    condition: {
+                                                                      $: "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]",
+                                                                    },
+                                                                    then: [
+                                                                      {
+                                                                        $invoke: 'navigation.setParam',
+                                                                        args: ['view', null],
+                                                                      },
+                                                                      {
+                                                                        $invoke: 'navigation.navigate',
+                                                                        args: [
+                                                                          {
+                                                                            $: "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]",
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $if: {
+                                                                    condition: { $: "slot.id == 'channel'" },
+                                                                    then: [
+                                                                      {
+                                                                        $invoke: 'navigation.setParam',
+                                                                        args: ['view', null],
+                                                                      },
+                                                                      {
+                                                                        $invoke: 'navigation.navigate',
+                                                                        args: [
+                                                                          {
+                                                                            $: "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)",
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $invoke: 'shell.editView',
+                                                                  args: [{ $: 'option.id' }],
+                                                                },
+                                                              ],
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'we-icon',
+                                                                props: { name: 'pencil-simple', weight: 'regular' },
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                    },
+                                                  },
                                                 ],
                                               },
                                             ],

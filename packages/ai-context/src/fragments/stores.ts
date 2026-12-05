@@ -1030,6 +1030,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       startFork:
         "(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press",
       startFresh: "(): opens the host's dialog for naming a new, empty template. Needs a press",
+      editView:
+        "(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press",
       startView:
         "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceStore.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
       enterTemplateEditing:
@@ -1502,7 +1504,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       routableViews:
         'ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked',
       viewSlots:
-        "{ id, label, accepts, options: { id, name, icon, entity?, kind? }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
+        "{ id, label, accepts, options: { id, name, icon, entity?, kind?, editable, fromSpace }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
       slotViewPool:
         'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off. What the host expands $viewSlot with',
       enabledViewIds:

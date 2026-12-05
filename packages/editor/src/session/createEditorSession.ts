@@ -695,6 +695,19 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     });
   }
 
+  /**
+   * Go into a stored view where it is drawn, and open the session on it — the way back to a view made
+   * for a slot, as a template's own row offers its edit. The host shows the view in its slot first;
+   * this edits whatever draws it. A view that is not a stored copy is not edited in place.
+   */
+  function editView(id: string): boolean {
+    const saved = templates.allTemplates().find((t) => t.id === id && t.meta?.role === 'view');
+    if (!saved || templates.isBuiltInTemplateId(id) || saved.source) return false;
+    edit.enterView(id, saved);
+    if (!isEditingTemplate()) enterTemplateEditing('edit');
+    return true;
+  }
+
   function startFresh() {
     batch(() => {
       setPickerDefaultName('');
@@ -1214,6 +1227,7 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     startFork,
     startFresh,
     startView,
+    editView,
     confirmPicker,
     cancelPicker,
 

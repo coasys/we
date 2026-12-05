@@ -160,6 +160,11 @@ export interface EditorSession {
   startFresh: () => void;
   /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
   startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  /**
+   * Edit a stored view where it is drawn: a session opened on it, as one made for a slot is. False
+   * for a view that is not a stored copy — a built-in, a module's, an installed app's.
+   */
+  editView: (id: string) => boolean;
   pickerOpen: () => boolean;
   pickerAction: () => 'fork' | 'fresh' | 'view';
   pickerDefaultName: () => string;

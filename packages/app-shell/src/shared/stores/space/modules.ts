@@ -484,6 +484,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       options: slotCandidates(slot.accepts, slotViewPool())
         .filter(({ when }) => when === '')
         .map(({ view }) => {
+          const stored = templateStore.allTemplates().find((t) => t.id === view.id);
           const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
           return {
             id: view.id,
@@ -491,6 +492,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
             icon: view.schema.meta?.icon || 'square',
             ...(draws?.entity ? { entity: draws.entity } : {}),
             ...(draws?.kind ? { kind: draws.kind } : {}),
+            /*
+              Whether it can be edited where it is drawn: a stored copy, not a built-in, a module's or
+              one an installed app brought. One of the space's own also needs whoever runs the space,
+              which a template asks of the space's settings beside this.
+            */
+            editable: !!stored && !(view.id in viewRegistry) && !(view.id in moduleRegistry.views()) && !stored.source,
+            fromSpace: !!stored?._fromSpace,
           };
         }),
       chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',

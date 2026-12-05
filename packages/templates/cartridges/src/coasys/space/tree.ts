@@ -505,6 +505,47 @@ const templatesGroup = group(
  * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
  * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
+/** Where each part of the space that has a page of its own is, for a view row to go to. */
+const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+
+/**
+ * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
+ * With `toggle`, a view already shown there goes back to the space's default instead.
+ */
+const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
+  {
+    $invoke: 'navigation.setParam',
+    args: [
+      { $: `'view-' + ${slot}` },
+      { $: toggle ? `navigation.params['view-' + ${slot}] == ${view} ? null : ${view}` : view },
+    ],
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'canvas'` },
+      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${SLOT_PAGES}[${slot}]` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
+      ],
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'channel'` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
+      ],
+    },
+  },
+];
+
 const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
@@ -527,6 +568,24 @@ const viewsGroup = group(
               value: { $: "'view|' + slot.id + '|' + option.id" },
               label: { $: "option.name + ' · ' + slot.label" },
               icon: { $: 'option.icon' },
+              /*
+                Edit it where it is drawn: shown in its part, then the editor opened on it there — as
+                a template's row offers its edit. Only a stored copy, and one of the space's own only
+                for whoever runs the space; editing needs the host's editor (`shell`).
+              */
+              actions: [
+                {
+                  icon: 'pencil-simple',
+                  tooltip: 'Edit this view',
+                  when: {
+                    $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+                  },
+                  onClick: [
+                    ...showViewIn('slot.id', 'option.id'),
+                    { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
+                  ],
+                },
+              ],
               badge: {
                 type: '$if',
                 props: {
@@ -566,43 +625,8 @@ const viewsGroup = group(
   },
 );
 
-/** Where each part of the space that has a page of its own is, for a view row to go to. */
-const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
-
 /** Pressing a view: show it in its part, or go back to the default, and go to that part. */
-const chooseView: SchemaProp[] = [
-  {
-    $invoke: 'navigation.setParam',
-    args: [
-      { $: `'view-' + ${VIEW_SLOT_OF}` },
-      { $: `navigation.params['view-' + ${VIEW_SLOT_OF}] == ${VIEW_OF} ? null : ${VIEW_OF}` },
-    ],
-  },
-  {
-    $if: {
-      condition: { $: `${VIEW_SLOT_OF} == 'canvas'` },
-      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
-    },
-  },
-  {
-    $if: {
-      condition: { $: `${SLOT_PAGES}[${VIEW_SLOT_OF}]` },
-      then: [
-        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${VIEW_SLOT_OF}]` }] },
-      ],
-    },
-  },
-  {
-    $if: {
-      condition: { $: `${VIEW_SLOT_OF} == 'channel'` },
-      then: [
-        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
-      ],
-    },
-  },
-];
+const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF, true);
 
 const themesGroup = group(
   'themes',

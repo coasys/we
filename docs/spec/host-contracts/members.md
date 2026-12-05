@@ -19,7 +19,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Entities](#entities) | `entities` | 0.3.0 | 6 |
 | [Workflows](#workflows) | `workflows` | 0.2.0 | 15 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.4.0 | 19 |
+| [Shell](#shell) | `shell` | 0.4.0 | 20 |
 
 ## navigation
 
@@ -384,6 +384,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `shell.startFork` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a copy of the template on screen. Opening it copies nothing: the person names the copy and presses its button. |
 | `shell.startFresh` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button. |
 | `shell.startView` | `slot: { id, label, accepts }` | `appearance` | yes | — | Opens the host’s own dialog for naming a new view for a view slot — a row of the slots the space template marks. Once named, the view is made drawing what the slot hands over, shown in the slot for this reader and edited there. Opening it makes nothing. |
+| `shell.editView` | `id: string` | `appearance` | yes | — | Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place. |
 | `shell.enterTemplateEditing` | `action?: 'edit' \| 'fork' \| 'fresh'` | `appearance` | no | — | Opens the host’s editor on the template on screen (`edit`, the default), or the dialog for a copy (`fork`) or a new one (`fresh`). Answers whether an editing session opened: asking to edit one the person may not change, a built-in, offers its copy instead. Saving is the editor’s own controls’. |
 | `shell.enterThemeEditing` | `themeId?: string` | `appearance` | no | — | Opens the host’s theme editor on a theme by its id, else on the one being edited, else on the theme on screen. Saving is the editor’s own controls’. |
 | `shell.startThemeFork` | `themeId?: string` | `appearance` | yes | — | Opens the host’s own dialog for naming a new theme, a copy of the one named, or of the theme on screen without one. Opening it makes nothing. |

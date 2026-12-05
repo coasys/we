@@ -234,6 +234,19 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     expect(session.isEditingTemplate()).toBe(true);
   });
 
+  it('edits a stored view where it is drawn, and refuses one that is not a stored copy', async () => {
+    const { session, made, edit } = mount();
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
+    await session.confirmPicker('Map', 'map', 'space');
+    edit.leave();
+    expect(edit.target()).toMatchObject({ kind: 'screen' });
+
+    expect(session.editView(made[0].id!)).toBe(true);
+    expect(edit.target()).toMatchObject({ kind: 'view', id: made[0].id });
+    expect(session.isEditingTemplate()).toBe(true);
+    expect(session.editView('no-such-view')).toBe(false);
+  });
+
   it('opens a session on the template on screen and docks the chat; a built-in offers its fork instead', () => {
     const own = mount();
     expect(own.session.enterTemplateEditing()).toBe(true);

@@ -1611,6 +1611,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: [],
       },
       {
+        path: 'shell.editView',
+        kind: 'action',
+        group: 'appearance',
+        ambient: true,
+        args: [{ name: 'id', type: 'string' }],
+        description:
+          'Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.',
+        events: [],
+      },
+      {
         path: 'shell.enterTemplateEditing',
         kind: 'action',
         group: 'appearance',

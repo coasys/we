@@ -35,6 +35,8 @@ export interface EditorStore {
    * the slot hands over, shown in the slot for this reader, and edited there.
    */
   startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  /** Edit a stored view where it is drawn — see the session's `editView`. False for one that is not a stored copy. */
+  editView: (id: string) => boolean;
   /** The thing edited is built in. Never true in a session, which opens only on a saved template. */
   isReadOnly: Accessor<boolean>;
   pickerOpen: Accessor<boolean>;
@@ -74,6 +76,7 @@ export function createEditorStore(session: EditorSession): EditorStore {
     startFork: session.startFork,
     startFresh: session.startFresh,
     startView: session.startView,
+    editView: session.editView,
     isReadOnly: session.isReadOnly,
     pickerOpen: session.pickerOpen,
     pickerAction: session.pickerAction,

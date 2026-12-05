@@ -6869,6 +6869,7 @@
         "startFork",
         "startFresh",
         "startView",
+        "editView",
         "enterTemplateEditing",
         "enterThemeEditing",
         "startThemeFork",
@@ -6889,14 +6890,23 @@
         "startFork": "editorStore",
         "startFresh": "editorStore",
         "startView": "editorStore",
+        "editView": "editorStore",
         "enterTemplateEditing": "editorStore",
         "enterThemeEditing": "editorStore",
         "startThemeFork": "themeStore",
         "moduleLaunchers": "spaceStore",
         "launchModule": "spaceStore"
       },
-      "ambient": ["closeView", "closeSpaceSettings", "startFork", "startFresh", "startView", "startThemeFork"],
-      "needsArgs": ["openView", "reorderSpaces", "startView", "launchModule"]
+      "ambient": [
+        "closeView",
+        "closeSpaceSettings",
+        "startFork",
+        "startFresh",
+        "startView",
+        "editView",
+        "startThemeFork"
+      ],
+      "needsArgs": ["openView", "reorderSpaces", "startView", "editView", "launchModule"]
     },
     {
       "name": "accountStore",
