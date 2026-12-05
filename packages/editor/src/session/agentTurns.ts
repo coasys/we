@@ -62,8 +62,14 @@ export function framedRequest(template: EditedTemplate, request: string): string
         (draws.length ? `, handed ${draws.map(describeDraws).join(' or ')} as \`subject\`` : '') +
         '. It can query anything else it needs'
       : `the template ${name}`;
+  /*
+    "The request below" read as the latest message alone, so a reply to the agent's own plan — "go
+    ahead" — was taken as a request that says nothing, and the agent asked what to change. What is
+    asked is the latest message read with the conversation before it.
+  */
   return (
-    `This conversation edits ${what}. Read the request below as a change to make to it, and make it ` +
-    `with the template tools — unless it is plainly a question about the template.\n\n${request}`
+    `This conversation edits ${what}. Take what the person asks — this message, read with the ` +
+    'conversation before it — as a change to make to it, and make it with the template tools, unless ' +
+    `it is plainly a question about the template.\n\n${request}`
   );
 }

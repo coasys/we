@@ -54,6 +54,7 @@ describe('the request as the agent is handed it', () => {
     );
     expect(framed).toContain('the view "Channel view"');
     expect(framed).toContain('handed a channel as `subject`');
+    expect(framed).toContain('read with the conversation before it');
     expect(framed).toContain('as a change to make to it');
     expect(framed.endsWith('please list the users in the space in this view')).toBe(true);
   });
