@@ -1,8 +1,9 @@
 /**
  * WE on ADAM in the browser tab (ADAM Connect "Run ADAM in this browser", coasys/ad4m#2100).
  *
- * Needs a Connect with browser mode and its executor assets in `public/ad4m-web-executor/`: until a
- * release carries it, `node scripts/link-local-connect.mjs <ad4m>` (nothing of that link is
+ * Needs a Connect with browser mode — the pinned one resolves the executor's files itself from
+ * `@coasys/ad4m-executor` (its own commit's snapshot, or the npm tarball of its version). To try an
+ * unreleased Connect, `node scripts/link-local-connect.mjs <ad4m>` (nothing of that link is
  * committed). Then serve the app (`pnpm dev`, or a production build) and run:
  *
  *   WE_URL=http://127.0.0.1:5173/ pnpm --filter @we/app-web test:web-executor
@@ -11,8 +12,9 @@
  *
  *   1. space: create the agent in the tab, create a space, reload, unlock, the space is still there.
  *   2. shared space: a space created with "shared" on gets a neighbourhood URL. Skipped by default
- *      (WE_WEB_EXEC_SHARED=1 runs it). Connect auto-fetches `mainnet_seed.json` from the same-origin
- *      asset dir (ad4m#2103), so no env var is needed. Use `corsForStores` for the Cloudflare stores
+ *      (WE_WEB_EXEC_SHARED=1 runs it). Connect reads `mainnet_seed.json` out of the executor
+ *      package it fetches (ad4m#2107), so no env var is needed. Use `corsForStores` for the
+ *      Cloudflare stores
  *      (production CORS not fixed yet). ad4m#2105 adds `language.applyTemplate` to the web executor.
  *   3. join a native space: a native executor (AD4M_EXECUTOR) and the ad4m checkout's link-server
  *      (AD4M_REPO, `link-server/dist` built) share a space through the server link language, the

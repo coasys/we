@@ -9,9 +9,9 @@
  * the tab installs the language from there when it joins.
  *
  * Needs AD4M_EXECUTOR (a native `ad4m-executor`) and AD4M_REPO (an ad4m checkout whose
- * `link-server/dist` is built: `cd link-server && npm install && npm run build`), and the app
- * served with the mainnet seed in `public/ad4m-web-executor/mainnet_seed.json` (copied there by
- * `scripts/link-local-connect.mjs`; Connect fetches it automatically, ad4m#2103).
+ * `link-server/dist` is built: `cd link-server && npm install && npm run build`). The mainnet
+ * seed and the executor's files reach the tab inside the @coasys/ad4m-executor package the
+ * pinned Connect fetches itself (coasys/ad4m#2107).
  *
  * Today's gaps it works around or needs fixed (2026-12-05):
  * - The mainnet stores send no CORS headers: `corsForStores`.
@@ -92,9 +92,18 @@ const CORS = {
   'access-control-allow-headers': '*',
 };
 
+/**
+ * The executor's Worker in `page`, or undefined. Its script is a blob: URL — Connect fetches
+ * worker.js out of the @coasys/ad4m-executor package, and a Worker script cannot be cross-origin —
+ * so there is no path to match, only the scheme. The page spawns no other Workers.
+ */
+function executorWorker(page) {
+  return page.workers().find((w) => w.url().startsWith('blob:'));
+}
+
 /** The agent DID from the executor Worker running in `page`. */
 export async function tabDid(page) {
-  const worker = page.workers().find((w) => /ad4m-web-executor\/worker\.js/.test(w.url()));
+  const worker = executorWorker(page);
   if (!worker) throw new Error(`no executor Worker in ${page.url()}`);
   return worker.evaluate(async () => {
     const cid = 700_000 + Math.floor(Math.random() * 99_999);
@@ -137,7 +146,7 @@ export async function tabDid(page) {
  * authored by `authorDid`. Useful when the predicate is not known in advance.
  */
 export async function tabLinksByAuthor(page, spaceId, authorDid) {
-  const worker = page.workers().find((w) => /ad4m-web-executor\/worker\.js/.test(w.url()));
+  const worker = executorWorker(page);
   if (!worker)
     return `no executor Worker among ${page
       .workers()
@@ -270,7 +279,7 @@ export async function corsForStores(context) {
  * sees them. Nothing of the app is involved, so this reads what the executor holds.
  */
 async function tabLinks(page, spaceId, predicate) {
-  const worker = page.workers().find((w) => /ad4m-web-executor\/worker\.js/.test(w.url()));
+  const worker = executorWorker(page);
   if (!worker)
     return `no executor Worker among ${page
       .workers()
