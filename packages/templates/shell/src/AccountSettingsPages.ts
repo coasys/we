@@ -249,7 +249,9 @@ export const planPage: SchemaNode = {
  * Where this computer keeps the master key and another device keeps it too, log out asks whether to
  * remove it here. Where this is the only copy, which the custody service would refuse to remove, it
  * signs out without asking. A removal refused anyway is said in the custody window ("Nothing was
- * removed"), and log out still goes ahead, keeping the key; only closing that window stays signed in.
+ * removed"), and log out still goes ahead, keeping the key. A removal that did not finish (the record
+ * write or the inbox acknowledgement was not answered) keeps the window on its remove screen to try
+ * again; closing the window stays signed in.
  */
 export const logOutAction: SchemaNode = {
   type: 'Column',
