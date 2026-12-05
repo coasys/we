@@ -1,9 +1,40 @@
 import { getAd4mConnect } from '@coasys/ad4m-connect';
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
-import { capabilitiesFromToken, createAd4mBackendPorts, holdsOperatorCredential } from '@we/backend-ad4m';
+import {
+  type Ad4mCapability,
+  capabilitiesFromToken,
+  createAd4mBackendPorts,
+  holdsOperatorCredential,
+} from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
 import { storedGuestHost } from './storedSession';
+
+/** Every capability: what the executor grants the agent that runs it. */
+export const ALL_CAPABILITIES: Ad4mCapability[] = [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }];
+
+/** Shown in place of embedded apps while ADAM runs in this tab. See `BackendInitResult.embedsUnavailable`. */
+export const BROWSER_MODE_EMBEDS_MESSAGE =
+  'ADAM is running inside this browser tab, and embedded apps cannot connect to it yet. ' +
+  'To use this app, connect WE to the ADAM Launcher or to a hosted node instead.';
+
+/**
+ * Where ADAM Connect fetches the in-tab executor's Worker and Wasm files ("Run ADAM in this
+ * browser"). Absolute from the app's base, not Connect's default `ad4m-web-executor/` relative to
+ * the page: WE's routes are `/space/<id>`, and a relative default would resolve under that.
+ *
+ * Every tab of the origin must use the same settings, since one tab runs the executor and the others
+ * reach it. This module is the only place WE calls `getAd4mConnect`, so that holds.
+ */
+export const WEB_EXECUTOR_OPTIONS = { assetBaseUrl: `${import.meta.env.BASE_URL ?? '/'}ad4m-web-executor/` };
+
+/**
+ * Whether ADAM Connect runs the executor in this tab ("Run ADAM in this browser", coasys/ad4m#2100).
+ * Read defensively: a Connect release without browser mode has no `mode` at all.
+ */
+export function inBrowserMode(core: unknown): boolean {
+  return (core as { mode?: string } | null)?.mode === 'browser';
+}
 
 export const ad4mConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {
@@ -24,6 +55,8 @@ export const ad4mConnector: BackendConnector = {
         iconPath: 'https://avatars.githubusercontent.com/u/34165012',
       },
       hosting: true,
+      // Spread so a Connect without browser mode (before coasys/ad4m#2100) type-checks and ignores it.
+      ...{ webExecutor: WEB_EXECUTOR_OPTIONS },
       capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
     });
 
@@ -37,14 +70,20 @@ export const ad4mConnector: BackendConnector = {
     // "restart networking" on a shared machine being the clearest thing that should not exist.
     //
     // Short-circuits, so the extra round trip only happens for a connection that might be local.
-    const administersNode = !core.connectedHost && !(await core.isMultiUser());
+    // An executor in this tab is this agent's own, and single-user by construction.
+    const administersNode = inBrowserMode(core) || (!core.connectedHost && !(await core.isMultiUser()));
 
     // What the executor actually granted this session, read from the token it granted with. Paired
     // with `administersNode` rather than replacing it: the grant says an operation is permitted, and
     // `administersNode` says it is ours to perform. Reading models is the case that needs the first
     // without the second — a hosted guest holds `AI READ`, and hiding it made a working
     // transcription model look like no model at all.
-    const capabilities = capabilitiesFromToken(core.token);
+    //
+    // In browser mode there is no token to read: the executor runs in a Worker of this tab, owned by
+    // this agent, and Connect talks to it without a grant. The agent operates its own executor and
+    // holds every capability, so say so instead of reading an empty token.
+    const browser = inBrowserMode(core);
+    const capabilities = browser ? ALL_CAPABILITIES : capabilitiesFromToken(core.token);
 
     const host = core.connectedHost;
 
@@ -73,16 +112,21 @@ export const ad4mConnector: BackendConnector = {
         // Whether the token is the executor's operator credential or a grant. The app token this
         // connector asks for is a grant, so it is not the operator however much it holds — and the
         // executor keeps some calls (installing local AI, for one) to the operator alone.
-        operator: holdsOperatorCredential(core.token),
+        operator: browser || holdsOperatorCredential(core.token),
         capabilities,
         // ad4m-connect reaches 'authenticated' only after `agent.status` answered initialised and
         // unlocked, and hands the client over only then — so the session's first status is known.
         unlockedAtConnect: core.authState === 'authenticated',
         linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
         // Read on each use: ad4m-connect replaces the token when a session is re-authorised.
-        connection: () => (core.baseUrl ? { url: core.baseUrl, token: core.token } : null),
+        // In browser mode there is no URL: `core.baseUrl` would still name a localhost port, and
+        // nothing listens there. The executor is in a Worker of this tab.
+        connection: () => (!browser && core.baseUrl ? { url: core.baseUrl, token: core.token } : null),
       }),
       ...(isGuest ? { guest: true as const } : {}),
+      // Embedded apps reach the executor over a URL or the shell's WebSocket proxy; neither reaches a
+      // Worker of this tab yet. Gate them with a message instead of a loading screen that never ends.
+      ...(browser ? { embedsUnavailable: BROWSER_MODE_EMBEDS_MESSAGE } : {}),
       // Only for a host chosen from the directory. A local executor is not somewhere the user needs
       // telling about, and pointing at "your own machine" would be noise in the settings page.
       ...(host
@@ -118,7 +162,7 @@ export const ad4mConnector: BackendConnector = {
       // Use baseUrl (not url) so wss:// remote-host URLs are normalized to https:// before
       // being forwarded in AD4M_CONFIG — the embedded app's startsWith('http') guard would
       // otherwise reject raw wss:// URLs and fall back to localhost.
-      ...(core.token ? { connection: { port: core.port, token: core.token, url: core.baseUrl } } : {}),
+      ...(!browser && core.token ? { connection: { port: core.port, token: core.token, url: core.baseUrl } } : {}),
     };
   },
 };
