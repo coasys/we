@@ -468,23 +468,31 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * The view slots of the space template on screen, each with the views that fit it and the
    * community's choice — what a switcher and the space's settings list.
    *
-   * A slot that takes any record (the record page, an inspector) lists every view drawing a record,
-   * each with the entity and kind it draws, since which of them fit depends on the record shown.
+   * A slot that takes any record (the record page, an inspector) lists only views for any record: a
+   * view for one kind answers there through the address or the community's per-type choice, when
+   * that kind is shown, but is not listed as the slot's.
    */
   const viewSlots = memo<ViewSlotRow[]>(() => {
     const chosen = (currentSpace()?.slotViews ?? {}) as Record<string, unknown>;
     return collectViewSlots(templateStore.currentTemplate).map((slot) => ({
       ...slot,
-      options: slotCandidates(slot.accepts, slotViewPool()).map(({ view }) => {
-        const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
-        return {
-          id: view.id,
-          name: view.schema.meta?.name ?? view.id,
-          icon: view.schema.meta?.icon || 'square',
-          ...(draws?.entity ? { entity: draws.entity } : {}),
-          ...(draws?.kind ? { kind: draws.kind } : {}),
-        };
-      }),
+      /*
+        Only views that fit whatever the slot shows. One that fits only some of it — a view for a
+        channel, in a slot for any record — answers there when a channel is shown, but listed it read
+        as a view for the slot itself, and every view for any record was listed under the inspector.
+      */
+      options: slotCandidates(slot.accepts, slotViewPool())
+        .filter(({ when }) => when === '')
+        .map(({ view }) => {
+          const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
+          return {
+            id: view.id,
+            name: view.schema.meta?.name ?? view.id,
+            icon: view.schema.meta?.icon || 'square',
+            ...(draws?.entity ? { entity: draws.entity } : {}),
+            ...(draws?.kind ? { kind: draws.kind } : {}),
+          };
+        }),
       chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',
     }));
   });

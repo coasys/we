@@ -259,10 +259,16 @@ export function createTemplateLibrary(ctx: TemplateContext) {
     }));
 
   // Grouped template data for the template switcher UI — flat name/icon fields allow $filter in schemas
+  /*
+    A view is one part of a space, never a space's whole interface, so it is not among the templates a
+    space can wear: chosen there, it replaced everything, tree included. Left in `spaceTemplates` and
+    the rest, which the editor reads to say whose a view is; taken out only where a template is worn.
+  */
+  const wearable = (templates: TemplateSchema[]) => templates.filter((t) => t.meta?.role !== 'view');
   const switcherGroups = (): TemplateSwitcherGroup[] => [
-    { label: 'Space templates', items: toSwitcherItems(spaceTemplates(), SPACE_PREFIX) },
-    { label: 'My templates', items: toSwitcherItems(myTemplates()) },
-    { label: 'Built-in', items: toSwitcherItems(builtInTemplatesAccessor()) },
+    { label: 'Space templates', items: toSwitcherItems(wearable(spaceTemplates()), SPACE_PREFIX) },
+    { label: 'My templates', items: toSwitcherItems(wearable(myTemplates())) },
+    { label: 'Built-in', items: toSwitcherItems(wearable(builtInTemplatesAccessor())) },
   ];
 
   const defaultTemplateId = () => datasetStore.agentSettings()?.defaultTemplateId || 'default';

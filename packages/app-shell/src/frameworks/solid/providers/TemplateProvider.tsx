@@ -1371,8 +1371,8 @@ export default function TemplateProvider() {
   createEffect(() => themeStore.requestNamedThemes(templateStore.currentTemplate));
 
   /*
-    A view chosen for a slot in the address that cannot show there is said so, once, and taken out
-    of the address. The expansion falls past it to the community's choice or the template's own, which
+    A view chosen for a slot in the address that is here and cannot show there is said so, once, and
+    taken out of the address. The expansion falls past it to the community's choice or the template's own, which
     is right, but silently — and a link that quietly shows something else reads as a broken link.
     The record page is a slot of the host's, judged by the record it shows. See `viewSlots.ts`.
   */
@@ -1402,6 +1402,13 @@ export default function TemplateProvider() {
         routeStore.segments()[routeStore.segments().length - 2] !== RECORD_ROUTE_PATH.split('/')[1]
       )
         continue;
+      /*
+        Only a view that is here and does not fit. One that is not here may not have arrived yet —
+        a space's own templates and the library load after the page does — and refusing it then took
+        the choice out of the address before the view could answer it, so a reload lost the view the
+        reader had chosen. Until it arrives the slot draws its default, and then the view.
+      */
+      if (!pool.some((view) => view.id === chosen)) continue;
       const reason = refusedChoice(slot, pool, chosen, slot.subject);
       if (!reason) continue;
       const key = `${slot.id}|${chosen}|${slot.subject?.entity ?? ''}|${slot.subject?.kind ?? ''}`;
