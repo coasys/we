@@ -25,6 +25,7 @@ const STORE_TESTS = [
   'tests/datasetStore.test.ts',
   'tests/distinctSignal.test.ts',
   'tests/dockStowAndReveal.test.ts',
+  'tests/narrowWindow.test.ts',
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',

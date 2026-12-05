@@ -62,11 +62,14 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@df4454ac5c9355faef873a6753ffdee806a9c8c3",
-      "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@df4454ac5c9355faef873a6753ffdee806a9c8c3",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347",
+      "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": ">=3.1.1",
+      "@capacitor/cli>plist": "^3.1.1",
+      "simple-plist>plist": "^3.1.1",
+      "native-run>plist": "^3.1.1",
       "app-builder-lib": ">=26.15.0",
       "brace-expansion@<1.1.18": ">=1.1.18",
       "brace-expansion@>=4.0.0 <5.0.9": ">=5.0.9",
