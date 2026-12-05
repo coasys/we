@@ -16,8 +16,8 @@
 //! biometric) and answers the index only when the tag covers the entry exactly as the file has
 //! it. An open of the seed checks the key it opens to against the public key the tag covers.
 //!
-//! Every write is whole or not at all, as the key file's: the vault's order (store the key, then
-//! acknowledge the inbox message, then write the record) leaves a crash between two steps to be
+//! Every write is whole or not at all, as the key file's: a take's order (store the key, then
+//! write the record, then acknowledge the inbox message) leaves a crash between two steps to be
 //! retried from the inbox.
 //!
 //! **One lock, one file, every handle.** The phone runs parallel native calls, each with its own
@@ -1212,13 +1212,21 @@ impl Vault for PhoneVault {
         held.file.head_mark(scid, &held.marker.heads)
     }
 
-    /// A compare-and-set under the folder's lock: `false`, and nothing changed, when the mark
-    /// holds another hash at `head.seq`. The mark only rises: a head below its seq leaves it.
-    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
+    /// [`Vault::mark_head_used`]'s compare-and-set, under the folder's lock from the read of the
+    /// mark to the write, `holds` asked on this thread within it. `false`, and nothing changed,
+    /// when the mark holds another hash at `head.seq`, or is below it and `head`'s log does not
+    /// hold it. The mark only rises: a head below its seq leaves it.
+    fn mark_head_used(
+        &self,
+        scid: &str,
+        head: &Head,
+        holds: &dyn Fn(&Head) -> bool,
+    ) -> Result<bool, VaultError> {
         let mut held = self.held(false)?;
         match held.file.head_mark(scid, &held.marker.heads)? {
             Some(mark) if mark.seq == head.seq => return Ok(mark.hash == head.hash),
             Some(mark) if mark.seq > head.seq => return Ok(true),
+            Some(mark) if !holds(&mark) => return Ok(false),
             _ => {}
         }
         let mut next = held.file.clone();
@@ -1830,8 +1838,8 @@ mod tests {
         assert_eq!(v.head_used("scid1").unwrap(), None);
         let low = head_of(&event("scid1", 1));
         let high = head_of(&event("scid1", 2));
-        assert!(v.mark_head_used("scid1", &high).unwrap());
-        assert!(v.mark_head_used("scid1", &low).unwrap());
+        assert!(v.mark_head_used("scid1", &high, &|_| false).unwrap());
+        assert!(v.mark_head_used("scid1", &low, &|_| false).unwrap());
         assert_eq!(
             vault(dir.path()).head_used("scid1").unwrap(),
             Some(high.clone())
@@ -1842,7 +1850,7 @@ mod tests {
         file.as_object_mut().unwrap().remove("heads");
         write(dir.path(), &file);
         assert!(v.head_used("scid1").is_err());
-        assert!(v.mark_head_used("scid1", &low).is_err());
+        assert!(v.mark_head_used("scid1", &low, &|_| false).is_err());
         assert_eq!(v.head_used("scid2").unwrap(), None);
     }
 
@@ -1869,13 +1877,93 @@ mod tests {
         assert!(two.keep_publish(&theirs, Some(&head_of(&mine))).unwrap());
         assert_eq!(one.pending_publish("scid1").unwrap(), Some(theirs.clone()));
 
-        assert!(one.mark_head_used("scid1", &head_of(&mine)).unwrap());
-        assert!(!two.mark_head_used("scid1", &head_of(&theirs)).unwrap());
+        assert!(one
+            .mark_head_used("scid1", &head_of(&mine), &|_| false)
+            .unwrap());
+        assert!(!two
+            .mark_head_used("scid1", &head_of(&theirs), &|_| false)
+            .unwrap());
         assert_eq!(two.head_used("scid1").unwrap(), Some(head_of(&mine)));
         // A marked seq refuses every other event at or below it, whatever it would replace.
         assert!(!two.keep_publish(&theirs, Some(&head_of(&theirs))).unwrap());
         assert!(two.keep_publish(&mine, Some(&head_of(&theirs))).unwrap());
         assert!(two.keep_publish(&event("scid1", 3), None).unwrap());
+    }
+
+    /// A head at `seq` on `branch`: two branches name two events at one seq.
+    fn branch_head(seq: u64, branch: usize) -> Head {
+        head_of(&event(["scid1", "scid2"][branch], seq))
+    }
+
+    /// Every row of [`Vault::mark_head_used`]'s contract, each call on a vault opened anew, so what
+    /// a row reads is what an earlier one left in the folder.
+    #[test]
+    fn the_head_mark_rises_only_to_a_head_whose_log_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (|seq| branch_head(seq, 0), |seq| branch_head(seq, 1));
+        assert_ne!(a(2), b(2));
+        // The mark of a log that holds `held` and nothing else.
+        let mark = |at: Head, held: &[Head]| {
+            vault(dir.path())
+                .mark_head_used("scid1", &at, &|m| held.contains(m))
+                .unwrap()
+        };
+        let marked = || vault(dir.path()).head_used("scid1").unwrap();
+
+        // None: stored.
+        assert!(mark(a(2), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // The marked head: unchanged.
+        assert!(mark(a(2), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // Another hash at its seq: refused.
+        assert!(!mark(b(2), &[a(2)]));
+        assert_eq!(marked(), Some(a(2)));
+        // The mark is above the head: unchanged, whatever the head's branch.
+        assert!(mark(b(1), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // A higher head on another branch: refused, and the mark stays.
+        assert!(!mark(b(4), &[b(2), b(3)]));
+        assert_eq!(marked(), Some(a(2)));
+        // A higher head whose log holds the mark replaces it.
+        assert!(mark(a(3), &[a(2)]));
+        assert_eq!(marked(), Some(a(3)));
+    }
+
+    /// `holds` is asked on the caller's thread and under the folder's lock: another handle's mark
+    /// cannot land between the read of the mark and the write.
+    #[test]
+    fn no_other_mark_lands_while_the_log_is_asked_about_the_mark() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        let (first, mine, theirs) = (branch_head(1, 0), branch_head(2, 0), branch_head(3, 1));
+        assert!(v.mark_head_used("scid1", &first, &|_| false).unwrap());
+
+        let (done_tx, done) = mpsc::channel();
+        let caller = std::thread::current().id();
+        let holds = |_: &Head| {
+            assert_eq!(std::thread::current().id(), caller);
+            let (folder, theirs, done_tx) =
+                (dir.path().to_path_buf(), theirs.clone(), done_tx.clone());
+            std::thread::spawn(move || {
+                let answer = vault(&folder)
+                    .mark_head_used("scid1", &theirs, &|_| false)
+                    .unwrap();
+                done_tx.send(answer).unwrap();
+            });
+            assert!(
+                done.recv_timeout(Duration::from_millis(300)).is_err(),
+                "another mark landed inside the compare-and-set"
+            );
+            true
+        };
+        assert!(v.mark_head_used("scid1", &mine, &holds).unwrap());
+        // The other flow then reads this mark, which its log does not hold.
+        assert!(!done.recv_timeout(Duration::from_secs(30)).unwrap());
+        assert_eq!(v.head_used("scid1").unwrap(), Some(mine));
     }
 
     // One kept publish per identity: forgotten or marked refused only at its own place, the

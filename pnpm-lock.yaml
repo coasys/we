@@ -5,8 +5,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
   plist: '>=3.1.1'
@@ -254,8 +254,8 @@ importers:
         version: 14.0.3
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -406,8 +406,8 @@ importers:
   apps/we-tauri:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -467,11 +467,11 @@ importers:
   apps/we-web:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -632,8 +632,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@solidjs/router':
         specifier: ^0.16.3
         version: 0.16.3(solid-js@1.9.18)
@@ -861,8 +861,8 @@ importers:
   packages/backend-system/ad4m:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -1473,11 +1473,11 @@ importers:
   packages/e2e:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347
       '@we/csp':
         specifier: workspace:*
         version: link:../csp
@@ -1834,8 +1834,8 @@ importers:
   packages/module-system/flux:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347
     devDependencies:
       '@we/cli':
         specifier: workspace:*
@@ -2884,13 +2884,13 @@ packages:
     resolution: {integrity: sha512-ui0Rp2FR9H8QKsoR9iID/JZZbC7V8Kc6djewuFn7zXPlWa/cb4/vZ8ogIrRneZHFxh0vBrieYDaLeNn346bcEw==}
     engines: {node: '>=22.0.0'}
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b':
-    resolution: {integrity: sha512-7Ynsk8RuA94EKeC0cl5sijHwLj6h3GLSZxa/eNFwfCpEaEtloFHhbvpWu0ft1OJuelv9bHEW/ne0QGfkrvkTvQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b}
-    version: 0.13.1-staging.24
+  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347':
+    resolution: {integrity: sha512-/MLeKyzWaGPMCfbc1TJsqv9uBXOuxqp//fUohZ+2VnlbGK9g1neG6QIYJfGPQcwdQ2gg1yagpebHv+TqCmxyyA==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347}
+    version: 0.13.1-staging.25
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b':
-    resolution: {integrity: sha512-i5nviBExTIezmkV7Li2KEQzwDkQ1JXkk8o4nDYVcCS3vYEFsVpxIByanvdyTKvmOz/DCjteOOaXi7ylnomTikQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b}
-    version: 0.13.1-staging.24
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347':
+    resolution: {integrity: sha512-Pfslj8jMnQKjXX3m1pF63LqoKTnGBvw8Kc+MMN2Kbt2zRKVUD91Zfy6GDGmgrgTRibhncWqhcmOE3dAH03IfWg==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347}
+    version: 0.13.1-staging.25
     engines: {node: '>=22'}
 
   '@codemirror/autocomplete@6.20.3':
@@ -7823,14 +7823,14 @@ snapshots:
       '@cesium/engine': 26.4.0
       nosleep.js: 0.12.0
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b':
+  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@20a85c5baf5da05f8b82c4ce672269d28bf54347':
     dependencies:
       '@undecaf/barcode-detector-polyfill': 0.9.23
       '@undecaf/zbar-wasm': 0.9.16
       auto-bind: 5.0.1
       lit: 2.8.0
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@bca43f6ec32d8e62197dc27cbbf8dc5a88025f0b':
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@20a85c5baf5da05f8b82c4ce672269d28bf54347':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1

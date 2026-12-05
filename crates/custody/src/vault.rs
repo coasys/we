@@ -810,8 +810,13 @@ impl Vault for Unlocking<'_> {
         self.vault.pending.head_used(scid)
     }
 
-    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
-        self.vault.pending.mark_head_used(scid, head)
+    fn mark_head_used(
+        &self,
+        scid: &str,
+        head: &Head,
+        holds: &dyn Fn(&Head) -> bool,
+    ) -> Result<bool, VaultError> {
+        self.vault.pending.mark_head_used(scid, head, holds)
     }
 
     fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
@@ -1352,6 +1357,103 @@ mod tests {
             .unwrap();
         assert!(vault.holds("QmScid").unwrap());
         assert!(!vault.holds("QmOther").unwrap());
+    }
+
+    /// The vault the flows are given, over the custody folder at `dir`.
+    fn on_folder(dir: &std::path::Path) -> DesktopVault {
+        DesktopVault::with_kdf(
+            Box::new(MemoryStore::as_kind(StoreKind::Keychain)),
+            PendingIncepts::file(dir),
+            CHEAP,
+        )
+    }
+
+    /// A head at `seq` on `branch`: two branches name two events at one seq.
+    fn head(seq: u64, branch: usize) -> Head {
+        let (events, _) = crate::keylog::tests::log_with_d2_enc(true, "z6LS".into());
+        Head {
+            seq,
+            hash: ad4m_identity_core::event_hash(&events[branch]).unwrap(),
+        }
+    }
+
+    /// Every row of [`Vault::mark_head_used`]'s contract, each call on a vault opened anew, so
+    /// what a row reads is what an earlier one left in the folder.
+    #[test]
+    fn the_head_mark_rises_only_to_a_head_whose_log_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (|seq| head(seq, 0), |seq| head(seq, 1));
+        assert_ne!(a(2), b(2));
+        // The mark of a log that holds `held` and nothing else.
+        let mark = |at: Head, held: &[Head]| {
+            on_folder(dir.path())
+                .unlocking(None)
+                .mark_head_used("QmA", &at, &|m| held.contains(m))
+                .unwrap()
+        };
+        let marked = || {
+            on_folder(dir.path())
+                .unlocking(None)
+                .head_used("QmA")
+                .unwrap()
+        };
+
+        // None: stored.
+        assert!(mark(a(2), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // The marked head: unchanged.
+        assert!(mark(a(2), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // Another hash at its seq: refused.
+        assert!(!mark(b(2), &[a(2)]));
+        assert_eq!(marked(), Some(a(2)));
+        // The mark is above the head: unchanged, whatever the head's branch.
+        assert!(mark(b(1), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // A higher head on another branch: refused, and the mark stays.
+        assert!(!mark(b(4), &[b(2), b(3)]));
+        assert_eq!(marked(), Some(a(2)));
+        // A higher head whose log holds the mark replaces it.
+        assert!(mark(a(3), &[a(2)]));
+        assert_eq!(marked(), Some(a(3)));
+    }
+
+    /// `holds` is asked on the caller's thread and under the folder's lock: another app's mark
+    /// cannot land between the read of the mark and the write.
+    #[test]
+    fn no_other_mark_lands_while_the_log_is_asked_about_the_mark() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().unwrap();
+        let vault = on_folder(dir.path());
+        let vault = vault.unlocking(None);
+        let (first, mine, theirs) = (head(1, 0), head(2, 0), head(3, 1));
+        assert!(vault.mark_head_used("QmA", &first, &|_| false).unwrap());
+
+        let (done_tx, done) = mpsc::channel();
+        let caller = std::thread::current().id();
+        let holds = |_: &Head| {
+            assert_eq!(std::thread::current().id(), caller);
+            let (folder, theirs, done_tx) =
+                (dir.path().to_path_buf(), theirs.clone(), done_tx.clone());
+            std::thread::spawn(move || {
+                let answer = on_folder(&folder)
+                    .unlocking(None)
+                    .mark_head_used("QmA", &theirs, &|_| false)
+                    .unwrap();
+                done_tx.send(answer).unwrap();
+            });
+            assert!(
+                done.recv_timeout(Duration::from_millis(300)).is_err(),
+                "another mark landed inside the compare-and-set"
+            );
+            true
+        };
+        assert!(vault.mark_head_used("QmA", &mine, &holds).unwrap());
+        // The other flow then reads this mark, which its log does not hold.
+        assert!(!done.recv_timeout(Duration::from_secs(30)).unwrap());
+        assert_eq!(vault.head_used("QmA").unwrap(), Some(mine));
     }
 
     #[test]

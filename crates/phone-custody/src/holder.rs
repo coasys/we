@@ -232,8 +232,9 @@ fn run(
         let mut notes = Vec::new();
         let master_sent = match linked.master {
             Some(Ok(_)) => true,
-            // The phone runs no push retry (`flows::master::retry_pushes`), listed or not, so
-            // it promises none: the new device asks for the key.
+            // A push left on the retry list goes only after a later use of the key on this phone
+            // (`PhoneIdentity::retry_pushes`), which may be long after, so no send is promised:
+            // the new device asks for the key.
             Some(Err(e)) => {
                 notes.push(format!("{MASTER_NOT_SENT} ({e})"));
                 false
