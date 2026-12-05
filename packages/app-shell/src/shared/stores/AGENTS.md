@@ -24,7 +24,7 @@ Read state in an expression ({ "$": "storeName.member" }) and call actions with 
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
 Host contracts come first. A contract's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.myMentions) works only in WE: it is WE-host-only, the validator reports it (an error in a template that writes meta.requires.contracts), and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.
-- navigation (navigation 0.4.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
+- navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.2.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, reactionOrders, holdReactionOrder
 - layout (layout 0.1.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, resetTemplateLayout
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
@@ -37,7 +37,7 @@ Host contracts come first. A contract's members are written under its namespace 
 - history (history 0.1.0): of, undo, redo
 - shell (shell 0.3.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
-navigation (the navigation contract, 0.4.0):
+navigation (the navigation contract, 0.5.0):
 - State:
   - currentPath: string (the current route path)
   - segments: string[] (currentPath split by "/", e.g. ["/foo/bar"] → ["foo", "bar"])
@@ -51,7 +51,7 @@ navigation (the navigation contract, 0.4.0):
   - back(): goes back one entry, the browser's own way. Use it on a page reached from several places — a record page is opened from a list, from a search and from a link somebody sent, and only one of those has a parent worth guessing. Does nothing at the start of the session's history
   - navigateToSpace(spaceId: string, view?: string): navigates to a space — accepts a dataset id or a shared id (sharedUrl without its scheme prefix); pre-loads space templates before switching so the template and data arrive together
   - openRecordRef(ref: string): goes to whatever a record reference names — the space, and the record's own page within it. Takes the whole `we:…` reference rather than its parts, so nothing outside the host restates where a record's page lives. A reference naming only a dataset opens the space; a relative one (`we:./…`) resolves against the space on screen; a person has no page, so nothing happens
-  - joinSpace(link: string): asks to join the space a link names — a share link, the backend's own address, or the id from either. The host asks the person first, in its own prompt naming the space and saying that joining shares who they are with its members; nothing happens until they agree, and a refusal is the nothing a blocked action answers, so onSuccess fires only on a join — chain navigation.navigateToSpace there to go to the space. Needs a press
+  - joinSpace(link: string): asks to join the space a link names — a share link, the backend's own address, or the id from either. The host asks the person first, in its own prompt naming the space and saying that joining shares who they are with its members; nothing happens until they agree, and a refusal is the nothing a blocked action answers, so onSuccess fires only on a join. A join goes to the space, as navigateToSpace does, unless the address already names it, which is kept — chain navigation.navigateToSpace with a view there to go to one of its pages. Needs a press
 
 viewState (the view-state contract, 0.2.0):
 - State:
@@ -277,10 +277,21 @@ deviceStore (WE-host-only):
   - devicesLoaded: boolean — the list has been read once
   - canManage: boolean — Link a device, Unlink device or Lost or stolen can be offered: this computer keeps the master key of the identity
   - error: string — why the last read failed, or empty
+  - canSwitch: boolean — a server can be added and chosen to serve this session: the backend logs in to one with this computer's device key
+  - servers: { id, name, subtitle, icon, current, canRemove }[] — the devices that can serve this session: 'this-computer' first, then each server added by its address (`subtitle` is the address). `current` marks the one serving now; `canRemove` is a server that is not
+  - servingProblem: string — why the chosen server is not serving this session, so this computer serves instead, or empty
+  - sessionEnded: { reason, id, name, message } | null — the server serving this session ended it: `reason` 'revoked' (this device was removed from the identity) or 'ended'; `message` says it. Offer serveFrom('this-computer') beside it
+  - serverAddress: string — the address typed into Add a server
+  - serverError: string — why adding or choosing a server did not work, or empty
+  - serverBusy: boolean — a server is being added, or a device chosen
 - Actions:
   - addDevice(): adds a device — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again
   - unlink(keyId: string): unlinks that device key — a device the person replaced or retired. It signs nothing new, and what it signed before stays valid. Confirmed where the master key is kept. Resolves with the outcome
   - revoke(keyId: string): revokes that device key as lost or stolen, once the person confirms it where the master key is kept; there they also say since when it was missing (default now). Resolves with the outcome
+  - setServerAddress(address: string): sets the address typed into Add a server
+  - addServer(): logs in to the server at serverAddress with this computer's device key and lists it once it lets this computer in; a refusal lands in serverError. Resolves with { ok, id } or { ok: false, reason, message }
+  - serveFrom(id: string): serves this session from that device ('this-computer' or a server's id) from now on; the app starts over against it
+  - removeServer(id: string): forgets that server. Not the one serving now
 
 editorStore (WE-host-only):
 - State:
@@ -294,6 +305,10 @@ editorStore (WE-host-only):
   - forkApp(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited
   - confirmPicker(name: string, icon: string, destination: 'personal' | 'space'): creates the fork or fresh template and enters editing on it
   - cancelPicker(): closes the picker without creating anything
+  - close(): closes the AI panel — its dock’s close button
+  - closeCodePanel(): closes the code panel — its dock’s close button
+  - closeThemePanel(): closes the theme panel — its dock’s close button
+  - toggleVisualPanel(): opens or closes the visual properties panel
 
 identityStore (WE-host-only):
 - State:
@@ -466,7 +481,8 @@ runtimeStore (WE-host-only):
   - canRestartNetwork: boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork
   - canManageApps: boolean — gate the authorized-apps section on this
   - canManageLanguages: boolean — gate the languages section on this
-  - canConfigureExecutor: boolean — this host starts the backend, so how it starts it can be changed. False on web
+  - canConfigureExecutor: boolean — how the backend starts can be changed: this host starts it, or it is a server this person operates. False on web, and on a server where they are only an agent
+  - executorOnServer: boolean — the backend is a server reached by its address, not this computer; keys only its own machine may change show "Only from that computer" and are not editable
   - unsupportedCapabilities: { name, firstSeen }[] — capabilities this backend was asked for and does not have, `name` being the backend's own word for each (its RPC method name), so it can be searched for in that backend's source. What a node running an older build looks like from inside the app: the adapter degrades rather than failing, so the symptom is a part of the app quietly doing less, and this is the only thing connecting that to the node. EMPTY MEANS NOTHING HAS BEEN REFUSED YET, not that the backend is current — nothing is recorded until something asks — so say as much rather than rendering silence as health
   - languages: InstalledLanguage[] — language plugins installed in this backend (address, name, system). Empty until loadLanguages() runs
   - trustedAgents: string[] — trusted peer ids. Empty until loadTrustedAgents() runs
@@ -482,10 +498,10 @@ runtimeStore (WE-host-only):
   - mcpEnabled: boolean — whether the backend serves MCP on its next start
   - mcpPort: number — the port MCP is served on
   - executorRestartPending: boolean — settings were changed that the running backend has not picked up
-  - executorConfigFile: string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. Gate the config rows on it
+  - executorConfigFile: string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. It names that file only: gate the config rows on canConfigureExecutor, which also offers a server’s rows
   - executorConfigRows: { id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer
   - executorLogTail: string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs
-  - canRestartExecutor: boolean — the host starts the backend, so a restart can be offered
+  - canRestartExecutor: boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
@@ -510,7 +526,7 @@ runtimeStore (WE-host-only):
   - exportDatabase(): asks for a file, then has the backend write everything to it
   - importDatabase(): asks for a file, then has the backend read it back in
   - setMcpPort(port: number): sets the MCP port. The host refuses one outside 1024-65535
-  - restartExecutor(): starts the backend over so written settings take effect — where it keeps a config file, by asking it to restart, and the app starts it again with the same arguments and reloads. Does not return
+  - restartExecutor(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error
   - setExecutorConfigValue(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason
   - loadExecutorLogTail(): reads the newest lines of the backend’s log into executorLogTail
   - approveConsent(): grants the pending request

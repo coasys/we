@@ -48,7 +48,7 @@ import {
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
 import { callPath, groupPath, INSPECTOR_PANEL, personPath, SELECTED_EXPR } from './coasys/space/paths.ts';
-import { coasysSpace } from './coasys/space/shell.ts';
+import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
