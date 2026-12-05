@@ -29,13 +29,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  function build(h: SpaceHarness) {
+  function build(h: SpaceHarness, segments: string[] = []) {
     let spaces!: SpaceList;
     disposers.push(
       h.reactivity.root(() => {
         spaces = createSpaceList({
           ...h.ctx,
-          routeStore: { segments: () => [], navigate: () => {} },
+          routeStore: { segments: () => segments, navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
@@ -222,6 +222,48 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(h.datasets.switched).toEqual(['ds-c', 'ds-c']);
     expect(spaces.members.joiningSpace()).toBe('');
     expect(spaces.members.joinError()).toBeNull();
+  });
+
+  it('moves into a space it joins from another space’s page, so an app whose address names the space follows', async () => {
+    const h = await seeded();
+    const spaces = build(h, ['space', 'ds-a', 'about']);
+    const focus = vi.fn(() => Promise.resolve());
+    spaces.provideSpaceFocus(focus);
+    h.ports.lifecycle.seedShared({ id: 'ds-c', name: 'Choir', sharedUri: 'inmemory://choir' });
+
+    await spaces.members.joinSpace('choir');
+
+    expect(focus).toHaveBeenCalledWith('ds-c');
+    // And for a space already joined, which a second invite link reaches.
+    focus.mockClear();
+    await spaces.members.joinSpace('ds-b');
+    expect(focus).toHaveBeenCalledWith('ds-b');
+  });
+
+  it('keeps the address when it already names the joined space, as the space gate’s does', async () => {
+    const h = await seeded();
+    const spaces = build(h, ['space', 'choir', 'canvas']);
+    const focus = vi.fn(() => Promise.resolve());
+    spaces.provideSpaceFocus(focus);
+    h.ports.lifecycle.seedShared({ id: 'ds-c', name: 'Choir', sharedUri: 'inmemory://choir' });
+
+    await spaces.members.joinSpace('choir');
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(h.datasets.switched).toEqual(['ds-c']);
+  });
+
+  it('joins without moving when asked to', async () => {
+    const h = await seeded();
+    const spaces = build(h, ['space', 'ds-a']);
+    const focus = vi.fn(() => Promise.resolve());
+    spaces.provideSpaceFocus(focus);
+    h.ports.lifecycle.seedShared({ id: 'ds-c', name: 'Choir', sharedUri: 'inmemory://choir' });
+
+    await spaces.members.joinSpace('choir', false);
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(h.datasets.switched).toEqual([]);
   });
 
   it('makes a space with its collection and its creator as its first admin', async () => {

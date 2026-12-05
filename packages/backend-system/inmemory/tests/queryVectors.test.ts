@@ -62,14 +62,19 @@ describe('query vectors, from the file alone', () => {
 
 // ── Coverage of the spec ────────────────────────────────────────────────────
 
-const SPEC = readFileSync(new URL('../../../../docs/spec/template/query.md', import.meta.url), 'utf8');
+const specFile = (name: string) =>
+  readFileSync(new URL(`../../../../docs/spec/query/${name}.md`, import.meta.url), 'utf8');
+const CORE = specFile('core');
+const TRAVERSAL = specFile('traversal');
+const AGGREGATES = specFile('aggregates');
 
-/** A `## ` section of the spec, up to the next one. */
-function section(heading: string): string {
-  const start = SPEC.indexOf(`\n## ${heading}\n`);
-  if (start < 0) throw new Error(`query.md has no section "${heading}"`);
-  const end = SPEC.indexOf('\n## ', start + 1);
-  return SPEC.slice(start, end < 0 ? undefined : end);
+/** A section of one spec file, from its heading up to the next heading of the same depth or above. */
+function section(text: string, heading: string, depth = 2): string {
+  const marker = `\n${'#'.repeat(depth)} ${heading}\n`;
+  const start = text.indexOf(marker);
+  if (start < 0) throw new Error(`the query spec has no section "${heading}"`);
+  const next = [...text.slice(start + marker.length).matchAll(/^(#{1,6}) /gm)].find((m) => m[1].length <= depth);
+  return text.slice(start, next?.index === undefined ? undefined : start + marker.length + next.index);
 }
 
 /** The first cell of every row of the tables in a section, as written. */
@@ -77,11 +82,11 @@ function firstCells(text: string): string[] {
   return [...text.matchAll(/^\| (`[^|]+`) +\|/gm)].map((m) => m[1]).filter((cell) => !/^`-+`$/.test(cell));
 }
 
-const ticked = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-
-/** Keys a template's host gives a meaning to that no file of records can exercise. */
+/** Parts of the spec with no case yet, each with why. The conformance chapter lists them as planned. */
 const NOT_IN_A_VECTOR: Record<string, string> = {
-  dataset: 'names one of the host’s datasets; every case reads the one dataset the file seeds',
+  after: 'cursor paging: planned in query/conformance.md, and no backend WE runs issues cursors yet',
+  count: 'a total count: planned in query/conformance.md',
+  eq: 'the eq operator: planned in query/conformance.md',
 };
 
 interface Seen {
@@ -146,34 +151,41 @@ function seen(): Seen {
   return out;
 }
 
-describe('query vectors cover query.md', () => {
+describe('query vectors cover the query spec', () => {
   const used = seen();
 
   it('every key of the query object', () => {
-    const keys = firstCells(section('The query object')).map((cell) => cell.slice(1, -1));
+    const keys = firstCells(section(CORE, 'The query object')).map((cell) => cell.slice(1, -1));
     expect(keys.length).toBeGreaterThan(8);
     expect(keys.filter((key) => !used.query.has(key) && !(key in NOT_IN_A_VECTOR))).toEqual([]);
   });
 
   it('every key of a scope', () => {
-    const keys = firstCells(section('Scope')).map((cell) => cell.slice(1, -1));
+    // The scope's keys are the table at the head of the traversal chapter, before its first section.
+    const head = TRAVERSAL.slice(0, TRAVERSAL.indexOf('\n## '));
+    const keys = firstCells(head).map((cell) => cell.slice(1, -1));
     expect(keys.length).toBeGreaterThan(5);
     expect(keys.filter((key) => !used.scope.has(key))).toEqual([]);
   });
 
   it('every condition, quantifier and combinator', () => {
-    // The grammar's list is the paragraph of "Where" that says what `where` is, naming each in backticks.
-    const grammar = section('Where')
-      .split('\n\n')
-      .find((paragraph) => paragraph.startsWith('`where` is'))!;
-    const operators = ticked(grammar).filter((t) => /^[A-Za-z]+$/.test(t) && t !== 'where');
+    // The grammar is the first column of the condition and combinator tables, naming each operator.
+    const tables = ['Field conditions', 'Relation conditions', 'Combinators'].map((h) => section(CORE, h, 3));
+    const operators = [
+      ...new Set(
+        tables
+          .flatMap(firstCells)
+          .flatMap((cell) => [...cell.matchAll(/"([A-Za-z]+)"|`([A-Za-z]+)`/g)].map((m) => m[1] ?? m[2])),
+      ),
+      // `c` is the tables' header: the condition a row describes.
+    ].filter((name) => name !== 'c');
     expect(operators.length).toBeGreaterThan(12);
-    expect(operators.filter((op) => !used.where.has(op))).toEqual([]);
+    expect(operators.filter((op) => !used.where.has(op) && !(op in NOT_IN_A_VECTOR))).toEqual([]);
     expect({ equality: used.equality, list: used.list }).toEqual({ equality: true, list: true });
   });
 
   it('every form of include and of a projection', () => {
-    const forms = [...firstCells(section('Include')), ...firstCells(section('Counts'))];
+    const forms = [...firstCells(section(CORE, 'Include')), ...firstCells(section(AGGREGATES, 'Counts'))];
     const missing: string[] = [];
     for (const form of forms) {
       const projection = form.startsWith('`$');
