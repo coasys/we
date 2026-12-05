@@ -191,14 +191,15 @@ the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's
 
 **The host.** `BaseBoot` (same file) is what a host renders in place of WE's `App`. It takes a
 `BaseHost` (`app-shell/src/shared/platform/baseHost.ts`): what kind of device this is, its identity
-source, its own executor if it runs one, the places it can connect to, and the connector for each. The
-hosts are in `apps/coasys/src/hosts/`:
+source, its own executor if it runs one, the places it can connect to, and the connector for each. Each
+host app brings its own, in its platform layer; the one both desktop shells use is the shell's
+(`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Identity                                      | Executor                                          | Places                                                       |
-| ------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
-| Desktop | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer (the account's servers: listed, not wired yet) |
-| Phone   | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect           |
-| Browser | none: the identity comes with the session     | none                                              | AD4M Connect                                                 |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                       |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer (the account's servers: listed, not wired yet) |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect           |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                                 |
 
 The desktop's remote servers are bookkeeping only until coasys/we#428: they are listed, but choosing
 one refuses in words (`ServerNotConnectable`), because the desktop's one connector reaches this
@@ -207,13 +208,16 @@ computer's executor with its own admin credential and must never be handed over 
 **The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
-no `base` hands off at once to the host's first place, so nothing changes for it.
+no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
+in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
+resumed rather than asked.
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
 failure and the offline state, so those are never a blank page.
 
-`apps/coasys` is the web entry (the browser, and the phone app's WebView). The Electron and Tauri
-entries render the same `BaseBoot` with the desktop host. Electron opens its window before its
+`apps/we-web` is the web entry (the browser, and the phone app's WebView). The Electron and Tauri
+entries render the same `BaseBoot` with the desktop host. Which app is drawn before a session is the
+seed's choice, so no host app depends on any app's content or on another host app. Electron opens its window before its
 executor is up and reports the executor's state to it (`executor-state`, `executor-start`), so a
 failure to start is a screen with "Try again" rather than a dialog and a quit.
 

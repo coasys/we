@@ -7028,18 +7028,6 @@
         },
         "offlineReason": {
           "type": "string"
-        },
-        "passwordIsNew": {
-          "type": "boolean"
-        },
-        "passwordWrong": {
-          "type": "boolean"
-        },
-        "passwordEntered": {
-          "type": "boolean"
-        },
-        "passwordConfirmed": {
-          "type": "boolean"
         }
       },
       "actions": [
@@ -7051,16 +7039,13 @@
         "retry",
         "showConnections",
         "openPage",
-        "closePage",
-        "submitPassword",
-        "clearPasswordWrong"
+        "closePage"
       ],
       "groups": {
         "blocked": "keys",
         "brand": "session",
         "busy": "session",
         "choose": "session",
-        "clearPasswordWrong": "session",
         "closePage": "session",
         "connections": "session",
         "devices": "devices",
@@ -7078,19 +7063,14 @@
         "offlineReason": "session",
         "openPage": "session",
         "page": "session",
-        "passwordConfirmed": "session",
-        "passwordEntered": "session",
-        "passwordIsNew": "session",
-        "passwordWrong": "session",
         "retry": "session",
         "showConnections": "session",
         "stage": "session",
         "startNow": "keys",
-        "submitPassword": "session",
         "unpublished": "keys",
         "useWords": "keys"
       },
-      "ambient": ["showConnections", "openPage", "closePage", "clearPasswordWrong"],
+      "ambient": ["showConnections", "openPage", "closePage"],
       "needsArgs": ["choose", "openPage"]
     },
     {

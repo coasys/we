@@ -1,5 +1,4 @@
-import type { ExecutorBridge } from '@we/app-coasys/hosts/desktop';
-import type { Account, BackendConnector, ScreenSource } from '@we/app-shell/shared';
+import type { Account, BackendConnector, ExecutorBridge, ScreenSource } from '@we/app-shell/shared';
 import { type Ad4mCustodyHost, type Ad4mServerHost, createLocalAd4mConnector } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 

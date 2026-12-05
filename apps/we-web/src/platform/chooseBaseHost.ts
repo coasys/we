@@ -1,8 +1,8 @@
 import type { BackendConnector, BaseHost } from '@we/app-shell/shared';
-import type { DeviceKeyPlugin } from '@we/app-web/platform/deviceKey';
 
-import { phoneBaseHost } from './phone';
-import { webBaseHost } from './web';
+import type { DeviceKeyPlugin } from './deviceKey';
+import { phoneBaseHost } from './phoneBaseHost';
+import { webBaseHost } from './webBaseHost';
 
 /**
  * The host this page runs on: the phone's, where the `DeviceKey` plugin answers (inside the phone

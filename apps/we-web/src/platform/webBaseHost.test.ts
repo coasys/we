@@ -2,11 +2,11 @@
  * The browser's host and the choice between it and the phone's.
  */
 import type { BackendConnector } from '@we/app-shell/shared';
-import type { DeviceKeyPlugin } from '@we/app-web/platform/deviceKey';
 import { describe, expect, it, vi } from 'vitest';
 
-import { chooseHost } from './choose';
-import { CONNECT, ConnectUnreachable, reachRemembered, webBaseHost } from './web';
+import { chooseHost } from './chooseBaseHost';
+import type { DeviceKeyPlugin } from './deviceKey';
+import { CONNECT, ConnectUnreachable, reachRemembered, webBaseHost } from './webBaseHost';
 
 const connector = { initialize: async () => ({}) } as unknown as BackendConnector;
 
@@ -17,6 +17,11 @@ describe('the browser host', () => {
     expect(host.identity).toBeUndefined();
     expect(host.executor).toBeUndefined();
     expect(await host.connections()).toEqual([CONNECT]);
+  });
+
+  it('counts a browser holding an AD4M Connect session as signed in there, and none otherwise', () => {
+    expect(webBaseHost(connector, { remembered: () => 'http://127.0.0.1:12000' }).signedInTo?.()).toBe(CONNECT.id);
+    expect(webBaseHost(connector, { remembered: () => null }).signedInTo?.()).toBeNull();
   });
 
   it('hands AD4M Connect over once the executor it signed in to last answers', async () => {

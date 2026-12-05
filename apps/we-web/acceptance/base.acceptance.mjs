@@ -1,17 +1,17 @@
 /**
- * The Coasys app before a session, end to end: the built page (`dist/`) in Chrome, with no executor
+ * The app before a session, end to end: the built page (`dist/`) in Chrome, with no executor
  * anywhere. Each case acts as a person does — reads the words on screen, presses a control by them —
  * and checks what the page shows next.
  *
  * - The phone: the first run's three doors, "Link to another device" leaving for the phone's identity
  *   page, "Skip for now" → where to connect → the hand-off to WE's app; and offline → "Try again".
- * - The browser: where to connect → the hand-off.
+ * - The browser: where to connect → the hand-off; and one already holding a session is not asked.
  *
  * The phone's native layer is the one stand-in. A Playwright init script answers as the phone app's
  * `DeviceKey` plugin does for a phone that has joined no identity (`NoIdentity`), through the same
  * bridge the WebView exposes (`window.Capacitor`). Nothing else in the page is replaced.
  *
- * Needs `pnpm build:coasys` first, and Chrome (`WE_CHROME`, `/usr/bin/google-chrome` by default).
+ * Needs `pnpm build:coasys` first (the page for the Coasys seed), and Chrome (`WE_CHROME`, `/usr/bin/google-chrome` by default).
  * `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
  */
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -229,6 +229,23 @@ describe('the browser, with no executor', () => {
     await control(page, 'A host').click();
     await handedOff(page);
     await shot(page, 'web-hand-off');
+    await context.close();
+  });
+
+  // A browser that signed in before the base app was there chose then: it is resumed, not asked.
+  it('resumes the session a browser already holds rather than asking where to connect', async () => {
+    const context = await browser.newContext({ viewport: { width: 420, height: 860 } });
+    await context.addInitScript(
+      ({ prefix, url }) => {
+        localStorage.setItem(`${prefix}ad4m-token`, 'a-test-token');
+        localStorage.setItem(`${prefix}ad4m-url`, url);
+      },
+      { prefix: CONNECT_PREFIX, url: 'http://127.0.0.1:9' },
+    );
+    const page = await context.newPage();
+    await page.goto(`${origin}/`);
+    await sees(page, "Can't reach 127.0.0.1:9");
+    assert.equal(await page.getByText('Where to keep your spaces').count(), 0);
     await context.close();
   });
 });

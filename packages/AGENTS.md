@@ -60,13 +60,14 @@ Each supplies two things: a `PlatformAdapter` (where am I running) and a `Backen
 address, the window and the document, and their timers, clocks and ids, which they reach through
 `platform` rather than the browser's or the runtime's globals; a browser host spreads
 `createBrowserPlatform()` into it.
-`apps/coasys` is the Coasys app's web entry. It boots with no backend at all: `BaseBoot` draws the
-deployment's `base` template (first run, where to connect, offline) against `baseStore` alone, then
-mounts `App` in the same page with the connector for the place chosen. Its hosts (`src/hosts/`)
-say, per device, where the identity is and what can be connected to; the desktop entries render the
-same `BaseBoot` with its desktop host. See "Before a session" in docs/architecture/apps-as-data.md.
+A host boots with no backend at all: `BaseBoot` draws the seed's `base` template (first run, where
+to connect, offline) against `baseStore` alone, then mounts `App` in the same page with the
+connector for the place chosen. A `BaseHost` says, per device, where the identity is and what can be
+connected to: the web app's platform layer has the browser's and the phone's, and the desktop entries
+use the shell's `desktopBaseHost`. No app imports another app. See "Before a session" in
+docs/architecture/apps-as-data.md.
 The phone app (`apps/we-mobile`, Capacitor, `org.coasys.app`) is not a fourth host: it ships
-`apps/coasys`'s build unchanged inside a native WebView, with only a page of its own for a WebView too
+`apps/we-web`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
 old to run WE (`android.minWebViewVersion`). Its README says how to build it and where the floor came from.
 
 **Dependency direction:** `templates → shell → backend-shared ← backend-ad4m`, and

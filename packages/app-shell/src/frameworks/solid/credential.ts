@@ -6,7 +6,6 @@
  * that submit it (session, profile) do not share a provider: `BootController` hands it to the stores.
  */
 import { createCredential } from '@shared/credential';
-export { NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '@shared/credential';
 import { solidReactivity } from '@we/reactivity-solid';
 
 export const credential = createCredential(solidReactivity);

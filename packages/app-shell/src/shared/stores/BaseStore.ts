@@ -11,9 +11,7 @@
  *
  * 1. **The device's own backend.** Where the host runs one (`executor`), nothing else is asked until
  *    it is up — the identity lives behind it on the desktop — and a failure to start is a screen with
- *    the reason and "Try again", not a dialog and a quit. Where it is up but its agent waits on the
- *    WE password (a desktop with no keyring it can use), that is asked for first, in the host's own
- *    field (`CredentialField`, read through `credential`), and given to the host, never to a template.
+ *    the reason and "Try again", not a dialog and a quit.
  * 2. **The first run.** A device whose custody speaks for nobody, keeps no master key, and where
  *    "Skip for now" was not chosen is asked how it comes in: make the identity here, link to one, or use
  *    the 12 words. Each door opens the host's own identity window, the only place a secret is shown or
@@ -28,16 +26,14 @@
  * identity it keeps or where it connects.
  *
  * Written against the reactivity port, and reaches the device through the platform port: what it
- * remembers, its timers and the window coming back online. The password field is the host's
- * (`shared/credential.ts`), handed in. `BaseBoot` is the Solid host that composes it.
+ * remembers, its timers and the window coming back online. `BaseBoot` is the Solid host that composes
+ * it.
  */
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type Credential, NEW_PASSWORD_MIN_LENGTH } from '../credential';
 import { custodyDevice, DEVICE_ICONS, THIS_COMPUTER, THIS_PHONE, UNNAMED_DEVICE } from '../identityRows';
 import type {
-  BaseAgentPasswordAnswer,
   BaseConnection,
   BaseDoor,
   BaseExecutorState,
@@ -51,8 +47,7 @@ import { START_NOW_HERE_KEY } from './IdentityStore';
 export interface BaseStore {
   /**
    * Which screen is due: `loading` while the identity is read, `starting` / `failed` while this
-   * device's backend starts or after it failed to, `password` while its agent waits on the WE
-   * password (no keyring could be used), `first-run`, `connect` (the connection choice),
+   * device's backend starts or after it failed to, `first-run`, `connect` (the connection choice),
    * `offline`, `handing-off` while the chosen connection is reached, `session` once WE's app has it.
    */
   stage: Accessor<BaseStage>;
@@ -97,17 +92,6 @@ export interface BaseStore {
   error: Accessor<string>;
   /** Why the offline state is up: no network, or the place chosen could not be reached. */
   offlineReason: Accessor<string>;
-  /** The password asked for makes this device's agent, so it is a new one: typed twice. */
-  passwordIsNew: Accessor<boolean>;
-  /** The password last given did not unlock the agent; cleared when the field is typed in again. */
-  passwordWrong: Accessor<boolean>;
-  /** Something is typed in the password field. Never what. */
-  passwordEntered: Accessor<boolean>;
-  /**
-   * A new password is typed twice, the same both times, and is at least `NEW_PASSWORD_MIN_LENGTH`
-   * characters. Typing it twice only catches a typo; it says nothing of how strong it is.
-   */
-  passwordConfirmed: Accessor<boolean>;
 
   /** "Create new identity": opens the identity window on making one. */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
@@ -132,18 +116,10 @@ export interface BaseStore {
    * due, with the reason as its error (`connect`).
    */
   handBack: (reason: string, to?: BaseHandBack) => void;
-  /**
-   * "Continue" on the password step: gives what the password field holds to this device's backend,
-   * which makes or unlocks its agent with it, then clears the field. Takes no argument: the password
-   * is read from the host's own field, never passed by a template.
-   */
-  submitPassword: () => Promise<void>;
-  /** Takes back "that password was wrong", as the password field is typed in again. */
-  clearPasswordWrong: () => void;
 }
 
 export type BaseStage =
-  'loading' | 'starting' | 'failed' | 'password' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session';
+  'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session';
 
 export type BasePage = '' | 'devices' | 'security';
 
@@ -192,8 +168,6 @@ export interface BaseStoreDeps extends BaseStoreOptions {
   reactivity: ReactivityPort;
   /** Where the choice is remembered, the retry's timer, and the window coming back online. */
   platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen'>;
-  /** The host's password field (`CredentialField`): read to submit it, never handed to a template. */
-  credential: Credential;
 }
 
 export interface BaseStoreOptions {
@@ -240,10 +214,6 @@ const KIND_WORDS: Record<string, string> = {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** The agent states that wait on the WE password, because no keyring could be used. */
-const asksPassword = (state: BaseExecutorState | null): boolean =>
-  state?.phase === 'ready' && (state.agent === 'needs-password' || state.agent === 'needs-new-password');
-
 function safely<T>(read: () => T, fallback: T): T {
   try {
     return read();
@@ -283,7 +253,7 @@ export function unreachableWords(connection: BaseConnection, error: unknown, app
  * the subscriptions it makes to the host and the platform end with that owner.
  */
 export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseStore {
-  const { reactivity, platform, credential } = options;
+  const { reactivity, platform } = options;
   const { signal, memo, batch } = reactivity;
   const { storage } = platform;
   const wait = (ms: number) => new Promise<void>((resolve) => void platform.timers.setTimeout(resolve, ms));
@@ -301,7 +271,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
   const [error, setError] = signal('');
   const [offlineReason, setOfflineReason] = signal('');
-  const [passwordWrong, setPasswordWrong] = signal(false);
   const [startNowChosen, setStartNowChosen] = signal(safely(() => storage.getItem(START_NOW_HERE_KEY) === '1', false));
 
   const deviceNoun = () => (host.kind === 'phone' ? 'phone' : host.kind === 'browser' ? 'browser' : 'computer');
@@ -366,15 +335,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       setStage(own.phase === 'failed' ? 'failed' : 'starting');
       return;
     }
-    /*
-      The agent waits on the WE password. Asked here only where a base template draws the step (an
-      identity to keep) and the host can take it; otherwise WE's own sign-in and create ask for it,
-      as they did before there was a keyring.
-    */
-    if (asksPassword(own) && host.identity && host.executor?.givePassword) {
-      setStage('password');
-      return;
-    }
     if (host.identity && !custody()) {
       setStage('loading');
       await readIdentity(current);
@@ -386,7 +346,12 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     }
     const list = await loadConnections(current);
     if (!list) return;
-    const remembered = list.find((c) => c.id === chosen()) ?? (options.takeFirst ? list[0] : undefined);
+    // A place chosen here before; else one the device is already signed in to; else, for a deployment
+    // that asks nothing, the first.
+    const remembered =
+      list.find((c) => c.id === chosen()) ??
+      list.find((c) => c.id === safely(() => host.signedInTo?.() ?? null, null)) ??
+      (options.takeFirst ? list[0] : undefined);
     if (auto && remembered) {
       await choose(remembered.id);
       return;
@@ -425,26 +390,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
 
   const doorStep = (door: BaseDoor | undefined) => (door?.step ? door.step : null);
   const doorNote = (door: BaseDoor | undefined) => (door && !door.step ? door.note : '');
-
-  /*
-    Asks this device's backend again how it is (`BaseExecutor.refresh`): what it said at its start goes
-    stale where a session changes it without a word (WE's sign-in unlocks a locked agent), and the
-    doors follow it. Done when the base app is shown again and before a door is opened. A host that
-    cannot answer leaves the state as it was.
-  */
-  async function lookAgain(): Promise<void> {
-    try {
-      await host.executor?.refresh?.();
-    } catch {
-      // As it was: this is a second look, not a start.
-    }
-  }
-
-  async function openDoor(which: 'make' | 'link' | 'words'): Promise<IdentityChangeOutcome> {
-    await lookAgain();
-    const door = host.identity?.doors[which];
-    return open(doorStep(door), doorNote(door));
-  }
 
   async function choose(id: string, how: BaseHandOff = {}): Promise<void> {
     const connection = connections().find((c) => c.id === id);
@@ -488,12 +433,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     const off = host.executor.subscribe((next) => {
       const before = executor();
       setExecutor(next);
-      /*
-        A session has its own way to follow its backend; and ready twice is nothing new, unless the
-        agent came to wait on the password or stopped waiting on it.
-      */
-      const sameReady =
-        next.phase === 'ready' && before?.phase === 'ready' && stage() !== 'password' && !asksPassword(next);
+      // A session has its own way to follow its backend; and ready twice is nothing new.
+      const sameReady = next.phase === 'ready' && before?.phase === 'ready';
       /*
         Except one that has gone: the executor stopped under it (outside the app, from the tray, or
         it kept failing). The session has nothing left to follow, so the base takes the window back
@@ -566,8 +507,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     blocked: () => custody()?.blocked ?? '',
     devices,
     doors: memo<BaseDoors>(() => {
-      // Tracked: a host's doors may follow its own backend (`BaseIdentitySource.doors`).
-      executor();
       const source = host.identity;
       const none = `Not available on this ${deviceNoun()}.`;
       const blocked = custody()?.blocked ?? '';
@@ -586,17 +525,9 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     lastOutcome,
     error,
     offlineReason,
-    passwordIsNew: () => {
-      const state = executor();
-      return state?.phase === 'ready' && state.agent === 'needs-new-password';
-    },
-    passwordWrong,
-    passwordEntered: credential.entered,
-    passwordConfirmed: () => credential.confirmed() && credential.longEnough(NEW_PASSWORD_MIN_LENGTH),
-
-    makeIdentity: () => openDoor('make'),
-    linkIdentity: () => openDoor('link'),
-    useWords: () => openDoor('words'),
+    makeIdentity: () => open(doorStep(host.identity?.doors.make), doorNote(host.identity?.doors.make)),
+    linkIdentity: () => open(doorStep(host.identity?.doors.link), doorNote(host.identity?.doors.link)),
+    useWords: () => open(doorStep(host.identity?.doors.words), doorNote(host.identity?.doors.words)),
     startNow: async () => {
       safely(() => storage.setItem(START_NOW_HERE_KEY, '1'), undefined);
       setStartNowChosen(true);
@@ -627,7 +558,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       auto = false;
       setPage('');
       const asked = ++generation;
-      const [list] = await Promise.all([loadConnections(() => asked === generation), lookAgain()]);
+      const list = await loadConnections(() => asked === generation);
       if (list) setStage('connect');
     },
     openPage: (next) => setPage(next === 'devices' || next === 'security' ? next : ''),
@@ -642,7 +573,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
           setError(reason);
           setStage('connect');
         });
-        void lookAgain();
         return;
       }
       batch(() => {
@@ -650,48 +580,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         setOfflineReason(reason);
         setStage('offline');
       });
-      // The base app is shown again: the session may have unlocked the agent.
-      void lookAgain();
     },
-    submitPassword: async () => {
-      const own = host.executor;
-      const asked = executor();
-      if (!own?.givePassword || !asksPassword(asked) || busy()) return;
-      const password = credential.read();
-      if (!password) return;
-      // Past the ceiling every field stops at: not sent. The host refuses it too.
-      if (!credential.withinMax()) return;
-      // The floor is a new password's only: one an agent was made with opens it whatever its length.
-      if (store.passwordIsNew() && !store.passwordConfirmed()) {
-        // Typed once, twice and not the same, or under the floor: the field says which.
-        credential.touch();
-        return;
-      }
-      batch(() => {
-        setBusy(true);
-        setError('');
-        setPasswordWrong(false);
-      });
-      let answer: BaseAgentPasswordAnswer | null = null;
-      try {
-        answer = await own.givePassword(password);
-      } catch (e) {
-        setError(message(e));
-      } finally {
-        credential.clear();
-        setBusy(false);
-      }
-      if (answer === null) return;
-      if (answer === 'wrong') {
-        setPasswordWrong(true);
-        return;
-      }
-      // Unlocked, refused (the host had moved on) or failed: the host's state says what follows.
-      if (answer === 'unlocked' && executor() === asked) setExecutor({ phase: 'ready', agent: 'unlocked' });
-      await lookAgain();
-      await evaluate();
-    },
-    clearPasswordWrong: () => setPasswordWrong(false),
   };
 
   void evaluate();

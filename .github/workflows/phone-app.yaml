@@ -18,8 +18,8 @@ on:
       - apps/we-mobile/**
       - crates/phone-custody/**
       - apps/we-web/**
-      - apps/coasys/**
       - seeds/coasys.seed.json
+      - scripts/seed*
       - packages/**
       - we-seed.json
       - pnpm-lock.yaml
@@ -29,8 +29,8 @@ on:
       - apps/we-mobile/**
       - crates/phone-custody/**
       - apps/we-web/**
-      - apps/coasys/**
       - seeds/coasys.seed.json
+      - scripts/seed*
       - packages/**
       - we-seed.json
       - pnpm-lock.yaml

@@ -10,18 +10,18 @@
  * boots again when that page sends the person back.
  */
 import type { BackendConnector, BaseConnection, BaseHost, BaseIdentitySource } from '@we/app-shell/shared';
-import type { DeviceKeyPlugin } from '@we/app-web/platform/deviceKey';
+import { readCustody } from '@we/backend-ad4m';
+
+import type { DeviceKeyPlugin } from './deviceKey';
 import {
   createDeviceKeyConnector,
   type DeviceKeyConnectorDeps,
   KeyLoginRefused,
   KeyLoginUnreachable,
-} from '@we/app-web/platform/deviceKeyConnector';
-import { joinDeclined, readKeyHost } from '@we/app-web/platform/keyHost';
-import { browserNav, identityPageUrl, type PageNav, phoneCustodyHost } from '@we/app-web/platform/phoneCustody';
-import { readCustody } from '@we/backend-ad4m';
-
-import { CONNECT, connectFor, type ReachDeps, unreachable } from './web';
+} from './deviceKeyConnector';
+import { joinDeclined, readKeyHost } from './keyHost';
+import { browserNav, identityPageUrl, type PageNav, phoneCustodyHost } from './phoneCustody';
+import { CONNECT, connectFor, type ReachDeps, unreachable } from './webBaseHost';
 
 /** What the phone host is built from; the tests pass their own. */
 export interface PhoneHostDeps extends Pick<ReachDeps, 'remembered' | 'reach'> {

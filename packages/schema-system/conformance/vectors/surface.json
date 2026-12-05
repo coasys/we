@@ -2903,22 +2903,6 @@
       "group": "session",
       "kind": "state"
     },
-    "baseStore.passwordIsNew": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.passwordWrong": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.passwordEntered": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.passwordConfirmed": {
-      "group": "session",
-      "kind": "state"
-    },
     "baseStore.makeIdentity": {
       "group": "keys",
       "kind": "action"
@@ -2960,15 +2944,6 @@
     },
     "baseStore.handBack": {
       "wiring": true
-    },
-    "baseStore.submitPassword": {
-      "group": "session",
-      "kind": "action"
-    },
-    "baseStore.clearPasswordWrong": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
     },
     "deviceStore.devices": {
       "group": "devices",

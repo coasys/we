@@ -9,19 +9,23 @@
  * device of the identity to add (`show-code`), bring it back from the 12 words (`restore`) — each run
  * in the shell's identity window, which is the only place a secret is shown or typed. A shell with no
  * custody service (Electron on Windows) keeps no identity here, and the base app asks none of it.
+ *
+ * It names no backend: each shell passes the reader that turns its custody service's state into the
+ * neutral view (`readCustody` from `@we/backend-ad4m` for AD4M's).
  */
-import {
-  type BackendConnector,
-  type BaseAgentPasswordAnswer,
-  type BaseAgentState,
-  type BaseConnection,
-  type BaseExecutor,
-  type BaseExecutorState,
-  type BaseHost,
-  type BaseIdentitySource,
-  currentProductName,
-} from '@we/app-shell/shared';
-import { type Ad4mCustodyHost, readCustody } from '@we/backend-ad4m';
+import type { IdentityChange, IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
+
+import type { BackendConnector } from '../backend';
+import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
+
+/** A desktop shell's custody service: `State` is its public state as it answers it. */
+export interface DesktopCustody<State> {
+  publicState(): Promise<State>;
+  /** Opens the service's own window on a change; resolves with how it ended there. */
+  open(change: IdentityChange): Promise<IdentityChangeOutcome>;
+  /** False where the service takes no 12 words on this computer. */
+  takesWords?: boolean;
+}
 
 /**
  * The servers the signed-in account was given, and the one it is served by (`null`: this computer),
@@ -33,9 +37,11 @@ export interface DesktopServers {
   choose(address: string | null): Promise<void>;
 }
 
-export interface DesktopHostOptions {
+export interface DesktopHostOptions<State> {
   /** The custody service; absent where the shell runs none. */
-  custody?: Ad4mCustodyHost;
+  custody?: DesktopCustody<State>;
+  /** The custody service's public state, read into the neutral view. */
+  readCustody: (state: State) => IdentityCustodyView;
   /** This computer's executor, as the shell reports it; absent where it does not say. */
   executor?: BaseExecutor;
   /** The connector to this computer's executor. */
@@ -48,26 +54,14 @@ export interface ExecutorBridge {
   state(): Promise<BaseExecutorState>;
   onState(listener: (state: BaseExecutorState) => void): () => void;
   start(): Promise<unknown>;
-  /** Sends the agent its WE password, where no keyring could be used; answers how it went. */
-  password?(password: string): Promise<unknown>;
   /** The tray's "Startup settings…": open Settings where the executor's are. Hands back its unsubscribe. */
   onOpenSettings?(listener: () => void): () => void;
 }
 
-const AGENT_STATES: readonly BaseAgentState[] = ['unlocked', 'locked', 'needs-password', 'needs-new-password'];
-const PASSWORD_ANSWERS: readonly BaseAgentPasswordAnswer[] = ['unlocked', 'wrong', 'refused', 'failed'];
-
-/**
- * What the shell says about its executor, as a state; anything else is a failure with no reason. Up,
- * how its agent is, where the shell says (Electron's supervisor, which makes it: `mainAgent.js`).
- */
+/** What the shell says about its executor, as a state; anything else is a failure with no reason. */
 function asState(value: unknown): BaseExecutorState {
-  const v = value as { phase?: unknown; reason?: unknown; agent?: unknown; stopped?: unknown } | null;
-  if (v?.phase === 'starting') return { phase: 'starting' };
-  if (v?.phase === 'ready') {
-    const agent = AGENT_STATES.find((known) => known === v.agent);
-    return agent ? { phase: 'ready', agent } : { phase: 'ready' };
-  }
+  const v = value as { phase?: unknown; reason?: unknown; stopped?: unknown } | null;
+  if (v?.phase === 'starting' || v?.phase === 'ready') return { phase: v.phase };
   if (v?.phase === 'failed') {
     const reason = typeof v.reason === 'string' ? v.reason : '';
     // Stopped after it ran, rather than failing to start: the base takes the window back for it.
@@ -123,38 +117,6 @@ export function bridgedExecutor(bridge: ExecutorBridge): BaseExecutor {
       }
       if (heard === asked) set(answer);
     },
-    /*
-      The shell reads its agent again to answer (Electron's `executor-state`, `main.js`), and tells
-      every listener of a change as well. An answer the shell has said something since is dropped;
-      a shell that cannot answer leaves the state as it was, since this is a second look.
-    */
-    async refresh() {
-      const asked = heard;
-      let answer: unknown;
-      try {
-        answer = await bridge.state();
-      } catch {
-        return;
-      }
-      if (heard === asked) set(asState(answer));
-    },
-    /*
-      The WE password, where the shell asked for it (Electron's `executor-agent-password`). The shell
-      tells every listener the agent is unlocked as well; the answer is only how it went.
-    */
-    ...(bridge.password
-      ? {
-          async givePassword(password: string): Promise<BaseAgentPasswordAnswer> {
-            let answer: unknown;
-            try {
-              answer = await bridge.password!(password);
-            } catch (error) {
-              throw new Error(shellRefusal(error));
-            }
-            return PASSWORD_ANSWERS.find((known) => known === answer) ?? 'failed';
-          },
-        }
-      : {}),
   };
 }
 
@@ -169,39 +131,11 @@ export function shellRefusal(error: unknown): string {
   return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
 }
 
-/** Under the app's own name, as the base app's starting screen says it. */
-export const wordsExecutorNotUp = (): string => `Available once ${currentProductName()} has started.`;
-
-/*
-  A locked agent with nothing kept for it is one made with a WE password, or one whose kept passphrase
-  this computer lost (its keyring item deleted, the keyring reset): the app cannot tell the two apart,
-  so the words say what to do for each.
-*/
-/** Where no keyring could be used, the base app asks for the WE password before anything else. */
-export const WORDS_AGENT_NEEDS_PASSWORD = 'Enter your password first.';
-
-export const WORDS_AGENT_LOCKED =
-  'Locked until you sign in. If you never set a password, restore with your recovery phrase.';
-
-/**
- * The custody service as the base app's identity source. With the shell's `executor`, the doors open
- * only once it is ready with its agent unlocked: every step runs against the executor's main agent,
- * which Electron's supervisor makes and unlocks at each start (`mainAgent.js`, a stopgap until the
- * executor unlocks its own storage, `storage.unlock`). An agent with nothing kept for it stays locked
- * until sign-in, and the base app asks the executor again (`refresh`) when it is shown and before a
- * door opens. An executor that does not say how its agent is leaves the doors as they were.
- */
-export function custodyIdentitySource(custody: Ad4mCustodyHost, executor?: BaseExecutor): BaseIdentitySource {
-  const open = {
-    make: { step: { kind: 'create' } },
-    link: { step: { kind: 'show-code' } },
-    words: custody.takesWords === false ? { step: null, note: WORDS_HERE_OFF } : { step: { kind: 'restore' } },
-  } satisfies BaseIdentitySource['doors'];
-  const closed = (note: string): BaseIdentitySource['doors'] => ({
-    make: { step: null, note },
-    link: { step: null, note },
-    words: { step: null, note },
-  });
+/** The custody service as the base app's identity source. */
+export function custodyIdentitySource<State>(
+  custody: DesktopCustody<State>,
+  readCustody: (state: State) => IdentityCustodyView,
+): BaseIdentitySource {
   return {
     state: async () => {
       try {
@@ -210,14 +144,10 @@ export function custodyIdentitySource(custody: Ad4mCustodyHost, executor?: BaseE
         throw new Error(shellRefusal(error));
       }
     },
-    get doors() {
-      const now = executor?.state();
-      if (!now) return open;
-      if (now.phase !== 'ready') return closed(wordsExecutorNotUp());
-      if (now.agent === 'locked') return closed(WORDS_AGENT_LOCKED);
-      if (now.agent === 'needs-password' || now.agent === 'needs-new-password')
-        return closed(WORDS_AGENT_NEEDS_PASSWORD);
-      return open;
+    doors: {
+      make: { step: { kind: 'create' } },
+      link: { step: { kind: 'show-code' } },
+      words: custody.takesWords === false ? { step: null, note: WORDS_HERE_OFF } : { step: { kind: 'restore' } },
     },
     open: async (step) => {
       // A computer joins by showing its code, never by a phone's offer page.
@@ -261,11 +191,11 @@ export class ServerNotConnectable extends Error {
   }
 }
 
-export function desktopBaseHost(options: DesktopHostOptions): BaseHost {
+export function desktopBaseHost<State>(options: DesktopHostOptions<State>): BaseHost {
   const servers = options.servers;
   return {
     kind: 'computer',
-    ...(options.custody ? { identity: custodyIdentitySource(options.custody, options.executor) } : {}),
+    ...(options.custody ? { identity: custodyIdentitySource(options.custody, options.readCustody) } : {}),
     ...(options.executor ? { executor: options.executor } : {}),
     connections: async () => {
       const listed = servers ? (await servers.list()).servers : [];

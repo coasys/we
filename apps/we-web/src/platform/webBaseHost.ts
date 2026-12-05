@@ -5,8 +5,9 @@
  * runs.
  */
 import type { BackendConnector, BaseConnection, BaseHandOff, BaseHost } from '@we/app-shell/shared';
-import { isUnreachable } from '@we/app-web/platform/deviceKeyConnector';
-import { rememberedSessionBase } from '@we/app-web/platform/storedSession';
+
+import { isUnreachable } from './deviceKeyConnector';
+import { rememberedSessionBase } from './storedSession';
 
 /** The browser's one place: AD4M Connect's own screen. */
 export const CONNECT: BaseConnection = {
@@ -108,9 +109,12 @@ export function connectFor(
 
 export function webBaseHost(connector: BackendConnector, deps: ReachDeps = {}): BaseHost {
   const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
+  const remembered = deps.remembered ?? rememberedSessionBase;
   return {
     kind: 'browser',
     connections: () => Promise.resolve([CONNECT]),
+    // A browser AD4M Connect already signed in has chosen: it goes on without being asked again.
+    signedInTo: () => (remembered() ? CONNECT.id : null),
     connector: (_connection, how) => Promise.resolve(connectFor(connector, how, { ...deps, online })),
     isUnreachable: (error) => unreachable(error, online),
     online,

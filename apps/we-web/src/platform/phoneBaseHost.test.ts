@@ -3,20 +3,20 @@
  * places it offers — the executor its key logs in to, and AD4M Connect.
  */
 import type { BackendConnector } from '@we/app-shell/shared';
-import type { DeviceKeyPlugin, PhoneIdentityView } from '@we/app-web/platform/deviceKey';
-import type { DeviceKeyConnectorDeps } from '@we/app-web/platform/deviceKeyConnector';
-import { KeyLoginRefused, KeyLoginUnreachable } from '@we/app-web/platform/deviceKeyConnector';
-import type { PageNav } from '@we/app-web/platform/phoneCustody';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { DeviceKeyPlugin, PhoneIdentityView } from './deviceKey';
+import type { DeviceKeyConnectorDeps } from './deviceKeyConnector';
+import { KeyLoginRefused, KeyLoginUnreachable } from './deviceKeyConnector';
 import {
   keyHostConnection,
   MAKE_ON_A_COMPUTER,
   phoneBaseHost,
   phoneIdentitySource,
   WORDS_ON_A_COMPUTER,
-} from './phone';
-import { CONNECT, ConnectUnreachable } from './web';
+} from './phoneBaseHost';
+import type { PageNav } from './phoneCustody';
+import { CONNECT, ConnectUnreachable } from './webBaseHost';
 
 const DID = 'did:scid:coasys:1:QmTestIdentity';
 const KEY_HOST = 'https://executor.example:12000';

@@ -36,7 +36,6 @@ vi.mock('../src/frameworks/solid/providers/PlatformProvider', () => ({
 }));
 
 import { baseBag, BaseBoot, deploymentBase, handBackOnFailure } from '../src/frameworks/solid/base/BaseApp';
-import { credential, NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
 import { BASE_TIER, PRE_SIGN_IN_TIER, TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
 import type { WeSeedFile } from '../src/types/seed';
 
@@ -89,7 +88,6 @@ describe('what a base screen is drawn with', () => {
         onHandOff: async () => {},
         reactivity: solidReactivity,
         platform: PLATFORM,
-        credential,
       });
       return d;
     });
@@ -388,96 +386,6 @@ describe('BaseBoot', () => {
     await store.retry();
     expect(reads).toBeGreaterThan(before);
   }, 40_000);
-
-  /*
-    A computer with no keyring the app can use: the deployment's own base asks for the WE password in
-    the host's field, twice on a first start, and Continue gives what the field holds to the host.
-  */
-  describe('the WE password, where no keyring could be used', () => {
-    const empty: IdentityCustodyView = {
-      did: null,
-      holdsMaster: false,
-      unlock: 'os',
-      blocked: null,
-      devices: [],
-      endedHolders: [],
-      requests: [],
-      masterWaiting: false,
-      encMismatch: false,
-    };
-
-    function noKeyring(agent: 'needs-password' | 'needs-new-password', answer: 'unlocked' | 'wrong') {
-      let store!: BaseStore;
-      const given: string[] = [];
-      const host: BaseHost = {
-        kind: 'computer',
-        connections: async () => [HERE],
-        connector: async () => connector(async () => ({ client: {}, ports: {} }) as never),
-        executor: {
-          state: () => ({ phase: 'ready', agent }),
-          subscribe: () => () => {},
-          start: async () => {},
-          givePassword: async (password) => (given.push(password), answer),
-        },
-        identity: {
-          state: async () => empty,
-          doors: {
-            make: { step: { kind: 'create' } },
-            link: { step: { kind: 'show-code' } },
-            words: { step: { kind: 'restore' } },
-          },
-          open: async () => 'failed',
-        },
-      };
-      render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} onStore={(s) => (store = s)} />);
-      return { store: () => store, given };
-    }
-
-    const type = (input: Element, value: string) =>
-      input.dispatchEvent(new CustomEvent('input', { detail: value, bubbles: true, composed: true }));
-    const fields = () => [...document.querySelectorAll('we-input[type="password"]')];
-
-    it('asks a first start for a new password twice, and gives it to the host', async () => {
-      const { store, given } = noKeyring('needs-new-password', 'unlocked');
-      await until(() => screen.queryByText('Create a password') !== null);
-      expect(screen.getByText(/keyring isn’t available, so Coasys uses a password instead/)).toBeTruthy();
-      expect(fields()).toHaveLength(2);
-      const [first, again] = fields();
-      // Under the floor: not given, and the drawn field says why. Typed twice only catches a typo.
-      type(first, 'short');
-      type(again, 'short');
-      expect(store().passwordConfirmed()).toBe(false);
-      await store().submitPassword();
-      expect(given).toEqual([]);
-      const [passwordField] = [...document.querySelectorAll('we-form-field')];
-      expect((passwordField as unknown as { error: string }).error).toBe(
-        `Use at least ${NEW_PASSWORD_MIN_LENGTH} characters`,
-      );
-      for (const field of fields())
-        expect((field as unknown as { maxlength: number }).maxlength).toBe(PASSWORD_MAX_LENGTH);
-      type(first, 'test-password');
-      type(again, 'test-password');
-      expect(store().passwordConfirmed()).toBe(true);
-      // The press itself needs a trusted event (the base app's gesture gate): what the drawn Continue
-      // invokes is read from the deployment's own base, and invoked as a press would.
-      const step = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__password');
-      const button = step && findNode(step, (n) => n.type === 'we-button' && n.children?.[0] === 'Continue');
-      expect(button?.props?.onClick).toEqual({ $invoke: 'baseStore.submitPassword' });
-      await store().submitPassword();
-      expect(given).toEqual(['test-password']);
-    });
-
-    it('asks for the password of an agent made with one in one field, and says when it is wrong', async () => {
-      const { store, given } = noKeyring('needs-password', 'wrong');
-      await until(() => screen.queryByText('Enter your password') !== null);
-      expect(fields()).toHaveLength(1);
-      type(fields()[0], 'not-the-password');
-      await store().submitPassword();
-      expect(given).toEqual(['not-the-password']);
-      await until(() => screen.queryByText('Wrong password. Try again.') !== null);
-      expect(store().stage()).toBe('password');
-    });
-  });
 
   /*
     The connection choice WE's own base never asks for: the store lands on it when the first place
