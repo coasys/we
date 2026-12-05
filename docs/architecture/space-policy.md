@@ -1,11 +1,11 @@
 # Space policy
 
 A space's **policy** says who may do what to its records. It is held in the space, so it survives a
-template switch, a fork and an export, and every write anybody makes in the space is judged by it at
-the one point every write passes.
+template switch, a fork and an export. It is judged twice, by the same rule: every write made through
+WE at the one point every such write passes, and every record where WE reads it.
 
 The format and the evaluator are in `packages/backend-system/shared/src/policy.ts`. What the host adds
-(presets, the version in force, the write check) is in `packages/app-shell/src/shared/spacePolicy.ts`.
+(presets, the version in force, the write and read checks) is in `packages/app-shell/src/shared/spacePolicy.ts`.
 
 ## What a policy says
 
@@ -50,7 +50,7 @@ are ordinary permissions, and **no wildcard reaches them, or anything else on `P
 ## Where it is stored
 
 Each version is a `Policy` record holding the whole document. Changing the rules writes a new
-version. The one in force is worked out by `policyInForce`:
+version. The one in force is worked out by `policyHistory`:
 
 - The walk starts from the `open` preset, which is what a space with no versions reads as.
 - Each version, oldest first, counts only if **the version in force when it was written** allowed its
@@ -59,6 +59,8 @@ version. The one in force is worked out by `policyInForce`:
   after they step down, and granting somebody a role does not bring back a version they wrote before
   they held it. That is why revoking a role marks the grant (`RoleGrant.revokedAt`) rather than
   deleting it: the history is what the judgement reads.
+- A role grant counts the same way: only if its author could make it under the rules and roles then.
+  A grant written straight to the backend by somebody who may not hand out roles gives nobody a role.
 - A version that does not parse is skipped. Within one, a permission that does not parse is dropped,
   which can only ever allow less.
 
@@ -133,6 +135,29 @@ through the record, which is an edit.) For the same reason, setting a relation's
 - **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
+
+## Judged where records are read
+
+The write check covers what WE writes. A [bot](./agents.md) writes through the backend itself, as does
+anything else holding a key, so each record is also judged where WE reads it:
+
+- **The rule.** A record counts if its author's **person** could have created it when it was made:
+  `judge`, the function the write check asks, given `<Entity>.create`, the record, and the rules and
+  roles held at its `createdAt`. A bot's key speaks for its owner's person (`PersonPort.personOf`), so
+  the owner's roles are the bot's. It applies to every author, not to bots alone.
+- **What follows from "as of then".** Once an owner loses a role, what their bot writes after that
+  does not count, and what it wrote before still does. Muting somebody works the same way.
+- **Not judged:** `Space`, `Policy`, `Role` and `RoleGrant`, which `policyHistory` judges itself; a
+  record with no author; a dataset that is not a space; a space whose rules have all been open; and a
+  space whose rules cannot be read or which is still arriving, where a read shows what is there rather
+  than nothing.
+- **Where.** `@we/entities` holds one **read check** (`registerEntityReadCheck`), registered beside the
+  write check (`createPolicyReadCheck`). The backends ask it of `findAll`, `findOne`, `count` and live
+  queries, and of the records included under one that counts (`backend-ad4m/src/readChecks.ts`, the
+  in-memory entities). Reading the record a write is about to reach is not judged.
+- **Cost.** Nothing in an open space. Otherwise one `personOf` per author, which the person port
+  caches, and the rules as the write check holds them: live for the space on screen, kept a few
+  seconds for any other. A count reads the records it counts.
 
 ## Operations and the write check
 
@@ -211,7 +236,15 @@ closed names its actions.
 
 ## What it does not do yet
 
-- **Reads are not governed.** Everything in a space is visible to everybody in it.
+- **Nothing is private.** A policy has no read permission: whatever counts is visible to everybody in
+  the space, and what does not count is only left out by WE. Another app reading the space sees it.
+- **Only a record's creation is judged where it is read.** A bot's edit, delete, or relation add or
+  remove on a record that already exists is not, so neither is a revocation it writes onto a grant.
+  The date judged is the record's own `createdAt`, as its author wrote it.
+- **Some reads are not judged:** a query's `$count` projections, raw link and reference reads, and the
+  in-memory backend's `get<Relation>`. A page with records left out comes back short, a live query
+  re-judges when its records change rather than when only the rules do, and another space's rules can
+  be a few seconds old.
 - **Approvals and evidence** belong to workflows (see [workflows.md](./workflows.md)), not to
   permissions. A permission that needs several people to agree, or a record to exist first, is later.
   So is a workflow transition as an action the policy names.

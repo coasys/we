@@ -38,6 +38,7 @@
 import type { Ad4mModel } from '@coasys/ad4m';
 import { checkEntityWrite, type WrittenRecord } from '@we/entities';
 
+import { storedRead } from './readChecks';
 import { fieldsOf, stagedRecord } from './stagedRecords';
 
 const PATCHED = Symbol.for('we.ad4m.writeChecks');
@@ -80,7 +81,7 @@ function recordOf(model: ModelInternals, batch: unknown): () => Promise<WrittenR
 
 async function readRecord(model: ModelInternals): Promise<WrittenRecord | null> {
   if (!model.id || !model.constructor.findOne) return null;
-  const found = await model.constructor.findOne(model._perspective, { where: { id: model.id } });
+  const found = await model.constructor.findOne(model._perspective, storedRead({ where: { id: model.id } }));
   return found ? { ...fieldsOf(found), id: found.id, author: found.author } : null;
 }
 

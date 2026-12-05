@@ -15,7 +15,7 @@ import {
   describePolicy,
   type GovernedSpace,
   OPEN_POLICY,
-  policyInForce,
+  policyHistory,
   policyView,
   presetOf,
   type SpaceStanding,
@@ -119,17 +119,17 @@ describe('actorFacts', () => {
   });
 });
 
-describe('policyInForce', () => {
+describe('the policy in force', () => {
   // Copied, as a stored value would be: a version never shares an object with the code that wrote it.
   const doc = (policy: Policy): unknown => structuredClone(policy);
 
   it('reads as open with no versions, and as the newest version an admin wrote', () => {
-    expect(policyInForce([], standing)).toBe(OPEN_POLICY);
+    expect(policyHistory([], standing).policy).toBe(OPEN_POLICY);
     const versions = [
       { id: 'v1', author: 'did:admin', createdAt: 1, document: doc(COMMUNITY_POLICY) },
       { id: 'v2', author: 'did:admin', createdAt: 2, document: doc(OPEN_POLICY) },
     ];
-    expect(policyInForce(versions, standing)).toEqual(OPEN_POLICY);
+    expect(policyHistory(versions, standing).policy).toEqual(OPEN_POLICY);
   });
 
   it('ignores a version its author was not allowed to write, and one that does not parse', () => {
@@ -138,7 +138,7 @@ describe('policyInForce', () => {
       { id: 'v2', author: 'did:ann', createdAt: 2, document: doc(OPEN_POLICY) },
       { id: 'v3', author: 'did:admin', createdAt: 3, document: 'not a policy' },
     ];
-    expect(policyInForce(versions, standing)).toEqual(COMMUNITY_POLICY);
+    expect(policyHistory(versions, standing).policy).toEqual(COMMUNITY_POLICY);
   });
 
   it('judges a version by the roles held when it was written, so it outlasts its author’s role', () => {
@@ -150,22 +150,22 @@ describe('policyInForce', () => {
     expect(history.roles[0].holders).toEqual(['did:bob']);
     // Ann wrote it while she was an admin; she no longer is, and it still holds.
     const written = [{ id: 'v1', author: 'did:ann', createdAt: 3, document: doc(COMMUNITY_POLICY) }];
-    expect(policyInForce(written, history)).toEqual(COMMUNITY_POLICY);
+    expect(policyHistory(written, history).policy).toEqual(COMMUNITY_POLICY);
     // One she wrote after stepping down does not count.
     const late = [...written, { id: 'v2', author: 'did:ann', createdAt: 20, document: doc(OPEN_POLICY) }];
-    expect(policyInForce(late, history)).toEqual(COMMUNITY_POLICY);
+    expect(policyHistory(late, history).policy).toEqual(COMMUNITY_POLICY);
   });
 
   it('judges a version by the one before it, so no version can approve itself', () => {
     const anyoneEdits: Policy = { format: 1, permissions: [{ action: 'Policy.edit', by: ['member'] }] };
     const versions = [{ id: 'v1', author: 'did:ann', createdAt: 1, document: doc(anyoneEdits) }];
-    expect(policyInForce(versions, standing)).toBe(OPEN_POLICY);
+    expect(policyHistory(versions, standing).policy).toBe(OPEN_POLICY);
     // Once an admin writes it, it is in force, and then a member's version counts.
     const after = [
       { id: 'v0', author: 'did:admin', createdAt: 0, document: doc(anyoneEdits) },
       { id: 'v1', author: 'did:ann', createdAt: 1, document: doc(COMMUNITY_POLICY) },
     ];
-    expect(policyInForce(after, standing)).toEqual(COMMUNITY_POLICY);
+    expect(policyHistory(after, standing).policy).toEqual(COMMUNITY_POLICY);
   });
 });
 

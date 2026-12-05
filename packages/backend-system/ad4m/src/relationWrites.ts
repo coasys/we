@@ -50,6 +50,7 @@
  */
 import type { Ad4mModel } from '@coasys/ad4m';
 
+import { storedRead } from './readChecks';
 import { stagedInstance } from './stagedRecords';
 
 /** Marker so a second call is a no-op — the adapter can be initialised more than once per process. */
@@ -117,7 +118,7 @@ async function accessorFor(
   verb: 'set' | 'add' | 'remove',
   batch?: string,
 ): Promise<{ record: Record<string, unknown>; call: RelationAccessor } | null> {
-  const record = stagedInstance(batch, id) ?? (await entity.findOne(dataset, { where: { id } }));
+  const record = stagedInstance(batch, id) ?? (await entity.findOne(dataset, storedRead({ where: { id } })));
   if (!record) return null;
 
   const call = record[accessorName(verb, relation)] as RelationAccessor | undefined;

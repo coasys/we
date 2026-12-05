@@ -1,21 +1,23 @@
 /**
- * Who administers a space, and the write check every write is judged by. Part of `PolicyStore` —
- * see `../PolicyStore.ts`.
+ * Who administers a space, and the checks every write and every read are judged by. Part of
+ * `PolicyStore` — see `../PolicyStore.ts`.
  *
- * Both read a space's rules the same way: the space on screen from its live reads, any other space
+ * All read a space's rules the same way: the space on screen from its live reads, any other space
  * when something needs it, kept a few seconds. "Administers" has one meaning wherever it is asked —
  * `administers` in `shared/spaceRoles.ts`: whoever holds `admin`, or whoever made the space while
  * nobody does — applied only to roles that have been read. A space whose rules have not been read
  * this session has no answer yet, rather than a guess.
  */
 import { isPolicyRefusal } from '@we/backend-shared';
-import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, Space } from '@we/entities';
+import { type DatasetProxy, type EntityReadCheck, type EntityWriteCheck, Role, RoleGrant, Space } from '@we/entities';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import {
   createPolicyCheck,
+  createPolicyReadCheck,
+  governedBy,
   type GovernedSpace,
-  policyInForce,
+  policyHistory,
   SpaceArriving,
   type SpaceStanding,
 } from '../../spacePolicy';
@@ -51,7 +53,7 @@ export function composeWriteCheck(
 }
 
 export interface SpaceGovernanceDeps extends PolicyContext {
-  roles: Pick<PolicyRoles, 'roleViews' | 'rolesLoaded' | 'authorPerson' | 'personOf'>;
+  roles: Pick<PolicyRoles, 'roleViews' | 'history' | 'rolesLoaded' | 'authorPerson' | 'personOf'>;
   policy: Pick<SpacePolicy, 'policyLoaded' | 'currentStanding' | 'currentPolicy'>;
 }
 
@@ -127,13 +129,13 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       RoleGrant.findAll(ds.handle) as Promise<RoleGrant[]>,
       readPolicyVersions(ds.handle, personOf),
     ]);
-    const grantRows = grantRowsOf(grants);
+    const grantRows = await grantRowsOf(grants, personOf);
     const standing: SpaceStanding = {
       roles: rolesView(roleRecords, grantRows),
       creator: self.author ? await personOf(self.author) : null,
       history: { roles: roleRecords, grants: grantRows },
     };
-    return { ...standing, policy: policyInForce(versions, standing) };
+    return governedBy(policyHistory(versions, standing), standing);
   }
 
   /** The space a dataset is, with its rules — `null` for anything that is not a space. */
@@ -141,7 +143,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     const ds = datasetOfWrite(handle);
     if (!ds || isSystemDataset(ds.name) || datasetStore.systemDatasetUuids().includes(ds.id)) return null;
     if (ds.id === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded() && currentSpace()) {
-      return { ...policy.currentStanding(), policy: policy.currentPolicy() };
+      return { ...policy.currentStanding(), policy: policy.currentPolicy(), versions: roles.history().versions };
     }
     const cached = governedElsewhere.get(ds.id);
     if (cached && platform.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
@@ -159,7 +161,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
 
   /*
     The latest answer to "do I administer it?" for each space read this session that is not on screen,
-    by dataset id. Drawn, never used to judge a write: the write check reads through `governedSpace`
+    by dataset id. Drawn, never used to judge: the write and read checks read through `governedSpace`
     and its few seconds. Whatever offers a space's settings asks again when it opens, so a stale
     answer lasts no longer than one visit.
   */
@@ -186,7 +188,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * been read this session.
    *
    * **A UI affordance, not enforcement.** This decides whether to *offer* the controls; the policy,
-   * judged at the write check, is what protects.
+   * judged at the write check and the read check, is what protects.
    *
    * A personal space has nobody else to answer to. The space on screen answers from its live roles,
    * and by who made it until they have been read, so its creator's controls are there at first
@@ -222,7 +224,25 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     space: governedSpace,
   });
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck };
+  /*
+    Reads are far more frequent than writes, so a dataset that is not a space is remembered as that
+    for the same few seconds, here and not for writes: a read it leaves unjudged hides nothing.
+  */
+  const notSpaces = new WeakMap<object, number>();
+  const readCheck: EntityReadCheck = createPolicyReadCheck({
+    personOf,
+    space: async (handle) => {
+      const key = handle as object;
+      const asked = notSpaces.get(key);
+      if (asked !== undefined && platform.now() - asked < GOVERNED_TTL_MS) return null;
+      // A read made inside a computation must not make it follow the store's own signals.
+      const space = await untrack(() => governedSpace(handle));
+      if (!space) notSpaces.set(key, platform.now());
+      return space;
+    },
+  });
+
+  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck, readCheck };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

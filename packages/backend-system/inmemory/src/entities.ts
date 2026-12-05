@@ -31,7 +31,15 @@ import {
   RecordExistsError,
   writtenJsonValue,
 } from '@we/backend-shared';
-import { checkEntityWrite, getEntityForDataset } from '@we/entities';
+import {
+  checkEntityWrite,
+  countedRecords,
+  firstCounted,
+  getEntityForDataset,
+  hasEntityReadCheck,
+  type RecordReads,
+  withJudgedFields,
+} from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { LivePage as Page, LiveQuery } from '@we/query';
 import {
@@ -446,6 +454,28 @@ export interface EntityClassLike {
 type Satisfies<A extends B, B> = A;
 export type AssertEntityClassSatisfiesContract = Satisfies<EntityClassLike, EntityStatic<RecordInstance>>;
 
+interface HydratedClass {
+  entityName?: string;
+  leaveOut(instance: object, field: string, value: unknown): void;
+}
+
+const classOf = (value: unknown) =>
+  value && typeof value === 'object' ? (value.constructor as unknown as HydratedClass) : undefined;
+
+/**
+ * How a read check takes apart what this backend hydrates: instances, and the plain rows an include
+ * over more than one kind answers with, which name their kind in `__subjectClass`.
+ */
+const reads: RecordReads = {
+  entityOf: (value) =>
+    classOf(value)?.entityName ?? (value as { __subjectClass?: string } | null | undefined)?.__subjectClass,
+  leaveOut: (record, field, value) => {
+    const model = classOf(record);
+    if (model?.entityName) model.leaveOut(record, field, value);
+    else (record as Record<string, unknown>)[field] = value;
+  },
+};
+
 /**
  * Compile a manifest into entity classes backed by in-memory rows.
  *
@@ -813,6 +843,13 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
         });
       }
 
+      /** See `RecordReads.leaveOut`: the snapshot too, so a save does not unlink what was left out. */
+      static leaveOut(instance: object, field: string, value: unknown): void {
+        (instance as Record<string, unknown>)[field] = value;
+        const read = loaded.get(instance);
+        if (read) read[field] = value;
+      }
+
       static hydrate(dataset: DatasetEntry, row: AnyRow): Entity {
         const instance = new Entity() as Entity & Record<string, unknown>;
         homes.set(instance, dataset);
@@ -921,12 +958,18 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       static async findAll(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity[]> {
         const dataset = datasetOf(handle);
         await runtime.readGate?.();
-        return Entity.read(dataset, query);
+        const found = Entity.read(dataset, withJudgedFields(query));
+        return hasEntityReadCheck() ? countedRecords(handle, found, reads) : found;
       }
 
       static async findOne(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity | null> {
-        const found = await Entity.findAll(handle, { ...query, limit: 1 });
-        return found[0] ?? null;
+        const dataset = datasetOf(handle);
+        await runtime.readGate?.();
+        return firstCounted(
+          withJudgedFields(query),
+          (sent) => Promise.resolve(Entity.read(dataset, sent)),
+          (found) => countedRecords(handle, found, reads),
+        );
       }
 
       /**
@@ -1121,12 +1164,16 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
        */
       static query(handle: unknown, q: Record<string, unknown> = {}) {
         const dataset = datasetOf(handle);
+        const read = () => {
+          const found = Entity.read(dataset, withJudgedFields(q));
+          return hasEntityReadCheck()
+            ? countedRecords(handle, found, reads).then((results) => ({ results }))
+            : { results: found };
+        };
         return createLiveQuery({
           read: () => {
             const held = runtime.readGate?.();
-            return held
-              ? held.then(() => ({ results: Entity.read(dataset, q) }))
-              : { results: Entity.read(dataset, q) };
+            return held ? held.then(read) : read();
           },
           watch: (onChange) => watch(dataset, onChange),
         });

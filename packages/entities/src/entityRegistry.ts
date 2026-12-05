@@ -352,6 +352,116 @@ export async function checkEntityWrite(write: EntityWrite): Promise<void> {
   await newestOn<EntityWriteCheck>(WRITE_CHECKS_KEY)?.(write);
 }
 
+// ─── Read checks ──────────────────────────────────────────────────────────────
+
+/** Whether one record a read found counts. */
+export type RecordTest = (record: Record<string, unknown>) => Promise<boolean>;
+
+/**
+ * The test for records of `entity` read from `dataset`, or null when every one of them counts.
+ *
+ * A write check judges what this app writes. Whatever is written another way (an agent writing
+ * straight to the backend, another app) is judged here, where it is read.
+ */
+export type EntityReadCheck = (dataset: unknown, entity: string) => Promise<RecordTest | null>;
+
+/** How a backend's records are taken apart, so the records a read included are judged too. */
+export interface RecordReads {
+  /** The entity a value is a record of; nothing for an id or a plain value. */
+  entityOf(value: unknown): string | undefined;
+  /** Hold `value` in `field` as what was read, so a later save does not write the difference back. */
+  leaveOut(record: object, field: string, value: unknown): void;
+}
+
+const READ_CHECKS_KEY = Symbol.for('we.models.readChecks');
+
+/** The host registers what decides whether a record counts; every backend asks it of what it reads. */
+export function registerEntityReadCheck(check: EntityReadCheck): () => void {
+  return pushOnto(READ_CHECKS_KEY, check);
+}
+
+/** Whether anything is registered to judge reads. */
+export function hasEntityReadCheck(): boolean {
+  return stackAt<EntityReadCheck>(READ_CHECKS_KEY).length > 0;
+}
+
+/** The registered test for one read, or null when every record counts. */
+export async function entityReadTest(dataset: unknown, entity: string): Promise<RecordTest | null> {
+  return (await newestOn<EntityReadCheck>(READ_CHECKS_KEY)?.(dataset, entity)) ?? null;
+}
+
+/**
+ * The query as a judged read has to send it: a field selection, at any depth, also names who wrote
+ * each record and when, since a record without them cannot be judged.
+ */
+export function withJudgedFields<Q>(query: Q): Q {
+  if (!hasEntityReadCheck() || !query || typeof query !== 'object') return query;
+  const out: Record<string, unknown> = { ...(query as Record<string, unknown>) };
+  for (const key of ['select', 'properties']) {
+    const fields = out[key];
+    if (Array.isArray(fields)) out[key] = [...new Set([...(fields as unknown[]), 'author', 'createdAt'])];
+  }
+  const include = out.include;
+  if (include && typeof include === 'object') {
+    out.include = Object.fromEntries(
+      Object.entries(include).map(([name, spec]) => [name, name.startsWith('$') ? spec : withJudgedFields(spec)]),
+    );
+  }
+  return out as Q;
+}
+
+/**
+ * The records of a read that count, in their order. A record included under one of them is judged
+ * the same way, and left out of the record holding it when it does not count.
+ */
+export async function countedRecords<T>(dataset: unknown, records: readonly T[], reads: RecordReads): Promise<T[]> {
+  const tests = new Map<string, Promise<RecordTest | null>>();
+  const testFor = (entity: string) => {
+    let test = tests.get(entity);
+    if (!test) tests.set(entity, (test = entityReadTest(dataset, entity)));
+    return test;
+  };
+  const counts = async (value: unknown): Promise<boolean> => {
+    const entity = reads.entityOf(value);
+    if (!entity) return true;
+    const record = value as Record<string, unknown>;
+    const test = await testFor(entity);
+    if (test && !(await test(record))) return false;
+    for (const [field, held] of Object.entries(record)) {
+      if (field.startsWith('_')) continue;
+      if (Array.isArray(held)) {
+        if (!held.some((one) => reads.entityOf(one))) continue;
+        const kept = await keep(held);
+        if (kept.length !== held.length) reads.leaveOut(record, field, kept);
+      } else if (reads.entityOf(held) && !(await counts(held))) {
+        reads.leaveOut(record, field, null);
+      }
+    }
+    return true;
+  };
+  const keep = async <V>(values: readonly V[]): Promise<V[]> => {
+    const kept = await Promise.all(values.map(counts));
+    return values.filter((_, index) => kept[index]);
+  };
+  return keep(records);
+}
+
+/**
+ * The first record of a query that counts. Asks for one, and only when that one does not count asks
+ * for the rest, so a read that finds what it wants costs what it always did.
+ */
+export async function firstCounted<T>(
+  query: Record<string, unknown>,
+  find: (query: Record<string, unknown>) => Promise<T[]>,
+  counted: (records: T[]) => Promise<T[]>,
+): Promise<T | null> {
+  const first = await find({ ...query, limit: 1 });
+  const [found] = await counted(first);
+  if (found || !first.length) return found ?? null;
+  const { limit: _limit, ...rest } = query;
+  return (await counted(await find(rest)))[0] ?? null;
+}
+
 // ─── A dataset's identity domain ──────────────────────────────────────────────
 
 /**

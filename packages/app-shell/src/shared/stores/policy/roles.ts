@@ -3,7 +3,8 @@
  * to them only whoever administers it may make. Part of `PolicyStore` — see `../PolicyStore.ts`.
  *
  * Read live rather than once: somebody made an admin by another member is owed the controls that come
- * with it now. What the records mean is `shared/spaceRoles.ts`.
+ * with it now. What the records mean is `shared/spaceRoles.ts`; which grants count is
+ * `policyHistory` (`shared/spacePolicy.ts`), so a grant its author could not make gives nobody a role.
  *
  * Everything compares persons rather than signing keys — so a role granted to somebody covers every
  * device they speak from. Who I am is the session's one answer (`me.person`, read with `ownDids`);
@@ -16,6 +17,7 @@ import type { Accessor } from '@we/reactivity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import { perSpace } from '../../perSpace';
+import { policyHistory, type PolicyVersion } from '../../spacePolicy';
 import {
   ADMIN_ROLE,
   ADMIN_ROLE_RECORD,
@@ -30,15 +32,18 @@ import { deriveSlug } from '../../utils';
 import type { LiveRows } from '../space/types';
 import type { PolicyContext, PolicySession } from './context';
 
-/** The grant records as the store holds them. */
-export const grantRowsOf = (grants: RoleGrant[]): RoleGrantRow[] =>
-  grants.map((g) => ({
-    id: g.id,
-    role: g.role,
-    agent: g.agent,
-    createdAt: g.createdAt as RoleGrantRow['createdAt'],
-    revokedAt: g.revokedAt,
-  }));
+/** The grant records as the store holds them, each with its author as a person. */
+export const grantRowsOf = (grants: RoleGrant[], personOf: (did: string) => Promise<string>): Promise<RoleGrantRow[]> =>
+  Promise.all(
+    grants.map(async (g) => ({
+      id: g.id,
+      role: g.role,
+      agent: g.agent,
+      author: g.author ? await personOf(g.author) : undefined,
+      createdAt: g.createdAt as RoleGrantRow['createdAt'],
+      revokedAt: g.revokedAt,
+    })),
+  );
 
 /**
  * Who the viewer is, as a person: the session's own answer (`me.person`, from the one read of who this
@@ -96,6 +101,8 @@ export async function writeAdminGrant(session: Pick<PolicySession, 'me'>, datase
 export interface PolicyRolesDeps extends PolicyContext {
   /** Whether this agent administers the space on screen — the store's one answer, for the role writes. */
   administersHere: Accessor<boolean>;
+  /** The space on screen's policy versions, read by the policy part: which grants count depends on them. */
+  policyVersions: Accessor<PolicyVersion[]>;
 }
 
 export function createPolicyRoles(deps: PolicyRolesDeps) {
@@ -109,7 +116,15 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
   /** Who made the space on screen, as a person — see `PersonPort`. */
   const [authorPerson, setAuthorPerson] = distinctSignal<string | null>(reactivity, null);
 
-  const roleViews = memo<RoleView[]>(() => rolesView(roleRows(), grantRows()));
+  /** The space on screen's rules and role grants over time, as far as they count. */
+  const history = memo(() =>
+    policyHistory(deps.policyVersions(), {
+      roles: rolesView(roleRows(), grantRows()),
+      creator: authorPerson() ?? currentSpace()?.author ?? null,
+      history: { roles: roleRows(), grants: grantRows() },
+    }),
+  );
+  const roleViews = memo<RoleView[]>(() => rolesView(roleRows(), history().grants));
   const personOf = (did: string) => personFor(session, did);
 
   reactivity.effect(() => {
@@ -129,10 +144,14 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     store: 'PolicyStore',
     what: 'the space’s roles',
     space: weSpaceOnScreen,
-    read: (dataset) => Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]),
+    read: (dataset) =>
+      Promise.all([
+        Role.findAll(dataset),
+        RoleGrant.findAll(dataset).then((grants) => grantRowsOf(grants as RoleGrant[], personOf)),
+      ]),
     apply: ([roles, grants]) => {
       applyRoles(roles);
-      applyGrants(grants);
+      setGrantRows(grants);
     },
     empty: () => {
       setRoleRows([]);
@@ -147,11 +166,6 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
   /** The space's role records, as the store holds them — from a read, or from what a watch pushed. */
   function applyRoles(roles: Role[]): void {
     setRoleRows(roles.map((r) => ({ id: r.id, slug: r.slug, name: r.name, description: r.description })));
-  }
-
-  /** The space's grants, likewise. */
-  function applyGrants(grants: RoleGrant[]): void {
-    setGrantRows(grantRowsOf(grants));
   }
 
   rolesHere.each(({ handle: dataset }) => {
@@ -180,24 +194,38 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       so its first result is the read, and a change is applied from it, the other half left as it is.
       A half is in once its watch opened, or once it was read after its watch failed to open.
     */
-    const followHalf = <T>(query: () => LiveRows<T>, read: () => Promise<T[]>, apply: (rows: T[]) => void) =>
+    const followHalf = <T, V>(
+      query: () => LiveRows<T>,
+      read: () => Promise<T[]>,
+      map: (rows: T[]) => V | Promise<V>,
+      apply: (value: V) => void,
+    ) =>
       followLive(
         reactivity,
         async (current) => {
           await installed;
           return current() ? query() : undefined;
         },
-        { store: 'PolicyStore', what: 'the space’s roles', apply, stored: { read }, settled: half },
+        {
+          store: 'PolicyStore',
+          what: 'the space’s roles',
+          map,
+          apply,
+          stored: { read: async () => map(await read()) },
+          settled: half,
+        },
       );
     followHalf(
       () => Role.query(dataset, {}) as LiveRows<Role>,
       () => Role.findAll(dataset),
+      (rows) => rows,
       applyRoles,
     );
     followHalf(
       () => RoleGrant.query(dataset, {}) as LiveRows<RoleGrant>,
       () => RoleGrant.findAll(dataset),
-      applyGrants,
+      (rows) => grantRowsOf(rows, personOf),
+      setGrantRows,
     );
   });
 
@@ -275,6 +303,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
   return {
     roleRows,
     grantRows,
+    history,
     roleViews,
     rolesLoaded,
     authorPerson,

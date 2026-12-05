@@ -187,8 +187,9 @@ adapter, and where backends differ they say so in `WorkflowPort.capabilities`. A
 that are read back out of the stored definition, never stored themselves.
 
 **Before changing who may write what, read docs/architecture/space-policy.md.** A space's policy is an
-allow-list held in the space as versioned `Policy` records, and every write is judged by it at one
-point: the write check in `@we/entities`, which every backend asks from its own write path. Never add a
+allow-list held in the space as versioned `Policy` records. Every write WE makes is judged by it at one
+point, the write check in `@we/entities`, and every record is judged again where it is read, by the
+read check there, since a bot writes straight to the backend; every backend asks both. Never add a
 permission check in a store or a template instead — a caller that forgets is a way round every rule.
 `can()` lets a template decide what to offer; the write is judged again when it is made.
 

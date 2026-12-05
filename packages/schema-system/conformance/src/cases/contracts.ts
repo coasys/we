@@ -394,7 +394,10 @@ const COUNCIL_RULES = {
     ),
   ],
 };
-/** The garden, made by `maker`, holding `records` beside its own. */
+/**
+ * The garden, made by `maker`, holding `records` beside its own. The grants among them are the
+ * maker's to have written: a grant gives its role only if its author could make it.
+ */
 const governed = (records: WorldRecord[], maker?: string): ContractWorld => ({
   ...COMMUNITY,
   spaces: COMMUNITY.spaces!.map((one) =>
@@ -403,7 +406,7 @@ const governed = (records: WorldRecord[], maker?: string): ContractWorld => ({
           ...one,
           records: [
             ...(one.records ?? []).map((r) => (r.entity === 'Space' && maker ? { ...r, author: maker } : r)),
-            ...records,
+            ...records.map((r) => (r.entity === 'RoleGrant' && maker ? { ...r, author: maker } : r)),
           ],
         }
       : one,

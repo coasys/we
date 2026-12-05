@@ -30,6 +30,8 @@ export interface RoleGrantRow {
   id: string;
   role?: string;
   agent?: string;
+  /** The person who wrote it: a grant counts only if they could make it. */
+  author?: string | null;
   /** When it was granted. */
   createdAt?: string | number;
   /** When it was taken back; empty while it is held. */

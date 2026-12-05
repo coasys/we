@@ -103,12 +103,30 @@ A dataset whose policy versions, roles or grants could not be read refuses every
 `unreadable`, and does not read as having no policy: "no versions" means the open policy, so a failed
 read must not count as none. A write waits until the rules can be read.
 
+## Counting a record where it is read
+
+Not every writer judges its writes: an agent writing straight to the backend does not. So a reader
+also judges the records it reads. A record **counts** when the judgement allows its creation, as the
+request `<Type>.create` with the record as `after`, by the policy in force and the roles held when the
+record was written (its `createdAt`), for the person its author speaks for. A reader leaves out of
+what it shows and counts a record that does not. A refusal of `newer-format` leaves nothing out.
+
+`Space`, `Policy`, `Role` and `RoleGrant` records are what the judgement reads, and are not judged
+this way. Which of them count is [the policy in force](#the-policy-in-force) and, for a grant, the
+same rule: a grant gives its role only if its author could write `RoleGrant.create` when it was
+written.
+
+> **Open for the shared version.** Only a record's creation is judged where it is read. Judging an
+> edit, a delete or an addition to a relation needs the reader to know who made that change.
+
 ---
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (`evaluate`,
 `Refusal`), [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
-(`OPEN_POLICY`, `policyInForce`, `standingAt`, `actorFacts`, `createPolicyCheck`),
+(`OPEN_POLICY`, `policyHistory`, `standingAt`, `actorFacts`, `judge`, `recordCounts`,
+`createPolicyCheck`, `createPolicyReadCheck`),
 [`spaceRoles.ts`](../../../packages/app-shell/src/shared/spaceRoles.ts) (`administers`).
 Pinned by: the [policy vectors](conformance.md);
-[`spacePolicy.test.ts`](../../../packages/app-shell/tests/spacePolicy.test.ts); the backend
+[`spacePolicy.test.ts`](../../../packages/app-shell/tests/spacePolicy.test.ts);
+[`readJudgement.test.ts`](../../../packages/app-shell/tests/readJudgement.test.ts); the backend
 conformance suite's `writes.checked-first` cases.
