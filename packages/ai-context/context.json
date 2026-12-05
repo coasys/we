@@ -13553,6 +13553,10 @@
           "category": "seed"
         },
         {
+          "id": "static",
+          "category": "seed"
+        },
+        {
           "id": "dataset",
           "category": "seed"
         },
