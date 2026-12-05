@@ -60,19 +60,21 @@ one; nothing sets it.
 To try a connect change that is not released, link a local build. Nothing here is committed:
 
 ```bash
-# in your ad4m checkout
-cd connect && pnpm install && pnpm build
-# pin the executor the same way the snapshot publish does: build with
-# AD4M_EXECUTOR_SNAPSHOT=<your-ad4m-commit> so the dist reads that commit's pkg.pr.new snapshot
-
 # in this repo
 node scripts/link-local-connect.mjs /path/to/ad4m   # or AD4M_CHECKOUT=/path/to/ad4m
 cd apps/we-web && pnpm dev                          # restart if it was running
 cd ../.. && node scripts/link-local-connect.mjs --unlink   # back to the pinned release
 ```
 
-The script symlinks `apps/we-web/node_modules/@coasys/ad4m-connect` to `<ad4m>/connect`.
-`pnpm install` undoes the symlink.
+The script symlinks `apps/we-web/node_modules/@coasys/ad4m-connect` to `<ad4m>/connect` — build it
+first (`cd <ad4m>/connect && pnpm install && pnpm build`). `pnpm install` undoes the symlink.
+
+For browser mode on the linked build: Connect verifies the executor files it fetches against
+sha512 digests baked into its build, so the dev build wants the digest manifest of the package it
+resolves. The script prints the `AD4M_EXECUTOR_SNAPSHOT`/`AD4M_EXECUTOR_DIGESTS` env line for the
+pinned snapshot (hashed from that snapshot's own published files) — build the linked connect with
+it. What runs is then the published executor with local connect code; a local executor build
+cannot run this way (serve it same-origin and pass `webExecutor.assetBaseUrl` for that).
 
 **What changes in the app.** In browser mode the agent owns its executor, and Connect says so:
 `core.capabilities` answers the operator's grant and `core.operator` is true — the connector
