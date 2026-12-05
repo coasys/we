@@ -1,0 +1,135 @@
+{
+  "description": "The family as data: each spec, the layer it sits in, the specs it builds on and the standards it reuses. What a map of the family is drawn from. The README's table and each spec's 'Reuses' section are the prose this follows; a test holds the two together.",
+  "layers": [
+    { "id": "data core", "label": "Data core", "description": "Every engine implements it." },
+    { "id": "behaviour", "label": "Behaviour", "description": "Builds on the core." },
+    {
+      "id": "interface",
+      "label": "Interface",
+      "description": "Any renderer. Depends only on the core, never on identity and sync."
+    }
+  ],
+  "specs": [
+    {
+      "id": "records",
+      "title": "Records",
+      "layer": "data core",
+      "file": "records/README.md",
+      "status": "Draft 0.1",
+      "summary": "Record types (fields, types, relations, inheritance, interfaces), records and their metadata, writes, the clearing rule, order.",
+      "buildsOn": [],
+      "reuses": ["rdf", "rdfs", "shacl", "xsd", "dcterms", "rfc3339", "json", "json-ld"]
+    },
+    {
+      "id": "query",
+      "title": "Query",
+      "layer": "data core",
+      "file": "query/README.md",
+      "status": "Draft 0.1",
+      "summary": "Asking for records: the where-object, order and paging, include and select, traversal, counts, live reads, provenance conditions, refusal, by level.",
+      "buildsOn": ["records"],
+      "reuses": ["sparql", "json", "json-ld", "rfc2119"]
+    },
+    {
+      "id": "operations",
+      "title": "Operations",
+      "layer": "data core",
+      "file": "operations/README.md",
+      "status": "1.3",
+      "summary": "Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.",
+      "buildsOn": ["records"],
+      "reuses": ["json", "json-ld", "rdf", "uuid"]
+    },
+    {
+      "id": "bridges",
+      "title": "Bridges",
+      "layer": "data core",
+      "file": "bridges/README.md",
+      "status": "Draft 0.1",
+      "summary": "How a system's own data becomes records and back: the contract every bridge meets, and the declarative mapping.",
+      "buildsOn": ["records", "query", "operations"],
+      "reuses": ["r2rml", "rml", "uri-template", "json-pointer"]
+    },
+    {
+      "id": "workflows",
+      "title": "Workflows",
+      "layer": "behaviour",
+      "file": "workflows/README.md",
+      "status": "Draft 0.1",
+      "summary": "States a record moves through, what entering one requires, approvals, and the outcome of a move.",
+      "buildsOn": ["records", "query"],
+      "reuses": ["scxml"]
+    },
+    {
+      "id": "policy",
+      "title": "Policy",
+      "layer": "behaviour",
+      "file": "policy/README.md",
+      "status": "Draft 0.1",
+      "summary": "Who may write what in a space, as a profile of ODRL, and the one judgement every engine makes the same way.",
+      "buildsOn": ["records"],
+      "reuses": ["odrl"]
+    },
+    {
+      "id": "host-contracts",
+      "title": "Host contracts",
+      "layer": "interface",
+      "file": "host-contracts/README.md",
+      "status": "1.1",
+      "summary": "The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and what is host-only.",
+      "buildsOn": ["template", "operations"],
+      "reuses": ["json"]
+    },
+    {
+      "id": "host-functions",
+      "title": "Function catalogs",
+      "layer": "interface",
+      "file": "host-functions/catalogs.md",
+      "status": "Each catalog 0.1",
+      "summary": "The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.",
+      "buildsOn": ["template"],
+      "reuses": ["json"]
+    },
+    {
+      "id": "template",
+      "title": "Template format, core",
+      "layer": "interface",
+      "file": "template/README.md",
+      "status": "1.1",
+      "summary": "The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.",
+      "buildsOn": ["query", "operations"],
+      "reuses": ["json", "json-ld", "rdf"]
+    }
+  ],
+  "standards": [
+    { "id": "rdf", "title": "RDF", "urls": ["https://www.w3.org/TR/rdf11-concepts/"] },
+    { "id": "rdfs", "title": "RDFS", "urls": ["https://www.w3.org/TR/rdf-schema/"] },
+    { "id": "shacl", "title": "SHACL", "urls": ["https://www.w3.org/TR/shacl/"] },
+    { "id": "sparql", "title": "SPARQL", "urls": ["https://www.w3.org/TR/sparql11-query/"] },
+    { "id": "json", "title": "JSON", "urls": ["https://www.rfc-editor.org/rfc/rfc8259"] },
+    { "id": "json-ld", "title": "JSON-LD", "urls": ["https://www.w3.org/TR/json-ld11/"] },
+    { "id": "xsd", "title": "XML Schema datatypes", "urls": ["https://www.w3.org/TR/xmlschema11-2/"] },
+    {
+      "id": "dcterms",
+      "title": "Dublin Core terms",
+      "urls": ["https://www.dublincore.org/specifications/dublin-core/dcmi-terms/"]
+    },
+    { "id": "rfc3339", "title": "RFC 3339 timestamps", "urls": ["https://www.rfc-editor.org/rfc/rfc3339"] },
+    {
+      "id": "rfc2119",
+      "title": "RFC 2119 / 8174 keywords",
+      "urls": ["https://www.rfc-editor.org/rfc/rfc2119", "https://www.rfc-editor.org/rfc/rfc8174"]
+    },
+    { "id": "uuid", "title": "UUID (RFC 9562)", "urls": ["https://www.rfc-editor.org/rfc/rfc9562"] },
+    { "id": "r2rml", "title": "R2RML", "urls": ["https://www.w3.org/TR/r2rml/"] },
+    { "id": "rml", "title": "RML", "urls": ["https://rml.io/specs/rml/"] },
+    { "id": "uri-template", "title": "URI Template", "urls": ["https://www.rfc-editor.org/rfc/rfc6570"] },
+    { "id": "json-pointer", "title": "JSON Pointer", "urls": ["https://www.rfc-editor.org/rfc/rfc6901"] },
+    { "id": "scxml", "title": "SCXML", "urls": ["https://www.w3.org/TR/scxml/"] },
+    {
+      "id": "odrl",
+      "title": "ODRL 2.2",
+      "urls": ["https://www.w3.org/TR/odrl-model/", "https://www.w3.org/TR/odrl-vocab/"]
+    }
+  ]
+}

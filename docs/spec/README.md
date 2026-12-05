@@ -64,6 +64,10 @@ EXISTING STANDARDS (cited, never rewritten)
 | [Function catalogs](host-functions/catalogs.md) | interface | The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.                                                                             | Each catalog 0.1 |
 | [Template format, core](template/README.md)     | interface | The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.                                            | 1.1              |
 
+The same list as data, with what each spec builds on and the standards it reuses, is
+[`family.json`](family.json): what a map of the family is drawn from. A test holds it to this table and
+to each spec's own "Reuses" section.
+
 ## Rules for the family
 
 1. **Reuse before adding.** Where a well-established standard covers a concept, a spec is a profile of
