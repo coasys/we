@@ -283,6 +283,10 @@ The steps the main window may open (`IdentityStep`) besides `create`, `unlink` a
 | `restore`        | a computer of no identity yet  | "Restore with recovery phrase": finds the identity, ticks its devices to lock out (with the "Missing since" time), rotates, revokes them and adds this computer |
 | `remove-master`  | a computer with the master key | on sign out: forgets this computer's copy of the master key; refused when it is the only copy                                                                   |
 
+`restore` asks the executor whether this computer speaks for an identity twice: when the step starts,
+and again once the devices to lock out are chosen, right before the rotation. A computer that joined
+one while the choice was open gets "This computer already speaks for …", and nothing is signed.
+
 `revoke` carries `rotate`: "Also replace master key", ticked by default when the key log says the
 device revoked may still hold the master key (`mayHoldMaster`, below). A revoke alone leaves that copy valid; with the choice the window takes the 12
 words, publishes a `rotate` to master _n_+1 that names no key (the device to revoke is never sent
