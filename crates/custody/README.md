@@ -188,7 +188,9 @@ The same folder keeps what the identity client asks its vault to remember, none 
   removes it.
 - `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
   older, or another branch, is refused before the master key signs or seals anything. Noting a head
-  is a compare-and-set: where the mark holds another event at that seq, it stays and the flow stops.
+  is a compare-and-set under the folder's lock: the mark rises only to a head whose log holds it.
+  Where the mark holds another event at that seq, or is below it on a branch the head's log does not
+  have, it stays and the flow stops. A head below the mark leaves it.
 - `record-seen.json`: what this computer has accepted of the private record, so an older one served
   back is refused.
 
@@ -230,6 +232,11 @@ store unlocks itself (the macOS keychain): the key is then behind the OS unlock 
 the device marks itself a holder in the private record. A sealed store (a passphrase file, the Linux
 Secret Service) needs the passphrase, so there the person takes it with `take-master`, which asks
 for one, or a new one when this computer keeps no master key yet.
+
+A take keeps the key, writes the record, and only then acknowledges the inbox message. A record
+write that fails leaves the message, so `masterWaiting` stays and a later take writes the record
+(`MasterTaken.note` says the device list does not show it yet). An acknowledgement that fails is
+logged, and the next take only acknowledges.
 
 `publicState` carries what the Devices page draws: `devices` (the private record's names, kinds and
 `holdsMaster`: `true`, `false` or `"offered"`), `requests` (what other devices asked, never their

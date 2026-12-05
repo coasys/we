@@ -30,9 +30,10 @@
 //! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
 //! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]), so an executor
 //! or a store serving back an older one is refused. Public numbers and hashes, no secret. Noting a
-//! head is a compare-and-set under the exclusive folder lock ([`Vault::mark_head_used`]): another
-//! hash at the marked seq changes nothing and is answered `false`, so of two flows that read two
-//! different events at one seq only the first to note its head goes on.
+//! head is a compare-and-set under the exclusive folder lock ([`Vault::mark_head_used`]): the mark
+//! rises only to a head whose log holds it, and another hash at the marked seq, or a higher head on
+//! another branch, changes nothing and is answered `false`. So of two flows that read two branches
+//! of one log only the first to note its head goes on.
 //!
 //! Those two are not lists that may empty: what they hold is what a missing one would undo (a
 //! rolled-back record or log taken as the first). So each file is never removed once written, an
@@ -439,10 +440,22 @@ impl PendingIncepts {
         Ok(mark.map(|m| m.head))
     }
 
-    /// Notes `head` for `scid`. A compare-and-set, read and written under one lock: it changes
-    /// nothing and answers `false` when the mark holds another hash at `head.seq`. Else it answers
-    /// `true`; the mark only rises, so a head below its seq leaves it. A lost mark is an error.
-    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<bool, VaultError> {
+    /// Notes `head` for `scid`, as [`Vault::mark_head_used`] has it. `holds` answers whether the
+    /// log that ends at `head` has that head's hash at its seq.
+    ///
+    /// A compare-and-set: the mark is read, `holds` asked and the mark written under one lock (the
+    /// folder's exclusive lock, held across processes), on the calling thread. It answers `false`
+    /// and changes nothing when the mark holds another hash at `head.seq`, or is below it on a
+    /// branch `holds` says the log does not have. Else it answers `true`; the mark only rises, so a
+    /// head below its seq leaves it. A lost mark is an error. `holds` must not call this store.
+    ///
+    /// [`Vault::mark_head_used`]: ad4m_identity_client::Vault::mark_head_used
+    pub fn mark_head_used(
+        &self,
+        scid: &str,
+        head: &Head,
+        holds: &dyn Fn(&Head) -> bool,
+    ) -> Result<bool, VaultError> {
         self.change_noted(
             HEAD_USED_FILE_NAME,
             false,
@@ -452,8 +465,9 @@ impl PendingIncepts {
                     Some(mark) if mark.head.seq == head.seq => {
                         return Ok(mark.head.hash == head.hash)
                     }
-                    Some(mark) if mark.head.seq < head.seq => mark.head = head.clone(),
-                    Some(_) => {}
+                    Some(mark) if mark.head.seq > head.seq => {}
+                    Some(mark) if !holds(&mark.head) => return Ok(false),
+                    Some(mark) => mark.head = head.clone(),
                     None if noted.iter().any(|s| s == scid) => {
                         return Err(lost_mark(scid, HEAD_USED_FILE_NAME))
                     }
@@ -933,25 +947,29 @@ mod tests {
         let (a, b) = (incept(1), incept(2));
         let pending = PendingIncepts::file(dir.path());
         assert_eq!(pending.head_used("QmA").unwrap(), None);
-        pending.mark_head_used("QmA", &head(&a, 3)).unwrap();
+        // Of a log that holds whatever is marked, and of one that does not.
+        let (held, forked) = (|_: &Head| true, |_: &Head| false);
+        pending.mark_head_used("QmA", &head(&a, 3), &held).unwrap();
         drop(pending);
 
         let reopened = PendingIncepts::file(dir.path());
         // At or below its seq, whatever the hash, the mark stays.
-        assert!(!reopened.mark_head_used("QmA", &head(&b, 3)).unwrap());
-        assert!(reopened.mark_head_used("QmA", &head(&b, 1)).unwrap());
+        assert!(!reopened.mark_head_used("QmA", &head(&b, 3), &held).unwrap());
+        assert!(reopened
+            .mark_head_used("QmA", &head(&b, 1), &forked)
+            .unwrap());
         assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&a, 3)));
-        reopened.mark_head_used("QmA", &head(&b, 4)).unwrap();
+        reopened.mark_head_used("QmA", &head(&b, 4), &held).unwrap();
         assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&b, 4)));
         assert_eq!(reopened.head_used("QmB").unwrap(), None);
 
         std::fs::remove_file(dir.path().join(HEAD_USED_FILE_NAME)).unwrap();
         assert!(reopened.head_used("QmA").is_err());
-        assert!(reopened.mark_head_used("QmA", &head(&a, 1)).is_err());
+        assert!(reopened.mark_head_used("QmA", &head(&a, 1), &held).is_err());
 
         let memory = PendingIncepts::memory();
-        memory.mark_head_used("QmA", &head(&a, 2)).unwrap();
-        memory.mark_head_used("QmA", &head(&b, 1)).unwrap();
+        memory.mark_head_used("QmA", &head(&a, 2), &held).unwrap();
+        memory.mark_head_used("QmA", &head(&b, 1), &held).unwrap();
         assert_eq!(memory.head_used("QmA").unwrap(), Some(head(&a, 2)));
     }
 
@@ -965,26 +983,34 @@ mod tests {
             seq,
             hash: event_hash(event).unwrap(),
         };
-        let mark = |head: &Head| open().mark_head_used("QmA", head).unwrap();
+        // The mark of a log that holds `held` and nothing else.
+        let mark = |at: &Head, held: &[Head]| {
+            open()
+                .mark_head_used("QmA", at, &|m| held.contains(m))
+                .unwrap()
+        };
         let marked = || open().head_used("QmA").unwrap();
 
         // None yet: stored.
-        assert!(mark(&head(&a, 2)));
+        assert!(mark(&head(&a, 2), &[]));
         assert_eq!(marked(), Some(head(&a, 2)));
         // The same seq and hash: nothing to do.
-        assert!(mark(&head(&a, 2)));
+        assert!(mark(&head(&a, 2), &[]));
         assert_eq!(marked(), Some(head(&a, 2)));
         // The same seq, another hash: refused, and the mark stays.
-        assert!(!mark(&head(&b, 2)));
+        assert!(!mark(&head(&b, 2), &[head(&a, 2)]));
         assert_eq!(marked(), Some(head(&a, 2)));
-        // A lower seq than the mark, whatever its hash: nothing to do.
-        assert!(mark(&head(&b, 1)));
-        assert!(mark(&head(&a, 1)));
+        // A lower seq than the mark, whatever its hash and log: nothing to do.
+        assert!(mark(&head(&b, 1), &[]));
+        assert!(mark(&head(&a, 1), &[]));
         assert_eq!(marked(), Some(head(&a, 2)));
-        // A higher seq: stored, and compared against from then on.
-        assert!(mark(&head(&b, 3)));
+        // A higher seq on another branch, its log without the mark: refused, and the mark stays.
+        assert!(!mark(&head(&b, 4), &[head(&b, 2), head(&b, 3)]));
+        assert_eq!(marked(), Some(head(&a, 2)));
+        // A higher seq whose log holds the mark: stored, and compared against from then on.
+        assert!(mark(&head(&b, 3), &[head(&a, 2)]));
         assert_eq!(marked(), Some(head(&b, 3)));
-        assert!(!mark(&head(&a, 3)));
+        assert!(!mark(&head(&a, 3), &[]));
         assert_eq!(marked(), Some(head(&b, 3)));
     }
 
@@ -1127,7 +1153,9 @@ mod tests {
         for marked_seq in [2, 3] {
             each_store(|pending| {
                 let first = signed(1, marked_seq);
-                pending.mark_head_used("QmA", &place_of(&first)).unwrap();
+                pending
+                    .mark_head_used("QmA", &place_of(&first), &|_| true)
+                    .unwrap();
                 assert!(!pending.keep_publish(&signed(2, 2), None).unwrap());
                 assert_eq!(pending.pending_publish("QmA").unwrap(), None);
                 // Naming the marked event as replaced does not get past the mark.
@@ -1143,7 +1171,9 @@ mod tests {
         // The marked event itself is taken.
         each_store(|pending| {
             let marked = signed(1, 2);
-            pending.mark_head_used("QmA", &place_of(&marked)).unwrap();
+            pending
+                .mark_head_used("QmA", &place_of(&marked), &|_| true)
+                .unwrap();
             assert!(pending.keep_publish(&marked, None).unwrap());
             assert_eq!(pending.pending_publish("QmA").unwrap(), Some(marked));
         });
@@ -1207,7 +1237,9 @@ mod tests {
         assert!(open().keep_publish(&other, Some(&place_of(&held))).unwrap());
         // The other flow's event landed: the mark alone refuses, with the slot empty.
         open().publish_done("QmA", &place_of(&other)).unwrap();
-        open().mark_head_used("QmA", &place_of(&other)).unwrap();
+        open()
+            .mark_head_used("QmA", &place_of(&other), &|_| true)
+            .unwrap();
         assert!(!open().keep_publish(&held, None).unwrap());
         assert_eq!(open().pending_publish("QmA").unwrap(), None);
         // A lost marks file is an error, and nothing is kept over it.
