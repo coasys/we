@@ -9,6 +9,7 @@ import {
   discussionSection,
   emptyState,
   LIKE_COUNT_TYPE,
+  MAY_DELETE_ANY_POST,
   postParts,
   recordLink,
   signalDisplay,
@@ -227,24 +228,39 @@ export const postsList: SchemaNode = {
                                   saveLabel: 'Save',
                                   onClose: [{ $invoke: 'presence.clearActivity', args: ['edit', { $: 'post.id' }] }],
                                 }),
-                                {
-                                  type: 'we-button',
-                                  props: {
-                                    variant: 'ghost',
-                                    size: 'sm',
-                                    square: true,
-                                    /*
-                                      No `confirmModal` here: your own post is taken back unasked, and
-                                      a post somebody else built on goes only by a moderator's delete,
-                                      which the host asks about from the tier boundary. A dialog of
-                                      ours as well would be two questions about one click. See
-                                      DestructivePrompt.schema.ts.
-                                    */
-                                    onClick: deletePost({ post: 'post.id', parts: postParts('post') }),
-                                  },
-                                  children: [{ type: 'we-icon', props: { name: 'trash' } }],
-                                },
                               ],
+                            },
+                          },
+                        },
+                        /*
+                          The trash has its own gate, wider than the pencil's: its author may take a
+                          post back, and so may whoever the space's rules let delete anybody's post (a
+                          moderator, or anybody under open rules). Editing stays the author's alone.
+                        */
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: `post.author in identity.ownDids || ${MAY_DELETE_ANY_POST}` },
+                            then: {
+                              type: 'we-button',
+                              props: {
+                                variant: 'ghost',
+                                size: 'sm',
+                                square: true,
+                                /*
+                                  No `confirmModal` here: your own post is taken back unasked, and
+                                  somebody else's, or one somebody else built on, goes only by a
+                                  moderator's delete, which the host asks about from the tier
+                                  boundary. A dialog of ours as well would be two questions about
+                                  one click. See DestructivePrompt.schema.ts.
+                                */
+                                onClick: deletePost({
+                                  post: 'post.id',
+                                  parts: postParts('post'),
+                                  author: 'post.author',
+                                }),
+                              },
+                              children: [{ type: 'we-icon', props: { name: 'trash' } }],
                             },
                           },
                         },

@@ -774,18 +774,19 @@ describe('the workshop template’s call selection', () => {
 
     /*
       A line has no placement, so taking it off the canvas and deleting it are the same act — and it
-      goes through `record.delete`, which the host guards, so the keystroke still asks before it
-      destroys anything.
+      goes through `ops.core.deleteRecords`, destructive, which the host guards, so the keystroke
+      still asks before it destroys anything.
 
       Guarded on `kind == 'edge'` rather than on `recordId` alone, because a *card* now answers the
       same key differently: see the test below.
     */
     expect(json).toContain('"condition":{"$":"event.kind == \'edge\' && event.recordId"}');
-    expect(json).toContain('"$invoke":"record.delete"');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
 
     // And the panel's own, which takes the id from the address rather than from a node payload —
-    // the inspector is a panel, so the selection reaches it as parameters and nothing else.
-    expect(json).toContain('"args":[{"$":"navigation.params.cardType"},{"$":"navigation.params.card"}]');
+    // the inspector is a panel, so the selection reaches it as parameters and nothing else. Under the
+    // canvas's undo key, so the canvas's undo forgets what it deleted.
+    expect(json).toContain('[{ recordId: navigation.params.card, recordType: navigation.params.cardType }]');
   });
 
   it('asks once about a whole selection rather than once per card', () => {
@@ -904,15 +905,17 @@ describe('the workshop template’s call selection', () => {
       Extraction proposes things that are simply wrong about a conversation, and one that has been
       accepted — or predates the proposal machinery — had no way off the canvas from the canvas.
 
-      Through `record.delete` rather than a store action, so it is guarded by the host's own
-      confirmation like every destructive call a template can name. The accept and discard controls
+      Through `ops.core.deleteRecords` rather than a store action, so it is guarded by the host's own
+      confirmation like every destructive call a template can name, and under the canvas's undo key,
+      so an undo after it has nothing left naming the card. The accept and discard controls
       need none: discarding a suggestion removes something nobody agreed to, and a dialog in front of
       that is a question about a question.
     */
     const json = JSON.stringify(workshop);
 
     expect(json).toContain('"id":"delete","icon":"trash"');
-    expect(json).toContain('record.delete');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(json).not.toContain('"$invoke":"record.delete"');
   });
 
   it('does not offer delete beside discard on a card still awaiting a decision', () => {
@@ -2448,5 +2451,15 @@ describe('the workshop’s space-wide views', () => {
     const calendar = route('/calendar');
     expect(calendar).toContain('"calendarFrom":{"entity":"CollectionBlock"');
     expect(calendar).toContain('(e.id in first(local.calendarFrom).extracted)');
+  });
+});
+
+describe('the workshop’s inspector', () => {
+  // As the Coasys space's: its delete names the canvas through the landmarks, bound in its own scope.
+  it('binds the space’s landmarks, so its delete can name the canvas', () => {
+    const workshop = showcase.workshopTemplate as Schema & { meta?: { panels?: TemplatePanel[] } };
+    const inspector = workshop.meta?.panels?.find((panel) => panel.id === 'inspector');
+    expect((inspector?.node as { $queries?: Record<string, unknown> }).$queries).toHaveProperty('spaceLandmarks');
+    expect(JSON.stringify(inspector?.node)).toContain('ops.core.deleteRecords');
   });
 });

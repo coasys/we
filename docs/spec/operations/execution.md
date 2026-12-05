@@ -13,14 +13,14 @@ An operation is run by an **invocation**:
 | `operation`    | The qualified name, `<namespace>.<name>`.                                                                 |
 | `version`      | Optional. The version of the declaring manifest the caller wrote against.                                 |
 | `args`         | A JSON object of param name to value. Absent means `{}`.                                                  |
-| `invoker`      | The id of the agent the operation acts as. Bound as `invoker`.                                            |
+| `invoker`      | The id of the key the operation acts as. Bound as `invoker`.                                              |
 | `invokerDids`  | Optional. Every id that is the invoker, as a list. Bound as `invokerDids` ([below](#who-the-invoker-is)). |
 | `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.                              |
 | `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)).                |
 | `dataset`      | The dataset every step reads and writes.                                                                  |
 
-For a live call the host MUST fill `invoker` with the agent actually making the call (never a value
-the caller chose), `invokerDids` with what the host knows of who that agent is (never a value the
+For a live call the host MUST fill `invoker` with the key actually making the call (never a value
+the caller chose), `invokerDids` with what the host knows of whose key it is (never a value the
 caller chose either), `invokedAt` with the current time, and `invocationId` with a fresh value that
 no other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply
 that invocation's original `invoker`, `invokedAt` and `invocationId`.
@@ -378,19 +378,19 @@ SHA-256 colliding. A runner MUST refuse an empty `invocationId` (static `malform
 
 **The dataset's identity domain.** A dataset that stands for one thing (a space) holds a record
 naming that thing (the space's own `Space` record). Its id is the dataset's **identity domain**: the
-record is written first, before anything else in the dataset, reaches every agent that holds the
+record is written first, before anything else in the dataset, reaches everyone who holds the
 dataset, and never changes. A dataset that names nothing (a personal one, one the host keeps for its
 own configuration) has no domain. The host says which record names a dataset; the runner takes the
 domain from the invocation's dataset, it is not an argument, and no expression reads it. With it,
 an identity names a record within that space and nowhere else: two spaces' `done` are two records,
-as they are two things, while every agent holding one space derives the same id for its `done`. A
+as they are two things, while everyone holding one space derives the same id for its `done`. A
 dataset without a domain keeps the shorter framing, and the same identity in two such datasets gives
 the same id in each, which the data model allows (ids are unique within a dataset).
 
-**A domain that has not arrived.** An agent can hold a dataset that names itself before it holds
+**A domain that has not arrived.** A person can hold a dataset that names itself before it holds
 the record that names it: a member who has joined a space whose own record has not synced to them
 yet. Its domain is then **arriving**. A runner MUST NOT derive an identity id in such a dataset
-without the domain: that id would name another record than every agent holding the record names. An
+without the domain: that id would name another record than everyone holding the record names. An
 identity-keyed `create` there fails with precondition `spaceNotReady`, and nothing the operation
 wrote lands; run again once the record is held, it succeeds. A host that knows the record is coming
 MAY wait for it, briefly, before saying the domain is arriving. Which datasets name themselves is the
@@ -400,7 +400,7 @@ host's to say, as their domain is: a dataset that names nothing is never arrivin
 > states, its roles) is written when the space is made, before it is shared, and an address exists
 > only once it is. Ids derived within the address would differ from the ones the vocabulary was
 > seeded with, so the same slug made after sharing would name a second record. The space's own
-> record exists before the vocabulary and is the same on every agent, shared or not.
+> record exists before the vocabulary and is the same for everyone, shared or not.
 
 > **Why the two never collide.** Without a domain the list has an even number of elements (the
 > empty string, the entity, then a field and a value per field); with one it has an odd number. The
@@ -438,8 +438,8 @@ through the write check.
 
 Preconditions (`find` with `one`, `check`, strict `link`/`unlink`, `expect`) hold **on this replica,
 at the time they are evaluated** (or, for `expect`, at commit). They are not serialisable across
-agents: two agents on two replicas can each pass a check that their writes together break. An
-operation that needs a guarantee across agents cannot get it from this version of the format.
+people: two people on two replicas can each pass a check that their writes together break. An
+operation that needs a guarantee across people cannot get it from this version of the format.
 
 > **Why.** "All or nothing, here" is what every backend can promise, and is what a person pressing a
 > button needs; agreement across replicas is a property of the network beneath, not of the
@@ -455,7 +455,7 @@ ordered by this. An invocation whose args fail the [args check](#args) has no ke
 anyway.
 
 The key orders the runs **one host** starts, and nothing more. It is a queue in that host, not a
-lock in the dataset: another agent's runs, and the same agent's runs on another device, are not in
+lock in the dataset: another person's runs, and the same person's runs on another device, are not in
 it, and [Atomicity](#atomicity)'s rule on preconditions is all that covers them. Two devices pressing
 "react" at once can each find no reaction and each make one.
 
@@ -507,7 +507,7 @@ the real run gives them. Reconciling is therefore a matter of ids, not of resemb
 3. When the real run fails, the prediction is withdrawn.
 4. When it succeeds, each read keeps the prediction until that read's answer has moved: its records
    now say what was predicted (the real rows have arrived), or say something else than they did
-   when the run returned (another agent's write landed, and the real rows win). A backstop retires
+   when the run returned (another person's write landed, and the real rows win). A backstop retires
    a prediction no read ever answers.
 5. Predictions are about a dataset, and a host drops them when it stops showing that dataset.
 
@@ -559,7 +559,7 @@ A write the check refuses fails the operation with precondition `refused`, carry
 reason as its message, and (by [atomicity](#atomicity)) leaves nothing behind.
 
 **The check sees the transaction's own staged writes.** A write to a record the operation created
-earlier is judged against that staged record, with the agent who wrote it as its author; a write to a record it
+earlier is judged against that staged record, with the key that wrote it as its author; a write to a record it
 edited or deleted earlier is judged against the edit or the absence. Reads (`find`) do not see staged
 writes; the check does.
 
