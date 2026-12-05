@@ -3,7 +3,7 @@ import type { DatasetRef } from '@we/backend-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Answers, connectToFakeExecutor, wirePerspective } from '../tests/support/executorSocket';
-import { createAd4mDatasetLifecycle } from './lifecycleAdapter';
+import { createAd4mDatasetLifecycle, neighbourhoodUriOf } from './lifecycleAdapter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -717,5 +717,12 @@ describe('whenSynced', () => {
     const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
 
     await expect(lifecycle.whenSynced!('hood')).rejects.toThrow(/hood/);
+  });
+});
+
+describe('neighbourhoodUriOf', () => {
+  it('deletes an invisible inside the scheme and allows a dot in the id', () => {
+    expect(neighbourhoodUriOf('neighbourhood:/​/Qm.j')).toBe('neighbourhood://Qm.j');
+    expect(neighbourhoodUriOf('https://we.example/space/Qm.j')).toBe('neighbourhood://Qm.j');
   });
 });

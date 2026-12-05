@@ -19,6 +19,7 @@ import { ensureFileStorageLanguage } from './agentHelpers';
 import { rpcStatus } from './rpcStatus';
 
 const SCHEME = 'neighbourhood://';
+// Id charset mirrors `isSpaceId` in @we/app-shell (guestLink.ts); this package cannot import the shell.
 
 /**
  * The one URL this executor joins by, `neighbourhood://<id>`, from a bare id, that URL, or a WE share
@@ -27,7 +28,7 @@ const SCHEME = 'neighbourhood://';
  * to find, and its error names the wrong problem.
  */
 export function neighbourhoodUriOf(input: string): string {
-  const raw = input.replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g, ' ').trim();
+  const raw = input.replace(/[\u00a0\u180e\u200b-\u200d\u2060\ufeff]/g, '').trim();
   let id: string | undefined = raw;
   if (/^https?:\/\//i.test(raw)) {
     try {
@@ -40,7 +41,7 @@ export function neighbourhoodUriOf(input: string): string {
   } else if (raw.toLowerCase().startsWith(SCHEME)) {
     id = raw.slice(SCHEME.length);
   }
-  if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
+  if (!id || !/^[A-Za-z0-9._-]{1,128}$/.test(id)) {
     throw new Error(
       `join: "${raw}" is not a neighbourhood address. Expected a share link, a neighbourhood:// address, or the id.`,
     );
