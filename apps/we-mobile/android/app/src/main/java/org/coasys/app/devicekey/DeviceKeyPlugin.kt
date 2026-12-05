@@ -124,8 +124,8 @@ class DeviceKeyPlugin : Plugin() {
   private val links = ConcurrentHashMap<String, Held>()
   /** The identity flows the page is in, by the id [startFlow] gave it. */
   private val flows = ConcurrentHashMap<String, IdentitySteps>()
-  /** Which document is loaded, from real loads only. */
-  private val document = CallerDocument()
+  /** Which document is loaded, from real loads only. A new one ends the flows of the old. */
+  private val document = CallerDocument(replaced = ::endFlows)
   /** The ticket a camera call was admitted under, by its callback id, until the scan returns. */
   private val scanTickets = ConcurrentHashMap<String, CallerDocument.Ticket>()
 
@@ -542,7 +542,7 @@ class DeviceKeyPlugin : Plugin() {
 
   override fun handleOnDestroy() {
     links.keys.toList().forEach { id -> links.remove(id)?.let { it.link.cancel(); it.link.close() } }
-    flows.keys.toList().forEach(::endFlow)
+    endFlows()
     super.handleOnDestroy()
   }
 
@@ -598,6 +598,11 @@ class DeviceKeyPlugin : Plugin() {
   /** Ends the flow a start's answer names. */
   private fun endStarted(answer: JSObject) {
     answer.getString("flow")?.let(::endFlow)
+  }
+
+  /** Ends every flow: the page that holds their ids, or the app, is going. */
+  private fun endFlows() {
+    flows.keys.toList().forEach(::endFlow)
   }
 
   /** Ends the flow [id] names, if it is still going. */

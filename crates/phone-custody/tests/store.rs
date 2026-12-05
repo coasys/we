@@ -8,6 +8,7 @@
 use std::cell::Cell;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 
@@ -158,6 +159,10 @@ struct PhoneHttp {
     refuse_with: AtomicU16,
     /// How many publishes were asked of the store, answered or not.
     append_tries: AtomicUsize,
+    /// A directory made when a publish is next refused here: a disk that fails from then on.
+    block_at_refusal: Mutex<Option<std::path::PathBuf>>,
+    /// The next publish reaches the store, and its answer is lost on the way back.
+    lose_answer: AtomicBool,
 }
 
 impl StoreTransport for PhoneHttp {
@@ -200,6 +205,9 @@ impl StoreTransport for PhoneHttp {
             || self.appends.lock().unwrap().len()
                 >= self.refuse_publish_after.load(Ordering::SeqCst);
         if append && refused {
+            if let Some(blocker) = self.block_at_refusal.lock().unwrap().take() {
+                std::fs::create_dir(blocker).unwrap();
+            }
             return Err(TransportError::Failed {
                 reason: "Software caused connection abort".into(),
             });
@@ -235,6 +243,11 @@ impl StoreTransport for PhoneHttp {
             .rt
             .block_on(route(&self.router, request))
             .map_err(|e| TransportError::Failed { reason: e.0 })?;
+        if append && self.lose_answer.swap(false, Ordering::SeqCst) {
+            return Err(TransportError::Failed {
+                reason: "Software caused connection abort".into(),
+            });
+        }
         Ok(StoreReply {
             status: reply.status,
             headers: reply
@@ -255,6 +268,8 @@ impl StoreTransport for PhoneHttp {
 #[derive(Default)]
 struct DeviceSealer {
     refuse_enc: AtomicBool,
+    /// Told of the next open of the device key.
+    sign_opened: Mutex<Option<Sender<()>>>,
 }
 
 impl Sealer for DeviceSealer {
@@ -265,6 +280,11 @@ impl Sealer for DeviceSealer {
         Ok(out)
     }
     fn open(&self, label: String, sealed: Vec<u8>) -> Result<Vec<u8>, SealError> {
+        if label == we_phone_custody::SIGN_LABEL {
+            if let Some(opened) = self.sign_opened.lock().unwrap().take() {
+                let _ = opened.send(());
+            }
+        }
         if self.refuse_enc.load(Ordering::SeqCst) && label == we_phone_custody::ENC_LABEL {
             return Err(SealError::Failed {
                 reason: "android.security.KeyStoreException: system error".into(),
@@ -397,6 +417,8 @@ fn phone(world: &World, protection: &str) -> Phone {
         appends: Mutex::new(Vec::new()),
         refuse_with: AtomicU16::new(0),
         append_tries: AtomicUsize::new(0),
+        block_at_refusal: Mutex::new(None),
+        lose_answer: AtomicBool::new(false),
     });
     let master = MasterKeystore::new(protection);
     let identity = open_identity(&keys, &http, &master);
@@ -2736,9 +2758,109 @@ fn a_declined_fingerprint_on_a_restore_publishes_nothing() {
     assert_eq!(first.identity.status().unwrap().master_index, Some(0));
 }
 
+// The restore is published and the phone's own enrolment is not: the flow waits for Try again,
+// and nothing else on the phone waits with it. A publish asked meanwhile gets the gate.
+#[test]
+fn a_restore_waiting_to_enrol_again_does_not_hold_the_publish_gate() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let steps = at_the_device_list(&phone, 61);
+    // The rotation and the revoke are published; the enrolment after them is refused.
+    phone.http.refuse_publish_after.store(2, Ordering::SeqCst);
+    let stopped = steps
+        .step(PhoneInput::LockOut {
+            key_ids: vec!["d1".into()],
+            name: Some("Pixel".into()),
+        })
+        .unwrap();
+    assert!(
+        matches!(stopped, PhoneScreen::RestoreNotLinked { .. }),
+        "{stopped:?}"
+    );
+    assert!(!steps.ended(), "the flow waits for the next try");
+
+    let identity = &phone.identity;
+    let answered = std::thread::scope(|scope| {
+        let (done, answer) = channel();
+        scope.spawn(move || done.send(identity.finish_pending()));
+        let answered = answer.recv_timeout(std::time::Duration::from_secs(10));
+        if answered.is_err() {
+            // Frees the gate, so the scope can join.
+            steps.cancel();
+        }
+        answered
+    });
+    assert!(matches!(answered, Ok(Ok(None))), "{answered:?}");
+
+    phone
+        .http
+        .refuse_publish_after
+        .store(usize::MAX, Ordering::SeqCst);
+    // The client's first retry may publish the add it kept and then refuse its own new claim
+    // (`already-linked`); the retry after it finds the phone in the log.
+    let mut restored = steps.step(PhoneInput::TryAgain).unwrap();
+    if matches!(restored, PhoneScreen::RestoreNotLinked { .. }) {
+        restored = steps.step(PhoneInput::TryAgain).unwrap();
+    }
+    assert!(
+        matches!(restored, PhoneScreen::Restored { .. }),
+        "{restored:?}"
+    );
+}
+
+/// Runs `second` while the publish `first` makes is held open in the transport: until that publish
+/// goes on, `second` neither answers nor gets a request to the store. It is given half a second to
+/// get through, were nothing keeping it out, counted from its start; with `opens_device_key`, from
+/// its open of the device key, which it does on its way to the publish gate.
+fn beside_a_held_publish<A: Send, B: Send>(
+    phone: &Phone,
+    opens_device_key: bool,
+    first: impl FnOnce() -> A + Send,
+    second: impl FnOnce() -> B + Send,
+) -> (A, B) {
+    let limit = std::time::Duration::from_secs(10);
+    let (entered, in_flight) = channel();
+    let (release, released) = channel();
+    *phone.http.hold_append.lock().unwrap() = Some((entered, released));
+    // `release` moves into the scope: a panic in it drops the sender, which frees the held
+    // publish before the scope joins its threads.
+    std::thread::scope(move |scope| {
+        let first = scope.spawn(first);
+        in_flight
+            .recv_timeout(limit)
+            .expect("the first call publishes");
+        let sent = phone.http.sent.load(Ordering::SeqCst);
+        let opened = opens_device_key.then(|| {
+            let (tell, opened) = channel();
+            *phone.sealer.sign_opened.lock().unwrap() = Some(tell);
+            opened
+        });
+        let second = scope.spawn(second);
+        if let Some(opened) = opened {
+            opened
+                .recv_timeout(limit)
+                .expect("the second call opens the device key");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(
+            !second.is_finished(),
+            "the second call answered while the first was publishing"
+        );
+        assert_eq!(
+            phone.http.sent.load(Ordering::SeqCst),
+            sent,
+            "the second call reached the store while the first was publishing"
+        );
+        release.send(()).unwrap();
+        (first.join().unwrap(), second.join().unwrap())
+    })
+}
+
 // A pending identity read from two places at once is published once: the publish is one at a
 // time, and the one that waited finds nothing left. The first publish is held open in the
-// transport, so the second call arrives while it runs, whatever the scheduler does.
+// transport while the second call runs.
 #[test]
 fn a_pending_identity_is_published_once_when_two_calls_finish_it_together() {
     let world = world();
@@ -2750,23 +2872,8 @@ fn a_pending_identity_is_published_once_when_two_calls_finish_it_together() {
     wait_ended(&steps);
     phone.http.refuse_publish.store(false, Ordering::SeqCst);
     let tried = phone.http.append_tries.load(Ordering::SeqCst);
-    let (entered, in_flight) = std::sync::mpsc::channel();
-    let (release, released) = std::sync::mpsc::channel();
-    *phone.http.hold_append.lock().unwrap() = Some((entered, released));
-    let identity = &phone.identity;
-    let (first, second) = std::thread::scope(|scope| {
-        let first = scope.spawn(|| identity.finish_pending());
-        in_flight
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .expect("the first call publishes");
-        let second = scope.spawn(|| identity.finish_pending());
-        // Time for the second call to publish too, were nothing keeping it out.
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        let waiting = !second.is_finished();
-        release.send(()).unwrap();
-        assert!(waiting, "the second call waits for the first");
-        (first.join().unwrap(), second.join().unwrap())
-    });
+    let finish = || phone.identity.finish_pending();
+    let (first, second) = beside_a_held_publish(&phone, true, finish, finish);
     assert!(matches!(first, Ok(Some(_))), "{first:?}");
     assert!(matches!(second, Ok(None)), "{second:?}");
     assert_eq!(phone.http.append_tries.load(Ordering::SeqCst), tried + 1);
@@ -2796,5 +2903,374 @@ fn an_incept_the_store_refused_for_good_is_not_published_again() {
         phone.http.append_tries.load(Ordering::SeqCst) - before,
         1,
         "the store is asked once"
+    );
+}
+
+/// A restore of the words of `spelled(entropy)` on `phone`, at its device list.
+fn at_the_device_list(phone: &Phone, entropy: u8) -> Arc<IdentitySteps> {
+    let steps = phone.identity.start_restore(false).unwrap();
+    steps.next().unwrap();
+    let listed = steps
+        .step(PhoneInput::TwelveWords {
+            words: spelled(entropy),
+        })
+        .unwrap();
+    assert!(
+        matches!(listed, PhoneScreen::RestoreDevices { .. }),
+        "{listed:?}"
+    );
+    steps
+}
+
+fn lock_out(steps: &IdentitySteps, key_ids: &[&str]) -> Result<PhoneScreen, PhoneKeyError> {
+    steps.step(PhoneInput::LockOut {
+        key_ids: key_ids.iter().map(|k| k.to_string()).collect(),
+        name: Some("Pixel".into()),
+    })
+}
+
+fn name_it(steps: &IdentitySteps) -> Result<PhoneScreen, PhoneKeyError> {
+    steps.step(PhoneInput::NameDevice {
+        name: Some("Pixel".into()),
+    })
+}
+
+// A make waits at its name while a restore waits at its device list, and the make publishes
+// first. Both go through one gate: the restore waits, then finds the phone in the new identity
+// and publishes nothing of its own.
+#[test]
+fn a_restore_waits_for_a_fresh_make_that_is_publishing_and_does_not_rotate() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let (make, _) = made_to_name(&phone);
+    let restore = at_the_device_list(&phone, 61);
+    let (made, locked) = beside_a_held_publish(
+        &phone,
+        false,
+        || name_it(&make),
+        || lock_out(&restore, &["d1"]),
+    );
+    let Ok(PhoneScreen::IdentityReady { did, .. }) = made else {
+        panic!("the make ends with its identity: {made:?}");
+    };
+    assert!(
+        matches!(&locked, Err(PhoneKeyError::AlreadyJoined { did: d }) if *d == did),
+        "{locked:?}"
+    );
+    assert_eq!(
+        phone.http.appends.lock().unwrap().len(),
+        1,
+        "the make's alone"
+    );
+}
+
+// The other order: the restore is publishing its rotation when the make is named. The make waits,
+// then finds the phone restored and publishes nothing.
+#[test]
+fn a_fresh_make_waits_for_a_restore_that_is_publishing() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let (make, _) = made_to_name(&phone);
+    let restore = at_the_device_list(&phone, 61);
+    let (restored, made) = beside_a_held_publish(
+        &phone,
+        false,
+        || lock_out(&restore, &["d1"]),
+        || name_it(&make),
+    );
+    assert!(
+        matches!(&restored, Ok(PhoneScreen::Restored { did: d, .. }) if *d == did),
+        "{restored:?}"
+    );
+    assert!(
+        matches!(&made, Err(PhoneKeyError::AlreadyJoined { did: d }) if *d == did),
+        "{made:?}"
+    );
+}
+
+// A restore holds a published rotation and waits to retry its revoke: the phone is in no log yet,
+// and its key is promised to that restore. No make, restore or join takes it meanwhile, a make
+// that was already open included.
+#[test]
+fn nothing_else_takes_the_phone_key_while_a_restore_waits_to_revoke() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let offer = world
+        .on(LinkFlow::open(
+            &laptop.exec,
+            &laptop.vault,
+            &did,
+            OfferKind::Device,
+            None,
+            STORE_URL,
+            &SystemClock,
+            &OsRandom,
+        ))
+        .unwrap()
+        .link();
+    let (make, _) = made_to_name(&phone);
+    let restore = at_the_device_list(&phone, 61);
+    phone.http.refuse_publish_after.store(1, Ordering::SeqCst);
+    let stopped = lock_out(&restore, &["d1"]).unwrap();
+    assert!(
+        matches!(stopped, PhoneScreen::RotatedNotRevoked { .. }),
+        "{stopped:?}"
+    );
+    phone
+        .http
+        .refuse_publish_after
+        .store(usize::MAX, Ordering::SeqCst);
+    let published = phone.http.appends.lock().unwrap().len();
+
+    let made = name_it(&make);
+    assert!(
+        matches!(&made, Ok(PhoneScreen::MakeStopped { pending: false, reason, .. }) if reason.contains("restore")),
+        "{made:?}"
+    );
+    let refused = |e: &PhoneKeyError| matches!(e, PhoneKeyError::Refused { reason } if reason.contains("restore"));
+    let another = phone.identity.start_make(false).err();
+    assert!(another.as_ref().is_some_and(refused), "{another:?}");
+    let again = phone.identity.start_restore(false).err();
+    assert!(again.as_ref().is_some_and(refused), "{again:?}");
+    let claim = phone.keys.prepare_claim(offer.clone(), None).err();
+    assert!(claim.as_ref().is_some_and(refused), "{claim:?}");
+    assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+
+    let restored = restore.step(PhoneInput::TryAgain);
+    assert!(
+        matches!(&restored, Ok(PhoneScreen::Restored { did: d, .. }) if *d == did),
+        "{restored:?}"
+    );
+}
+
+// A restore the person gives up lets go of the phone's key.
+#[test]
+fn a_cancelled_restore_gives_the_phone_key_back() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let restore = at_the_device_list(&phone, 61);
+    phone.http.refuse_publish_after.store(1, Ordering::SeqCst);
+    lock_out(&restore, &["d1"]).unwrap();
+    restore.cancel();
+    wait_ended(&restore);
+    let first = phone.identity.start_make(false).unwrap().next();
+    assert!(
+        matches!(first, Ok(PhoneScreen::ShowWords { .. })),
+        "{first:?}"
+    );
+}
+
+/// The incepts `phone`'s master-key file keeps.
+fn kept_incepts(phone: &Phone) -> usize {
+    let file = std::fs::read(phone.dir.path().join("master-keys.json")).unwrap();
+    let file: Value = serde_json::from_slice(&file).unwrap();
+    file["incepts"].as_array().map_or(0, Vec::len)
+}
+
+/// A restore with a make pending whose revoke is refused, on a disk that fails from that moment,
+/// so the pending identity cannot be dropped: the steps and what blocks the master-key file.
+fn a_revoke_to_retry_with_the_cleanup_failed(
+    phone: &Phone,
+) -> (Arc<IdentitySteps>, std::path::PathBuf) {
+    let steps = at_the_device_list_with_a_make_pending(phone);
+    let blocker = phone.dir.path().join("master-keys.json.tmp");
+    *phone.http.block_at_refusal.lock().unwrap() = Some(blocker.clone());
+    phone.http.refuse_publish_after.store(1, Ordering::SeqCst);
+    let stopped = lock_out(&steps, &["d1"]);
+    assert!(
+        matches!(stopped, Ok(PhoneScreen::RotatedNotRevoked { .. })),
+        "{stopped:?}"
+    );
+    phone
+        .http
+        .refuse_publish_after
+        .store(usize::MAX, Ordering::SeqCst);
+    assert_eq!(kept_incepts(phone), 1, "not dropped");
+    (steps, blocker)
+}
+
+// The pending identity cannot be dropped after the rotation: the revoke retry stays, the pending
+// identity is not published meanwhile, and the retry drops it once the disk writes again.
+#[test]
+fn a_failed_cleanup_keeps_the_revoke_retry_and_the_pending_make_unpublished() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let (steps, blocker) = a_revoke_to_retry_with_the_cleanup_failed(&phone);
+    let published = phone.http.appends.lock().unwrap().len();
+    assert_eq!(phone.identity.pending_identity().unwrap(), None);
+    let finished = phone.identity.finish_pending();
+    assert!(finished.is_err(), "{finished:?}");
+    assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+
+    std::fs::remove_dir(&blocker).unwrap();
+    let restored = steps.step(PhoneInput::TryAgain);
+    assert!(
+        matches!(&restored, Ok(PhoneScreen::Restored { did: d, revoked, .. }) if *d == did && revoked == &["d1"]),
+        "{restored:?}"
+    );
+    assert_eq!(kept_incepts(&phone), 0, "dropped on the retry");
+}
+
+// The person gives that restore up instead: the replaced identity is still not published, and is
+// dropped when the app next asks for it to be finished.
+#[test]
+fn a_pending_make_a_restore_replaced_is_never_published_after_the_restore_is_gone() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let (steps, blocker) = a_revoke_to_retry_with_the_cleanup_failed(&phone);
+    steps.cancel();
+    wait_ended(&steps);
+    std::fs::remove_dir(&blocker).unwrap();
+    let published = phone.http.appends.lock().unwrap().len();
+    assert_eq!(phone.identity.finish_pending().unwrap(), None);
+    assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+    assert_eq!(kept_incepts(&phone), 0);
+}
+
+/// A make on `phone` whose publish reached the store and whose answer did not reach the phone,
+/// then left: the store lists the phone's key, the key file names no identity, and only
+/// `master-keys.json` says the person chose that log. No record was written, so no head mark.
+/// Answers the identity and its words.
+fn made_and_not_recorded(phone: &Phone) -> (String, String) {
+    let (steps, words) = made_to_name(phone);
+    phone.http.lose_answer.store(true, Ordering::SeqCst);
+    let Ok(PhoneScreen::MakeStopped { did: Some(did), .. }) = name_it(&steps) else {
+        panic!("the publish's answer is lost");
+    };
+    phone.http.lose_answer.store(false, Ordering::SeqCst);
+    steps.cancel();
+    wait_ended(&steps);
+    (did, words.join(" "))
+}
+
+// The master-key file is lost on a phone whose key a log lists and whose key file names none:
+// what the person chose here cannot be read, so the restore asks for the words, and the identity
+// they name is the one that may list the key. Words of another identity are refused.
+#[test]
+fn a_lost_master_key_file_is_restored_by_the_words_that_name_the_log() {
+    let world = world();
+    let other = computer(&world, 2);
+    create(&world, &other, 62);
+    let phone = phone(&world, "strongbox");
+    let (did, words) = made_and_not_recorded(&phone);
+    std::fs::remove_file(phone.dir.path().join("master-keys.json")).unwrap();
+    let (keys, identity) = reopened(&phone);
+    let published = phone.http.appends.lock().unwrap().len();
+
+    let steps = identity.start_restore(false).unwrap();
+    let first = steps.next();
+    assert!(
+        matches!(first, Ok(PhoneScreen::EnterWords { .. })),
+        "{first:?}"
+    );
+    let wrong = steps.step(PhoneInput::TwelveWords { words: spelled(62) });
+    assert!(
+        matches!(&wrong, Err(PhoneKeyError::Refused { reason }) if reason.contains("didn't set up")),
+        "{wrong:?}"
+    );
+    assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+    assert_eq!(keys.status().identity, None);
+
+    let steps = identity.start_restore(false).unwrap();
+    steps.next().unwrap();
+    steps.step(PhoneInput::TwelveWords { words }).unwrap();
+    let restored = lock_out(&steps, &[]);
+    assert!(
+        matches!(&restored, Ok(PhoneScreen::Restored { did: d, key_id, .. }) if *d == did && key_id == "d1"),
+        "{restored:?}"
+    );
+    assert_eq!(keys.status().identity.unwrap().did, did);
+    assert_eq!(identity.status().unwrap().master_index, Some(1));
+}
+
+// The same loss on a phone another device has since removed: the words name its log, which lists
+// the key as revoked, and the restore stops before it rotates anything.
+#[test]
+fn a_lost_master_key_file_does_not_bring_back_a_removed_phone() {
+    let world = world();
+    let removed_phone = phone(&world, "strongbox");
+    let (_, words) = made_and_not_recorded(&removed_phone);
+    let tablet = phone(&world, "strongbox");
+    let steps = tablet.identity.start_restore(false).unwrap();
+    steps.next().unwrap();
+    steps
+        .step(PhoneInput::TwelveWords {
+            words: words.clone(),
+        })
+        .unwrap();
+    // The removed phone is the identity's first device.
+    lock_out(&steps, &["d1"]).unwrap();
+
+    std::fs::remove_file(removed_phone.dir.path().join("master-keys.json")).unwrap();
+    let (_, identity) = reopened(&removed_phone);
+    let steps = identity.start_restore(false).unwrap();
+    steps.next().unwrap();
+    // The tablet's restore replaced the master, so the phone's words are the old ones of the
+    // same identity.
+    let refused = steps.step(PhoneInput::TwelveWords { words });
+    assert!(
+        matches!(&refused, Err(PhoneKeyError::Refused { reason }) if reason == we_phone_custody::REMOVED),
+        "{refused:?}"
+    );
+}
+
+// The app publishes the pending identity while the make's retry screen is open: the retry says the
+// identity is ready, on the screen a make shows after a failed publish and on the one a later make
+// opens with.
+#[test]
+fn a_retry_after_the_app_published_the_make_reports_the_identity() {
+    let world = world();
+    for reopened_make in [false, true] {
+        let phone = phone(&world, "strongbox");
+        let (mut steps, _) = made_to_name(&phone);
+        phone.http.refuse_publish.store(true, Ordering::SeqCst);
+        let stopped = name_it(&steps);
+        assert!(
+            matches!(stopped, Ok(PhoneScreen::MakeStopped { pending: true, .. })),
+            "{stopped:?}"
+        );
+        if reopened_make {
+            steps.cancel();
+            wait_ended(&steps);
+            steps = phone.identity.start_make(false).unwrap();
+            steps.next().unwrap();
+        }
+        phone.http.refuse_publish.store(false, Ordering::SeqCst);
+        let did = phone.identity.finish_pending().unwrap().unwrap();
+        let ready = steps.step(PhoneInput::TryAgain);
+        assert!(
+            matches!(&ready, Ok(PhoneScreen::IdentityReady { did: d, key_id, .. }) if *d == did && key_id == "d1"),
+            "{reopened_make}: {ready:?}"
+        );
+    }
+}
+
+// The store took the make's publish and the answer was lost: the log lists the phone's key, which
+// is this make's own, and the retry finishes it.
+#[test]
+fn a_make_whose_publish_answer_was_lost_is_finished_on_try_again() {
+    let world = world();
+    let phone = phone(&world, "strongbox");
+    let (steps, _) = made_to_name(&phone);
+    phone.http.lose_answer.store(true, Ordering::SeqCst);
+    let PhoneScreen::MakeStopped { did, .. } = name_it(&steps).unwrap() else {
+        panic!("the publish was not answered");
+    };
+    let ready = steps.step(PhoneInput::TryAgain);
+    assert!(
+        matches!(&ready, Ok(PhoneScreen::IdentityReady { did: d, .. }) if Some(d) == did.as_ref()),
+        "{ready:?}"
     );
 }

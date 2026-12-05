@@ -15,7 +15,8 @@
  * recent-apps thumbnail) from before the flow starts until the page leaves. The mark is not cleared
  * when the next screen comes: this side answers a screen before the window draws it, so the words
  * would still be in the page. It is cleared in `cancel` and `finish`, which the window calls
- * after it has blanked its screen (`blankedBefore` in `@we/identity-window`), and in `gone`, which
+ * after it has blanked its screen (`blankThen` in `@we/identity-window`) and which clear it only
+ * once a frame shows it blank, and in `gone`, which
  * the page calls on `pagehide` after it has emptied itself. The page keeps no
  * copy: the screens pass to the window and are not held here, the inputs go to the plugin in the step that reads them, and nothing is
  * logged, put on the clipboard, in the address or in storage. The window clears its word fields
@@ -323,11 +324,14 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   }
 
   /**
-   * Leaves the page: no flow left running, and the window no longer secure. The window has blanked
-   * its screen before it calls `cancel` or `finish`, so no word is in the page when the mark goes.
+   * Leaves the page: no flow left running, and the window no longer secure. The flow ends at once.
+   * The window has blanked its screen before it calls `cancel` or `finish`, and the mark goes only
+   * after `drawn`, the frame that shows it blank: until then the words may still be on the screen.
+   * A page that draws no frame keeps its mark, and `gone` clears it when the page goes.
    */
-  async function leaving(outcome: PhoneOutcome): Promise<void> {
+  async function leaving(outcome: PhoneOutcome, drawn: Promise<void>): Promise<void> {
     await endFlow();
+    await drawn;
     await setSecure(false).catch(() => undefined);
     deps.leave(outcome);
   }
@@ -572,14 +576,14 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     deviceNoun: 'phone',
     start: () => guarded(begin),
     step: (input) => guarded(() => advance(input)),
-    async cancel() {
+    async cancel(drawn) {
       await endLink();
-      await leaving('cancelled');
+      await leaving('cancelled', drawn);
       // A phone joins with its own key and claims nothing: its cancel always ends the step.
       return null;
     },
-    finish() {
-      return leaving(last === 'failed' ? 'failed' : 'done');
+    finish(drawn) {
+      return leaving(last === 'failed' ? 'failed' : 'done', drawn);
     },
     async gone() {
       await endLink();

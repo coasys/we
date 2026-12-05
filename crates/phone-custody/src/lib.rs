@@ -35,6 +35,7 @@ mod steps;
 mod vault;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ed25519_dalek::SigningKey;
@@ -216,6 +217,21 @@ pub struct DeviceKeys {
     path: PathBuf,
     sealer: Arc<dyn Sealer>,
     file: Mutex<Option<KeyFile>>,
+    /// Set while a [`KeyPromise`] lives.
+    promised: AtomicBool,
+}
+
+/// This phone's key, promised to one restore: held from the restore's last check, before it
+/// publishes its rotation, until the flow ends. Between those the phone can be in no log while
+/// the rotation stands (a revoke or an enrolment waiting for another try), and the store takes a
+/// key into one log only, so no make, publish of a kept identity, other restore or join may take
+/// it meanwhile. Dropped with the flow, however it ends.
+pub(crate) struct KeyPromise(Arc<DeviceKeys>);
+
+impl Drop for KeyPromise {
+    fn drop(&mut self) {
+        self.0.promised.store(false, Ordering::SeqCst);
+    }
 }
 
 /// Calls [`Sealer::wipe`] when dropped: after a seed is copied out, whether or not what follows
@@ -240,6 +256,7 @@ impl DeviceKeys {
             path,
             sealer,
             file: Mutex::new(file),
+            promised: AtomicBool::new(false),
         }))
     }
 
@@ -295,6 +312,9 @@ impl DeviceKeys {
         if let Some(member) = file.membership() {
             return Err(PhoneKeyError::AlreadyJoined { did: member.did });
         }
+        // Under the key file's lock, as a promise is made: a claim is either kept before the
+        // restore looks for one, or refused here.
+        self.check_key_not_promised()?;
         let offer = claim::parse_offer(&link)?;
         let sign = self.signing_key(file)?;
         let (prepared, pending) = claim::prepare(&offer, &sign, &file.enc, hint)?;
@@ -342,6 +362,24 @@ pub(crate) struct DeviceParts {
 }
 
 impl DeviceKeys {
+    /// `Refused` while a restore holds this phone's key ([`KeyPromise`]).
+    pub(crate) fn check_key_not_promised(&self) -> Result<(), PhoneKeyError> {
+        if self.promised.load(Ordering::SeqCst) {
+            return Err(PhoneKeyError::Refused {
+                reason: "A restore on this phone isn't finished. Finish or cancel it first.".into(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Promises this phone's key to a restore; `Refused` while another holds it.
+    pub(crate) fn promise_key(self: &Arc<Self>) -> Result<KeyPromise, PhoneKeyError> {
+        let _file = self.lock();
+        self.check_key_not_promised()?;
+        self.promised.store(true, Ordering::SeqCst);
+        Ok(KeyPromise(self.clone()))
+    }
+
     pub(crate) fn parts(&self) -> Result<DeviceParts, PhoneKeyError> {
         let guard = self.lock();
         let file = guard.as_ref().ok_or(PhoneKeyError::NoKeys)?;

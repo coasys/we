@@ -261,7 +261,7 @@ const firstRun = screen('base__first-run', [
       'Link to another device',
       {
         computer: 'Show a code to scan on a device that has your master key.',
-        phone: 'Enter the code from a device that has your master key.',
+        phone: 'Enter the code from a computer that has your master key.',
       },
       'linkIdentity',
     ),

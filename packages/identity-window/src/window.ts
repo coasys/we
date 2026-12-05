@@ -16,7 +16,7 @@ import './identity.css';
 import brand from 'virtual:we-identity-brand';
 
 import {
-  blankedBefore,
+  blankThen,
   BOT_ACTIONS,
   BOT_DAYS_DEFAULT,
   BOT_DAYS_MAX,
@@ -50,11 +50,13 @@ export interface IdentityTransport {
   /**
    * Ends the step and closes the window: `null`. A step that could not be ended (a new device that had
    * already joined, a cancel the identity service did not confirm) answers the screen to show instead,
-   * and the window stays. The window's screen is blank, and drawn so, before this is called.
+   * and the window stays. The window's screen is blank before this is called, and `drawn` resolves
+   * once a frame shows it so (never while the page is hidden): the step is ended at once, and only
+   * what would show the screen to others (a screenshot) waits for `drawn`.
    */
-  cancel(): Promise<Screen | null>;
-  /** Closes the window after the step's last screen. The screen is blank before this is called. */
-  finish(): Promise<void>;
+  cancel(drawn: Promise<void>): Promise<Screen | null>;
+  /** Closes the window after the step's last screen. As [`cancel`](IdentityTransport.cancel) for `drawn`. */
+  finish(drawn: Promise<void>): Promise<void>;
   /**
    * Reads a QR code with the device's camera: the text of one that starts with `prefix`, or `null`
    * when the person closed the camera. Rejects with why the camera could not be used. Absent where
@@ -243,8 +245,9 @@ const step = (input: StepInput, clear: HTMLInputElement[] = [], live: HTMLButton
   are off, and a second click answers the cancel already sent rather than sending another. A cancel
   ends the turn of the step that runs: its answer, if one comes, is not drawn.
 
-  Both blank the screen first, and wait for a frame that shows it blank: on the phone the host then
-  lets screenshots in again, and the words must not be on the screen then.
+  Both blank the screen first and call the host at once, with the promise of a frame that shows it
+  blank: the phone's host ends the step straight away and lets screenshots in again only after that
+  frame, for the words must not be on the screen then.
 */
 function blank() {
   if (offerTimer !== undefined) {
@@ -267,12 +270,11 @@ const page: PageFrames = {
     document.addEventListener('visibilitychange', seen);
   },
   frame: (then) => void requestAnimationFrame(() => then()),
-  after: (ms, then) => void window.setTimeout(then, ms),
 };
 
-async function leave(call: () => Promise<Screen | null | void>) {
+async function leave(call: (drawn: Promise<void>) => Promise<Screen | null | void>) {
   try {
-    const instead = await blankedBefore(blank, () => painted(page), call);
+    const instead = await blankThen(blank, () => painted(page), call);
     if (instead) draw(instead);
   } catch (error) {
     draw({ screen: 'failed', message: String(error) });
@@ -282,9 +284,9 @@ async function leave(call: () => Promise<Screen | null | void>) {
 const cancel = oneAtATime(() => {
   turn.mark();
   for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
-  return leave(() => host.cancel());
+  return leave((drawn) => host.cancel(drawn));
 });
-const finish = () => void leave(() => host.finish());
+const finish = () => void leave((drawn) => host.finish(drawn));
 
 function textField(label: string, value = '', placeholder = ''): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'text', autocomplete: 'off', placeholder });

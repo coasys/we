@@ -633,6 +633,10 @@ pub struct PhoneVault {
     allow_weak: Mutex<Vec<ThreadId>>,
     /// The publishes of this vault's pending incepts: one at a time, a refusal for good remembered.
     publishing: we_identity_steps::PublishGate,
+    /// The pending incepts (by scid) a restore's published rotation replaced: never published,
+    /// and dropped at the next look if the drop failed. In memory, for a vault that cannot be
+    /// written has nowhere else to keep it.
+    replaced: Mutex<BTreeSet<String>>,
 }
 
 impl PhoneVault {
@@ -650,6 +654,7 @@ impl PhoneVault {
             lock: Mutex::new(()),
             allow_weak: Mutex::new(Vec::new()),
             publishing: we_identity_steps::PublishGate::new(),
+            replaced: Mutex::new(BTreeSet::new()),
         })
     }
 
@@ -672,10 +677,33 @@ impl PhoneVault {
     }
 
     /// [`chosen`](Self::chosen) as a restore reads it before it has the words: a restore is the
-    /// way back from a lost `master-keys.json`, and a file that is gone has no choice left to
-    /// read. Writes nothing.
-    pub(crate) fn chosen_for_restore(&self) -> Result<Vec<String>, VaultError> {
-        Ok(self.held(true)?.file.chosen.iter().cloned().collect())
+    /// way back from a lost `master-keys.json`. `None` when that file was written and is gone:
+    /// what the person chose here before cannot be read. Writes nothing.
+    pub(crate) fn chosen_for_restore(&self) -> Result<Option<Vec<String>>, VaultError> {
+        let held = self.held(true)?;
+        let there = self
+            .dir
+            .join(MASTER_FILE_NAME)
+            .try_exists()
+            .map_err(unavailable)?;
+        let readable = there || !held.marker.written;
+        Ok(readable.then(|| held.file.chosen.iter().cloned().collect()))
+    }
+
+    /// Keeps that the pending incept of `scid` is never to be published.
+    pub(crate) fn replace_incept(&self, scid: &str) {
+        self.replaced_incepts().insert(scid.to_string());
+    }
+
+    /// Whether the pending incept of `scid` is never to be published.
+    pub(crate) fn is_replaced(&self, scid: &str) -> bool {
+        self.replaced_incepts().contains(scid)
+    }
+
+    fn replaced_incepts(&self) -> MutexGuard<'_, BTreeSet<String>> {
+        self.replaced
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The gate this vault's pending incepts are published through.

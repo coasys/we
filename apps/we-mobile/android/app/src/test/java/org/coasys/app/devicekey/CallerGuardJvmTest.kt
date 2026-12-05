@@ -241,6 +241,24 @@ class CallerGuardJvmTest {
   }
 
   @Test
+  fun aNewDocumentReleasesWhatTheOldOneHeld() {
+    var releases = 0
+    val doc = CallerDocument { releases++ }
+    doc.load(identity)
+    assertEquals(1, releases)
+    val ticket = doc.admit(identityOnly = true)!!
+    // The page goes before a step admitted under it runs: nothing of it is waited for to release
+    // what it held.
+    doc.started(identity)
+    assertEquals(2, releases)
+    assertFalse(doc.holds(ticket))
+    // The rest of the same load, and a change of the address that loads nothing, release nothing.
+    doc.commit(identity)
+    doc.finished(identity)
+    assertEquals(2, releases)
+  }
+
+  @Test
   fun aNewLoadVoidsAPendingCall() {
     val doc = CallerDocument()
     doc.load(identity)

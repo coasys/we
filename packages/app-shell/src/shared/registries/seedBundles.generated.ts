@@ -34670,7 +34670,7 @@ export const seedBundles: Bundle[] = [
                                       props: { variant: 'footnote', color: 'text-muted' },
                                       children: [
                                         {
-                                          $: "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a device that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note",
+                                          $: "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note",
                                         },
                                       ],
                                     },

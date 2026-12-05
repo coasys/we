@@ -27,9 +27,12 @@ package org.coasys.app.devicekey
  * voids. A native operation already running is not stopped by it; only its result is refused. A
  * back or forward to another document is a start like any other.
  *
+ * What a document left open in the app (an identity flow, with the words it holds) goes with it:
+ * every start calls [replaced], so nothing waits for a call of the old page to be refused.
+ *
  * Pure and synchronised, so the rule is tested on the JVM.
  */
-class CallerDocument {
+class CallerDocument(private val replaced: () -> Unit = {}) {
   /** The document a call was admitted against. */
   class Ticket internal constructor(internal val generation: Long)
 
@@ -42,12 +45,15 @@ class CallerDocument {
   private var drainedGeneration = -1L
 
   /** A real document load began; [url] is the address the navigation is for. */
-  @Synchronized
   fun started(url: String?) {
-    generation += 1
-    document = url
-    committed = false
-    finished = false
+    synchronized(this) {
+      generation += 1
+      document = url
+      committed = false
+      finished = false
+    }
+    // Outside the lock: it cancels flows, whose threads may be asking [holds].
+    replaced()
   }
 
   /**

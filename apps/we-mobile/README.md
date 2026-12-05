@@ -215,7 +215,15 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     then joins the phone. Just before the rotation the phone checks again that it has joined no
     identity while the screens waited; a restore that publishes gives up an identity made on the
     phone and never published. A restore with the right words also recovers a phone whose master
-    key file was lost, but not one that lost a key log's head mark with it.
+    key file was lost, but not one that lost a key log's head mark with it. Such a phone may be
+    listed in a log already: it is asked for the words first, and goes on only when they name the
+    identity that lists it and have not removed it.
+
+  Two rules keep the phone's key out of two logs. Every publish that puts it into one (a make, a
+  pending make, a restore's rotation, the revoke's retry and the enrolment) holds one gate, with
+  the last check of what the phone has joined under it, and lets it go while a screen waits. From
+  that check in a restore until its flow ends, the phone starts no make, restore, link or pending
+  publish ("A restore on this phone isn't finished. Finish or cancel it first.").
   - **Replace:** the 12 words are typed and the next master key is kept here. The other devices
     that keep the master key are sent it.
 
@@ -258,7 +266,9 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
 
   The window is secure from before the flow starts (so before the plugin makes a word) until the
   first screen that neither shows nor asks for the words, and is cleared when the page leaves
-  (Done, Close or Cancel), which also cancels a flow still open. If it cannot be made secure, the
+  (Done, Close or Cancel). Leaving cancels a flow still open at once, and the window stays secure
+  until a frame with the blank screen has been drawn; a page that draws none stays secure until it
+  is gone. A flow also ends as soon as its page is replaced by another load. If it cannot be made secure, the
   page shows no words and asks for none (`NOT_SECURE`). The transport keeps only the last screen's
   name, never a screen, and the window clears its word fields when another screen is drawn.
 

@@ -92,10 +92,15 @@ pub fn refused_for_good(e: &ClientError, did: &str) -> Option<Refused> {
                 key_taken: false,
             })
         }
-        ClientError::Rpc(e) if e.code == 400 || e.code == 403 => Some(Refused {
-            message: format!("The identity store refused {did}: {}", e.message),
-            key_taken: false,
-        }),
+        // `403 pow`: the store's cost went up past the proof sent. The next try reads it again.
+        ClientError::Rpc(e)
+            if e.code == 400 || (e.code == 403 && e.message != "forbidden: \"pow\"") =>
+        {
+            Some(Refused {
+                message: format!("The identity store refused {did}: {}", e.message),
+                key_taken: false,
+            })
+        }
         ClientError::Fold(why) => Some(Refused {
             message: format!("The identity kept here for {did} does not check out ({why})."),
             key_taken: false,
@@ -117,8 +122,23 @@ pub fn own_pending(vault: &dyn Vault, device_key: &str) -> Result<Option<Event>,
     }))
 }
 
-/// While it lives, no publish through its [`PublishGate`] runs ([`PublishGate::hold`]).
-pub struct Held<'a>(#[allow(dead_code)] futures_util::lock::MutexGuard<'a, ()>);
+/// While it lives, no publish through its [`PublishGate`] runs but its own
+/// ([`PublishGate::hold`], [`Held::finish`]).
+pub struct Held<'a> {
+    gate: &'a PublishGate,
+    _one: futures_util::lock::MutexGuard<'a, ()>,
+}
+
+impl Held<'_> {
+    /// [`PublishGate::finish`] for the holder, which keeps the gate for what follows the publish.
+    pub async fn finish<R: ExecutorRpc>(
+        &self,
+        executor: &ViaExecutor<R>,
+        vault: &dyn Vault,
+    ) -> Result<Option<Created>, PublishError> {
+        self.gate.finish_locked(executor, vault).await
+    }
+}
 
 /// One vault's publishes of its kept incepts: one at a time, with what the store refused for good
 /// remembered. See the module's docs.
@@ -146,8 +166,7 @@ impl PublishGate {
         executor: &ViaExecutor<R>,
         vault: &dyn Vault,
     ) -> Result<Option<Created>, PublishError> {
-        let _one = self.one_at_a_time.lock().await;
-        self.finish_locked(executor, vault).await
+        self.hold().await.finish(executor, vault).await
     }
 
     /// [`finish`](Self::finish) for a read of the identity's state: skipped while a publish is
@@ -169,7 +188,10 @@ impl PublishGate {
     /// dropped: for a step that checks what this device is in and then publishes something no kept
     /// incept may be published beside. Never held while a person is waited for.
     pub async fn hold(&self) -> Held<'_> {
-        Held(self.one_at_a_time.lock().await)
+        Held {
+            gate: self,
+            _one: self.one_at_a_time.lock().await,
+        }
     }
 
     /// Forgets what the store said about `scid`: the incept is discarded, or is to be tried afresh.
@@ -248,5 +270,31 @@ impl PublishGate {
             }
             Ok(created) => Ok(created),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ad4m_identity_client::RpcError;
+
+    use super::*;
+
+    fn forbidden(message: &str) -> ClientError {
+        ClientError::Rpc(RpcError {
+            code: 403,
+            message: message.into(),
+        })
+    }
+
+    // A store whose cost went up between the read and the append refuses the proof: the next try
+    // reads the cost again, so the refusal is never remembered.
+    #[test]
+    fn a_refused_proof_of_work_is_not_a_refusal_for_good() {
+        let did = "did:scid:coasys:1:abc";
+        assert_eq!(
+            refused_for_good(&forbidden("forbidden: \"pow\""), did),
+            None
+        );
+        assert!(refused_for_good(&forbidden("forbidden: \"signer\""), did).is_some());
     }
 }

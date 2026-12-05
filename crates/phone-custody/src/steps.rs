@@ -40,6 +40,19 @@
 //! without them, and [`PhoneIdentity::start_make`] does so before it makes anything new: its
 //! first screen says the identity is not published, and the publish runs on its try again, with
 //! the flow there to be cancelled.
+//!
+//! **One log per phone key.** The store takes a device key into one log, so:
+//!
+//! - Every publish that puts the phone's key into a log (a fresh make, a pending make, a restore's
+//!   rotation, the revoke's retry, the enrolment) holds the vault's publish gate, from the last check
+//!   of what the phone has joined to the key file's record. It is never held while a screen waits.
+//! - From a restore's last check until its flow ends, the phone's key is promised to it: no new
+//!   make, restore, claim or pending publish starts.
+//! - A restore that publishes its rotation gives up a make this phone never published. It is marked
+//!   first and then dropped, so a drop that fails leaves it unpublished and the restore goes on.
+//! - With the master-key file lost nothing says what was chosen here, so a restore asks for the
+//!   words before it refuses a log that lists the phone's key, and goes on only when they name that
+//!   log and it has not removed the key.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -63,10 +76,11 @@ use we_identity_steps::{
 use zeroize::Zeroizing;
 
 use crate::identity::{
-    kind_name, phone_error, rejoin_among, rpc, vault_error, Executor, Parts, PhoneIdentity,
+    kind_name, log_of, phone_error, rejoin_among, rpc, vault_error, Executor, Parts, PhoneIdentity,
+    REMOVED,
 };
 use crate::vault::PhoneVault;
-use crate::PhoneKeyError;
+use crate::{DevicePublic, PhoneKeyError};
 
 /// What a hand-over note says about a push that did not reach a device yet. The push stays listed
 /// and goes again after a later take, answer or revoke, but no screen offers to send it by itself
@@ -665,14 +679,24 @@ fn own_pending(vault: &PhoneVault, device_key: &str) -> Result<Option<Event>, Va
 }
 
 /// Publishes an identity this phone made and has not published yet, and records it in the key
-/// file. `None` when there is none. An incept kept for a key that speaks for another identity
-/// now can never be published, and is dropped. No prompt: the incept is signed already.
+/// file, both under the publish gate. `None` when there is none, or when a restore replaced it.
+/// `Refused` when one is pending while a restore holds this phone's key. An incept kept for a key
+/// that speaks for another identity now can never be published, and is dropped. No prompt: the
+/// incept is signed already.
 pub(crate) fn finish_pending(
     parts: &Parts,
     vault: &PhoneVault,
     exec: &Executor,
 ) -> Result<Option<Created>, PhoneKeyError> {
-    match block_on(vault.publishing().finish(exec, vault)) {
+    let publishing = block_on(vault.publishing().hold());
+    drop_replaced(parts, vault)?;
+    let Some(keys) = parts.keys.status().keys else {
+        return Err(PhoneKeyError::NoKeys);
+    };
+    if pending_did(vault, &keys.sign)?.is_some() {
+        parts.keys.check_key_not_promised()?;
+    }
+    match block_on(publishing.finish(exec, vault)) {
         Ok(Some(created)) => {
             parts.keys.record_identity(
                 &created.scid,
@@ -689,31 +713,50 @@ pub(crate) fn finish_pending(
     }
 }
 
-/// Forgets the identity this phone made and never published, once a restore of another one has
+/// Gives up the identity this phone made and never published, once a restore of another one has
 /// published its rotation: the phone's key goes into the restored identity, and the store takes
-/// it into one log only. Publishing the other one now would leave the restore unable to finish.
-fn give_up_pending(parts: &Parts, vault: &PhoneVault) -> Result<(), PhoneKeyError> {
+/// it into one log only. Publishing the other one now would leave the restore unable to finish,
+/// so it is marked first, never to be published, and then dropped. A vault that cannot be written
+/// does not end the restore: the mark stays, and each later look drops it
+/// ([`drop_replaced`]).
+fn give_up_pending(parts: &Parts, vault: &PhoneVault) {
     let Some(keys) = parts.keys.status().keys else {
-        return Err(PhoneKeyError::NoKeys);
+        return;
     };
-    if let Some(incept) = own_pending(vault, &keys.sign).map_err(vault_error)? {
+    if let Ok(Some(incept)) = own_pending(vault, &keys.sign) {
         log::warn!(
             "phone: giving up {}, made here and never published, for a restore",
             did_of(&incept.scid)
         );
+        vault.replace_incept(&incept.scid);
+    }
+    if let Err(e) = drop_replaced(parts, vault) {
+        log::warn!("phone: the identity made here is not dropped yet: {e}");
+    }
+}
+
+/// Drops the kept incept [`give_up_pending`] marked, if it is still there.
+fn drop_replaced(parts: &Parts, vault: &PhoneVault) -> Result<(), PhoneKeyError> {
+    let Some(keys) = parts.keys.status().keys else {
+        return Ok(());
+    };
+    let kept = own_pending(vault, &keys.sign).map_err(vault_error)?;
+    if let Some(incept) = kept.filter(|incept| vault.is_replaced(&incept.scid)) {
         vault.incept_published(&incept.scid).map_err(vault_error)?;
         vault.publishing().forget(&incept.scid);
     }
     Ok(())
 }
 
-/// The did of the identity this phone made and has not published; `None` when there is none.
+/// The did of the identity this phone made and is still to publish; `None` when there is none.
+/// One a restore replaced is not to be published, whether or not it is dropped yet.
 pub(crate) fn pending_did(
     vault: &PhoneVault,
     device_key: &str,
 ) -> Result<Option<String>, PhoneKeyError> {
     Ok(own_pending(vault, device_key)
         .map_err(vault_error)?
+        .filter(|incept| !vault.is_replaced(&incept.scid))
         .map(|incept| did_of(&incept.scid)))
 }
 
@@ -722,19 +765,8 @@ pub(crate) fn pending_did(
 const KEY_IN_ANOTHER: &str = "This phone's key is already in an identity you didn't set up on \
                               this phone, so it can't make or restore one.";
 
-/// A phone of no identity: the key file names none, no claim waits, no identity the person chose
-/// here lists this phone's key, and the store puts the key in no log. A chosen one that does is
-/// recorded as this phone's ([`rejoin`]) before it is refused: a make or a restore that
-/// published and stopped before the key file recorded it. One whose log lists the key as revoked
-/// refuses as [`rejoin`] does. A log the person did not choose is never recorded, and still
-/// refuses ([`KEY_IN_ANOTHER`]): the store takes a key into one log only, so a make would fail at
-/// its publish, after the words, and a restore at this phone's enrolment, after the rotation.
-/// A store that does not answer refuses here too, before any word.
-fn no_identity_yet(
-    parts: &Parts,
-    chosen: Vec<String>,
-    exec: &Executor,
-) -> Result<(), PhoneKeyError> {
+/// The key file names no identity and no claim waits.
+fn not_linked_here(parts: &Parts) -> Result<DevicePublic, PhoneKeyError> {
     let status = parts.keys.status();
     let Some(keys) = status.keys else {
         return Err(PhoneKeyError::NoKeys);
@@ -750,12 +782,52 @@ fn no_identity_yet(
             ),
         });
     }
+    Ok(keys)
+}
+
+/// A phone of no identity: the key file names none, no claim waits, no identity the person chose
+/// here lists this phone's key, and the key may go into `own` ([`may_join`]). A chosen one that
+/// lists it is recorded as this phone's ([`rejoin`]) before it is refused: a make or a restore
+/// that published and stopped before the key file recorded it. One whose log lists the key as
+/// revoked refuses as [`rejoin`] does. A log the person did not choose is never recorded. A
+/// store that does not answer refuses here too, before any word.
+fn no_identity_yet(
+    parts: &Parts,
+    chosen: Vec<String>,
+    exec: &Executor,
+    own: Option<&str>,
+) -> Result<(), PhoneKeyError> {
+    not_linked_here(parts)?;
     if let Some(did) = rejoin_among(parts, chosen, exec)? {
         return Err(PhoneKeyError::AlreadyJoined { did });
     }
-    if block_on(exec.key_owner(&keys.sign)).map_err(rpc)?.is_some() {
+    may_join(parts, exec, own)
+}
+
+/// Whether this phone's key may go into `own`, the identity this step publishes it into or the
+/// typed words name (`None`: a new one). The store takes a key into one log only, so another log
+/// that lists it refuses ([`KEY_IN_ANOTHER`]): a make would fail at its publish, after the words,
+/// and a restore at this phone's enrolment, after the rotation. So does `own`'s when it lists the
+/// key as revoked or unlinked ([`REMOVED`]). The store's key index never says which identity is
+/// this phone's; `own` does.
+fn may_join(parts: &Parts, exec: &Executor, own: Option<&str>) -> Result<(), PhoneKeyError> {
+    let keys = not_linked_here(parts)?;
+    let Some(owner) = block_on(exec.key_owner(&keys.sign)).map_err(rpc)? else {
+        return Ok(());
+    };
+    if Some(owner.did.as_str()) != own {
         return Err(PhoneKeyError::Refused {
             reason: KEY_IN_ANOTHER.into(),
+        });
+    }
+    let (_, chain) = log_of(exec, &owner.did)?;
+    let state = chain.state();
+    if state
+        .key_id_of(&keys.sign)
+        .is_some_and(|id| !state.key_valid_at(id, chain.head().seq))
+    {
+        return Err(PhoneKeyError::Refused {
+            reason: REMOVED.into(),
         });
     }
     Ok(())
@@ -790,14 +862,15 @@ fn publish_made_before(
         talk.try_again()?;
         talk.check()?;
         match finish_pending(parts, vault, exec) {
-            Ok(created) => {
-                return Ok(created.map(|created| PhoneScreen::IdentityReady {
-                    did: created.did,
-                    key_id: created.device_key_id,
-                    note: Some(
-                        "Your identity created earlier on this phone is now published.".into(),
-                    ),
-                }))
+            Ok(Some(created)) => {
+                return Ok(Some(published_earlier(created.did, created.device_key_id)))
+            }
+            // Nothing left to publish: the app may have published it while this screen was open.
+            Ok(None) => {
+                return match not_linked_here(parts) {
+                    Ok(_) => Ok(None),
+                    Err(e) => ready_if_made(e, Some(&did)).map(Some),
+                };
             }
             Err(e @ PhoneKeyError::Refused { .. }) => return Err(e),
             Err(PhoneKeyError::Cancelled) if talk.was_cancelled() => {
@@ -808,11 +881,55 @@ fn publish_made_before(
     }
 }
 
+fn published_earlier(did: String, key_id: String) -> PhoneScreen {
+    PhoneScreen::IdentityReady {
+        did,
+        key_id,
+        note: Some("Your identity created earlier on this phone is now published.".into()),
+    }
+}
+
+/// What a make ends with when it finds the phone already in an identity: success when that is the
+/// one its retry screen named (`made`), published meanwhile by the app; else the error as it is.
+fn ready_if_made(e: PhoneKeyError, made: Option<&str>) -> Answer {
+    match e {
+        // A new identity's incept gives its first device the id `d1`.
+        PhoneKeyError::AlreadyJoined { did } if made == Some(did.as_str()) => {
+            Ok(published_earlier(did, "d1".into()))
+        }
+        e => Err(e),
+    }
+}
+
+/// One try of a make's publish, under the publish gate the caller holds: nothing else has put the
+/// phone's key into a log, or may be about to, and then the flow's publish. An incept an earlier
+/// try kept is this make's own, so a log the store already holds of it does not count against it
+/// (a publish whose answer was lost).
+fn publish_new(
+    parts: &Parts,
+    vault: &PhoneVault,
+    exec: &Executor,
+    flow: &mut MakeWords,
+    entry: DeviceEntry,
+) -> Result<Created, PhoneKeyError> {
+    parts.keys.check_key_not_promised()?;
+    drop_replaced(parts, vault)?;
+    let keys = not_linked_here(parts)?;
+    let own = pending_did(vault, &keys.sign)?;
+    let mut chosen = vault.chosen().map_err(vault_error)?;
+    chosen.retain(|scid| own.as_deref() != Some(did_of(scid).as_str()));
+    no_identity_yet(parts, chosen, exec, own.as_deref())?;
+    block_on(flow.finish(exec, vault, entry, &SystemClock, &OsRandom)).map_err(|e| match e {
+        ClientError::HasIdentity(did) => PhoneKeyError::AlreadyJoined { did },
+        e => phone_error(e),
+    })
+}
+
 fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
     if let Some(ready) = publish_made_before(parts, vault, exec, talk)? {
         return Ok(ready);
     }
-    no_identity_yet(parts, vault.chosen().map_err(vault_error)?, exec)?;
+    no_identity_yet(parts, vault.chosen().map_err(vault_error)?, exec, None)?;
     let mut flow = MakeWords::start(&OsRandom);
     let shown = flow.words().ok_or_else(|| PhoneKeyError::Refused {
         reason: "Couldn't show your recovery phrase. Start again.".into(),
@@ -855,10 +972,14 @@ fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> 
         }
     };
     let entry = this_phone(name);
+    // The identity the retry screen named.
+    let mut shown: Option<String> = None;
     loop {
         talk.check()?;
-        let made = block_on(flow.finish(exec, vault, entry.clone(), &SystemClock, &OsRandom));
-        match made {
+        // Held to the key file's record of it, and let go before the person is waited for.
+        let publishing = block_on(vault.publishing().hold());
+        talk.check()?;
+        match publish_new(parts, vault, exec, &mut flow, entry.clone()) {
             Ok(created) => {
                 parts.keys.record_identity(
                     &created.scid,
@@ -878,18 +999,17 @@ fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> 
                     note,
                 });
             }
-            Err(ClientError::HasIdentity(did)) => return Err(PhoneKeyError::AlreadyJoined { did }),
+            Err(e @ PhoneKeyError::AlreadyJoined { .. }) => {
+                return ready_if_made(e, shown.as_deref())
+            }
+            Err(e @ (PhoneKeyError::WeakProtection { .. } | PhoneKeyError::NoBiometrics)) => {
+                return Err(e)
+            }
+            Err(PhoneKeyError::Cancelled) if talk.was_cancelled() => {
+                return Err(PhoneKeyError::Cancelled)
+            }
             Err(e) => {
-                let e = phone_error(e);
-                if matches!(
-                    e,
-                    PhoneKeyError::WeakProtection { .. } | PhoneKeyError::NoBiometrics
-                ) {
-                    return Err(e);
-                }
-                if matches!(e, PhoneKeyError::Cancelled) && talk.was_cancelled() {
-                    return Err(e);
-                }
+                drop(publishing);
                 let device_key = block_on(exec.status()).map(|s| s.device_key).map_err(rpc)?;
                 let pending = pending_did(vault, &device_key)?;
                 log::warn!("phone: the make stopped before its publish: {e}");
@@ -897,6 +1017,7 @@ fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> 
                     Some(_) => sentence(format!("Couldn't publish your identity: {e}")),
                     None => sentence(format!("Couldn't create your identity: {e}")),
                 };
+                shown = pending.clone().or(shown);
                 talk.show(PhoneScreen::MakeStopped {
                     pending: pending.is_some(),
                     did: pending,
@@ -947,11 +1068,14 @@ fn not_these_words() -> Option<(String, Option<usize>)> {
 // ─── restore ─────────────────────────────────────────────────────────────────────
 
 fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
-    no_identity_yet(
-        parts,
-        vault.chosen_for_restore().map_err(vault_error)?,
-        exec,
-    )?;
+    // A lost master-key file leaves no record of what was chosen here, so a log that lists the
+    // phone's key is not refused until the words have named an identity ([`may_join`]).
+    match vault.chosen_for_restore().map_err(vault_error)? {
+        Some(chosen) => no_identity_yet(parts, chosen, exec, None)?,
+        None => {
+            not_linked_here(parts)?;
+        }
+    }
     let clock = SystemClock;
     let random = OsRandom;
     let mut refused = None;
@@ -969,6 +1093,7 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         }
     };
     let did = flow.did().to_string();
+    may_join(parts, exec, Some(&did))?;
     let devices: Vec<RestoreDevice> = listed(&flow);
     talk.show(PhoneScreen::RestoreDevices {
         did: did.clone(),
@@ -996,12 +1121,21 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
     let name = entry.name.clone();
     talk.check()?;
     // Asked again, and nothing published in between: the person was waited for since the first
-    // time, and the identity this phone made earlier may be published by now.
-    let publishing = block_on(vault.publishing().hold());
+    // time, and the identity this phone made earlier may be published by now. Every publish from
+    // here to the phone's own enrolment holds the gate, and lets it go while the person is waited
+    // for; the promise of the phone's key spans those waits too, to the end of the flow.
+    let mut publishing = block_on(vault.publishing().hold());
+    talk.check()?;
+    let _promise = parts.keys.promise_key()?;
     // A custody folder that lost its master-key file or this identity's epoch counts it again,
     // now the words are here, before anything below writes to it.
     block_on(recover_lost_epoch(exec, vault, &did, &words)).map_err(phone_error)?;
-    no_identity_yet(parts, vault.chosen().map_err(vault_error)?, exec)?;
+    no_identity_yet(
+        parts,
+        vault.chosen().map_err(vault_error)?,
+        exec,
+        Some(&did),
+    )?;
     // The person's choice of this identity, kept before anything of it is published: it is what
     // lets the phone find itself in it again should the key file not be written ([`rejoin`]).
     let scid = scid_of(&did).ok_or_else(|| PhoneKeyError::Refused {
@@ -1018,9 +1152,8 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         entry.clone(),
     ));
     if matches!(finished, Ok(_) | Err(ClientError::RotatedNotRevoked { .. })) {
-        give_up_pending(parts, vault)?;
+        give_up_pending(parts, vault);
     }
-    drop(publishing);
     // What the retry screen names, once the rotation is known to be published and the lock-out's
     // revoke is not: the new master's index, the keys to revoke and their names.
     let mut unrevoked: Option<(u32, Vec<String>, Vec<Option<String>>)> = None;
@@ -1062,6 +1195,7 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
                 });
             }
         };
+        drop(publishing);
         if let Some((index, key_ids, names)) = unrevoked.clone() {
             talk.show(PhoneScreen::RotatedNotRevoked {
                 index,
@@ -1072,6 +1206,9 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         }
         talk.try_again()?;
         talk.check()?;
+        publishing = block_on(vault.publishing().hold());
+        talk.check()?;
+        give_up_pending(parts, vault);
         finished = block_on(revoke_again(&mut flow, None, entry.clone()));
     };
     // Published from here: the identity is restored and the lock-out stands, whatever follows.
@@ -1091,6 +1228,7 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
             }
             Err(e) => {
                 log::warn!("phone: restored, and this phone is not in the log yet: {e}");
+                drop(publishing);
                 talk.show(PhoneScreen::RestoreNotLinked {
                     did: did.clone(),
                     revoked: revoked.clone(),
@@ -1099,6 +1237,8 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
             }
         }
         talk.try_again()?;
+        talk.check()?;
+        publishing = block_on(vault.publishing().hold());
         talk.check()?;
         // The same flow: it holds the words, which are not asked again, and refuses a second
         // rotation. The same words, checked again, recover an epoch lost since.
@@ -1191,8 +1331,12 @@ impl PhoneIdentity {
         if parts.keys.status().keys.is_none() {
             return Err(PhoneKeyError::NoKeys);
         }
-        if matches!(kind, Kind::Rotate) {
-            parts.member(&vault)?;
+        match kind {
+            // Each would put this phone's key into a log, which a restore may hold it for.
+            Kind::Make | Kind::Restore => parts.keys.check_key_not_promised()?,
+            Kind::Rotate => {
+                parts.member(&vault)?;
+            }
         }
         protected(&vault, allow_weak_protection)?;
         IdentitySteps::start(kind, allow_weak_protection, parts, vault)

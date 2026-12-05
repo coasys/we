@@ -157,7 +157,7 @@ describe('joining an identity on the phone', () => {
       did: 'did:scid:coasys:1:abc',
       keyId: 'd2',
     });
-    await transport.finish();
+    await transport.finish(Promise.resolve());
     expect(outcomes).toEqual(['done']);
   });
 
@@ -284,7 +284,7 @@ describe('joining an identity on the phone', () => {
     );
     expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null });
     expect(await transport.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'the holder denied it' });
-    await transport.cancel();
+    await transport.cancel(Promise.resolve());
     expect(outcomes).toEqual(['cancelled']);
   });
 });
@@ -327,7 +327,7 @@ describe('adding a device by the code it shows', () => {
       note: null,
     });
     expect(calls.find(([m]) => m === 'linkConfirm')?.[1]).toEqual({ link: 'L1', name: 'Office', keepMaster: true });
-    await transport.finish();
+    await transport.finish(Promise.resolve());
     expect(outcomes).toEqual(['done']);
   });
 
@@ -354,7 +354,7 @@ describe('adding a device by the code it shows', () => {
     await running.start();
     await running.scan!('coasys:device:1:');
     await running.step({ kind: 'code', code: 'scanned' });
-    await running.cancel();
+    await running.cancel(Promise.resolve());
     expect(calls.find(([m]) => m === 'linkCancel')?.[1]).toEqual({ link: 'L2' });
     expect(outcomes).toEqual(['cancelled']);
   });
@@ -444,7 +444,7 @@ describe('the master key on the phone', () => {
     const { outcomes, leave } = left();
     const none = phoneTransport({ kind: 'take-master' }, { plugin: plugin({ takeMaster: { taken: null } }), leave });
     expect(await none.start()).toMatchObject({ screen: 'failed' });
-    await none.finish();
+    await none.finish(Promise.resolve());
     expect(outcomes).toEqual(['failed']);
   });
 
@@ -730,7 +730,7 @@ describe('making an identity on the phone', () => {
       'identityStep',
     ]);
 
-    await transport.finish();
+    await transport.finish(Promise.resolve());
     expect(outcomes).toEqual(['done']);
     // The flow had ended: nothing to cancel. The mark goes only as the page leaves.
     expect(trail(calls)).not.toContain('identityCancel');
@@ -898,7 +898,7 @@ describe('making an identity on the phone', () => {
       },
     );
     await transport.start();
-    expect(await transport.cancel()).toBeNull();
+    expect(await transport.cancel(Promise.resolve())).toBeNull();
     expect(calls.find(([m]) => m === 'identityCancel')?.[1]).toEqual({ flow: 'f4' });
     expect(trail(calls).slice(-2)).toEqual(['identityCancel', 'secure:off']);
     expect(outcomes).toEqual(['cancelled']);
@@ -935,9 +935,44 @@ describe('making an identity on the phone', () => {
       await transport.step({ kind: 'name-device' });
       expect(trail(calls)).not.toContain('secure:off');
 
-      await (leaveBy === 'cancel' ? transport.cancel() : transport.finish());
+      await (leaveBy === 'cancel' ? transport.cancel(Promise.resolve()) : transport.finish(Promise.resolve()));
       const secure = trail(calls).filter((m) => m.startsWith('secure'));
       expect(secure).toEqual(['secure:on', 'secure:off']);
+      expect(trail(calls).slice(-2)).toEqual(['identityCancel', 'secure:off']);
+      expect(outcomes).toEqual([leaveBy === 'cancel' ? 'cancelled' : 'done']);
+    }
+  });
+
+  it('cancels the flow at once, and keeps the window secure until the blank screen is drawn', async () => {
+    for (const leaveBy of ['cancel', 'finish'] as const) {
+      const calls: Calls = [];
+      const { outcomes, leave } = left();
+      const transport = phoneTransport(
+        { kind: 'create' },
+        {
+          plugin: plugin(
+            {
+              status: { ...emptyStatus, keys },
+              setSecure: {},
+              startMake: { flow: 'f6', ended: false, screen: { screen: 'show-words', words: WORDS.split(' ') } },
+              identityCancel: {},
+            },
+            calls,
+          ),
+          leave,
+        },
+      );
+      await transport.start();
+      let draw: () => void = () => {};
+      const drawn = new Promise<void>((resolve) => (draw = resolve));
+      const leaving = leaveBy === 'cancel' ? transport.cancel(drawn) : transport.finish(drawn);
+      // No frame yet (the app went to the background): the flow is ended, the mark stays.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(trail(calls)).toContain('identityCancel');
+      expect(trail(calls)).not.toContain('secure:off');
+      expect(outcomes).toEqual([]);
+      draw();
+      await leaving;
       expect(trail(calls).slice(-2)).toEqual(['identityCancel', 'secure:off']);
       expect(outcomes).toEqual([leaveBy === 'cancel' ? 'cancelled' : 'done']);
     }
@@ -1000,7 +1035,7 @@ describe('making an identity on the phone', () => {
       message: 'That does not answer this screen.',
     });
     // The failed screen's Done leaves the page, and the flow the plugin kept open ends with it.
-    await transport.finish();
+    await transport.finish(Promise.resolve());
     expect(calls.find(([m]) => m === 'identityCancel')?.[1]).toEqual({ flow: 'f7' });
   });
 
@@ -1025,7 +1060,7 @@ describe('making an identity on the phone', () => {
     expect(await transport.step({ kind: 'name-device' })).toEqual({ screen: 'failed', message: 'the flow is gone' });
     expect(await transport.step({ kind: 'try-again' })).toMatchObject({ screen: 'failed' });
     expect(calls.filter(([m]) => m === 'identityStep')).toHaveLength(1);
-    await transport.cancel();
+    await transport.cancel(Promise.resolve());
     expect(trail(calls)).not.toContain('identityCancel');
   });
 
@@ -1122,7 +1157,7 @@ describe('restoring an identity on the phone', () => {
     // The window is secure while the words are asked, the failed answer included, and stays so to
     // the end of the flow.
     expect(trail(calls).filter((m) => m !== 'identityStep')).toEqual(['status', 'create', 'secure:on', 'startRestore']);
-    await transport.finish();
+    await transport.finish(Promise.resolve());
     expect(trail(calls).at(-1)).toBe('secure:off');
   });
 
@@ -1184,7 +1219,7 @@ describe('replacing the master key on the phone', () => {
       note: null,
     });
     expect(trail(calls).filter((m) => m.startsWith('secure'))).toEqual(['secure:on']);
-    await transport.finish();
+    await transport.finish(Promise.resolve());
     expect(trail(calls).filter((m) => m.startsWith('secure'))).toEqual(['secure:on', 'secure:off']);
   });
 

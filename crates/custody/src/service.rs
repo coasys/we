@@ -7267,6 +7267,8 @@ mod tests {
             rpc(503, "unavailable: the store did not answer"),
             rpc(429, "rate-limited: Ip, retry after 30 s"),
             rpc(502, "bad-head-signature: the store's head is not signed"),
+            // The proof of work sent is short of the store's cost now: the next try reads it.
+            rpc(403, "forbidden: \"pow\""),
             ClientError::Vault(VaultError::Unavailable("locked".into())),
         ] {
             assert!(
@@ -7281,7 +7283,7 @@ mod tests {
         for permanent in [
             rpc(409, "conflict: the store's head is seq 3 (h)"),
             rpc(400, "invalid: bad proof"),
-            rpc(403, "forbidden: \"pow\""),
+            rpc(403, "forbidden: \"signer\""),
         ] {
             let refused = we_identity_steps::refused_for_good(&permanent, did).unwrap();
             assert!(

@@ -2,7 +2,7 @@
  * The identity window's wording, and that its bundle and policy stay narrow: the window shows the
  * recovery words, so nothing a template or a post can influence may load or run in it.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // The policy as `vite.js` writes it into the built page.
 import policy from '../csp.txt?raw';
@@ -10,7 +10,7 @@ import css from './identity.css?raw';
 import indexSource from './index.ts?raw';
 import {
   actionsLine,
-  blankedBefore,
+  blankThen,
   BOT_ACTIONS,
   deviceMatchActions,
   deviceMatchNote,
@@ -451,7 +451,11 @@ describe('the identity window', () => {
     for (const screen of screens) {
       const { title, lead } = heading(screen, 'phone');
       expect(`${title} ${lead}`, screen.screen).not.toMatch(/computer/);
+      // A string that should be a template: the placeholder would show as it is written.
+      expect(`${title} ${lead}`, screen.screen).not.toContain('${');
     }
+    const lockOut = screens.find((screen) => screen.screen === 'restore-devices')!;
+    expect(heading(lockOut, 'phone').lead).toContain("This phone can't set an earlier time.");
     expect(heading({ screen: 'name-device', name: 'Phone' }, 'phone').title).toBe('Name this phone');
     expect(heading(screens[5], 'phone').lead).toContain('This phone is linked as Phone and has the new master key.');
     expect(heading(screens[6], 'phone').title).toBe("This phone isn't linked yet");
@@ -507,40 +511,40 @@ describe('the identity window', () => {
     expect(windowSource).toMatch(/const cancel = oneAtATime\(\(\) => \{\n  turn\.mark\(\);/);
   });
 
-  it('blanks the screen, and waits for a frame that shows it, before it cancels or finishes', async () => {
+  it('blanks the screen, then cancels or finishes at once, saying when the blank screen is drawn', async () => {
     const order: string[] = [];
     let frame: () => void = () => {};
-    const left = blankedBefore(
+    let drawn: Promise<void> | undefined;
+    const left = blankThen(
       () => order.push('blank'),
       () => new Promise<void>((resolve) => (frame = () => (order.push('painted'), resolve()))),
-      async () => {
+      async (blankDrawn) => {
         order.push('cancel');
+        drawn = blankDrawn;
         return null;
       },
     );
-    await Promise.resolve();
-    // The host is not called (on the phone: the secure mark is not cleared) before the frame.
-    expect(order).toEqual(['blank']);
-    frame();
+    // The host is called before any frame: a cancel stops the work even in the background.
+    expect(order).toEqual(['blank', 'cancel']);
     expect(await left).toBeNull();
-    expect(order).toEqual(['blank', 'painted', 'cancel']);
+    frame();
+    await drawn;
+    expect(order).toEqual(['blank', 'cancel', 'painted']);
     // Cancel and Done both leave through it; the blank screen holds no word.
-    expect(windowSource).toContain('const instead = await blankedBefore(blank, () => painted(page), call);');
-    expect(windowSource).toContain('return leave(() => host.cancel());');
-    expect(windowSource).toContain('const finish = () => void leave(() => host.finish());');
+    expect(windowSource).toContain('const instead = await blankThen(blank, () => painted(page), call);');
+    expect(windowSource).toContain('return leave((drawn) => host.cancel(drawn));');
+    expect(windowSource).toContain('const finish = () => void leave((drawn) => host.finish(drawn));');
     expect(windowSource).toMatch(/function blank\(\) \{[\s\S]*?forgetWords\(\);\n  root\.replaceChildren\(\);/);
   });
 
   it('counts the blank screen as shown only once a frame of a page that is not hidden drew it', async () => {
     let hidden = false;
     let frames: (() => void)[] = [];
-    let timers: (() => void)[] = [];
     let shown: (() => void)[] = [];
     const page: PageFrames = {
       hidden: () => hidden,
       shown: (then) => void shown.push(then),
       frame: (then) => void frames.push(then),
-      after: (_ms, then) => void timers.push(then),
     };
     const run = (queue: (() => void)[]) => queue.splice(0).forEach((f) => f());
     const settled = (p: Promise<void>) => {
@@ -549,22 +553,23 @@ describe('the identity window', () => {
       return Promise.resolve().then(() => done);
     };
 
-    // Shown: two frames, or the timer where none comes.
-    const twoFrames = painted(page);
-    run(frames);
-    expect(await settled(twoFrames)).toBe(false);
-    run(frames);
-    expect(await settled(twoFrames)).toBe(true);
-    timers = [];
-    const slow = painted(page);
-    run(timers);
-    expect(await settled(slow)).toBe(true);
-    frames = [];
+    // Shown: two frames. No time stands in for them: a slow page is waited for.
+    vi.useFakeTimers();
+    try {
+      const twoFrames = painted(page);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await settled(twoFrames)).toBe(false);
+      run(frames);
+      expect(await settled(twoFrames)).toBe(false);
+      run(frames);
+      expect(await settled(twoFrames)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
 
-    // Hidden: no timer runs, and nothing passes until the page is shown and two frames draw.
+    // Hidden: nothing passes until the page is shown and two frames draw.
     hidden = true;
     const away = painted(page);
-    expect(timers).toEqual([]);
     expect(frames).toEqual([]);
     hidden = false;
     run(shown);
@@ -572,19 +577,17 @@ describe('the identity window', () => {
     expect(await settled(away)).toBe(false);
     run(frames);
     expect(await settled(away)).toBe(true);
-    timers = [];
 
-    // Hidden after it started: the timer that fires then waits for the page to be shown again.
+    // Hidden before the last frame: it waits to be shown again and starts over.
     const hiddenLater = painted(page);
-    hidden = true;
-    run(timers);
-    expect(await settled(hiddenLater)).toBe(false);
     run(frames);
+    hidden = true;
     run(frames);
     expect(await settled(hiddenLater)).toBe(false);
     hidden = false;
     run(shown);
     run(frames);
+    expect(await settled(hiddenLater)).toBe(false);
     run(frames);
     expect(await settled(hiddenLater)).toBe(true);
   });

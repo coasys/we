@@ -108,8 +108,8 @@ fn store() -> Store {
 /// HTTP/1.1 over a plain socket, one connection per request: the app's transport, in the
 /// smallest form a test needs.
 struct Http {
-    /// The bits of each proof of work sent with a new log's incept.
-    appends: Mutex<Vec<u64>>,
+    /// Each events POST sent, with the bits of its proof of work when it carries one.
+    appends: Mutex<Vec<Option<u64>>>,
     /// How long one read or write of the socket may wait.
     wait: Duration,
 }
@@ -190,9 +190,10 @@ impl StoreTransport for Http {
         };
         if request.method == "POST" && request.url.ends_with("/events") {
             let sent: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
-            if let Some(bits) = sent["pow"]["bits"].as_u64() {
-                self.appends.lock().unwrap().push(bits);
-            }
+            self.appends
+                .lock()
+                .unwrap()
+                .push(sent["pow"]["bits"].as_u64());
         }
         Ok(StoreReply {
             status,
@@ -298,7 +299,7 @@ fn make_replace_and_restore_against_the_store_binary() {
     let solved = http.appends.lock().unwrap().clone();
     assert_eq!(
         solved,
-        vec![22],
+        vec![Some(22)],
         "the incept went out once, with a proof at the store's default bits"
     );
     eprintln!("naming the device to a published identity, the proof of work included: {took:?}");

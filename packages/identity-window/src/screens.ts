@@ -441,7 +441,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
           `Select each device you lost or no longer use. Your master key is replaced, and this ${noun} gets the new one.`,
           canDateRevocation(noun)
             ? 'Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.'
-            : "They are removed from now: anything from them that arrives from now on may no longer show as yours, even if it was made earlier. This ${noun} can't set an earlier time.",
+            : `They are removed from now: anything from them that arrives from now on may no longer show as yours, even if it was made earlier. This ${noun} can't set an earlier time.`,
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
       };
@@ -663,48 +663,44 @@ export function oneAtATime<T>(call: () => Promise<T>): () => Promise<T> {
 }
 
 /**
- * `call`, once the screen is blank and a frame shows it so: `blank` empties the screen, and
- * `painted` waits for the frame. Cancel and Done go through it. On the phone they clear the mark
- * that keeps the window out of screenshots, and the words must be off the screen before it goes.
+ * `call`, as soon as the screen is blank: `blank` empties it, and `call` is handed `painted`'s
+ * promise of the frame that shows it so. Cancel and Done go through it. The host ends the step at
+ * once, whether or not a frame comes (a cancel must stop the work of a page in the background); on
+ * the phone it waits for that frame before it clears the mark that keeps the window out of
+ * screenshots, for the words must be off the screen before the mark goes.
  */
-export async function blankedBefore<T>(
+export async function blankThen<T>(
   blank: () => void,
   painted: () => Promise<void>,
-  call: () => Promise<T>,
+  call: (drawn: Promise<void>) => Promise<T>,
 ): Promise<T> {
   blank();
-  await painted();
-  return call();
+  return call(painted());
 }
 
-/** What [`painted`] reads of the page: whether it is hidden, its frames and a timer. */
+/** What [`painted`] reads of the page: whether it is hidden, and its frames. */
 export interface PageFrames {
   hidden(): boolean;
   /** Calls `then` once, when the page is shown again. */
   shown(then: () => void): void;
   frame(then: () => void): void;
-  after(ms: number, then: () => void): void;
 }
 
 /**
- * Resolves once a frame after this one is drawn, or after `wait` ms where no frame comes (a slow
- * page). Never while the page is hidden: a hidden page draws no frame, so the blank screen may not
- * have been shown. It waits until the page is shown and starts again.
+ * Resolves once a frame after this one is drawn. No time stands in for the frame: until it comes
+ * the old screen may still be the one shown, however slow the page is, so what waits for this (the
+ * phone's screenshot protection) stays as it is. Never while the page is hidden: a hidden page
+ * draws no frame. It waits until the page is shown and starts again.
  */
-export function painted(page: PageFrames, wait = 100): Promise<void> {
+export function painted(page: PageFrames): Promise<void> {
   return new Promise((resolve) => {
-    let done = false;
     const start = () => {
-      if (done) return;
       if (page.hidden()) return page.shown(start);
-      page.after(wait, end);
       // The second callback runs in the frame after the one that drew the blank screen.
       page.frame(() => page.frame(end));
     };
     const end = () => {
-      if (done) return;
       if (page.hidden()) return page.shown(start);
-      done = true;
       resolve();
     };
     start();
