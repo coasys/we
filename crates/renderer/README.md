@@ -29,6 +29,7 @@ we-metrics is a leaf below we-template, we-style and we-layout.
 | `we-cli`       | Prints a bundle's resolved tree as an outline (no renderer needed).                            |
 | `we-style`     | `Style`: design-system props resolved under a theme (the theme CSS from `packages/design-system`). |
 | `we-layout`    | Layout of a `ResolvedNode` tree with taffy, plus the style defaults and prop readers renderers share. |
+| `we-tui`       | Terminal renderer (ratatui): paints `ResolvedNode` + `Style` in cells. `cargo run -p we-tui`.     |
 | `we-fixtures`  | Test-only: the recorded fixtures, fetched and sha256-checked.                                  |
 
 ## Fixtures
