@@ -731,9 +731,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(deviceStore.unlinkLeavesNoMaster()).toBe(true);
       });
 
+      // The record says `offered` from the send until the other device accepts, and goes on saying it
+      // after an unaccepted offer expires: either way that device may hold nothing.
+      it.each(['is still waiting to be accepted', 'expired unaccepted'])(
+        'warns when the master key sent to the other device %s',
+        async () => {
+          const { devices: deviceStore } = setup(true, 'offered');
+          await flush();
+          await flush();
+          expect(deviceStore.unlinkLeavesNoMaster()).toBe(true);
+        },
+      );
+
       it.each([
         ['another device keeps it', true, 'yes'],
-        ['another device is being sent it', true, 'offered'],
         ['this computer does not keep it', false, 'no'],
       ] as const)('does not warn about the master key when %s', async (_why, holds, d2) => {
         const { devices: deviceStore } = setup(holds, d2);

@@ -27,11 +27,12 @@ there. A key in a sealed file opens from either app with its passphrase. On Linu
 the same Secret Service.
 
 Beside each executor's device key the store keeps this computer's **custody enc key**: an X25519 key
-made at random the first time the crate connects to that executor, and never derived from the words,
-the master key or the device key. It goes in the keychain or the Secret Service as
+made at random by the first identity step the person starts on that executor, and never derived from
+the words, the master key or the device key. It goes in the keychain or the Secret Service as
 `coasys.custody.enc/<device key>`, or in the same folder as `<device key>.enc` (mode 0600), wherever
 a new master key would go. It asks for no unlock: the main window's state reads the record on every
-call. A link that may keep the master key lists it in the key log, so the device holding the master
+call, and only looks the key up. With none kept yet, that read opens the record only where the
+executor's own wallet can, and reports no master key waiting. A link that may keep the master key lists it in the key log, so the device holding the master
 key seals the master key and wraps the record key to it. The crate opens both here
 (`CustodyEncKey`, through the identity client's `WithEncKey`), and the executor only passes the
 sealed text on (`identity.inboxSealed`). A key lost from the store cannot be made again; the log
@@ -93,8 +94,14 @@ uses, as below. After the credential line it speaks lines of JSON on stdin and s
 | `step`           | `{input}` | `{screen, outcome}` — the next screen         |
 | `cancel`         |           | `null`, or `{screen, outcome}` (below)        |
 
-**`publicState` only reads.** It publishes nothing, sends nothing, takes nothing from the inbox and
-unlocks no master key. Whatever changes something is a step the person starts, or `forgetUnlinked`.
+**`publicState` only reads.** It publishes nothing, sends nothing, takes nothing from the inbox,
+unlocks no master key and makes no key or secret-store item. Whatever changes something is a step
+the person starts, or `forgetUnlinked`.
+
+It makes one write on purpose: reading the private record raises that record's high-water mark
+(`record-seen.json`, "Marks and kept publishes" below) to what was served. The mark is what refuses
+an older record served back later, and a read that did not note what it accepted would leave every
+record seen only on screen open to that rollback.
 
 `cancel` answers `null` once the open step is ended and wiped, and the host may close the window.
 Cancelling a shown code ends it on the executor (`identity.endPrepared`): its ticket read stops,
@@ -284,8 +291,15 @@ then says `masterLeft` once the log shows the key ended, and Settings offers "De
 which is the same call. No unlock is asked: deleting reads nothing. `forgetUnlinked` is refused while
 a step is open.
 
+The note covers the master key kept when it was written. The folder is shared, so another account on
+the computer can link the same identity and keep its master key before a failed delete is tried
+again. Every write of a master key is given a random id first (`master-stored.json`, public), the
+note records the one current then, and a delete that finds another leaves the master key and its
+retry-list entries, deletes the old device key's enc key and drops the note. Writing a master key
+and deleting a left one both hold `masters.lock`, across processes.
+
 Unlinking the computer that holds the only copy of the master key deletes that copy; the confirm
-says so first.
+says so first. A device that was only sent the key, and has not accepted it, holds no copy.
 
 ## Testing
 

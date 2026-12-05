@@ -57,7 +57,7 @@ describe('what unlinking this computer says it does to the master key', () => {
     const words = text(confirm());
     expect(words).toContain('Any master key kept here is deleted.');
     expect(words).toContain(
-      'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device first.',
+      'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device and accept it there first.',
     );
     expect(words).not.toContain('stays on this computer');
   });

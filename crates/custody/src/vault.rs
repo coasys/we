@@ -23,7 +23,7 @@ use ad4m_identity_core::record::Seen;
 use ad4m_identity_core::Event;
 use zeroize::Zeroizing;
 
-use crate::pending::{Leaving, PendingIncepts};
+use crate::pending::{Leaving, PendingIncepts, StoredMaster};
 use crate::seal::{self, CustodyItem, Kdf};
 use crate::store::{enc_item_name, item_name, SecretStore};
 
@@ -82,16 +82,35 @@ impl DesktopVault {
     /// master-key pushes waiting to be sent, then the master key itself, and with all gone the note.
     /// Needs no unlock. What fails leaves the note, so it can be asked again; what is already gone
     /// is no failure.
+    ///
+    /// A master key written since the note was is not the note's ([`covers`](Self::covers)): it
+    /// and its pushes stay, and only the enc key and the note go.
     pub fn delete_left(&self, left: &Leaving) -> Result<(), VaultError> {
-        log::info!("custody: delete the master key of an identity this computer left");
+        let _masters = self.pending.lock_masters()?;
         self.store.delete(&enc_item_name(&left.device_key)?)?;
-        for push in self.pending.pushes()? {
-            if push.scid == left.scid {
-                self.pending.push_done(&push)?;
+        if self.covers(left)? {
+            log::info!("custody: delete the master key of an identity this computer left");
+            for push in self.pending.pushes()? {
+                if push.scid == left.scid {
+                    self.pending.push_done(&push)?;
+                }
             }
+            self.store.delete(&item_name(&left.scid))?;
+        } else {
+            log::info!("custody: a master key kept since an identity was left stays");
         }
-        self.store.delete(&item_name(&left.scid))?;
         self.pending.leaving_done(left)
+    }
+
+    /// Whether the master key of `left`'s identity is still the one kept when `left` was noted.
+    /// Needs no unlock.
+    pub fn covers(&self, left: &Leaving) -> Result<bool, VaultError> {
+        Ok(self.master_id(&left.scid)? == left.master)
+    }
+
+    /// Which write of `scid`'s master key is held ([`Leaving::master`]). Needs no unlock.
+    pub fn master_id(&self, scid: &str) -> Result<Option<u64>, VaultError> {
+        self.pending.master_id(scid)
     }
 
     /// Whether the identity window must ask for a passphrase before making a NEW identity here:
@@ -167,6 +186,15 @@ impl DesktopVault {
             let passphrase = passphrase.ok_or(VaultError::Cancelled)?;
             Zeroizing::new(seal::seal(item, passphrase, self.kdf, &os_random)?)
         };
+        let mut id = [0u8; 8];
+        os_random(&mut id);
+        let _masters = self.pending.lock_masters()?;
+        // Before the put: a write cut short between the two leaves an earlier note covering
+        // nothing, never covering the new key.
+        self.pending.keep_master_id(&StoredMaster {
+            scid: item.scid.clone(),
+            id: u64::from_le_bytes(id),
+        })?;
         self.store.put(&name, &bytes)
     }
 }

@@ -452,7 +452,7 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
           type: 'we-alert',
           props: { tone: 'warning' },
           children: [
-            'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device first.',
+            'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device and accept it there first.',
           ],
         },
       },

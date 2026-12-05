@@ -438,7 +438,7 @@ pub struct CustodyPublic {
     /// Why no identity step can run on this computer, in words a person reads; `None` when they
     /// can. Set when the executor answers `identity.status` with no identity store, or with one it
     /// trusts no key for, so nothing it publishes could take ([`NO_STORE`]); and when the executor
-    /// answers but this computer's store cannot keep or read the key that opens what is sent to it
+    /// answers but this computer's store cannot read the key that opens what is sent to it
     /// ([`enc_key_unkept`]). `None` while the executor does not answer, since nothing is known
     /// then (a step asks again).
     pub blocked: Option<String>,
@@ -658,10 +658,11 @@ async fn reach(address: &ExecutorAddress) -> Result<(WsRpcClient, String), Strin
     Ok((rpc, device_key))
 }
 
-/// `rpc` behind this computer's enc key for `device_key`, kept in the vault's store; the words of
-/// [`enc_key_unkept`] when the store cannot keep or read it. The key is claimed off the custody
-/// task ([`keychain_call`]): the claim can sit inside the keychain's unlock prompt, and the task
-/// must stay free to answer Cancel and the claim deadline meanwhile.
+/// `rpc` behind this computer's enc key for `device_key`, kept in the vault's store and made when
+/// none is; the words of [`enc_key_unkept`] when the store cannot keep or read it. For a step the
+/// person started: a state read makes none ([`public_state_reached`]). The key is claimed off the
+/// custody task ([`keychain_call`]): the claim can sit inside the keychain's unlock prompt, and the
+/// task must stay free to answer Cancel and the claim deadline meanwhile.
 async fn with_enc_key<R: ExecutorRpc>(
     rpc: R,
     device_key: &str,
@@ -671,11 +672,12 @@ async fn with_enc_key<R: ExecutorRpc>(
     let enc = keychain_call(move || CustodyEncKey::for_device(store, &device_key))
         .await
         .map_err(|e| enc_key_unkept(&e))?;
-    Ok(ViaExecutor::new(WithEncKey::new(
-        rpc,
-        Box::new(enc),
-        Box::new(SystemClock),
-    )))
+    Ok(behind(rpc, enc))
+}
+
+/// `rpc` with the calls that need an enc key answered with `enc`.
+fn behind<R: ExecutorRpc>(rpc: R, enc: CustodyEncKey) -> ViaExecutor<WithEncKey<R>> {
+    ViaExecutor::new(WithEncKey::new(rpc, Box::new(enc), Box::new(SystemClock)))
 }
 
 /// What the person reads when this computer's store cannot keep or read its enc key: every step
@@ -817,6 +819,7 @@ async fn forget_unlinked_on<R: ExecutorRpc>(
         let leaving = Leaving {
             scid: scid.to_string(),
             device_key: status.device_key.clone(),
+            master: vault.master_id(scid).map_err(|e| e.to_string())?,
         };
         vault.note_leaving(&leaving).map_err(|e| e.to_string())?;
     }
@@ -858,8 +861,8 @@ async fn delete_if_ended<R: ExecutorRpc>(
 }
 
 /// [`CustodyPublic::master_left`]: a master key still held here for a noted key that left its
-/// identity. Only reads. A store that cannot say whether it holds the key counts as holding it, so
-/// that deleting stays offered.
+/// identity, and that its note covers ([`DesktopVault::covers`]). Only reads. A store that cannot
+/// say whether it holds the key counts as holding it, so that deleting stays offered.
 async fn master_left<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
@@ -873,7 +876,7 @@ async fn master_left<R: ExecutorRpc>(
         }
     };
     for left in noted {
-        if spoken == Some(left.scid.as_str()) {
+        if spoken == Some(left.scid.as_str()) || matches!(vault.covers(&left), Ok(false)) {
             continue;
         }
         if matches!(held_sealed_off(vault, &left.scid).await, Ok(None)) {
@@ -1106,17 +1109,26 @@ async fn public_state(vault: &Arc<DesktopVault>, address: &ExecutorAddress) -> C
     }
 }
 
-/// [`public_state`] once the executor answers. A store that cannot keep this computer's enc key
-/// is not an executor offline: every step would stop on it, so the person is told why
+/// [`public_state`] once the executor answers. This computer's enc key is looked up, never made
+/// (a step makes it). With none kept, what needs it is not known: no master key is said to wait,
+/// and no device list opens unless the executor's own key opens it. A store that cannot read the
+/// key is not an executor offline: every step would stop on it, so the person is told why
 /// ([`CustodyPublic::blocked`]) in the words a step would show.
 async fn public_state_reached<R: ExecutorRpc>(
     rpc: R,
     device_key: &str,
     vault: &Arc<DesktopVault>,
 ) -> CustodyPublic {
-    match with_enc_key(rpc, device_key, vault).await {
-        Ok(executor) => public_state_on(Some(&executor), vault).await,
-        Err(message) => {
+    let (store, device_key) = (vault.shared_store(), device_key.to_string());
+    // Off the custody task ([`keychain_call`]): the read can sit inside an unlock prompt.
+    match keychain_call(move || CustodyEncKey::kept(store, &device_key)).await {
+        Ok(Some(enc)) => public_state_on(Some(&behind(rpc, enc)), vault).await,
+        Ok(None) => CustodyPublic {
+            master_waiting: false,
+            ..public_state_on(Some(&ViaExecutor::new(rpc)), vault).await
+        },
+        Err(e) => {
+            let message = enc_key_unkept(&e);
             log::warn!("custody: {message}");
             CustodyPublic {
                 blocked: Some(message),
@@ -4374,7 +4386,7 @@ mod tests {
         pred()
     }
 
-    /// Which answer must arrive while the enc key's claim is still inside its prompt.
+    /// Which answer must arrive while the enc key's look-up is still inside its prompt.
     enum WhileBlocked {
         Cancel,
         Deadline,
@@ -4383,7 +4395,7 @@ mod tests {
     /// One link waiting for its claim, served as the window reaches it ([`beside`] over
     /// [`StateReads`]), while the window's state read waits in the keychain's unlock prompt for the
     /// enc key. `mode` is the answer that has to arrive within a second anyway.
-    async fn blocked_enc_key_claim_while_linked(mode: WhileBlocked) -> Result<(), String> {
+    async fn blocked_enc_key_lookup_while_linked(mode: WhileBlocked) -> Result<(), String> {
         use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
         let block = Block::new();
         let clock = Arc::new(ManualClock(AtomicU64::new(1_700_000_000)));
@@ -4424,7 +4436,7 @@ mod tests {
                             .await
                             .expect("create");
                         let (address, _, _, _, _) = opened();
-                        // The window's state read, as the served path makes it: through the enc key.
+                        // The window's state read, as the served path makes it: the enc key first.
                         let mut reads = StateReads::with_read(&vault, &address, || {
                             Box::pin(public_state_reached(
                                 FakeExecutor::new(),
@@ -4522,7 +4534,7 @@ mod tests {
                     Ok(Ok(_)) => Ok(()),
                     Ok(Err(_)) => Err("cancel was dropped".into()),
                     Err(_) => Err(
-                        "cancel did not answer within 1s while the enc key's claim was blocked"
+                        "cancel did not answer within 1s while the enc key's look-up was blocked"
                             .into(),
                     ),
                 }
@@ -4543,16 +4555,16 @@ mod tests {
         }
     }
 
-    /// A window's state read, served beside a link waiting for its claim, whose enc key's claim sits
-    /// in the keychain's unlock prompt: Cancel and the claim deadline are answered meanwhile, and a
-    /// second read waits behind the first instead of opening another prompt. With the claim made on
-    /// the custody task, neither is answered until the prompt ends.
+    /// A window's state read, served beside a link waiting for its claim, whose enc key's look-up
+    /// sits in the keychain's unlock prompt: Cancel and the claim deadline are answered meanwhile,
+    /// and a second read waits behind the first instead of opening another prompt. With the look-up
+    /// made on the custody task, neither is answered until the prompt ends.
     #[tokio::test]
-    async fn a_blocked_enc_key_claim_during_a_link_lets_cancel_and_the_deadline_fire() {
-        blocked_enc_key_claim_while_linked(WhileBlocked::Cancel)
+    async fn a_blocked_enc_key_lookup_during_a_link_lets_cancel_and_the_deadline_fire() {
+        blocked_enc_key_lookup_while_linked(WhileBlocked::Cancel)
             .await
             .unwrap();
-        blocked_enc_key_claim_while_linked(WhileBlocked::Deadline)
+        blocked_enc_key_lookup_while_linked(WhileBlocked::Deadline)
             .await
             .unwrap();
     }
@@ -4962,11 +4974,13 @@ mod tests {
         );
     }
 
-    /// A store that answers everything but the enc key's claim: a Secret Service whose collection
-    /// will not unlock, say.
-    struct NoClaims(crate::store::MemoryStore);
+    /// A store that answers everything but a read or a claim of the enc key: a Secret Service
+    /// whose collection will not unlock, say.
+    struct NoEncKeys(crate::store::MemoryStore);
 
-    impl crate::store::SecretStore for NoClaims {
+    const LOCKED_COLLECTION: &str = "Secret Service: the collection would not unlock";
+
+    impl crate::store::SecretStore for NoEncKeys {
         fn kind(&self) -> crate::store::StoreKind {
             self.0.kind()
         }
@@ -4977,6 +4991,9 @@ mod tests {
             self.0.put(n, b)
         }
         fn get(&self, n: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            if n.starts_with("coasys.custody.enc/") {
+                return Err(VaultError::Unavailable(LOCKED_COLLECTION.into()));
+            }
             self.0.get(n)
         }
         fn contains(&self, n: &str) -> Result<bool, VaultError> {
@@ -4990,9 +5007,7 @@ mod tests {
             _: &str,
             _: &[u8],
         ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
-            Err(VaultError::Unavailable(
-                "Secret Service: the collection would not unlock".into(),
-            ))
+            Err(VaultError::Unavailable(LOCKED_COLLECTION.into()))
         }
     }
 
@@ -5022,12 +5037,12 @@ mod tests {
         );
     }
 
-    /// An executor that answers while the store cannot keep this computer's enc key is not
+    /// An executor that answers while the store cannot read this computer's enc key is not
     /// offline: the main window is told why nothing can be done, in a step's own words.
     #[tokio::test]
     async fn a_store_that_cannot_keep_the_enc_key_reaches_the_person_not_offline() {
         let vault = Arc::new(DesktopVault::new(
-            Box::new(NoClaims(crate::store::MemoryStore::new())),
+            Box::new(NoEncKeys(crate::store::MemoryStore::new())),
             PendingIncepts::memory(),
         ));
         let fake = FakeExecutor::new();
@@ -5429,12 +5444,22 @@ mod tests {
         listed: Option<String>,
     ) -> (ViaExecutor<WithEncKey<FakeExecutor>>, String) {
         use ad4m_identity_client::EncKey;
+        let d2 = Signer::key(&KeySigner::new(&[4u8; 32], 0))
+            .as_str()
+            .to_string();
+        let custody = CustodyEncKey::for_device(vault.shared_store(), &d2).unwrap();
+        let enc = listed.unwrap_or_else(|| custody.enc().as_str().to_string());
+        let (fake, scid) = joined_fake(enc);
+        let adapter = WithEncKey::new(fake, Box::new(custody), Box::new(SystemClock));
+        (ViaExecutor::new(adapter), scid)
+    }
+
+    /// [`joined_executor`]'s executor itself, the log listing `d2` with `enc`.
+    fn joined_fake(enc: String) -> (FakeExecutor, String) {
         use ad4m_identity_core::inbox::{seal, sign_payload, InboxAddress, InboxBody};
         use ad4m_identity_core::link::SignedBy;
         let d2 = KeySigner::new(&[4u8; 32], 0);
         let device_key = Signer::key(&d2);
-        let custody = CustodyEncKey::for_device(vault.shared_store(), device_key.as_str()).unwrap();
-        let enc = listed.unwrap_or_else(|| custody.enc().as_str().to_string());
         let (events, _) = crate::keylog::tests::log_with_d2_enc(true, enc.clone());
         let chain = ad4m_identity_core::fold(&events).unwrap();
         let scid = events[0].scid.clone();
@@ -5496,8 +5521,7 @@ mod tests {
         // An acknowledged message is gone from the store.
         fake.answer("identity.inboxAck", json!({}));
         fake.answer_after("identity.inboxAck", "identity.inboxSealed", json!([]));
-        let adapter = WithEncKey::new(fake, Box::new(custody), Box::new(SystemClock));
-        (ViaExecutor::new(adapter), scid)
+        (fake, scid)
     }
 
     /// Gives [`joined_executor`]'s identity a private record that lists `d2`, keeping no master
@@ -8403,6 +8427,74 @@ mod tests {
             .collect();
         assert_eq!(noted, vec![scid.clone(), LINKED_SCID.to_string()]);
         assert!(public_state_on(Some(&executor), &vault).await.master_left);
+    }
+
+    /// A leaving note covers the master key kept when it was written. The custody folder is shared:
+    /// where another account links the identity again and keeps its master key before a failed
+    /// delete is tried again, that key is not the note's to delete.
+    #[tokio::test]
+    async fn a_master_key_stored_after_the_leaving_note_is_not_deleted() {
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(RefusingDelete {
+                items: crate::store::MemoryStore::new(),
+                refusing: refusing.clone(),
+            }),
+            PendingIncepts::memory(),
+            CHEAP,
+        ));
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+        forget_unlinked_on(&executor, &vault).await.unwrap_err();
+
+        vault
+            .unlocking(Some(Secret::new("a passphrase of length".to_string())))
+            .store_master(&scid, 0, Secret::new([41u8; 32]))
+            .unwrap();
+        refusing.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        // The old key's own enc key goes; the master key and what waits to be sent of it stay.
+        assert_eq!(held_of(&vault, &scid, &d1), (true, false, 1));
+        assert!(vault.leaving().unwrap().is_empty());
+    }
+
+    /// The read looks this computer's enc key up and never makes one: on a new or re-keyed
+    /// executor, opening Settings puts nothing in the store. A step makes it.
+    #[tokio::test]
+    async fn a_state_read_makes_no_enc_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let fake = FakeExecutor::new();
+        let device_key = Signer::key(&fake.device).as_str().to_string();
+        let item = crate::store::enc_item_name(&device_key).unwrap();
+        let public = public_state_reached(fake, &device_key, &vault).await;
+        assert_eq!(public.blocked, None);
+        assert!(!vault.store().contains(&item).unwrap());
+
+        with_enc_key(FakeExecutor::new(), &device_key, &vault)
+            .await
+            .unwrap();
+        assert!(vault.store().contains(&item).unwrap());
+    }
+
+    /// A key the log lists and the store no longer keeps is still reported lost by a read, which
+    /// does not make another in its place.
+    #[tokio::test]
+    async fn a_state_read_reports_a_lost_enc_key_without_making_another() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let lost = ad4m_identity_core::encode_x25519_multikey(&[5u8; 32]);
+        let (fake, scid) = joined_fake(lost);
+        let device_key = Signer::key(&fake.device).as_str().to_string();
+        let public = public_state_reached(fake, &device_key, &vault).await;
+        assert_eq!(public.did, Some(did_of(&scid)));
+        assert!(public.enc_mismatch);
+        assert!(!public.master_waiting);
+        assert!(public.devices.is_empty());
+        assert!(!vault
+            .store()
+            .contains(&crate::store::enc_item_name(&device_key).unwrap())
+            .unwrap());
     }
 
     #[tokio::test]

@@ -40,7 +40,15 @@
 //! self-unlink, so that the master key can still be deleted once the executor no longer says which
 //! identity this computer was, also after a delete that failed or a restart. Public ids.
 //!
-//! Those two are not lists that may empty: what they hold is what a missing one would undo (a
+//! A note covers the master key kept when it was written, and no later one: the folder is shared, so
+//! another app account can link the same identity and keep its master key before a failed delete is
+//! tried again. Each write of a master key is given a random id first (`<dir>/master-stored.json`,
+//! [`StoredMaster`]), the note records the id current then, and the delete leaves a master key whose
+//! id is another ([`DesktopVault::delete_left`]). Writing a master key and that delete each hold
+//! `<dir>/masters.lock` throughout, across processes: a lock of its own, since a keychain can hold a
+//! write or a delete at its prompt, and the delete changes the lists meanwhile.
+//!
+//! The two files of high-water marks are not lists that may empty: what they hold is what a missing one would undo (a
 //! rolled-back record or log taken as the first). So each file is never removed once written, an
 //! identity's entry in it never leaves (a reset record mark is kept as a reset), and the folder
 //! notes the file in `<dir>/custody-metadata.json` before it is first written. A noted file that
@@ -60,6 +68,7 @@
 //! [`Vault::head_used`]: ad4m_identity_client::Vault::head_used
 //! [`Vault::mark_head_used`]: ad4m_identity_client::Vault::mark_head_used
 //! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
+//! [`DesktopVault::delete_left`]: crate::vault::DesktopVault::delete_left
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -96,6 +105,21 @@ pub const LEAVING_FILE_NAME: &str = "leaving-keys.json";
 pub struct Leaving {
     pub scid: String,
     pub device_key: String,
+    /// The id of the write of the master key kept when this was noted ([`StoredMaster::id`]):
+    /// the only master key this note deletes. `None` where no write was given one.
+    #[serde(default)]
+    pub master: Option<u64>,
+}
+
+/// The file of the id of each identity's master key as last written, inside the custody folder.
+pub const MASTERS_FILE_NAME: &str = "master-stored.json";
+
+/// Which write of `scid`'s master key this computer holds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredMaster {
+    pub scid: String,
+    /// Random, new with every write.
+    pub id: u64,
 }
 
 /// The file in the custody folder that notes which of the files that must not go missing
@@ -192,6 +216,7 @@ pub struct Lists {
     seen: Vec<RecordMark>,
     heads: Vec<HeadMark>,
     leaving: Vec<Leaving>,
+    masters: Vec<StoredMaster>,
 }
 
 /// What a lost file's error says after its name.
@@ -211,14 +236,26 @@ fn lost_mark(scid: &str, file: &str) -> VaultError {
 /// The lock every process holds while it reads or changes the file.
 const LOCK_NAME: &str = "pending-incepts.lock";
 
+/// The lock held while a master key is written or deleted ([`PendingIncepts::lock_masters`]).
+const MASTERS_LOCK_NAME: &str = "masters.lock";
+
 /// Holds the folder's lock until dropped: shared to read, exclusive to change.
 fn lock_folder(dir: &std::path::Path, exclusive: bool) -> Result<std::fs::File, VaultError> {
+    lock_file(dir, LOCK_NAME, exclusive)
+}
+
+/// Holds the lock file `name` of `dir` until dropped.
+fn lock_file(
+    dir: &std::path::Path,
+    name: &str,
+    exclusive: bool,
+) -> Result<std::fs::File, VaultError> {
     std::fs::create_dir_all(dir).map_err(unavailable)?;
     let file = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(dir.join(LOCK_NAME))
+        .open(dir.join(name))
         .map_err(unavailable)?;
     if exclusive {
         file.lock().map_err(unavailable)?;
@@ -311,15 +348,14 @@ impl PendingIncepts {
         self.read_one(LEAVING_FILE_NAME, |m| m.leaving.clone())
     }
 
-    /// Notes `leaving`; noting one already noted is no change.
+    /// Notes `leaving`, in place of an earlier note of the same identity and key.
     pub fn keep_leaving(&self, leaving: &Leaving) -> Result<(), VaultError> {
         self.change(
             LEAVING_FILE_NAME,
             |m| &mut m.leaving,
             |noted: &mut Vec<Leaving>| {
-                if !noted.contains(leaving) {
-                    noted.push(leaving.clone());
-                }
+                noted.retain(|n| n.scid != leaving.scid || n.device_key != leaving.device_key);
+                noted.push(leaving.clone());
             },
         )
     }
@@ -330,6 +366,37 @@ impl PendingIncepts {
             LEAVING_FILE_NAME,
             |m| &mut m.leaving,
             |noted: &mut Vec<Leaving>| noted.retain(|n| n != left),
+        )
+    }
+
+    /// Held until dropped while a master key is written or deleted, across processes, so that a
+    /// delete cannot take a key written after it compared [`master_id`](Self::master_id). `None`
+    /// for a memory store, which no other process shares.
+    pub fn lock_masters(&self) -> Result<Option<std::fs::File>, VaultError> {
+        match self {
+            PendingIncepts::File { dir, .. } => lock_file(dir, MASTERS_LOCK_NAME, true).map(Some),
+            PendingIncepts::Memory(_) => Ok(None),
+        }
+    }
+
+    /// The id of the last write of `scid`'s master key; `None` when no write was given one.
+    pub fn master_id(&self, scid: &str) -> Result<Option<u64>, VaultError> {
+        let stored = self.read_one(MASTERS_FILE_NAME, |m| m.masters.clone())?;
+        Ok(stored
+            .into_iter()
+            .find(|m: &StoredMaster| m.scid == scid)
+            .map(|m| m.id))
+    }
+
+    /// Records `stored`, in place of the identity's last.
+    pub fn keep_master_id(&self, stored: &StoredMaster) -> Result<(), VaultError> {
+        self.change(
+            MASTERS_FILE_NAME,
+            |m| &mut m.masters,
+            |masters: &mut Vec<StoredMaster>| {
+                masters.retain(|m| m.scid != stored.scid);
+                masters.push(stored.clone());
+            },
         )
     }
 

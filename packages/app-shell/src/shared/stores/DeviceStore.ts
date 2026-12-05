@@ -142,7 +142,8 @@ export interface DeviceStore {
   confirmingUnlink: Accessor<boolean>;
   /**
    * That confirm also warns that the identity's other devices would have no master key to use: this
-   * computer keeps it, and no other active device is recorded as keeping it or being sent it.
+   * computer keeps it, and no other active device is recorded as keeping it. One that was only sent
+   * it does not count.
    */
   unlinkLeavesNoMaster: Accessor<boolean>;
   /** Unlinking this computer is running: the confirm stays up, and nothing else on the page should be pressed. */
@@ -276,12 +277,13 @@ export function createDeviceStore({
   const linking = () => session.identityCapabilities().linkDevice && identity.canChange();
   const canManage = () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster;
   const masterWaiting = () => !!identity.custody()?.masterWaiting && !encMismatch();
-  // This computer keeps the master key and no other active device does (or is being sent it), so
-  // once it leaves, nothing that is still linked could use that key. Read from the private record's
-  // rows, as `master` is: what the record does not say is not guessed.
+  // This computer keeps the master key and no other active device does, so once it leaves, nothing
+  // that is still linked could use that key. Read from the private record's rows, as `master` is:
+  // what the record does not say is not guessed. Only `yes` is a copy: a device that was sent the key
+  // still has to accept it, the offer expires, and the record says `offered` all the same.
   const unlinkLeavesNoMaster = () =>
     !!identity.custody()?.holdsMaster &&
-    !rows().some((d) => !d.thisDevice && !d.revoked && !d.unlinked && d.holdsMaster !== 'no');
+    !rows().some((d) => !d.thisDevice && !d.revoked && !d.unlinked && d.holdsMaster === 'yes');
 
   async function unlinkThisComputer(): Promise<UnlinkOutcome> {
     const p = port();
