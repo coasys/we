@@ -17,7 +17,7 @@ import { readCustody } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
-import { ad4mConnector } from './platform/ad4mConnector';
+import { ad4mConnector, readAgent } from './platform/ad4mConnector';
 import { electronPlatform } from './platform/electronPlatform';
 
 const root = document.getElementById('root');
@@ -30,6 +30,7 @@ const bridge = window.electron;
 const host = desktopBaseHost({
   custody: bridge?.custody,
   readCustody,
+  readAgent,
   executor: bridge?.executor ? bridgedExecutor(bridge.executor) : undefined,
   local: ad4mConnector,
   servers: bridge?.servers,

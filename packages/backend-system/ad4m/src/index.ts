@@ -89,7 +89,12 @@ export {
   tryKeyLogin,
 } from './keySession';
 export { createAd4mPersonPort } from './personPort';
-export { connectToLocalExecutor, createLocalAd4mConnector, type LocalExecutorConnection } from './localExecutor';
+export {
+  connectToLocalExecutor,
+  createLocalAd4mConnector,
+  type LocalExecutorConnection,
+  readLocalAgent,
+} from './localExecutor';
 export { createAd4mTranscriptionPort } from './transcriptionAdapter';
 export {
   AD4M_WORKFLOW_CAPABILITIES,

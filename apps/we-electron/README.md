@@ -53,9 +53,11 @@ is told by its code, and any other message has its paths replaced (`executorWord
 
 The identity window's steps run in custody against the executor's main agent. WE's own "Create
 account" makes that agent and "Sign in" unlocks it, with the password the person types; the
-supervisor does neither. So on a computer with no agent yet, or one whose executor has not been
-signed in to since it started, a step asked for before a session fails. "Skip for now" leads to the
-sign-in, and the same steps work from Settings → Devices after it.
+supervisor does neither. So before a session the app offers the identity steps only while that agent
+is unlocked. On a computer with no agent yet the first run shows "Create account" instead, and on one
+whose executor has not been signed in to since it started, "Sign in". Both go to WE's own screen, and
+the identity steps are offered after it (and in Settings → Devices). The window reads this from the
+executor's `agent.status` (`readLocalAgent`). The same holds for the Tauri app.
 
 ## Embedding External Apps
 

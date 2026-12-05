@@ -15,7 +15,9 @@
  * 2. **The first run.** A device whose custody speaks for nobody, keeps no master key, and where
  *    "Skip for now" was not chosen is asked how it comes in: make the identity here, link to one, or use
  *    the 12 words. Each door opens the host's own identity window, the only place a secret is shown or
- *    typed; this store learns how the step ended and reads the identity again.
+ *    typed; this store learns how the step ended and reads the identity again. Where those steps need
+ *    this device's backend signed in to first (`signInFirst`, the desktop), the doors stay closed and
+ *    `signIn` goes to the sign-in.
  * 3. **The connection.** The places a session can be had from here (`connections`). A choice is
  *    remembered, and the next boot with nothing to ask goes straight to it.
  * 4. **The hand-off.** The chosen connection is given to the host (`onHandOff`), which mounts WE's
@@ -40,6 +42,7 @@ import type {
   BaseHandOff,
   BaseHost,
   BaseIdentityStep,
+  BaseSignIn,
 } from '../platform/baseHost';
 import type { PlatformPort } from '../platform/port';
 import { START_NOW_HERE_KEY } from './IdentityStore';
@@ -82,6 +85,8 @@ export interface BaseStore {
   devices: Accessor<BaseDeviceRow[]>;
   /** The three ways in, as this host offers each: whether it opens, and why not where it does not. */
   doors: Accessor<BaseDoors>;
+  /** What this device needs before any door opens (`create-account`, `sign-in`), or empty. */
+  signInFirst: Accessor<BaseSignIn | ''>;
   /** The places a session can be had from here, for the connection choice. */
   connections: Accessor<BaseConnectionRow[]>;
   /** A step or a connection is under way. */
@@ -99,6 +104,8 @@ export interface BaseStore {
   linkIdentity: () => Promise<IdentityChangeOutcome>;
   /** "Restore with recovery phrase": opens the identity window on bringing the identity back from it. */
   useWords: () => Promise<IdentityChangeOutcome>;
+  /** "Create account" / "Sign in": connects to this device's own backend, whose sign-in screen asks. */
+  signIn: () => Promise<void>;
   /** "Skip for now": no identity on this device for now; remembered here, and offered again in Settings. */
   startNow: () => Promise<void>;
   /** Connects to one of `connections`, by its id, and hands the session to the app, as the person's choice. */
@@ -248,6 +255,11 @@ export function unreachableWords(connection: BaseConnection, error: unknown, app
   return `Can't reach ${connection.label}.`;
 }
 
+const SIGN_IN_NOTES: Record<BaseSignIn, string> = {
+  'create-account': 'Create an account first.',
+  'sign-in': 'Sign in first.',
+};
+
 /**
  * Builds the store. Call it under an owner of the reactivity port (`reactivity.root`, or a component):
  * the subscriptions it makes to the host and the platform end with that owner.
@@ -265,6 +277,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [page, setPage] = signal<BasePage>('');
   const [executor, setExecutor] = signal<BaseExecutorState | null>(host.executor?.state() ?? null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
+  // Read with `custody`, and as old as it.
+  const [signInFirst, setSignInFirst] = signal<BaseSignIn | ''>('');
   const [connections, setConnections] = signal<BaseConnection[]>([]);
   const [chosen, setChosen] = signal(safely(() => storage.getItem(BASE_CONNECTION_KEY) ?? '', ''));
   const [busy, setBusy] = signal(false);
@@ -291,7 +305,19 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       try {
         const state = await source.state();
         if (!current()) return;
-        setCustody(state);
+        let needs: BaseSignIn | null;
+        try {
+          needs = (await source.signInFirst?.()) ?? null;
+        } catch (e) {
+          // Not asked again: it has already waited for the backend.
+          lastError = e;
+          break;
+        }
+        if (!current()) return;
+        batch(() => {
+          setSignInFirst(needs ?? '');
+          setCustody(state);
+        });
         return;
       } catch (e) {
         lastError = e;
@@ -299,6 +325,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         if (!current()) return;
       }
     }
+    if (!current()) return;
     setCustody(null);
     setError(`Couldn't read your identity: ${message(lastError)}`);
   }
@@ -388,8 +415,15 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     return outcome;
   }
 
-  const doorStep = (door: BaseDoor | undefined) => (door?.step ? door.step : null);
-  const doorNote = (door: BaseDoor | undefined) => (door && !door.step ? door.note : '');
+  /** A door as it stands now: the host's, closed while this device must be signed in to first. */
+  const doorNow = (name: keyof BaseDoors): BaseDoor | undefined => {
+    const needs = signInFirst();
+    return needs ? { step: null, note: SIGN_IN_NOTES[needs] } : host.identity?.doors[name];
+  };
+  const openDoor = (name: keyof BaseDoors) => {
+    const door = doorNow(name);
+    return open(door?.step ?? null, door && !door.step ? door.note : '');
+  };
 
   async function choose(id: string, how: BaseHandOff = {}): Promise<void> {
     const connection = connections().find((c) => c.id === id);
@@ -433,6 +467,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     const off = host.executor.subscribe((next) => {
       const before = executor();
       setExecutor(next);
+      // A backend that goes comes back locked, and perhaps changed: the identity is read again.
+      if (next.phase !== 'ready') setCustody(null);
       // A session has its own way to follow its backend; and ready twice is nothing new.
       const sameReady = next.phase === 'ready' && before?.phase === 'ready';
       /*
@@ -507,15 +543,14 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     blocked: () => custody()?.blocked ?? '',
     devices,
     doors: memo<BaseDoors>(() => {
-      const source = host.identity;
       const none = `Not available on this ${deviceNoun()}.`;
       const blocked = custody()?.blocked ?? '';
-      const make = doorView(source?.doors.make, none);
+      const make = doorView(doorNow('make'), none);
       return {
         // What blocks every change blocks making one; linking and the words go elsewhere first.
         make: blocked && make.open ? { open: false, note: blocked } : make,
-        link: doorView(source?.doors.link, none),
-        words: doorView(source?.doors.words, none),
+        link: doorView(doorNow('link'), none),
+        words: doorView(doorNow('words'), none),
       };
     }),
     connections: memo(() =>
@@ -525,9 +560,16 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     lastOutcome,
     error,
     offlineReason,
-    makeIdentity: () => open(doorStep(host.identity?.doors.make), doorNote(host.identity?.doors.make)),
-    linkIdentity: () => open(doorStep(host.identity?.doors.link), doorNote(host.identity?.doors.link)),
-    useWords: () => open(doorStep(host.identity?.doors.words), doorNote(host.identity?.doors.words)),
+    signInFirst,
+    makeIdentity: () => openDoor('make'),
+    linkIdentity: () => openDoor('link'),
+    useWords: () => openDoor('words'),
+    signIn: async () => {
+      const asked = ++generation;
+      const list = await loadConnections(() => asked === generation);
+      const here = list?.find((c) => c.kind === 'this-device');
+      if (here) await choose(here.id, { chosen: true });
+    },
     startNow: async () => {
       safely(() => storage.setItem(START_NOW_HERE_KEY, '1'), undefined);
       setStartNowChosen(true);

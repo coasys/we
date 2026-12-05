@@ -195,6 +195,35 @@ describe('baseStore, the order of things', () => {
   });
 });
 
+describe('baseStore, a host that must be signed in to first', () => {
+  it('reads it again after the backend restarts, which locks it', async () => {
+    const own = fakeExecutor({ phase: 'ready' });
+    let needs: 'sign-in' | null = null;
+    const source: BaseIdentitySource = { ...fakeIdentity(view()).source, signInFirst: async () => needs };
+    const { store } = make(host({ executor: own.executor, identity: source }));
+    await until(() => store.stage() === 'first-run');
+    expect(store.signInFirst()).toBe('');
+    expect(store.doors().make.open).toBe(true);
+
+    needs = 'sign-in';
+    own.move({ phase: 'failed', reason: 'It was stopped outside the app.', stopped: true });
+    own.move({ phase: 'ready' });
+    await until(() => store.signInFirst() === 'sign-in');
+    expect(store.stage()).toBe('first-run');
+    expect(store.doors().make).toEqual({ open: false, note: 'Sign in first.' });
+  });
+
+  it('goes to this computer to sign in, without counting that as "Skip for now"', async () => {
+    const source: BaseIdentitySource = { ...fakeIdentity(view()).source, signInFirst: async () => 'create-account' };
+    const { store, handedOff, platform } = make(host({ identity: source }));
+    await until(() => store.stage() === 'first-run');
+    await store.signIn();
+    expect(handedOff).toEqual([HERE]);
+    expect(store.stage()).toBe('session');
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBeNull();
+  });
+});
+
 describe('baseStore, the first run', () => {
   it('opens a door on the host and reads the identity again however the step ended', async () => {
     const identity = fakeIdentity(view());

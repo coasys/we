@@ -14,7 +14,8 @@ import { COLLAPSED } from './lockup.ts';
  * - **first-run** — this device speaks for nobody yet: "Create new identity", "Link to another device",
  *   "Restore with recovery phrase", and "Skip for now". On a phone it is the join: a phone links to an identity a
  *   computer keeps, and the doors it cannot open say why. Every door opens the host's own identity
- *   window — the only place the 12 words are ever shown or typed.
+ *   window — the only place the 12 words are ever shown or typed. A desktop whose account is not made
+ *   yet, or is locked, draws "Create account" or "Sign in" in place of the three doors.
  * - **connect** — where this device gets its session: this computer, the servers added on it (listed,
  *   but not wired on the desktop yet: choosing one says so, coasys/we#428), the computer a phone's
  *   key signs in to, or the browser's connect screen. Coasys cloud and the hosting index have a place
@@ -225,6 +226,8 @@ const failedAlert = (condition: string, words: string): SchemaNode => ({
   },
 });
 
+const PUBLISH_FAILED = 'Couldn’t publish your identity. Coasys tries again each time it starts.';
+
 const firstRun = screen('base__first-run', [
   {
     type: 'Column',
@@ -240,25 +243,41 @@ const firstRun = screen('base__first-run', [
         props: { color: 'text-muted' },
         children: [
           {
-            $: "baseStore.hostKind == 'phone' ? 'You need a computer that has your master key.' : 'No email or password needed.'",
+            $: "baseStore.hostKind == 'phone' ? 'You need a computer that has your master key.' : baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : 'Choose how to start.'",
           },
         ],
       },
     ],
   },
   card([
-    door('make', 'sparkle', 'Create new identity', 'Your master key stays on this computer.', 'makeIdentity'),
-    door(
-      'link',
-      'qr-code',
-      'Link to another device',
-      {
-        computer: 'Show a code to scan on a device that has your master key.',
-        phone: 'Enter the code from a computer that has your master key.',
+    {
+      type: '$if',
+      props: {
+        condition: { $: "baseStore.signInFirst != ''" },
+        then: row({
+          icon: 'sign-in',
+          title: { $: "baseStore.signInFirst == 'create-account' ? 'Create account' : 'Sign in'" },
+          onClick: { $invoke: 'baseStore.signIn' },
+        }),
+        else: {
+          type: 'Column',
+          children: [
+            door('make', 'sparkle', 'Create new identity', 'Your master key stays on this computer.', 'makeIdentity'),
+            door(
+              'link',
+              'qr-code',
+              'Link to another device',
+              {
+                computer: 'Show a code to scan on a device that has your master key.',
+                phone: 'Enter the code from a computer that has your master key.',
+              },
+              'linkIdentity',
+            ),
+            door('words', 'key', 'Restore with recovery phrase', 'Enter your 12 words.', 'useWords'),
+          ],
+        },
       },
-      'linkIdentity',
-    ),
-    door('words', 'key', 'Restore with recovery phrase', 'Enter your 12 words.', 'useWords'),
+    },
     row({
       icon: 'lightning',
       title: 'Skip for now',
@@ -276,7 +295,9 @@ const firstRun = screen('base__first-run', [
         type: 'we-alert',
         props: { tone: 'warning' },
         children: [
-          'Couldn’t publish your identity. Coasys tries again each time it starts. To try now, choose Create new identity: it publishes the same identity, with the same recovery phrase.',
+          {
+            $: `baseStore.signInFirst != '' ? '${PUBLISH_FAILED}' : '${PUBLISH_FAILED} To try now, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
+          },
         ],
       },
     },

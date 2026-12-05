@@ -45,25 +45,28 @@ function servers(list: { address: string; name: string }[]): DesktopServers & { 
   };
 }
 
+const unlocked = async () => ({ hasAgent: true, unlocked: true });
+const source = (service = custody(), readAgent = unlocked) => custodyIdentitySource(service, readCustody, readAgent);
+
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe('the custody identity source', () => {
   it("reads the custody service's state", async () => {
-    const view = await custodyIdentitySource(custody(), readCustody).state();
+    const view = await source().state();
     expect(view.did).toBe(DID);
     expect(view.holdsMaster).toBe(true);
     expect(view.devices).toEqual([{ keyId: 'k1', name: 'Test computer', kind: 'desktop-app', holdsMaster: 'yes' }]);
   });
 
   it("opens each door on the custody service's own step", () => {
-    const { doors } = custodyIdentitySource(custody(), readCustody);
+    const { doors } = source();
     expect(doors.make).toEqual({ step: { kind: 'create' } });
     expect(doors.link).toEqual({ step: { kind: 'show-code' } });
     expect(doors.words).toEqual({ step: { kind: 'restore' } });
   });
 
   it('closes the 12 words door where the service takes no words, and says why', () => {
-    expect(custodyIdentitySource(custody({ takesWords: false }), readCustody).doors.words).toEqual({
+    expect(source(custody({ takesWords: false })).doors.words).toEqual({
       step: null,
       note: WORDS_HERE_OFF,
     });
@@ -71,10 +74,10 @@ describe('the custody identity source', () => {
 
   it("runs a step in the service's window, and refuses a phone's join", async () => {
     const service = custody();
-    const source = custodyIdentitySource(service, readCustody);
-    expect(await source.open({ kind: 'create' })).toBe('done');
+    const identity = source(service);
+    expect(await identity.open({ kind: 'create' })).toBe('done');
     expect(service.open).toHaveBeenCalledWith({ kind: 'create' });
-    expect(await source.open({ kind: 'join' })).toBe('failed');
+    expect(await identity.open({ kind: 'join' })).toBe('failed');
     expect(service.open).toHaveBeenCalledTimes(1);
   });
 
@@ -86,9 +89,20 @@ describe('the custody identity source', () => {
         );
       },
     });
-    await expect(custodyIdentitySource(refused, readCustody).state()).rejects.toThrow(
-      /^the custody service is not running$/,
-    );
+    await expect(source(refused).state()).rejects.toThrow(/^the custody service is not running$/);
+  });
+
+  it.each([
+    [{ hasAgent: false, unlocked: false }, 'create-account'],
+    [{ hasAgent: true, unlocked: false }, 'sign-in'],
+    [{ hasAgent: true, unlocked: true }, null],
+  ])("asks for what the doors need first of this computer's agent %o", async (agent, needs) => {
+    expect(await source(custody(), async () => agent).signInFirst?.()).toBe(needs);
+  });
+
+  it('says a computer whose agent cannot be read is not answering, with nothing of why', async () => {
+    const identity = source(custody(), async () => Promise.reject(new Error('WebSocket closed (1006)')));
+    await expect(identity.signInFirst?.()).rejects.toThrow(/^This computer isn't answering yet\.$/);
   });
 });
 
@@ -104,12 +118,13 @@ describe('shellRefusal', () => {
 
 describe('the desktop host', () => {
   it('has an identity only with a custody service, and an executor only where the shell reports one', () => {
-    const bare = desktopBaseHost({ readCustody, local });
+    const bare = desktopBaseHost({ readCustody, readAgent: unlocked, local });
     expect(bare.kind).toBe('computer');
     expect(bare.identity).toBeUndefined();
     expect(bare.executor).toBeUndefined();
     const full = desktopBaseHost({
       readCustody,
+      readAgent: unlocked,
       local,
       custody: custody(),
       executor: { state: () => ({ phase: 'ready' }), subscribe: () => () => {}, start: async () => {} },
@@ -119,9 +134,12 @@ describe('the desktop host', () => {
   });
 
   it("offers this computer, then the account's servers by name", async () => {
-    expect(await desktopBaseHost({ readCustody, local }).connections()).toEqual([THIS_COMPUTER_CONNECTION]);
+    expect(await desktopBaseHost({ readCustody, readAgent: unlocked, local }).connections()).toEqual([
+      THIS_COMPUTER_CONNECTION,
+    ]);
     const host = desktopBaseHost({
       readCustody,
+      readAgent: unlocked,
       local,
       servers: servers([
         { address: 'https://one.example', name: 'Test server' },
@@ -137,7 +155,7 @@ describe('the desktop host', () => {
 
   it('connects this computer through the local connector, and records it with the shell', async () => {
     const kept = servers([{ address: 'https://one.example', name: 'Test server' }]);
-    const host = desktopBaseHost({ readCustody, local, servers: kept });
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: kept });
     const [here] = await host.connections();
     expect(await host.connector(here)).toBe(local);
     expect(kept.chosen).toEqual([null]);
@@ -152,7 +170,7 @@ describe('the desktop host', () => {
   */
   it("refuses a server, in words, rather than reaching it with this computer's connector", async () => {
     const kept = servers([{ address: 'https://one.example', name: 'Test server' }]);
-    const host = desktopBaseHost({ readCustody, local, servers: kept });
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: kept });
     const [, server] = await host.connections();
     const refused = await host.connector(server).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(ServerNotConnectable);

@@ -10,10 +10,11 @@ import type { BackendConnector } from '@shared/backend/types';
 import type { BundlePieces } from '@shared/bundles/bundlePieces';
 import type { BaseConnection, BaseExecutorState, BaseHost } from '@shared/platform/baseHost';
 import { createBrowserPlatform } from '@shared/platform/browser';
+import { desktopBaseHost } from '@shared/platform/desktopBaseHost';
 import type { PlatformAdapter } from '@shared/platform/types';
 import { type BaseStore, createBaseStore } from '@shared/stores/BaseStore';
 import { render, screen } from '@solidjs/testing-library';
-import type { IdentityCustodyView } from '@we/backend-shared';
+import type { AgentSessionStatus, IdentityCustodyView } from '@we/backend-shared';
 import { solidReactivity } from '@we/reactivity-solid';
 import { baseFallback } from '@we/template-shell';
 import { createRoot, type JSX } from 'solid-js';
@@ -305,6 +306,70 @@ describe('BaseBoot', () => {
     expect(await store.makeIdentity()).toBe('failed');
     await until(() => screen.queryByText(/Couldn’t publish your identity/) !== null);
     expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+  });
+
+  /*
+    Lal's review of coasys/we#438: nothing but WE's own Create account and Sign in makes or unlocks the
+    desktop executor's agent, and the custody service's steps run against it. A door drawn before then
+    opens a step that fails.
+  */
+  const desktop = (agent: AgentSessionStatus) => {
+    let store!: BaseStore;
+    const host = desktopBaseHost({
+      custody: { publicState: async () => ({}), open: async () => 'done' },
+      readCustody: () => ({
+        did: null,
+        holdsMaster: false,
+        unlock: 'os',
+        blocked: null,
+        devices: [],
+        endedHolders: [],
+        requests: [],
+        masterWaiting: false,
+        encMismatch: false,
+      }),
+      readAgent: async () => agent,
+      local: connector(async () => ({ client: {}, ports: {} }) as never),
+    });
+    render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} onStore={(s) => (store = s)} />);
+    return () => store;
+  };
+  const DOORS = ['Create new identity', 'Link to another device', 'Restore with recovery phrase'];
+
+  it.each([
+    ['a fresh desktop', { hasAgent: false, unlocked: false }, 'Create account', 'Create an account first.'],
+    ['a locked desktop', { hasAgent: true, unlocked: false }, 'Sign in', 'Sign in first.'],
+  ])('draws no identity door on %s, and the way to %s', async (_, agent, action, note) => {
+    const store = desktop(agent);
+    await until(() => screen.queryByText(action) !== null);
+    expect(screen.getByText(`${note} Then set up your identity.`)).toBeTruthy();
+    for (const door of DOORS) expect(screen.queryByText(door)).toBeNull();
+    expect(screen.queryByText(/No email or password/)).toBeNull();
+    expect(screen.getByText('Skip for now')).toBeTruthy();
+    const { make, link, words } = store().doors();
+    for (const door of [make, link, words]) expect(door).toEqual({ open: false, note });
+    expect(await store().makeIdentity()).toBe('failed');
+    expect(store().error()).toBe(note);
+    // The press needs a trusted event: what the drawn row invokes is read from the base and invoked.
+    const row = findNode(
+      deploymentBase(SEED)!.template,
+      (n) => n.type === 'we-button' && JSON.stringify(n.props?.onClick) === '{"$invoke":"baseStore.signIn"}',
+    );
+    expect(row).toBeTruthy();
+    await store().signIn();
+    await until(() => mounted.apps === 1);
+  });
+
+  it('draws the identity doors on a desktop whose agent is unlocked', async () => {
+    const store = desktop({ hasAgent: true, unlocked: true });
+    await until(() => screen.queryByText('Create new identity') !== null);
+    for (const door of DOORS) {
+      expect(screen.getByText(door).closest('we-button')?.hasAttribute('disabled')).toBe(false);
+    }
+    expect(screen.queryByText('Sign in')).toBeNull();
+    expect(screen.queryByText('Create account')).toBeNull();
+    expect(screen.queryByText(/No email or password/)).toBeNull();
+    expect(store().signInFirst()).toBe('');
   });
 
   /*

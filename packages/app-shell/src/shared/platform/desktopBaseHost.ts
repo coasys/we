@@ -10,10 +10,19 @@
  * in the shell's identity window, which is the only place a secret is shown or typed. A shell with no
  * custody service (Electron on Windows) keeps no identity here, and the base app asks none of it.
  *
+ * Those steps run against the executor's agent, which only a session makes ("Create account") or
+ * unlocks ("Sign in"). Until it is unlocked the base app offers that instead of the doors.
+ *
  * It names no backend: each shell passes the reader that turns its custody service's state into the
- * neutral view (`readCustody` from `@we/backend-ad4m` for AD4M's).
+ * neutral view (`readCustody` from `@we/backend-ad4m` for AD4M's), and the read of its executor's agent
+ * (`readLocalAgent`).
  */
-import type { IdentityChange, IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
+import type {
+  AgentSessionStatus,
+  IdentityChange,
+  IdentityChangeOutcome,
+  IdentityCustodyView,
+} from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
 import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
@@ -42,6 +51,8 @@ export interface DesktopHostOptions<State> {
   custody?: DesktopCustody<State>;
   /** The custody service's public state, read into the neutral view. */
   readCustody: (state: State) => IdentityCustodyView;
+  /** This computer's agent, read from its executor with no session. */
+  readAgent: () => Promise<AgentSessionStatus>;
   /** This computer's executor, as the shell reports it; absent where it does not say. */
   executor?: BaseExecutor;
   /** The connector to this computer's executor. */
@@ -122,6 +133,8 @@ export function bridgedExecutor(bridge: ExecutorBridge): BaseExecutor {
 
 export const WORDS_HERE_OFF = 'Restore on another computer, then link this one.';
 
+const NOT_ANSWERING = "This computer isn't answering yet.";
+
 /**
  * What the shell refused, as a sentence: Electron wraps every refusal of a call to its main process in
  * `Error invoking remote method '<channel>': Error: …`, which names the channel and not the reason.
@@ -135,6 +148,7 @@ export function shellRefusal(error: unknown): string {
 export function custodyIdentitySource<State>(
   custody: DesktopCustody<State>,
   readCustody: (state: State) => IdentityCustodyView,
+  readAgent: () => Promise<AgentSessionStatus>,
 ): BaseIdentitySource {
   return {
     state: async () => {
@@ -143,6 +157,17 @@ export function custodyIdentitySource<State>(
       } catch (error) {
         throw new Error(shellRefusal(error));
       }
+    },
+    signInFirst: async () => {
+      let agent: AgentSessionStatus;
+      try {
+        agent = await readAgent();
+      } catch {
+        // The backend's own words name its internals.
+        throw new Error(NOT_ANSWERING);
+      }
+      if (!agent.hasAgent) return 'create-account';
+      return agent.unlocked ? null : 'sign-in';
     },
     doors: {
       make: { step: { kind: 'create' } },
@@ -195,7 +220,9 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
   const servers = options.servers;
   return {
     kind: 'computer',
-    ...(options.custody ? { identity: custodyIdentitySource(options.custody, options.readCustody) } : {}),
+    ...(options.custody
+      ? { identity: custodyIdentitySource(options.custody, options.readCustody, options.readAgent) }
+      : {}),
     ...(options.executor ? { executor: options.executor } : {}),
     connections: async () => {
       const listed = servers ? (await servers.list()).servers : [];

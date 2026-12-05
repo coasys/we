@@ -1,5 +1,5 @@
 import type { Account, BackendConnector, ExecutorBridge, ScreenSource } from '@we/app-shell/shared';
-import { type Ad4mCustodyHost, type Ad4mServerHost, createLocalAd4mConnector } from '@we/backend-ad4m';
+import { type Ad4mCustodyHost, type Ad4mServerHost, createLocalAd4mConnector, readLocalAgent } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
 // Electron IPC bridge - will be exposed by preload script
@@ -36,27 +36,29 @@ declare global {
   }
 }
 
+async function localConnection() {
+  if (!window.electron) {
+    throw new Error('Electron IPC bridge not available. Make sure preload script is loaded.');
+  }
+  return { port: await window.electron.getPort(), token: await window.electron.getToken() };
+}
+
+/** This computer's agent, for the app before a session. */
+export const readAgent = () => readLocalAgent(localConnection);
+
 /** Only the transport is this platform's own: connection details come over the IPC bridge. */
-export const ad4mConnector: BackendConnector = createLocalAd4mConnector(
-  async () => {
-    if (!window.electron) {
-      throw new Error('Electron IPC bridge not available. Make sure preload script is loaded.');
-    }
-    return { port: await window.electron.getPort(), token: await window.electron.getToken() };
-  },
-  {
-    linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
-    // Null outside a development run, so a packaged app never publishes a language on its own.
-    devLinkLanguageBundle: async () => (await window.electron?.getDevLinkLanguageBundle?.()) ?? null,
-    /*
-      The custody sidecar keeps the master key beside the executor and signs changes to the identity
-      against it, so it is part of reaching this backend: the main process opens its window, runs the
-      change and answers `open` with how it ended. Absent on Windows, where the identity is read-only.
-    */
-    custody: window.electron?.custody,
-    servers: serverHost(),
-  },
-);
+export const ad4mConnector: BackendConnector = createLocalAd4mConnector(localConnection, {
+  linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
+  // Null outside a development run, so a packaged app never publishes a language on its own.
+  devLinkLanguageBundle: async () => (await window.electron?.getDevLinkLanguageBundle?.()) ?? null,
+  /*
+    The custody sidecar keeps the master key beside the executor and signs changes to the identity
+    against it, so it is part of reaching this backend: the main process opens its window, runs the
+    change and answers `open` with how it ended. Absent on Windows, where the identity is read-only.
+  */
+  custody: window.electron?.custody,
+  servers: serverHost(),
+});
 
 /**
  * The account's servers, from the main process. Choosing one is recorded there and takes effect by

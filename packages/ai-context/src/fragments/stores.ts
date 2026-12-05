@@ -718,6 +718,7 @@ export const storeEntries: StoreEntry[] = [
       blocked: { type: 'string' },
       devices: { type: 'array', properties: ['keyId', 'label', 'subtitle', 'icon', 'thisDevice', 'master'] },
       doors: { type: 'object' },
+      signInFirst: { type: 'string' },
       connections: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
@@ -728,6 +729,7 @@ export const storeEntries: StoreEntry[] = [
       'makeIdentity',
       'linkIdentity',
       'useWords',
+      'signIn',
       'startNow',
       'choose',
       'retry',
@@ -2135,6 +2137,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ keyId, label, subtitle, icon, thisDevice, master }[] — the devices the identity's private record names, read-only before a session: `label` 'This computer' / 'This phone', the record's name, or 'Unnamed device'; `master` 'Has master key', 'Master key sent' or empty",
       doors:
         "{ make, link, words } each { open: boolean, note: string } — the three ways in as this device offers them: `open` the door runs a step here, else `note` says why not ('A phone joins an identity made on a computer'). Draw a closed door disabled with its note, never hide it",
+      signInFirst:
+        "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
         "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop it is listed but not wired yet, so choosing it ends on the connection choice with `error` saying so), 'key-host' (the computer this phone's key signs in to), 'connect' (the browser's AD4M Connect screen, which asks where). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
       busy: 'boolean — an identity step or a connection is under way',
@@ -2149,6 +2153,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Link to my identity" — opens the identity window on joining one another device keeps: on a computer it shows this computer’s code, on a phone it opens the join page',
       useWords:
         '(): "Use my recovery phrase" — opens the identity window on bringing the identity back from it; the words are typed there only',
+      signIn:
+        '(): "Create account" / "Sign in" — connects to this device’s own backend, whose sign-in screen asks; offer it while signInFirst is set',
       startNow:
         '(): "Start now" — no identity on this device for now; remembered here (and inside the session), and offered again from Settings',
       choose: '(id): connects to one of `connections` and hands the session to the app; remembered for the next boot',

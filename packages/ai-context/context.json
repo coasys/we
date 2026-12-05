@@ -7013,6 +7013,9 @@
         "doors": {
           "type": "object"
         },
+        "signInFirst": {
+          "type": "string"
+        },
         "connections": {
           "type": "array",
           "properties": ["id", "kind", "label", "detail", "icon", "chosen"]
@@ -7034,6 +7037,7 @@
         "makeIdentity",
         "linkIdentity",
         "useWords",
+        "signIn",
         "startNow",
         "choose",
         "retry",
@@ -7065,6 +7069,8 @@
         "page": "session",
         "retry": "session",
         "showConnections": "session",
+        "signIn": "session",
+        "signInFirst": "keys",
         "stage": "session",
         "startNow": "keys",
         "unpublished": "keys",

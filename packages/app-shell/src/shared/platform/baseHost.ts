@@ -26,6 +26,9 @@ export type BaseIdentityStep = IdentityChange | { kind: 'join' };
 /** One of the three ways in, as this host offers it: the step it opens, or why it has none. */
 export type BaseDoor = { step: BaseIdentityStep } | { step: null; note: string };
 
+/** What a device's backend needs before an identity step can run: an account made, or signed in to. */
+export type BaseSignIn = 'create-account' | 'sign-in';
+
 /** The identity as this device keeps it, read with no session. */
 export interface BaseIdentitySource {
   /**
@@ -40,6 +43,12 @@ export interface BaseIdentitySource {
    * a page of its own (the phone's) leaves this page, and the promise never settles.
    */
   open(step: BaseIdentityStep): Promise<IdentityChangeOutcome>;
+  /**
+   * Where the doors run against an account on this device's backend, which only a session makes or
+   * unlocks (the desktop): what it needs first, or null once the doors can run. Absent where they need
+   * none. Waits for a backend still starting, and rejects once it gives up.
+   */
+  signInFirst?(): Promise<BaseSignIn | null>;
   /** Whether the person already said "Not now" here in the host's own words (the phone's join page). */
   skipped?(): boolean;
 }

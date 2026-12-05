@@ -185,6 +185,10 @@ the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's
 - **It never takes a secret.** Every door that needs one (`makeIdentity`, `linkIdentity`, `useWords`)
   opens the host's own identity window: the custody service's window on a computer, the phone's
   identity page on a phone. The base only says how the step ended.
+- **A desktop is signed in to first.** The custody service's steps run against the executor's agent,
+  which only a session makes or unlocks. Until it is unlocked (`BaseIdentitySource.signInFirst`) the
+  doors stay closed, `baseStore.signInFirst` says which of "Create account" and "Sign in" is due, and
+  `baseStore.signIn` goes there. A phone and a browser need neither.
 - **Only a built-in bundle's base is drawn.** An installed bundle is installed into a session, which
   exists by then. The deployment's app (the first built-in bundle with an app, or `host.ui.app`) gives
   the base; `deploymentBase` in `app-shell/src/frameworks/solid/base/BaseApp.tsx` finds it.

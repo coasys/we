@@ -15,7 +15,7 @@ import { readCustody } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
-import { ad4mConnector } from './platform/ad4mConnector';
+import { ad4mConnector, readAgent } from './platform/ad4mConnector';
 import { tauriIdentityHost } from './platform/identityHost';
 import { tauriPlatform } from './platform/tauriPlatform';
 
@@ -25,6 +25,6 @@ if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   console.error('Root element not found. Did you forget to add it to your index.html?');
 }
 
-const host = desktopBaseHost({ custody: tauriIdentityHost, readCustody, local: ad4mConnector });
+const host = desktopBaseHost({ custody: tauriIdentityHost, readCustody, readAgent, local: ad4mConnector });
 
 render(() => <BaseBoot host={host} platform={tauriPlatform} seed={weSeed} />, root!);

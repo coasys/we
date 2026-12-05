@@ -32430,7 +32430,7 @@
                         "props": { "color": "text-muted" },
                         "children": [
                           {
-                            "$": "baseStore.hostKind == 'phone' ? 'You need a computer that has your master key.' : 'No email or password needed.'"
+                            "$": "baseStore.hostKind == 'phone' ? 'You need a computer that has your master key.' : baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : 'Choose how to start.'"
                           }
                         ]
                       }
@@ -32441,176 +32441,245 @@
                     "props": { "bg": "surface", "r": "surface", "border": "1px solid border", "overflow": "hidden" },
                     "children": [
                       {
-                        "type": "we-button",
+                        "type": "$if",
                         "props": {
-                          "variant": "bare",
-                          "width": "100%",
-                          "disabled": { "$": "baseStore.busy || !baseStore.doors.make.open" },
-                          "onClick": { "$invoke": "baseStore.makeIdentity" }
-                        },
-                        "children": [
-                          {
-                            "type": "Row",
+                          "condition": { "$": "baseStore.signInFirst != ''" },
+                          "then": {
+                            "type": "we-button",
                             "props": {
+                              "variant": "bare",
                               "width": "100%",
-                              "gap": "400",
-                              "ay": "center",
-                              "px": "400",
-                              "py": "400",
-                              "borderBottom": "1px solid border",
-                              "opacity": { "$": "!baseStore.doors.make.open ? 0.55 : 1" },
-                              "hoverProps": { "bg": "surface-hover" }
+                              "disabled": { "$": "baseStore.busy" },
+                              "onClick": { "$invoke": "baseStore.signIn" }
                             },
                             "children": [
                               {
                                 "type": "Row",
                                 "props": {
-                                  "width": "44px",
-                                  "height": "44px",
-                                  "r": "full",
-                                  "bg": "surface-sunken",
-                                  "ax": "center",
+                                  "width": "100%",
+                                  "gap": "400",
                                   "ay": "center",
-                                  "flexShrink": "0"
+                                  "px": "400",
+                                  "py": "400",
+                                  "borderBottom": "1px solid border",
+                                  "opacity": 1,
+                                  "hoverProps": { "bg": "surface-hover" }
                                 },
                                 "children": [
-                                  { "type": "we-icon", "props": { "name": "sparkle", "color": "accent-text" } }
-                                ]
-                              },
-                              {
-                                "type": "Column",
-                                "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
-                                "children": [
-                                  { "type": "we-text", "children": ["Create new identity"] },
                                   {
-                                    "type": "we-text",
-                                    "props": { "variant": "footnote", "color": "text-muted" },
+                                    "type": "Row",
+                                    "props": {
+                                      "width": "44px",
+                                      "height": "44px",
+                                      "r": "full",
+                                      "bg": "surface-sunken",
+                                      "ax": "center",
+                                      "ay": "center",
+                                      "flexShrink": "0"
+                                    },
+                                    "children": [
+                                      { "type": "we-icon", "props": { "name": "sign-in", "color": "accent-text" } }
+                                    ]
+                                  },
+                                  {
+                                    "type": "Column",
+                                    "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
                                     "children": [
                                       {
-                                        "$": "baseStore.doors.make.open ? 'Your master key stays on this computer.' : baseStore.doors.make.note"
+                                        "type": "we-text",
+                                        "children": [
+                                          {
+                                            "$": "baseStore.signInFirst == 'create-account' ? 'Create account' : 'Sign in'"
+                                          }
+                                        ]
                                       }
                                     ]
-                                  }
+                                  },
+                                  { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
                                 ]
-                              },
-                              { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
+                              }
                             ]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "we-button",
-                        "props": {
-                          "variant": "bare",
-                          "width": "100%",
-                          "disabled": { "$": "baseStore.busy || !baseStore.doors.link.open" },
-                          "onClick": { "$invoke": "baseStore.linkIdentity" }
-                        },
-                        "children": [
-                          {
-                            "type": "Row",
-                            "props": {
-                              "width": "100%",
-                              "gap": "400",
-                              "ay": "center",
-                              "px": "400",
-                              "py": "400",
-                              "borderBottom": "1px solid border",
-                              "opacity": { "$": "!baseStore.doors.link.open ? 0.55 : 1" },
-                              "hoverProps": { "bg": "surface-hover" }
-                            },
+                          },
+                          "else": {
+                            "type": "Column",
                             "children": [
                               {
-                                "type": "Row",
+                                "type": "we-button",
                                 "props": {
-                                  "width": "44px",
-                                  "height": "44px",
-                                  "r": "full",
-                                  "bg": "surface-sunken",
-                                  "ax": "center",
-                                  "ay": "center",
-                                  "flexShrink": "0"
+                                  "variant": "bare",
+                                  "width": "100%",
+                                  "disabled": { "$": "baseStore.busy || !baseStore.doors.make.open" },
+                                  "onClick": { "$invoke": "baseStore.makeIdentity" }
                                 },
                                 "children": [
-                                  { "type": "we-icon", "props": { "name": "qr-code", "color": "accent-text" } }
-                                ]
-                              },
-                              {
-                                "type": "Column",
-                                "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
-                                "children": [
-                                  { "type": "we-text", "children": ["Link to another device"] },
                                   {
-                                    "type": "we-text",
-                                    "props": { "variant": "footnote", "color": "text-muted" },
+                                    "type": "Row",
+                                    "props": {
+                                      "width": "100%",
+                                      "gap": "400",
+                                      "ay": "center",
+                                      "px": "400",
+                                      "py": "400",
+                                      "borderBottom": "1px solid border",
+                                      "opacity": { "$": "!baseStore.doors.make.open ? 0.55 : 1" },
+                                      "hoverProps": { "bg": "surface-hover" }
+                                    },
                                     "children": [
                                       {
-                                        "$": "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note"
-                                      }
+                                        "type": "Row",
+                                        "props": {
+                                          "width": "44px",
+                                          "height": "44px",
+                                          "r": "full",
+                                          "bg": "surface-sunken",
+                                          "ax": "center",
+                                          "ay": "center",
+                                          "flexShrink": "0"
+                                        },
+                                        "children": [
+                                          { "type": "we-icon", "props": { "name": "sparkle", "color": "accent-text" } }
+                                        ]
+                                      },
+                                      {
+                                        "type": "Column",
+                                        "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
+                                        "children": [
+                                          { "type": "we-text", "children": ["Create new identity"] },
+                                          {
+                                            "type": "we-text",
+                                            "props": { "variant": "footnote", "color": "text-muted" },
+                                            "children": [
+                                              {
+                                                "$": "baseStore.doors.make.open ? 'Your master key stays on this computer.' : baseStore.doors.make.note"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
                                     ]
                                   }
                                 ]
                               },
-                              { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "we-button",
-                        "props": {
-                          "variant": "bare",
-                          "width": "100%",
-                          "disabled": { "$": "baseStore.busy || !baseStore.doors.words.open" },
-                          "onClick": { "$invoke": "baseStore.useWords" }
-                        },
-                        "children": [
-                          {
-                            "type": "Row",
-                            "props": {
-                              "width": "100%",
-                              "gap": "400",
-                              "ay": "center",
-                              "px": "400",
-                              "py": "400",
-                              "borderBottom": "1px solid border",
-                              "opacity": { "$": "!baseStore.doors.words.open ? 0.55 : 1" },
-                              "hoverProps": { "bg": "surface-hover" }
-                            },
-                            "children": [
                               {
-                                "type": "Row",
+                                "type": "we-button",
                                 "props": {
-                                  "width": "44px",
-                                  "height": "44px",
-                                  "r": "full",
-                                  "bg": "surface-sunken",
-                                  "ax": "center",
-                                  "ay": "center",
-                                  "flexShrink": "0"
+                                  "variant": "bare",
+                                  "width": "100%",
+                                  "disabled": { "$": "baseStore.busy || !baseStore.doors.link.open" },
+                                  "onClick": { "$invoke": "baseStore.linkIdentity" }
                                 },
-                                "children": [{ "type": "we-icon", "props": { "name": "key", "color": "accent-text" } }]
-                              },
-                              {
-                                "type": "Column",
-                                "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
                                 "children": [
-                                  { "type": "we-text", "children": ["Restore with recovery phrase"] },
                                   {
-                                    "type": "we-text",
-                                    "props": { "variant": "footnote", "color": "text-muted" },
+                                    "type": "Row",
+                                    "props": {
+                                      "width": "100%",
+                                      "gap": "400",
+                                      "ay": "center",
+                                      "px": "400",
+                                      "py": "400",
+                                      "borderBottom": "1px solid border",
+                                      "opacity": { "$": "!baseStore.doors.link.open ? 0.55 : 1" },
+                                      "hoverProps": { "bg": "surface-hover" }
+                                    },
                                     "children": [
                                       {
-                                        "$": "baseStore.doors.words.open ? 'Enter your 12 words.' : baseStore.doors.words.note"
-                                      }
+                                        "type": "Row",
+                                        "props": {
+                                          "width": "44px",
+                                          "height": "44px",
+                                          "r": "full",
+                                          "bg": "surface-sunken",
+                                          "ax": "center",
+                                          "ay": "center",
+                                          "flexShrink": "0"
+                                        },
+                                        "children": [
+                                          { "type": "we-icon", "props": { "name": "qr-code", "color": "accent-text" } }
+                                        ]
+                                      },
+                                      {
+                                        "type": "Column",
+                                        "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
+                                        "children": [
+                                          { "type": "we-text", "children": ["Link to another device"] },
+                                          {
+                                            "type": "we-text",
+                                            "props": { "variant": "footnote", "color": "text-muted" },
+                                            "children": [
+                                              {
+                                                "$": "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
                                     ]
                                   }
                                 ]
                               },
-                              { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
+                              {
+                                "type": "we-button",
+                                "props": {
+                                  "variant": "bare",
+                                  "width": "100%",
+                                  "disabled": { "$": "baseStore.busy || !baseStore.doors.words.open" },
+                                  "onClick": { "$invoke": "baseStore.useWords" }
+                                },
+                                "children": [
+                                  {
+                                    "type": "Row",
+                                    "props": {
+                                      "width": "100%",
+                                      "gap": "400",
+                                      "ay": "center",
+                                      "px": "400",
+                                      "py": "400",
+                                      "borderBottom": "1px solid border",
+                                      "opacity": { "$": "!baseStore.doors.words.open ? 0.55 : 1" },
+                                      "hoverProps": { "bg": "surface-hover" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "Row",
+                                        "props": {
+                                          "width": "44px",
+                                          "height": "44px",
+                                          "r": "full",
+                                          "bg": "surface-sunken",
+                                          "ax": "center",
+                                          "ay": "center",
+                                          "flexShrink": "0"
+                                        },
+                                        "children": [
+                                          { "type": "we-icon", "props": { "name": "key", "color": "accent-text" } }
+                                        ]
+                                      },
+                                      {
+                                        "type": "Column",
+                                        "props": { "gap": "100", "flex": "1", "minWidth": "0", "textAlign": "left" },
+                                        "children": [
+                                          { "type": "we-text", "children": ["Restore with recovery phrase"] },
+                                          {
+                                            "type": "we-text",
+                                            "props": { "variant": "footnote", "color": "text-muted" },
+                                            "children": [
+                                              {
+                                                "$": "baseStore.doors.words.open ? 'Enter your 12 words.' : baseStore.doors.words.note"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      { "type": "we-icon", "props": { "name": "caret-right", "color": "text-faint" } }
+                                    ]
+                                  }
+                                ]
+                              }
                             ]
                           }
-                        ]
+                        }
                       },
                       {
                         "type": "we-button",
@@ -32676,7 +32745,9 @@
                         "type": "we-alert",
                         "props": { "tone": "warning" },
                         "children": [
-                          "Couldn’t publish your identity. Coasys tries again each time it starts. To try now, choose Create new identity: it publishes the same identity, with the same recovery phrase."
+                          {
+                            "$": "baseStore.signInFirst != '' ? 'Couldn’t publish your identity. Coasys tries again each time it starts.' : 'Couldn’t publish your identity. Coasys tries again each time it starts. To try now, choose Create new identity: it publishes the same identity, with the same recovery phrase.'"
+                          }
                         ]
                       }
                     }
