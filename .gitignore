@@ -41,3 +41,7 @@ packages/app-shell/eval/results/
 .seed-build/
 # The seed's product name, identifier and icons for Tauri, merged in with --config on every build.
 apps/we-tauri/src-tauri/tauri.seed.conf.json
+
+# Web executor assets (Worker + Wasm) copied by scripts/link-local-connect.mjs, or by a deploy step.
+# ~16 MB of build output from coasys/ad4m connect; never committed.
+apps/we-web/public/ad4m-web-executor/
