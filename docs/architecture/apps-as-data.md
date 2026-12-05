@@ -178,6 +178,10 @@ the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's
 - **It reads `baseStore` alone.** No other store exists before a session. `judgeBundle` judges the
   base at `BASE_TIER`, the host draws it with a bag cut to the same tier (`baseBag`), and
   `realBundles.test.ts` fails a checked-in base that names any other store.
+- **`pnpm validate:schemas` judges it too**, since a deployment that edits its JSON meets no install
+  screen. Every bundle under `bundles/` has its `base` judged at `BASE_TIER` and its `bootScreen` at
+  `PRE_SIGN_IN_TIER` by the same code as `judgeBundle` (`preSessionIssues`), and a reference past the
+  tier is an error naming the bundle, the screen and the reference. An install only reports it.
 - **It never takes a secret.** Every door that needs one (`makeIdentity`, `linkIdentity`, `useWords`)
   opens the host's own identity window: the custody service's window on a computer, the phone's
   identity page on a phone. The base only says how the step ended.
