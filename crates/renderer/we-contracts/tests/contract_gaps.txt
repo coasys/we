@@ -1,0 +1,8 @@
+# ids of contracts.json cases UiHost runs but does not pass yet (run inverted)
+# Several DIDs per person (devices): needs the identity/agent-linking data the data layer holds.
+identity.devices-are-their-person
+# Who may administer a shared space is the policy contract's answer (data layer, on hold).
+space-settings.administer.member-open
+space-settings.administer.admin-frozen
+space-settings.administer.admin-not-council
+space-settings.administer.admin-newer-rules
