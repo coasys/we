@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   datasetAnswersTo,
+  JoinAddressError,
   joinErrorMessage,
   joinTargetOf,
   sharedIdOf,
@@ -30,10 +31,50 @@ describe('sharedIdOf', () => {
 });
 
 describe('joinTargetOf', () => {
-  it('unwraps a web link and passes every other form through trimmed', () => {
-    expect(joinTargetOf('https://we.example/space/abc123')).toBe('abc123');
-    expect(joinTargetOf(' neighbourhood://abc123 ')).toBe('neighbourhood://abc123');
-    expect(joinTargetOf('abc123')).toBe('abc123');
+  const ID = 'QmzSYwdgEga6eQYE5t263YLGCf584wtjpwXH9KB76MDDVJrxFJ7';
+
+  it('unwraps a share link on any WE host, with or without a query, hash or sub-route', () => {
+    expect(joinTargetOf(`https://dev--coasys-we.netlify.app/space/${ID}`)).toBe(ID);
+    expect(joinTargetOf(`https://we.example/space/${ID}?invite=1#top`)).toBe(ID);
+    expect(joinTargetOf(`http://localhost:5173/space/${ID}/feed`)).toBe(ID);
+  });
+
+  it('passes a backend URI through and keeps a bare id bare', () => {
+    expect(joinTargetOf(` neighbourhood://${ID} `)).toBe(`neighbourhood://${ID}`);
+    expect(joinTargetOf(ID)).toBe(ID);
+  });
+
+  it('ignores the whitespace and invisible characters a paste brings along', () => {
+    expect(joinTargetOf(`\n\t https://we.example/space/${ID}  `)).toBe(ID);
+    expect(joinTargetOf(`\u200b\ufeffhttps://we.example/space/${ID}\u200b`)).toBe(ID);
+    expect(joinTargetOf(`\u00a0${ID}\u00a0`)).toBe(ID);
+  });
+
+  it('refuses anything that is not one of the three forms, saying what it wants', () => {
+    for (const bad of [
+      '',
+      '   ',
+      'https://we.example/join/abc123',
+      'https://we.example/space/',
+      'we.example/space/abc123',
+      '"https://we.example/space/abc123"',
+      'neighbourhood://',
+      'neighbourhood://https://we.example/space/abc123',
+      'abc 123',
+      'not a link at all',
+    ]) {
+      expect(() => joinTargetOf(bad), bad).toThrow(JoinAddressError);
+    }
+    expect(() => joinTargetOf('we.example/space/abc123')).toThrow(
+      /share link, a neighbourhood:\/\/ address, or the id/,
+    );
+  });
+});
+
+describe('joinErrorMessage for an address it could not read', () => {
+  it('says what was wrong with the address rather than blaming the network', () => {
+    const msg = joinErrorMessage(new JoinAddressError('nope'));
+    expect(msg).toMatch(/share link, a neighbourhood:\/\/ address, or the id/);
   });
 });
 
