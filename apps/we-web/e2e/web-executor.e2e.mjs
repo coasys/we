@@ -11,20 +11,24 @@
  *
  *   1. space: create the agent in the tab, create a space, reload, unlock, the space is still there.
  *   2. shared space: a space created with "shared" on gets a neighbourhood URL. Skipped by default
- *      (WE_WEB_EXEC_SHARED=1 runs it). Needs `VITE_AD4M_WEB_SEED_URL` naming a mainnet seed so the
- *      web executor knows its `knownLinkLanguages`. Use `corsForStores` for the Cloudflare stores
+ *      (WE_WEB_EXEC_SHARED=1 runs it). Connect auto-fetches `mainnet_seed.json` from the same-origin
+ *      asset dir (ad4m#2103), so no env var is needed. Use `corsForStores` for the Cloudflare stores
  *      (production CORS not fixed yet). ad4m#2105 adds `language.applyTemplate` to the web executor.
  *   3. join a native space: a native executor (AD4M_EXECUTOR) and the ad4m checkout's link-server
  *      (AD4M_REPO, `link-server/dist` built) share a space through the server link language, the
  *      way SpaceStore does; WE in the tab opens the invite link and joins, and links go both ways.
  *      WE_WEB_EXEC_JOIN=1 runs it. See `web-executor-join.mjs`.
+ *   4. both-way browser: context A (browser) creates a shared space, context B (a separate browser
+ *      profile, also ADAM in browser) joins via the invite link, A posts and B sees it, B posts
+ *      and A sees it. Both use the mainnet seed from the asset dir and the link-server from the
+ *      seed's `linkServerUrl`. WE_WEB_EXEC_BOTH=1 runs it.
  */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { launchBrowser } from '@we/e2e/browser';
-import { corsForStores, joinNativeNeighbourhood } from './web-executor-join.mjs';
+import { corsForStores, joinBrowserNeighbourhood, joinNativeNeighbourhood } from './web-executor-join.mjs';
 
 const URL0 = process.env.WE_URL ?? 'http://127.0.0.1:5173/';
 const SHOTS = process.env.WE_SHOTS;
@@ -116,7 +120,7 @@ describe('WE on the web executor', () => {
     {
       skip:
         process.env.WE_WEB_EXEC_SHARED !== '1' &&
-        'needs VITE_AD4M_WEB_SEED_URL and WE_WEB_EXEC_SHARED=1 (ad4m#2105: language.applyTemplate on the web executor)',
+        'needs WE_WEB_EXEC_SHARED=1 (ad4m#2105: language.applyTemplate on the web executor; mainnet seed auto-loaded via ad4m#2103)',
     },
     async () => {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -135,6 +139,56 @@ describe('WE on the web executor', () => {
         assert.deepEqual(failures, [], 'SpaceStore could not share the space');
       } finally {
         await context.close();
+      }
+    },
+  );
+
+  it(
+    'two browser agents exchange links in a shared space (both-way)',
+    {
+      skip:
+        process.env.WE_WEB_EXEC_BOTH !== '1' &&
+        'needs WE_WEB_EXEC_BOTH=1; both executors use the mainnet seed from the asset dir and the link-server from the seed',
+    },
+    async () => {
+      // Context A: create agent and shared space.
+      const contextA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      if (process.env.WE_WEB_EXEC_STORE_CORS !== '0') await corsForStores(contextA);
+      const pageA = await contextA.newPage();
+      const shotA = shooter(pageA, 'we-share-join-a');
+      await createAgent(pageA, shotA, 'Alice');
+      await createSpace(pageA, shotA, 'Both Ways Space', true);
+      // Wait for SpaceStore to publish the neighbourhood.
+      await pageA.waitForTimeout(20_000);
+      const pageAUrl = pageA.url();
+      const spaceId = new URL(pageAUrl).pathname.replace(/^\/space\//, '');
+      assert.ok(spaceId && spaceId !== pageAUrl, `page URL did not contain a space id: ${pageAUrl}`);
+      await shotA('shared-url');
+      console.log(`[both] A shared space: neighbourhood://${spaceId}`);
+
+      // Context B: create agent and join A's space.
+      const contextB = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      if (process.env.WE_WEB_EXEC_STORE_CORS !== '0') await corsForStores(contextB);
+      const pageB = await contextB.newPage();
+      const shotB = shooter(pageB, 'we-share-join-b');
+      await createAgent(pageB, shotB, 'Bob');
+
+      try {
+        const result = await joinBrowserNeighbourhood({
+          pageA,
+          pageB,
+          shotA,
+          shotB,
+          spaceId,
+          url0: URL0,
+          passphrase: PASS,
+        });
+        console.log(
+          `[both] PASS: B sees ${result.inB.length} link(s) from A, A sees ${result.inA.length} link(s) from B`,
+        );
+      } finally {
+        await contextA.close();
+        await contextB.close();
       }
     },
   );

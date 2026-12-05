@@ -10,12 +10,10 @@
  *
  * Needs AD4M_EXECUTOR (a native `ad4m-executor`) and AD4M_REPO (an ad4m checkout whose
  * `link-server/dist` is built: `cd link-server && npm install && npm run build`), and the app
- * served with `VITE_AD4M_WEB_SEED_URL` naming a seed (see `ad4mConnector.ts`): for example copy
- * `<ad4m>/rust-executor/src/mainnet_seed.json` into `public/ad4m-web-executor/` and serve with
- * `VITE_AD4M_WEB_SEED_URL=/ad4m-web-executor/mainnet_seed.json pnpm dev`.
+ * served with the mainnet seed in `public/ad4m-web-executor/mainnet_seed.json` (copied there by
+ * `scripts/link-local-connect.mjs`; Connect fetches it automatically, ad4m#2103).
  *
  * Today's gaps it works around or needs fixed (2026-12-05):
- * - Connect's browser mode boots the executor with no seed, so nothing installs: the seed env.
  * - The mainnet stores send no CORS headers: `corsForStores`.
  * - The web executor panicked in `neighbourhood.sendBroadcast` (std::time on wasm32), which WE
  *   calls as soon as the space is open: coasys/ad4m#2102.
@@ -85,13 +83,170 @@ async function nativeSpace(name) {
  * fetches those requests from Node and hands them back to the page with CORS headers. This is the
  * one thing the test changes about the path: every byte still comes from the real stores.
  */
+/** Endpoints that need CORS headers the production servers do not send. */
 const STORES =
-  /^https:\/\/(bootstrap-store-gateway\.perspect3vism\.workers\.dev|[0-9a-f]+\.r2\.cloudflarestorage\.com)\//;
+  /^https:\/\/(bootstrap-store-gateway\.perspect3vism\.workers\.dev|[0-9a-f]+\.r2\.cloudflarestorage\.com|link\.ad4m\.dev|link-staging\.ad4m\.dev)\//;
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': '*',
 };
+
+/** The agent DID from the executor Worker running in `page`. */
+export async function tabDid(page) {
+  const worker = page.workers().find((w) => /ad4m-web-executor\/worker\.js/.test(w.url()));
+  if (!worker) throw new Error(`no executor Worker in ${page.url()}`);
+  return worker.evaluate(async () => {
+    const cid = 700_000 + Math.floor(Math.random() * 99_999);
+    const pending = new Map();
+    const post = self.postMessage.bind(self);
+    self.postMessage = (message, ...rest) => {
+      if (message?.op === 'frame' && message.cid === cid) {
+        const frame = JSON.parse(message.text);
+        pending.get(frame.id)?.(frame);
+        pending.delete(frame.id);
+        return;
+      }
+      return post(message, ...rest);
+    };
+    let n = 0;
+    const rpc = (type, params) =>
+      new Promise((resolve, reject) => {
+        const id = `tab-did-${++n}`;
+        pending.set(id, (frame) =>
+          frame.error ? reject(new Error(JSON.stringify(frame.error))) : resolve(frame.result),
+        );
+        self.dispatchEvent(
+          new MessageEvent('message', { data: { op: 'send', cid, text: JSON.stringify({ id, type, params }) } }),
+        );
+        setTimeout(() => reject(new Error(`${type}: no answer in 15 s`)), 15_000);
+      });
+    try {
+      self.dispatchEvent(new MessageEvent('message', { data: { op: 'connect', cid } }));
+      const status = await rpc('agent.status', {});
+      return status.did;
+    } finally {
+      self.dispatchEvent(new MessageEvent('message', { data: { op: 'close', cid } }));
+      self.postMessage = post;
+    }
+  });
+}
+
+/**
+ * All links in `spaceId`'s perspective (from the executor Worker in `page`), filtered to those
+ * authored by `authorDid`. Useful when the predicate is not known in advance.
+ */
+export async function tabLinksByAuthor(page, spaceId, authorDid) {
+  const worker = page.workers().find((w) => /ad4m-web-executor\/worker\.js/.test(w.url()));
+  if (!worker)
+    return `no executor Worker among ${page
+      .workers()
+      .map((w) => w.url())
+      .join(', ')}`;
+  return worker.evaluate(
+    async ({ spaceId, authorDid }) => {
+      const cid = 600_000 + Math.floor(Math.random() * 99_999);
+      const pending = new Map();
+      const post = self.postMessage.bind(self);
+      self.postMessage = (message, ...rest) => {
+        if (message?.op === 'frame' && message.cid === cid) {
+          const frame = JSON.parse(message.text);
+          pending.get(frame.id)?.(frame);
+          pending.delete(frame.id);
+          return;
+        }
+        return post(message, ...rest);
+      };
+      let n = 0;
+      const rpc = (type, params) =>
+        new Promise((resolve, reject) => {
+          const id = `tab-links-by-author-${++n}`;
+          pending.set(id, (frame) =>
+            frame.error ? reject(new Error(JSON.stringify(frame.error))) : resolve(frame.result),
+          );
+          self.dispatchEvent(
+            new MessageEvent('message', { data: { op: 'send', cid, text: JSON.stringify({ id, type, params }) } }),
+          );
+          setTimeout(() => reject(new Error(`${type}: no answer in 15 s`)), 15_000);
+        });
+      try {
+        self.dispatchEvent(new MessageEvent('message', { data: { op: 'connect', cid } }));
+        const all = await rpc('perspective.all', {});
+        const space = all.find((p) => p.sharedUrl?.endsWith(spaceId));
+        if (!space) return `no perspective shares ${spaceId}: ${all.map((p) => p.sharedUrl).join(', ')}`;
+        const links = await rpc('perspective.queryLinks', { uuid: space.uuid });
+        return links
+          .filter((l) => l.author === authorDid)
+          .map((l) => ({ predicate: l.data.predicate, target: l.data.target }));
+      } finally {
+        self.dispatchEvent(new MessageEvent('message', { data: { op: 'close', cid } }));
+        self.postMessage = post;
+      }
+    },
+    { spaceId, authorDid },
+  );
+}
+
+/**
+ * Context B joins the neighbourhood at `spaceId` and exchanges links with Context A.
+ *
+ * Both run the web executor (browser mode). The mainnet stores are proxied through
+ * `corsForStores`; the link-server in the seed carries link traffic.
+ */
+export async function joinBrowserNeighbourhood({ pageA, pageB, shotA, shotB, spaceId, url0, passphrase }) {
+  const console_ = [];
+  pageB.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') console_.push(`${m.type()}: ${m.text()}`.slice(0, 600));
+  });
+  try {
+    // B opens the invite URL; the executor restarts and may ask to unlock.
+    await pageB.goto(new URL(`space/${spaceId}`, url0).href);
+    const join = pageB.getByRole('button', { name: /^Join( Space)?$/ }).first();
+    const unlock = pageB.locator('browser-agent input[name=passphrase]');
+    await join.or(unlock).first().waitFor({ timeout: 120_000 });
+    if (await unlock.count()) {
+      await shotB('unlock');
+      await unlock.fill(passphrase);
+      await pageB.locator('browser-agent button[type=submit]').click();
+    }
+    await join.waitFor({ timeout: 120_000 });
+    await shotB('invite-link');
+    await join.click();
+    await pageB.getByRole('tree', { name: 'This space' }).waitFor({ timeout: 180_000 });
+    await shotB('joined');
+    await shotA('after-b-joined');
+
+    // Get each agent's DID so we can verify cross-agent link delivery.
+    const didA = await tabDid(pageA);
+    const didB = await tabDid(pageB);
+    console.log(`[both] A=${didA.slice(0, 20)}... B=${didB.slice(0, 20)}...`);
+
+    // A → B: links authored by A must appear in B's executor.
+    const inB = await until(
+      () => tabLinksByAuthor(pageB, spaceId, didA),
+      (links) => Array.isArray(links) && links.length > 0,
+      { timeout: 120_000, what: "A's links to arrive in B's executor" },
+    );
+    console.log(`[both] B sees ${inB.length} link(s) from A, e.g. ${inB[0]?.predicate}`);
+    await shotB('a-links-visible');
+
+    // B → A: links authored by B must appear in A's executor.
+    const inA = await until(
+      () => tabLinksByAuthor(pageA, spaceId, didB),
+      (links) => Array.isArray(links) && links.length > 0,
+      { timeout: 120_000, what: "B's links to arrive in A's executor" },
+    );
+    console.log(`[both] A sees ${inA.length} link(s) from B, e.g. ${inA[0]?.predicate}`);
+    await shotA('b-links-visible');
+
+    return { didA, didB, inA, inB };
+  } catch (error) {
+    await shotA('failure-a').catch(() => {});
+    await shotB('failure-b').catch(() => {});
+    console.log(`[both] B console (last 40):\n${console_.slice(-40).join('\n')}`);
+    throw error;
+  }
+}
 
 export async function corsForStores(context) {
   await context.route(STORES, async (route) => {

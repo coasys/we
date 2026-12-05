@@ -29,26 +29,6 @@ export const BROWSER_MODE_EMBEDS_MESSAGE =
 export const WEB_EXECUTOR_OPTIONS = { assetBaseUrl: `${import.meta.env.BASE_URL ?? '/'}ad4m-web-executor/` };
 
 /**
- * The web executor's boot seed, when `VITE_AD4M_WEB_SEED_URL` names one (dev and e2e only).
- *
- * Connect's browser mode boots the executor with no seed today, so the tab has no language
- * language, agent language or neighbourhood language: `neighbourhood.join` answers "Neighbourhood
- * language not loaded". Until Connect boots with a seed itself, this passes one (for example
- * ad4m's `rust-executor/src/mainnet_seed.json`, served beside the executor's assets).
- */
-async function webExecutorOptions(): Promise<Record<string, unknown>> {
-  const seedUrl = import.meta.env.VITE_AD4M_WEB_SEED_URL as string | undefined;
-  if (!seedUrl) return WEB_EXECUTOR_OPTIONS;
-  try {
-    const seed = (await (await fetch(seedUrl)).json()) as Record<string, unknown>;
-    return { ...WEB_EXECUTOR_OPTIONS, config: { seed } };
-  } catch (error) {
-    console.warn(`[ad4mConnector] could not read the web executor seed at ${seedUrl}:`, error);
-    return WEB_EXECUTOR_OPTIONS;
-  }
-}
-
-/**
  * Whether ADAM Connect runs the executor in this tab ("Run ADAM in this browser", coasys/ad4m#2100).
  * Read defensively: a Connect release without browser mode has no `mode` at all.
  */
@@ -67,7 +47,6 @@ export const ad4mConnector: BackendConnector = {
     // and reading `core.token` before the connection existed dropped the port/token/url that
     // embedded apps are handed. The first symptom was the whole app stopping on the boot screen
     // with no message, because the resulting TypeError landed in the session's own catch.
-    const webExecutor = await webExecutorOptions();
     const { core, client: connecting } = getAd4mConnect({
       appInfo: {
         name: 'WE',
@@ -77,7 +56,7 @@ export const ad4mConnector: BackendConnector = {
       },
       hosting: true,
       // Spread so a Connect without browser mode (before coasys/ad4m#2100) type-checks and ignores it.
-      ...{ webExecutor },
+      ...{ webExecutor: WEB_EXECUTOR_OPTIONS },
       capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
     });
 
