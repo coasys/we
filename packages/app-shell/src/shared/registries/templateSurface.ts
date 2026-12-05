@@ -328,7 +328,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
-    embedsUnavailable: state('session'),
+    // Read only by the host's PersistentAppFrames, which draws the message itself.
+    embedsUnavailable: WIRING,
     identityCapabilities: state('session'),
     devFeatures: state('session'),
     devTools: state('session'),

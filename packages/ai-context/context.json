@@ -8078,9 +8078,6 @@
         "isGuest": {
           "type": "boolean"
         },
-        "embedsUnavailable": {
-          "type": "string"
-        },
         "identityCapabilities": {
           "type": "object",
           "properties": [
@@ -8134,7 +8131,6 @@
         "credentialEntered": "session",
         "devFeatures": "session",
         "devTools": "session",
-        "embedsUnavailable": "session",
         "host": "session",
         "hostAccount": "session",
         "identityCapabilities": "session",

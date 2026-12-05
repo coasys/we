@@ -3562,7 +3562,6 @@ export const contextData: ContextData = {
         },
         hostAccount: { type: 'object', properties: ['email', 'remainingCredits', 'walletAddress', 'freeAccess'] },
         isGuest: { type: 'boolean' },
-        embedsUnavailable: { type: 'string' },
         identityCapabilities: {
           type: 'object',
           properties: [
@@ -3606,7 +3605,6 @@ export const contextData: ContextData = {
         credentialEntered: 'session',
         devFeatures: 'session',
         devTools: 'session',
-        embedsUnavailable: 'session',
         host: 'session',
         hostAccount: 'session',
         identityCapabilities: 'session',

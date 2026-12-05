@@ -115,6 +115,9 @@
       "group": "session",
       "kind": "state"
     },
+    "sessionStore.embedsUnavailable": {
+      "wiring": true
+    },
     "sessionStore.identityCapabilities": {
       "group": "session",
       "kind": "state"
