@@ -11,7 +11,8 @@ Dependency direction, never the other way:
 
 ```
 we-expr <- we-screen <- we-template <- we-legacy/we-contracts <- we-session <- we-data
-we-metrics is a leaf below we-template.
+we-expr <- we-style <- we-layout (taffy over we-template's ResolvedNode)
+we-metrics is a leaf below we-template, we-style and we-layout.
 ```
 
 | crate          | what it is                                                                                     |
@@ -26,6 +27,8 @@ we-metrics is a leaf below we-template.
 | `we-data`      | The data boundary: store map, offline snapshots, query IR, natives, write planning.            |
 | `we-catalog`   | The widget catalog and the fallback for unknown widgets.                                       |
 | `we-cli`       | Prints a bundle's resolved tree as an outline (no renderer needed).                            |
+| `we-style`     | `Style`: design-system props resolved under a theme (the theme CSS from `packages/design-system`). |
+| `we-layout`    | Layout of a `ResolvedNode` tree with taffy, plus the style defaults and prop readers renderers share. |
 | `we-fixtures`  | Test-only: the recorded fixtures, fetched and sha256-checked.                                  |
 
 ## Fixtures

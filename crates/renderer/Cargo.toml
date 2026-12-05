@@ -4,8 +4,9 @@
 #
 # Dependency direction, never the other way:
 #   we-expr <- we-screen <- we-template <- we-data
-#   we-metrics is a leaf below we-template.
-# we-expr, we-screen, we-template, we-data and we-metrics must build for
+#   we-expr <- we-style <- we-layout (taffy over we-template's ResolvedNode)
+#   we-metrics is a leaf below we-template, we-style and we-layout.
+# we-expr, we-screen, we-template, we-data, we-style, we-layout and we-metrics must build for
 # wasm32-unknown-unknown and must not depend on tokio.
 #
 # Recorded test fixtures are not in the tree: `scripts/fetch-fixtures.sh` writes
@@ -24,6 +25,8 @@ members = [
     "we-catalog",
     "we-session",
     "we-cli",
+    "we-style",
+    "we-layout",
 ]
 
 [workspace.dependencies]
@@ -39,6 +42,7 @@ unicode-normalization = "0.1"
 base64 = "0.22"
 smallvec = "1"
 sha2 = "0.10"
+taffy = "0.15"
 
 we-fixtures = { path = "we-fixtures" }
 we-metrics = { path = "we-metrics" }
@@ -51,3 +55,5 @@ we-data = { path = "we-data" }
 we-catalog = { path = "we-catalog" }
 we-session = { path = "we-session" }
 we-cli = { path = "we-cli" }
+we-style = { path = "we-style" }
+we-layout = { path = "we-layout" }
