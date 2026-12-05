@@ -27,7 +27,7 @@ import {
 import { DEV_FEATURES, devToolsEnabled, setDevToolsMuted, setTestPeopleOn, testPeopleEnabled } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import type { BackendAccountInfo, BackendConnector, BackendHostInfo } from '../backend/types';
+import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -304,7 +304,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     return key ? key.split('\n') : [];
   });
   const [port, setPort] = flag<number | undefined>(undefined);
-  const [token, setToken] = flag<string | undefined>(undefined);
+  // The connection details as the connector handed them over, kept whole rather than copied out:
+  // a connector whose token renews defines `token` as a getter (see BackendConnectionDetails), so
+  // `token()` reads it each time it is asked and an embedded app never gets a token that has expired.
+  const [connectionDetails, setConnectionDetails] = flag<BackendConnectionDetails | undefined>(undefined);
+  const token = (): string | undefined => connectionDetails()?.token;
   const [serverUrl, setServerUrl] = flag<string | undefined>(undefined);
   const [isGuest, setIsGuest] = flag(false);
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
@@ -458,7 +462,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         // flush effect reads all three), so url must be in place before port/token trigger it.
         if (connection.url) setServerUrl(connection.url);
         setPort(connection.port);
-        setToken(connection.token);
+        setConnectionDetails(connection);
       }
 
       trace('boot', 'connected', {

@@ -47,7 +47,8 @@ import {
   dnaCrumbs,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
-import { callPath, groupPath, personPath, SELECTED_EXPR } from './coasys/space/paths.ts';
+import { callPath, groupPath, INSPECTOR_PANEL, personPath, SELECTED_EXPR } from './coasys/space/paths.ts';
+import { coasysSpace } from './coasys/space/shell.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
@@ -1692,5 +1693,20 @@ describe('the account avatar', () => {
     const text = JSON.stringify(coasysApp);
     expect(text).toContain('"hash":{"$":"last(identity.ownDids) ?? me.did"}');
     expect(text).not.toContain('"hash":{"$":"me.did"}');
+  });
+});
+
+describe('the Coasys space’s inspector', () => {
+  /*
+    Its delete is the canvas's (`canvasDelete`), keyed by the canvas the landmarks name. A panel is
+    drawn in a scope of its own, so it binds the landmarks itself: without them the key read as
+    `canvas:` with no canvas, and the canvas kept its undo for the card that was deleted.
+  */
+  it('binds the space’s landmarks, so its delete can name the canvas', () => {
+    const panels = (coasysSpace.meta as { panels?: { id: string; node: { $queries?: Record<string, unknown> } }[] })
+      .panels;
+    const inspector = panels?.find((panel) => panel.id === INSPECTOR_PANEL);
+    expect(inspector?.node.$queries).toHaveProperty('spaceLandmarks');
+    expect(JSON.stringify(inspector?.node)).toContain('ops.core.deleteRecords');
   });
 });

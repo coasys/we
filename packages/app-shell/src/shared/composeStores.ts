@@ -179,7 +179,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
-  const deviceStore = createDeviceStore({ reactivity, sessionStore, identityStore });
+  const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,

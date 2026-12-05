@@ -32,11 +32,15 @@ export interface ExecutorConfigRow {
  * What the config file holds, as the rows the settings page draws. A row's control comes from the
  * key's type, not its value, so a key the file leaves to its default — or one just cleared — keeps
  * its control, empty, and can be set.
+ *
+ * `onThisMachine` false is a server reached by its address: a key only its own machine may write
+ * (paths, listeners, ports) is shown, and not offered.
  */
-export function executorConfigRows(config: ExecutorConfig | null): ExecutorConfigRow[] {
+export function executorConfigRows(config: ExecutorConfig | null, onThisMachine = true): ExecutorConfigRow[] {
   return (config?.entries ?? []).map((entry) => {
     const { value } = entry;
     const kind: ExecutorConfigRow['kind'] = entry.kind === 'object' ? 'fixed' : entry.kind;
+    const machineOnly = entry.writableFrom === 'this-machine';
     // Every field is optional in the executor's file, so `null` is unset too.
     const shown =
       value == null
@@ -54,11 +58,13 @@ export function executorConfigRows(config: ExecutorConfig | null): ExecutorConfi
       value: shown,
       kind,
       choice: value == null ? 'default' : value === true ? 'on' : 'off',
-      editable: !entry.pinned && kind !== 'fixed',
+      editable: !entry.pinned && kind !== 'fixed' && (onThisMachine || !machineOnly),
       note: entry.pinned
         ? 'Set automatically'
-        : entry.writableFrom === 'this-machine'
-          ? "Can't be changed remotely"
+        : machineOnly
+          ? onThisMachine
+            ? "Can't be changed remotely"
+            : 'Only on the host'
           : '',
     };
   });
@@ -68,6 +74,7 @@ export function executorConfigRows(config: ExecutorConfig | null): ExecutorConfi
 export type ExecutorAdmin = Pick<
   RuntimeStore,
   | 'canConfigureExecutor'
+  | 'executorOnServer'
   | 'canBackUp'
   | 'logLevels'
   | 'backupStatus'
@@ -116,18 +123,28 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const [backupStatus, setBackupStatus] = signal('');
   const [executorConfig, setExecutorConfig] = signal<ExecutorConfig | null>(null);
   const [executorLogTail, setExecutorLogTail] = signal('');
-  const configRows = memo(() => executorConfigRows(executorConfig()));
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
 
   const executorHost = () => platform.executor;
-  const canConfigureExecutor = memo(() => !!executorHost());
+  /**
+   * The backend serving this session is a server reached by its address, not the executor the host
+   * starts: its settings are the server's, reached through the port alone, and the host's own
+   * controls (its restart, its settings, its file picker) are about the wrong executor.
+   */
+  const onServer = memo(() => runtime()?.onThisMachine === false);
+  /** The server said it restarts only from its own machine, so Restart is no longer offered. */
+  const [restartRefused, setRestartRefused] = signal(false);
+  const configRows = memo(() => executorConfigRows(executorConfig(), !onServer()));
+  const canConfigureExecutor = memo(() => (onServer() ? !!runtime()?.executorConfig : !!executorHost()));
   /**
    * Whether the backend keeps its settings in its own config file, written through the port. Where
    * it does, MCP and log levels are that file's keys; where the host keeps them instead (Tauri), they
    * go through the host.
    */
-  const configInFile = () => !executorHost()?.setSettings && !!runtime()?.setExecutorConfig;
-  const canRestartExecutor = memo(() => !!executorHost());
+  const configInFile = () => onServer() || (!executorHost()?.setSettings && !!runtime()?.setExecutorConfig);
+  const canRestartExecutor = memo(() =>
+    onServer() ? !!runtime()?.restartExecutor && !restartRefused() : !!executorHost(),
+  );
   // Both halves are needed: the backend writes the file, the host is what can name one. Neither is
   // any use alone, which is why this is one flag rather than two.
   const canBackUp = memo(() => !!runtime()?.exportDatabase && !!executorHost()?.chooseFile);
@@ -190,6 +207,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   }
 
   async function loadExecutorSettings(): Promise<void> {
+    if (onServer()) return loadExecutorConfig();
     const host = executorHost();
     if (!host) return;
     if (configInFile()) return loadExecutorConfig();
@@ -206,7 +224,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
 
   async function writeExecutorSettings(update: Partial<ExecutorSettings>): Promise<void> {
     const host = executorHost();
-    if (!host) return;
+    if (!host && !onServer()) return;
     if (configInFile()) {
       const set: Record<string, unknown> = {};
       const unset: string[] = [];
@@ -218,7 +236,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       }
       return writeExecutorConfig(set, unset);
     }
-    if (!host.setSettings) return;
+    if (!host?.setSettings) return;
     const setSettings = host.setSettings.bind(host);
     const applied = await run('writeExecutorSettings', () => setSettings(update));
     if (!applied.ok || !applied.value) return;
@@ -284,10 +302,23 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
    * it over itself.
    */
   async function restartExecutor(): Promise<void> {
+    const port = runtime();
+    // A server restarts through its own supervisor, if it lets this caller ask; never through the
+    // host, which would restart this computer's executor instead.
+    if (onServer()) {
+      const done = await run('restartExecutor', () => port?.restartExecutor?.());
+      if (!done.ok) return;
+      if (done.value?.refused === 'off-machine') {
+        setRestartRefused(true);
+        setError("You can't restart the host from here. Changes apply at its next start.");
+        return;
+      }
+      setExecutorRestartPending(false);
+      return;
+    }
     const host = executorHost();
     if (!host) return;
     setExecutorRestartPending(false);
-    const port = runtime();
     if (configInFile() && port?.restartExecutor) {
       const restarted = await run('restartExecutor', () => port.restartExecutor?.());
       // Refused: the settings have still not taken effect, so "Restart now" stays.
@@ -300,6 +331,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   return {
     members: {
       canConfigureExecutor,
+      executorOnServer: onServer,
       canBackUp,
       logLevels,
       backupStatus,
