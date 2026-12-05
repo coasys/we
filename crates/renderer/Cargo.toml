@@ -25,6 +25,8 @@ members = [
     "we-egui",
     "we-cli",
     "we-tui",
+    "we-ad4m",
+    "we-app",
 ]
 
 [workspace.dependencies]
@@ -63,3 +65,4 @@ we-session = { path = "we-session" }
 we-cli = { path = "we-cli" }
 we-tui = { path = "we-tui" }
 we-egui = { path = "we-egui" }
+we-ad4m = { path = "we-ad4m" }
