@@ -215,7 +215,9 @@ The same folder keeps what the identity client asks its vault to remember, none 
   removes it.
 - `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
   older, or another branch, is refused before the master key signs or seals anything. Noting a head
-  is a compare-and-set: where the mark holds another event at that seq, it stays and the flow stops.
+  is a compare-and-set under the folder's lock: the mark rises only to a head whose log holds it.
+  Where the mark holds another event at that seq, or is below it on a branch the head's log does not
+  have, it stays and the flow stops. A head below the mark leaves it.
 - `record-seen.json`: what this computer has accepted of the private record (its version, and the
   counters of the recovery attestations and of each device's holder fact, `holderFacts`), so an older
   one served back is refused.
@@ -342,8 +344,11 @@ same way: in a sealed item's header (`coasys-custody/3`), or after the index in 
 another app staged since. A newer stage replaces any staged key, whoever staged it. A key staged
 before tokens were kept has none, and only a read whose log is past it discards it. A read that
 forgets a replaced kept key (the log is past it and no key waits in the inbox) leaves the staged slot
-alone, since a rotation's publish may be on its way. `remove-master` (the logout) forgets the kept
-key and discards a staged key at or behind the log's current master, which the next read would
+alone, since a rotation's publish may be on its way. `remove-master` (the logout) writes the record
+first (this computer keeps no master key), then acknowledges every master-key message waiting in its
+inbox, so a later take cannot bring the removed key back, and only then forgets the kept
+key. A write or an acknowledgement that is not answered stops it there, with the key still in the
+vault: the remove screen says so and asks again (`remove-master` with `error`). It also discards a staged key at or behind the log's current master, which the next read would
 otherwise promote or keep, bringing back the key just removed; a staged key ahead of the log is
 another app's rotation in flight and stays for its owner. That rule is the identity client's
 (`remove_master`); the service removes nothing after it.
@@ -465,6 +470,14 @@ store unlocks itself (the macOS keychain): the key is then behind the OS unlock 
 the device marks itself a holder in the private record (a mark that fails is owed, see Marks above). A sealed store (a passphrase file, the Linux
 Secret Service) needs the passphrase, so there the person takes it with `take-master`, which asks
 for one, or a new one when this computer keeps no master key yet.
+
+A take keeps the key, writes the record, and only then acknowledges the inbox message. A record
+write that fails leaves the message, so `masterWaiting` stays and a later take writes the record, or
+finds it written by the owed mark (above), and acknowledges (`MasterTaken.note` says the device list
+does not show it yet). A write refused because the record's recovery key waits for the new master's
+attestation is made by the master just taken (`complete_pending_mark`), and the key is then taken
+once more to acknowledge the message; `refresh_master` does both itself. An acknowledgement that
+fails is logged, and the next take only acknowledges.
 
 `publicState` carries what the Devices page draws: `devices` (the private record's names, kinds and
 `holdsMaster`: `true`, `false` or `"offered"`), `requests` (what other devices asked, never their
