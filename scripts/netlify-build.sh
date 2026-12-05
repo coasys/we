@@ -43,6 +43,10 @@ case "${CONTEXT:-}" in
 esac
 echo "── developer features: $WE_DEV_FEATURES (context: ${CONTEXT:-unset})"
 
+# The web executor assets ("Run ADAM in this browser"), from the @coasys/ad4m-executor snapshot of
+# the pinned ad4m commit. ad4m's CI built them; nothing here compiles Rust.
+node scripts/fetch-ad4m-executor.mjs
+
 NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 
 # --- Say what this build is -------------------------------------------------
