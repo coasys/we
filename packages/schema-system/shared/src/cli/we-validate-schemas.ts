@@ -52,6 +52,10 @@ const reset = '\x1b[0m';
  *   space templates and sections — measured, not validated here. A bundle names its own operations
  *   under its own id, which only an install registers; whether a bundle is sound is the install's
  *   judgement (`judgeBundle`), which the app shell's tests run over every bundle checked in.
+ * - `--bundle-judge <file>`: a module exporting the host's `preSessionIssues(bundle)`, the part of
+ *   that judgement this run does make: each bundle's screens from before a session (`bootScreen` and
+ *   `base`), at the fixed tier each is drawn with. Whatever it finds is an error. The tiers are the
+ *   host's, so the judge is handed in rather than known here.
  * - `--host-built <file>`: a module exporting the chrome the host builds in code (a docked panel's
  *   frame, the slot registry's composition), measured last and not validated — see the module.
  * - `--report <file>`: also write every WE-host-only use, one row per schema and member, as
@@ -68,6 +72,7 @@ interface Args {
   pieceDirs: string[];
   bundleDirs: string[];
   hostBuilt: string[];
+  bundleJudge?: string;
   report?: string;
   baseline?: string;
   lowerBaseline: boolean;
@@ -93,6 +98,7 @@ function parseArgs(argv: string[]): Args {
     if (arg === '--pieces') parsed.pieceDirs.push(value());
     else if (arg === '--bundles') parsed.bundleDirs.push(value());
     else if (arg === '--host-built') parsed.hostBuilt.push(resolve(value()));
+    else if (arg === '--bundle-judge') parsed.bundleJudge = resolve(value());
     else if (arg === '--report') parsed.report = value();
     else if (arg === '--baseline') parsed.baseline = resolve(value());
     else if (arg === '--lower-baseline') parsed.lowerBaseline = true;
@@ -496,6 +502,22 @@ for (const filePath of [...pieceFiles, ...args.hostBuilt]) {
     );
 }
 
+/** The host's judgement of a bundle's screens from before a session — `--bundle-judge`. */
+type PreSessionIssues = (bundle: unknown) => { part: string; problem: string }[];
+
+let preSessionIssues: PreSessionIssues | undefined;
+if (args.bundleJudge) {
+  try {
+    const mod = (await import(pathToFileURL(args.bundleJudge).href)) as { preSessionIssues?: PreSessionIssues };
+    if (!mod.preSessionIssues) throw new Error('it exports no preSessionIssues');
+    preSessionIssues = mod.preSessionIssues;
+  } catch (err) {
+    // A judge that cannot be loaded leaves every screen unjudged: that is a failed run, not a pass.
+    console.error(`${red}✗${reset} ${relative(process.cwd(), args.bundleJudge)}: ${(err as Error).message}`);
+    totalErrors++;
+  }
+}
+
 /*
   The bundles, measured. Each piece is counted at the role it is drawn in: an app, its sign-in screen,
   its screens before a session and its pages as a bundle's app — the chrome of somebody else's app, which is neither WE's own nor a
@@ -504,6 +526,8 @@ for (const filePath of [...pieceFiles, ...args.hostBuilt]) {
 for (const bundleFile of bundleFiles) {
   const relPath = relative(repoRoot, bundleFile);
   let bundle: {
+    id?: string;
+    name?: string;
     app?: unknown;
     bootScreen?: unknown;
     base?: unknown;
@@ -524,6 +548,16 @@ for (const bundleFile of bundleFiles) {
   for (const page of bundle.pages ?? [])
     measure({ file: relPath, name: `pages/${page.id ?? '?'}`, role: 'bundle app' }, page, members);
   let bundleHasIssues = false;
+  const screenIssues = preSessionIssues?.(bundle) ?? [];
+  for (const part of new Set(screenIssues.map((issue) => issue.part))) {
+    const problems = screenIssues.filter((issue) => issue.part === part);
+    bundleHasIssues = true;
+    totalErrors += problems.length;
+    console.log(
+      `\n${bold}${relPath}${reset} ${dim}(${part})${reset} — ${red}${problems.length} error${problems.length > 1 ? 's' : ''}${reset}`,
+    );
+    for (const { problem } of problems) console.log(`  ${red}✗${reset} ${problem}`);
+  }
   for (const template of bundle.templates ?? []) {
     measure(
       {
