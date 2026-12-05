@@ -811,18 +811,19 @@ export function EditTargetSwitch() {
     if (onApp()) return;
     if (host.targets?.enterApp?.()) visualEditor.onSelect(null);
   };
+  // The buttons' own size, as the bar's other clusters use, so this pill stands as tall as theirs.
   return (
     <Show when={host.targets?.enterApp}>
       <Row ay="center" gap="100" data-we-edit-target-switch="">
         <we-tooltip content="Edit the template on screen" placement="bottom">
-          <we-button size="sm" variant={onPage() ? 'soft' : 'ghost'} onClick={toPage}>
+          <we-button variant={onPage() ? 'soft' : 'ghost'} onClick={toPage}>
             Page
           </we-button>
         </we-tooltip>
         <Show when={onView()}>
           {(view) => (
             <we-tooltip content="The view being edited, where the page draws it" placement="bottom">
-              <we-button size="sm" variant="soft" data-we-edit-target-view="">
+              <we-button variant="soft" data-we-edit-target-view="">
                 <we-icon name="squares-four" />
                 {view().name}
               </we-button>
@@ -830,7 +831,7 @@ export function EditTargetSwitch() {
           )}
         </Show>
         <we-tooltip content="Edit the app around every space: the sidebar, the rail" placement="bottom">
-          <we-button size="sm" variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
+          <we-button variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
             App
           </we-button>
         </we-tooltip>
