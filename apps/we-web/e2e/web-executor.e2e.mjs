@@ -13,13 +13,18 @@
  *   2. shared space: a space created with "shared" on gets a neighbourhood URL. Skipped by default
  *      (WE_WEB_EXEC_SHARED=1 runs it): the web executor answers `runtime.linkLanguageTemplates` and
  *      the link language publish with 404 (no `runtime.*` and no language publish on wasm32), so
- *      SpaceStore cannot share a space yet. The two-context join then needs that URL.
+ *      SpaceStore cannot share a space yet.
+ *   3. join a native space: a native executor (AD4M_EXECUTOR) and the ad4m checkout's link-server
+ *      (AD4M_REPO, `link-server/dist` built) share a space through the server link language, the
+ *      way SpaceStore does; WE in the tab opens the invite link and joins, and links go both ways.
+ *      WE_WEB_EXEC_JOIN=1 runs it. See `web-executor-join.mjs`.
  */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { launchBrowser } from '@we/e2e/browser';
+import { corsForStores, joinNativeNeighbourhood } from './web-executor-join.mjs';
 
 const URL0 = process.env.WE_URL ?? 'http://127.0.0.1:5173/';
 const SHOTS = process.env.WE_SHOTS;
@@ -127,6 +132,31 @@ describe('WE on the web executor', () => {
         await createSpace(page, shot, 'Shared Browser Space', true);
         await page.waitForTimeout(5_000);
         assert.deepEqual(failures, [], 'SpaceStore could not share the space');
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  it(
+    'joins a space a native executor shared over a link server',
+    {
+      skip:
+        process.env.WE_WEB_EXEC_JOIN !== '1' &&
+        'needs a native executor (AD4M_EXECUTOR) and the ad4m checkout (AD4M_REPO); WE_WEB_EXEC_JOIN=1 runs it',
+    },
+    async () => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        if (process.env.WE_WEB_EXEC_STORE_CORS !== '0') await corsForStores(context);
+        const page = await context.newPage();
+        await joinNativeNeighbourhood({
+          page,
+          shot: shooter(page, 'join'),
+          createAgent: (shot) => createAgent(page, shot, 'Bob'),
+          url0: URL0,
+          passphrase: PASS,
+        });
       } finally {
         await context.close();
       }
