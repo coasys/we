@@ -11,9 +11,9 @@
  *
  *   1. space: create the agent in the tab, create a space, reload, unlock, the space is still there.
  *   2. shared space: a space created with "shared" on gets a neighbourhood URL. Skipped by default
- *      (WE_WEB_EXEC_SHARED=1 runs it): the web executor answers `runtime.linkLanguageTemplates` and
- *      the link language publish with 404 (no `runtime.*` and no language publish on wasm32), so
- *      SpaceStore cannot share a space yet.
+ *      (WE_WEB_EXEC_SHARED=1 runs it). Needs `VITE_AD4M_WEB_SEED_URL` naming a mainnet seed so the
+ *      web executor knows its `knownLinkLanguages`. Use `corsForStores` for the Cloudflare stores
+ *      (production CORS not fixed yet). ad4m#2105 adds `language.applyTemplate` to the web executor.
  *   3. join a native space: a native executor (AD4M_EXECUTOR) and the ad4m checkout's link-server
  *      (AD4M_REPO, `link-server/dist` built) share a space through the server link language, the
  *      way SpaceStore does; WE in the tab opens the invite link and joins, and links go both ways.
@@ -116,11 +116,12 @@ describe('WE on the web executor', () => {
     {
       skip:
         process.env.WE_WEB_EXEC_SHARED !== '1' &&
-        'web executor has no runtime.linkLanguageTemplates / language publish yet',
+        'needs VITE_AD4M_WEB_SEED_URL and WE_WEB_EXEC_SHARED=1 (ad4m#2105: language.applyTemplate on the web executor)',
     },
     async () => {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       try {
+        if (process.env.WE_WEB_EXEC_STORE_CORS !== '0') await corsForStores(context);
         const page = await context.newPage();
         const shot = shooter(page, 'shared');
         const failures = [];
@@ -130,7 +131,7 @@ describe('WE on the web executor', () => {
         );
         await createAgent(page, shot, 'Alice');
         await createSpace(page, shot, 'Shared Browser Space', true);
-        await page.waitForTimeout(5_000);
+        await page.waitForTimeout(15_000);
         assert.deepEqual(failures, [], 'SpaceStore could not share the space');
       } finally {
         await context.close();
