@@ -181,6 +181,34 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(await Template.findAll(handles.root)).toHaveLength(1);
   });
 
+  it('finds a page of the app in use by the id its bundle gave it, and no other bundle’s', async () => {
+    const piece = (bundle: string, id: string, role: string) => ({
+      ...shell(`${bundle}--${id}`, id),
+      meta: { name: id, description: '', icon: 'browser', role },
+      source: { bundle, version: '1', piece: id },
+    });
+    await stored(handles.root, piece('mine', 'app', 'app'));
+    await stored(handles.root, piece('mine', 'guide', 'page'));
+    await stored(handles.root, piece('other', 'notes', 'page'));
+    const granted = { groups: [...APP_TIER] };
+    const { store } = await mount({
+      settings: {
+        appTemplateId: 'mine--app',
+        installedBundles: [
+          { id: 'mine', templates: ['mine--app', 'mine--guide'], sections: [], recordTypes: [], granted },
+          { id: 'other', templates: ['other--notes'], sections: [], recordTypes: [], granted },
+        ],
+      },
+    });
+    expect(store.appTemplate().source?.bundle).toBe('mine');
+    // The kept id, as before, and now the bare one an app's own template writes.
+    expect(store.bundlePage('mine--guide')?.id).toBe('mine--guide');
+    expect(store.bundlePage('guide')?.id).toBe('mine--guide');
+    // Another bundle's page only by its kept id: a bare name reaches the app in use's pages alone.
+    expect(store.bundlePage('other--notes')?.id).toBe('other--notes');
+    expect(store.bundlePage('notes')).toBeUndefined();
+  });
+
   it('draws an app from the marketplace at the space tier, whatever bundle it says it came in', async () => {
     // A stranger's app naming a bundle this agent installed and granted the whole app tier.
     const forged = {
