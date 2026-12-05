@@ -52,10 +52,16 @@ export interface RuntimeStore {
   canManageApps: Accessor<boolean>;
   canManageLanguages: Accessor<boolean>;
   /**
-   * This host starts the backend, so how it starts it can be changed. False on web, where the app
-   * connects to an executor someone else started.
+   * How the backend starts can be changed: this host starts it, or it is a server this person
+   * operates and reached by its address. False on web, where the app connects to an executor someone
+   * else started, and on a server where this person is only an agent.
    */
   canConfigureExecutor: Accessor<boolean>;
+  /**
+   * The backend is a server reached by its address, not one this computer runs. The executor
+   * settings are that server's, and what only its own machine may change is shown and not offered.
+   */
+  executorOnServer: Accessor<boolean>;
 
   // ── State ────────────────────────────────────────────────────────────────────
   /**
@@ -114,7 +120,10 @@ export interface RuntimeStore {
   executorConfigRows: Accessor<ExecutorConfigRow[]>;
   /** The newest lines of this run's backend log, oldest first, one string. Empty until loaded. */
   executorLogTail: Accessor<string>;
-  /** Restart can be offered: the host starts the backend. */
+  /**
+   * Restart can be offered: the host starts the backend, or the server has not refused it. A server
+   * restarts only from its own machine by default, and once it has said so Restart is not offered.
+   */
   canRestartExecutor: Accessor<boolean>;
   /** The consent request awaiting a decision, if any. Schemas render a modal on this. */
   pendingConsent: Accessor<ConsentRequest | null>;
@@ -151,7 +160,10 @@ export interface RuntimeStore {
   /** Ask for a file, then have the backend read it back in. */
   importDatabase: () => Promise<void>;
   setMcpPort: (port: number) => Promise<void>;
-  /** Start the backend over so the written settings take effect. Does not return. */
+  /**
+   * Start the backend over so the written settings take effect. On this computer the window reloads,
+   * so it does not return; on a server it asks the server's supervisor and returns, with no reload.
+   */
   restartExecutor: () => Promise<void>;
   /** Write one key of the config file. Takes the row's key and the control's value; empty clears it. */
   setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;

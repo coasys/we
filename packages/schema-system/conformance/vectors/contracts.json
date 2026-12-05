@@ -1,7 +1,7 @@
 {
   "version": 1,
   "contracts": {
-    "navigation": "0.4.0",
+    "navigation": "0.5.0",
     "view-state": "0.2.0",
     "layout": "0.1.0",
     "presence": "0.1.0",
@@ -17289,7 +17289,7 @@
     {
       "id": "navigation.join-agreed",
       "contract": "navigation",
-      "note": "Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.",
+      "note": "Agreed to, joining a space the person holds already goes to it, as navigateToSpace would; going to one of its pages is the template’s next call.",
       "world": "accepts",
       "address": "/space/garden",
       "observe": [
@@ -17357,11 +17357,11 @@
         ]
       },
       "after": {
-        "navigation.currentPath": "/space/garden",
-        "navigation.segments": ["space", "garden"],
+        "navigation.currentPath": "/space/orchard",
+        "navigation.segments": ["space", "orchard"],
         "navigation.templateSegments": [],
         "navigation.params": {},
-        "navigation.spacePath": "/space/garden",
+        "navigation.spacePath": "/space/orchard",
         "shell.spaces": [
           {
             "avatar": "",
@@ -17411,7 +17411,7 @@
         ]
       },
       "events": {
-        "navigation": ["space"],
+        "navigation": ["address", "space"],
         "presence": ["roster"],
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],

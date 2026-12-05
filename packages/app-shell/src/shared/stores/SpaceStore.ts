@@ -622,6 +622,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     onScreen,
     modules,
   });
+  // A join's move into the space it joined — see `focusJoined` in the spaces part.
+  spaces.provideSpaceFocus((datasetId) => navigation.members.navigateToSpace(datasetId));
 
   /*
     What each space extracts, and the extraction runtime modules reach — the interpretation store's

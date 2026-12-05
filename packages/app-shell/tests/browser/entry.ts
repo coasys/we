@@ -20,6 +20,7 @@ import '@we/block-solid/styles';
 import { edgeOfSnap } from '@shared/kernels/dockLayout';
 import { createLeaveGuards } from '@shared/leaveGuards';
 import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
+import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '@shared/registries/shellDocks';
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
@@ -1293,6 +1294,50 @@ function dockProbe(panels: DockProbePanel[]): void {
   probeDisposers.unshift(dispose);
 }
 
+let spaceSettingsShell: (ShellStore & LayoutStore) | undefined;
+/**
+ * Space settings' dock as the shell registers it — its frame and the close button the host writes
+ * into it — drawn with chrome's bag over a real shell store, as the slot registry draws every dock,
+ * and open.
+ */
+function spaceSettingsDockProbe(): void {
+  const address = window.location.pathname;
+  window.history.replaceState({}, '', '/space/probe');
+  if (!dockRegistry.get(SPACE_SETTINGS_DOCK_ID)) registerShellDocks();
+  const entry = dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const Chrome = (shellStore: ShellStore & LayoutStore) => {
+    spaceSettingsShell = shellStore;
+    // The keys a dock reads in TypeScript, from the shell store, as `wireHost` registers them.
+    probeDisposers.push(registerHostDockStore(SHELL_DOCK_STORE_ID, shellStore as never));
+    const bag = buildTemplateBag({ shellStore, layoutStore: shellStore } as never, { grants: CHROME_TIER }) as never;
+    provideChromeBag(bag);
+    shellStore.openSpaceSettings();
+    return [
+      RenderSchema({
+        node: dockFrame(entry, { type: 'Column', props: { id: 'space-settings-body', height: '100%' } }),
+        stores: bag,
+        registry: componentRegistry,
+      }),
+      createComponent(EdgeLanes, {}),
+      createComponent(PanelHost, {}),
+    ];
+  };
+  const dispose = render(() => withShellStore(Chrome), root);
+  probeDisposers.unshift(() => {
+    dispose();
+    root.remove();
+    spaceSettingsShell = undefined;
+    window.history.replaceState({}, '', address);
+  });
+}
+
+/** Whether space settings is open, as the rail's gear reads it. */
+function spaceSettingsDockOpen(): boolean {
+  return spaceSettingsShell?.spaceSettingsOpen() ?? false;
+}
+
 /** A shell store action, by name — `toggleStowLane`, `toggleCollapseDock`, … — on a probe panel. */
 function dockProbeAct(action: string, id: string): void {
   const fn = (dockProbeShell as unknown as Record<string, (id: string) => void> | undefined)?.[action];
@@ -1705,6 +1750,8 @@ function leaveGuardPath(): string {
   operationsLand,
   operationsHold,
   dockProbe,
+  spaceSettingsDockProbe,
+  spaceSettingsDockOpen,
   laneRoomProbe,
   dockProbeAct,
   dockProbeBoxes,

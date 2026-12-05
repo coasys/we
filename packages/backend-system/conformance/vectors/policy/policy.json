@@ -1,0 +1,3740 @@
+{
+  "about": "The policy judgement as cases: every policy × request × actor, with the refusal (or null) it answers. Made from @we/backend-shared by src/policyVectors.test.ts.",
+  "policies": {
+    "community": {
+      "format": 1,
+      "permissions": [
+        {
+          "action": "*.create",
+          "by": ["member"],
+          "except": [
+            {
+              "role": "muted"
+            }
+          ]
+        },
+        {
+          "action": "*.edit",
+          "by": [
+            "author",
+            {
+              "role": "admin"
+            }
+          ]
+        },
+        {
+          "action": "*.delete",
+          "by": [
+            "author",
+            {
+              "role": "moderator"
+            }
+          ]
+        },
+        {
+          "action": "TaskBlock.edit",
+          "by": ["member"],
+          "when": {
+            "change": {
+              "only": ["status"]
+            }
+          }
+        },
+        {
+          "action": "Space.edit",
+          "by": [
+            {
+              "role": "admin"
+            }
+          ]
+        },
+        {
+          "action": "CollectionBlock.delete",
+          "by": [
+            {
+              "role": "moderator"
+            }
+          ],
+          "when": {
+            "record": {
+              "kind": "post"
+            }
+          }
+        },
+        {
+          "action": "CollectionBlock.children.add",
+          "by": ["member"],
+          "when": {
+            "record": {
+              "open": true
+            }
+          }
+        },
+        {
+          "action": "*.*.remove",
+          "by": ["author"]
+        },
+        {
+          "action": "Policy.edit",
+          "by": [
+            {
+              "role": "admin"
+            }
+          ]
+        }
+      ]
+    },
+    "open": {
+      "format": 1,
+      "permissions": [
+        {
+          "action": "*",
+          "by": ["anyone"]
+        },
+        {
+          "action": "Policy.edit",
+          "by": ["member"]
+        }
+      ]
+    },
+    "frozen": {
+      "format": 1,
+      "frozen": true,
+      "permissions": [
+        {
+          "action": "*",
+          "by": ["member"],
+          "except": ["author"]
+        }
+      ]
+    },
+    "newer": {
+      "format": 2,
+      "permissions": [
+        {
+          "action": "*",
+          "by": ["anyone"]
+        }
+      ]
+    },
+    "sloppy": {
+      "format": 1,
+      "permissions": [
+        {
+          "action": "*.create",
+          "by": [
+            "member",
+            {
+              "role": ""
+            }
+          ]
+        },
+        {
+          "action": "*.edit",
+          "by": ["everyone"]
+        },
+        {
+          "action": "Note.edit",
+          "by": [
+            {
+              "role": "editor"
+            }
+          ],
+          "when": {
+            "change": {
+              "not": ["author"]
+            },
+            "record": {
+              "rank": "5"
+            }
+          }
+        },
+        {
+          "action": "*.delete",
+          "by": ["author"]
+        },
+        {
+          "action": "Policy.edit",
+          "by": [
+            {
+              "role": "admin"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "requests": {
+    "create text": {
+      "action": "TextBlock.create",
+      "author": "agent:ann",
+      "after": {
+        "text": "hi"
+      }
+    },
+    "edit text, own": {
+      "action": "TextBlock.edit",
+      "author": "agent:ann",
+      "before": {
+        "text": "a"
+      },
+      "after": {
+        "text": "b"
+      },
+      "changed": ["text"]
+    },
+    "edit task status": {
+      "action": "TaskBlock.edit",
+      "author": "agent:bob",
+      "before": {
+        "status": "todo"
+      },
+      "after": {
+        "status": "done"
+      },
+      "changed": ["status"]
+    },
+    "edit task title": {
+      "action": "TaskBlock.edit",
+      "author": "agent:bob",
+      "before": {
+        "title": "a"
+      },
+      "after": {
+        "title": "b"
+      },
+      "changed": ["title", "status"]
+    },
+    "edit space": {
+      "action": "Space.edit",
+      "author": "agent:admin",
+      "before": {
+        "name": "a"
+      },
+      "after": {
+        "name": "b"
+      },
+      "changed": ["name"]
+    },
+    "delete post": {
+      "action": "CollectionBlock.delete",
+      "author": "agent:bob",
+      "before": {
+        "kind": "post"
+      }
+    },
+    "delete channel": {
+      "action": "CollectionBlock.delete",
+      "author": "agent:bob",
+      "before": {
+        "kind": "channel"
+      }
+    },
+    "delete gone": {
+      "action": "CollectionBlock.delete",
+      "author": "agent:bob",
+      "before": null
+    },
+    "add child, open": {
+      "action": "CollectionBlock.children.add",
+      "author": "agent:bob",
+      "before": {
+        "open": true
+      },
+      "after": {
+        "open": true
+      }
+    },
+    "add child, closed": {
+      "action": "CollectionBlock.children.add",
+      "author": "agent:bob",
+      "before": {
+        "open": false
+      }
+    },
+    "add child, open as text": {
+      "action": "CollectionBlock.children.add",
+      "author": "agent:bob",
+      "before": {
+        "open": "true"
+      }
+    },
+    "remove child": {
+      "action": "CollectionBlock.children.remove",
+      "author": "agent:ann"
+    },
+    "add signal": {
+      "action": "WeNode.signals.add",
+      "author": "agent:ann"
+    },
+    "edit policy": {
+      "action": "Policy.edit",
+      "author": "agent:admin"
+    },
+    "grant role": {
+      "action": "RoleGrant.create",
+      "author": "agent:admin"
+    },
+    "edit note, rank 5": {
+      "action": "Note.edit",
+      "author": "agent:ann",
+      "before": {
+        "rank": 5
+      },
+      "after": {
+        "rank": 5
+      },
+      "changed": ["body"]
+    },
+    "edit note, rank 5, author changed": {
+      "action": "Note.edit",
+      "author": "agent:ann",
+      "before": {
+        "rank": 5
+      },
+      "after": {
+        "rank": 5
+      },
+      "changed": ["author"]
+    },
+    "edit note, rank 6": {
+      "action": "Note.edit",
+      "author": "agent:ann",
+      "before": {
+        "rank": 6
+      },
+      "changed": ["body"]
+    },
+    "delete own": {
+      "action": "Note.delete",
+      "author": "agent:ann"
+    },
+    "no author": {
+      "action": "Note.delete"
+    }
+  },
+  "who": {
+    "ann": {
+      "person": "agent:ann",
+      "member": true,
+      "roles": []
+    },
+    "bob": {
+      "person": "agent:bob",
+      "member": true,
+      "roles": []
+    },
+    "mod": {
+      "person": "agent:mod",
+      "member": true,
+      "roles": ["moderator"]
+    },
+    "admin": {
+      "person": "agent:admin",
+      "member": true,
+      "roles": ["admin"]
+    },
+    "muted": {
+      "person": "agent:ann",
+      "member": true,
+      "roles": ["muted"]
+    },
+    "editor": {
+      "person": "agent:ed",
+      "member": true,
+      "roles": ["editor"]
+    },
+    "stranger": {
+      "person": "agent:who",
+      "member": false,
+      "roles": []
+    },
+    "nobody": {
+      "person": null,
+      "member": false,
+      "roles": []
+    }
+  },
+  "cases": [
+    { "policy": "community", "request": "create text", "who": "ann", "expected": null },
+    { "policy": "community", "request": "create text", "who": "bob", "expected": null },
+    { "policy": "community", "request": "create text", "who": "mod", "expected": null },
+    { "policy": "community", "request": "create text", "who": "admin", "expected": null },
+    {
+      "policy": "community",
+      "request": "create text",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    { "policy": "community", "request": "create text", "who": "editor", "expected": null },
+    {
+      "policy": "community",
+      "request": "create text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "community",
+      "request": "create text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    { "policy": "community", "request": "edit text, own", "who": "ann", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit text, own",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit text, own",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    { "policy": "community", "request": "edit text, own", "who": "admin", "expected": null },
+    { "policy": "community", "request": "edit text, own", "who": "muted", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit text, own",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit text, own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit text, own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    { "policy": "community", "request": "edit task status", "who": "ann", "expected": null },
+    { "policy": "community", "request": "edit task status", "who": "bob", "expected": null },
+    { "policy": "community", "request": "edit task status", "who": "mod", "expected": null },
+    { "policy": "community", "request": "edit task status", "who": "admin", "expected": null },
+    { "policy": "community", "request": "edit task status", "who": "muted", "expected": null },
+    { "policy": "community", "request": "edit task status", "who": "editor", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit task status",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit task status",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "ann",
+      "expected": { "reason": "condition", "action": "TaskBlock.edit", "permission": 3 }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "bob",
+      "expected": { "reason": "condition", "action": "TaskBlock.edit", "permission": 3 }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "mod",
+      "expected": { "reason": "condition", "action": "TaskBlock.edit", "permission": 3 }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "admin",
+      "expected": { "reason": "condition", "action": "TaskBlock.edit", "permission": 3 }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "muted",
+      "expected": { "reason": "condition", "action": "TaskBlock.edit", "permission": 3 }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "editor",
+      "expected": { "reason": "condition", "action": "TaskBlock.edit", "permission": 3 }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit task title",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    { "policy": "community", "request": "edit space", "who": "admin", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit space",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "community", "request": "delete post", "who": "mod", "expected": null },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete post",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "mod",
+      "expected": { "reason": "condition", "action": "CollectionBlock.delete", "permission": 5 }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete channel",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "mod",
+      "expected": { "reason": "condition", "action": "CollectionBlock.delete", "permission": 5 }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete gone",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "community", "request": "add child, open", "who": "ann", "expected": null },
+    { "policy": "community", "request": "add child, open", "who": "bob", "expected": null },
+    { "policy": "community", "request": "add child, open", "who": "mod", "expected": null },
+    { "policy": "community", "request": "add child, open", "who": "admin", "expected": null },
+    { "policy": "community", "request": "add child, open", "who": "muted", "expected": null },
+    { "policy": "community", "request": "add child, open", "who": "editor", "expected": null },
+    {
+      "policy": "community",
+      "request": "add child, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add child, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "ann",
+      "expected": { "reason": "condition", "action": "CollectionBlock.children.add", "permission": 6 }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "bob",
+      "expected": { "reason": "condition", "action": "CollectionBlock.children.add", "permission": 6 }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "mod",
+      "expected": { "reason": "condition", "action": "CollectionBlock.children.add", "permission": 6 }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "admin",
+      "expected": { "reason": "condition", "action": "CollectionBlock.children.add", "permission": 6 }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "muted",
+      "expected": { "reason": "condition", "action": "CollectionBlock.children.add", "permission": 6 }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "editor",
+      "expected": { "reason": "condition", "action": "CollectionBlock.children.add", "permission": 6 }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add child, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "community", "request": "add child, open as text", "who": "ann", "expected": null },
+    { "policy": "community", "request": "add child, open as text", "who": "bob", "expected": null },
+    { "policy": "community", "request": "add child, open as text", "who": "mod", "expected": null },
+    { "policy": "community", "request": "add child, open as text", "who": "admin", "expected": null },
+    { "policy": "community", "request": "add child, open as text", "who": "muted", "expected": null },
+    { "policy": "community", "request": "add child, open as text", "who": "editor", "expected": null },
+    {
+      "policy": "community",
+      "request": "add child, open as text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add child, open as text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "community", "request": "remove child", "who": "ann", "expected": null },
+    {
+      "policy": "community",
+      "request": "remove child",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "community",
+      "request": "remove child",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "community",
+      "request": "remove child",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    { "policy": "community", "request": "remove child", "who": "muted", "expected": null },
+    {
+      "policy": "community",
+      "request": "remove child",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "community",
+      "request": "remove child",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "community",
+      "request": "remove child",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "add signal",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    { "policy": "community", "request": "edit policy", "who": "admin", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit policy",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "grant role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    { "policy": "community", "request": "edit note, rank 5", "who": "ann", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "community", "request": "edit note, rank 5", "who": "admin", "expected": null },
+    { "policy": "community", "request": "edit note, rank 5", "who": "muted", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "community", "request": "edit note, rank 5, author changed", "who": "ann", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5, author changed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5, author changed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "community", "request": "edit note, rank 5, author changed", "who": "admin", "expected": null },
+    { "policy": "community", "request": "edit note, rank 5, author changed", "who": "muted", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5, author changed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5, author changed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 5, author changed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "community", "request": "edit note, rank 6", "who": "ann", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit note, rank 6",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 6",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "community", "request": "edit note, rank 6", "who": "admin", "expected": null },
+    { "policy": "community", "request": "edit note, rank 6", "who": "muted", "expected": null },
+    {
+      "policy": "community",
+      "request": "edit note, rank 6",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 6",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "edit note, rank 6",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "community", "request": "delete own", "who": "ann", "expected": null },
+    {
+      "policy": "community",
+      "request": "delete own",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "community", "request": "delete own", "who": "mod", "expected": null },
+    {
+      "policy": "community",
+      "request": "delete own",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "community", "request": "delete own", "who": "muted", "expected": null },
+    {
+      "policy": "community",
+      "request": "delete own",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "delete own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "community", "request": "no author", "who": "mod", "expected": null },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "community",
+      "request": "no author",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "open", "request": "create text", "who": "ann", "expected": null },
+    { "policy": "open", "request": "create text", "who": "bob", "expected": null },
+    { "policy": "open", "request": "create text", "who": "mod", "expected": null },
+    { "policy": "open", "request": "create text", "who": "admin", "expected": null },
+    { "policy": "open", "request": "create text", "who": "muted", "expected": null },
+    { "policy": "open", "request": "create text", "who": "editor", "expected": null },
+    { "policy": "open", "request": "create text", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "create text", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit text, own", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit task status", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit task title", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit space", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "ann", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "bob", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "mod", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "admin", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "muted", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "editor", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "delete post", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "ann", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "bob", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "mod", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "admin", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "muted", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "editor", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "delete channel", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "ann", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "bob", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "mod", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "admin", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "muted", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "editor", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "delete gone", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "ann", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "bob", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "mod", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "admin", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "muted", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "editor", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "add child, open", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "ann", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "bob", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "mod", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "admin", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "muted", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "editor", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "add child, closed", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "ann", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "bob", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "mod", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "admin", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "muted", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "editor", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "add child, open as text", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "ann", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "bob", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "mod", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "admin", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "muted", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "editor", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "remove child", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "ann", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "bob", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "mod", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "admin", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "muted", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "editor", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "add signal", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit policy", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit policy", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit policy", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit policy", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit policy", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit policy", "who": "editor", "expected": null },
+    {
+      "policy": "open",
+      "request": "edit policy",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "edit policy",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "open",
+      "request": "grant role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    { "policy": "open", "request": "edit note, rank 5", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit note, rank 5, author changed", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "ann", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "bob", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "mod", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "admin", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "muted", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "editor", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "edit note, rank 6", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "ann", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "bob", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "mod", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "admin", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "muted", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "editor", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "delete own", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "no author", "who": "ann", "expected": null },
+    { "policy": "open", "request": "no author", "who": "bob", "expected": null },
+    { "policy": "open", "request": "no author", "who": "mod", "expected": null },
+    { "policy": "open", "request": "no author", "who": "admin", "expected": null },
+    { "policy": "open", "request": "no author", "who": "muted", "expected": null },
+    { "policy": "open", "request": "no author", "who": "editor", "expected": null },
+    { "policy": "open", "request": "no author", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "no author", "who": "nobody", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "create text",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    { "policy": "frozen", "request": "create text", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "create text", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "create text", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "create text",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    { "policy": "frozen", "request": "create text", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "create text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "create text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit text, own",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit text, own", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "edit text, own", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "edit text, own", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit text, own",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit text, own", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit text, own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit text, own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit task status", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit task status",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit task status", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "edit task status", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "edit task status", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "edit task status", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit task status",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit task status",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit task title", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit task title",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit task title", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "edit task title", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "edit task title", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "edit task title", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit task title",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit task title",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    { "policy": "frozen", "request": "edit space", "who": "ann", "expected": null },
+    { "policy": "frozen", "request": "edit space", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "edit space", "who": "mod", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit space",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    { "policy": "frozen", "request": "edit space", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "edit space", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit space",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit space",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    { "policy": "frozen", "request": "delete post", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete post",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "frozen", "request": "delete post", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "delete post", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "delete post", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "delete post", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete post",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "delete post",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "frozen", "request": "delete channel", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete channel",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "frozen", "request": "delete channel", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "delete channel", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "delete channel", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "delete channel", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete channel",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "delete channel",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "frozen", "request": "delete gone", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete gone",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "frozen", "request": "delete gone", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "delete gone", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "delete gone", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "delete gone", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete gone",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "delete gone",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "frozen", "request": "add child, open", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add child, open",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "frozen", "request": "add child, open", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "add child, open", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "add child, open", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "add child, open", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add child, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "frozen",
+      "request": "add child, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "frozen", "request": "add child, closed", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add child, closed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "frozen", "request": "add child, closed", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "add child, closed", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "add child, closed", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "add child, closed", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add child, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "frozen",
+      "request": "add child, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "frozen", "request": "add child, open as text", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add child, open as text",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    { "policy": "frozen", "request": "add child, open as text", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "add child, open as text", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "add child, open as text", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "add child, open as text", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add child, open as text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "frozen",
+      "request": "add child, open as text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "frozen",
+      "request": "remove child",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    { "policy": "frozen", "request": "remove child", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "remove child", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "remove child", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "remove child",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    { "policy": "frozen", "request": "remove child", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "remove child",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "frozen",
+      "request": "remove child",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "frozen",
+      "request": "add signal",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    { "policy": "frozen", "request": "add signal", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "add signal", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "add signal", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add signal",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    { "policy": "frozen", "request": "add signal", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "add signal",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "frozen",
+      "request": "add signal",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "ann",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "bob",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "mod",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "admin",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "muted",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "editor",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "stranger",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit policy",
+      "who": "nobody",
+      "expected": { "reason": "frozen", "action": "Policy.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "grant role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "frozen", "request": "edit note, rank 5", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "edit note, rank 5", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "edit note, rank 5", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "frozen", "request": "edit note, rank 5", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5, author changed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "frozen", "request": "edit note, rank 5, author changed", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "edit note, rank 5, author changed", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "edit note, rank 5, author changed", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5, author changed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "frozen", "request": "edit note, rank 5, author changed", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5, author changed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 5, author changed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 6",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "frozen", "request": "edit note, rank 6", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "edit note, rank 6", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "edit note, rank 6", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 6",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "frozen", "request": "edit note, rank 6", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 6",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "edit note, rank 6",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "delete own",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "frozen", "request": "delete own", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "delete own", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "delete own", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete own",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "frozen", "request": "delete own", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "delete own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "delete own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "frozen", "request": "no author", "who": "ann", "expected": null },
+    { "policy": "frozen", "request": "no author", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "no author", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "no author", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "no author", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "no author", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "no author",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "no author",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "create text",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "TextBlock.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit text, own",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "TextBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task status",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit task title",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "TaskBlock.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit space",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Space.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete post",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete channel",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete gone",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, closed",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add child, open as text",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "remove child",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "CollectionBlock.children.remove", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "add signal",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "WeNode.signals.add", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit policy",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Policy.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "grant role",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 5, author changed",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "edit note, rank 6",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Note.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "delete own",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "no author",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "create text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit text, own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task status",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit task title",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit space",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "sloppy", "request": "delete post", "who": "bob", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete post",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "sloppy", "request": "delete channel", "who": "bob", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete channel",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    { "policy": "sloppy", "request": "delete gone", "who": "bob", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete gone",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add child, open as text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "remove child",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "add signal",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    { "policy": "sloppy", "request": "edit policy", "who": "admin", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit policy",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "grant role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "sloppy", "request": "edit note, rank 5", "who": "editor", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "editor",
+      "expected": { "reason": "condition", "action": "Note.edit", "permission": 0 }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 5, author changed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "editor",
+      "expected": { "reason": "condition", "action": "Note.edit", "permission": 0 }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "edit note, rank 6",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    { "policy": "sloppy", "request": "delete own", "who": "ann", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "delete own",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete own",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete own",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "sloppy", "request": "delete own", "who": "muted", "expected": null },
+    {
+      "policy": "sloppy",
+      "request": "delete own",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "delete own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "no author",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    }
+  ]
+}

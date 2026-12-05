@@ -175,20 +175,12 @@ does not name is its own person. Without it every key is its own person. A host 
 provides; every function of every catalog has cases. A module's functions are tested with the
 module.
 
-**query.** The backend's family, in [`@we/backend-conformance`](../../../packages/backend-system/conformance/src/queryVectors.ts)
-rather than beside the others, and written by hand rather than recorded: it is the
-[query semantics](query.md) as cases. The file is `{ version, invoker, entities, dataset, cases }`:
-self-contained entity schemas, the records to write (each created with its id, then its to-many
-relations set), and the agent that writes them, put wherever a query names it. A case is
-`{ id, level, note, query, expect, pending?, then? }`. `level` is one of `core`, `traversal`,
-`aggregates`, `live`, `provenance`, and the id starts `query.<level>.`; `pending` names an open
-question the case records WE's answer to. Ask `query` as a host asks a template's (with every
-expression already a value) and compare with `expect`: `{ refused: true }`, `{ notAsked: true }`
-(a falsy `when`), `{ count, contains? }`, or `{ rows, ordered?, inOrder? }`, the rows by `id`, as a
-set unless `ordered`, each naming only the fields it checks (`null` for no value; a nested object
-for an included record; a nested list as a set unless its key is in `inOrder`). A live case opens
-the query, compares its first snapshot (flagged initial) with `expect`, makes the writes in
-`then.writes`, and compares the latest snapshot (not initial) with `then.expect`.
+**query.** The backend's family, specified in [Query: conformance](../query/conformance.md): the
+[query semantics](../query/README.md) as cases, written by hand. It lives in
+[`@we/backend-conformance`](../../../packages/backend-system/conformance/src/queryVectors.ts), not
+beside the others, because a backend runs it. Two of its cases (`query.core.when-*`) are a template
+host's: they pin `when`, which only a template's query has
+([Unresolved operands](query.md#unresolved-operands-and-when)).
 
 ## Render
 
@@ -264,7 +256,8 @@ is held to a case for every refusal the format names (each version refusal, the 
 or cyclic `$ref`, `$defs` off the root); the safety family to cases refused and allowed for grants,
 gestures and confirmation, with the renderer's element and URL refusals in `render`; the panels
 family to both questions and every rung; the query family to a case for every key, operator,
-combinator and option [the query semantics](query.md) list.
+combinator and option [the query spec](../query/README.md) lists, except those its conformance
+chapter names as planned.
 
 ## What the vectors do not yet carry
 
@@ -287,5 +280,5 @@ Pinned by: [`vectors.test.ts`](../../../packages/schema-system/conformance/tests
 in memory against the committed files),
 [`coverage.test.ts`](../../../packages/schema-system/conformance/tests/coverage.test.ts); the query
 family by [`queryVectors.test.ts`](../../../packages/backend-system/inmemory/tests/queryVectors.test.ts)
-(every case from the file alone, and its coverage of `query.md`) and every backend's conformance
+(every case from the file alone, and its coverage of the query spec) and every backend's conformance
 suite.

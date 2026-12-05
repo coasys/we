@@ -8,7 +8,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
-| [Navigation](#navigation) | `navigation` | 0.4.0 | 12 |
+| [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.2.0 | 17 |
 | [Layout](#layout) | `layout` | 0.1.0 | 5 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -23,7 +23,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## navigation
 
-**Navigation, version 0.4.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.
+**Navigation, version 0.5.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.
 
 ### State
 
@@ -45,7 +45,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `navigation.back` | none | `navigation` | yes | `address` | Goes back one history entry. Does nothing at the start of the session’s history. |
 | `navigation.navigateToSpace` | `spaceId: string`, `view?: string` | `navigation` | yes | `address`, `space` | Goes to a space the person holds, by its dataset id or its shared id, and optionally to one of its sections. |
 | `navigation.openRecordRef` | `ref: string` | `navigation` | yes | `address`, `space` | Goes to whatever a record reference names: the space, and the record’s own page in it. A reference naming only a dataset opens the space; one naming a person does nothing. |
-| `navigation.joinSpace` | `link: string` | `navigation` | no | `space` | Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success. |
+| `navigation.joinSpace` | `link: string` | `navigation` | no | `address`, `space` | Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and gone to as `navigateToSpace` goes to a space — unless the address already names it, which is kept with its page and query. Going to one of its pages is `navigateToSpace` with a view, which a template chains on the join’s success. |
 
 ### Events
 
