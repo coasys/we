@@ -107,7 +107,10 @@ describe('ad4mConnector in browser mode', () => {
 
     const result = await ad4mConnector.initialize({} as never);
 
-    expect(state.options.at(-1)!.connection!()).toBeNull();
+    // The getter must be absent in browser mode, not just returning null.
+    // languageModelPort checks for the getter's presence to decide whether to expose `converse`;
+    // a getter that returns null still exposes it, causing a "Not connected to a node" throw.
+    expect(state.options.at(-1)!.connection).toBeUndefined();
     expect(result.connection).toBeUndefined();
     expect(result.embedsUnavailable).toBe(BROWSER_MODE_EMBEDS_MESSAGE);
   });

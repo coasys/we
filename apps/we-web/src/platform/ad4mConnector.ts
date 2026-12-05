@@ -120,8 +120,10 @@ export const ad4mConnector: BackendConnector = {
         linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
         // Read on each use: ad4m-connect replaces the token when a session is re-authorised.
         // In browser mode there is no URL: `core.baseUrl` would still name a localhost port, and
-        // nothing listens there. The executor is in a Worker of this tab.
-        connection: () => (!browser && core.baseUrl ? { url: core.baseUrl, token: core.token } : null),
+        // nothing listens there. The executor is in a Worker of this tab. Omit the getter entirely
+        // in that case so callers that check for its presence (e.g. `languageModelPort`) do not
+        // expose capabilities that require a real connection.
+        ...(!browser ? { connection: () => (core.baseUrl ? { url: core.baseUrl, token: core.token } : null) } : {}),
       }),
       ...(isGuest ? { guest: true as const } : {}),
       // Embedded apps reach the executor over a URL or the shell's WebSocket proxy; neither reaches a

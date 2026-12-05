@@ -61,7 +61,7 @@ cd connect && pnpm install && pnpm build && pnpm run build:web-executor
 # in this repo
 node scripts/link-local-connect.mjs /path/to/ad4m   # or AD4M_CHECKOUT=/path/to/ad4m
 cd apps/we-web && pnpm dev                          # restart if it was running
-node scripts/link-local-connect.mjs --unlink        # back to the pinned release
+cd ../.. && node scripts/link-local-connect.mjs --unlink   # back to the pinned release
 ```
 
 The script symlinks `apps/we-web/node_modules/@coasys/ad4m-connect` to `<ad4m>/connect` and copies

@@ -13,6 +13,12 @@
 */
 const AD4M_TOKEN_KEY = 'ad4m-token';
 const AD4M_URL_KEY = 'ad4m-url';
+/**
+ * ad4m-connect stores the user's chosen mode ("browser" for the in-tab executor) under this key
+ * (coasys/ad4m#2100). We detect it here so a user who chose browser mode is not treated as a
+ * first-time visitor when they open an invite link — their agent already exists.
+ */
+const AD4M_MODE_KEY = 'ad4m-mode';
 
 /** Mirrors ad4m-connect's own normalisation, so the marker below is looked up under the key it wrote. */
 function guestMarkerKey(hostUrl: string): string {
@@ -111,7 +117,24 @@ export function storedGuestHost(): string | null {
   return null;
 }
 
+/**
+ * Whether this browser holds a stored browser-mode choice ("Run ADAM in this browser").
+ *
+ * ad4m-connect persists the chosen mode across reloads so the same agent is reconnected on
+ * return. A stored browser-mode choice is an existing session for the same reason a stored token
+ * is: following a guest invite would swap the agent's identity for a throwaway one.
+ */
+export function hasBrowserModeSession(): boolean {
+  for (const [key, value] of localEntries()) {
+    const prefix = prefixOf(key, AD4M_MODE_KEY);
+    if (prefix !== null && value === 'browser') return true;
+  }
+  return false;
+}
+
 export function hasStoredSession(): boolean {
+  if (hasBrowserModeSession()) return true;
+
   const entries = localEntries();
   const read = (key: string): string | null => entries.find(([k]) => k === key)?.[1] || null;
 
