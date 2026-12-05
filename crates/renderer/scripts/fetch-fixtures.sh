@@ -19,7 +19,12 @@ manifest="$here/fixtures/MANIFEST.sha256"
 remote=${WE_FIXTURES_REMOTE:-origin}
 
 check() {
-  (cd "$here" && sha256sum --quiet -c "$manifest")
+  # shasum ships with macOS and perl-equipped Linux; sha256sum is GNU coreutils only.
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$here" && sha256sum --quiet -c "$manifest")
+  else
+    (cd "$here" && shasum -a 256 -c "$manifest" >/dev/null)
+  fi
 }
 
 if [ "${1:-}" = "--check" ]; then

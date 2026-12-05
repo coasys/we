@@ -9,7 +9,8 @@ name in the script in the same PR.
 
 `snapshot.json` is a recording of the real TypeScript WE app (`apps/we-preview`,
 `@we/backend-inmemory`) rendering `bundles/coasys.bundle.json` over the fixture space in
-`fixture.json`. The Rust app consumes it headless:
+`fixture.json`. The Rust app consumes it headless. `we-app` is not in this PR (this workspace holds only
+`we-fixtures`); a later layer of the renderer stack supplies it, so this is a future example:
 
 ```sh
 cargo run -p we-app -- dump --snapshot fixtures/coasys/snapshot.json --route '/space/preview-coasys'

@@ -12,5 +12,6 @@ members = [
 
 [workspace.dependencies]
 sha2 = "0.10"
+serde_json = "1"
 
 we-fixtures = { path = "we-fixtures" }
