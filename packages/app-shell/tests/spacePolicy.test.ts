@@ -13,14 +13,16 @@ import {
   COMMUNITY_POLICY,
   createPolicyCheck,
   describePolicy,
+  governedBy,
   type GovernedSpace,
   OPEN_POLICY,
   policyHistory,
   policyView,
   presetOf,
+  recordCounts,
   type SpaceStanding,
 } from '../src/shared/spacePolicy';
-import { rolesView } from '../src/shared/spaceRoles';
+import { type RoleGrantRow, rolesView } from '../src/shared/spaceRoles';
 
 const standing: SpaceStanding = {
   roles: rolesView(
@@ -166,6 +168,43 @@ describe('the policy in force', () => {
       { id: 'v1', author: 'did:ann', createdAt: 1, document: doc(COMMUNITY_POLICY) },
     ];
     expect(policyHistory(after, standing).policy).toEqual(COMMUNITY_POLICY);
+  });
+});
+
+describe('rule records written at one moment', () => {
+  const shows = (versions: Parameters<typeof policyHistory>[0], grants: RoleGrantRow[] = []) => {
+    const standing: SpaceStanding = {
+      roles: rolesView([], grants),
+      creator: 'did:ann',
+      history: { roles: [], grants },
+    };
+    const space = governedBy(policyHistory(versions, standing), standing);
+    return [
+      ...grants.map((grant) => recordCounts(space, 'RoleGrant', { ...grant }, grant.author!)),
+      ...versions.map((version) => recordCounts(space, 'Policy', { ...version }, version.author!)),
+    ];
+  };
+
+  it('shows both grants where the second was written by whom the first made an admin', () => {
+    const grants = [
+      { id: 'g1', role: 'admin', agent: 'did:bob', author: 'did:ann', createdAt: 5 },
+      { id: 'g2', role: 'admin', agent: 'did:cat', author: 'did:bob', createdAt: 5 },
+    ];
+    expect(shows([], grants)).toEqual([true, true]);
+  });
+
+  it('shows both versions where the second was allowed by the first', () => {
+    const anyoneEdits: Policy = { format: 1, permissions: [{ action: 'Policy.edit', by: ['member'] }] };
+    const versions = [
+      { id: 'v1', author: 'did:ann', createdAt: 5, document: structuredClone(anyoneEdits) as unknown },
+      { id: 'v2', author: 'did:bob', createdAt: 5, document: structuredClone(COMMUNITY_POLICY) as unknown },
+    ];
+    expect(shows(versions)).toEqual([true, true]);
+  });
+
+  it('hides what the walk refused', () => {
+    const grants = [{ id: 'g1', role: 'admin', agent: 'did:bob', author: 'did:bob', createdAt: 5 }];
+    expect(shows([], grants)).toEqual([false]);
   });
 });
 

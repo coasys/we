@@ -8,8 +8,9 @@ record is judged as its owner's. One function (`judge` in `spacePolicy.ts`) answ
 is held to it too: one its author could not have made gives no role, to a read, a write or the question
 who administers the space. See [space-policy.md](../space-policy.md), "Judged where records are read".
 
-While the rules cannot be read, no record counts; when they arrive or change, what is on screen is
-judged again. Aggregates the backend works out itself are not judged.
+While the rules cannot be read, no record counts, and the read says so rather than answering empty;
+when they arrive or change, what is on screen is judged again. A page of a longer judged result has
+no total. Aggregates the backend works out itself are not judged.
 
 **Why.**
 

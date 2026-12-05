@@ -114,13 +114,16 @@ what it shows and counts a record that does not. A refusal of `newer-format` lea
 `Policy`, `Role` and `RoleGrant` records are what the judgement reads. To work out the rules, a
 reader takes them as stored and applies [the policy in force](#the-policy-in-force), and to a grant
 the same rule: it gives its role only if its author could write `RoleGrant.create` when it was
-written. What it **shows** of them is counted as any record is, under the open policy too, except
-that a `Policy` is judged by the versions written before it and a `RoleGrant` with the roles held
-without it. A `Space` record is what says a dataset has rules, and is not judged.
+written. Versions and grants are taken in one pass, oldest first by `createdAt`; at one moment grants
+come before versions, and each by id. What it **shows** of them is counted under the open policy too,
+and a `Policy` or a `RoleGrant` is shown exactly where that pass accepted it, so none is judged by
+itself or by what came after it. A `Space` record is what says a dataset has rules, and is not judged.
 
-While the rules cannot be read, no record counts. A reader holding records it has judged judges them
-again when the rules arrive or change: a grant that syncs late can take away a record already shown,
-or give one back. A total over records counts only those that count.
+While the rules cannot be read, no record counts, and a reader says the rules are unavailable rather
+than that there is nothing to read. A reader holding records it has judged judges them again when the
+rules arrive or change: a grant that syncs late can take away a record already shown, or give one
+back. A total over records counts only those that count; a reader that has not judged them all gives
+no total.
 
 > **Open for the shared version.** A count a backend works out without reading the records (a
 > reaction count, say) is not judged in WE's implementation.

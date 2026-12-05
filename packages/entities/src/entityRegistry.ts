@@ -1,3 +1,5 @@
+import type { LiveQuery } from '@we/query';
+
 /**
  * A registered model implementation — whatever the connected backend hands over. Structural and
  * loose on purpose: the registry stores and returns them; the contract they satisfy is asserted
@@ -364,12 +366,44 @@ export type RecordTest = (record: Record<string, unknown>) => Promise<boolean>;
  * straight to the backend, another app) is judged here, where it is read.
  */
 export interface EntityReadCheck {
+  /** Rejects with {@link RulesUnavailable} while what judges these records cannot be read. */
   (dataset: unknown, entity: string): Promise<RecordTest | null>;
   /**
    * Calls `onChange` when the answers for a dataset may have changed, with no record of a read
    * changing: its rules arrived, or changed. Returns the remover.
    */
   watch?(dataset: unknown, onChange: () => void): () => void;
+}
+
+/**
+ * What judges a dataset's records could not be read, so none of them can be shown: a read of them
+ * rejects with this, and a live view that has not answered yet moves to `error` until it can be.
+ */
+export class RulesUnavailable extends Error {
+  constructor(readonly cause?: unknown) {
+    super("This space's rules could not be loaded, so its content is hidden for now.");
+    this.name = 'RulesUnavailable';
+  }
+}
+
+// By name, so one thrown by a second copy of this module is still recognised.
+const isRulesUnavailable = (error: unknown): boolean =>
+  (error as { name?: unknown } | null)?.name === 'RulesUnavailable';
+
+/**
+ * One page of a judged live read. A view that has already answered has no error left to give, so
+ * while the rules cannot be read it is answered with no records.
+ */
+export async function judgedPage<P>(
+  view: Pick<LiveQuery<unknown>, 'getSnapshot'>,
+  judge: () => Promise<P>,
+): Promise<P | { results: [] }> {
+  try {
+    return await judge();
+  } catch (error) {
+    if (!isRulesUnavailable(error) || view.getSnapshot().status !== 'ready') throw error;
+    return { results: [] };
+  }
 }
 
 /** How a backend's records are taken apart, so the records a read included are judged too. */
@@ -449,29 +483,37 @@ export async function countedRecords<T>(dataset: unknown, records: readonly T[],
     if (!test) tests.set(entity, (test = entityReadTest(dataset, entity)));
     return test;
   };
-  const counts = async (value: unknown): Promise<boolean> => {
+  const counts = async (value: unknown, included: boolean): Promise<boolean> => {
     const entity = reads.entityOf(value);
     if (!entity) return true;
     const record = value as Record<string, unknown>;
-    const test = await testFor(entity);
+    let test: RecordTest | null;
+    try {
+      test = await testFor(entity);
+    } catch (error) {
+      // The read fails for what it asked for; what is only included under a record nothing judges is
+      // left out, so that record is still answered.
+      if (!included || !isRulesUnavailable(error)) throw error;
+      return false;
+    }
     if (test && !(await test(record))) return false;
     for (const [field, held] of Object.entries(record)) {
       if (field.startsWith('_')) continue;
       if (Array.isArray(held)) {
         if (!held.some((one) => reads.entityOf(one))) continue;
-        const kept = await keep(held);
+        const kept = await keep(held, true);
         if (kept.length !== held.length) reads.leaveOut(record, field, kept);
-      } else if (reads.entityOf(held) && !(await counts(held))) {
+      } else if (reads.entityOf(held) && !(await counts(held, true))) {
         reads.leaveOut(record, field, null);
       }
     }
     return true;
   };
-  const keep = async <V>(values: readonly V[]): Promise<V[]> => {
-    const kept = await Promise.all(values.map(counts));
+  const keep = async <V>(values: readonly V[], included: boolean): Promise<V[]> => {
+    const kept = await Promise.all(values.map((value) => counts(value, included)));
     return values.filter((_, index) => kept[index]);
   };
-  return keep(records);
+  return keep(records, false);
 }
 
 /**

@@ -37,6 +37,7 @@ import {
   firstCounted,
   getEntityForDataset,
   isJudgedRead,
+  judgedPage,
   type RecordReads,
   watchEntityReads,
   withJudgedFields,
@@ -1166,13 +1167,15 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
        */
       static query(handle: unknown, q: Record<string, unknown> = {}) {
         const dataset = datasetOf(handle);
-        const read = () => {
+        const read = (): Page<Entity> | Promise<Page<Entity>> => {
           const found = Entity.read(dataset, withJudgedFields(q));
           return isJudgedRead(q)
-            ? countedRecords(handle, found, reads).then((results) => ({ results }))
+            ? judgedPage(live, async () => ({ results: await countedRecords(handle, found, reads) }))
             : { results: found };
         };
-        return createLiveQuery({
+        const live: LiveQuery<Page<Entity>> = createLiveQuery({
+          // Rules that could not be read may be read later, and the view opens then.
+          recovers: isJudgedRead(q),
           read: () => {
             const held = runtime.readGate?.();
             return held ? held.then(read) : read();
@@ -1187,6 +1190,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
             };
           },
         });
+        return live;
       }
     }
 

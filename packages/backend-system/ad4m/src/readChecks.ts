@@ -7,8 +7,9 @@
  * several. A record included under one that counts is judged the same way.
  *
  * With nothing registered, or a query's records all counting, the answer is the executor's own. Where
- * some do not, a page comes back short, and a count (a page's total included) reads the records to
- * count them. A live query is also judged again when the check says its rules changed.
+ * some do not, a page comes back short, a count reads the records to count them, and a page of a
+ * longer judged result has no total. While the rules cannot be read the check rejects, and so does the
+ * read. A live query is also judged again when the check says its rules changed.
  *
  * A read asked for as stored (`storedRead`) is not judged: what a record is does not change with who
  * may see it, and judging the read a write makes to reach one would refuse its own author's delete as
@@ -24,6 +25,7 @@ import {
   entityReadTest,
   firstCounted,
   isJudgedRead,
+  judgedPage,
   type RecordReads,
   watchEntityReads,
   withJudgedFields,
@@ -62,18 +64,22 @@ const unpaged = (query: unknown): Query => {
 
 /**
  * A live page's records that count. Its total counts the ones that do: the page's own when it is the
- * whole result, and otherwise `countAll`'s, since the executor's counts records this page never saw.
+ * whole result. The executor's total of a longer one counts records this page never saw, and counting
+ * those that count would read every one on every change, so where the records are `governed` such a
+ * page has no total.
  *
  * When the rules change the query is opened afresh and judged again: judging leaves records out of the
  * ones it was handed, so those cannot be judged a second time.
  */
-function countedLive(perspective: unknown, open: () => unknown, countAll: (reported: number) => Promise<number>) {
-  const judge = async (page: LivePage<unknown>) => {
-    const results = await counted(perspective, page.results);
-    if (page.totalCount === undefined) return { ...page, results };
-    const totalCount = page.totalCount === page.results.length ? results.length : await countAll(page.totalCount);
-    return { ...page, results, totalCount };
-  };
+function countedLive(perspective: unknown, open: () => unknown, governed: () => Promise<boolean>) {
+  const judge = (page: LivePage<unknown>) =>
+    judgedPage(view.live, async (): Promise<LivePage<unknown>> => {
+      const results = await counted(perspective, page.results);
+      const { totalCount, ...untotalled } = page;
+      if (totalCount === undefined) return { ...page, results };
+      if (totalCount === page.results.length) return { ...page, results, totalCount: results.length };
+      return (await governed()) ? { ...untotalled, results } : { ...page, results };
+    });
 
   let current: LiveQuery<LivePage<unknown>>;
   const view = createLiveView<LivePage<unknown>>(() => {
@@ -99,6 +105,12 @@ function countedLive(perspective: unknown, open: () => unknown, countAll: (repor
     previous.dispose();
   });
   return view.live;
+}
+
+/** Whether records of any of these classes are judged in `perspective`. */
+async function anyJudged(perspective: unknown, classes: readonly unknown[]): Promise<boolean> {
+  const tests = classes.map((c) => entityReadTest(perspective, (c as typeof Ad4mModel).getModelMetadata().className));
+  return (await Promise.all(tests)).some(Boolean);
 }
 
 export function installReadChecks(model: typeof Ad4mModel): void {
@@ -138,7 +150,7 @@ export function installReadChecks(model: typeof Ad4mModel): void {
     return countedLive(
       perspective,
       () => query.call(this, perspective, withJudgedFields(q), options),
-      () => (target.count as Static).call(this, perspective, q, options) as Promise<number>,
+      () => anyJudged(perspective, [this]),
     );
   };
 
@@ -165,15 +177,7 @@ export function installReadChecks(model: typeof Ad4mModel): void {
     return countedLive(
       perspective,
       () => queryOf.call(this, perspective, classes, withJudgedFields(q), options),
-      async (reported) => {
-        const tests = (classes as (typeof Ad4mModel)[]).map((c) =>
-          entityReadTest(perspective, c.getModelMetadata().className),
-        );
-        // Where nothing is judged the executor's total stands, as it does for `count`.
-        if (!(await Promise.all(tests)).some(Boolean)) return reported;
-        const all = (target.findAllOf as Static).call(this, perspective, classes, unpaged(q), options);
-        return ((await all) as unknown[]).length;
-      },
+      () => anyJudged(perspective, classes as unknown[]),
     );
   };
 }

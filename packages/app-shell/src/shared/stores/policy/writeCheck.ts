@@ -64,7 +64,7 @@ export function composeWriteCheck(
 
 export interface SpaceGovernanceDeps extends PolicyContext {
   roles: Pick<PolicyRoles, 'roleViews' | 'history' | 'rolesLoaded' | 'authorPerson' | 'personOf'>;
-  policy: Pick<SpacePolicy, 'policyLoaded' | 'currentStanding' | 'currentPolicy'>;
+  policy: Pick<SpacePolicy, 'policyLoaded' | 'currentStanding'>;
 }
 
 export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
@@ -90,6 +90,12 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   */
   const governedElsewhere = new Map<string, { at: number; space: Promise<GovernedSpace | null> }>();
 
+  /** The global discovery space or the marketplace. */
+  function isDirectory(ds: { id: string }): boolean {
+    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
+    return directories.some((directory) => directory?.id === ds.id);
+  }
+
   /**
    * A dataset this agent already knows is a space: the space on screen, or one it holds a record of.
    *
@@ -97,11 +103,10 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * with one open it reads as the space on screen, and a listing written there (`listInGlobal`,
    * `syncSpaceToParent`) was refused as still arriving whenever its record was not there yet. They
    * are directories, not a community this agent belongs to; their records are judged by their own
-   * `Space` where one is read, and otherwise not judged, as for any dataset not known to be a space.
+   * `Space` where one is read, and otherwise not judged, as for any dataset that is not a space.
    */
   function knownSpace(ds: { id: string; sharedId?: string }): boolean {
-    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
-    if (directories.some((directory) => directory?.id === ds.id)) return false;
+    if (isDirectory(ds)) return false;
     if (ds.id === datasetStore.currentDataset()?.id && datasetStore.isWeSpace()) return true;
     return untrack(mySpaces).some((space) => isSpaceSelf(space, ds));
   }
@@ -109,10 +114,10 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   /*
     A read that fails here throws, and the check refuses the write as `unreadable`, as it does for the
     policy: no roles means no admins and the creator's word, so a failed read must not count as none.
-    A failed read of the `Space` record refuses too, where the dataset is known to be a space; for any
-    other dataset it cannot be told from one that is not a space, and is not judged, as before. So
-    does a read that answers with no `Space` record for a known space: that is the record still
-    syncing, not a dataset that is not a space, and it is refused as still arriving.
+    A failed read of the `Space` record refuses too: it does not say the dataset is not a space, so
+    only the directories, which are exempt, are left unjudged by one. A read that answers with no
+    `Space` record for a known space is the record still syncing, not a dataset that is not a space,
+    and it is refused as still arriving.
 
     One space is matched by its local id even once it is shared: the creator's own, in the moment
     between publishing it and writing its address onto its record. That write is the one that makes
@@ -123,8 +128,8 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   async function readGovernedSpace(ds: { id: string; sharedId?: string; handle: DatasetProxy }) {
     const read = (where: ReturnType<typeof spaceSelfWhere>) =>
       Space.findAll(ds.handle, { where }).catch((error: unknown) => {
-        if (knownSpace(ds)) throw error;
-        return [];
+        if (isDirectory(ds)) return [];
+        throw error;
       }) as Promise<Space[]>;
     let selves = await read(spaceSelfWhere(ds));
     // Found by its local id, the creator's record lacks its address: it is given it (`withSpaceAddress`).
@@ -161,7 +166,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     const ds = spaceDataset(handle);
     if (!ds) return null;
     if (ds.id === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded() && currentSpace()) {
-      return { ...policy.currentStanding(), policy: policy.currentPolicy(), versions: roles.history().versions };
+      return governedBy(roles.history(), policy.currentStanding());
     }
     const cached = governedElsewhere.get(ds.id);
     if (cached && platform.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
@@ -268,13 +273,13 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       notSpaces.delete(ds.handle as object);
       for (const listener of [...listeners]) listener();
     };
-    // The questions the policy store asks of the space on screen, so one subscription each there.
+    // The questions the policy store asks of the space on screen, so one subscription each there. The
+    // space's own record is followed on screen too: a view may stay open once the space is left.
     const queries: LiveQuery<unknown>[] = [
       Policy.query(ds.handle, storedRead({})),
       RoleGrant.query(ds.handle, storedRead({})),
+      Space.query(ds.handle, storedRead({})),
     ];
-    // The space on screen's own record is the store's to follow, and the effect below hears it.
-    if (ds.id !== untrack(datasetStore.currentDataset)?.id) queries.push(Space.query(ds.handle, storedRead({})));
     // Once when all have answered, rather than once each, and then on every change.
     const unheard = new Set<unknown>(queries);
     for (const query of queries) {

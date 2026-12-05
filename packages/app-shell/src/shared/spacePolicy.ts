@@ -21,7 +21,7 @@ import {
   readPolicy,
   type Refusal,
 } from '@we/backend-shared';
-import type { EntityReadCheck, EntityWrite, EntityWriteCheck } from '@we/entities';
+import { type EntityReadCheck, type EntityWrite, type EntityWriteCheck, RulesUnavailable } from '@we/entities';
 
 import {
   ADMIN_ROLE,
@@ -183,6 +183,8 @@ export interface PolicyHistory {
   policy: Policy;
   versions: readonly PolicyAt[];
   grants: readonly RoleGrantRow[];
+  /** Whether each version and grant the walk judged counts, by id. */
+  verdicts: ReadonlyMap<string, boolean>;
 }
 
 const timeOf = (version: PolicyVersion) => momentOf(version.createdAt) ?? 0;
@@ -213,6 +215,7 @@ export function policyHistory(versions: readonly PolicyVersion[], standing: Spac
   let policy = OPEN_POLICY;
   const counted: PolicyAt[] = [];
   const grants: RoleGrantRow[] = [];
+  const verdicts = new Map<string, boolean>();
   /** The standing at `at`, from the grants counted so far. */
   const then = (at: number | null): SpaceStanding => {
     const { history } = standing;
@@ -224,18 +227,22 @@ export function policyHistory(versions: readonly PolicyVersion[], standing: Spac
     if (grant) {
       const author = grant.author ?? null;
       const request = { action: actionOf('RoleGrant', 'create'), author, after: { ...grant } };
-      if (grant.author === undefined || counts(judge(policy, then(momentOf(grant.createdAt)), author, request)))
-        grants.push(grant);
+      const given =
+        grant.author === undefined || counts(judge(policy, then(momentOf(grant.createdAt)), author, request));
+      verdicts.set(grant.id, given);
+      if (given) grants.push(grant);
       continue;
     }
     const next = readPolicy(version.document);
     if (!next) continue;
     const author = version.author ?? null;
-    if (judge(policy, then(momentOf(version.createdAt)), author, { action: POLICY_EDIT, author })) continue;
+    const refusal = judge(policy, then(momentOf(version.createdAt)), author, { action: POLICY_EDIT, author });
+    verdicts.set(version.id, counts(refusal));
+    if (refusal) continue;
     policy = next;
     counted.push({ at, policy });
   }
-  return { policy, versions: counted, grants };
+  return { policy, versions: counted, grants, verdicts };
 }
 
 // ─── The check ─────────────────────────────────────────────────────────────────
@@ -246,14 +253,23 @@ export interface GovernedSpace extends SpaceStanding {
   policy: Policy;
   /** The versions that counted, oldest first. Without them, `policy` has always been in force. */
   versions?: readonly PolicyAt[];
+  /** See {@link PolicyHistory.verdicts}. */
+  verdicts?: ReadonlyMap<string, boolean>;
 }
 
 /** A space as its rules judge it: only the versions and grants that count (see {@link policyHistory}). */
 export function governedBy(history: PolicyHistory, standing: SpaceStanding): GovernedSpace {
-  const { policy, versions, grants } = history;
-  if (!standing.history) return { ...standing, policy, versions };
+  const { policy, versions, grants, verdicts } = history;
+  if (!standing.history) return { ...standing, policy, versions, verdicts };
   const { roles } = standing.history;
-  return { creator: standing.creator, roles: rolesView(roles, grants), history: { roles, grants }, policy, versions };
+  return {
+    creator: standing.creator,
+    roles: rolesView(roles, grants),
+    history: { roles, grants },
+    policy,
+    versions,
+    verdicts,
+  };
 }
 
 export interface PolicyCheckDeps {
@@ -361,25 +377,19 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
  */
 const RULE_ENTITIES: ReadonlySet<string> = new Set(['Policy', 'Role', 'RoleGrant']);
 
-/** The rules in force at `at`, or just before it. */
-function policyAt(space: GovernedSpace, at: number | null, before = false): Policy {
+/** The rules in force at `at`. */
+function policyAt(space: GovernedSpace, at: number | null): Policy {
   if (at === null || !space.versions) return space.policy;
-  return space.versions.reduce(
-    (policy, version) => (version.at < at || (!before && version.at === at) ? version.policy : policy),
-    OPEN_POLICY,
-  );
-}
-
-/** The space without a grant, so the grant is not judged by what it gives. */
-function withoutGrant(space: GovernedSpace, id: unknown): GovernedSpace {
-  const { history } = space;
-  if (!history) return space;
-  return { ...space, history: { ...history, grants: history.grants.filter((grant) => grant.id !== id) } };
+  return space.versions.reduce((policy, version) => (version.at <= at ? version.policy : policy), OPEN_POLICY);
 }
 
 /**
  * Whether a record counts: whether the person it was written by could create it, by the rules in
  * force and the roles they held when it was written.
+ *
+ * A version or a grant counts as {@link policyHistory} found it, in the walk's order: two written at
+ * one moment are not told apart by their time. One the walk has not seen is not among the rules, so
+ * judged as any record is it cannot approve itself.
  */
 export function recordCounts(
   space: GovernedSpace,
@@ -387,12 +397,11 @@ export function recordCounts(
   record: Record<string, unknown>,
   person: string,
 ): boolean {
+  const walked = entity === 'Policy' || entity === 'RoleGrant' ? space.verdicts?.get(record.id as string) : undefined;
+  if (walked !== undefined) return walked;
   const at = momentOf(record.createdAt as string | number | undefined);
   const request = { action: actionOf(entity, 'create'), author: person, after: record };
-  // A version or a grant is never judged by itself, as in `policyHistory`.
-  const policy = policyAt(space, at, entity === 'Policy');
-  const standing = standingAt(entity === 'RoleGrant' ? withoutGrant(space, record.id) : space, at);
-  return counts(judge(policy, standing, person, request));
+  return counts(judge(policyAt(space, at), standingAt(space, at), person, request));
 }
 
 /**
@@ -400,9 +409,10 @@ export function recordCounts(
  * create it there. A record written by an agent that goes past the write check — a bot, whose person
  * is its owner's — is judged here, by the rule everybody else's writes already passed.
  *
- * While the rules cannot be read — `space` throws, for a space still arriving too — no record
- * counts, as no write passes. `unreadable` is told of it, to have the rules read again. The `Space`
- * record is never judged: it is what says there are rules to read.
+ * While the rules cannot be read — `space` throws, for a space still arriving too — the check rejects
+ * with {@link RulesUnavailable}: no record is shown, as no write passes, and the reader is told why.
+ * `unreadable` is told of it, to have the rules read again. The `Space` record is never judged: it is
+ * what says there are rules to read.
  */
 export function createPolicyReadCheck(
   deps: Pick<PolicyCheckDeps, 'personOf' | 'space'> & { unreadable?(dataset: unknown): void },
@@ -412,9 +422,9 @@ export function createPolicyReadCheck(
     let space: GovernedSpace | null;
     try {
       space = await deps.space(dataset);
-    } catch {
+    } catch (cause) {
       deps.unreadable?.(dataset);
-      return () => Promise.resolve(false);
+      throw new RulesUnavailable(cause);
     }
     if (!space) return null;
     // Everything is a member's to create under `open`, so in a space that never had other rules only

@@ -5,7 +5,7 @@
  * executor.
  */
 import { Ad4mModel, HasMany, Model, Property } from '@coasys/ad4m';
-import { registerEntityReadCheck, storedRead } from '@we/entities';
+import { registerEntityReadCheck, RulesUnavailable, storedRead } from '@we/entities';
 import { createLiveQuery } from '@we/query';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,7 +110,7 @@ describe('read checks on AD4M', () => {
     live.dispose();
   });
 
-  it('totals a page over the records that count, those outside the page included', async () => {
+  it('gives no total for a page of a judged result, and reads no more than the page for it', async () => {
     notes = Array.from({ length: 100 }, (_, i) => ({
       id: `note://${i}`,
       author: i < 10 ? GOOD : REFUSED,
@@ -118,15 +118,59 @@ describe('read checks on AD4M', () => {
       title: `${i}`,
       replies: [],
     }));
-    for (const live of [
-      ReadNote.query(p, { limit: 10, count: true }),
-      Ad4mModel.queryOf(p, [ReadNote, ReadReply], { limit: 10, count: true }),
+    for (const open of [
+      () => ReadNote.query(p, { limit: 10, count: true }),
+      () => Ad4mModel.queryOf(p, [ReadNote, ReadReply], { limit: 10, count: true }),
     ]) {
+      sent.length = 0;
+      const live = open();
       const page = await live.first;
       expect(page.results).toHaveLength(10);
-      expect(page.totalCount).toBe(10);
+      expect(page).not.toHaveProperty('totalCount');
+      expect(sent).toHaveLength(1);
       live.dispose();
     }
+  });
+
+  it('keeps the executor’s total for a page where nothing is judged', async () => {
+    release();
+    release = registerEntityReadCheck(() => Promise.resolve(null));
+    for (const live of [
+      ReadNote.query(p, { limit: 1, count: true }),
+      Ad4mModel.queryOf(p, [ReadNote, ReadReply], { limit: 1, count: true }),
+    ]) {
+      expect((await live.first).totalCount).toBe(2);
+      live.dispose();
+    }
+  });
+
+  it('fails a read while the rules cannot be read, and holds back what a view already shows', async () => {
+    release();
+    let readable = false;
+    const rules = new Set<() => void>();
+    release = registerEntityReadCheck(
+      Object.assign(() => (readable ? Promise.resolve(null) : Promise.reject(new RulesUnavailable())), {
+        watch: (_dataset: unknown, onChange: () => void) => (rules.add(onChange), () => void rules.delete(onChange)),
+      }),
+    );
+    const change = (to: boolean) => {
+      readable = to;
+      for (const heard of rules) heard();
+    };
+    await expect(ReadNote.findAll(p)).rejects.toThrow(RulesUnavailable);
+    await expect(ReadNote.count(p)).rejects.toThrow(RulesUnavailable);
+    const live = ReadNote.query(p);
+    await expect(live.first).rejects.toThrow(RulesUnavailable);
+    expect(live.getSnapshot().status).toBe('error');
+    const shown = () => ids(live.getSnapshot().data?.results ?? []);
+
+    change(true);
+    await vi.waitFor(() => expect(shown()).toEqual(['note://bad', 'note://good']));
+    change(false);
+    await vi.waitFor(() => expect(shown()).toEqual([]));
+    change(true);
+    await vi.waitFor(() => expect(shown()).toHaveLength(2));
+    live.dispose();
   });
 
   it('judges a live view again when the rules change, giving back what now counts', async () => {

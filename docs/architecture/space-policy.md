@@ -74,9 +74,10 @@ and the write goes through as soon as a read succeeds.
 
 The same holds for what the policy is judged with. A space whose roles or grants cannot be read
 refuses the write as `unreadable`, since no roles would leave the space with no admins and its
-creator's word. So does a dataset known to be a space (the one on screen, or one the agent holds a
-`Space` record of) whose own `Space` record cannot be read. Any other dataset whose record cannot be
-read cannot be told from one that is not a space, and its write is not judged.
+creator's word. So does a dataset whose own `Space` record cannot be read: a failed read does not say
+it is not a space, and a space just joined may not be listed yet. Only the global discovery space and
+the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
+cannot be read.
 
 ## Where it is enforced
 
@@ -147,16 +148,21 @@ anything else holding a key, so each record is also judged where WE reads it:
   the owner's roles are the bot's. It applies to every author, not to bots alone.
 - **What follows from "as of then".** Once an owner loses a role, what their bot writes after that
   does not count, and what it wrote before still does. Muting somebody works the same way.
-- **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged like any other, in an `open`
-  space too, so a screen does not show a role or a grant somebody may not write. A version is judged
-  by the rules before it and a grant without itself, so neither approves itself. What builds the rules
-  reads them **as stored** (`storedRead`), unjudged: `policyHistory` walks those rows and decides which
-  count, as above.
+- **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged in an `open` space too, so a
+  screen does not show a role or a grant somebody may not write. What builds the rules reads them
+  **as stored** (`storedRead`), unjudged: `policyHistory` walks those rows oldest first (at one
+  moment grants before versions, then by id) and decides which count, as above. A version or a grant
+  is shown where that walk counted it, so two written at one moment are told apart as the walk tells
+  them, and neither approves itself. A `Role`, and a record the walk has not seen, is judged as any
+  other.
 - **Not judged:** `Space`, which says there are rules to read; a record with no author; a dataset
   that is not a space; and, but for the rules' own records, a space whose rules have all been open.
-- **While the rules cannot be read**, or the space is still arriving, no record counts, as no write
-  passes. Live views judge again when the rules arrive, and ask again after a few seconds where
-  nothing arrives to say they can be read. A space whose rules never read shows no records.
+- **While the rules cannot be read**, or the space is still arriving, no record is shown, as no write
+  passes, and the reader is told: a read rejects with `RulesUnavailable`, and a live view not yet
+  answered is `error`, which a screen reports as it does any failed read. Live views judge again when
+  the rules arrive, and ask again after a few seconds where nothing arrives to say they can be read.
+  A view that had already answered has no error to give, so it empties until then. A record included
+  under one that counts is left out, rather than failing the read of that one.
 - **Where.** `@we/entities` holds one **read check** (`registerEntityReadCheck`), registered beside the
   write check (`createPolicyReadCheck`). The backends ask it of `findAll`, `findOne`, `count` and live
   queries, and of the records included under one that counts (`backend-ad4m/src/readChecks.ts`, the
@@ -164,12 +170,14 @@ anything else holding a key, so each record is also judged where WE reads it:
 - **When the rules change.** A live view is judged again, with no record of its own changing: a mute
   that syncs after a record it predates takes that record away. The check tells the backends
   (`EntityReadCheck.watch`), following each space's `Space`, `Policy` and `RoleGrant` records while a
-  view of it is open.
-- **Totals.** A page's total counts the records that count, those outside the page included.
+  view of it is open, on screen or not.
+- **Totals.** Where the page is the whole result, its total counts the records that count. A page of a
+  longer judged result has no total (`totalCount` is absent, as for a query that asked for none):
+  working one out would read every matching record on every change.
 - **Cost.** In an open space, only the rules' own records. Otherwise one `personOf` per author, which
   the person port caches, and the rules as the write check holds them: live for the space on screen,
-  kept a few seconds for any other. A count reads the records it counts, as does the total of a page
-  that is not the whole result. A change to the rules runs a space's open live queries again.
+  kept a few seconds for any other. A count reads the records it counts. A change to the rules runs a
+  space's open live queries again.
 
 ## Operations and the write check
 

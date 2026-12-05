@@ -27,7 +27,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POLICY_PRESETS } from '../src/shared/spacePolicy';
 import { ADMIN_ROLE } from '../src/shared/spaceRoles';
 import { writeAdminGrant } from '../src/shared/stores/policy/roles';
-import { composeWriteCheck } from '../src/shared/stores/policy/writeCheck';
+import { composeWriteCheck, GOVERNED_TTL_MS } from '../src/shared/stores/policy/writeCheck';
 import { createPolicyStore, type PolicyStoreWithCheck } from '../src/shared/stores/PolicyStore';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
@@ -49,7 +49,10 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
   });
 
   async function build(preset: 'open' | 'community' = 'community') {
-    const h: SpaceHarness = await spaceHarness(makePort(), [{ id: 'ds-a', name: 'Allotment' }]);
+    const h: SpaceHarness = await spaceHarness(makePort(), [
+      { id: 'ds-a', name: 'Allotment' },
+      { id: 'ds-b', name: 'Orchard' },
+    ]);
     h.ports.persons = { personOf: (did) => Promise.resolve(PERSONS[did] ?? did) };
     const dataset = (await h.datasets.get('ds-a')).handle;
     await Space.create(dataset, { uuid: 'ds-a', name: 'The Allotment', url: 'inmemory://allotment' });
@@ -117,7 +120,7 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
       setOnScreen(null);
       await flush();
     };
-    return { h, dataset, policy, grant, revoke, state, states, post, posts, leave };
+    return { h, dataset, policy, spaces, grant, revoke, state, states, post, posts, leave };
   }
 
   // The composition binds the backend's pool, which shares one subscription between askers of one question.
@@ -262,19 +265,23 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
       .spyOn(getEntity(entity) as unknown as { findAll: () => Promise<unknown[]> }, 'findAll')
       .mockRejectedValue(new Error('still syncing'));
 
-  it('holds records back while the rules cannot be read, and judges them once they arrive', async () => {
+  const UNREADABLE = /content is hidden/;
+
+  it('says the rules cannot be read rather than answering empty, and judges once they arrive', async () => {
     const { dataset, grant, state, states, leave } = await build();
     await state(ME, 'Doing');
     await state(BOT, 'Spam');
     const rules = unreadable('RoleGrant');
     await leave();
 
-    expect(await states()).toEqual([]);
-    expect(await TaskState.count(dataset)).toBe(0);
+    await expect(states()).rejects.toThrow(UNREADABLE);
+    await expect(TaskState.count(dataset)).rejects.toThrow(UNREADABLE);
+    await expect(TaskState.findOne(dataset)).rejects.toThrow(UNREADABLE);
     const live = TaskState.query(dataset, {});
-    let shown = names((await live.first).results);
-    live.subscribe((snapshot) => (shown = names(snapshot.data?.results ?? [])));
-    expect(shown).toEqual([]);
+    await expect(live.first).rejects.toThrow(UNREADABLE);
+    expect(live.getSnapshot().status).toBe('error');
+    let shown: string[] | null = null;
+    live.subscribe((snapshot) => (shown = snapshot.data ? names(snapshot.data.results) : null));
 
     // The rules arrive: no record of the query changes.
     rules.mockRestore();
@@ -292,14 +299,67 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     vi.spyOn(h.platform.timers, 'setTimeout').mockImplementation((retry) => retries.push(retry));
 
     const live = TaskState.query(dataset, {});
-    let shown = names((await live.first).results);
-    live.subscribe((snapshot) => (shown = names(snapshot.data?.results ?? [])));
+    await expect(live.first).rejects.toThrow(UNREADABLE);
+    let shown: string[] | null = null;
+    live.subscribe((snapshot) => (shown = snapshot.data ? names(snapshot.data.results) : null));
     await flush();
-    expect(shown).toEqual([]);
 
     rules.mockRestore();
     for (const retry of retries.splice(0)) retry();
     await vi.waitFor(() => expect(shown).toEqual(['Doing']));
+    live.dispose();
+  });
+
+  it('holds back what a view shows once the rules can no longer be read', async () => {
+    const { dataset, grant, state, leave } = await build();
+    await state(ME, 'Doing');
+    await leave();
+    const live = TaskState.query(dataset, {});
+    let shown = names((await live.first).results);
+    live.subscribe((snapshot) => (shown = names(snapshot.data?.results ?? [])));
+    // The write below is judged by the rules as already read.
+    await flush();
+    expect(shown).toEqual(['Doing']);
+
+    unreadable('Policy');
+    await grant('muted', 'did:scid:somebody');
+    await vi.waitFor(() => expect(shown).toEqual([]));
+    live.dispose();
+  });
+
+  it('holds back a joined space not yet listed whose own record cannot be read, until it can', async () => {
+    const { h, spaces } = await build();
+    const joined = (await h.datasets.get('ds-b')).handle;
+    await Space.create(joined, { uuid: 'ds-b', name: 'The Orchard', url: 'inmemory://orchard' });
+    await Policy.create(joined, { document: POLICY_PRESETS.community.policy });
+    await later();
+    await TaskState.create(joined, { name: 'Doing' });
+    await h.as(BOT, () => TaskState.create(joined, { name: 'Spam' }));
+    expect(spaces.members.mySpaces().map((space) => space.uuid)).not.toContain('ds-b');
+    // Past what was remembered of the dataset while it was being written.
+    const now = h.platform.now() + GOVERNED_TTL_MS;
+    vi.spyOn(h.platform, 'now').mockReturnValue(now);
+
+    const self = unreadable('Space');
+    await expect(TaskState.findAll(joined)).rejects.toThrow(UNREADABLE);
+
+    self.mockRestore();
+    expect(names(await TaskState.findAll(joined))).toEqual(['Doing']);
+  });
+
+  it('follows the space record of a view opened on screen once it is left', async () => {
+    const { dataset, state, leave } = await build();
+    await state(ME, 'Doing');
+    const live = TaskState.query(dataset, {});
+    let shown = names((await live.first).results);
+    live.subscribe((snapshot) => (shown = names(snapshot.data?.results ?? [])));
+    await leave();
+    expect(shown).toEqual(['Doing']);
+
+    // With its own record gone the space is still arriving, so nothing in it counts.
+    const [self] = await Space.findAll(dataset);
+    await Space.delete(dataset, self.id);
+    await vi.waitFor(() => expect(shown).toEqual([]));
     live.dispose();
   });
 

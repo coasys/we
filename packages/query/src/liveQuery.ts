@@ -18,9 +18,9 @@ export interface Page<T> {
 export interface Snapshot<T> {
   /**
    * `loading` until the first result, `ready` after it, `error` when the first open failed. An error
-   * is final for a handle a backend opened itself; a view a backend's pool hands out, and a handle
-   * mapped over one (`mapLiveQuery`), may go from `error` to `ready`, when the question it shares is
-   * opened again and answers.
+   * is final for a handle a backend opened itself; a view a backend's pool hands out, a handle
+   * mapped over one (`mapLiveQuery`) and one made to recover may go from `error` to `ready`, when the
+   * question is opened or read again and answers.
    */
   status: 'loading' | 'ready' | 'error';
   /** The latest result; set while `status` is `ready`. */
@@ -217,14 +217,16 @@ export function createLiveView<T>(onDispose: () => void): {
  * compared in sorted order) makes no new snapshot. Reads run one at a time: a change heard while a
  * read runs, the opening one included, starts one more read after it, so the newest state always
  * lands last. A read that fails before the first result fails the handle; one that fails after it is
- * skipped, and the last result stays.
+ * skipped, and the last result stays. With `recovers`, that failure is not final: the handle is
+ * `error` and stays open, and a later change that reads successfully opens it.
  */
 export function createLiveQuery<T>(source: {
   read: () => T | Promise<T>;
   watch: (onChange: () => void) => () => void;
+  recovers?: boolean;
 }): LiveQuery<T> {
   let stop: (() => void) | undefined;
-  const store = createStore<T>(() => stop?.());
+  const store = createStore<T>(() => stop?.(), !source.recovers);
 
   let reading = false;
   let changed = false;
