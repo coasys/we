@@ -16,6 +16,11 @@ members = [
     "we-screen",
     "we-template",
     "we-legacy",
+    "we-contracts",
+    "we-style",
+    "we-layout",
+    "we-catalog",
+    "we-session",
 ]
 
 [workspace.dependencies]
@@ -45,3 +50,8 @@ we-expr = { path = "we-expr" }
 we-screen = { path = "we-screen" }
 we-template = { path = "we-template" }
 we-legacy = { path = "we-legacy" }
+we-contracts = { path = "we-contracts" }
+we-style = { path = "we-style" }
+we-layout = { path = "we-layout" }
+we-catalog = { path = "we-catalog" }
+we-session = { path = "we-session" }
