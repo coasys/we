@@ -50,6 +50,21 @@ describe('joinTargetOf', () => {
     expect(joinTargetOf(`\u00a0${ID}\u00a0`)).toBe(ID);
   });
 
+  it('deletes an invisible inside the link rather than splitting it', () => {
+    expect(joinTargetOf(`https:/\u200b/we.example/space/${ID}`)).toBe(ID);
+    expect(joinTargetOf(`https:\u2060//we.example/space/${ID}`)).toBe(ID);
+  });
+
+  it('accepts a guest link, /join/<id>?host=…', () => {
+    expect(joinTargetOf(`https://we.example/join/${ID}?host=${encodeURIComponent('https://node.example')}`)).toBe(ID);
+    expect(joinTargetOf(`https://we.example/join/a.b-c?host=${encodeURIComponent('wss://node.example')}`)).toBe(
+      'a.b-c',
+    );
+    expect(joinTargetOf(`https:/\u200b/we.example/join/${ID}?host=${encodeURIComponent('https://node.example')}`)).toBe(
+      ID,
+    );
+  });
+
   it('refuses anything that is not one of the three forms, saying what it wants', () => {
     for (const bad of [
       '',

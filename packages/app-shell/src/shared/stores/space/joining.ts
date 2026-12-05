@@ -2,6 +2,8 @@
  * How a join is addressed and how long it is waited out — the pure half of `SpaceStore.joinSpace`.
  */
 
+import { isSpaceId, parseGuestLink } from '../../guestLink';
+
 /**
  * The three forms a space can be handed to `SpaceStore.joinSpace` in, reduced to the one they
  * share.
@@ -38,11 +40,9 @@ export function sharedIdOf(input: string): string {
  * around a copied link. Left in, they hide the link from the `https://` test, and the whole string
  * went to the backend as if it were an id.
  */
-const INVISIBLE = /[\s\u00a0\u180e\u200b-\u200d\u2060\ufeff]+/g;
-const cleanAddress = (input: string): string => input.replace(INVISIBLE, ' ').trim();
-
-/** What a shared id is made of: the characters of a CID or another backend's opaque id. */
-const SHARED_ID = /^[A-Za-z0-9_-]+$/;
+const INVISIBLE_ONLY = /[\u00a0\u180e\u200b-\u200d\u2060\ufeff]/g;
+/** Invisibles are deleted, not spaced: one inside `://` must not split the link in two. */
+const cleanAddress = (input: string): string => input.replace(INVISIBLE_ONLY, '').trim();
 
 /** A join address that is none of the forms `joinTargetOf` reads. Its message is for the person. */
 export class JoinAddressError extends Error {
@@ -68,6 +68,8 @@ export class JoinAddressError extends Error {
 export function joinTargetOf(input: string): string {
   const raw = cleanAddress(input);
   if (/^https?:\/\//i.test(raw)) {
+    const guest = parseGuestLink(raw);
+    if (guest) return guest.spaceId;
     let segments: string[] = [];
     try {
       segments = new URL(raw).pathname.split('/').filter(Boolean);
@@ -76,15 +78,15 @@ export function joinTargetOf(input: string): string {
     }
     const marker = segments.indexOf('space');
     const id = marker === -1 ? undefined : segments[marker + 1];
-    if (id && SHARED_ID.test(id)) return id;
+    if (id && isSpaceId(id)) return id;
     throw new JoinAddressError(raw);
   }
   const uri = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(raw);
   if (uri) {
-    if (SHARED_ID.test(uri[2])) return `${uri[1]}://${uri[2]}`;
+    if (isSpaceId(uri[2])) return `${uri[1]}://${uri[2]}`;
     throw new JoinAddressError(raw);
   }
-  if (SHARED_ID.test(raw)) return raw;
+  if (isSpaceId(raw)) return raw;
   throw new JoinAddressError(raw);
 }
 
