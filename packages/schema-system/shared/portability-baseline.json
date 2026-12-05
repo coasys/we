@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "templates": {
+    "cardsView@packages/templates/views/src/Views.schema.ts": {
+      "recordStore.bringIn": 1,
+      "templateStore.currentTemplate": 1
+    },
+    "graphView@packages/templates/views/src/Views.schema.ts": {
+      "recordStore.anchorOnCanvas": 1,
+      "recordStore.createCardOnCanvas": 1,
+      "recordStore.deleteRecords": 2,
+      "recordStore.rekeyConnection": 1,
+      "recordStore.rerouteOnCanvas": 1,
+      "recordStore.retargetOnCanvas": 1,
+      "recordStore.setTypeColor": 1
+    },
+    "space@bundles/coasys.bundle.json": {
+      "datasetStore.currentDatasetEntities": 1,
+      "recordStore.anchorOnCanvas": 1,
+      "recordStore.arrangeOnTree": 1,
+      "recordStore.createCardOnCanvas": 1,
+      "recordStore.deleteRecords": 3,
+      "recordStore.dropOnCanvas": 1,
+      "recordStore.redoCanvas": 1,
+      "recordStore.rerouteOnCanvas": 1,
+      "recordStore.retargetOnCanvas": 1,
+      "recordStore.undoCanvas": 1,
+      "recordStore.updateRecordField": 16,
+      "shapeStore.spaceShapes": 1,
+      "spaceStore.firstScreenOpen": 2,
+      "themeStore.setCurrentTheme": 1
+    },
+    "workshopTemplate@packages/templates/showcase/src/WorkshopTemplate.schema.ts": {
+      "datasetStore.currentDatasetEntities": 1,
+      "recordStore.anchorOnCanvas": 1,
+      "recordStore.arrangeOnTree": 1,
+      "recordStore.createCardOnCanvas": 1,
+      "recordStore.deleteRecords": 3,
+      "recordStore.dropOnCanvas": 1,
+      "recordStore.redoCanvas": 1,
+      "recordStore.rerouteOnCanvas": 1,
+      "recordStore.retargetOnCanvas": 1,
+      "recordStore.undoCanvas": 1,
+      "recordStore.updateRecordField": 16,
+      "shapeStore.spaceShapes": 1
+    }
+  }
+}

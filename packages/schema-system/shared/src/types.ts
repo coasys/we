@@ -300,7 +300,7 @@ export type TemplateMeta = {
    * docked panel across the screen. A band left out is empty; an app declaring no frame keeps WE's
    * own furniture. Ignored on a shell or a view.
    *
-   * `narrow` is the frame below the `sm` breakpoint (`shellStore.narrowWindow`), where a phone has no
+   * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
    * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
    * band, `{ top: 56 }`. Left out, the frame is the same at every width.
    */
@@ -346,12 +346,29 @@ export type TemplateMeta = {
    * the module off. Only `modules` does those, so a module belongs there only when the template cannot
    * work without it.
    *
-   * `profiles` names the capability profiles it reaches, by id (`navigation`, `view-state`), and
-   * writing it is what declares the template portable: it runs on any host providing those profiles
-   * and modules. The validator errs on a profile namespace the template names but does not list, and
+   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`), and
+   * writing it is what declares the template portable: it runs on any host providing those contracts
+   * and modules. The validator errs on a contract namespace the template names but does not list, and
    * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
+   *
+   * `optionalContracts` names, by id, the contracts it uses where a host provides them and does
+   * without elsewhere (a shared view's button that opens the host's space settings, from `shell`).
+   * Reading such a contract's namespace whole, `{ $: 'shell' }`, is true where the host provides it
+   * and no value where it does not, so the template gates those parts on it. Listing one satisfies
+   * the validator as `contracts` does, and a host need not provide it to draw the template.
+   *
+   * `functions` names the function catalogs it calls (`calendar`, `reactions`), by id. A catalog id
+   * is written here and nowhere else: a function is called by its own name. Wherever `contracts` or
+   * `functions` is written, the validator errs on a catalog called and not listed and on an id that
+   * is not a catalog; `functions` alone does not declare the template portable.
    */
-  requires?: { profiles?: string[]; modules?: string[]; optionalModules?: string[] };
+  requires?: {
+    contracts?: string[];
+    optionalContracts?: string[];
+    functions?: string[];
+    modules?: string[];
+    optionalModules?: string[];
+  };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };
@@ -367,6 +384,14 @@ export type TemplateSchema = SchemaNode & {
   schemaVersion: number;
   meta: TemplateMeta;
   _fromSpace?: boolean;
+  /**
+   * Read into the person's library from outside it — the marketplace — rather than made here or
+   * brought by a bundle they installed. Set by the library from the record's `origin` each time it
+   * reads one, and taken away from every other: never what the template's own JSON says. A template
+   * that has it is drawn at the space tier wherever it is drawn, an app included, and its `source` is
+   * dropped as it is read.
+   */
+  _fromStranger?: boolean;
   /**
    * The bundle this template came from: its id, the version installed, and the piece's own id in
    * it. Absent for a template somebody made here. Written by every install so a later version of
@@ -458,6 +483,8 @@ export type SchemaNode = {
   styles?: Record<string, string | number>; // Raw CSS escape hatch — applied as inline styles on the node wrapper element
   $localState?: Record<string, LocalStateField>; // Scoped local state — creates signals on mount, discarded on unmount
   $queries?: Record<string, QueryStateField>; // Hoisted reactive query subscriptions — results injected into $local, shared across entire subtree
+  /** Ask before navigating away while `when` is truthy — a half-typed form, say. See `LeaveGuard`. */
+  leaveGuard?: LeaveGuard;
   /**
    * Shapes this template uses more than once, each stored once and referenced by a `$ref` node.
    *
@@ -673,10 +700,37 @@ export interface RouteParamsBinding {
   /**
    * Where the host is — its own address's path, and how many of its segments the template is
    * mounted under — for the renderer to resolve a link from while `navigation.currentPath` is still
-   * empty, before the host's router has told the navigation profile the address. Optional: a host
+   * empty, before the host's router has told the navigation contract the address. Optional: a host
    * without one resolves such a link from `/`.
    */
   address?(): { path: string; root: number };
+}
+
+/**
+ * A node's `leaveGuard`: while `when` is truthy, the host asks before the person navigates away. See
+ * docs/spec/template/routing.md, "Leaving with unsaved work".
+ */
+export interface LeaveGuard {
+  /** An expression in the node's scope — it may read the node's own locals. Truthy: there is work to lose. */
+  when: SchemaProp;
+  /** What the host's question says is at stake. The host words it itself when this is absent. */
+  message?: string;
+}
+
+/** One mounted guard, as the renderer hands it to the host: whether it holds now, and what it says. */
+export interface HeldLeaveGuard {
+  active: () => boolean;
+  message?: string;
+}
+
+/**
+ * The host's leave-guard binding, injected into the stores bag as `$leaveGuards`. The renderer holds
+ * a guard for each mounted node with a `leaveGuard` and lets it go when the node unmounts; the host
+ * asks, before a navigation, whether any it holds is active. A host without it asks nothing.
+ */
+export interface LeaveGuardsBinding {
+  /** Hold `guard` until the returned release is called. A function property: hosts lend it on its own. */
+  hold: (guard: HeldLeaveGuard) => () => void;
 }
 
 /** A single entry in $queries — a reactive subscription hoisted to the node root. */
@@ -699,7 +753,8 @@ export type SetLocalToken =
   { $setLocal: string; value: unknown } | { $setLocal: string; merge: Record<string, unknown> };
 export type TouchToken = { $touch: string };
 /** Reset the nearest enclosing `$localState` scope. `'$scope'` is the only value this format defines. */
-export type ResetLocalToken = { $resetLocal: '$scope' };
+/** `'$scope'` resets every field of the enclosing scope; a field name resets that one field. */
+export type ResetLocalToken = { $resetLocal: '$scope' | (string & {}) };
 export type ToggleLocalToken = { $toggleLocal: string };
 /** Add/remove one value in an array-typed field — per-row state whose rows come from data. */
 export type ToggleLocalInToken = { $toggleLocalIn: string; value: unknown };

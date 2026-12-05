@@ -273,6 +273,14 @@ export function spreadWords(pasted: string, at: number): Array<[number, string]>
 /** What the device the window runs on is called on its screens. */
 export type DeviceNoun = 'computer' | 'phone';
 
+/**
+ * Whether the device's custody can revoke a key from a time the person picks. A phone's cannot: it
+ * revokes from now, so its screens ask for no time rather than take one and drop it.
+ */
+export function canDateRevocation(noun: DeviceNoun): boolean {
+  return noun === 'computer';
+}
+
 /** How many devices a lock-out took, said without their key ids: the person ticked them a moment ago. */
 function devices(count: number): string {
   return count === 1 ? '1 device' : `${count} devices`;
@@ -318,7 +326,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return screen.pending
         ? {
             title: 'Identity not published yet',
-            lead: `${screen.reason} Your identity and master key are saved on this ${noun}. Try again to publish it. You don't need your recovery phrase. If you close the app, it tries again the next time it opens.`,
+            lead: `${screen.reason} Your identity and master key are saved on this ${noun}. Try again to publish it. You don't need your recovery phrase. To publish it later, choose Create new identity.`,
           }
         : {
             title: 'Identity not created',
@@ -414,7 +422,11 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return {
         title: `Revoke ${screen.name || screen.keyId}?`,
         lead: [
-          "Do this for a device that was lost or stolen. It loses access to your identity and can't be linked again. Say since when it was missing: anything from it that arrives from then on may no longer show as yours, even if it was made earlier. A computer that's offline learns this when it reconnects.",
+          "Do this for a device that was lost or stolen. It loses access to your identity and can't be linked again.",
+          canDateRevocation(noun)
+            ? 'Say since when it was missing: anything from it that arrives from then on may no longer show as yours, even if it was made earlier.'
+            : 'It is revoked from now: anything from it that arrives from now on may no longer show as yours, even if it was made earlier. To revoke it from an earlier time, do it on a computer instead.',
+          "A computer that's offline learns this when it reconnects.",
           ...(screen.mayHoldMaster
             ? [mayHoldMaster('This device', 'Replace your master key to stop it adding and removing devices.')]
             : []),
@@ -426,7 +438,10 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return {
         title: 'Remove lost devices',
         lead: [
-          `Select each device you lost or no longer use. Your master key is replaced, and this ${noun} gets the new one. Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.`,
+          `Select each device you lost or no longer use. Your master key is replaced, and this ${noun} gets the new one.`,
+          canDateRevocation(noun)
+            ? 'Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.'
+            : "They are removed from now: anything from them that arrives from now on may no longer show as yours, even if it was made earlier. This ${noun} can't set an earlier time.",
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
       };

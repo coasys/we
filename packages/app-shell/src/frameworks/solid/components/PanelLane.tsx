@@ -30,7 +30,7 @@
  *
  * A lane can be the left column of a page — a space's tree beside its view — and a sidebar wants two
  * things a plain lane did not have. `resize: 'end'` (or `'start'`) puts a handle on that edge alone,
- * and the width somebody drags it to is kept per agent and per template (`shellStore.laneWidth`),
+ * and the width somebody drags it to is kept per agent and per template (`layoutStore.laneWidth`),
  * from the template's `minWidth` up to as wide as the row allows: what is beside it always keeps
  * `LANE_LEAVES_PX`. A `maxWidth` caps it lower, for a lane that should not grow at all. And a lane can be folded away
  * (`layout.toggleLane`): its sections stay mounted and hidden, so a feed keeps its place.
@@ -46,21 +46,19 @@
  * Below `NARROW_VIEWPORT_PX` a kept width means nothing — a phone has no room for a 280px column
  * beside anything — so the lane takes the width its parent gives it and the handle goes. How the page
  * stacks there is the template's, through its own layout (`mdUpProps`). On a phone
- * (`shellStore.narrowWindow`) a `foldEmpty` lane covers its row while it is open, rather than
+ * (`layoutStore.narrowWindow`) a `foldEmpty` lane covers its row while it is open, rather than
  * sharing it with the lane beside it.
  *
  * The grips are quiet by default, so a page made of sections reads as a page. Hovering or focusing a
- * section shows its own; `shellStore.customisingLayout` shows them all.
+ * section shows its own; `layoutStore.customisingLayout` shows them all.
  */
-import { NARROW_VIEWPORT_PX } from '@shared/dockGeometry';
-import { type LaneSection } from '@shared/dockGeometry';
-import { HOME_SECTION_ATTR, registerHomeLane } from '@shared/registries/homeLanes';
+import { type LaneSection } from '@shared/kernels/dockLayout';
+import { HOME_SECTION_ATTR } from '@shared/registries/homeLanes';
 import { Row } from '@we/components/solid';
 import { parseBorder, tokenVar } from '@we/design-utils';
 import type { PanelFrame } from '@we/schema-shared';
-import { type Accessor, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { declareLaneFrame } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { LaneDivider } from './LaneDivider';
 import { PanelGroup, panelTitle, sectionKey } from './PanelGroup';
@@ -147,17 +145,6 @@ function fillingRow(row: Element): FillingRow {
   return state;
 }
 
-/** Whether the window is narrower than a lane can keep a column's width in. */
-function createNarrow(): Accessor<boolean> {
-  if (typeof window === 'undefined' || !window.matchMedia) return () => false;
-  const query = window.matchMedia(`(max-width: ${NARROW_VIEWPORT_PX - 0.02}px)`);
-  const [narrow, setNarrow] = createSignal(query.matches);
-  const onChange = (event: MediaQueryListEvent) => setNarrow(event.matches);
-  query.addEventListener('change', onChange);
-  onCleanup(() => query.removeEventListener('change', onChange));
-  return narrow;
-}
-
 export function PanelLane(props: {
   lane?: string;
   direction?: 'column' | 'row';
@@ -190,12 +177,13 @@ export function PanelLane(props: {
   borderLeft?: string;
   borderRight?: string;
 }) {
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const lane = () => props.lane ?? '';
   const direction = () => props.direction ?? 'column';
-  const narrow = createNarrow();
+  // Whether the window is narrower than a lane can keep a column's width in: the composition's one reading.
+  const narrow = layoutStore.narrowViewport;
   // How its sections are framed where theirs do not say — read by every frame through `panelFrames`.
-  createEffect(() => onCleanup(declareLaneFrame(lane(), props.frame ?? 'flush')));
+  createEffect(() => onCleanup(layoutStore.declareLaneFrame(lane(), props.frame ?? 'flush')));
   /*
     By id, and only when what the lane holds changes. The shell's list is worked out again whenever
     any panel moves — every frame of a drag, of a resize — and hands back new entries each time; drawn
@@ -203,7 +191,7 @@ export function PanelLane(props: {
     included, which is what made dragging a call window in a Coasys space judder where a template
     without lanes did not. Ids are strings, which a list keeps by value.
   */
-  const sections = createMemo(() => shellStore.laneSections()[lane()] ?? [], undefined, { equals: sameSections });
+  const sections = createMemo(() => layoutStore.laneSections()[lane()] ?? [], undefined, { equals: sameSections });
   const here = createMemo(() => sections().filter((section) => section.open && !section.away), undefined, {
     equals: sameSections,
   });
@@ -218,16 +206,16 @@ export function PanelLane(props: {
     },
   );
   const collapsed = () =>
-    shellStore.collapsedLanes().includes(lane()) || (!!props.foldEmpty && !here().length && !away().length);
+    layoutStore.collapsedLanes().includes(lane()) || (!!props.foldEmpty && !here().length && !away().length);
   /*
-    On a phone (`shellStore.narrowWindow`, the `sm` rule the app's rail and Settings follow) a lane
+    On a phone (`layoutStore.narrowWindow`, the `sm` rule the app's rail and Settings follow) a lane
     that opens for something chosen — an inspector, settings from a gear — takes the whole row while
     it is open. Below `NARROW_VIEWPORT_PX` every lane asks for the row's width and gives way, so the
     space's tree and its settings shared a 390px window half each and neither could be read. This one
     does not give way, so the lanes beside it give way to nothing and it covers them until it closes;
     its section's close is the way back. Nothing here reaches a window wider than `sm`.
   */
-  const covers = () => shellStore.narrowWindow() && !!props.foldEmpty && !collapsed();
+  const covers = () => layoutStore.narrowWindow() && !!props.foldEmpty && !collapsed();
 
   /*
     The width while a drag is under way, held here and written once at the end: a write per pointer
@@ -259,7 +247,7 @@ export function PanelLane(props: {
   };
   const width = () => {
     if (narrow()) return '100%';
-    const held = dragWidth() ?? shellStore.laneWidth(lane());
+    const held = dragWidth() ?? layoutStore.laneWidth(lane());
     return held !== undefined ? `${clamp(held)}px` : (props.width ?? '100%');
   };
 
@@ -287,12 +275,12 @@ export function PanelLane(props: {
     screen as the drag begins, and the boundary moves within their two lengths — held here while the
     drag lasts and written once at its end, as the lane's width is.
   */
-  const frontOf = (seat: string) => shellStore.seatFront(seat.split('\n')) ?? seat.split('\n')[0];
+  const frontOf = (seat: string) => layoutStore.seatFront(seat.split('\n')) ?? seat.split('\n')[0];
   const grows = (seat: string | undefined) =>
     !!seat &&
     !!(
       seat.includes('\n') ||
-      (shellStore.dockPlacement()[frontOf(seat)]?.grow ?? shellStore.panelDeclaration(frontOf(seat))?.grow)
+      (layoutStore.dockPlacement()[frontOf(seat)]?.grow ?? layoutStore.panelDeclaration(frontOf(seat))?.grow)
     );
   const [dragGrow, setDragGrow] = createSignal<Record<string, number> | null>(null);
   /** The smallest a section may be dragged to — enough to keep its header and a line of it. */
@@ -322,7 +310,7 @@ export function PanelLane(props: {
     // Each seat's share, written on every panel in it, so whichever is in front keeps it.
     const grows: Record<string, number> = {};
     for (const [seat, length] of Object.entries(held)) for (const id of seat.split('\n')) grows[id] = length;
-    shellStore.setSectionGrow(grows);
+    layoutStore.setSectionGrow(grows);
   };
 
   let el: HTMLDivElement | undefined;
@@ -332,7 +320,7 @@ export function PanelLane(props: {
       .split(',')
       .map((id) => id.trim())
       .filter(Boolean);
-    onCleanup(registerHomeLane({ lane: lane(), el, direction: direction(), accepts }));
+    onCleanup(layoutStore.registerHomeLane({ lane: lane(), el, direction: direction(), accepts }));
   };
 
   let handle: HTMLElement | undefined;
@@ -402,7 +390,7 @@ export function PanelLane(props: {
     });
     handle.addEventListener('resizeend', () => {
       const width = dragWidth();
-      if (width !== undefined) shellStore.setLaneWidth(lane(), width);
+      if (width !== undefined) layoutStore.setLaneWidth(lane(), width);
       setDragWidth(undefined);
     });
   });
@@ -538,13 +526,13 @@ const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.l
  * several fills the room its place gives it.
  */
 function HomeSeat(props: { members: string[]; direction: 'column' | 'row'; grow?: number }) {
-  const shellStore = useStore('shellStore');
-  const front = () => shellStore.seatFront(props.members) ?? props.members[0];
+  const layoutStore = useStore('layoutStore');
+  const front = () => layoutStore.seatFront(props.members) ?? props.members[0];
   // A share being dragged, else the reader's, else the declaration's; a seat of several fills its room.
   const grow = () =>
     props.grow ??
-    shellStore.dockPlacement()[front()]?.grow ??
-    (props.members.length > 1 ? 1 : shellStore.panelDeclaration(front())?.grow);
+    layoutStore.dockPlacement()[front()]?.grow ??
+    (props.members.length > 1 ? 1 : layoutStore.panelDeclaration(front())?.grow);
   return (
     <PanelGroup
       members={props.members}
@@ -564,8 +552,8 @@ function HomeSeat(props: { members: string[]; direction: 'column' | 'row'; grow?
 
 /** Where a section was, while it is away: says so, and offers the way back. */
 function Placeholder(props: { dockId: string }) {
-  const shellStore = useStore('shellStore');
-  const title = () => panelTitle(props.dockId, shellStore.panelDeclaration(props.dockId));
+  const layoutStore = useStore('layoutStore');
+  const title = () => panelTitle(props.dockId, layoutStore.panelDeclaration(props.dockId));
   return (
     <Row
       {...{ [HOME_SECTION_ATTR]: sectionKey(props.dockId) }}
@@ -582,7 +570,7 @@ function Placeholder(props: { dockId: string }) {
         <we-icon name="arrow-square-out" size="sm" />
         <we-text variant="footnote">{title()} is floating</we-text>
       </Row>
-      <we-button size="xs" variant="ghost" onClick={() => shellStore.returnHome(props.dockId)}>
+      <we-button size="xs" variant="ghost" onClick={() => layoutStore.returnHome(props.dockId)}>
         Bring back
       </we-button>
     </Row>

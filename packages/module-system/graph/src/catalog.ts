@@ -61,7 +61,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'canvas',
       category: 'seed',
       description:
-        "A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through recordStore.placeOnCanvas. Loads nothing until a canvas is chosen.",
+        "A container's contents at the positions somebody put them. Membership is ordinary containment, so a card composed onto the canvas is found like any child; position comes from Placement records parented to the same canvas, which is why the same note can sit on two canvases in two places. Pair with layout: manual and drag-node { pin: true }, and persist a drop through ops.core.placeCards with the drag's event.cards. Loads nothing until a canvas is chosen.",
       options: [
         { name: 'canvas', type: 'string', description: 'Record id of the canvas (required).' },
         {

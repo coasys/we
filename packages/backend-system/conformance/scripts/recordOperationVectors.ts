@@ -36,6 +36,10 @@ for (const suite of OPERATION_VECTOR_SUITES) {
   const context = vectorContext(suite);
   const cases = [];
   for (const [index, c] of suite.cases.entries()) {
+    if (c.retired) {
+      cases.push({ id: c.id, note: c.note, retired: c.retired });
+      continue;
+    }
     const id = `ds-record-${index}`;
     // The format's cases are recorded on a backend holding the file's entities and nothing else, so
     // nothing of WE's domain can leak into what they record; WE's own run on its whole manifest.

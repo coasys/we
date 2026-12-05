@@ -60,7 +60,7 @@ import uniffi.we_phone_custody.StoreConfig
  * The identity through the store (every call needs a joined phone):
  *
  *   identityStatus()                → {did, keyId, fingerprint, revoked, masterIndex, protection, store, head, biometrics}
- *   takeMaster()                    → {taken: {did, index, note} | null}      (one prompt)
+ *   takeMaster()                    → {taken: {did, index, note} | null}      (one prompt to keep it, one more when the record waits on the new master)
  *   askForMaster()                  → {requestId, keyId, fingerprint, code}
  *   requests()                      → {requests: [{id, kind, by, device, fingerprint, code, targets, rotate, expires, problem}]}
  *   answer({id})                    → {kind, device, note}                     (one prompt)
@@ -73,10 +73,13 @@ import uniffi.we_phone_custody.StoreConfig
  *   linkCancel({link})              → {}
  *   scanCode({prefix, title?})      → {text}                                   (the camera; rejects `Cancelled` or `CameraDenied`)
  *
+ * `takeMaster`, `answer` and `revoke` also send a master key an earlier call of this phone could not
+ * get to the store, behind one more prompt; they prompt for it only when such a send is left.
+ *
  * Make, restore and replace the master key on the phone, with no computer (a step machine each,
  * `crates/phone-custody/src/steps.rs`; the screens and inputs are [IdentityStepsJson]'s):
  *
- *   startMake()                     → {flow, screen}   (first screen: show-words, or identity-ready for one made before and published now)
+ *   startMake()                     → {flow, screen}   (first screen: show-words, or make-stopped for one made before and not published)
  *   startRestore()                  → {flow, screen}   (first screen: enter-words, purpose "restore")
  *   startRotate()                   → {flow, screen}   (first screen: enter-words, purpose "replace"; needs a joined phone)
  *   identityStep({flow, input})     → {screen, ended}  (rejects `WrongInput` and stays on the screen; any other refusal ends the flow)
@@ -416,22 +419,22 @@ class DeviceKeyPlugin : Plugin() {
   }
 
   @PluginMethod
-  fun startMake(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+  fun startMake(call: PluginCall) = run(call, Caller.IDENTITY_PAGE, undelivered = ::endStarted) {
     startFlow(IdentityFlow.MAKE, it)
   }
 
   @PluginMethod
-  fun startRestore(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+  fun startRestore(call: PluginCall) = run(call, Caller.IDENTITY_PAGE, undelivered = ::endStarted) {
     startFlow(IdentityFlow.RESTORE, it)
   }
 
   @PluginMethod
-  fun startRotate(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+  fun startRotate(call: PluginCall) = run(call, Caller.IDENTITY_PAGE, undelivered = ::endStarted) {
     startFlow(IdentityFlow.ROTATE, it)
   }
 
   @PluginMethod
-  fun identityStep(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+  fun identityStep(call: PluginCall) = run(call, Caller.IDENTITY_PAGE, undelivered = { endNamed(call) }) {
     val input = try {
       IdentityStepsJson.inputOf(call.getObject("input"))
     } catch (e: IllegalArgumentException) {
@@ -453,7 +456,7 @@ class DeviceKeyPlugin : Plugin() {
   @PluginMethod
   fun identityCancel(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
     val id = call.getString("flow") ?: throw Refusal("Invalid", "identityCancel needs the flow")
-    flows[id]?.let { endFlow(id, it) }
+    endFlow(id)
     JSObject()
   }
 
@@ -539,7 +542,7 @@ class DeviceKeyPlugin : Plugin() {
 
   override fun handleOnDestroy() {
     links.keys.toList().forEach { id -> links.remove(id)?.let { it.link.cancel(); it.link.close() } }
-    flows.keys.toList().forEach { id -> flows[id]?.let { endFlow(id, it) } }
+    flows.keys.toList().forEach(::endFlow)
     super.handleOnDestroy()
   }
 
@@ -585,6 +588,21 @@ class DeviceKeyPlugin : Plugin() {
       endFlow(id, flow)
       throw e
     }
+  }
+
+  /** Ends the flow a step named: the page that held its id is gone, and the next starts its own. */
+  private fun endNamed(call: PluginCall) {
+    call.getString("flow")?.let(::endFlow)
+  }
+
+  /** Ends the flow a start's answer names. */
+  private fun endStarted(answer: JSObject) {
+    answer.getString("flow")?.let(::endFlow)
+  }
+
+  /** Ends the flow [id] names, if it is still going. */
+  private fun endFlow(id: String) {
+    flows[id]?.let { endFlow(id, it) }
   }
 
   /** Removes the flow, cancels it (its thread wipes what it holds) and frees the native handle. */
@@ -660,9 +678,16 @@ class DeviceKeyPlugin : Plugin() {
    * Runs [body] off the main thread and answers [call] with what it returned, or why not. The
    * document the call comes from is checked first, here on the bridge's thread before the hop to the
    * pool (the nearest point to the call's arrival a plugin can reach), against what [access] allows,
-   * and the ticket it is admitted under is handed to [body] for the checks after each wait.
+   * and the ticket it is admitted under is handed to [body] for the checks after each wait. An
+   * answer whose document has gone by the end is given to [undelivered], which releases what
+   * [body] left behind for that page.
    */
-  private fun run(call: PluginCall, access: Caller, body: (CallerDocument.Ticket) -> JSObject) {
+  private fun run(
+    call: PluginCall,
+    access: Caller,
+    undelivered: (JSObject) -> Unit = {},
+    body: (CallerDocument.Ticket) -> JSObject,
+  ) {
     val ticket = try {
       requireCaller(access)
     } catch (e: Exception) {
@@ -675,7 +700,7 @@ class DeviceKeyPlugin : Plugin() {
         stillHolds(ticket)
         sweepLinks()
         val out = body(ticket)
-        stillHolds(ticket)
+        if (!document.holdsOrReleases(ticket, out, undelivered)) throw pageChanged()
         call.resolve(out)
       } catch (e: Exception) {
         rejectCall(call, e)
@@ -739,8 +764,10 @@ class DeviceKeyPlugin : Plugin() {
    * taken. A native operation already running is not stopped; only what follows it is refused.
    */
   private fun stillHolds(ticket: CallerDocument.Ticket) {
-    if (!document.holds(ticket)) throw Refusal("NotAllowed", "The page changed. Start again.")
+    if (!document.holds(ticket)) throw pageChanged()
   }
+
+  private fun pageChanged() = Refusal("NotAllowed", "The page changed. Start again.")
 
   /** For a method that answers later (the camera): the ticket, or null with the call rejected when the page is not allowed. */
   private fun callerTicket(call: PluginCall, access: Caller): CallerDocument.Ticket? {

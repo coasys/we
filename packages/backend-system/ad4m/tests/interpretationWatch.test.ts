@@ -31,6 +31,7 @@ afterAll(() => {
 const WATCH = 'we-call-root';
 const NODE = `ad4m://autoprocessor/${WATCH}`;
 const CLASS = 'ad4m://interpretation_class';
+const MINT_SCOPES = 'ad4m://mint_scopes';
 
 /** The scalar paths `write_processor` writes through its setters, keyed by the field it takes. */
 const SCALARS: Record<string, string> = {
@@ -58,7 +59,9 @@ type FakeLink = { author: string; data: { source: string; predicate: string; tar
  */
 function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
   let links: FakeLink[] = [];
-  const calls = { get: 0, add: 0, remove: 0, failedRemove: 0, removeProcessor: 0 };
+  const calls = { get: 0, byTarget: 0, add: 0, remove: 0, failedRemove: 0, removeProcessor: 0, addLinks: 0 };
+  /** Every config `addAutoProcessor` was given, as given. */
+  const configs: Record<string, unknown>[] = [];
   const order: string[] = [];
   const listeners = new Map<string, (event: unknown) => void>();
   const register = (author: string, config: Record<string, unknown>) => {
@@ -69,6 +72,10 @@ function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
     }
     for (const cls of config.interpretationClasses as string[]) {
       links.push({ author, data: { source: NODE, predicate: CLASS, target: `literal:string:${cls}` } });
+    }
+    // A collection, like the classes: a registration adds to it rather than replacing it.
+    for (const scope of (config.mintScopes ?? []) as unknown[]) {
+      links.push({ author, data: { source: NODE, predicate: MINT_SCOPES, target: literal(JSON.stringify(scope)) } });
     }
   };
   const handle = {
@@ -84,14 +91,17 @@ function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
         ...Object.keys(MODELS).map((name) => ({ name, shape: { targetClass: targetOf(name) }, hash: '' })),
         ...Object.entries(foreign).map(([name, targetClass]) => ({ name, shape: { targetClass }, hash: '' })),
       ].filter(({ name, shape }) => !keys || keys.includes(name) || keys.includes(shape.targetClass)),
-    get: async (query: { source?: string; predicate?: string }) => {
+    get: async (query: { source?: string; predicate?: string; target?: string }) => {
       calls.get += 1;
+      if (query.target !== undefined) calls.byTarget += 1;
       // A real read yields the event loop; so does this one, so concurrent callers interleave.
       await new Promise((resolve) => setTimeout(resolve, 0));
+      // The executor converts a wire-form target itself, for every literal form, so equality here.
       return links.filter(
         (l) =>
           (!query.source || l.data.source === query.source) &&
-          (!query.predicate || l.data.predicate === query.predicate),
+          (!query.predicate || l.data.predicate === query.predicate) &&
+          (query.target === undefined || l.data.target === query.target),
       );
     },
     remove: async (link: FakeLink) => {
@@ -117,12 +127,19 @@ function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
       await new Promise((resolve) => setTimeout(resolve, 0));
       calls.add += 1;
       order.push('addAutoProcessor');
+      configs.push(config);
       register(agent, config);
       return config.processorId;
     },
     add: async (link: { data: FakeLink['data'] } | FakeLink['data']) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       links.push({ author: agent, data: 'data' in link ? link.data : link });
+    },
+    addLinks: async (batch: { source: string; predicate: string; target: string }[]) => {
+      calls.addLinks += 1;
+      for (const link of batch) {
+        links.push({ author: agent, data: { source: link.source, predicate: link.predicate, target: link.target } });
+      }
     },
     setSingleTarget: async (link: FakeLink['data']) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -135,6 +152,13 @@ function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
   return {
     handle: handle as never,
     calls,
+    configs,
+    /** The mint scopes the processor node holds, decoded. */
+    scopes: () =>
+      links
+        .filter((l) => l.data.predicate === MINT_SCOPES)
+        .map((l) => JSON.parse(decodeURIComponent(l.data.target.slice(15))) as { id: string; predicate: string }),
+    linksOf: (target: string) => links.filter((l) => l.data.target === target).map((l) => l.data),
     /** Emit an executor event the way the real stream does — the listener's work is async. */
     emit: async (event: Record<string, unknown>) => {
       listeners.get('auto-processor-event')?.(event);
@@ -181,6 +205,7 @@ describe('a standing watch', () => {
     p.registerAs('did:peer', {
       ...scalars,
       interpretationClasses: ['TaskBlock', 'EventBlock', 'Relationship'].map(targetOf),
+      mintScopes: p.scopes(),
     });
     expect(p.classes()).toHaveLength(6);
     const before = { ...p.calls };
@@ -247,6 +272,68 @@ describe('a standing watch', () => {
   });
 });
 
+describe('a watch asks the executor to link what it creates', () => {
+  it('hands over the parent scope and the provenance scope', async () => {
+    const p = perspective();
+    await registeredOnce(p);
+
+    const scopes = p.configs[0].mintScopes as { id: string; predicate: string }[];
+    expect(scopes).toHaveLength(2);
+    expect(scopes.map((s) => s.id)).toEqual(['we://collection/root', 'we://collection/root']);
+    // The predicates the caller's relations resolve to, and two different ones.
+    expect(new Set(scopes.map((s) => s.predicate)).size).toBe(2);
+    expect(scopes.every((s) => s.predicate.includes('://'))).toBe(true);
+  });
+
+  it('hands over only the parent scope when no conversation is named', async () => {
+    const p = perspective();
+    await createAd4mInterpretationPort(() => 'did:me').watch!(
+      p.handle,
+      request(['TaskBlock'], { provenance: undefined }) as never,
+    );
+
+    expect(p.configs[0].mintScopes).toEqual([{ id: 'we://collection/root', predicate: expect.any(String) }]);
+  });
+
+  it('replaces a processor registered before mint scopes existed', async () => {
+    const p = perspective();
+    const first = await registeredOnce(p);
+    const scopes = p.scopes();
+    // The same processor as an older client left it: every setting right, no scopes.
+    await first.unwatch!(p.handle, WATCH);
+    const scalars = Object.fromEntries(Object.keys(SCALARS).map((f) => [f, (p.configs[0] as never)[f]]));
+    p.registerAs('did:peer', {
+      ...scalars,
+      interpretationClasses: ['TaskBlock', 'EventBlock', 'Relationship'].map(targetOf),
+    });
+    expect(p.scopes()).toEqual([]);
+    const before = { ...p.calls };
+
+    await first.watch!(p.handle, request(['TaskBlock', 'EventBlock', 'Relationship']) as never);
+
+    expect(p.calls.removeProcessor - before.removeProcessor).toBe(1);
+    expect(p.calls.add - before.add).toBe(1);
+    expect(p.scopes()).toEqual(scopes);
+  });
+
+  it('replaces a processor whose scopes name another place', async () => {
+    const p = perspective();
+    const port = await registeredOnce(p);
+    const before = { ...p.calls };
+
+    await port.watch!(
+      p.handle,
+      request(['TaskBlock', 'EventBlock', 'Relationship'], {
+        parent: { id: 'we://collection/elsewhere', relation: 'children', entity: 'CollectionBlock' },
+      }) as never,
+    );
+
+    expect(p.calls.removeProcessor - before.removeProcessor).toBe(1);
+    expect(p.scopes().map((s) => s.id)).toContain('we://collection/elsewhere');
+    expect(p.scopes()).toHaveLength(2);
+  });
+});
+
 describe('stopping a standing watch', () => {
   it('removes the whole config in one call, not a link at a time, and keeps the runs', async () => {
     const p = perspective();
@@ -278,13 +365,16 @@ describe('stopping a standing watch', () => {
 });
 
 describe('a pass that outlives its watch', () => {
-  const BASE = `we://interpreted/${encodeURIComponent('we://collection/root')}/a-record`;
+  // Made by this conversation's pass, so the executor linked it: nothing is written here.
+  const MADE = `we://interpreted/${encodeURIComponent('we://collection/root')}/a-record`;
+  // Matched by the pass, not made by it: the executor does not parent an existing record.
+  const BASE = 'we://task/matched';
+  const OTHER = 'we://task/also-matched';
 
-  it('still files what it minted when `processed` lands after `unwatch`', async () => {
+  it('still files what it matched when `processed` lands after `unwatch`', async () => {
     /*
       The last pass of a call very often settles after everybody has hung up. If `unwatch` drops
-      where the pass files, the `processed` event that lands next is dropped with it: a minted
-      record that no surface can reach by traversal.
+      where the pass files, the `processed` event that lands next is dropped with it.
     */
     const p = perspective();
     const port = await registeredOnce(p);
@@ -306,6 +396,92 @@ describe('a pass that outlives its watch', () => {
     await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE] });
 
     expect(p.linksTo(BASE)).toBe(2);
+  });
+
+  it('writes nothing for a record the pass made, because the executor linked it', async () => {
+    const p = perspective();
+    await registeredOnce(p);
+
+    await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [MADE] });
+
+    expect(p.linksTo(MADE)).toBe(0);
+    expect(p.calls.byTarget).toBe(0);
+    expect(p.calls.addLinks).toBe(0);
+  });
+
+  it('files a matched record once: the parent link and the recognised one, then nothing', async () => {
+    const p = perspective();
+    await createAd4mInterpretationPort(() => 'did:me').watch!(
+      p.handle,
+      request(['TaskBlock'], {
+        recognised: { id: 'we://collection/root', relation: 'recognised', entity: 'CollectionBlock' },
+      }) as never,
+    );
+    const [parent, provenance] = p.scopes();
+    const recognised = p.linksOf(BASE);
+    expect(recognised).toEqual([]);
+
+    await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE] });
+    const filed = p.linksOf(BASE);
+    expect(filed).toHaveLength(2);
+    expect(filed).toContainEqual({ source: parent.id, predicate: parent.predicate, target: BASE });
+    // The recognised link, not the one for what the conversation made.
+    expect(filed.filter((l) => l.predicate === provenance.predicate)).toHaveLength(0);
+
+    await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE] });
+    expect(p.linksOf(BASE)).toHaveLength(2);
+    expect(p.calls.addLinks).toBe(1);
+  });
+
+  it('looks each matched base up by its target, and writes the missing links in one batch', async () => {
+    const p = perspective();
+    await registeredOnce(p);
+    await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE] });
+    const before = { ...p.calls };
+
+    await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE, OTHER, MADE] });
+
+    // BASE and OTHER are matched; MADE is the executor's and is not looked up.
+    expect(p.calls.byTarget - before.byTarget).toBe(2);
+    expect(p.calls.addLinks - before.addLinks).toBe(1);
+    expect(p.linksTo(BASE)).toBe(2);
+    expect(p.linksTo(OTHER)).toBe(2);
+    expect(p.linksTo(MADE)).toBe(0);
+  });
+
+  describe('a matched base in the single-colon literal form', () => {
+    // Stored by the executor as an RDF literal, so it is only found by asking in the wire form.
+    const LITERAL = 'literal:string:x';
+    const watched = async (p: ReturnType<typeof perspective>) =>
+      createAd4mInterpretationPort(() => 'did:me').watch!(
+        p.handle,
+        request(['TaskBlock'], {
+          recognised: { id: 'we://collection/root', relation: 'recognised', entity: 'CollectionBlock' },
+        }) as never,
+      );
+
+    it('is filed once when it has no links yet', async () => {
+      const p = perspective();
+      await watched(p);
+
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+
+      expect(p.linksTo(LITERAL)).toBe(2);
+      expect(p.calls.addLinks).toBe(1);
+    });
+
+    it('gets no new link on a repeated pass when its links already exist', async () => {
+      const p = perspective();
+      await watched(p);
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+      const before = { ...p.calls };
+
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+
+      expect(p.linksTo(LITERAL)).toBe(2);
+      expect(p.calls.addLinks - before.addLinks).toBe(0);
+    });
   });
 
   it('does not file another agent’s pass, whatever the graph says', async () => {

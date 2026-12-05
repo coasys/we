@@ -21,38 +21,57 @@ use we_phone_custody::{
     SealError, Sealer, StoreConfig, StoreReply, StoreRequest, StoreTransport, TransportError,
 };
 
+use std::panic::AssertUnwindSafe;
+
+/// How long the store has to say where it listens, and to take or give bytes on a request.
+const STORE_WAIT: Duration = Duration::from_secs(30);
+
+/// A child process, killed and reaped when dropped.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// The store's process, stopped when dropped.
 struct Store {
-    child: Child,
+    _process: Running,
     url: String,
     key: String,
     _dir: tempfile::TempDir,
 }
 
-impl Drop for Store {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
+/// Starts `command` and reads its first line within `wait`. The process is guarded from the
+/// start: whatever fails from here on, it is stopped.
+fn started(command: &mut Command, wait: Duration) -> (Running, String) {
+    let mut process = Running(
+        command
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .expect("the identity store starts"),
+    );
+    let stdout = process.0.stdout.take().unwrap();
+    // The read runs apart, so that it can be given up on; stopping the process ends it.
+    let (said, first) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let read = BufReader::new(stdout).read_line(&mut line);
+        let _ = said.send(read.map(|_| line));
+    });
+    let line = first
+        .recv_timeout(wait)
+        .unwrap_or_else(|_| panic!("the store said nothing within {wait:?}"))
+        .unwrap();
+    (process, line)
 }
 
-fn store() -> Store {
-    let bin = std::env::var("IDENTITY_STORE_BIN")
-        .expect("IDENTITY_STORE_BIN names the identity-store binary to run");
-    let dir = tempfile::tempdir().unwrap();
-    let mut child = Command::new(bin)
-        .env("IDENTITY_STORE_LISTEN", "127.0.0.1:0")
-        .env("IDENTITY_STORE_KEY", dir.path().join("store-key"))
-        .env("IDENTITY_STORE_DB", dir.path().join("store.sqlite"))
-        .env_remove("POW_BITS")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .expect("the identity store starts");
-    let mut line = String::new();
-    BufReader::new(child.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
+/// The store `command` starts, once its first line says where it listens and with which key.
+fn listening(command: &mut Command, dir: tempfile::TempDir, wait: Duration) -> Store {
+    let (process, line) = started(command, wait);
     // `identity-store listening on http://<addr> store-key <multikey>`
     let mut words = line.split_whitespace();
     let url = words
@@ -66,11 +85,24 @@ fn store() -> Store {
         .unwrap_or_else(|| panic!("the store's key: {line}"))
         .to_string();
     Store {
-        child,
+        _process: process,
         url,
         key,
         _dir: dir,
     }
+}
+
+fn store() -> Store {
+    let bin = std::env::var("IDENTITY_STORE_BIN")
+        .expect("IDENTITY_STORE_BIN names the identity-store binary to run");
+    let dir = tempfile::tempdir().unwrap();
+    let mut command = Command::new(bin);
+    command
+        .env("IDENTITY_STORE_LISTEN", "127.0.0.1:0")
+        .env("IDENTITY_STORE_KEY", dir.path().join("store-key"))
+        .env("IDENTITY_STORE_DB", dir.path().join("store.sqlite"))
+        .env_remove("POW_BITS");
+    listening(&mut command, dir, STORE_WAIT)
 }
 
 /// HTTP/1.1 over a plain socket, one connection per request: the app's transport, in the
@@ -78,6 +110,8 @@ fn store() -> Store {
 struct Http {
     /// The bits of each proof of work sent with a new log's incept.
     appends: Mutex<Vec<u64>>,
+    /// How long one read or write of the socket may wait.
+    wait: Duration,
 }
 
 fn chunked(mut body: &[u8]) -> Vec<u8> {
@@ -106,12 +140,14 @@ fn chunked(mut body: &[u8]) -> Vec<u8> {
 impl StoreTransport for Http {
     fn send(&self, request: StoreRequest) -> Result<StoreReply, TransportError> {
         let failed = |e: std::io::Error| TransportError::Failed {
-            reason: e.to_string(),
+            reason: format!("{} {}: {e}", request.method, request.url),
         };
         let rest = request.url.strip_prefix("http://").unwrap();
         let (host, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
         let path = if path.is_empty() { "/" } else { path };
         let mut stream = TcpStream::connect(host).map_err(failed)?;
+        stream.set_read_timeout(Some(self.wait)).map_err(failed)?;
+        stream.set_write_timeout(Some(self.wait)).map_err(failed)?;
         let mut head = format!(
             "{} {path} HTTP/1.1\r\nhost: {host}\r\nconnection: close\r\ncontent-length: {}\r\n",
             request.method,
@@ -229,6 +265,7 @@ fn make_replace_and_restore_against_the_store_binary() {
     let store = store();
     let http = Arc::new(Http {
         appends: Mutex::new(Vec::new()),
+        wait: STORE_WAIT,
     });
 
     // Make, on the first phone.
@@ -316,4 +353,68 @@ fn make_replace_and_restore_against_the_store_binary() {
         first.status().unwrap().revoked.is_some(),
         "the first phone is locked out"
     );
+}
+
+/// Whether the process `pid` is still there, running or not yet reaped.
+#[cfg(unix)]
+fn alive(pid: &str) -> bool {
+    Command::new("kill")
+        .args(["-0", pid])
+        .stderr(Stdio::null())
+        .status()
+        .unwrap()
+        .success()
+}
+
+/// `script` in a shell, which writes its process id to `pid` and then becomes `sleep`.
+#[cfg(unix)]
+fn stand_in(dir: &std::path::Path, script: &str) -> Command {
+    let mut command = Command::new("sh");
+    command
+        .arg("-c")
+        .arg(format!("echo $$ > pid; {script}; exec sleep 600"))
+        .current_dir(dir);
+    command
+}
+
+#[cfg(unix)]
+#[test]
+fn a_store_with_the_wrong_first_line_or_none_is_stopped() {
+    for (script, wait) in [
+        ("echo something else", STORE_WAIT),
+        ("true", Duration::from_millis(300)),
+    ] {
+        let ran = tempfile::tempdir().unwrap();
+        let mut command = stand_in(ran.path(), script);
+        let before = Instant::now();
+        let failed = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            listening(&mut command, tempfile::tempdir().unwrap(), wait);
+        }));
+        assert!(failed.is_err(), "{script}: taken as the store");
+        assert!(before.elapsed() < Duration::from_secs(60), "{script}");
+        let pid = std::fs::read_to_string(ran.path().join("pid")).unwrap();
+        assert!(!alive(pid.trim()), "{script}: the process was left running");
+    }
+}
+
+#[test]
+fn a_request_the_store_never_answers_fails_and_names_it() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1/pow", listener.local_addr().unwrap());
+    let http = Http {
+        appends: Mutex::new(Vec::new()),
+        wait: Duration::from_millis(300),
+    };
+    // Never accepted: the connection is made, and nothing ever comes back on it.
+    let answered = http.send(StoreRequest {
+        method: "GET".into(),
+        url: url.clone(),
+        headers: Vec::new(),
+        body: Vec::new(),
+    });
+    let Err(TransportError::Failed { reason }) = answered else {
+        panic!("no answer is a failed request");
+    };
+    assert!(reason.starts_with(&format!("GET {url}: ")), "{reason}");
+    drop(listener);
 }

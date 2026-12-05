@@ -117,6 +117,9 @@ pub fn own_pending(vault: &dyn Vault, device_key: &str) -> Result<Option<Event>,
     }))
 }
 
+/// While it lives, no publish through its [`PublishGate`] runs ([`PublishGate::hold`]).
+pub struct Held<'a>(#[allow(dead_code)] futures_util::lock::MutexGuard<'a, ()>);
+
 /// One vault's publishes of its kept incepts: one at a time, with what the store refused for good
 /// remembered. See the module's docs.
 #[derive(Default)]
@@ -162,6 +165,13 @@ impl PublishGate {
         }
     }
 
+    /// Waits for a publish that is running, then keeps the next one out until the guard is
+    /// dropped: for a step that checks what this device is in and then publishes something no kept
+    /// incept may be published beside. Never held while a person is waited for.
+    pub async fn hold(&self) -> Held<'_> {
+        Held(self.one_at_a_time.lock().await)
+    }
+
     /// Forgets what the store said about `scid`: the incept is discarded, or is to be tried afresh.
     pub fn forget(&self, scid: &str) {
         self.refused
@@ -203,8 +213,11 @@ impl PublishGate {
             .await
             .map_err(|e| PublishError::Failed(e.into()))?;
         let own = own_pending(vault, &status.device_key).map_err(PublishError::Failed)?;
+        // Unless the key now speaks for another identity: then the incept can never be published,
+        // and `resume` below says so before it would publish anything.
         if let Some(incept) = &own {
-            if let Some(refused) = self.refusal_of(&incept.scid) {
+            let elsewhere = (status.did.as_ref()).is_some_and(|held| *held != did_of(&incept.scid));
+            if let Some(refused) = self.refusal_of(&incept.scid).filter(|_| !elsewhere) {
                 return Err(PublishError::Refused(refused));
             }
         }
@@ -220,6 +233,7 @@ impl PublishGate {
                     vault
                         .incept_published(&incept.scid)
                         .map_err(|e| PublishError::Failed(e.into()))?;
+                    self.forget(&incept.scid);
                 }
                 Ok(None)
             }

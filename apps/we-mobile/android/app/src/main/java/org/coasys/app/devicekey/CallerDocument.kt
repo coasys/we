@@ -96,4 +96,11 @@ class CallerDocument {
   /** True while the document the ticket was issued for is still the one loaded. */
   @Synchronized
   fun holds(ticket: Ticket): Boolean = ticket.generation == generation && document != null
+
+  /**
+   * Whether [answer] still reaches the document that asked for it ([holds]). When it does not,
+   * [release] lets go of what the answer names: no page can name it again.
+   */
+  fun <T> holdsOrReleases(ticket: Ticket, answer: T, release: (T) -> Unit): Boolean =
+    holds(ticket).also { if (!it) release(answer) }
 }

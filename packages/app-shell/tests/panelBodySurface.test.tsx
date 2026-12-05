@@ -8,11 +8,16 @@
  * render context picks it up; the Coasys tree folds its own lane on a phone off this read.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TemplatePanelBody } from '../src/frameworks/solid/components/TemplatePanelBody';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideTemplateBag, provideTemplateSurface } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
+import { createHostPrompts } from '../src/shared/stores/prompts';
+import { shellAndLayout } from './support/shellPorts';
 
 let release: (() => void)[] = [];
 
@@ -42,15 +47,31 @@ afterEach(() => {
   release = [];
 });
 
+/** The body of the `tree` panel, over the layout store it reads its instance from. */
+function mountTree() {
+  const Body = () => {
+    const layoutStore = shellAndLayout(solidReactivity, {
+      platform: createTestPlatform(),
+      prompts: createHostPrompts(solidReactivity),
+    });
+    return (
+      <StoreRegistryContext.Provider value={{ layoutStore }}>
+        <TemplatePanelBody panelId="tree" />
+      </StoreRegistryContext.Provider>
+    );
+  };
+  return render(() => <Body />);
+}
+
 describe('a template panel body reading the surface', () => {
   it('sees the lent surface — the template’s own boundary, out of the layout’s owner reach', async () => {
     release.push(provideTemplateSurface({ width: 390, tier: 'base' }));
-    const { container } = render(() => <TemplatePanelBody panelId="tree" />);
+    const { container } = mountTree();
     await vi.waitFor(() => expect(container.querySelector('.tree-body')?.textContent).toBe('base'));
   });
 
   it('reads nothing where no template surface was lent', async () => {
-    const { container } = render(() => <TemplatePanelBody panelId="tree" />);
+    const { container } = mountTree();
     await vi.waitFor(() => expect(container.querySelector('.tree-body')?.textContent).toBe('none'));
   });
 });

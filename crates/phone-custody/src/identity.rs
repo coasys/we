@@ -61,13 +61,23 @@ pub const REMOVED: &str = "Another device removed this phone from your identity.
 /// device's claim of their offer can put the key into their own log, so the store's key index is
 /// not asked. Of those, the one whose verified log lists this key is recorded; a store with no
 /// log of one (never published) puts the phone in none of it. A log that lists the key as revoked
-/// is not recorded: another device removed this phone, and it refuses [`REMOVED`].
+/// is not recorded: another device removed this phone, and it refuses [`REMOVED`]. A log that
+/// cannot be read or verified does not keep the others from being read (the store takes a key
+/// into one log only); when none of them lists this key, the first such failure is returned.
 pub(crate) fn rejoin(
     parts: &Parts,
     vault: &PhoneVault,
     exec: &Executor,
 ) -> Result<Option<String>, PhoneKeyError> {
-    let chosen = vault.chosen().map_err(vault_error)?;
+    rejoin_among(parts, vault.chosen().map_err(vault_error)?, exec)
+}
+
+/// [`rejoin`] among the `chosen` identities.
+pub(crate) fn rejoin_among(
+    parts: &Parts,
+    chosen: Vec<String>,
+    exec: &Executor,
+) -> Result<Option<String>, PhoneKeyError> {
     if chosen.is_empty() {
         return Ok(None);
     }
@@ -75,14 +85,21 @@ pub(crate) fn rejoin(
         return Ok(None);
     };
     let mut removed = None;
+    let mut unread = None;
     for scid in chosen {
         let did = did_of(&scid);
-        let events = match block_on(exec.events(&did)) {
-            Ok(events) => events,
+        let read = match block_on(exec.events(&did)) {
+            Ok(events) => fold_log(&events),
             Err(RpcError { code: 404, .. }) => continue,
-            Err(e) => return Err(rpc(e)),
+            Err(e) => Err(rpc(e)),
         };
-        let chain = fold_log(&events)?;
+        let chain = match read {
+            Ok(chain) => chain,
+            Err(e) => {
+                unread.get_or_insert(e);
+                continue;
+            }
+        };
         let state = chain.state();
         let Some(key_id) = state.key_id_of(&keys.sign) else {
             continue;
@@ -103,7 +120,10 @@ pub(crate) fn rejoin(
             reason: REMOVED.into(),
         });
     }
-    Ok(None)
+    match unread {
+        Some(e) => Err(e),
+        None => Ok(None),
+    }
 }
 
 impl Parts {
@@ -142,27 +162,21 @@ impl Parts {
 
     /// The scid and did of the identity the key file records. When it records none, an identity
     /// the person chose here whose verified log lists this phone's key is recorded first
-    /// ([`rejoin`]). A store that does not answer leaves it `NoIdentity`, as the key file says;
-    /// a log that lists the key as revoked refuses [`REMOVED`].
+    /// ([`rejoin`]). `NoIdentity` says there is none: when [`rejoin`] could not tell (the store
+    /// does not answer, a log does not verify), its error is returned instead, and a log that
+    /// lists the key as revoked refuses [`REMOVED`].
     pub(crate) fn member(&self, vault: &PhoneVault) -> Result<(String, String), PhoneKeyError> {
         if let Some(member) = self.keys.status().identity {
             return Ok((member.scid, member.did));
         }
-        match self
-            .executor(None)
-            .and_then(|exec| rejoin(self, vault, &exec))
-        {
-            Ok(Some(_)) => {}
-            Ok(None) => return Err(PhoneKeyError::NoIdentity),
-            Err(PhoneKeyError::Refused { reason }) if reason == REMOVED => {
-                return Err(PhoneKeyError::Refused { reason });
-            }
-            Err(e) => {
-                log::info!(
-                    "phone: the store did not say whether this phone is in an identity: {e}"
-                );
-                return Err(PhoneKeyError::NoIdentity);
-            }
+        let found = match self.executor(None) {
+            Ok(exec) => rejoin(self, vault, &exec)?,
+            // No key of this phone's, so none a log could list.
+            Err(PhoneKeyError::NoKeys) => None,
+            Err(e) => return Err(e),
+        };
+        if found.is_none() {
+            return Err(PhoneKeyError::NoIdentity);
         }
         let member = self
             .keys
@@ -180,6 +194,41 @@ impl Parts {
             .unwrap_or_else(|| self.store.url.clone())
             .trim_end_matches('/')
             .to_string()
+    }
+}
+
+/// What an answer says when the request could not be removed from the box (the desktop's words).
+const NOT_REMOVED: &str = "The request wasn't removed and may still show in Requests.";
+
+/// A key kept here that the record does not say so of yet (the desktop's words): the message
+/// stays, or the custody note keeps the receipt, and a later take writes the record.
+const TAKEN_NOT_LISTED: &str = "Your device list doesn't show this yet. Accept the master key \
+     again later to update it.";
+
+/// What an answer's screen says did not follow: the record's change, and the request's removal.
+/// The answer stands either way, so neither is an error. `None` when both followed.
+fn answered_note(answered: requests::Answered) -> Option<String> {
+    let late = |done: &str, record: Result<u64, ClientError>| {
+        record
+            .err()
+            .map(|e| format!("{done} Your device list shows this after its next change. ({e})"))
+    };
+    let (record, deleted) = match answered {
+        requests::Answered::MasterSent { sent, deleted } => {
+            (late("Master key sent.", sent.record), deleted)
+        }
+        requests::Answered::Revoked { revoked, deleted } => {
+            (late("Devices removed.", revoked.record), deleted)
+        }
+        // Only an answer with the words rotates, which the phone does not take.
+        requests::Answered::Rotated { rotated, deleted } => {
+            (late("Master key replaced.", rotated.record), deleted)
+        }
+    };
+    let left = deleted.err().map(|e| format!("{NOT_REMOVED} ({e})"));
+    match (record, left) {
+        (Some(record), Some(left)) => Some(format!("{record} {left}")),
+        (record, left) => record.or(left),
     }
 }
 
@@ -222,6 +271,11 @@ pub(crate) fn phone_error(e: ClientError) -> PhoneKeyError {
             ..
         }) => PhoneKeyError::Refused {
             reason: "This phone got an old copy of your device list. Try again in a moment.".into(),
+        },
+        // The vault's compare-and-set refused this flow (the desktop's words).
+        ClientError::SignedMeanwhile { .. } => PhoneKeyError::Refused {
+            reason: "Another change to your identity finished first. Nothing was sent. Try again."
+                .into(),
         },
         other => PhoneKeyError::Refused {
             reason: other.to_string(),
@@ -336,8 +390,8 @@ pub struct IdentityView {
 pub struct MasterTaken {
     pub did: String,
     pub index: u32,
-    /// Set when the vault keeps the key but the record does not say so yet: other devices will
-    /// see this phone as holding it after a later write.
+    /// Set when the vault keeps the key but the record does not say so yet: until a later take
+    /// writes it, other devices do not see this phone as holding it.
     pub note: Option<String>,
 }
 
@@ -453,6 +507,18 @@ async fn receipt_owed(
     })
 }
 
+/// Acknowledges the message of a take whose record write [`master::complete_pending_mark`] made
+/// here: ad4m acknowledges only the takes it completes itself, and keeps the message's id. The
+/// id is `waiting`'s, the master-key messages read before the take, when it is the only one and
+/// still the only one. Otherwise, or when the store does not answer, the message stays and a
+/// later take finds the record written and acknowledges it.
+async fn ack_completed(exec: &Executor, waiting: &[String]) {
+    let [id] = waiting else { return };
+    if exec.waiting_masters().await.is_ok_and(|now| now == waiting) {
+        let _ = exec.inbox_ack(id).await;
+    }
+}
+
 /// The phone's identity: its device keys, the store, and its master-key vault.
 #[derive(uniffi::Object)]
 pub struct PhoneIdentity {
@@ -507,12 +573,12 @@ impl PhoneIdentity {
     }
 
     /// Takes a master key a holder put into this phone's inbox: checks it is the log's current
-    /// master, seals it behind the biometric (one prompt), acknowledges the message, and marks
-    /// this phone as holding it in the record, in that order. When that record write waits for
-    /// the recovery key's re-attestation after a rotation ([`master::Taken::record_pending`]),
-    /// the master just taken signs it itself ([`master::complete_pending_mark`], a second
-    /// prompt): ad4m keeps no repair queue, so a take not completed here would leave the record's
-    /// recovery key stale and the phone unlisted.
+    /// master, seals it behind the biometric (one prompt), marks this phone as holding it in the
+    /// record, and acknowledges the message, in that order: while the record does not say so, the
+    /// message waits and a later take finishes it. When that record write waits for the recovery
+    /// key's re-attestation after a rotation ([`master::Taken::record_pending`]), the master just
+    /// taken signs it itself ([`master::complete_pending_mark`], a second prompt), and the
+    /// message is then acknowledged here ([`ack_completed`]).
     ///
     /// With no master key waiting, the mark this phone still owes for the key it keeps (a take
     /// whose record write was cancelled or failed, before a restart or not: its custody note is a
@@ -522,15 +588,21 @@ impl PhoneIdentity {
     ///
     /// `WeakProtection` before any prompt when the phone's key store is not secure hardware:
     /// the app asks the person once and calls again with `allow_weak_protection`.
+    ///
+    /// A take that ran then sends what an earlier flow left on the push retry list
+    /// ([`Self::retry_pushes`]).
     pub fn take_master(
         &self,
         allow_weak_protection: bool,
     ) -> Result<Option<MasterTaken>, PhoneKeyError> {
         let (scid, did) = self.parts.member(&self.vault)?;
-        self.vault.allow_weak_protection(allow_weak_protection);
+        // Held until the take ends: every seal of it is made on this thread.
+        let _allowed = allow_weak_protection.then(|| self.vault.allow_weak_protection());
         let exec = self.parts.executor(None)?;
         let vault = self.vault.as_ref();
+        let pushes_left = self.pushes_left(&scid)?;
         let taken = block_on(async {
+            let waiting = exec.waiting_masters().await?;
             if let Some(mut taken) = master::take_master(&exec, vault, &OsRandom).await? {
                 if taken.record_pending {
                     taken.record = master::complete_pending_mark(
@@ -542,6 +614,9 @@ impl PhoneIdentity {
                     )
                     .await;
                     taken.record_pending = taken.record.is_err();
+                    if !taken.record_pending {
+                        ack_completed(&exec, &waiting).await;
+                    }
                 }
                 return Ok(Some((taken.did, taken.index, taken.record.err())));
             }
@@ -564,12 +639,13 @@ impl PhoneIdentity {
             )
         })
         .map_err(phone_error)?;
+        if taken.is_some() {
+            self.retry_pushes(&exec, &did, pushes_left);
+        }
         Ok(taken.map(|(did, index, error)| MasterTaken {
             did,
             index,
-            note: error.map(|e| {
-                format!("The master key is kept here, but the device list was not updated: {e}")
-            }),
+            note: error.map(|e| format!("{TAKEN_NOT_LISTED} ({e})")),
         }))
     }
 
@@ -668,7 +744,7 @@ impl PhoneIdentity {
     /// poster, or signs the revocation it asks for. A request for a rotation needs the 12
     /// words, which the phone does not take: `NeedsWords`.
     pub fn answer(&self, id: String) -> Result<AnswerView, PhoneKeyError> {
-        let (_, did) = self.parts.member(&self.vault)?;
+        let (scid, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let listed = block_on(exec.requests(0)).map_err(rpc)?;
         let request =
@@ -680,6 +756,7 @@ impl PhoneIdentity {
                 })?;
         let devices = record_devices(&exec, self.vault.as_ref(), &did)?;
         let device = device_name(&devices, &request.by);
+        let pushes_left = self.pushes_left(&scid)?;
         let answered = block_on(requests::answer(
             &exec,
             self.vault.as_ref(),
@@ -689,24 +766,11 @@ impl PhoneIdentity {
             &OsRandom,
         ))
         .map_err(phone_error)?;
-        let note = |what: &str, e: ClientError| format!("{what} ({e})");
-        let note = match answered {
-            requests::Answered::MasterSent(sent) => sent
-                .record
-                .err()
-                .map(|e| note("Master key sent. Your device list shows this after its next change.", e)),
-            requests::Answered::Revoked(revoked) => revoked
-                .record
-                .err()
-                .map(|e| note("Devices removed. Your device list shows this after its next change.", e)),
-            requests::Answered::Rotated { deleted, .. } => deleted
-                .err()
-                .map(|e| note("Master key replaced. The request may still show on your other devices until it expires.", e)),
-        };
+        self.retry_pushes(&exec, &did, pushes_left);
         Ok(AnswerView {
             kind: request_kind(&request.body).to_string(),
             device,
-            note,
+            note: answered_note(answered),
         })
     }
 
@@ -772,8 +836,9 @@ impl PhoneIdentity {
     /// Revokes the devices `key_ids` from now, signed with the master key behind the prompt. The phone
     /// asks no "missing since" time.
     pub fn revoke(&self, key_ids: Vec<String>) -> Result<Option<String>, PhoneKeyError> {
-        let (_, did) = self.parts.member(&self.vault)?;
+        let (scid, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
+        let pushes_left = self.pushes_left(&scid)?;
         let revoked = block_on(revoke::revoke(
             &exec,
             self.vault.as_ref(),
@@ -784,6 +849,7 @@ impl PhoneIdentity {
             &OsRandom,
         ))
         .map_err(phone_error)?;
+        self.retry_pushes(&exec, &did, pushes_left);
         Ok(revoked.record.err().map(|e| {
             format!("Devices removed. Your device list shows this after its next change. ({e})")
         }))
@@ -801,6 +867,29 @@ impl PhoneIdentity {
 }
 
 impl PhoneIdentity {
+    /// Whether the push retry list keeps a master key this phone has still to send for `scid`.
+    /// Asked before a flow, so a push that flow itself fails is not sent again at once.
+    fn pushes_left(&self, scid: &str) -> Result<bool, PhoneKeyError> {
+        let pushes = self.vault.pending_pushes().map_err(vault_error)?;
+        Ok(pushes.iter().any(|push| push.scid == scid))
+    }
+
+    /// [`master::retry_pushes`] after a flow the person has just confirmed, when one was `left`
+    /// before it: the phone has no unlock of its own to run it at, and a read of its screens must
+    /// raise no prompt. It asks for the biometric once if anything is still to send. Best effort:
+    /// what does not go stays on the list for the next time, and the flow's answer stands.
+    fn retry_pushes(&self, exec: &Executor, did: &str, left: bool) {
+        if left {
+            let _ = block_on(master::retry_pushes(
+                exec,
+                self.vault.as_ref(),
+                did,
+                &SystemClock,
+                &OsRandom,
+            ));
+        }
+    }
+
     /// Writes this phone's own entry as a phone app ([`as_phone`]) when the record says otherwise,
     /// and answers the entry written. Only over the version `listed` was read from: a version
     /// where another device changed the entry since (marked the master key offered, renamed it)
@@ -838,5 +927,50 @@ impl PhoneIdentity {
         ))
         .ok()
         .map(|_| fixed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ad4m_identity_client::flows::master::Sent;
+
+    fn sent(record: Result<u64, ClientError>, deleted: Result<(), ClientError>) -> Option<String> {
+        answered_note(requests::Answered::MasterSent {
+            sent: Sent {
+                message_id: "m1".into(),
+                record,
+            },
+            deleted,
+        })
+    }
+
+    #[test]
+    fn a_flow_that_signed_second_is_told_to_try_again() {
+        match phone_error(ClientError::SignedMeanwhile { seq: 3 }) {
+            PhoneKeyError::Refused { reason } => assert_eq!(
+                reason,
+                "Another change to your identity finished first. Nothing was sent. Try again."
+            ),
+            other => panic!("a refusal, not {other:?}"),
+        }
+    }
+
+    // The answer stands whatever did not follow it, and each part that did not is said: the
+    // record's change, and a request that stays in the box.
+    #[test]
+    fn an_answer_says_what_did_not_follow_it() {
+        let late = || ClientError::Step("later");
+        assert_eq!(sent(Ok(2), Ok(())), None);
+        let left = sent(Ok(2), Err(late())).unwrap();
+        assert!(left.starts_with(NOT_REMOVED), "{left}");
+        let unlisted = sent(Err(late()), Ok(())).unwrap();
+        assert!(unlisted.starts_with("Master key sent."), "{unlisted}");
+        assert!(!unlisted.contains(NOT_REMOVED), "{unlisted}");
+        let both = sent(Err(late()), Err(late())).unwrap();
+        assert!(
+            both.starts_with("Master key sent.") && both.contains(NOT_REMOVED),
+            "{both}"
+        );
     }
 }

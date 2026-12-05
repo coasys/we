@@ -275,7 +275,11 @@ export interface DeviceKeyPlugin {
    * address in a prompt.
    */
   signSession(request: SessionSignRequest): Promise<SignedSessionStatement>;
-  /** The identity as the store has it now. */
+  /**
+   * The identity as the store has it now. Refused with `NoIdentity` when the phone is in none, and
+   * with `Unavailable` when that cannot be told: the key file names none, the person chose one here
+   * and the store does not answer for its log.
+   */
   identityStatus(): Promise<PhoneIdentityView>;
   /**
    * Takes the master key waiting in this phone's inbox and seals it behind the biometric; `null`
@@ -316,8 +320,8 @@ export interface DeviceKeyPlugin {
    */
   scanCode(options: { prefix: string; title?: string }): Promise<{ text: string }>;
   /**
-   * Makes an identity on this phone: the 12 new words first (`show-words`), or `identity-ready` when
-   * one made here before is published now. Refused with `NoKeys`, `AlreadyJoined`, `NoBiometrics`,
+   * Makes an identity on this phone: the 12 new words first (`show-words`), or `make-stopped` when
+   * one made here before is not published yet (its try again publishes it). Refused with `NoKeys`, `AlreadyJoined`, `NoBiometrics`,
    * `WeakProtection` (the person declined to keep the master key without secure hardware) and
    * `Unavailable` (the store did not answer: nothing was kept).
    */

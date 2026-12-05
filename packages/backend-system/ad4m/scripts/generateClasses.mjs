@@ -85,6 +85,11 @@ function propertyDecorator(spec) {
   const opts = [`through: ${q(toAd4mPredicate(spec.containment ? CONTAINMENT_PREDICATE : spec.predicate))}`];
   if (spec.required) opts.push('required: true');
   if (spec.identity) opts.push('identity: true');
+  // AD4M infers a property's datatype from the value a constructed instance holds, and a
+  // declaration with no default leaves that value unset, so the property was stored as a string.
+  // Number and boolean say so, as the manifest compiler's classes do.
+  if (spec.type === 'number') opts.push(`datatype: 'xsd://decimal'`);
+  if (spec.type === 'boolean') opts.push(`datatype: 'xsd://boolean'`);
   // The closed value set, as `sh:in`. Absent on a `vocabulary` property — its real list is the
   // space's own, and once the executor enforces `sh:in` a fixed list would reject it (options.ts).
   const options = toAd4mOptions(spec);

@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { Ad4mClient, Ad4mModel, type PerspectiveProxy } from '@coasys/ad4m';
-import { executeQueryIR, type InMemoryDataset, planQuery, type QueryIR, type Row } from '@we/backend-shared';
+import { executeQueryIR, type InMemoryDataset, planQuery, type QueryIR, type Row } from '@we/query';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import {

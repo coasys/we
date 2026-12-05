@@ -58,7 +58,7 @@ export const signalTypeCard: SchemaNode = {
               a type strands every reaction ever given with it and re-creating one with the same
               slug does not bring them back. Retiring withdraws the word from use and keeps the
               record, so this button and the one beside it are the same decision in both directions.
-              See `spaceStore.setSignalTypeRetired`.
+              See `core.setSignalTypeRetired`.
             */
             {
               type: '$if',
@@ -71,8 +71,8 @@ export const signalTypeCard: SchemaNode = {
                     size: 'sm',
                     label: 'Bring this reaction back',
                     onClick: {
-                      $invoke: 'spaceStore.setSignalTypeRetired',
-                      args: [{ $: 'signalType.id' }, false],
+                      $invoke: 'ops.core.setSignalTypeRetired',
+                      args: [{ $: '{ slug: signalType.slug, retired: false }' }],
                     },
                   },
                   children: [{ type: 'we-icon', props: { name: 'arrow-counter-clockwise' } }],
@@ -84,8 +84,8 @@ export const signalTypeCard: SchemaNode = {
                     size: 'sm',
                     label: 'Retire this reaction',
                     onClick: {
-                      $invoke: 'spaceStore.setSignalTypeRetired',
-                      args: [{ $: 'signalType.id' }, true],
+                      $invoke: 'ops.core.setSignalTypeRetired',
+                      args: [{ $: '{ slug: signalType.slug, retired: true }' }],
                     },
                   },
                   children: [{ type: 'we-icon', props: { name: 'archive' } }],

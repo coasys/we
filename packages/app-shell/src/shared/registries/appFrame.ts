@@ -5,7 +5,7 @@
  * geometry (its `viewport` reads this), the content viewport's offsets, and the CSS variables that
  * chrome outside the shell's arithmetic reads (`--we-sidebar-width`, `--we-chrome-rail-width`).
  */
-import { type AppFrame, DEFAULT_APP_FRAME } from '@shared/dockGeometry';
+import { type AppFrame, DEFAULT_APP_FRAME } from '@shared/kernels/dockLayout';
 import type { ReactivityPort } from '@we/reactivity';
 import type { PanelFrame, TemplateMeta } from '@we/schema-shared';
 
@@ -21,12 +21,12 @@ export function createAppFrame({ signal, untrack }: Pick<ReactivityPort, 'signal
    * Take a frame from an app template's `meta.frame`. A declared frame names every band it holds; a
    * band it leaves out is empty. An app template that declares none keeps the built-in furniture.
    *
-   * `narrow` is whether the window is below the `sm` breakpoint (`shellStore.narrowWindow`). There an
+   * `narrow` is whether the window is below the `sm` breakpoint (`layoutStore.narrowWindow`). There an
    * app's `frame.narrow` replaces the frame, because a sidebar a phone has no width for becomes a bar
    * across the top and the content has to clear that instead. An app that declares no narrow frame has
    * the same frame at every width.
    *
-   * `covered` is whether a cover has asked for the *whole* window (`shellStore.chromeCovered` — a
+   * `covered` is whether a cover has asked for the *whole* window (`layoutStore.chromeCovered` — a
    * phone's thread, marked `data-we-covers-window="window"`). Then the app holds no bands at all, so
    * the surface the cover stands in reaches every edge and the cover has the window it asked for.
    * Reached only on a narrow window: a `"window"` mark is not a cover on a wider one

@@ -19,6 +19,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ShellRouterRoot } from '../src/frameworks/solid/layouts/ShellRouterRoot';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createLeaveGuards } from '../src/shared/leaveGuards';
 import type { RouteStore } from '../src/shared/stores/RouteStore';
 import { createShellRouteStore } from '../src/shared/stores/ShellRouteStore';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
@@ -56,7 +57,11 @@ async function mountStore(initial = '/settings'): Promise<RouteStore> {
     return (
       <StoreRegistryContext.Provider value={stores}>
         <MemoryRouter
-          root={(props) => <ShellRouterRoot store={shellRoute}>{props.children}</ShellRouterRoot>}
+          root={(props) => (
+            <ShellRouterRoot store={shellRoute} leaveGuards={createLeaveGuards()}>
+              {props.children}
+            </ShellRouterRoot>
+          )}
           history={history}
         >
           <Route path="*" component={() => null} />

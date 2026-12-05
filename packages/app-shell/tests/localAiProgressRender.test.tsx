@@ -42,9 +42,10 @@ const sessionStub = {
 };
 
 // The settings page is open, so the store reads local AI and listens for progress.
-const shellStub = { activeShellView: () => 'settings' };
+const shellStub = { activeView: () => 'settings' };
 
-import { createRuntimeStore } from '../src/shared/stores/RuntimeStore';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { createModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 
 const hardware: LocalAiHardware = {
   os: 'darwin',
@@ -132,16 +133,15 @@ function renderSection(node: SchemaNode = aiSection, refuse?: LocalAiPort['insta
   ports = { models: local.models };
   let install!: () => Promise<void>;
   const { container } = render(() => {
-    const store = createRuntimeStore({
+    const store = createModelAdminStore({
       reactivity: solidReactivity,
-      toasts: { success: () => {}, error: () => {} },
       sessionStore: sessionStub as never,
       shellStore: shellStub as never,
-      platform: { executor: undefined } as never,
+      platform: createTestPlatform(),
     });
     install = store.installLocalAi;
     // The bag the settings overlay renders against: chrome tier, members as the template sees them.
-    const stores = buildTemplateBag({ runtimeStore: store } as never, { grants: CHROME_TIER, gesture: 'report' });
+    const stores = buildTemplateBag({ modelAdminStore: store } as never, { grants: CHROME_TIER, gesture: 'report' });
     return <RenderSchema node={node as never} stores={stores} registry={componentRegistry as never} />;
   });
   return { container, progress: local.progress, install: () => install() };

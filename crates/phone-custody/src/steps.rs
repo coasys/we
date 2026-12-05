@@ -21,7 +21,8 @@
 //!
 //! **The words.** The 12 words a make shows exist in this crate's memory only, in types that zero
 //! their bytes when they drop: they cross to the app once, in [`PhoneScreen::ShowWords`], to be
-//! written down. They are wiped once two of them are typed back right, and when the flow ends
+//! written down (until the app reads that screen
+//! they wait where a cancel or the flow's end wipes them). They are wiped once two of them are typed back right, and when the flow ends
 //! any other way (cancelled, an error, the handle dropped). Typed words are moved into a
 //! zeroizing string the moment they arrive and wiped when the step that read them is done; a
 //! restore keeps them for its enrolment's retry, until the flow ends. The app's own copies (the
@@ -36,11 +37,13 @@
 //! before it publishes; a publish that does not land (offline, the store busy) leaves the incept
 //! pending. [`PhoneScreen::MakeStopped`] says so, and [`PhoneInput::TryAgain`] publishes it again
 //! with the same words. Once the flow is gone, [`PhoneIdentity::finish_pending`] publishes it
-//! without them, and [`PhoneIdentity::start_make`] does so before it makes anything new.
+//! without them, and [`PhoneIdentity::start_make`] does so before it makes anything new: its
+//! first screen says the identity is not published, and the publish runs on its try again, with
+//! the flow there to be cancelled.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use ad4m_identity_client::flows::create::Created;
@@ -54,20 +57,21 @@ use ad4m_identity_core::{did_of, scid_of, Event, Op};
 use futures_executor::block_on;
 use we_identity_steps::{
     enrol_again, finish_restore, handed_over, joined, key_ids, listed, lock_out_of, record_note,
-    revoke_again, rotate_with_words, words_refused, MakeWords, PublishError, RestoreDevice,
-    NOT_THESE_WORDS, WRONG_CONFIRM,
+    recover_lost_epoch, revoke_again, rotate_with_words, words_refused, MakeWords, PublishError,
+    RestoreDevice, NOT_THESE_WORDS, WRONG_CONFIRM,
 };
 use zeroize::Zeroizing;
 
 use crate::identity::{
-    kind_name, phone_error, rejoin, rpc, vault_error, Executor, Parts, PhoneIdentity,
+    kind_name, phone_error, rejoin_among, rpc, vault_error, Executor, Parts, PhoneIdentity,
 };
 use crate::vault::PhoneVault;
 use crate::PhoneKeyError;
 
-/// What a hand-over note says about a push that did not reach a device yet. Nothing on the phone
-/// offers to send it again yet ([`PhoneIdentity::retry_master_pushes`] does, and no screen calls
-/// it), so the note says what the person can rely on: what those devices cannot do.
+/// What a hand-over note says about a push that did not reach a device yet. The push stays listed
+/// and goes again after a later take, answer or revoke, but no screen offers to send it by itself
+/// ([`PhoneIdentity::retry_master_pushes`] does, and none calls it), so the note promises no time
+/// and says what the person can rely on: what those devices cannot do.
 const AGAIN: &str = "Until they get it, they can't add or remove devices.";
 
 /// How long a flow waits for the person's next input before it ends, and wipes what it holds.
@@ -351,12 +355,30 @@ type Answer = Result<PhoneScreen, PhoneKeyError>;
 /// One make, restore or rotation the phone runs.
 #[derive(uniffi::Object)]
 pub struct IdentitySteps {
-    screens: Mutex<Receiver<Answer>>,
+    screens: Mutex<Receiver<Queued>>,
+    unread: Unread,
     inputs: Mutex<Option<Sender<Command>>>,
     cancelled: Arc<AtomicBool>,
     /// Set when the flow's thread is done — before its last screen or error is sent, so an app
     /// that reads that answer sees [`IdentitySteps::ended`] true.
     ended: Arc<AtomicBool>,
+}
+
+/// What the flow's thread queues for the app.
+enum Queued {
+    Answer(Answer),
+    /// [`PhoneScreen::ShowWords`]: its words wait in [`Unread`], not in the queue.
+    ShowWords,
+}
+
+/// A new identity's words between the flow showing them and the app reading them: wiped when the
+/// flow is cancelled or ends with them unread.
+type Unread = Arc<Mutex<Option<Zeroizing<Vec<String>>>>>;
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Sets the flag when the flow's thread exits, whatever way it went (an unwind too).
@@ -378,10 +400,13 @@ enum Kind {
 impl IdentitySteps {
     fn start(
         kind: Kind,
+        allow_weak_protection: bool,
         parts: Parts,
         vault: Arc<PhoneVault>,
     ) -> Result<Arc<IdentitySteps>, PhoneKeyError> {
         let (screen_tx, screen_rx) = channel();
+        let unread = Unread::default();
+        let to_show = unread.clone();
         let (input_tx, input_rx) = channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let ended = Arc::new(AtomicBool::new(false));
@@ -391,22 +416,29 @@ impl IdentitySteps {
             .name("phone-identity-steps".into())
             .spawn(move || {
                 let _ended = SetOnDrop(done.clone());
+                // The person's answer is this flow's, from its first step to its last seal.
+                let allowed = allow_weak_protection.then(|| vault.allow_weak_protection());
                 let talk = Talk {
                     screens: &screen_tx,
+                    unread: &to_show,
                     inputs: &input_rx,
                     cancelled: &flag,
                 };
                 let last = run(kind, &parts, &vault, &talk);
+                drop(allowed);
+                // Words the app never read go with the flow.
+                lock(&to_show).take();
                 // Everything the flow held (the words, a seed, an unlocked key) is dropped by
                 // now: `run` returned. Ended first, so the app reading the last answer sees it.
                 done.store(true, Ordering::SeqCst);
-                let _ = screen_tx.send(last);
+                let _ = screen_tx.send(Queued::Answer(last));
             })
             .map_err(|e| PhoneKeyError::Io {
                 reason: format!("the identity steps' thread did not start: {e}"),
             })?;
         Ok(Arc::new(IdentitySteps {
             screens: Mutex::new(screen_rx),
+            unread,
             inputs: Mutex::new(Some(input_tx)),
             cancelled,
             ended,
@@ -418,18 +450,33 @@ impl IdentitySteps {
             reason: "This step has ended. Start again.".into(),
         }
     }
+
+    /// The flow's next answer, as the app gets it.
+    fn receive(&self, screens: &Receiver<Queued>) -> Answer {
+        loop {
+            match screens.recv() {
+                Ok(Queued::Answer(answer)) => return answer,
+                Ok(Queued::ShowWords) => {
+                    if let Some(mut words) = lock(&self.unread).take() {
+                        return Ok(PhoneScreen::ShowWords {
+                            words: std::mem::take(&mut *words),
+                        });
+                    }
+                    // Wiped: the flow was cancelled or is over. What it ended with follows.
+                }
+                Err(_) => return Err(Self::over()),
+            }
+        }
+    }
 }
 
 #[uniffi::export]
 impl IdentitySteps {
-    /// The flow's first screen; blocks until it is there (a make first finishes an identity
-    /// still pending, which reads the store). After the flow ends, `Ended`.
+    /// The flow's first screen; blocks until it is there (a make and a restore first ask the
+    /// store whether this phone is already in an identity). After the flow ends, `Ended`.
     pub fn next(&self) -> Result<PhoneScreen, PhoneKeyError> {
-        let screens = self
-            .screens
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        screens.recv().unwrap_or_else(|_| Err(Self::over()))
+        let screens = lock(&self.screens);
+        self.receive(&screens)
     }
 
     /// Answers the screen shown with `input`, and blocks until the next screen. `WrongInput`
@@ -437,31 +484,24 @@ impl IdentitySteps {
     /// error ends the flow.
     pub fn step(&self, input: PhoneInput) -> Result<PhoneScreen, PhoneKeyError> {
         let command = Command::from(input);
-        let screens = self
-            .screens
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let sent = self
-            .inputs
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        let screens = lock(&self.screens);
+        let sent = lock(&self.inputs)
             .as_ref()
             .is_some_and(|inputs| inputs.send(command).is_ok());
         if !sent {
             return Err(Self::over());
         }
-        screens.recv().unwrap_or_else(|_| Err(Self::over()))
+        self.receive(&screens)
     }
 
     /// Stops the flow: a wait for input ends now, a request to the store at its next try, and
-    /// the words, the seed and anything unlocked are wiped as the thread ends. An identity the
-    /// make kept and did not publish stays pending ([`PhoneIdentity::finish_pending`]).
+    /// the words, the seed and anything unlocked are wiped as the thread ends. Words the app has
+    /// not read yet are wiped now and not delivered. An identity the make kept and did not
+    /// publish stays pending ([`PhoneIdentity::finish_pending`]).
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        self.inputs
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take();
+        lock(&self.unread).take();
+        lock(&self.inputs).take();
     }
 
     /// Whether the flow's thread is done — finished, failed or cancelled.
@@ -479,18 +519,34 @@ impl Drop for IdentitySteps {
 
 /// The flow's side of the conversation.
 struct Talk<'t> {
-    screens: &'t Sender<Answer>,
+    screens: &'t Sender<Queued>,
+    unread: &'t Unread,
     inputs: &'t Receiver<Command>,
     cancelled: &'t Arc<AtomicBool>,
 }
 
 impl Talk<'_> {
     fn show(&self, screen: PhoneScreen) {
-        let _ = self.screens.send(Ok(screen));
+        let _ = self.screens.send(Queued::Answer(Ok(screen)));
+    }
+
+    /// Shows a new identity's words. They are kept to be wiped until the app reads them, and not
+    /// kept at all once the flow is cancelled.
+    fn show_words(&self, words: Zeroizing<Vec<String>>) {
+        {
+            // Decided under the lock a cancel wipes under.
+            let mut unread = lock(self.unread);
+            if !self.was_cancelled() {
+                *unread = Some(words);
+            }
+        }
+        let _ = self.screens.send(Queued::ShowWords);
     }
 
     fn wrong(&self) {
-        let _ = self.screens.send(Err(PhoneKeyError::WrongInput));
+        let _ = self
+            .screens
+            .send(Queued::Answer(Err(PhoneKeyError::WrongInput)));
     }
 
     /// Waits for [`PhoneInput::TryAgain`]; any other input is answered a wrong input.
@@ -571,7 +627,24 @@ fn after_publish(e: ClientError) -> String {
     match e {
         ClientError::NotTheseWords(_) => "This recovery phrase doesn't match your identity.".into(),
         ClientError::LogBusy => "Another device kept changing your key log.".into(),
+        // [`phone_error`]'s sentences for these say nothing was signed.
+        ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => {
+            "This phone got an old copy of your key log.".into()
+        }
+        ClientError::ForkedLog { .. } => {
+            "Your key log doesn't match the one this phone saw before.".into()
+        }
         e => phone_error(e).to_string(),
+    }
+}
+
+/// Whether the same request may be answered another time: the store did not answer, was busy, or
+/// served a copy of the log older than one this phone has seen.
+fn may_pass(e: &ClientError) -> bool {
+    match e {
+        ClientError::Rpc(e) => e.code >= 500 || e.code == 429,
+        ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => true,
+        _ => false,
     }
 }
 
@@ -616,6 +689,24 @@ pub(crate) fn finish_pending(
     }
 }
 
+/// Forgets the identity this phone made and never published, once a restore of another one has
+/// published its rotation: the phone's key goes into the restored identity, and the store takes
+/// it into one log only. Publishing the other one now would leave the restore unable to finish.
+fn give_up_pending(parts: &Parts, vault: &PhoneVault) -> Result<(), PhoneKeyError> {
+    let Some(keys) = parts.keys.status().keys else {
+        return Err(PhoneKeyError::NoKeys);
+    };
+    if let Some(incept) = own_pending(vault, &keys.sign).map_err(vault_error)? {
+        log::warn!(
+            "phone: giving up {}, made here and never published, for a restore",
+            did_of(&incept.scid)
+        );
+        vault.incept_published(&incept.scid).map_err(vault_error)?;
+        vault.publishing().forget(&incept.scid);
+    }
+    Ok(())
+}
+
 /// The did of the identity this phone made and has not published; `None` when there is none.
 pub(crate) fn pending_did(
     vault: &PhoneVault,
@@ -641,7 +732,7 @@ const KEY_IN_ANOTHER: &str = "This phone's key is already in an identity you did
 /// A store that does not answer refuses here too, before any word.
 fn no_identity_yet(
     parts: &Parts,
-    vault: &PhoneVault,
+    chosen: Vec<String>,
     exec: &Executor,
 ) -> Result<(), PhoneKeyError> {
     let status = parts.keys.status();
@@ -659,7 +750,7 @@ fn no_identity_yet(
             ),
         });
     }
-    if let Some(did) = rejoin(parts, vault, exec)? {
+    if let Some(did) = rejoin_among(parts, chosen, exec)? {
         return Err(PhoneKeyError::AlreadyJoined { did });
     }
     if block_on(exec.key_owner(&keys.sign)).map_err(rpc)?.is_some() {
@@ -672,24 +763,61 @@ fn no_identity_yet(
 
 // ─── make ────────────────────────────────────────────────────────────────────────
 
-fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
-    // An identity made before and not published is finished first: making another would leave
-    // master #0 of the first kept for an identity nobody can see.
-    if let Some(created) = finish_pending(parts, vault, exec)? {
-        return Ok(PhoneScreen::IdentityReady {
-            did: created.did,
-            key_id: created.device_key_id,
-            note: Some("Your identity created earlier on this phone is now published.".into()),
+/// An identity made before and not published is finished before another is made: making another
+/// would leave master #0 of the first kept for an identity nobody can see. Publishing it can mean
+/// the store's proof of work, minutes of it, so it waits for the person on
+/// [`PhoneScreen::MakeStopped`], with the flow there to be cancelled; a cancel leaves it pending.
+/// `None` when there is none to publish.
+fn publish_made_before(
+    parts: &Parts,
+    vault: &PhoneVault,
+    exec: &Executor,
+    talk: &Talk<'_>,
+) -> Result<Option<PhoneScreen>, PhoneKeyError> {
+    let Some(keys) = parts.keys.status().keys else {
+        return Err(PhoneKeyError::NoKeys);
+    };
+    let Some(did) = pending_did(vault, &keys.sign)? else {
+        return Ok(None);
+    };
+    let mut reason = String::from("An identity you made on this phone isn't published yet.");
+    loop {
+        talk.show(PhoneScreen::MakeStopped {
+            did: Some(did.clone()),
+            reason,
+            pending: true,
         });
+        talk.try_again()?;
+        talk.check()?;
+        match finish_pending(parts, vault, exec) {
+            Ok(created) => {
+                return Ok(created.map(|created| PhoneScreen::IdentityReady {
+                    did: created.did,
+                    key_id: created.device_key_id,
+                    note: Some(
+                        "Your identity created earlier on this phone is now published.".into(),
+                    ),
+                }))
+            }
+            Err(e @ PhoneKeyError::Refused { .. }) => return Err(e),
+            Err(PhoneKeyError::Cancelled) if talk.was_cancelled() => {
+                return Err(PhoneKeyError::Cancelled)
+            }
+            Err(e) => reason = sentence(format!("Couldn't publish your identity: {e}")),
+        }
     }
-    no_identity_yet(parts, vault, exec)?;
+}
+
+fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
+    if let Some(ready) = publish_made_before(parts, vault, exec, talk)? {
+        return Ok(ready);
+    }
+    no_identity_yet(parts, vault.chosen().map_err(vault_error)?, exec)?;
     let mut flow = MakeWords::start(&OsRandom);
     let shown = flow.words().ok_or_else(|| PhoneKeyError::Refused {
         reason: "Couldn't show your recovery phrase. Start again.".into(),
     })?;
-    talk.show(PhoneScreen::ShowWords {
-        words: shown.expose().clone(),
-    });
+    talk.show_words(Zeroizing::new(shown.expose().clone()));
     drop(shown);
     loop {
         match talk.input()? {
@@ -819,7 +947,11 @@ fn not_these_words() -> Option<(String, Option<usize>)> {
 // ─── restore ─────────────────────────────────────────────────────────────────────
 
 fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
-    no_identity_yet(parts, vault, exec)?;
+    no_identity_yet(
+        parts,
+        vault.chosen_for_restore().map_err(vault_error)?,
+        exec,
+    )?;
     let clock = SystemClock;
     let random = OsRandom;
     let mut refused = None;
@@ -863,6 +995,13 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
     let entry = this_phone(name);
     let name = entry.name.clone();
     talk.check()?;
+    // Asked again, and nothing published in between: the person was waited for since the first
+    // time, and the identity this phone made earlier may be published by now.
+    let publishing = block_on(vault.publishing().hold());
+    // A custody folder that lost its master-key file or this identity's epoch counts it again,
+    // now the words are here, before anything below writes to it.
+    block_on(recover_lost_epoch(exec, vault, &did, &words)).map_err(phone_error)?;
+    no_identity_yet(parts, vault.chosen().map_err(vault_error)?, exec)?;
     // The person's choice of this identity, kept before anything of it is published: it is what
     // lets the phone find itself in it again should the key file not be written ([`rejoin`]).
     let scid = scid_of(&did).ok_or_else(|| PhoneKeyError::Refused {
@@ -878,35 +1017,62 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         None,
         entry.clone(),
     ));
+    if matches!(finished, Ok(_) | Err(ClientError::RotatedNotRevoked { .. })) {
+        give_up_pending(parts, vault)?;
+    }
+    drop(publishing);
+    // What the retry screen names, once the rotation is known to be published and the lock-out's
+    // revoke is not: the new master's index, the keys to revoke and their names.
+    let mut unrevoked: Option<(u32, Vec<String>, Vec<Option<String>>)> = None;
     let restored = loop {
-        match finished {
+        let reason = match finished {
             Ok(restored) => break restored,
             // The rotation is published and the lock-out's revoke is not: the flow holds the
             // pending revoke and the words, so a retry asks for nothing. The phone has no "missing
             // since" input: it revokes from now.
             Err(ClientError::RotatedNotRevoked { pending, cause }) => {
                 log::warn!("phone: the restore's revoke was refused: {cause}");
-                talk.show(PhoneScreen::RotatedNotRevoked {
-                    index: pending.index,
-                    names: pending
-                        .key_ids
-                        .iter()
-                        .map(|id| {
-                            devices
-                                .iter()
-                                .find(|d| d.key_id == id.as_str())
-                                .and_then(|d| d.name.clone())
-                        })
-                        .collect(),
-                    key_ids: key_ids(&pending.key_ids),
-                    reason: "The revoke was not accepted.".into(),
-                });
-                talk.try_again()?;
-                talk.check()?;
-                finished = block_on(revoke_again(&mut flow, None, entry.clone()));
+                let names = pending
+                    .key_ids
+                    .iter()
+                    .map(|id| {
+                        devices
+                            .iter()
+                            .find(|d| d.key_id == id.as_str())
+                            .and_then(|d| d.name.clone())
+                    })
+                    .collect();
+                unrevoked = Some((pending.index, key_ids(&pending.key_ids), names));
+                "The revoke was not accepted.".to_string()
             }
-            Err(e) => return Err(phone_error(e)),
+            Err(e) if unrevoked.is_none() => return Err(phone_error(e)),
+            // A retry that did not reach the revoke (the log could not be read): the flow still
+            // holds it, and ending here would leave the devices to another restore.
+            Err(e) if may_pass(&e) => {
+                log::warn!("phone: the restore's revoke was not tried: {e}");
+                after_publish(e)
+            }
+            Err(e) => {
+                return Err(PhoneKeyError::Refused {
+                    reason: format!(
+                        "Your master key was replaced, but the devices are not revoked: {} \
+                         Restore with your recovery phrase again to revoke them.",
+                        sentence(after_publish(e))
+                    ),
+                });
+            }
+        };
+        if let Some((index, key_ids, names)) = unrevoked.clone() {
+            talk.show(PhoneScreen::RotatedNotRevoked {
+                index,
+                key_ids,
+                names,
+                reason,
+            });
         }
+        talk.try_again()?;
+        talk.check()?;
+        finished = block_on(revoke_again(&mut flow, None, entry.clone()));
     };
     // Published from here: the identity is restored and the lock-out stands, whatever follows.
     let revoked = key_ids(&restored.revoked);
@@ -1006,10 +1172,12 @@ fn rotate(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -
 
 // ─── the phone's identity, extended ──────────────────────────────────────────────
 
-/// Applies the person's answer about weak protection, then refuses before anything is made when
-/// the master key could not be kept here.
+/// Refuses before anything is made when the master key could not be kept here: the phone's key
+/// store is not secure hardware and the person has not agreed to that. Changes nothing.
 fn protected(vault: &PhoneVault, allow_weak_protection: bool) -> Result<(), PhoneKeyError> {
-    vault.allow_weak_protection(allow_weak_protection);
+    if allow_weak_protection {
+        return Ok(());
+    }
     vault.check_protection().map_err(vault_error)
 }
 
@@ -1027,7 +1195,7 @@ impl PhoneIdentity {
             parts.member(&vault)?;
         }
         protected(&vault, allow_weak_protection)?;
-        IdentitySteps::start(kind, parts, vault)
+        IdentitySteps::start(kind, allow_weak_protection, parts, vault)
     }
 }
 
@@ -1036,8 +1204,8 @@ impl PhoneIdentity {
     /// Makes a new identity on this phone: 12 new words, two asked back, this phone named, then
     /// master #0 kept here behind the biometric prompt and the identity published to the store.
     /// The first screen ([`IdentitySteps::next`]) is [`PhoneScreen::ShowWords`], or
-    /// [`PhoneScreen::IdentityReady`] when an identity this phone made before was not published
-    /// and is now. `NoKeys` before the device key is made; `AlreadyJoined` when this phone is in
+    /// [`PhoneScreen::MakeStopped`] when an identity this phone made before is not published:
+    /// [`PhoneInput::TryAgain`] publishes it and ends with [`PhoneScreen::IdentityReady`]. `NoKeys` before the device key is made; `AlreadyJoined` when this phone is in
     /// an identity; `WeakProtection` (before any words) when the key store is not secure
     /// hardware and `allow_weak_protection` is not set.
     pub fn start_make(
@@ -1147,13 +1315,31 @@ mod tests {
         assert_eq!(this_phone(Some(" Pixel ".into())).name, "Pixel");
     }
 
+    // `after_publish` speaks once something was published, so no reason it gives may say that
+    // nothing was signed or sent, as the same errors do before a publish.
+    #[test]
+    fn what_is_left_after_a_publish_never_says_nothing_was_signed() {
+        for error in [
+            ClientError::ServedLog { served: 1, used: 2 },
+            ClientError::LogBehind { index: 1 },
+            ClientError::ForkedLog { seq: 2 },
+        ] {
+            let said = format!("{error:?}");
+            let reason = after_publish(error);
+            assert!(reason.contains("key log"), "{said}: {reason}");
+            assert!(!reason.contains("Nothing"), "{said}: {reason}");
+        }
+    }
+
     #[test]
     fn a_wait_for_input_ends_on_a_cancel() {
         let (screens, _rx) = channel();
         let (tx, inputs) = channel();
         let cancelled = Arc::new(AtomicBool::new(false));
+        let unread = Unread::default();
         let talk = Talk {
             screens: &screens,
+            unread: &unread,
             inputs: &inputs,
             cancelled: &cancelled,
         };

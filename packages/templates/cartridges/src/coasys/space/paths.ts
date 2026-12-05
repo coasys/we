@@ -92,21 +92,23 @@ export const inspect = (id: string, type: SchemaProp): SchemaProp[] => [
 const INSPECTED_DNA = `navigation.params.cardType in ${VOCABULARY_NAMES}`;
 
 /** The channel on screen: the one the address names, or the space's own collection, its root channel. */
-export const CHANNEL_EXPR = 'navigation.params.channel ? navigation.params.channel : spaceStore.root';
+export const CHANNEL_EXPR = 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root';
 export const CHANNEL = { $: CHANNEL_EXPR };
 
 /** Whether the channel on screen is the space's root — "General", which every space has. */
-export const IN_ROOT_EXPR = `(${CHANNEL_EXPR}) == spaceStore.root`;
+export const IN_ROOT_EXPR = `(${CHANNEL_EXPR}) == spaceSettings.currentSpace.root`;
 
 /**
- * Whether `IN_ROOT_EXPR` can be answered yet: the space's root has been read.
+ * Whether `IN_ROOT_EXPR` can be answered yet: the space's record, and so its root, is on screen.
  *
- * A channel's address names it (`?channel=<id>`), General's included, and `root` is '' until it has
- * been read. So for that moment General's own address compared unequal to `root`, and the view drew
- * General as a sub-channel — mounting the sub-channel chat, sending its reads — then tore it down and
- * drew the Feed when `root` arrived. Choose between them only once this is true.
+ * A channel's address names it (`?channel=<id>`), General's included, and the root is empty until the
+ * record is there. So for that moment General's own address compared unequal to the root, and the view
+ * drew General as a sub-channel — mounting the sub-channel chat, sending its reads — then tore it down
+ * and drew the Feed when the root arrived. Choose between them only once this is true. A space the host
+ * lists has its record at once, from the list's row; a space with no collection never answers this,
+ * and has no Feed to choose either.
  */
-export const ROOT_KNOWN_EXPR = 'spaceStore.rootLoaded';
+export const ROOT_KNOWN_EXPR = 'spaceSettings.currentSpace.root';
 
 /**
  * A channel's address, General's included: always `?channel=<id>`.
@@ -139,7 +141,7 @@ export const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSe
  * is the window — the app's bar included — and its own bar's way back opens the lane again. Only on
  * a phone: on a desktop a folded lane and the view sit side by side, as they always have.
  *
- * The phone is the surface at `base` — under `sm`, the same breakpoint `shellStore.narrowWindow`
+ * The phone is the surface at `base` — under `sm`, the same breakpoint `layoutStore.narrowWindow`
  * answers to. A template answers to its own surface, never to the window: `narrowWindow` is
  * chrome's. It is the host, not this mark, that says when the ask holds — a `"window"` mark is
  * granted only while the window is narrow (`windowCover.ts`), so a wider window keeps its chrome and
@@ -178,7 +180,7 @@ export const SELECTED_EXPR = [
     row there, so nothing is lit: asking whether it is still running would take this expression past
     the length an expression may be.
   */
-  `: (${PAGE_EXPR}) == 'workflows' ? (workflowStore.open ? (navigation.params.card ? 'run|' + workflowStore.open.name + '|' + navigation.params.card : 'workflow|' + workflowStore.open.name) : 'group|workflows')`,
+  `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'group|workflows')`,
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.filter((p) => p !== 'workflows')
     .map((p) => `'${p}'`)
     .join(', ')}] ? 'group|' + (${PAGE_EXPR})`,

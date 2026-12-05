@@ -4,7 +4,7 @@
  * A tap reports the pointer arriving and nothing reports it leaving, so the rail that opened on
  * hover opened under the first tap and stayed open over the page that tap led to. And a 72px column
  * down the side of a 390px window left the page a strip beside it. Below the `sm` breakpoint
- * (`shellStore.narrowWindow`) the rail and the page take turns instead: shut, the rail is a bar
+ * (`layoutStore.narrowWindow`) the rail and the page take turns instead: shut, the rail is a bar
  * holding the mark, which is a button called "Menu"; open, it covers the window; every row that goes
  * somewhere shuts it on the way, so the place chosen is what shows. The app's narrow frame moves the
  * page below the bar.
@@ -43,7 +43,7 @@ function walk(node: unknown, out: Node[] = []): Node[] {
 }
 
 const props = (n: Node) => (n.props ?? {}) as Node;
-const narrow = { $: 'shellStore.narrowWindow' };
+const narrow = { $: 'layoutStore.narrowWindow' };
 const closeOnPhone = { $if: { condition: narrow, then: { $setLocal: 'expanded', value: false } } };
 
 /** What a press does, as a list, whether a node says it as one handler or several. */
@@ -53,7 +53,7 @@ const handlers = (value: unknown): unknown[] => (Array.isArray(value) ? value : 
 function goesSomewhere(list: unknown[]): boolean {
   return list.some((h) => {
     const invoke = (h as { $invoke?: string }).$invoke ?? '';
-    return /openShellView|navigate|activateApp|selectSpace|joinSpace|createSpace|openChat/i.test(invoke);
+    return /openView|navigate|activateApp|selectSpace|joinSpace|createSpace|openChat/i.test(invoke);
   });
 }
 
@@ -61,7 +61,7 @@ function goesSomewhere(list: unknown[]): boolean {
 function value(prop: unknown, window: { narrow: boolean; expanded: boolean }): unknown {
   if (!prop || typeof prop !== 'object' || !('$' in prop)) return prop;
   const roots: Record<string, unknown> = {
-    shellStore: { narrowWindow: window.narrow },
+    layoutStore: { narrowWindow: window.narrow },
     local: { expanded: window.expanded },
   };
   const env = { root: (name: string) => ({ bound: name in roots, value: roots[name] }), call: () => undefined };
@@ -93,7 +93,7 @@ describe.each(apps)('$name at phone width', ({ tree, frame }) => {
     // The mark is the button, as it is the top of the rail on a desktop.
     expect(JSON.stringify(menu)).toMatch(/brand\.mark|we-brand|svg/i);
     // The desktop branch is the mark opening About, as it always was.
-    expect(JSON.stringify(props(header!).else)).toContain('landing-page');
+    expect(JSON.stringify(props(header!).else)).toContain('"$invoke":"shell.openView","args":["about"]');
   });
 
   it('is a bar across the top while shut, the whole window while open, and the rail on a desktop', () => {
@@ -111,7 +111,7 @@ describe.each(apps)('$name at phone width', ({ tree, frame }) => {
 
   it('does not open the rail under the pointer', () => {
     expect(props(rail).onMouseEnter).toEqual({
-      $if: { condition: { $: '!shellStore.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
+      $if: { condition: { $: '!layoutStore.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
     });
   });
 

@@ -37,7 +37,7 @@ import { compareCodePoints, plainZero, toNumber } from './evaluate';
 import { readField } from './reach';
 import { asText, matchesWhere } from './where';
 
-export type FunctionCategory = 'list' | 'text' | 'number' | 'object' | 'form';
+export type FunctionCategory = 'list' | 'text' | 'number' | 'object' | 'form' | 'display';
 
 export interface ExpressionCallEnv {
   /** The render context — `$local`, `$localMeta`, the `$each` variables. */
@@ -87,7 +87,7 @@ export function hasFunction(name: string): boolean {
 
 /** Every registered function, sorted by category then name — the order the docs list them in. */
 export function listFunctions(): FunctionSpec[] {
-  const order: FunctionCategory[] = ['list', 'text', 'number', 'object', 'form'];
+  const order: FunctionCategory[] = ['list', 'text', 'number', 'object', 'form', 'display'];
   return [...registry.values()].sort(
     (a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.name.localeCompare(b.name),
   );

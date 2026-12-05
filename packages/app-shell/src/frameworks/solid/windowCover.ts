@@ -57,7 +57,7 @@ const syncCovered = () => setCovered(wholeWindow.size > 0);
  * own furniture away on: the frame's bands go to nothing (`declareAppFrame`) and a compact rail's
  * bar is not drawn. Reached only on a narrow window — a `"window"` mark grants nothing on a wider
  * one, so this stays false and the chrome is never made inert behind a cover it can see. Read as
- * `shellStore.chromeCovered` in chrome-tier templates.
+ * `layoutStore.chromeCovered` in chrome-tier templates.
  */
 export const chromeCovered = covered;
 
@@ -102,7 +102,7 @@ function inertAround(cover: Element, layer: Element): HTMLElement[] {
  * the newer. Each remembers what had focus as it opened, so closing one gives focus back to its own
  * opener, inside the cover that is in front again.
  *
- * `narrow` is the window's own measure — `shellStore.narrowWindow`, under `sm` — and it is the only
+ * `narrow` is the window's own measure — `layoutStore.narrowWindow`, under `sm` — and it is the only
  * thing a `"window"` mark waits on: while it does not hold, the mark is not a cover at all (see
  * `COVER_ATTR`). Re-asked on every resize, so a window dragged across the breakpoint takes the mark
  * up or puts it down where it stands.

@@ -154,8 +154,13 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   unnamed devices. A lost head mark is an error too, and the phone has no way to reset it. It also
   names the identities the person made or restored on the phone. A make or a restore that published
   and stopped before the key file named its identity is found again from that list: the phone is
-  recorded in one whose verified log lists its key. A log the person did not choose is never
-  recorded, though it lists the key; the phone then makes and restores nothing.
+  recorded in one whose verified log lists its key. A named log that cannot be read does not
+  hide another that lists the phone, and is reported only when none does. A log the person did not
+  choose is never recorded, though it lists the key; the phone then makes and restores nothing. A take keeps the
+  key, writes the record, and only then acknowledges the inbox message, so a record write that
+  fails leaves the take to be accepted again. A master key the phone could not get to the store for
+  another device goes again after a later take, answer or revoke, behind a prompt of its own: the
+  phone has no unlock step, and opening its screens raises no prompt.
 - **The identity page.** `/mobile/identity.html` (`src/identity/`) is the shared identity window
   (`@we/identity-window`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
   page of its own, so no template, module or store code runs beside it. It wears the Coasys app's
@@ -203,10 +208,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     incept, co-signed by the phone's device key, is published.
   - **Restore:** the 12 words are typed and the identity's devices are listed, with its apps ticked
     to lock out. One rotation revokes the ticked devices and keeps the new master key here, and
-    the phone joins as a device. The revoke is always from now: the phone has no "missing since"
-    input. If the store refuses the revoke after the rotation is published, the page shows
-    "Devices not revoked yet" (`rotated-not-revoked`). Try again publishes only the revoke, with
-    no words typed again, and then joins the phone.
+    the phone joins as a device. The revoke is always from now: the phone's screens have no
+    "missing since" picker (restore, revoke and the retry alike), and say so. If the store
+    refuses the revoke after the rotation is published, the page shows "Devices not revoked yet"
+    (`rotated-not-revoked`). Try again publishes only the revoke, with no words typed again, and
+    then joins the phone. Just before the rotation the phone checks again that it has joined no
+    identity while the screens waited; a restore that publishes gives up an identity made on the
+    phone and never published. A restore with the right words also recovers a phone whose master
+    key file was lost, but not one that lost a key log's head mark with it.
   - **Replace:** the 12 words are typed and the next master key is kept here. The other devices
     that keep the master key are sent it.
 
@@ -220,11 +229,13 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   screenshots, no recent-apps thumbnail), and nothing touches the clipboard.
 
   A make that kept its identity and could not publish it leaves it pending. The make's stop screen
-  says so, and its Try again publishes it. Once the flow is gone, `finishPending()` publishes it:
-  the phone's custody host calls it whenever it reads the identity and finds none but a pending one
-  (`pendingIdentity()`), which is at every boot and every time Settings reads the identity, and
-  the first run's alert says so until it is published. A new make does that too before it makes
-  anything.
+  says so, and its Try again publishes it. Only the identity page may publish it. The phone's
+  custody host asks for it (`finishPending()`) whenever it reads the identity and finds none but a
+  pending one (`pendingIdentity()`), but a boot and Settings read from an app page, which the
+  plugin refuses (`NotAllowed`), so the identity stays pending there and the first run's alert says
+  so. To publish it, choose "Create new identity": a new make first shows `make-stopped` for the
+  pending identity, whose Try again publishes it. It waits for that tap because the publish can
+  need a proof of work, and the screen's Close cancels it, leaving the identity pending.
 
   **The screens** (`src/identity/transport.ts`, drawn by the shared window, so a phone and a
   computer read the same words, with "phone" where a computer's say "computer"):
@@ -234,6 +245,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   | Make    | `show-words` → `confirm-words` (again, with the error, while wrong) → `name-device` → `identity-ready`           |
   | Restore | `enter-words` (again, naming the wrong word's place) → `restore-devices` (tick devices to lock out) → `restored` |
   | Replace | `enter-words` → `master-replaced`                                                                                |
+
+  A make while an identity is pending is `make-stopped` → `identity-ready`.
 
   The stops, each with Try again: `make-stopped` (pending: publish again; otherwise make again from
   the same words), `rotated-not-revoked`, `restore-not-linked` and `master-not-kept`. A flow that cannot start (no
@@ -509,7 +522,8 @@ WebView version, not an Android version. `minSdk` stays 30.
 - A revoke that rotates in one step, on the phone. It runs on a computer; the phone does the
   two one after the other.
 - Retrying the pushes of a replaced master key to the other holders (`retryMasterPushes`) from
-  the page: the plugin method and its TS binding exist, and no screen calls it yet.
+  the page: the plugin method and its TS binding exist, and no screen calls it yet. A listed push
+  also goes again after a later take, answer or revoke.
 - Pause, and choosing the host from a list.
 
 ## Files

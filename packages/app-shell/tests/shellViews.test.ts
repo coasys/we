@@ -27,9 +27,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('opens the landing page at the root, and nothing over an address somebody asked for', () => {
-    expect(build().members.activeShellView()).toBe(null);
+    expect(build().members.activeView()).toBe('');
     platform = createTestPlatform({ url: '/' });
-    expect(build().members.activeShellView()).toBe('landing-page');
+    expect(build().members.activeView()).toBe('about');
   });
 
   it('wakes nothing for a dialog flag written as it already is', () => {
@@ -65,12 +65,46 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(platform.asked.revealed).toHaveLength(1);
   });
 
-  it('forgets the record when the panel is toggled or closed', () => {
+  it('forgets the record when the panel is closed', () => {
     const { members } = build();
     members.openSpaceSettings('vocabulary', 'state-1');
-    members.toggleSpaceSettings();
+    members.closeSpaceSettings();
     expect(members.spaceSettingsOpen()).toBe(false);
     expect(members.spaceSettingsFocus()).toBe('');
     expect(members.spaceSettingsEdge()).toBe(null);
+  });
+
+  it('opens a section the panel has, and the top one for anything else', () => {
+    const { members } = build();
+    members.openSpaceSettings('workflows', 'review');
+    expect(members.spaceSettingsTab()).toBe('workflows');
+    expect(members.spaceSettingsFocus()).toBe('review');
+    members.openSpaceSettings('nowhere');
+    expect(members.spaceSettingsTab()).toBe('about');
+  });
+
+  it('opens a view there is, and nothing for an id nothing answers to', () => {
+    const { members } = build();
+    members.openView('somewhere');
+    expect(members.activeView()).toBe('');
+    members.openView('settings');
+    expect(members.activeView()).toBe('settings');
+    members.openView('guide--intro');
+    expect(members.activeView()).toBe('settings');
+    members.provideAppPages((id) => id === 'guide--intro');
+    members.openView('guide--intro');
+    expect(members.activeView()).toBe('guide--intro');
+    members.closeView();
+    expect(members.activeView()).toBe('');
+  });
+
+  it('opens the join dialog holding the address it was given', () => {
+    const { members } = build();
+    members.openJoinSpace('neighbourhood://abc');
+    expect(members.joinSpaceOpen()).toBe(true);
+    expect(members.joinSpaceLink()).toBe('neighbourhood://abc');
+    members.setJoinSpaceOpen(false);
+    members.openJoinSpace();
+    expect(members.joinSpaceLink()).toBe('');
   });
 });

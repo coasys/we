@@ -54,7 +54,7 @@ const backToTree: SchemaNode = {
         label: 'Back',
         onClick: [
           { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
-          { $invoke: 'shellStore.focusInLane', args: ['tree'] },
+          { $invoke: 'layout.focusInLane', args: ['tree'] },
         ],
       },
       children: [{ type: 'we-icon', props: { name: 'arrow-left' } }],

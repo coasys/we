@@ -9,6 +9,8 @@ import { createInMemoryBackendPorts } from '../src/lifecycle';
 
 const ME = 'did:test:me';
 const AT = '2026-11-24T10:00:00.000Z';
+/** The space record a task state's create names; none is stored, so it gains no column. */
+const SPACE_RECORD = 'urn:test:space';
 
 interface Row {
   id: string;
@@ -42,26 +44,36 @@ beforeEach(async () => {
 
 describe('task states', () => {
   it('makes a state with the name’s slug, and refuses the same name twice', async () => {
-    expect(await run('createTaskState', { name: '  In review ', color: 'blue' })).toMatchObject({ slug: 'in-review' });
+    expect(await run('createTaskState', { space: SPACE_RECORD, name: '  In review ', color: 'blue' })).toMatchObject({
+      slug: 'in-review',
+    });
     expect(await all('TaskState')).toMatchObject([
       { name: 'In review', slug: 'in-review', semantic: 'open', color: 'blue' },
     ]);
-    expect(await errorOf(run('createTaskState', { name: 'In Review' }))).toBe('precondition:slugTaken');
-    expect(await errorOf(run('createTaskState', { name: '!!' }))).toBe('precondition:noSlug');
-    expect(await errorOf(run('createTaskState', { name: 'Later', semantic: 'someday' }))).toBe(
+    expect(await errorOf(run('createTaskState', { space: SPACE_RECORD, name: 'In Review' }))).toBe(
+      'precondition:slugTaken',
+    );
+    expect(await errorOf(run('createTaskState', { space: SPACE_RECORD, name: '!!' }))).toBe('precondition:noSlug');
+    expect(await errorOf(run('createTaskState', { space: SPACE_RECORD, name: 'Later', semantic: 'someday' }))).toBe(
       'precondition:notASemantic',
     );
     expect(await all('TaskState')).toHaveLength(1);
   });
 
   it('a retired state still holds its slug', async () => {
-    await run('createTaskState', { name: 'Blocked', semantic: 'blocked' });
+    await run('createTaskState', { space: SPACE_RECORD, name: 'Blocked', semantic: 'blocked' });
     await run('setTaskStateRetired', { slug: 'blocked', retired: true });
     expect(await all('TaskState')).toMatchObject([{ slug: 'blocked', retired: true }]);
-    expect(await errorOf(run('createTaskState', { name: 'Blocked' }))).toBe('precondition:slugTaken');
+    expect(await errorOf(run('createTaskState', { space: SPACE_RECORD, name: 'Blocked' }))).toBe(
+      'precondition:slugTaken',
+    );
   });
 
+  // What moving into a state asks for is whoever administers the space's to change.
+  const administer = () => model('RoleGrant').create(dataset, { role: 'admin', agent: ME });
+
   it('edits the record a slug names, keeping the name when none is given and ignoring an unknown meaning', async () => {
+    await administer();
     await model('TaskState').create(dataset, { name: 'Doing', slug: 'doing', semantic: 'active' });
     await run('updateTaskState', { slug: 'doing', name: ' ', color: 'red', semantic: 'nonsense', approvals: 2 });
     expect((await all('TaskState')).map((s) => [s.name, s.color, s.semantic, s.approvals])).toEqual([
@@ -74,8 +86,23 @@ describe('task states', () => {
     expect(await errorOf(run('updateTaskState', { slug: 'nope', name: 'x' }))).toBe('precondition:unknownState');
   });
 
+  it('lets only whoever administers the space change what moving into a state asks for', async () => {
+    await model('TaskState').create(dataset, { name: 'Doing', slug: 'doing', semantic: 'active' });
+    expect(await errorOf(run('updateTaskState', { slug: 'doing', approvals: 2 }))).toBe('precondition:notAdmin');
+    expect(await errorOf(run('updateTaskState', { slug: 'doing', evidence: '' }))).toBe('precondition:notAdmin');
+    expect(
+      await errorOf(run('addTaskStateEvidence', { slug: 'doing', requirement: { entity: 'CollectionBlock' } })),
+    ).toBe('precondition:notAdmin');
+    expect(await errorOf(run('removeTaskStateEvidence', { slug: 'doing', index: 0 }))).toBe('precondition:notAdmin');
+    // A rename, a colour and a meaning ask nothing of who moves work.
+    await run('updateTaskState', { slug: 'doing', name: 'Underway', color: 'red', semantic: 'blocked' });
+    expect(await all('TaskState')).toMatchObject([{ name: 'Underway', color: 'red', semantic: 'blocked' }]);
+    expect((await all('TaskState'))[0]?.approvals ?? 1).toBe(1);
+  });
+
   it('adds and removes evidence requirements, and stores none as nothing', async () => {
-    await run('createTaskState', { name: 'Done', semantic: 'done' });
+    await administer();
+    await run('createTaskState', { space: SPACE_RECORD, name: 'Done', semantic: 'done' });
     await run('addTaskStateEvidence', { slug: 'done', requirement: { entity: 'CollectionBlock', via: 'responses' } });
     await run('addTaskStateEvidence', { slug: 'done', requirement: { entity: 'ImageBlock', min: 2 } });
     expect((await all('TaskState'))[0]?.evidence).toEqual([
@@ -89,9 +116,13 @@ describe('task states', () => {
   });
 
   it('names a state by its slug, the same id from any invocation, and refuses the slug again', async () => {
-    const made = (await run('createTaskState', { name: 'Blocked', semantic: 'blocked' })) as { id: string };
+    const made = (await run('createTaskState', { space: SPACE_RECORD, name: 'Blocked', semantic: 'blocked' })) as {
+      id: string;
+    };
     expect(made.id).toBe(await deriveIdentityId('TaskState', [['slug', 'blocked']]));
-    expect(await errorOf(run('createTaskState', { name: ' BLOCKED ' }))).toBe('precondition:slugTaken');
+    expect(await errorOf(run('createTaskState', { space: SPACE_RECORD, name: ' BLOCKED ' }))).toBe(
+      'precondition:slugTaken',
+    );
     expect(await all('TaskState')).toHaveLength(1);
   });
 
@@ -139,11 +170,11 @@ describe('vocabularies', () => {
       slug: 'shepherd',
       name: 'Guide',
       semantic: 'reviewing',
-      appliesTo: 'TaskBlock',
+      appliesTo: ['TaskBlock'],
     });
     await run('setInvolvementTypeRetired', { slug: 'shepherd', retired: true });
     expect(await all('InvolvementType')).toMatchObject([
-      { name: 'Guide', slug: 'shepherd', semantic: 'reviewing', appliesTo: 'TaskBlock', retired: true },
+      { name: 'Guide', slug: 'shepherd', semantic: 'reviewing', appliesTo: ['TaskBlock'], retired: true },
     ]);
   });
 });
@@ -269,18 +300,23 @@ describe('the space’s settings', () => {
     expect((await all('LocationBlock')).map((l) => l.id)).toEqual([elsewhere.id]);
   });
 
-  it('makes the space’s collection once', async () => {
-    const root = await run('makeSpaceCollection', {
-      space: space.id,
-      autoExtract: true,
-      extractionTargets: ['TaskBlock'],
+  it('makes a space’s record, its place and its own collection, in one', async () => {
+    const made = (await run('createSpace', {
+      fields: { uuid: 'ds-space-ops', name: 'Made', autoInterpret: false, extractionTargets: ['TaskBlock'] },
+      location: { latitude: 1, longitude: 2, name: 'Here' },
+      input: true,
+    })) as { space: string; root: string };
+    const record = await model('Space').findOne(dataset, { where: { id: made.space } });
+    expect(record).toMatchObject({ name: 'Made', root: made.root });
+    expect(await model('LocationBlock').findOne(dataset, { where: { id: record?.location } })).toMatchObject({
+      name: 'Here',
     });
-    expect((await stored()).root).toBe(root);
-    expect(await model('CollectionBlock').findOne(dataset, { where: { id: root } })).toMatchObject({
+    // The messages typed outside calls follow `input` over the space's default, and its list.
+    expect(await model('CollectionBlock').findOne(dataset, { where: { id: made.root } })).toMatchObject({
       kind: 'channel',
       mode: 'feed',
       autoExtract: true,
+      extractionTargets: ['TaskBlock'],
     });
-    expect(await errorOf(run('makeSpaceCollection', { space: space.id }))).toBe('precondition:hasCollection');
   });
 });

@@ -309,3 +309,163 @@ describe('the enter-code screen', () => {
     expect(placeholder).not.toContain('coasys');
   });
 });
+
+/** The text of the elements `input` names in `attribute`. */
+const describedBy = (input: HTMLInputElement, attribute = 'aria-describedby') =>
+  document.getElementById(input.getAttribute(attribute) ?? '')?.textContent;
+
+describe('a time not finished, to assistive technology', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  const screens: Array<[string, Screen, string]> = [
+    ['a revoke', confirm(), 'Revoke'],
+    [
+      'a restore',
+      {
+        screen: 'restore-devices',
+        did: 'did:scid:coasys:1:Qm',
+        devices: [{ keyId: 'd2', name: 'Phone', kind: 'app', lockOut: true }],
+        note: null,
+      },
+      'Restore',
+    ],
+    [
+      'a revoke retried',
+      { screen: 'rotated-not-revoked', index: 1, keyIds: ['d2'], names: [null], reason: 'Again.', needsWords: false },
+      'Revoke now',
+    ],
+  ];
+
+  it.each(screens)('on %s marks the picker invalid, describes it and focuses it', async (_, first, press) => {
+    await openOn([], first);
+    const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === press)!;
+    expect(picker().hasAttribute('aria-invalid')).toBe(false);
+    expect(picker().hasAttribute('aria-describedby')).toBe(false);
+
+    Object.defineProperty(picker(), 'validity', { value: { badInput: true }, configurable: true });
+    button.focus();
+    button.click();
+    expect(picker().getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(picker())).toContain('Enter the whole date and time');
+    expect(document.activeElement).toBe(picker());
+
+    // Still half-filled: it stays marked.
+    picker().dispatchEvent(new Event('input'));
+    expect(picker().getAttribute('aria-invalid')).toBe('true');
+
+    // Cleared: an empty picker is a time to send.
+    Object.defineProperty(picker(), 'validity', { value: { badInput: false }, configurable: true });
+    picker().dispatchEvent(new Event('input'));
+    expect(picker().hasAttribute('aria-invalid')).toBe(false);
+    expect(picker().hasAttribute('aria-describedby')).toBe(false);
+    expect(document.body.textContent).not.toContain('Enter the whole date and time');
+  });
+});
+
+describe('a refused word, to assistive technology', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it('is described by the reason until the refusal clears', async () => {
+    vi.resetModules();
+    const { runIdentityWindow } = await import('./window');
+    const words = (position: number | null, error: string | null): Screen => ({
+      screen: 'enter-words',
+      purpose: 'restore',
+      position,
+      error,
+    });
+    const answers: Screen[] = [words(null, 'These words are not your identity.')];
+    runIdentityWindow({
+      start: () => Promise.resolve(words(3, 'Word 3 is not in the list.')),
+      step: () => Promise.resolve(answers.shift()!),
+      cancel: () => Promise.resolve(null),
+      finish: () => Promise.resolve(),
+    });
+    const field = (n: number) => document.querySelector<HTMLInputElement>(`input[aria-label="Word ${n}"]`)!;
+    await vi.waitFor(() => expect(field(3)).not.toBeNull());
+
+    expect(describedBy(field(3))).toBe('Word 3 is not in the list.');
+    expect(describedBy(field(3), 'aria-errormessage')).toBe('Word 3 is not in the list.');
+    expect(field(2).hasAttribute('aria-describedby')).toBe(false);
+
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent === 'Continue')!
+      .click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('not your identity'));
+    expect(field(3).hasAttribute('aria-describedby')).toBe(false);
+    expect(field(3).hasAttribute('aria-errormessage')).toBe(false);
+    expect(field(3).hasAttribute('aria-invalid')).toBe(false);
+  });
+});
+
+// The phone's custody dates every revocation "now": a picker there would take a time and drop it, and
+// a revocation cannot be redone.
+describe('on a phone, which cannot date a revocation', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  async function onPhone(first: Screen, answers: Screen[] = []) {
+    vi.resetModules();
+    const { runIdentityWindow } = await import('./window');
+    const sent: StepInput[] = [];
+    runIdentityWindow({
+      deviceNoun: 'phone',
+      start: () => Promise.resolve(first),
+      step: (input) => {
+        sent.push(input);
+        return Promise.resolve(answers.shift() ?? { screen: 'failed', message: 'no more answers' });
+      },
+      cancel: () => Promise.resolve(null),
+      finish: () => Promise.resolve(),
+    });
+    await vi.waitFor(() => expect(document.querySelector('button')).not.toBeNull());
+    return sent;
+  }
+  const press = (label: string) =>
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent === label)!
+      .click();
+  const noTimeAsked = () => {
+    expect(document.querySelector('input[type=datetime-local]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/missing since|from the time above|from then on/i);
+  };
+
+  it('revokes with no time, and still says what the custody service refused', async () => {
+    const sent = await onPhone(confirm('Wrong passphrase.', true));
+    noTimeAsked();
+    expect(document.body.textContent).toContain('Wrong passphrase.');
+    passphrase().value = 'right';
+    press('Revoke');
+
+    expect(sent).toEqual([{ kind: 'revoke', rotate: true, passphrase: 'right' }]);
+  });
+
+  it('locks lost devices out with no time', async () => {
+    const sent = await onPhone({
+      screen: 'restore-devices',
+      did: 'did:scid:coasys:1:Qm',
+      devices: [{ keyId: 'd2', name: 'Phone', kind: 'app', lockOut: true }],
+      note: null,
+    });
+    noTimeAsked();
+    press('Restore');
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: 'lock-out', keyIds: ['d2'] });
+    expect(sent[0]).not.toHaveProperty('since');
+  });
+
+  it('retries a revoke with no time', async () => {
+    const sent = await onPhone({
+      screen: 'rotated-not-revoked',
+      index: 1,
+      keyIds: ['d2'],
+      names: [null],
+      reason: "The identity store didn't answer.",
+      needsWords: true,
+    });
+    noTimeAsked();
+    press('Revoke now');
+
+    expect(sent).toEqual([{ kind: 'retry-revoke' }]);
+  });
+});

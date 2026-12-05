@@ -100,7 +100,7 @@
             "slug": "assignee",
             "semantic": "responsible",
             "reflexive": false,
-            "appliesTo": "TaskBlock",
+            "appliesTo": ["TaskBlock"],
             "icon": "user-circle-check"
           }
         },
@@ -111,7 +111,7 @@
             "slug": "reviewer",
             "semantic": "reviewing",
             "reflexive": false,
-            "appliesTo": "TaskBlock",
+            "appliesTo": ["TaskBlock"],
             "icon": "eye"
           }
         },
@@ -122,7 +122,7 @@
             "slug": "going",
             "semantic": "committed",
             "reflexive": true,
-            "appliesTo": "EventBlock",
+            "appliesTo": ["EventBlock"],
             "icon": "check-circle"
           }
         },
@@ -133,7 +133,7 @@
             "slug": "maybe",
             "semantic": "interested",
             "reflexive": true,
-            "appliesTo": "EventBlock",
+            "appliesTo": ["EventBlock"],
             "icon": "question"
           }
         },
@@ -144,7 +144,7 @@
             "slug": "not-going",
             "semantic": "declined",
             "reflexive": true,
-            "appliesTo": "EventBlock",
+            "appliesTo": ["EventBlock"],
             "icon": "x-circle"
           }
         },

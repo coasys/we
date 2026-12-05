@@ -19,14 +19,14 @@ import { COLLAPSED, lockup } from './lockup.ts';
  */
 
 /** Lit while one of the host's own pages is open. */
-const viewing = (view: string) => ({ $: `shellStore.activeShellView == '${view}'` });
+const viewing = (view: string) => ({ $: `shell.activeView == '${view}'` });
 
 /*
   A phone's window: the rail and the page take turns. Shut, the rail is a bar across the top holding
   the mark, which opens it over the whole window; every row that goes somewhere shuts it again, so
   what was chosen is what shows. See `railShell`'s `compact`.
 */
-const narrow = { $: 'shellStore.narrowWindow' };
+const narrow = { $: 'layoutStore.narrowWindow' };
 const shutOnPhone = closeWhenCompact(narrow);
 /** The bar's height, and so the band the app's narrow frame declares. */
 const BAR = 56;
@@ -54,7 +54,7 @@ const menuToggle: SchemaNode = {
       children: [
         {
           type: 'we-image',
-          props: { src: { $: 'templateStore.brand.mark' }, alt: '', width: '28px', height: '28px', flexShrink: 0 },
+          props: { src: { $: 'appearance.brand.mark' }, alt: '', width: '28px', height: '28px', flexShrink: 0 },
         },
         { type: 'we-icon', props: { name: { $: "local.expanded ? 'x' : 'list'" } } },
       ],
@@ -62,7 +62,7 @@ const menuToggle: SchemaNode = {
     {
       type: 'we-text',
       props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight', truncate: true },
-      children: [{ $: 'templateStore.brand.name' }],
+      children: [{ $: 'appearance.brand.name' }],
     },
   ],
 };
@@ -72,7 +72,7 @@ const accountMenu: SchemaNode = {
   type: 'DropdownMenu',
   props: {
     // Above the person on a phone, where the rail is the window's width and there is no right of it.
-    placement: { $: "shellStore.narrowWindow ? 'top-start' : 'right-end'" },
+    placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
     items: [
       { id: 'profile', label: 'Profile', icon: 'user' },
       { id: 'about', label: 'About Coasys', icon: 'info' },
@@ -82,13 +82,13 @@ const accountMenu: SchemaNode = {
       {
         $if: {
           condition: { $: "arg.id == 'profile'" },
-          then: [shutOnPhone, { $invoke: 'shellStore.openShellView', args: ['profile'] }],
+          then: [shutOnPhone, { $invoke: 'shell.openView', args: ['profile'] }],
         },
       },
       {
         $if: {
           condition: { $: "arg.id == 'about'" },
-          then: [shutOnPhone, { $invoke: 'shellStore.openShellView', args: ['landing-page'] }],
+          then: [shutOnPhone, { $invoke: 'shell.openView', args: ['about'] }],
         },
       },
       /*
@@ -118,7 +118,7 @@ const accountMenu: SchemaNode = {
         hash: { $: 'last(identity.ownDids) ?? me.did' },
       },
       label: { $: 'identity.ownProfile.name' },
-      active: { $: "shellStore.activeShellView == 'profile'" },
+      active: { $: "shell.activeView == 'profile'" },
     }),
   ],
 };
@@ -140,12 +140,12 @@ const addSpace: SchemaNode[] = [
   railItem({
     icon: 'plus',
     label: 'Create a space',
-    onClick: [shutOnPhone, { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] }],
+    onClick: [shutOnPhone, { $invoke: 'shell.openCreateSpace' }],
   }),
   railItem({
     icon: 'link',
     label: 'Join a space',
-    onClick: [shutOnPhone, { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] }],
+    onClick: [shutOnPhone, { $invoke: 'shell.openJoinSpace' }],
   }),
 ];
 
@@ -164,7 +164,7 @@ const rail: SchemaNode = railShell({
     no bands while one holds), so the thread's own bar — leading with Back — is the only bar there
     is, and its way back is what gives the window up.
   */
-  barHidden: { $: 'shellStore.chromeCovered' },
+  barHidden: { $: 'layoutStore.chromeCovered' },
   localState: { confirmGuestLogout: { type: 'boolean', initial: false } },
   // The mark where the sign-in screen draws it, and the name beside it while the rail is open.
   header: {
@@ -182,7 +182,7 @@ const rail: SchemaNode = railShell({
             props: {
               width: '100%',
               cursor: 'pointer',
-              onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+              onClick: { $invoke: 'shell.openView', args: ['about'] },
             },
           }),
         },
@@ -199,7 +199,7 @@ const rail: SchemaNode = railShell({
       {
         type: '$if',
         props: {
-          condition: { $: '!shellStore.narrowWindow || local.expanded' },
+          condition: { $: '!layoutStore.narrowWindow || local.expanded' },
           then: {
             type: 'Column',
             props: { px: '200', width: '100%' },
@@ -207,7 +207,7 @@ const rail: SchemaNode = railShell({
               railItem({
                 icon: 'sparkle',
                 label: 'AI chat',
-                onClick: [shutOnPhone, { $invoke: 'chatStore.openChat' }],
+                onClick: [shutOnPhone, { $invoke: 'shell.openChat' }],
               }),
             ],
           },
@@ -226,7 +226,7 @@ const rail: SchemaNode = railShell({
         onClick: [
           shutOnPhone,
           { $invoke: 'appStore.deactivateApp' },
-          { $invoke: 'shellStore.openShellView', args: ['settings'] },
+          { $invoke: 'shell.openView', args: ['settings'] },
         ],
       }),
       accountMenu,
@@ -249,18 +249,18 @@ const rail: SchemaNode = railShell({
       // The rail's only group: folded, it would leave the rail empty. See `railGroup`'s `foldable`.
       foldable: false,
       reorderable: true,
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       after: addSpace,
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+          props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
-              id: { $: 'space.uuid' },
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
+              id: { $: 'space.id' },
+              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
               label: { $: 'space.name' },
-              active: { $: 'space.spaceId == navigation.segments[1] && !shellStore.activeShellView' },
+              active: { $: 'space.spaceId == navigation.segments[1] && !shell.activeView' },
               /*
                 Only the navigation: it closes whatever overlay is up itself, once the space has
                 switched under it. Closing it first exposed the page behind the landing overlay — the
@@ -345,7 +345,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
             // Out of the way while a panel covers the window, without forgetting what it held.
             {
               type: 'Column',
-              props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+              props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
               children: [rail],
             },
             // Not inside the rail's column: the first run covers the whole window, a maximised panel

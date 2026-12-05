@@ -126,6 +126,22 @@ describe('the phone custody host', () => {
     expect(await phoneCustodyHost(p).publicState()).toMatchObject({ did: null, pending: DID });
   });
 
+  it('names an identity pending offline, when the phone cannot say whether it is in one', async () => {
+    // A phone that chose an identity and cannot reach the store answers `Unavailable`, not
+    // `NoIdentity`: the identity it made is still shown as waiting.
+    const p = plugin({
+      status: refusal('Unavailable', 'store down'),
+      pending: DID,
+      finish: refusal('Unavailable', 'store down'),
+    });
+    expect(await phoneCustodyHost(p).publicState()).toMatchObject({ did: null, pending: DID });
+
+    const nothingMade = plugin({ status: refusal('Unavailable', 'store down') });
+    const state = await phoneCustodyHost(nothingMade).publicState();
+    expect(state.blocked).toContain('store down');
+    expect(nothingMade.finishPending).not.toHaveBeenCalled();
+  });
+
   it('asks nothing of the store when no identity was made here', async () => {
     const p = plugin({ status: refusal('NoIdentity') });
     expect(await phoneCustodyHost(p).publicState()).toMatchObject({ did: null });

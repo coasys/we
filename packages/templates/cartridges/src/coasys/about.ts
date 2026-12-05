@@ -871,7 +871,7 @@ const appSection = section('app', { bgImage: APP_WASH }, [
     children: [
       {
         type: 'we-button',
-        props: { variant: 'solid', size: 'lg', onClick: { $invoke: 'shellStore.closeShellView', args: [] } },
+        props: { variant: 'solid', size: 'lg', onClick: { $invoke: 'shell.closeView', args: [] } },
         children: ['Open your spaces'],
       },
     ],

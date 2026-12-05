@@ -333,7 +333,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     const profile = identities?.get(agentId);
     // Asking is idempotent and the host deduplicates in-flight requests, so this is safe on a hot
     // path — and it is the only thing that ever triggers a fetch for a peer nobody has looked up.
-    if (!profile) identities?.fetch(agentId);
+    if (!profile) void identities?.fetch(agentId);
     return { image: profile?.avatar, hash: agentId, name: profile?.name };
   }
 

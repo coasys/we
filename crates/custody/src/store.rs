@@ -324,6 +324,10 @@ pub(crate) fn sync_dir(dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The file beside the placement markers whose exclusive lock a [`Reconnecting`] write holds
+/// from marking an item to keeping it.
+const MARKER_LOCK: &str = "platform.lock";
+
 /// The file in the custody folder whose exclusive lock a Secret Service claim holds.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const CLAIM_LOCK: &str = "secret-service.lock";
@@ -1342,6 +1346,49 @@ mod secret_service_store {
 
 // ─── macOS: the keychain ────────────────────────────────────────────────────────
 
+/// The name the item `name` waits under while another is moved over it ([`move_over`]).
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn previous_name(name: &str) -> String {
+    format!("{name}.previous")
+}
+
+/// Moves the item `from` over the item `to` in a store whose move cannot replace one (the
+/// keychain), given its `contains`, its removal of one item and its move to a free name. What
+/// `to` holds is set aside under [`previous_name`] until the move has gone through, and put
+/// back when it did not, so a move that fails costs neither item. After a stop between the two,
+/// `from` is still there and the next move finishes it.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn move_over(
+    from: &str,
+    to: &str,
+    contains: impl Fn(&str) -> Result<bool, VaultError>,
+    remove: impl Fn(&str) -> Result<(), VaultError>,
+    relabel: impl Fn(&str, &str) -> Result<(), VaultError>,
+) -> Result<(), VaultError> {
+    if !contains(from)? {
+        return Err(VaultError::NotFound);
+    }
+    let previous = previous_name(to);
+    // With nothing under `to`, what an earlier try set aside stays: it is still the last one.
+    if contains(to)? {
+        remove(&previous)?;
+        relabel(to, &previous)?;
+    }
+    if let Err(e) = relabel(from, to) {
+        if contains(&previous)? {
+            if let Err(back) = relabel(&previous, to) {
+                log::warn!("custody: an item set aside for a move was not put back: {back}");
+            }
+        }
+        return Err(e);
+    }
+    // The move went through: a leftover here is only a retired item, forgotten with `to`.
+    if let Err(e) = remove(&previous) {
+        log::warn!("custody: an item set aside for a move was not forgotten: {e}");
+    }
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
 pub use keychain_store::KeychainStore;
 
@@ -1425,7 +1472,7 @@ mod keychain_store {
         fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
             // Replacing is delete-then-add, both in the data-protection keychain: an update cannot
             // change an item's access control, and the new item must carry it.
-            self.delete(name)?;
+            remove(name)?;
             let mut options = item(name);
             options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
             set_generic_password_options(bytes, options).map_err(unavailable)
@@ -1475,7 +1522,7 @@ mod keychain_store {
         /// `SecItemAdd` as the bytes: an attribute, so it is read with no prompt ([`tag_of`]),
         /// and only this app's access group can write it.
         fn put_tagged(&self, name: &str, bytes: &[u8], tag: &ItemTag) -> Result<(), VaultError> {
-            self.delete(name)?;
+            remove(name)?;
             let mut options = item(name);
             options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
             options.set_comment(&tag_comment(tag));
@@ -1493,47 +1540,10 @@ mod keychain_store {
         }
 
         /// The staged item's account becomes the kept one's (`SecItemUpdate` of an attribute),
-        /// so the key is never read out of the keychain and the move asks for no presence.
+        /// so the key is never read out of the keychain and the move asks for no presence. An
+        /// update cannot replace an item, so the kept one is set aside first ([`move_over`]).
         fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
-            if !self.contains(from)? {
-                return Err(VaultError::NotFound);
-            }
-            self.delete(to)?;
-            let query: Vec<(CFString, CFType)> = unsafe {
-                vec![
-                    (
-                        CFString::wrap_under_get_rule(kSecClass),
-                        CFString::wrap_under_get_rule(kSecClassGenericPassword).into_CFType(),
-                    ),
-                    (
-                        CFString::wrap_under_get_rule(kSecAttrService),
-                        CFString::new(SERVICE).into_CFType(),
-                    ),
-                    (
-                        CFString::wrap_under_get_rule(kSecAttrAccount),
-                        CFString::new(from).into_CFType(),
-                    ),
-                    (
-                        CFString::wrap_under_get_rule(kSecUseDataProtectionKeychain),
-                        CFBoolean::true_value().into_CFType(),
-                    ),
-                ]
-            };
-            let change: Vec<(CFString, CFType)> = unsafe {
-                vec![(
-                    CFString::wrap_under_get_rule(kSecAttrAccount),
-                    CFString::new(to).into_CFType(),
-                )]
-            };
-            let query = CFDictionary::from_CFType_pairs(&query);
-            let change = CFDictionary::from_CFType_pairs(&change);
-            match unsafe {
-                SecItemUpdate(query.as_concrete_TypeRef(), change.as_concrete_TypeRef())
-            } {
-                0 => Ok(()),
-                ERR_SEC_ITEM_NOT_FOUND => Err(VaultError::NotFound),
-                code => Err(unavailable(Error::from_code(code))),
-            }
+            move_over(from, to, |name| self.contains(name), remove, relabel)
         }
 
         fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
@@ -1552,11 +1562,10 @@ mod keychain_store {
             }
         }
 
+        /// The item, and one a stopped [`move_over`] set aside under its name.
         fn delete(&self, name: &str) -> Result<(), VaultError> {
-            match delete_generic_password_options(item(name)) {
-                Err(e) if e.code() != ERR_SEC_ITEM_NOT_FOUND => Err(unavailable(e)),
-                _ => Ok(()),
-            }
+            remove(&previous_name(name))?;
+            remove(name)
         }
 
         fn claim_secret(&self, name: &str, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
@@ -1595,6 +1604,51 @@ mod keychain_store {
                 }),
                 code => Err(unavailable(Error::from_code(code))),
             }
+        }
+    }
+
+    /// Deletes the one item `name`; absent is not an error.
+    fn remove(name: &str) -> Result<(), VaultError> {
+        match delete_generic_password_options(item(name)) {
+            Err(e) if e.code() != ERR_SEC_ITEM_NOT_FOUND => Err(unavailable(e)),
+            _ => Ok(()),
+        }
+    }
+
+    /// The item `from` takes the free name `to`: an update of its account attribute.
+    fn relabel(from: &str, to: &str) -> Result<(), VaultError> {
+        let query: Vec<(CFString, CFType)> = unsafe {
+            vec![
+                (
+                    CFString::wrap_under_get_rule(kSecClass),
+                    CFString::wrap_under_get_rule(kSecClassGenericPassword).into_CFType(),
+                ),
+                (
+                    CFString::wrap_under_get_rule(kSecAttrService),
+                    CFString::new(SERVICE).into_CFType(),
+                ),
+                (
+                    CFString::wrap_under_get_rule(kSecAttrAccount),
+                    CFString::new(from).into_CFType(),
+                ),
+                (
+                    CFString::wrap_under_get_rule(kSecUseDataProtectionKeychain),
+                    CFBoolean::true_value().into_CFType(),
+                ),
+            ]
+        };
+        let change: Vec<(CFString, CFType)> = unsafe {
+            vec![(
+                CFString::wrap_under_get_rule(kSecAttrAccount),
+                CFString::new(to).into_CFType(),
+            )]
+        };
+        let query = CFDictionary::from_CFType_pairs(&query);
+        let change = CFDictionary::from_CFType_pairs(&change);
+        match unsafe { SecItemUpdate(query.as_concrete_TypeRef(), change.as_concrete_TypeRef()) } {
+            0 => Ok(()),
+            ERR_SEC_ITEM_NOT_FOUND => Err(VaultError::NotFound),
+            code => Err(unavailable(Error::from_code(code))),
         }
     }
 
@@ -1852,7 +1906,11 @@ impl SecretStore for PlacedStore {
     /// only by copy (both sides hold the same bytes for a sealed item).
     fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
         let from_side = self.holder(from)?.ok_or(VaultError::NotFound)?;
-        let to_side = self.side(to)?;
+        // Nothing under `to`: the item is moved where it is, wherever a new one would go now (a
+        // refresh can drop the kept key and leave a stage in a file beside a keychain that answers).
+        let Some(to_side) = self.holder(to)? else {
+            return from_side.rename(from, to);
+        };
         if std::ptr::addr_eq(from_side, to_side) {
             return from_side.rename(from, to);
         }
@@ -1893,10 +1951,17 @@ pub type Connect = Box<dyn Fn() -> Result<Box<dyn SecretStore>, VaultError> + Se
 /// connection for the next to make again.
 ///
 /// While it cannot be reached, whether it holds an item is still answered, from a marker kept
-/// beside the sealed files (`<scid>.platform`) whenever an item is put there: with a marker, the
-/// call is refused, because the key is there and only the service is missing; without one, it does
-/// not hold the item, so a computer that has no Secret Service at all keeps working from its files.
-/// A new item goes to the file only while the service cannot be reached ([`PlacedStore`]).
+/// beside the sealed files (`<scid>.platform`): with a marker, the call is refused, because the
+/// key may be there and only the service is missing; without one, it does not hold the item, so a
+/// computer that has no Secret Service at all keeps working from its files. A new item goes to the
+/// file only while the service cannot be reached ([`PlacedStore`]).
+///
+/// The marker is written, and synced to disk with its folder, before the service is asked to keep an
+/// item, and removed only once the service says the item is not there: after a write that failed,
+/// or when it is next asked. So a stop, a power loss or a reply that is lost can leave a marker with
+/// no item, never an item with no marker.
+/// Writing and removing it are done under a lock of their own ([`MARKER_LOCK`]), so one process
+/// cannot remove the mark of an item another is about to keep.
 pub struct Reconnecting {
     kind: StoreKind,
     markers: PathBuf,
@@ -1942,9 +2007,60 @@ impl Reconnecting {
         self.markers.join(format!("{}.platform", stem(name)))
     }
 
+    /// The marker of `name`, on disk when this answers: the file and the folder's entry for it are
+    /// both synced, so a power loss after the platform has the item does not take the marker.
     fn mark(&self, name: &str) -> Result<(), VaultError> {
         std::fs::create_dir_all(&self.markers).map_err(io)?;
-        std::fs::write(self.marker(name), b"").map_err(io)
+        std::fs::File::create(self.marker(name))
+            .and_then(|marker| marker.sync_all())
+            .and_then(|()| sync_dir(&self.markers))
+            .map_err(io)
+    }
+
+    fn marking<T>(&self, work: impl FnOnce() -> Result<T, VaultError>) -> Result<T, VaultError> {
+        holding_lock(&self.markers.join(MARKER_LOCK), work)?
+    }
+
+    /// `write`, which makes the item `name`, with its marker already on disk. A write that fails
+    /// takes the marker back only where the service then says nothing is kept.
+    fn placing<T>(
+        &self,
+        name: &str,
+        write: impl FnOnce(&dyn SecretStore) -> Result<T, VaultError>,
+    ) -> Result<T, VaultError> {
+        let connected = self.reach()?;
+        self.marking(|| {
+            self.mark(name)?;
+            let answer = self.on(&connected, write);
+            if answer.is_err() && matches!(connected.contains(name), Ok(false)) {
+                if let Err(e) = self.unmark(name) {
+                    log::warn!("custody: a placement marker was not removed: {e}");
+                }
+            }
+            answer
+        })
+    }
+
+    /// Brings the marker of `name` in line with what the service just answered. The answer
+    /// stands whether or not the marker could be changed.
+    fn reconcile(&self, connected: &Arc<dyn SecretStore>, name: &str, there: bool) -> bool {
+        if matches!(self.marked(name), Ok(marked) if marked == there) {
+            return there;
+        }
+        // Asked again under the lock: a write in another process may have finished since.
+        let again = self.marking(|| {
+            let there = self.on(connected, |store| store.contains(name))?;
+            if there {
+                self.mark(name)?;
+            } else {
+                self.unmark(name)?;
+            }
+            Ok(there)
+        });
+        again.unwrap_or_else(|e| {
+            log::warn!("custody: a placement marker was not brought up to date: {e}");
+            there
+        })
     }
 
     fn unmark(&self, name: &str) -> Result<(), VaultError> {
@@ -1984,9 +2100,7 @@ impl SecretStore for Reconnecting {
     }
 
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
-        let connected = self.reach()?;
-        self.on(&connected, |store| store.put(name, bytes))?;
-        self.mark(name)
+        self.placing(name, |store| store.put(name, bytes))
     }
 
     /// Marked whether this claim won or not: either way the store now keeps an item there.
@@ -1998,9 +2112,7 @@ impl SecretStore for Reconnecting {
     }
 
     fn put_tagged(&self, name: &str, bytes: &[u8], tag: &ItemTag) -> Result<(), VaultError> {
-        let connected = self.reach()?;
-        self.on(&connected, |store| store.put_tagged(name, bytes, tag))?;
-        self.mark(name)
+        self.placing(name, |store| store.put_tagged(name, bytes, tag))
     }
 
     fn tag_of(&self, name: &str) -> Result<Option<ItemTag>, VaultError> {
@@ -2011,11 +2123,11 @@ impl SecretStore for Reconnecting {
     }
 
     fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
-        let connected = self.reach()?;
         // Marked before the move, so a crash leaves a marker beside whichever name holds it.
-        self.mark(to)?;
-        self.on(&connected, |store| store.rename(from, to))?;
-        self.unmark(from)
+        self.placing(to, |store| {
+            store.rename(from, to)?;
+            self.unmark(from)
+        })
     }
 
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
@@ -2027,25 +2139,27 @@ impl SecretStore for Reconnecting {
 
     fn contains(&self, name: &str) -> Result<bool, VaultError> {
         match self.reach() {
-            Ok(connected) => self.on(&connected, |store| store.contains(name)),
+            Ok(connected) => {
+                let there = self.on(&connected, |store| store.contains(name))?;
+                Ok(self.reconcile(&connected, name, there))
+            }
             Err(why) => self.unreached(name, why, false),
         }
     }
 
     fn delete(&self, name: &str) -> Result<(), VaultError> {
         match self.reach() {
-            Ok(connected) => self.on(&connected, |store| store.delete(name))?,
-            Err(why) => self.unreached(name, why, ())?,
+            Ok(connected) => self.marking(|| {
+                self.on(&connected, |store| store.delete(name))?;
+                self.unmark(name)
+            }),
+            // Never given the item: nothing to delete, and no marker to remove.
+            Err(why) => self.unreached(name, why, ()),
         }
-        self.unmark(name)
     }
 
     fn claim_secret(&self, name: &str, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
-        // Wiped if the marker below cannot be written: the answer is the secret itself.
-        let connected = self.reach()?;
-        let kept = self.on(&connected, |store| store.claim_secret(name, bytes))?;
-        self.mark(name)?;
-        Ok(kept)
+        self.placing(name, |store| store.claim_secret(name, bytes))
     }
 
     fn reachable(&self) -> bool {
@@ -2125,6 +2239,94 @@ mod tests {
             assert!(enc_item_name(bad).is_err(), "{bad:?} refused");
         }
         assert!(enc_item_name(&"z".repeat(129)).is_err(), "too long");
+    }
+
+    /// A store whose move cannot replace an item, as the keychain: the move to a name in use
+    /// fails, and `refuse` names a (from, to) move that fails.
+    #[derive(Default)]
+    struct Slots {
+        items: Mutex<std::collections::BTreeMap<String, &'static str>>,
+        refuse: Mutex<Option<(String, String)>>,
+    }
+
+    impl Slots {
+        fn with(items: &[(&str, &'static str)]) -> Self {
+            let slots = Slots::default();
+            for (name, value) in items {
+                slots.items.lock().unwrap().insert((*name).into(), value);
+            }
+            slots
+        }
+
+        fn switch(&self, from: &str, to: &str) -> Result<(), VaultError> {
+            move_over(
+                from,
+                to,
+                |name| Ok(self.items.lock().unwrap().contains_key(name)),
+                |name| {
+                    self.items.lock().unwrap().remove(name);
+                    Ok(())
+                },
+                |from, to| {
+                    if self.refuse.lock().unwrap().as_ref() == Some(&(from.into(), to.into())) {
+                        return Err(VaultError::Unavailable("refused".into()));
+                    }
+                    let mut items = self.items.lock().unwrap();
+                    if items.contains_key(to) {
+                        return Err(VaultError::Unavailable("duplicate item".into()));
+                    }
+                    let value = items.remove(from).ok_or(VaultError::NotFound)?;
+                    items.insert(to.into(), value);
+                    Ok(())
+                },
+            )
+        }
+
+        fn all(&self) -> Vec<(String, &'static str)> {
+            let items = self.items.lock().unwrap();
+            items.iter().map(|(k, v)| (k.clone(), *v)).collect()
+        }
+    }
+
+    #[test]
+    fn a_move_over_a_kept_item_that_fails_leaves_that_item_where_it_was() {
+        let slots = Slots::with(&[("kept", "old"), ("staged", "new")]);
+        *slots.refuse.lock().unwrap() = Some(("staged".into(), "kept".into()));
+        assert!(slots.switch("staged", "kept").is_err());
+        assert_eq!(
+            slots.all(),
+            [("kept".into(), "old"), ("staged".into(), "new")]
+        );
+        *slots.refuse.lock().unwrap() = None;
+        slots.switch("staged", "kept").unwrap();
+        assert_eq!(slots.all(), [("kept".into(), "new")]);
+    }
+
+    /// A stop between setting the kept item aside and the move leaves it under the third name:
+    /// the next try puts it back if it fails again, and forgets it once it goes through.
+    #[test]
+    fn a_move_over_stopped_half_way_is_finished_or_undone_by_the_next() {
+        let slots = Slots::with(&[("kept.previous", "old"), ("staged", "new")]);
+        *slots.refuse.lock().unwrap() = Some(("staged".into(), "kept".into()));
+        assert!(slots.switch("staged", "kept").is_err());
+        assert_eq!(
+            slots.all(),
+            [("kept".into(), "old"), ("staged".into(), "new")]
+        );
+
+        let slots = Slots::with(&[("kept.previous", "old"), ("staged", "new")]);
+        slots.switch("staged", "kept").unwrap();
+        assert_eq!(slots.all(), [("kept".into(), "new")]);
+    }
+
+    #[test]
+    fn a_move_over_with_nothing_to_move_touches_nothing() {
+        let slots = Slots::with(&[("kept", "old")]);
+        assert!(matches!(
+            slots.switch("staged", "kept"),
+            Err(VaultError::NotFound)
+        ));
+        assert_eq!(slots.all(), [("kept".into(), "old")]);
     }
 
     /// A file or link planted where a fixed temp name would be is never written through: the
@@ -2623,6 +2825,186 @@ mod tests {
                 }),
             )
         }
+    }
+
+    /// A Secret Service whose next write fails, after keeping the item or without; and which
+    /// notes whether the marker was there when each write reached it.
+    #[derive(Default)]
+    struct Faulty {
+        items: MemoryStore,
+        fail: Mutex<Option<bool>>,
+        down: std::sync::atomic::AtomicBool,
+        marker: PathBuf,
+        marked_at_write: Mutex<Vec<bool>>,
+    }
+
+    struct FaultySession(Arc<Faulty>);
+
+    impl SecretStore for FaultySession {
+        fn kind(&self) -> StoreKind {
+            StoreKind::SecretService
+        }
+        fn kind_of(&self, _: &str) -> Result<StoreKind, VaultError> {
+            Ok(StoreKind::SecretService)
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            let marked = self.0.marker.exists();
+            self.0.marked_at_write.lock().unwrap().push(marked);
+            match self.0.fail.lock().unwrap().take() {
+                None => self.0.items.put(name, bytes),
+                Some(kept) => {
+                    if kept {
+                        self.0.items.put(name, bytes)?;
+                    }
+                    Err(VaultError::Unavailable("the reply was lost".into()))
+                }
+            }
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            self.0.items.get(name)
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.0.items.contains(name)
+        }
+        fn delete(&self, name: &str) -> Result<(), VaultError> {
+            self.0.items.delete(name)
+        }
+        fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError> {
+            self.0.items.claim_public(name, bytes)
+        }
+        fn claim_secret(&self, name: &str, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+            self.0.items.claim_secret(name, bytes)
+        }
+    }
+
+    fn faulty(markers: &std::path::Path, name: &str) -> (Arc<Faulty>, Reconnecting) {
+        let service = Arc::new(Faulty {
+            marker: markers.join(format!("{}.platform", stem(name))),
+            ..Faulty::default()
+        });
+        let reached = service.clone();
+        let store = Reconnecting::new(
+            StoreKind::SecretService,
+            markers,
+            Box::new(move || {
+                if reached.down.load(std::sync::atomic::Ordering::SeqCst) {
+                    return Err(VaultError::Unavailable("no Secret Service".into()));
+                }
+                Ok(Box::new(FaultySession(reached.clone())) as Box<dyn SecretStore>)
+            }),
+        );
+        (service, store)
+    }
+
+    /// The same folder and service as a later process finds them while the service is down.
+    fn later_down(service: &Arc<Faulty>, markers: &std::path::Path) -> Reconnecting {
+        service
+            .down
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        Reconnecting::new(
+            StoreKind::SecretService,
+            markers,
+            Box::new(|| Err(VaultError::Unavailable("no Secret Service".into()))),
+        )
+    }
+
+    /// The marker is on disk before the platform is asked to keep the item, so a stop at any
+    /// point after leaves the item refused, not absent, while the service is down.
+    #[test]
+    fn a_placement_is_marked_before_the_secret_service_keeps_the_item() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = staged_name("QmScid");
+        let (service, store) = faulty(dir.path(), &name);
+        store.put(&name, b"sealed").unwrap();
+        assert_eq!(*service.marked_at_write.lock().unwrap(), [true]);
+    }
+
+    /// The marker has to be on disk, not only written, before the platform is asked: where it
+    /// cannot be synced the item is not sent at all. A folder that can be written and not opened
+    /// takes the marker and refuses the sync (not for root, which opens it anyway).
+    #[cfg(unix)]
+    #[test]
+    fn an_item_is_not_sent_to_the_platform_while_its_marker_cannot_be_synced() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let markers = dir.path().join("custody");
+        std::fs::create_dir(&markers).unwrap();
+        let name = staged_name("QmScid");
+        let (service, store) = faulty(&markers, &name);
+        let mode = |m| std::fs::set_permissions(&markers, std::fs::Permissions::from_mode(m));
+        mode(0o300).unwrap();
+        if std::fs::File::open(&markers).is_ok() {
+            mode(0o700).unwrap();
+            return;
+        }
+        let answer = store.put(&name, b"sealed");
+        mode(0o700).unwrap();
+        assert!(answer.is_err());
+        assert!(service.marked_at_write.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_write_that_kept_the_item_and_then_failed_leaves_it_marked() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = staged_name("QmScid");
+        let (service, store) = faulty(dir.path(), &name);
+        *service.fail.lock().unwrap() = Some(true);
+        assert!(store.put(&name, b"sealed").is_err());
+        assert!(later_down(&service, dir.path()).contains(&name).is_err());
+    }
+
+    #[test]
+    fn a_write_that_kept_nothing_leaves_no_mark() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = staged_name("QmScid");
+        let (service, store) = faulty(dir.path(), &name);
+        *service.fail.lock().unwrap() = Some(false);
+        assert!(store.put(&name, b"sealed").is_err());
+        assert!(!later_down(&service, dir.path()).contains(&name).unwrap());
+    }
+
+    /// A stop after the mark and before the item: the service's next answer clears it.
+    #[test]
+    fn a_mark_with_no_item_is_cleared_once_the_secret_service_answers() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = staged_name("QmScid");
+        let (service, store) = faulty(dir.path(), &name);
+        std::fs::write(&service.marker, b"").unwrap();
+        assert!(!store.contains(&name).unwrap());
+        assert!(!later_down(&service, dir.path()).contains(&name).unwrap());
+    }
+
+    /// An item the service holds with no mark beside it is marked when it is next asked about.
+    #[test]
+    fn an_item_found_in_the_secret_service_is_marked() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = item_name("QmScid");
+        let (service, store) = faulty(dir.path(), &name);
+        service.items.put(&name, b"sealed").unwrap();
+        assert!(store.contains(&name).unwrap());
+        assert!(later_down(&service, dir.path()).contains(&name).is_err());
+    }
+
+    /// A stage kept in a file, nothing in the kept slot, and a keychain that answers: the
+    /// promote stays in the file, where the key is.
+    #[test]
+    fn a_staged_key_with_nothing_kept_is_promoted_where_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let keychain = Arc::new(MemoryStore::as_kind(StoreKind::Keychain));
+        let placed = PlacedStore::new(
+            Box::new(FileStore::new(dir.path())),
+            Some(Box::new(keychain.clone())),
+            dir.path().join(PLACEMENT_LOCK),
+        );
+        let (staged, kept) = (staged_name("QmScid"), item_name("QmScid"));
+        FileStore::new(dir.path()).put(&staged, b"sealed").unwrap();
+        placed.rename(&staged, &kept).unwrap();
+        assert_eq!(
+            FileStore::new(dir.path()).get(&kept).unwrap().as_deref(),
+            Some(&b"sealed"[..])
+        );
+        assert!(!placed.contains(&staged).unwrap());
+        assert!(!keychain.contains(&kept).unwrap());
     }
 
     #[test]

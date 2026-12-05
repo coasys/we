@@ -464,6 +464,9 @@ describe('the identity window', () => {
     expect(pending.lead).toContain('The store did not answer.');
     expect(pending.lead).toContain('Your identity and master key are saved on this phone.');
     expect(pending.lead).toContain("You don't need your recovery phrase.");
+    // Opening the app publishes nothing on a phone: only this page can.
+    expect(pending.lead).not.toContain('next time it opens');
+    expect(pending.lead).toContain('To publish it later, choose Create new identity.');
     const unmade = heading({ screen: 'make-stopped', reason: 'Offline.', pending: false }, 'phone');
     expect(unmade.title).toBe('Identity not created');
     expect(unmade.lead).toContain('Nothing was published.');

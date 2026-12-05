@@ -1,6 +1,6 @@
 /**
- * Where the agent is: the space on screen and its record, followed live; its collection and
- * landmarks; the address a space is reached at, and going to one — from the sidebar, a record
+ * Where the agent is: the space on screen and its record — the spaces list's row at once, then
+ * followed live; its collection and landmarks; the address a space is reached at, and going to one — from the sidebar, a record
  * reference, a pasted link or the browser's own back and forward. Part of `SpaceStore` — see
  * `../SpaceStore.ts`.
  *
@@ -9,6 +9,8 @@
  */
 import { trace } from '@we/backend-shared';
 import { getEntityForDataset, Space, SpaceLandmark } from '@we/entities';
+import type { Accessor } from '@we/reactivity';
+import { type SpaceGate, spaceGateFor } from '@we/schema-shared';
 
 import { callParamToWrite } from '../../callOnScreen';
 import { datasetAddressedBy } from '../../datasetIdentity';
@@ -17,10 +19,10 @@ import { followLive } from '../../followLive';
 import { addressHref, originOf } from '../../originOf';
 import { pageOfPart } from '../../partPage';
 import { resolveRecordRef } from '../../recordNavigation';
-import { provideModuleHostServices } from '../../registries/moduleHostServices';
+import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { moduleRegistry } from '../../registries/moduleRegistry';
-import { landmarksByName, readSpaceLandmarks, readSpaceRoot, seedSpaceRoot } from '../../spaceLandmarks';
-import { isSpaceSelf, spaceSelfWhere, withFields } from '../../spaceSync';
+import { landmarksByName, readSpaceLandmarks } from '../../spaceLandmarks';
+import { relationId, spaceRowQuery } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
 import type { RouteStore } from '../RouteStore';
 import type { ShellStore } from '../ShellStore';
@@ -31,18 +33,17 @@ import { sharedIdOf } from './joining';
 import type { SpaceModules } from './modules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
-import type { SpaceWrites } from './writes';
+import type { SpaceRow } from './types';
 
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
   templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate'>;
-  shellStore: Pick<ShellStore, 'activeShellView' | 'closeShellView' | 'provideSpaceGate'>;
-  spaces: Pick<SpaceList, 'holdSpace' | 'onRemoved'> & {
-    members: Pick<SpaceList['members'], 'mySpaces' | 'orderedSidebarItems'>;
-  };
-  writes: Pick<SpaceWrites, 'pendingSaves'>;
-  /** The space on screen, which this part fills from the live read. */
-  onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showPushed'>;
+  shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
+  spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'>;
+  /** The person's list of spaces, which a module asks a space's name and picture of by its address. */
+  spaceRows: Accessor<SpaceRow[]>;
+  /** The space on screen, which this part fills: from the list's row, then from the live read. */
+  onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
   modules: Pick<SpaceModules, 'usesSectionsFor' | 'installedModules'> & {
     members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
@@ -58,133 +59,72 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     templateStore,
     shellStore,
     spaces,
-    writes,
+    spaceRows,
     onScreen,
     modules,
   } = deps;
-  const { memo, effect, untrack, batch, onCleanup } = reactivity;
-  const { pendingSaves } = writes;
+  const { memo, effect, untrack, batch } = reactivity;
 
-  const { currentSpace, showPushed } = onScreen;
+  const { currentSpace, showRead, showSeeded } = onScreen;
   const sections = {
     routableViews: modules.members.routableViews,
     spaceViews: modules.members.spaceViews,
     usesSectionsFor: modules.usesSectionsFor,
   };
 
-  // Subscribe to current space data reactively whenever the dataset changes.
-  // include: { location: true } so AboutRoute can access location without a separate query.
+  /*
+    The space on screen's record, whenever the dataset changes: the row the spaces list holds for it
+    at once, then the space's own live read — the same question as the list's part for it
+    (`spaceRowQuery`), so one subscription at the backend. Shown at once, the space's name, pictures
+    and collection are there from the first frame, and the Feed starts from that collection rather
+    than waiting for the read. A space the list holds no row for shows nothing until the read answers;
+    the space being left is never shown under the new one's address.
+  */
   effect(() => {
     const ds = datasetStore.currentDataset();
     if (!ds || !datasetStore.isWeSpace()) {
-      showPushed(null);
+      showRead(null);
       return;
     }
-    // `taskStates` too: the order of the space's states rides on the same record — see the effect
-    // beside `loadTaskStateOrder`.
-    const live = Space.query(ds.handle, {
-      where: spaceSelfWhere(ds),
-      include: { location: true, taskStates: true },
-    });
-    const handleResult = (results: Space[]) => {
-      const row = results[0] ?? null;
-      // An interpretation list still being saved stays shown over the row the record last took,
-      // which is the older list until the write lands.
-      const pending = row ? pendingSaves(ds) : {};
-      const space = row && Object.keys(pending).length ? withFields(row, pending) : row;
-      showPushed(space);
-    };
-    followLive(reactivity, live, {
+    untrack(() => showSeeded(spaces.listedRow(ds) ?? null));
+    // An operation's write to the record is drawn by this read from the moment it is invoked.
+    followLive(reactivity, Space.query(ds.handle, spaceRowQuery(ds)), {
       store: 'SpaceStore',
       what: 'the space on screen',
-      apply: handleResult,
-      // Never told after a switch, so the old effect cannot clear the new space.
-      settled: (loaded) => {
-        if (!loaded) showPushed(null);
-      },
+      apply: (results: Space[]) => showRead(results[0] ?? null),
+      /*
+        A read that could not open is answered from the stored record, read once. The list's row is
+        not enough: its part for the space on screen asks this same question, so when this cannot
+        open neither can that, and a space whose part was live from the start has no row to fall back
+        on. The read goes on being followed, and its page replaces this when it answers.
+      */
+      stored: { read: () => Space.findAll(ds.handle, spaceRowQuery(ds)) },
     });
-  });
-
-  // The space list follows the read above, for the space on screen — see `SpaceList.holdSpace`.
-  effect(() => {
-    const space = currentSpace();
-    const ds = untrack(datasetStore.currentDataset);
-    if (!space || !ds || !isSpaceSelf(space, ds)) return;
-    spaces.holdSpace(space, ds);
   });
 
   /*
     ── The space's structure ────────────────────────────────────────────────────────────────────
 
-    Its collection and its landmarks, read on entering the space. Both are written once, at the create
-    press, so there is nothing to follow live: a landmark somebody adds later is picked up on the next
-    entry. `root` is read through the relation and never by looking for "the collection of kind
-    space", which is the read a second one would silently split.
+    Its collection, which is its record's (`Space.root`): read through the relation, and never by
+    looking for "the collection of kind space", which is the read a second one would silently split.
 
-    Two landmarks of one name are not prevented — landmarks are written at creation, by one person — and the
-    newest wins. A landmark whose record has since been deleted still reads here; a template reading it
-    finds nothing at that id and treats it as absent, which is what it must do for a missing landmark
-    anyway.
+    Its landmarks, read on entering the space and followed. Two landmarks of one name are not
+    prevented — landmarks are written at creation, by one person — and the newest wins. A landmark
+    whose record has since been deleted still reads here; a template reading it finds nothing at that
+    id and treats it as absent, which is what it must do for a missing landmark anyway.
   */
-  const [spaceRoot, setSpaceRoot] = distinctSignal(reactivity, '');
+  /**
+   * The id of the space on screen's collection — the one everything top-level hangs off — off its
+   * record, so the list's row from the first frame. '' outside a space, and until its record is there.
+   * The host's own: a template reads it off the record, `spaceSettings.currentSpace.root`.
+   */
+  const spaceRoot = memo(() => relationId(currentSpace()?.root));
   const [spaceLandmarks, setSpaceLandmarks] = reactivity.signal<Record<string, string>>({});
   /**
    * The landmarks have answered for the space on screen. Its own flag, set with them, so a template
-   * asking "is there a board?" never hears "no" before they are in — `root` arrives first.
+   * asking "is there a board?" never hears "no" before they are in.
    */
   const [landmarksLoaded, setLandmarksLoaded] = distinctSignal(reactivity, false);
-  /** `root` has answered for the space on screen. See the interface. */
-  const [rootLoaded, setRootLoaded] = distinctSignal(reactivity, false);
-  // The collection to modules too, so the Feed starts from this answer rather than reading the space
-  // record again for it.
-  onCleanup(provideModuleHostServices({ spaceRoot: () => spaceRoot() }));
-  /**
-   * Read the space collection and the landmarks again — after an action made a record the space's.
-   * The watch on entering reads the collection only (`landmarks: false`): its first result is the
-   * landmarks.
-   */
-  async function reloadSpaceStructure(landmarks = true): Promise<void> {
-    const ds = datasetStore.currentDataset();
-    const dataset = ds?.handle;
-    if (!ds || !dataset || !datasetStore.isWeSpace()) return;
-    const here = () => datasetStore.currentDataset()?.id === ds.id; // not navigated away while loading
-    /*
-      The list has read this space's row, and that row carries its collection's id, so the collection
-      is known without asking — the read below answers from it. The two reads are independent and run
-      together; each is set the moment it is in. The Feed and every channel branch wait on `root`,
-      and only a template asking about a landmark waits on the landmarks, through `landmarksLoaded`.
-    */
-    seedSpaceRoot(
-      dataset,
-      untrack(spaces.members.mySpaces).find((space) => isSpaceSelf(space, ds)),
-    );
-    const root = readSpaceRoot(dataset).then(
-      (space) => {
-        if (!here()) return;
-        batch(() => {
-          setSpaceRoot(space?.root ?? '');
-          setRootLoaded(true);
-        });
-      },
-      (error: unknown) => {
-        // Answered, if with nothing: a template waiting on it shows the space without a collection
-        // rather than waiting for ever. The landmark watch reads it again when it next pushes.
-        if (here()) setRootLoaded(true);
-        throw error;
-      },
-    );
-    const landmarkRead = landmarks
-      ? readSpaceLandmarks(dataset).then((found) => {
-          if (!here()) return;
-          batch(() => {
-            setSpaceLandmarks(found);
-            setLandmarksLoaded(true);
-          });
-        })
-      : Promise.resolve();
-    const failed = (await Promise.allSettled([root, landmarkRead])).find((r) => r.status === 'rejected');
-    if (failed) console.warn('SpaceStore: could not read the space’s collection and landmarks', failed.reason);
-  }
   /*
     Read on entering the space, then follow its landmarks.
 
@@ -195,35 +135,23 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   effect(() => {
     const dataset = datasetStore.currentDataset()?.handle;
     const weSpace = datasetStore.isWeSpace();
-    setSpaceRoot('');
-    // Nothing to wait for outside a WE space: its root is '' and stays so.
-    setRootLoaded(!(dataset && weSpace));
     setSpaceLandmarks({});
     setLandmarksLoaded(false);
-    /*
-      The pushed rows are the landmarks, whole: the same query `readSpaceLandmarks` makes. Only a space
-      whose collection was not there yet when it was read — a starter still writing — is read again,
-      since the collection is not what this query watches.
-    */
-    if (dataset && weSpace) {
-      // Its first result is the landmarks as they are now; a change after that is applied as it comes.
-      // A watch that never opened has nothing else answering for the landmarks, so they are read once;
-      // the space's collection is read by the `reloadSpaceStructure(false)` below.
-      followLive(reactivity, SpaceLandmark.query(dataset, {}), {
-        store: 'SpaceStore',
-        what: 'the space’s landmarks',
-        map: landmarksByName,
-        apply: (landmarks, opened) => {
-          if (!opened && !untrack(spaceRoot)) return void reloadSpaceStructure();
-          batch(() => {
-            setSpaceLandmarks(landmarks);
-            setLandmarksLoaded(true);
-          });
-        },
-        stored: { read: () => readSpaceLandmarks(dataset) },
-      });
-    }
-    void untrack(() => reloadSpaceStructure(false));
+    if (!dataset || !weSpace) return;
+    // Its first result is the landmarks as they are now; a change after that is applied as it comes.
+    // A watch that never opened has nothing else answering for the landmarks, so they are read once.
+    followLive(reactivity, SpaceLandmark.query(dataset, {}), {
+      store: 'SpaceStore',
+      what: 'the space’s landmarks',
+      map: landmarksByName,
+      apply: (landmarks) => {
+        batch(() => {
+          setSpaceLandmarks(landmarks);
+          setLandmarksLoaded(true);
+        });
+      },
+      stored: { read: () => readSpaceLandmarks(dataset) },
+    });
   });
 
   /**
@@ -269,14 +197,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     */
     const segs = routeStore.segments();
     if (
-      shellStore.activeShellView() &&
+      shellStore.activeView() &&
       !view &&
       ds &&
       datasetStore.currentDataset()?.id === ds.id &&
       segs[0] === 'space' &&
       datasetAddressedBy(ds, segs[1] ?? '')
     ) {
-      shellStore.closeShellView();
+      shellStore.closeView();
       return;
     }
 
@@ -334,7 +262,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       `openRecordRef`'s is a host route rather than a section.
     */
     const section = view ?? (ds && !sections.usesSectionsFor(ds.id) ? '' : carried);
-    shellStore.closeShellView();
+    shellStore.closeView();
     /*
       Back where you were in it, when you have been in it this session and are arriving from somewhere
       else — see `lastPlaceInSpace`. Not for the space already on screen, where a click is the way to
@@ -441,6 +369,24 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     return !datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1]));
   });
 
+  /*
+    What stands at the address while the space there cannot be drawn — the host's gate, and which of
+    its two cases, or nothing yet. The rule is `spaceGateFor`'s, so another host draws the same thing
+    at the same moment; this only says what WE knows. The dataset on screen is whichever is current,
+    as the space's routes draw it: during a switch it is still the last one, which keeps the space
+    drawn rather than flashing the gate between two spaces.
+  */
+  const spaceGate = memo<SpaceGate>(() => {
+    const segs = routeStore.segments();
+    const current = datasetStore.currentDataset();
+    return spaceGateFor({
+      segments: segs,
+      heldKnown: datasetStore.datasetsLoaded(),
+      held: !!segs[1] && datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1])),
+      ...(current ? { onScreen: { weSpace: datasetStore.isWeSpace() } } : {}),
+    });
+  });
+
   // Resolve the route segment to a local dataset whenever the route changes.
   // Handles deep links, page refresh, and browser back/forward navigation.
   // For intentional navigation via navigateToSpace, this becomes a no-op
@@ -481,13 +427,13 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       return now[0] === 'space' && datasetAddressedBy(ds, now[1] ?? '');
     };
     void (async () => {
-      const started = performance.now();
+      const started = platform.elapsed();
       await templateStore.preloadSpaceTemplates(ds);
       // Its own line because the switch waits on it: a space's templates are file-storage reads.
       trace('dataset', 'switch:templates', {
         dataset: ds.id,
-        ms: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        ms: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
       await datasetStore.switchDataset(ds.id, { stillWanted: stillAddressed });
     })();
@@ -551,9 +497,10 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   });
 
   /*
-    Lend modules the ability to name a space and to go to one.
+    What modules borrow of this part: the space's collection, and the ability to name a space and to
+    go to one. Returned, and registered by the composition (`wireHost`).
 
-    Published from here because this is the store that holds both halves — the names and pictures the
+    Lent from here because this is the store that holds both halves — the names and pictures the
     sidebar renders, and `navigateToSpace`. A module needs them now that its state can outlive the
     space on screen: a call the user has walked away from has to be able to say which space it is in
     and offer the way back, and before that "the space" was always the one being looked at.
@@ -562,116 +509,115 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     and a sidebar row holding its bare shared id are the same space — the comparison this store already has to
     make everywhere else.
   */
-  onCleanup(
-    provideModuleHostServices({
-      /*
-        The call the address names — published here because this is a store that reads routes and a
-        module is not.
+  const moduleHostServices: ModuleHostServices = {
+    // The collection, off the space on screen's record — the list's row from the first frame — so
+    // the Feed starts from it rather than reading the record again.
+    spaceRoot: () => spaceRoot(),
+    /*
+      The call the address names — published here because this is a store that reads routes and a
+      module is not.
 
-        The param rather than anything derived: it is what a reload restores and what a pasted link
-        carries, which is the whole reason a module cannot hold this itself. Empty reads as null, so
-        "no call named" and "named nothing" are the same answer rather than an empty string a caller
-        might act on.
-      */
-      callOnScreen: () => routeStore.params().call || null,
-      // The write half, for the moment this agent joins a call — see `callParamToWrite` for when it
-      // writes. Replaces rather than pushes: joining a call is not a page somebody navigated to.
-      showCallOnScreen: (recordId, datasetUri) => {
-        const value = callParamToWrite({
-          segments: routeStore.segments(),
-          current: routeStore.params().call || null,
-          recordId,
-          datasetUri,
-          spaceIdOf: sharedIdOf,
-        });
-        if (value) routeStore.setParam('call', value);
+      The param rather than anything derived: it is what a reload restores and what a pasted link
+      carries, which is the whole reason a module cannot hold this itself. Empty reads as null, so
+      "no call named" and "named nothing" are the same answer rather than an empty string a caller
+      might act on.
+    */
+    callOnScreen: () => routeStore.params().call || null,
+    // The write half, for the moment this agent joins a call — see `callParamToWrite` for when it
+    // writes. Replaces rather than pushes: joining a call is not a page somebody navigated to.
+    showCallOnScreen: (recordId, datasetUri) => {
+      const value = callParamToWrite({
+        segments: routeStore.segments(),
+        current: routeStore.params().call || null,
+        recordId,
+        datasetUri,
+        spaceIdOf: sharedIdOf,
+      });
+      if (value) routeStore.setParam('call', value);
+    },
+    /*
+      A module's part, on the page of this space that draws it: the template as written, and the
+      sections this space's navigation lists — see `pageOfPart`. Fresh: `pageOfPart` answers for the
+      page as it draws with nothing in its query, so the address is that page with none. Restoring
+      the query last used there could land on another view of that page — a channel or a canvas
+      named in the query, which draws something else — or, from that view, not move at all.
+    */
+    showPart: (part: string) => {
+      const base = spacePath();
+      if (!base) return false;
+      const page = pageOfPart(templateStore.currentTemplate, sections.spaceViews(), part);
+      if (page === null) return false;
+      routeStore.navigate(page ? `${base}/${page}` : base, { fresh: true });
+      return true;
+    },
+    datasets: {
+      get: (uri: string) => {
+        const id = sharedIdOf(uri);
+        if (!id) return undefined;
+        const row = spaceRows().find((r) => r.spaceId === id || r.id === id);
+        return row ? { name: row.name, avatar: row.avatar || undefined } : undefined;
+      },
+      open: (uri: string) => {
+        const id = sharedIdOf(uri);
+        if (id) void navigateToSpace(id);
       },
       /*
-        A module's part, on the page of this space that draws it: the template as written, and the
-        sections this space's navigation lists — see `pageOfPart`. Fresh: `pageOfPart` answers for the
-        page as it draws with nothing in its query, so the address is that page with none. Restoring
-        the query last used there could land on another view of that page — a channel or a canvas
-        named in the query, which draws something else — or, from that view, not move at all.
-      */
-      showPart: (part: string) => {
-        const base = spacePath();
-        if (!base) return false;
-        const page = pageOfPart(templateStore.currentTemplate, sections.spaceViews(), part);
-        if (page === null) return false;
-        routeStore.navigate(page ? `${base}/${page}` : base, { fresh: true });
-        return true;
-      },
-      datasets: {
-        get: (uri: string) => {
-          const id = sharedIdOf(uri);
-          if (!id) return undefined;
-          const item = spaces.members.orderedSidebarItems().find((row) => row.spaceId === id || row.uuid === id);
-          return item ? { name: item.name, avatar: item.avatar } : undefined;
-        },
-        open: (uri: string) => {
-          const id = sharedIdOf(uri);
-          if (id) void navigateToSpace(id);
-        },
-        /*
-          Removal, as an event, so a module can end what belongs to a dataset that is gone.
+        Removal, as an event, so a module can end what belongs to a dataset that is gone.
 
-          Translated from the dataset id `onDatasetRemoved` reports into the uri a module actually
-          holds — a call anchors on `Focus.datasetUri`, which is the dataset's own `sharedUri`, and the
-          two are different strings for the same space. By the time the removal is heard the dataset
-          has left the list, so the uri is the one remembered while it was held (`heldUris`). A
-          personal space has no uri and no module anchors to one, so answering nothing for it is
-          right rather than a gap.
-        */
-        onRemoved: (cb: (datasetUri: string) => void) =>
-          spaces.onRemoved((uuid) => {
-            const uri = heldUris.get(uuid);
-            if (uri) cb(uri);
-          }),
-        // The host parses the reference and knows where a record's page is; a module holding one
-        // should not have to restate either. See `ModuleDatasetAccess.openRef`.
-        openRef: (ref: string) => void openRecordRef(ref),
-      },
-    }),
-  );
+        Translated from the dataset id `onDatasetRemoved` reports into the uri a module actually
+        holds — a call anchors on `Focus.datasetUri`, which is the dataset's own `sharedUri`, and the
+        two are different strings for the same space. By the time the removal is heard the dataset
+        has left the list, so the uri is the one remembered while it was held (`heldUris`). A
+        personal space has no uri and no module anchors to one, so answering nothing for it is
+        right rather than a gap.
+      */
+      onRemoved: (cb: (datasetUri: string) => void) =>
+        spaces.onRemoved((uuid) => {
+          const uri = heldUris.get(uuid);
+          if (uri) cb(uri);
+        }),
+      // The host parses the reference and knows where a record's page is; a module holding one
+      // should not have to restate either. See `ModuleDatasetAccess.openRef`.
+      openRef: (ref: string) => void openRecordRef(ref),
+    },
+  };
 
   /*
-    Tell the shell which dataset is on screen, for the instances bound to one — a space chat shows
-    only while its space is current. Injected because `ShellStore` is composed before the store that
-    knows.
+    Which dataset is on screen, for the shell's instances bound to one — a space chat shows only
+    while its space is current. Lent, and handed to the shell by the composition, because
+    `ShellStore` is composed before the store that knows.
 
     A chat is bound to the *local* dataset id, not `Space.uuid` — that field is the creator's own
     local uuid, synced verbatim into every member's copy (see `spaceSelfWhere`). On a joined space it
     names a dataset this device does not hold, so a gate on it would hide the chat of every member but
     the creator, and the chat it did open would pin a session to nobody's dataset.
   */
-  shellStore.provideSpaceGate((datasetId: string) => datasetStore.currentDataset()?.id === datasetId);
+  const datasetOnScreen = (datasetId: string) => datasetStore.currentDataset()?.id === datasetId;
 
   const members: Pick<
     SpaceStore,
     | 'currentSpace'
     | 'spacePath'
     | 'routeSpaceUnjoined'
+    | 'spaceGate'
     | 'foreignSpacePrefill'
-    | 'root'
     | 'landmarks'
     | 'landmarksLoaded'
-    | 'rootLoaded'
     | 'navigateToSpace'
     | 'openRecordRef'
   > = {
     currentSpace,
     spacePath,
     routeSpaceUnjoined,
+    spaceGate,
     foreignSpacePrefill,
-    root: spaceRoot,
     landmarks: spaceLandmarks,
     landmarksLoaded,
-    rootLoaded,
     navigateToSpace,
     openRecordRef,
   };
 
-  return { members, reloadSpaceStructure };
+  return { members, root: spaceRoot, moduleHostServices, datasetOnScreen };
 }
 
 export type SpaceNavigation = ReturnType<typeof createSpaceNavigation>;

@@ -14,7 +14,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
  * - the connection that could not be made, or the list of places that could not be read, with why
  *   and a way on: each place to connect to again, or "Try again" where there is none.
  *
- * Read against `baseStore` alone, at the chrome tier (`BaseApp`).
+ * Read against `baseStore` alone, at `BASE_TIER` (`BaseApp`).
  */
 
 const centred = (children: SchemaNode[]): SchemaNode => ({

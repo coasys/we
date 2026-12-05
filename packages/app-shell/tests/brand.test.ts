@@ -5,6 +5,7 @@
  */
 import { deviceAppOf, resolveAppTheme, resolveFace, svgDataUrl } from '@shared/bundles/brand';
 import { forgetDeviceApp, readDeviceApp, writeDeviceApp } from '@shared/bundles/deviceApp';
+import { createTestPlatform } from '@shared/platform/testPlatform';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const coasys = { bundleId: 'coasys', brand: { name: 'Coasys', mark: '<svg/>' }, bootScreen: { type: 'Column' } };
@@ -85,16 +86,18 @@ describe('the app’s own theme', () => {
 });
 
 describe('what the device keeps', () => {
-  afterEach(() => forgetDeviceApp());
+  // The device's storage, as the platform hands it to the stores.
+  const storage = createTestPlatform().storage;
+  afterEach(() => forgetDeviceApp(storage));
 
   it('reads back what was written, and nothing written in another shape', () => {
-    expect(readDeviceApp()).toBeNull();
-    writeDeviceApp(deviceAppOf(coasys, []));
-    expect(readDeviceApp()).toEqual({ v: 1, ...coasys });
-    localStorage.setItem('we:device-app', JSON.stringify({ v: 9, bundleId: 'x' }));
-    expect(readDeviceApp()).toBeNull();
-    localStorage.setItem('we:device-app', '{not json');
-    expect(readDeviceApp()).toBeNull();
+    expect(readDeviceApp(storage)).toBeNull();
+    writeDeviceApp(storage, deviceAppOf(coasys, []));
+    expect(readDeviceApp(storage)).toEqual({ v: 1, ...coasys });
+    storage.setItem('we:device-app', JSON.stringify({ v: 9, bundleId: 'x' }));
+    expect(readDeviceApp(storage)).toBeNull();
+    storage.setItem('we:device-app', '{not json');
+    expect(readDeviceApp(storage)).toBeNull();
   });
 
   it('keeps the app’s themes whole, so the sign-in screen can wear one nobody has loaded', () => {

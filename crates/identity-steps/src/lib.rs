@@ -31,7 +31,7 @@ pub mod words;
 pub use epoch::{recover_lost_epoch, words_make_current_master, EpochRecovery};
 pub use make::MakeWords;
 pub use notes::{handed_over, joined, key_ids};
-pub use publish::{own_pending, refused_for_good, PublishError, PublishGate, Refused};
+pub use publish::{own_pending, refused_for_good, Held, PublishError, PublishGate, Refused};
 pub use restore::{
     enrol_again, finish_restore, listed, lock_out_of, record_note, revoke_again, RestoreDevice,
 };

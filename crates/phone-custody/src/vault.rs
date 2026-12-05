@@ -16,8 +16,8 @@
 //! biometric) and answers the index only when the tag covers the entry exactly as the file has
 //! it. An open of the seed checks the key it opens to against the public key the tag covers.
 //!
-//! Every write is whole or not at all, as the key file's: the vault's order (store the key, then
-//! acknowledge the inbox message, then write the record) leaves a crash between two steps to be
+//! Every write is whole or not at all, as the key file's: a take's order (store the key, then
+//! write the record, then acknowledge the inbox message) leaves a crash between two steps to be
 //! retried from the inbox.
 //!
 //! **One lock, one file, every handle.** The phone runs parallel native calls, each with its own
@@ -36,7 +36,9 @@
 //! master key was served with ([`Vault::head_used`]): they only rise. Beside them, each
 //! **signed key-log event not yet seen in a served log** ([`Vault::keep_publish`]), one per
 //! identity, with whether the store refused it, so that no later start sends a refused one
-//! again. Each device's **custody note** per identity is there too, as the client's
+//! again. Keeping an event and noting a head are compare-and-sets under that lock: `false`, and
+//! nothing changed, when another flow's event or head got there first. Each device's **custody
+//! note** per identity is there too, as the client's
 //! serde JSON, never read here: a swap compares the whole note (every layer of its stack) with
 //! the one expected and writes the file only when they match; the note of the vault itself
 //! (`VAULT_NOTE`, key id `"vault"`) is kept the same way, since key ids are never read here. And
@@ -58,8 +60,10 @@
 //! missing while the file stays, is an error on every operation, never an empty start: the way
 //! back is explicit — [`PhoneVault::recover_custody_epoch`] for an epoch (a fresh incarnation,
 //! so no epoch read before the loss repeats) and [`Vault::record_seen_reset`] for a record
-//! mark. A lost head mark has no way back, as on the desktop: the flows that hand out trust
-//! stop for that identity. The
+//! mark. A restore reads which identities the person chose from a lost file as none, before it
+//! has the words, and counts the identity's epoch again before it writes anything. A lost head
+//! mark has no way back, as on the desktop: the flows that hand out trust stop for that
+//! identity. The
 //! note is written after the file that earns it (a crash between the two leaves an entry that
 //! is there and not yet noted, which reads as it is and is noted under the lock by the next
 //! operation that relies on it), and a noted identity is never dropped: a forgotten key's
@@ -74,8 +78,8 @@
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::ThreadId;
 
 use ad4m_identity_client::vault::KeySigner;
 use ad4m_identity_client::{
@@ -336,6 +340,11 @@ struct Note {
     note: serde_json::Value,
 }
 
+/// Whether `event` is the one at `place`: its seq and event hash.
+fn is_at(event: &Event, place: &Head) -> bool {
+    event.seq == place.seq && event_hash(event).ok().as_ref() == Some(&place.hash)
+}
+
 /// What the folder noted the file has held (`custody-metadata.json`): that the file was
 /// written, and the identities an epoch, a record mark or a vault id was written for. Written after the
 /// file that earns the note; a noted identity is never dropped from it.
@@ -536,9 +545,7 @@ impl MasterFile {
     fn publish_at(&self, scid: &str, place: &Head) -> Result<Option<usize>, VaultError> {
         Ok(self
             .publish_of(scid)?
-            .filter(|(_, event)| {
-                event.seq == place.seq && event_hash(event).ok().as_ref() == Some(&place.hash)
-            })
+            .filter(|(_, event)| is_at(event, place))
             .map(|(i, _)| i))
     }
 
@@ -598,6 +605,22 @@ struct Held<'a> {
     marker: Marker,
 }
 
+/// The person's agreement to weak protection, while it holds
+/// ([`PhoneVault::allow_weak_protection`]).
+pub struct WeakAllowed<'v> {
+    vault: &'v PhoneVault,
+    thread: ThreadId,
+}
+
+impl Drop for WeakAllowed<'_> {
+    fn drop(&mut self) {
+        let mut allowed = self.vault.weak_allowed();
+        if let Some(at) = allowed.iter().position(|t| *t == self.thread) {
+            allowed.swap_remove(at);
+        }
+    }
+}
+
 /// The phone's master-key vault: `master-keys.json` in the key directory, the seeds sealed by
 /// [`MasterSealer`] and the entries tagged by the device [`Sealer`]. Keeps no copy of the file:
 /// every operation reads it again under the folder's lock ([`Held`]).
@@ -606,7 +629,8 @@ pub struct PhoneVault {
     master: Arc<dyn MasterSealer>,
     device: Arc<dyn Sealer>,
     lock: Mutex<()>,
-    allow_weak: AtomicBool,
+    /// The threads a [`WeakAllowed`] is held on.
+    allow_weak: Mutex<Vec<ThreadId>>,
     /// The publishes of this vault's pending incepts: one at a time, a refusal for good remembered.
     publishing: we_identity_steps::PublishGate,
 }
@@ -624,7 +648,7 @@ impl PhoneVault {
             master,
             device,
             lock: Mutex::new(()),
-            allow_weak: AtomicBool::new(false),
+            allow_weak: Mutex::new(Vec::new()),
             publishing: we_identity_steps::PublishGate::new(),
         })
     }
@@ -647,15 +671,36 @@ impl PhoneVault {
         Ok(self.held(false)?.file.chosen.iter().cloned().collect())
     }
 
+    /// [`chosen`](Self::chosen) as a restore reads it before it has the words: a restore is the
+    /// way back from a lost `master-keys.json`, and a file that is gone has no choice left to
+    /// read. Writes nothing.
+    pub(crate) fn chosen_for_restore(&self) -> Result<Vec<String>, VaultError> {
+        Ok(self.held(true)?.file.chosen.iter().cloned().collect())
+    }
+
     /// The gate this vault's pending incepts are published through.
     pub fn publishing(&self) -> &we_identity_steps::PublishGate {
         &self.publishing
     }
 
     /// The person agreed to keep a master key at the protection the phone has, below StrongBox
-    /// and the TEE. Lasts for this vault object: the app asks again the next time.
-    pub fn allow_weak_protection(&self, allow: bool) {
-        self.allow_weak.store(allow, Ordering::SeqCst);
+    /// and the TEE. It holds for what this thread does until the answer is dropped, and for
+    /// nothing else: a flow keeps it for its whole thread, and no other call can grant it or take
+    /// it back. The app asks the person again the next time.
+    #[must_use]
+    pub fn allow_weak_protection(&self) -> WeakAllowed<'_> {
+        let thread = std::thread::current().id();
+        self.weak_allowed().push(thread);
+        WeakAllowed {
+            vault: self,
+            thread,
+        }
+    }
+
+    fn weak_allowed(&self) -> MutexGuard<'_, Vec<ThreadId>> {
+        self.allow_weak
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// What the master sealer's key has.
@@ -667,7 +712,7 @@ impl PhoneVault {
     pub fn check_protection(&self) -> Result<(), VaultError> {
         let protection = self.master.protection();
         if matches!(protection.as_str(), "strongbox" | "tee")
-            || self.allow_weak.load(Ordering::SeqCst)
+            || self.weak_allowed().contains(&std::thread::current().id())
         {
             return Ok(());
         }
@@ -1264,12 +1309,22 @@ impl Vault for PhoneVault {
         held.file.head_mark(scid, &held.marker.heads)
     }
 
-    /// The mark only rises: a head at or below its seq leaves it.
-    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+    /// [`Vault::mark_head_used`]'s compare-and-set, under the folder's lock from the read of the
+    /// mark to the write, `holds` asked on this thread within it. `false`, and nothing changed,
+    /// when the mark holds another hash at `head.seq`, or is below it and `head`'s log does not
+    /// hold it. The mark only rises: a head below its seq leaves it.
+    fn mark_head_used(
+        &self,
+        scid: &str,
+        head: &Head,
+        holds: &dyn Fn(&Head) -> bool,
+    ) -> Result<bool, VaultError> {
         let mut held = self.held(false)?;
-        let before = held.file.head_mark(scid, &held.marker.heads)?;
-        if before.is_some_and(|mark| mark.seq >= head.seq) {
-            return Ok(());
+        match held.file.head_mark(scid, &held.marker.heads)? {
+            Some(mark) if mark.seq == head.seq => return Ok(mark.hash == head.hash),
+            Some(mark) if mark.seq > head.seq => return Ok(true),
+            Some(mark) if !holds(&mark) => return Ok(false),
+            _ => {}
         }
         let mut next = held.file.clone();
         next.heads.retain(|h| h.scid != scid);
@@ -1277,14 +1332,30 @@ impl Vault for PhoneVault {
             scid: scid.to_string(),
             head: head.clone(),
         });
-        self.save(&mut held, next)
+        self.save(&mut held, next)?;
+        Ok(true)
     }
 
-    /// One slot per identity, overwritten; the event kept is not marked refused.
-    fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
+    /// One slot per identity, as a compare-and-set under the folder's lock, which covers the
+    /// mark and the slot: `false`, and nothing kept, when another flow signed first (the mark
+    /// is at `event.seq` or past it with another event, or the slot holds another event at
+    /// `event.seq` or past it that is not at `replaces`). The event kept is not marked refused.
+    fn keep_publish(&self, event: &Event, replaces: Option<&Head>) -> Result<bool, VaultError> {
         let value = serde_json::to_value(event)
             .map_err(|e| unavailable(format!("the event does not serialise: {e}")))?;
         let mut held = self.held(false)?;
+        let marked = match held.file.head_mark(&event.scid, &held.marker.heads)? {
+            Some(mark) => mark.seq >= event.seq && !is_at(event, &mark),
+            None => false,
+        };
+        let taken = held.file.publish_of(&event.scid)?.is_some_and(|(_, kept)| {
+            kept.seq >= event.seq
+                && kept != *event
+                && !replaces.is_some_and(|place| is_at(&kept, place))
+        });
+        if marked || taken {
+            return Ok(false);
+        }
         let mut next = held.file.clone();
         next.publishes
             .retain(|k| k.event["scid"].as_str() != Some(event.scid.as_str()));
@@ -1292,10 +1363,10 @@ impl Vault for PhoneVault {
             event: value,
             refused: false,
         });
-        if next == held.file {
-            return Ok(());
+        if next != held.file {
+            self.save(&mut held, next)?;
         }
-        self.save(&mut held, next)
+        Ok(true)
     }
 
     fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
@@ -1864,8 +1935,8 @@ mod tests {
         assert_eq!(v.head_used("scid1").unwrap(), None);
         let low = head_of(&event("scid1", 1));
         let high = head_of(&event("scid1", 2));
-        v.mark_head_used("scid1", &high).unwrap();
-        v.mark_head_used("scid1", &low).unwrap();
+        assert!(v.mark_head_used("scid1", &high, &|_| false).unwrap());
+        assert!(v.mark_head_used("scid1", &low, &|_| false).unwrap());
         assert_eq!(
             vault(dir.path()).head_used("scid1").unwrap(),
             Some(high.clone())
@@ -1876,8 +1947,120 @@ mod tests {
         file.as_object_mut().unwrap().remove("heads");
         write(dir.path(), &file);
         assert!(v.head_used("scid1").is_err());
-        assert!(v.mark_head_used("scid1", &low).is_err());
+        assert!(v.mark_head_used("scid1", &low, &|_| false).is_err());
         assert_eq!(v.head_used("scid2").unwrap(), None);
+    }
+
+    // Of two flows that signed on the same log only one is let through: the mark holds one hash
+    // per seq, and the slot takes another event at its seq only in place of the one named.
+    #[test]
+    fn a_flow_that_signed_second_is_told_so_by_the_mark_and_the_kept_slot() {
+        let dir = tempfile::tempdir().unwrap();
+        let (one, two) = (vault(dir.path()), vault(dir.path()));
+        let mine = event("scid1", 2);
+        let mut theirs = mine.clone();
+        match &mut theirs.op {
+            ad4m_identity_core::Op::Incept { add, .. } => add[0].id = "d2".into(),
+            other => panic!("an incept, not {other:?}"),
+        }
+        assert_ne!(head_of(&mine), head_of(&theirs));
+
+        assert!(one.keep_publish(&mine, None).unwrap());
+        assert!(!two.keep_publish(&theirs, None).unwrap());
+        assert!(!two.keep_publish(&event("scid1", 1), None).unwrap());
+        assert_eq!(two.pending_publish("scid1").unwrap(), Some(mine.clone()));
+        // The event already kept is taken again; another one replaces it only when it is named.
+        assert!(two.keep_publish(&mine, None).unwrap());
+        assert!(two.keep_publish(&theirs, Some(&head_of(&mine))).unwrap());
+        assert_eq!(one.pending_publish("scid1").unwrap(), Some(theirs.clone()));
+
+        assert!(one
+            .mark_head_used("scid1", &head_of(&mine), &|_| false)
+            .unwrap());
+        assert!(!two
+            .mark_head_used("scid1", &head_of(&theirs), &|_| false)
+            .unwrap());
+        assert_eq!(two.head_used("scid1").unwrap(), Some(head_of(&mine)));
+        // A marked seq refuses every other event at or below it, whatever it would replace.
+        assert!(!two.keep_publish(&theirs, Some(&head_of(&theirs))).unwrap());
+        assert!(two.keep_publish(&mine, Some(&head_of(&theirs))).unwrap());
+        assert!(two.keep_publish(&event("scid1", 3), None).unwrap());
+    }
+
+    /// A head at `seq` on `branch`: two branches name two events at one seq.
+    fn branch_head(seq: u64, branch: usize) -> Head {
+        head_of(&event(["scid1", "scid2"][branch], seq))
+    }
+
+    /// Every row of [`Vault::mark_head_used`]'s contract, each call on a vault opened anew, so what
+    /// a row reads is what an earlier one left in the folder.
+    #[test]
+    fn the_head_mark_rises_only_to_a_head_whose_log_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (|seq| branch_head(seq, 0), |seq| branch_head(seq, 1));
+        assert_ne!(a(2), b(2));
+        // The mark of a log that holds `held` and nothing else.
+        let mark = |at: Head, held: &[Head]| {
+            vault(dir.path())
+                .mark_head_used("scid1", &at, &|m| held.contains(m))
+                .unwrap()
+        };
+        let marked = || vault(dir.path()).head_used("scid1").unwrap();
+
+        // None: stored.
+        assert!(mark(a(2), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // The marked head: unchanged.
+        assert!(mark(a(2), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // Another hash at its seq: refused.
+        assert!(!mark(b(2), &[a(2)]));
+        assert_eq!(marked(), Some(a(2)));
+        // The mark is above the head: unchanged, whatever the head's branch.
+        assert!(mark(b(1), &[]));
+        assert_eq!(marked(), Some(a(2)));
+        // A higher head on another branch: refused, and the mark stays.
+        assert!(!mark(b(4), &[b(2), b(3)]));
+        assert_eq!(marked(), Some(a(2)));
+        // A higher head whose log holds the mark replaces it.
+        assert!(mark(a(3), &[a(2)]));
+        assert_eq!(marked(), Some(a(3)));
+    }
+
+    /// `holds` is asked on the caller's thread and under the folder's lock: another handle's mark
+    /// cannot land between the read of the mark and the write.
+    #[test]
+    fn no_other_mark_lands_while_the_log_is_asked_about_the_mark() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        let (first, mine, theirs) = (branch_head(1, 0), branch_head(2, 0), branch_head(3, 1));
+        assert!(v.mark_head_used("scid1", &first, &|_| false).unwrap());
+
+        let (done_tx, done) = mpsc::channel();
+        let caller = std::thread::current().id();
+        let holds = |_: &Head| {
+            assert_eq!(std::thread::current().id(), caller);
+            let (folder, theirs, done_tx) =
+                (dir.path().to_path_buf(), theirs.clone(), done_tx.clone());
+            std::thread::spawn(move || {
+                let answer = vault(&folder)
+                    .mark_head_used("scid1", &theirs, &|_| false)
+                    .unwrap();
+                done_tx.send(answer).unwrap();
+            });
+            assert!(
+                done.recv_timeout(Duration::from_millis(300)).is_err(),
+                "another mark landed inside the compare-and-set"
+            );
+            true
+        };
+        assert!(v.mark_head_used("scid1", &mine, &holds).unwrap());
+        // The other flow then reads this mark, which its log does not hold.
+        assert!(!done.recv_timeout(Duration::from_secs(30)).unwrap());
+        assert_eq!(v.head_used("scid1").unwrap(), Some(mine));
     }
 
     // One kept publish per identity: forgotten or marked refused only at its own place, the
@@ -1888,9 +2071,9 @@ mod tests {
         let v = vault(dir.path());
         let first = event("scid1", 1);
         let second = event("scid1", 2);
-        v.keep_publish(&first).unwrap();
-        v.keep_publish(&event("scid2", 1)).unwrap();
-        v.keep_publish(&second).unwrap();
+        assert!(v.keep_publish(&first, None).unwrap());
+        assert!(v.keep_publish(&event("scid2", 1), None).unwrap());
+        assert!(v.keep_publish(&second, None).unwrap());
         assert_eq!(
             vault(dir.path()).pending_publish("scid1").unwrap(),
             Some(second.clone())
@@ -1909,7 +2092,7 @@ mod tests {
         assert!(!again
             .publish_refused("scid2", &head_of(&event("scid2", 1)))
             .unwrap());
-        again.keep_publish(&second).unwrap();
+        assert!(again.keep_publish(&second, None).unwrap());
         assert!(!again.publish_refused("scid1", &head_of(&second)).unwrap());
 
         again.publish_done("scid1", &head_of(&second)).unwrap();

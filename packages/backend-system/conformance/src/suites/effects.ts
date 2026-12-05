@@ -147,6 +147,13 @@ const SUITE_CASES: EffectCase[] = [
     operation: op([{ unlink: { entity: 'Item', id, relation: 'contents', target: { $: 'card' } } }]),
   },
   {
+    id: 'effects.unlink-move',
+    note: 'an unlink that moves the record to another holder is a move, and is not destructive',
+    operation: op([
+      { unlink: { entity: 'Item', id, relation: 'contents', target: { $: 'card' }, moveTo: { $: 'card' } } },
+    ]),
+  },
+  {
     id: 'effects.set-relation',
     note: 'a setRelation adds and removes, and is destructive',
     operation: op([{ setRelation: { entity: 'Item', id, relation: 'contents', targets: [] } }]),
@@ -202,6 +209,31 @@ const SUITE_CASES: EffectCase[] = [
         { create: { entity: 'Reaction', fields: { value: 1 }, parent: { id, relation: 'reactions' } } },
       ]),
     },
+  },
+  {
+    id: 'effects.delete-restorable',
+    note: 'a delete keeping what makes the record again is deleteRestorable, and not destructive',
+    operation: op([{ delete: { entity: 'Reaction', id, inverse: { fields: ['value'] } } }]),
+  },
+  {
+    id: 'effects.delete-duplicate',
+    note: 'a delete of a checked duplicate is deleteDuplicate, and not destructive',
+    operation: op([
+      {
+        delete: {
+          entity: 'Item',
+          id,
+          duplicateOf: { $: 'card' },
+          same: ['kind'],
+          under: { anchor: 'Item', via: 'contents', anchorId: { $: 'card' } },
+        },
+      },
+    ]),
+  },
+  {
+    id: 'effects.detach',
+    note: 'a delete of a record checked to hold nothing is detach, and not destructive',
+    operation: op([{ delete: { entity: 'Item', id, unanswered: ['contents'] } }]),
   },
 ];
 

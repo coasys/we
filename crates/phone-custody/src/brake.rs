@@ -22,7 +22,7 @@
 //!   time of one run;
 //! - the work goes on while the app is in the background, on the flow's own thread, and
 //!   [`MAX_SOLVE`] bounds it there too. When the system ends the app first, the incept stays
-//!   pending in the vault and is published at the next open (`finish_pending`);
+//!   pending in the vault until a make publishes it (`finish_pending`);
 //! - a `403 pow` (the store's bits went up between the read and the append) reads the cost again
 //!   and tries once more.
 
@@ -42,10 +42,8 @@ pub const MAX_POW_BITS: u8 = 28;
 /// The longest time one solve runs before it stops with an error. At [`MAX_POW_BITS`] a phone
 /// needs a minute or two on average; this bounds a long run of bad luck on a slow phone.
 ///
-/// It is also the only bound on one solve that has no Cancel: a make publishes an incept left
-/// pending before its first screen (`finish_pending` in `steps.rs`), and the app has no flow id to
-/// cancel until that first screen comes. A progress screen with a Cancel would close this; there
-/// is none yet.
+/// It is not the only way out of a solve: a flow's Cancel stops it between rounds, including the
+/// publish of an incept left pending, which a make runs only after a screen that has that Cancel.
 pub const MAX_SOLVE: Duration = Duration::from_secs(10 * 60);
 
 /// Tries per round of the solve, between two reads of the cancel flag.
@@ -159,7 +157,9 @@ fn solve_within(
     }
 }
 
-/// `request` sent through `inner`, with a proof of work when it is a new log's event #0.
+/// `request` sent through `inner`, with a proof of work when it is a new log's event #0. Once
+/// `cancelled`, no append that waited on a probe or a solve is sent: the store would publish what
+/// the person just stopped.
 pub fn send(
     inner: &dyn StoreTransport,
     request: StoreRequest,
@@ -168,29 +168,51 @@ pub fn send(
     let Some(new_log) = new_log_of(&request) else {
         return inner.send(request);
     };
-    let held = get(inner, format!("{}/v1/heads/{}", new_log.base, new_log.scid))?;
-    if held.status != 404 {
+    let append = |request: StoreRequest| {
+        if cancelled() {
+            return Err(failed(CANCELLED));
+        }
+        inner.send(request)
+    };
+    let head = || get(inner, format!("{}/v1/heads/{}", new_log.base, new_log.scid));
+    if head()?.status != 404 {
         // The store holds the log (a republish), or did not say: no proof, which the store
         // refuses on a log it holds.
-        return inner.send(request);
+        return append(request);
     }
     let mut again = true;
     loop {
         let Some(bits) = store_bits(inner, &new_log.base)? else {
-            return inner.send(request);
+            return append(request);
         };
         let proof = solve(&new_log.scid, bits, cancelled)?;
         let mut body = new_log.body.clone();
         body["pow"] = serde_json::json!({ "nonce": proof.nonce, "bits": proof.bits });
-        let reply = inner.send(StoreRequest {
+        let reply = append(StoreRequest {
             body: serde_json::to_vec(&body).expect("a JSON value serialises"),
             ..request.clone()
         })?;
-        if again && reply.status == 403 && error_of(&reply) == Some("pow") {
-            again = false;
-            continue;
+        if reply.status == 403 && error_of(&reply) == Some("pow") {
+            if again {
+                again = false;
+                continue;
+            }
+            return Ok(reply);
         }
-        return Ok(reply);
+        if !matches!(reply.status, 400 | 409) {
+            return Ok(reply);
+        }
+        // An earlier append of this incept may have committed since the head was read: a store
+        // that holds the log refuses the proof. Without one it answers for the log it holds,
+        // which the client reads as published when that log has these events.
+        return match head()?.status {
+            404 => Ok(reply),
+            200 => append(request),
+            status => Err(failed(format!(
+                "the identity store refused the new log and did not say whether it holds it \
+                 ({status})"
+            ))),
+        };
     }
 }
 
@@ -208,7 +230,8 @@ mod tests {
     /// A store that answers by path, recording every request.
     struct Fake {
         sent: Mutex<Vec<StoreRequest>>,
-        head: u16,
+        /// The statuses of the head reads, in order; the last one repeats.
+        heads: Mutex<Vec<u16>>,
         pow: Mutex<Vec<(u16, String)>>,
         append: Mutex<Vec<(u16, String)>>,
     }
@@ -218,7 +241,7 @@ mod tests {
             let own = |l: &[(u16, &str)]| l.iter().map(|(s, b)| (*s, b.to_string())).collect();
             Fake {
                 sent: Mutex::new(Vec::new()),
-                head,
+                heads: Mutex::new(vec![head]),
                 pow: Mutex::new(own(pow)),
                 append: Mutex::new(own(append)),
             }
@@ -234,7 +257,13 @@ mod tests {
             self.sent.lock().unwrap().push(request.clone());
             let next = |l: &Mutex<Vec<(u16, String)>>| l.lock().unwrap().remove(0);
             let (status, body) = if request.url.contains("/v1/heads/") {
-                (self.head, "{}".to_string())
+                let mut heads = self.heads.lock().unwrap();
+                let status = if heads.len() > 1 {
+                    heads.remove(0)
+                } else {
+                    heads[0]
+                };
+                (status, "{}".to_string())
             } else if request.url.ends_with("/v1/pow") {
                 next(&self.pow)
             } else {
@@ -430,6 +459,77 @@ mod tests {
         let cancel_after_two = || rounds.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 2;
         assert!(solve(&scid, 64, &cancel_after_two).is_err());
         assert_eq!(rounds.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn nothing_is_appended_once_the_person_cancelled() {
+        let (scid, event) = incept();
+        // The cancel arrives while the cost is read: the store asks for none, or this build has no
+        // brake to ask.
+        for pow in [
+            (404, "{}"),
+            (200, r#"{"bits":0,"previousBits":0,"changedAt":0}"#),
+        ] {
+            let fake = Fake::new(404, &[pow], &[(201, "{}")]);
+            let cancelled = || fake.sent().len() >= 2;
+            let sent = send(&fake, append(&scid, vec![event.clone()], &[]), &cancelled);
+            assert!(
+                matches!(&sent, Err(TransportError::Failed { reason }) if reason == CANCELLED),
+                "{sent:?}"
+            );
+            assert_eq!(fake.sent().len(), 2, "the head and the cost, no append");
+        }
+        // While the head is read, of a log the store holds.
+        let fake = Fake::new(200, &[], &[(201, "{}")]);
+        let cancelled = || !fake.sent().is_empty();
+        assert!(send(&fake, append(&scid, vec![event.clone()], &[]), &cancelled).is_err());
+        assert_eq!(fake.sent().len(), 1);
+        // In the solve's last round: the proof is found, and the cancel came during it.
+        let fake = Fake::new(
+            404,
+            &[(200, r#"{"bits":1,"previousBits":1,"changedAt":0}"#)],
+            &[(201, "{}")],
+        );
+        let reads = std::sync::atomic::AtomicU32::new(0);
+        // False at the solve's check before its one round, true after.
+        let cancelled = || reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1;
+        assert!(send(&fake, append(&scid, vec![event], &[]), &cancelled).is_err());
+        assert_eq!(fake.sent().len(), 2, "no append");
+    }
+
+    /// A store takes a proof only on a log it does not hold, so an earlier append of the same
+    /// incept that committed during the solve makes it refuse the proved one. That refusal is not
+    /// the store's answer about this incept: the request goes again with no proof, which the
+    /// client reads as published when the held log has these events.
+    #[test]
+    fn a_log_held_by_the_time_of_the_proved_append_is_republished_with_no_proof() {
+        let (scid, event) = incept();
+        let request = append(&scid, vec![event], &[]);
+        let cost = (200, r#"{"bits":4,"previousBits":4,"changedAt":0}"#);
+        for refusal in [
+            (400, r#"{"error":"invalid"}"#),
+            (409, r#"{"error":"key-taken"}"#),
+        ] {
+            let fake = Fake::new(404, &[cost], &[refusal, (409, "{}")]);
+            fake.heads.lock().unwrap().push(200);
+            let reply = send(&fake, request.clone(), NEVER).unwrap();
+            assert_eq!(reply.body, b"{}");
+            let sent = fake.sent();
+            assert_eq!(sent.len(), 5, "head, cost, proved, head, plain");
+            assert_eq!(sent[4], request, "sent as it came");
+
+            // Still no log: the refusal is the store's answer.
+            let fake = Fake::new(404, &[cost], &[refusal]);
+            let reply = send(&fake, request.clone(), NEVER).unwrap();
+            assert_eq!(reply.status, refusal.0);
+            assert_eq!(fake.sent().len(), 4);
+
+            // The head does not say: neither answer is known, so it is a failure to try again,
+            // never a refusal for good.
+            let fake = Fake::new(404, &[cost], &[refusal]);
+            fake.heads.lock().unwrap().push(503);
+            assert!(send(&fake, request.clone(), NEVER).is_err());
+        }
     }
 
     #[test]

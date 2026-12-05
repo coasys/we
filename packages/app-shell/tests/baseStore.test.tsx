@@ -4,17 +4,11 @@
  * place that cannot be reached comes back as the offline state.
  */
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
+import { solidReactivity } from '@we/reactivity-solid';
 import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { credential, NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
-import {
-  BASE_CONNECTION_KEY,
-  type BaseStorage,
-  type BaseStore,
-  type BaseStoreOptions,
-  createBaseStore,
-} from '../src/frameworks/solid/stores/BaseStore';
 import type {
   BaseConnection,
   BaseExecutorState,
@@ -22,6 +16,13 @@ import type {
   BaseIdentitySource,
   BaseIdentityStep,
 } from '../src/shared/platform/baseHost';
+import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import {
+  BASE_CONNECTION_KEY,
+  type BaseStore,
+  type BaseStoreOptions,
+  createBaseStore,
+} from '../src/shared/stores/BaseStore';
 import { START_NOW_HERE_KEY } from '../src/shared/stores/IdentityStore';
 
 const DID = 'did:scid:coasys:1:QmTestIdentity';
@@ -49,14 +50,11 @@ const view = (over: Partial<IdentityCustodyView> = {}): IdentityCustodyView => (
 const HERE: BaseConnection = { id: 'this-device', kind: 'this-device', label: 'This computer', detail: 'Here' };
 const SERVER: BaseConnection = { id: 'server:a', kind: 'server', label: 'Test server', detail: 'https://a.test' };
 
-function memoryStorage(seed: Record<string, string> = {}): BaseStorage & { data: Map<string, string> } {
-  const data = new Map(Object.entries(seed));
-  return {
-    data,
-    getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => void data.set(k, v),
-    removeItem: (k) => void data.delete(k),
-  };
+/** A platform that already remembers `seed`. */
+function platformWith(seed: Record<string, string> = {}): TestPlatform {
+  const platform = createTestPlatform();
+  for (const [key, value] of Object.entries(seed)) platform.storage.setItem(key, value);
+  return platform;
 }
 
 /** An identity source whose state the test sets, and whose steps it answers. */
@@ -117,21 +115,23 @@ afterEach(() => {
   dispose = null;
 });
 
-function make(h: BaseHost, options: Partial<BaseStoreOptions> = {}) {
+function make(h: BaseHost, options: Partial<BaseStoreOptions> & { platform?: TestPlatform } = {}) {
   const handedOff: BaseConnection[] = [];
-  const storage = (options.storage as ReturnType<typeof memoryStorage>) ?? memoryStorage();
+  const platform = options.platform ?? createTestPlatform();
   let store!: BaseStore;
   createRoot((d) => {
     dispose = d;
     store = createBaseStore(h, {
+      reactivity: solidReactivity,
+      credential,
       brand: { name: 'Test', mark: '' },
       onHandOff: async (c) => void handedOff.push(c),
-      storage,
       identityRetryMs: 1,
       ...options,
+      platform,
     });
   });
-  return { store, handedOff, storage };
+  return { store, handedOff, platform };
 }
 
 describe('baseStore, the order of things', () => {
@@ -141,7 +141,6 @@ describe('baseStore, the order of things', () => {
     const { store } = make(host({ executor: own.executor, identity: identity.source }));
     await flush();
     expect(store.stage()).toBe('starting');
-    expect(store.executorPhase()).toBe('starting');
     expect(identity.source.state).not.toHaveBeenCalled();
 
     own.move({ phase: 'failed', reason: 'The executor refused its settings.' });
@@ -166,14 +165,12 @@ describe('baseStore, the order of things', () => {
     const some = make(host({ identity: fakeIdentity(view({ did: DID, holdsMaster: true, unlock: 'os' })).source }));
     await until(() => some.store.stage() === 'connect');
     expect(some.store.did()).toBe(DID);
-    expect(some.store.holdsMaster()).toBe(true);
     expect(some.store.keepsLine()).toBe('On this computer, protected by your device login');
   });
 
   it('asks no first run where the device keeps no identity source (a browser)', async () => {
     const { store } = make(host({ kind: 'browser' }));
     await until(() => store.stage() === 'connect');
-    expect(store.hasIdentity()).toBe(false);
     expect(store.doors().make.open).toBe(false);
     expect(store.doors().make.note).toBe('Not available on this browser.');
   });
@@ -233,10 +230,11 @@ describe('baseStore, the first run', () => {
   });
 
   it('names an identity a failed step made and could not publish, and forgets it once published', async () => {
+    let publishes = false;
     const identity = fakeIdentity(view(), () => {
-      // The custody service kept the identity it made, then the publish failed.
-      identity.set(view({ pending: DID }));
-      return 'failed';
+      // The custody service kept the identity it made, then the publish failed; the next one gets out.
+      identity.set(publishes ? view({ did: DID, holdsMaster: true }) : view({ pending: DID }));
+      return publishes ? 'done' : 'failed';
     });
     const { store } = make(host({ identity: identity.source }));
     await until(() => store.stage() === 'first-run');
@@ -247,8 +245,9 @@ describe('baseStore, the first run', () => {
     expect(store.lastOutcome()).toBe('failed');
     expect(store.unpublished()).toBe(DID);
 
-    identity.set(view({ did: DID, holdsMaster: true }));
-    await store.refresh();
+    // The next step publishes it, and the identity is read again.
+    publishes = true;
+    await store.linkIdentity();
     expect(store.unpublished()).toBe('');
   });
 
@@ -304,15 +303,15 @@ describe('baseStore, the first run', () => {
   });
 
   it('remembers "Skip for now" for the whole device, and asks no first run after it', async () => {
-    const storage = memoryStorage();
-    const first = make(host({ identity: fakeIdentity(view()).source }), { storage });
+    const platform = createTestPlatform();
+    const first = make(host({ identity: fakeIdentity(view()).source }), { platform });
     await until(() => first.store.stage() === 'first-run');
     await first.store.startNow();
-    expect(storage.data.get(START_NOW_HERE_KEY)).toBe('1');
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBe('1');
     expect(first.store.stage()).toBe('connect');
     dispose?.();
 
-    const again = make(host({ identity: fakeIdentity(view()).source }), { storage });
+    const again = make(host({ identity: fakeIdentity(view()).source }), { platform });
     await until(() => again.store.stage() === 'connect');
   });
 
@@ -325,7 +324,7 @@ describe('baseStore, the first run', () => {
 
 describe('baseStore, the connection', () => {
   it('hands off the one chosen and remembers it', async () => {
-    const { store, handedOff, storage } = make(host());
+    const { store, handedOff, platform } = make(host());
     await until(() => store.stage() === 'connect');
     expect(store.connections().map((c) => [c.id, c.icon])).toEqual([
       ['this-device', 'laptop'],
@@ -334,12 +333,12 @@ describe('baseStore, the connection', () => {
     await store.choose('server:a');
     expect(handedOff).toEqual([SERVER]);
     expect(store.stage()).toBe('session');
-    expect(storage.data.get(BASE_CONNECTION_KEY)).toBe('server:a');
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBe('server:a');
   });
 
   it('goes straight to a remembered connection, unless the person asks to see the choice', async () => {
-    const storage = memoryStorage({ [BASE_CONNECTION_KEY]: 'this-device' });
-    const { store, handedOff } = make(host(), { storage });
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'this-device' });
+    const { store, handedOff } = make(host(), { platform });
     await until(() => store.stage() === 'session');
     expect(handedOff).toEqual([HERE]);
     expect(store.connections().find((c) => c.id === 'this-device')?.chosen).toBe(true);
@@ -390,7 +389,7 @@ describe('baseStore, the connection', () => {
     const calls: [string, boolean][] = [];
     const unreachable = Object.assign(new Error('Failed to fetch'), { unreachable: true });
     const { store } = make(host({ isUnreachable: (e) => (e as { unreachable?: boolean }).unreachable === true }), {
-      storage: memoryStorage({ [BASE_CONNECTION_KEY]: 'server:a' }),
+      platform: platformWith({ [BASE_CONNECTION_KEY]: 'server:a' }),
       onHandOff: async (c, how) => {
         calls.push([c.id, how?.chosen === true]);
         if (!how?.chosen) throw unreachable;
@@ -407,6 +406,24 @@ describe('baseStore, the connection', () => {
       ['server:a', false],
       ['server:a', true],
     ]);
+  });
+
+  it('tries the chosen place again as the device comes back online, and stops listening with its owner', async () => {
+    let online = false;
+    const platform = createTestPlatform();
+    const { store, handedOff } = make(host({ online: () => online }), { platform });
+    await until(() => store.stage() === 'connect');
+    await store.choose('server:a');
+    expect(store.stage()).toBe('offline');
+
+    online = true;
+    platform.emit('online', new Event('online'));
+    await until(() => store.stage() === 'session');
+    expect(handedOff).toEqual([SERVER]);
+
+    expect(platform.listeners('online')).toBe(1);
+    dispose?.();
+    expect(platform.listeners('online')).toBe(0);
   });
 
   it('says so for a place no longer offered', async () => {

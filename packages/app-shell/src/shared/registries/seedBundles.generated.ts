@@ -61,13 +61,13 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'Column',
-                  props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+                  props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
                   children: [
                     {
                       type: 'Column',
                       props: {
-                        width: { $: "shellStore.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
-                        height: { $: "(shellStore.narrowWindow && !local.expanded) ? '56px' : '100%'" },
+                        width: { $: "layoutStore.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
+                        height: { $: "(layoutStore.narrowWindow && !local.expanded) ? '56px' : '100%'" },
                         transition: 'width 300 ease-in-out',
                         overflow: 'hidden',
                         bg: 'chrome',
@@ -77,20 +77,20 @@ export const seedBundles: Bundle[] = [
                         top: '0',
                         left: '0',
                         display: {
-                          $: "((shellStore.narrowWindow && !local.expanded) && shellStore.chromeCovered) ? 'none' : 'flex'",
+                          $: "((layoutStore.narrowWindow && !local.expanded) && layoutStore.chromeCovered) ? 'none' : 'flex'",
                         },
                         'data-we-covers-window': {
-                          $: "(shellStore.narrowWindow && local.expanded) ? 'true' : 'false'",
+                          $: "(layoutStore.narrowWindow && local.expanded) ? 'true' : 'false'",
                         },
                         onKeyDown: {
                           $if: {
-                            condition: { $: "(shellStore.narrowWindow && local.expanded) && event.key == 'Escape'" },
+                            condition: { $: "(layoutStore.narrowWindow && local.expanded) && event.key == 'Escape'" },
                             then: { $setLocal: 'expanded', value: false },
                           },
                         },
                         onMouseEnter: {
                           $if: {
-                            condition: { $: '!shellStore.narrowWindow' },
+                            condition: { $: '!layoutStore.narrowWindow' },
                             then: { $setLocal: 'expanded', value: true },
                           },
                         },
@@ -110,7 +110,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'shellStore.narrowWindow' },
+                                condition: { $: 'layoutStore.narrowWindow' },
                                 then: {
                                   type: 'Row',
                                   props: {
@@ -136,7 +136,7 @@ export const seedBundles: Bundle[] = [
                                         {
                                           type: 'we-image',
                                           props: {
-                                            src: { $: 'templateStore.brand.mark' },
+                                            src: { $: 'appearance.brand.mark' },
                                             alt: '',
                                             width: '28px',
                                             height: '28px',
@@ -154,7 +154,7 @@ export const seedBundles: Bundle[] = [
                                         letterSpacing: 'tight',
                                         truncate: true,
                                       },
-                                      children: [{ $: 'templateStore.brand.name' }],
+                                      children: [{ $: 'appearance.brand.name' }],
                                     },
                                   ],
                                 },
@@ -169,13 +169,13 @@ export const seedBundles: Bundle[] = [
                                     minWidth: '0',
                                     width: '100%',
                                     cursor: 'pointer',
-                                    onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+                                    onClick: { $invoke: 'shell.openView', args: ['about'] },
                                   },
                                   children: [
                                     {
                                       type: 'we-image',
                                       props: {
-                                        src: { $: 'templateStore.brand.mark' },
+                                        src: { $: 'appearance.brand.mark' },
                                         alt: 'Coasys',
                                         width: '28px',
                                         height: '28px',
@@ -202,7 +202,7 @@ export const seedBundles: Bundle[] = [
                                             letterSpacing: 'tight',
                                             truncate: true,
                                           },
-                                          children: [{ $: 'templateStore.brand.name' }],
+                                          children: [{ $: 'appearance.brand.name' }],
                                         },
                                       },
                                     },
@@ -213,7 +213,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: '!shellStore.narrowWindow || local.expanded' },
+                                condition: { $: '!layoutStore.narrowWindow || local.expanded' },
                                 then: {
                                   type: 'Column',
                                   props: { px: '200', width: '100%' },
@@ -234,11 +234,11 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'shellStore.narrowWindow' },
+                                              condition: { $: 'layoutStore.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
-                                          { $invoke: 'chatStore.openChat' },
+                                          { $invoke: 'shell.openChat' },
                                         ],
                                         bg: { $: "false ? 'accent-soft' : ''" },
                                         color: { $: "false ? 'accent-text' : 'text-muted'" },
@@ -305,7 +305,7 @@ export const seedBundles: Bundle[] = [
                             ay: 'center',
                             overflowY: 'auto',
                             overflowX: 'hidden',
-                            display: { $: "(shellStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -356,19 +356,16 @@ export const seedBundles: Bundle[] = [
                                         direction: 'vertical',
                                         gap: 'var(--we-space-200)',
                                         width: '100%',
-                                        onReorder: {
-                                          $invoke: 'datasetStore.reorderDatasets',
-                                          args: [{ $: 'arg.detail' }],
-                                        },
+                                        onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
                                       },
                                       children: [
                                         {
                                           type: '$each',
-                                          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+                                          props: { items: { $: 'shell.spaces' }, as: 'space' },
                                           children: [
                                             {
                                               type: 'div',
-                                              props: { 'data-we-id': { $: 'space.uuid' }, style: { width: '100%' } },
+                                              props: { 'data-we-id': { $: 'space.id' }, style: { width: '100%' } },
                                               children: [
                                                 {
                                                   type: 'we-button',
@@ -386,7 +383,7 @@ export const seedBundles: Bundle[] = [
                                                     onClick: [
                                                       {
                                                         $if: {
-                                                          condition: { $: 'shellStore.narrowWindow' },
+                                                          condition: { $: 'layoutStore.narrowWindow' },
                                                           then: { $setLocal: 'expanded', value: false },
                                                         },
                                                       },
@@ -396,16 +393,16 @@ export const seedBundles: Bundle[] = [
                                                       },
                                                     ],
                                                     bg: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? 'accent-soft' : ''",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? 'accent-soft' : ''",
                                                     },
                                                     color: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? 'accent-text' : 'text-muted'",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? 'accent-text' : 'text-muted'",
                                                     },
                                                     hoverProps: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
                                                     },
                                                     activeProps: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
                                                     },
                                                   },
                                                   children: [
@@ -428,7 +425,7 @@ export const seedBundles: Bundle[] = [
                                                               props: {
                                                                 image: { $: 'space.avatar' },
                                                                 initials: { $: 'space.name' },
-                                                                hash: { $: 'space.uuid' },
+                                                                hash: { $: 'space.id' },
                                                                 size: 'sm',
                                                                 ringColor: 'success',
                                                                 ringWidth: '2.5px',
@@ -464,7 +461,7 @@ export const seedBundles: Bundle[] = [
                                                           props: {
                                                             image: { $: 'space.avatar' },
                                                             initials: { $: 'space.name' },
-                                                            hash: { $: 'space.uuid' },
+                                                            hash: { $: 'space.id' },
                                                             size: 'sm',
                                                             flexShrink: '0',
                                                           },
@@ -520,11 +517,11 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'shellStore.narrowWindow' },
+                                              condition: { $: 'layoutStore.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
-                                          { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                                          { $invoke: 'shell.openCreateSpace' },
                                         ],
                                         bg: { $: "false ? 'accent-soft' : ''" },
                                         color: { $: "false ? 'accent-text' : 'text-muted'" },
@@ -590,11 +587,11 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'shellStore.narrowWindow' },
+                                              condition: { $: 'layoutStore.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
-                                          { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+                                          { $invoke: 'shell.openJoinSpace' },
                                         ],
                                         bg: { $: "false ? 'accent-soft' : ''" },
                                         color: { $: "false ? 'accent-text' : 'text-muted'" },
@@ -657,7 +654,7 @@ export const seedBundles: Bundle[] = [
                             gap: '200',
                             px: '200',
                             py: '300',
-                            display: { $: "(shellStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -680,22 +677,20 @@ export const seedBundles: Bundle[] = [
                                     onClick: [
                                       {
                                         $if: {
-                                          condition: { $: 'shellStore.narrowWindow' },
+                                          condition: { $: 'layoutStore.narrowWindow' },
                                           then: { $setLocal: 'expanded', value: false },
                                         },
                                       },
                                       { $invoke: 'appStore.deactivateApp' },
-                                      { $invoke: 'shellStore.openShellView', args: ['settings'] },
+                                      { $invoke: 'shell.openView', args: ['settings'] },
                                     ],
-                                    bg: { $: "(shellStore.activeShellView == 'settings') ? 'accent-soft' : ''" },
-                                    color: {
-                                      $: "(shellStore.activeShellView == 'settings') ? 'accent-text' : 'text-muted'",
-                                    },
+                                    bg: { $: "(shell.activeView == 'settings') ? 'accent-soft' : ''" },
+                                    color: { $: "(shell.activeView == 'settings') ? 'accent-text' : 'text-muted'" },
                                     hoverProps: {
-                                      $: "(shellStore.activeShellView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                      $: "(shell.activeView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
                                     },
                                     activeProps: {
-                                      $: "(shellStore.activeShellView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                      $: "(shell.activeView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
                                     },
                                   },
                                   children: [
@@ -740,7 +735,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'DropdownMenu',
                                   props: {
-                                    placement: { $: "shellStore.narrowWindow ? 'top-start' : 'right-end'" },
+                                    placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
                                     items: [
                                       { id: 'profile', label: 'Profile', icon: 'user' },
                                       { id: 'about', label: 'About Coasys', icon: 'info' },
@@ -753,11 +748,11 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'shellStore.narrowWindow' },
+                                                condition: { $: 'layoutStore.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
-                                            { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                                            { $invoke: 'shell.openView', args: ['profile'] },
                                           ],
                                         },
                                       },
@@ -767,11 +762,11 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'shellStore.narrowWindow' },
+                                                condition: { $: 'layoutStore.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
-                                            { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+                                            { $invoke: 'shell.openView', args: ['about'] },
                                           ],
                                         },
                                       },
@@ -803,15 +798,13 @@ export const seedBundles: Bundle[] = [
                                         py: '300',
                                         px: { $: 'local.railInset' },
                                         label: { $: 'identity.ownProfile.name' },
-                                        bg: { $: "(shellStore.activeShellView == 'profile') ? 'accent-soft' : ''" },
-                                        color: {
-                                          $: "(shellStore.activeShellView == 'profile') ? 'accent-text' : 'text-muted'",
-                                        },
+                                        bg: { $: "(shell.activeView == 'profile') ? 'accent-soft' : ''" },
+                                        color: { $: "(shell.activeView == 'profile') ? 'accent-text' : 'text-muted'" },
                                         hoverProps: {
-                                          $: "(shellStore.activeShellView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                          $: "(shell.activeView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
                                         },
                                         activeProps: {
-                                          $: "(shellStore.activeShellView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                          $: "(shell.activeView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
                                         },
                                       },
                                       children: [
@@ -957,7 +950,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-image',
                               props: {
-                                src: { $: 'templateStore.brand.mark' },
+                                src: { $: 'appearance.brand.mark' },
                                 alt: 'Coasys',
                                 width: '28px',
                                 height: '28px',
@@ -1274,7 +1267,23 @@ export const seedBundles: Bundle[] = [
           description:
             'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
           icon: 'tree-structure',
-          requires: { modules: ['call', 'feed', 'transcribe', 'graph'] },
+          requires: {
+            contracts: [
+              'navigation',
+              'view-state',
+              'layout',
+              'identity',
+              'space-settings',
+              'appearance',
+              'vocabulary',
+              'entities',
+              'workflows',
+              'history',
+              'shell',
+            ],
+            functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
+            modules: ['call', 'feed', 'transcribe', 'graph'],
+          },
           panels: [
             {
               id: 'tree',
@@ -1342,7 +1351,13 @@ export const seedBundles: Bundle[] = [
                               size: 'md',
                               square: true,
                               label: 'Space settings',
-                              onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+                              onClick: {
+                                $if: {
+                                  condition: { $: 'shell.spaceSettingsOpen' },
+                                  then: { $invoke: 'shell.closeSpaceSettings' },
+                                  else: { $invoke: 'shell.openSpaceSettings' },
+                                },
+                              },
                             },
                             children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
                           },
@@ -1386,7 +1401,7 @@ export const seedBundles: Bundle[] = [
                               p: '300',
                               r: 'surface',
                               border: '1px dashed border-strong',
-                              onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
+                              onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
                             },
                             children: [
                               {
@@ -1418,11 +1433,9 @@ export const seedBundles: Bundle[] = [
                               },
                               then: [
                                 {
-                                  $invoke: 'chatStore.openChat',
+                                  $invoke: 'shell.openChat',
                                   args: [
-                                    {
-                                      $: '{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }',
-                                    },
+                                    { $: '{ spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }' },
                                   ],
                                 },
                                 { $setLocal: 'findQuery', value: '' },
@@ -1450,7 +1463,7 @@ export const seedBundles: Bundle[] = [
                         props: {
                           label: 'This space',
                           selected: {
-                            $: "((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna ? ((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? 'group|dna' : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|') ? 'dnaprop|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') ? 'dna|model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : 'dnakind|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')) : navigation.params.card && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'] ? 'dna|model|' + navigation.params.cardType : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' ? 'call|' + navigation.params.id : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? 'person|' + navigation.params.did : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' ? (workflowStore.open ? (navigation.params.card ? 'run|' + workflowStore.open.name + '|' + navigation.params.card : 'workflow|' + workflowStore.open.name) : 'group|workflows') : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') in ['channels', 'calls', 'people'] ? 'group|' + (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') : 'channel|' + (navigation.params.channel ? navigation.params.channel : spaceStore.root)",
+                            $: "((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna ? ((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? 'group|dna' : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|') ? 'dnaprop|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') ? 'dna|model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : 'dnakind|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')) : navigation.params.card && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'] ? 'dna|model|' + navigation.params.cardType : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' ? 'call|' + navigation.params.id : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? 'person|' + navigation.params.did : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'group|workflows') : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') in ['channels', 'calls', 'people'] ? 'group|' + (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') : 'channel|' + (navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root)",
                           },
                           onSelect: [
                             {
@@ -1488,7 +1501,6 @@ export const seedBundles: Bundle[] = [
                               $if: {
                                 condition: { $: "event.detail.value == 'group|workflows'" },
                                 then: [
-                                  { $invoke: 'workflowStore.closeWorkflow' },
                                   {
                                     $invoke: 'navigation.navigate',
                                     args: [
@@ -1529,9 +1541,9 @@ export const seedBundles: Bundle[] = [
                                         {
                                           $if: {
                                             condition: {
-                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                             },
-                                            then: { $invoke: 'workflowStore.closeWorkflow' },
+                                            then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                           },
                                         },
                                       ],
@@ -1612,15 +1624,12 @@ export const seedBundles: Bundle[] = [
                                 condition: { $: "startsWith(event.detail.value, 'workflow|')" },
                                 then: [
                                   {
-                                    $invoke: 'workflowStore.openWorkflow',
-                                    args: [{ $: "split(event.detail.value, '|')[1]" }],
-                                  },
-                                  {
                                     $invoke: 'navigation.navigate',
                                     args: [
                                       {
                                         $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
                                       },
+                                      { $: "{ query: { flow: split(event.detail.value, '|')[1] } }" },
                                     ],
                                   },
                                   {
@@ -1635,21 +1644,17 @@ export const seedBundles: Bundle[] = [
                             {
                               $if: {
                                 condition: { $: "startsWith(event.detail.value, 'run|')" },
-                                then: [
-                                  {
-                                    $invoke: 'workflowStore.openWorkflow',
-                                    args: [{ $: "split(event.detail.value, '|')[1]" }],
-                                  },
-                                  {
-                                    $invoke: 'navigation.navigate',
-                                    args: [
-                                      {
-                                        $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                      },
-                                      { $: "{ query: { card: split(event.detail.value, '|')[2] } }" },
-                                    ],
-                                  },
-                                ],
+                                then: {
+                                  $invoke: 'navigation.navigate',
+                                  args: [
+                                    {
+                                      $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                    },
+                                    {
+                                      $: "{ query: { flow: split(event.detail.value, '|')[1], card: split(event.detail.value, '|')[2] } }",
+                                    },
+                                  ],
+                                },
                               },
                             },
                             {
@@ -1731,9 +1736,9 @@ export const seedBundles: Bundle[] = [
                                       {
                                         $if: {
                                           condition: {
-                                            $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                            $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                           },
-                                          then: { $invoke: 'workflowStore.closeWorkflow' },
+                                          then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                         },
                                       },
                                     ],
@@ -1831,7 +1836,7 @@ export const seedBundles: Bundle[] = [
                         children: [
                           {
                             type: 'we-tree-item',
-                            props: { value: { $: "'channel|' + spaceStore.root" } },
+                            props: { value: { $: "'channel|' + spaceSettings.currentSpace.root" } },
                             children: [
                               {
                                 type: 'Row',
@@ -2022,7 +2027,7 @@ export const seedBundles: Bundle[] = [
                               value: 'group|workflows',
                               open: { $: "'group|workflows' in local.openRows" },
                               onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|workflows' },
-                              expandable: { $: 'count(workflowStore.active) > 0' },
+                              expandable: { $: 'count(workflows.active) > 0' },
                             },
                             children: [
                               {
@@ -2042,11 +2047,11 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'count(workflowStore.active)' },
+                                          condition: { $: 'count(workflows.active)' },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
-                                            children: [{ $: 'count(workflowStore.active)' }],
+                                            children: [{ $: 'count(workflows.active)' }],
                                           },
                                         },
                                       },
@@ -2056,7 +2061,7 @@ export const seedBundles: Bundle[] = [
                               },
                               {
                                 type: '$each',
-                                props: { items: { $: 'workflowStore.active' }, as: 'run' },
+                                props: { items: { $: 'workflows.active' }, as: 'run' },
                                 children: [
                                   {
                                     type: 'we-tree-item',
@@ -2191,7 +2196,7 @@ export const seedBundles: Bundle[] = [
                             props: {
                               value: 'group|dna',
                               open: {
-                                $: "'group|dna' in local.openRows || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)",
+                                $: "'group|dna' in local.openRows || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow)",
                               },
                               onOpenChange: {
                                 $if: {
@@ -2218,9 +2223,9 @@ export const seedBundles: Bundle[] = [
                                     {
                                       $if: {
                                         condition: {
-                                          $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                          $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                         },
-                                        then: { $invoke: 'workflowStore.closeWorkflow' },
+                                        then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                       },
                                     },
                                   ],
@@ -2247,14 +2252,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                               },
                                             ],
                                           },
@@ -2268,7 +2273,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
                                   },
                                   as: 'group',
                                 },
@@ -2511,7 +2516,7 @@ export const seedBundles: Bundle[] = [
                                 props: {
                                   value: 'dnagroup|flows',
                                   open: {
-                                    $: "'dnagroup|flows' in local.openRows || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)",
+                                    $: "'dnagroup|flows' in local.openRows || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow)",
                                   },
                                   onOpenChange: {
                                     $if: {
@@ -2530,15 +2535,15 @@ export const seedBundles: Bundle[] = [
                                         {
                                           $if: {
                                             condition: {
-                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                             },
-                                            then: { $invoke: 'workflowStore.closeWorkflow' },
+                                            then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                           },
                                         },
                                       ],
                                     },
                                   },
-                                  expandable: { $: 'count(workflowStore.workflows.filter(f, !f.archived)) > 0' },
+                                  expandable: { $: 'count(workflows.list.filter(f, !f.archived)) > 0' },
                                 },
                                 children: [
                                   {
@@ -2561,13 +2566,11 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'count(workflowStore.workflows.filter(f, !f.archived))' },
+                                              condition: { $: 'count(workflows.list.filter(f, !f.archived))' },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
-                                                children: [
-                                                  { $: 'count(workflowStore.workflows.filter(f, !f.archived))' },
-                                                ],
+                                                children: [{ $: 'count(workflows.list.filter(f, !f.archived))' }],
                                               },
                                             },
                                           },
@@ -2597,10 +2600,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                   {
                                     type: '$each',
-                                    props: {
-                                      items: { $: 'workflowStore.workflows.filter(f, !f.archived)' },
-                                      as: 'workflow',
-                                    },
+                                    props: { items: { $: 'workflows.list.filter(f, !f.archived)' }, as: 'workflow' },
                                     children: [
                                       {
                                         type: 'we-tree-item',
@@ -2682,7 +2682,7 @@ export const seedBundles: Bundle[] = [
                                                   variant: 'ghost',
                                                   square: true,
                                                   label: 'New template',
-                                                  onClick: { $invoke: 'editorStore.startFresh' },
+                                                  onClick: { $invoke: 'shell.startFresh' },
                                                 },
                                                 children: [{ type: 'we-icon', props: { name: 'plus' } }],
                                               },
@@ -2809,10 +2809,7 @@ export const seedBundles: Bundle[] = [
                                                               $invoke: 'appearance.switchTemplate',
                                                               args: [{ $: 'template.id' }],
                                                             },
-                                                            {
-                                                              $invoke: 'editorStore.enterTemplateEditing',
-                                                              args: ['edit'],
-                                                            },
+                                                            { $invoke: 'shell.enterTemplateEditing', args: ['edit'] },
                                                           ],
                                                         },
                                                         children: [
@@ -2843,7 +2840,7 @@ export const seedBundles: Bundle[] = [
                                                           $invoke: 'appearance.switchTemplate',
                                                           args: [{ $: 'template.id' }],
                                                         },
-                                                        { $invoke: 'editorStore.startFork' },
+                                                        { $invoke: 'shell.startFork' },
                                                       ],
                                                     },
                                                     children: [
@@ -2867,7 +2864,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
                                   },
                                   as: 'group',
                                 },
@@ -3129,7 +3126,7 @@ export const seedBundles: Bundle[] = [
                                       else: { $toggleLocalIn: 'openRows', value: { $: "'dnakind|policy'" } },
                                     },
                                   },
-                                  expandable: { $: 'count(spaceStore.policy.sentences) > 0' },
+                                  expandable: { $: 'count(spaceSettings.policy.sentences) > 0' },
                                 },
                                 children: [
                                   {
@@ -3145,11 +3142,11 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'count(spaceStore.policy.sentences)' },
+                                          condition: { $: 'count(spaceSettings.policy.sentences)' },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
-                                            children: [{ $: 'count(spaceStore.policy.sentences)' }],
+                                            children: [{ $: 'count(spaceSettings.policy.sentences)' }],
                                           },
                                         },
                                       },
@@ -3157,7 +3154,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                   {
                                     type: '$each',
-                                    props: { items: { $: 'spaceStore.policy.sentences' }, as: 'rule' },
+                                    props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
                                     children: [
                                       {
                                         type: 'we-tree-item',
@@ -3236,7 +3233,7 @@ export const seedBundles: Bundle[] = [
                                               variant: 'ghost',
                                               square: true,
                                               label: 'New theme',
-                                              onClick: { $invoke: 'themeStore.startThemeFork' },
+                                              onClick: { $invoke: 'shell.startThemeFork' },
                                             },
                                             children: [{ type: 'we-icon', props: { name: 'plus' } }],
                                           },
@@ -3353,10 +3350,9 @@ export const seedBundles: Bundle[] = [
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
-                                                          $invoke: 'themeStore.startEditing',
+                                                          $invoke: 'shell.enterThemeEditing',
                                                           args: [{ $: 'theme.id' }],
                                                         },
-                                                        { $invoke: 'editorStore.enterThemeEditing' },
                                                       ],
                                                     },
                                                     children: [
@@ -3383,7 +3379,7 @@ export const seedBundles: Bundle[] = [
                                                   color: 'text-faint',
                                                   hoverProps: { color: 'text' },
                                                   onClick: [
-                                                    { $invoke: 'themeStore.startThemeFork', args: [{ $: 'theme.id' }] },
+                                                    { $invoke: 'shell.startThemeFork', args: [{ $: 'theme.id' }] },
                                                   ],
                                                 },
                                                 children: [
@@ -3520,7 +3516,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: "count(local.card) && (count(recordStore.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
+                                $: "count(local.card) && (count(entities.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
                               },
                               then: {
                                 type: 'we-tooltip',
@@ -3637,7 +3633,7 @@ export const seedBundles: Bundle[] = [
                                 $localState: {
                                   display: {
                                     type: 'object',
-                                    initial: { $: 'recordStore.displays[navigation.params.cardType]' },
+                                    initial: { $: 'entities.displays[navigation.params.cardType]' },
                                   },
                                   showEmpty: { type: 'boolean', initial: false },
                                 },
@@ -3650,13 +3646,13 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : recordStore.displays[navigation.params.cardType].icon)",
+                                            $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : entities.displays[navigation.params.cardType].icon)",
                                           },
                                           then: {
                                             type: 'we-icon',
                                             props: {
                                               name: {
-                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : recordStore.displays[navigation.params.cardType].icon)",
+                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : entities.displays[navigation.params.cardType].icon)",
                                               },
                                               color: 'accent-text',
                                             },
@@ -3668,7 +3664,7 @@ export const seedBundles: Bundle[] = [
                                         props: { fontSize: '400', color: 'text-muted' },
                                         children: [
                                           {
-                                            $: "(navigation.params.cardType == 'CollectionBlock' ? 'Note' : recordStore.displays[navigation.params.cardType].label ? recordStore.displays[navigation.params.cardType].label : navigation.params.cardType)",
+                                            $: "(navigation.params.cardType == 'CollectionBlock' ? 'Note' : entities.displays[navigation.params.cardType].label ? entities.displays[navigation.params.cardType].label : navigation.params.cardType)",
                                           },
                                         ],
                                       },
@@ -3896,7 +3892,7 @@ export const seedBundles: Bundle[] = [
                                                               flex: '1 1 auto',
                                                               minWidth: '0',
                                                               text: {
-                                                                $: "`${change.label}: ${(change.name == 'status' ? (find(spaceStore.taskStates, { slug: (row[change.name] ?? '—') }).name ?? (row[change.name] ?? '—')) : (row[change.name] ?? '—'))} → ${(change.name == 'status' ? (find(spaceStore.taskStates, { slug: change.value }).name ?? change.value) : change.value)}`",
+                                                                $: "`${change.label}: ${(change.name == 'status' ? (find(vocabulary.taskStates, { slug: (row[change.name] ?? '—') }).name ?? (row[change.name] ?? '—')) : (row[change.name] ?? '—'))} → ${(change.name == 'status' ? (find(vocabulary.taskStates, { slug: change.value }).name ?? change.value) : change.value)}`",
                                                               },
                                                             },
                                                           },
@@ -3986,7 +3982,7 @@ export const seedBundles: Bundle[] = [
                                         type: '$each',
                                         props: {
                                           items: {
-                                            $: "local.display.fields.filter(f, f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
+                                            $: "local.display.fields.filter(f, f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
                                           },
                                           as: 'field',
                                         },
@@ -4015,13 +4011,41 @@ export const seedBundles: Bundle[] = [
                                                           },
                                                           value: { $: 'row[field.name]' },
                                                           onChange: {
-                                                            $invoke: 'recordStore.updateRecordField',
-                                                            args: [
-                                                              { $: 'navigation.params.cardType' },
-                                                              { $: 'navigation.params.card' },
-                                                              { $: 'field.name' },
-                                                              { $: 'event.detail' },
-                                                            ],
+                                                            $if: {
+                                                              condition: {
+                                                                $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
+                                                              },
+                                                              then: {
+                                                                $if: {
+                                                                  condition: { $: 'vocabulary.taskFlow' },
+                                                                  then: {
+                                                                    $invoke: 'workflows.move',
+                                                                    args: [
+                                                                      { $: 'vocabulary.taskFlow' },
+                                                                      { $: 'navigation.params.card' },
+                                                                      { $: 'event.detail' },
+                                                                    ],
+                                                                  },
+                                                                  else: {
+                                                                    $invoke: 'ops.core.setTaskState',
+                                                                    args: [
+                                                                      {
+                                                                        $: '{ task: (navigation.params.card), state: event.detail }',
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                              },
+                                                              else: {
+                                                                $invoke: 'recordStore.updateRecordField',
+                                                                args: [
+                                                                  { $: 'navigation.params.cardType' },
+                                                                  { $: 'navigation.params.card' },
+                                                                  { $: 'field.name' },
+                                                                  { $: 'event.detail' },
+                                                                ],
+                                                              },
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -4323,19 +4347,15 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'savePost',
                                                                     value: { $: 'event.save' },
                                                                   },
-                                                                  onSave: [
-                                                                    { $setLocal: 'submitting', value: true },
-                                                                    {
-                                                                      $invoke: 'spaceStore.updatePost',
-                                                                      args: [{ $: 'row.id' }, { $: 'arg' }],
-                                                                      onSuccess: [
-                                                                        { $setLocal: 'noteOpen', value: false },
-                                                                      ],
-                                                                      onFinally: [
-                                                                        { $setLocal: 'submitting', value: false },
-                                                                      ],
-                                                                    },
+                                                                  post: { $: 'row.id' },
+                                                                  onSaved: [
+                                                                    { $setLocal: 'submitting', value: false },
+                                                                    { $setLocal: 'noteOpen', value: false },
                                                                   ],
+                                                                  onSaveFailed: {
+                                                                    $setLocal: 'submitting',
+                                                                    value: false,
+                                                                  },
                                                                 },
                                                               },
                                                             ],
@@ -4367,7 +4387,10 @@ export const seedBundles: Bundle[] = [
                                                                   variant: 'solid',
                                                                   loading: { $: 'local.submitting' },
                                                                   disabled: { $: 'local.submitting' },
-                                                                  onClick: { $callLocal: 'savePost' },
+                                                                  onClick: [
+                                                                    { $setLocal: 'submitting', value: true },
+                                                                    { $callLocal: 'savePost' },
+                                                                  ],
                                                                 },
                                                                 children: ['Save'],
                                                               },
@@ -4503,7 +4526,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-icon',
                                                                 props: {
                                                                   name: {
-                                                                    $: "(generatedRun({ record: row }) || row.extractedFrom || row.id in first(local.inspectedCall).extracted) ? 'sparkle' : 'pencil-simple-line'",
+                                                                    $: "((row.generatedBy.id ?? row.generatedBy) || row.extractedFrom || row.id in first(local.inspectedCall).extracted) ? 'sparkle' : 'pencil-simple-line'",
                                                                   },
                                                                   size: 'xs',
                                                                   color: 'text-faint',
@@ -4521,7 +4544,7 @@ export const seedBundles: Bundle[] = [
                                                             },
                                                             children: [
                                                               {
-                                                                $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
+                                                                $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : (row.generatedBy.id ?? row.generatedBy) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                                                               },
                                                               {
                                                                 type: 'we-timestamp',
@@ -4545,7 +4568,7 @@ export const seedBundles: Bundle[] = [
                                             type: '$each',
                                             props: {
                                               items: {
-                                                $: "local.display.fields.filter(f, f.role == 'detail' && f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
+                                                $: "local.display.fields.filter(f, f.role == 'detail' && f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
                                               },
                                               as: 'field',
                                             },
@@ -4711,12 +4734,12 @@ export const seedBundles: Bundle[] = [
                                                                     type: 'we-icon',
                                                                     props: {
                                                                       name: {
-                                                                        $: "recordStore.displays[field.target].icon ?? 'cube'",
+                                                                        $: "entities.displays[field.target].icon ?? 'cube'",
                                                                       },
                                                                     },
                                                                   },
                                                                   {
-                                                                    $: 'other[recordStore.displays[field.target].title] ?? recordStore.displays[field.target].label ?? field.target',
+                                                                    $: 'other[entities.displays[field.target].title] ?? entities.displays[field.target].label ?? field.target',
                                                                   },
                                                                 ],
                                                               },
@@ -4874,7 +4897,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))",
+                                        $: "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -4920,7 +4943,7 @@ export const seedBundles: Bundle[] = [
                                                         props: { size: 'xs', variant: 'solid' },
                                                         children: [
                                                           {
-                                                            $: "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))",
+                                                            $: "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))",
                                                           },
                                                         ],
                                                       },
@@ -4954,7 +4977,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$each',
                                                     props: {
                                                       items: {
-                                                        $: "local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
+                                                        $: "local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
                                                       },
                                                       as: 'field',
                                                     },
@@ -4987,13 +5010,41 @@ export const seedBundles: Bundle[] = [
                                                                       },
                                                                       value: { $: 'row[field.name]' },
                                                                       onChange: {
-                                                                        $invoke: 'recordStore.updateRecordField',
-                                                                        args: [
-                                                                          { $: 'navigation.params.cardType' },
-                                                                          { $: 'navigation.params.card' },
-                                                                          { $: 'field.name' },
-                                                                          { $: 'event.detail' },
-                                                                        ],
+                                                                        $if: {
+                                                                          condition: {
+                                                                            $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
+                                                                          },
+                                                                          then: {
+                                                                            $if: {
+                                                                              condition: { $: 'vocabulary.taskFlow' },
+                                                                              then: {
+                                                                                $invoke: 'workflows.move',
+                                                                                args: [
+                                                                                  { $: 'vocabulary.taskFlow' },
+                                                                                  { $: 'navigation.params.card' },
+                                                                                  { $: 'event.detail' },
+                                                                                ],
+                                                                              },
+                                                                              else: {
+                                                                                $invoke: 'ops.core.setTaskState',
+                                                                                args: [
+                                                                                  {
+                                                                                    $: '{ task: (navigation.params.card), state: event.detail }',
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          else: {
+                                                                            $invoke: 'recordStore.updateRecordField',
+                                                                            args: [
+                                                                              { $: 'navigation.params.cardType' },
+                                                                              { $: 'navigation.params.card' },
+                                                                              { $: 'field.name' },
+                                                                              { $: 'event.detail' },
+                                                                            ],
+                                                                          },
+                                                                        },
                                                                       },
                                                                     },
                                                                   },
@@ -5243,7 +5294,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic']",
+                                        $: "shell && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic']",
                                       },
                                       then: {
                                         type: 'we-button',
@@ -5251,7 +5302,7 @@ export const seedBundles: Bundle[] = [
                                           size: 'sm',
                                           variant: 'soft',
                                           onClick: {
-                                            $invoke: 'shellStore.openSpaceSettings',
+                                            $invoke: 'shell.openSpaceSettings',
                                             args: ['vocabulary', { $: 'row.id' }],
                                           },
                                         },
@@ -5270,7 +5321,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!(navigation.params.cardType == 'Relationship') && count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))",
+                                        $: "!(navigation.params.cardType == 'Relationship') && count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -5319,7 +5370,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$if',
                                                 props: {
                                                   condition: {
-                                                    $: 'count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, !k.reflexive))',
+                                                    $: 'count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, !k.reflexive))',
                                                   },
                                                   then: {
                                                     type: 'DropdownMenu',
@@ -5333,16 +5384,28 @@ export const seedBundles: Bundle[] = [
                                                       searchable: true,
                                                       searchPlaceholder: 'Find a member',
                                                       items: {
-                                                        $: 'involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })',
+                                                        $: 'involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })',
                                                       },
                                                       onSelect: {
-                                                        $invoke: 'spaceStore.setInvolvement',
-                                                        args: [
-                                                          { $: 'row.id' },
-                                                          { $: 'arg.id' },
-                                                          { $: 'arg.kind' },
-                                                          { $: '!arg.checked' },
-                                                        ],
+                                                        $if: {
+                                                          condition: { $: 'arg.id in identity.ownDids' },
+                                                          then: {
+                                                            $invoke: 'ops.core.setOwnInvolvement',
+                                                            args: [
+                                                              {
+                                                                $: '{ node: row.id, kind: arg.kind, on: !arg.checked }',
+                                                              },
+                                                            ],
+                                                          },
+                                                          else: {
+                                                            $invoke: 'ops.core.setInvolvement',
+                                                            args: [
+                                                              {
+                                                                $: '{ node: row.id, agent: arg.id, kind: arg.kind, on: !arg.checked }',
+                                                              },
+                                                            ],
+                                                          },
+                                                        },
                                                       },
                                                     },
                                                   },
@@ -5367,7 +5430,7 @@ export const seedBundles: Bundle[] = [
                                                         props: { size: 'xs', variant: 'solid' },
                                                         children: [
                                                           {
-                                                            $: 'count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people)',
+                                                            $: 'count(involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[row.id].people)',
                                                           },
                                                         ],
                                                       },
@@ -5399,7 +5462,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$each',
                                                     props: {
                                                       items: {
-                                                        $: 'spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people.filter(p, p.kind == k.slug)))',
+                                                        $: 'vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[row.id].people.filter(p, p.kind == k.slug)))',
                                                       },
                                                       as: 'part',
                                                     },
@@ -5420,7 +5483,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people.filter(p, p.kind == part.slug)',
+                                                                $: 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[row.id].people.filter(p, p.kind == part.slug)',
                                                               },
                                                               as: 'holder',
                                                             },
@@ -5481,14 +5544,29 @@ export const seedBundles: Bundle[] = [
                                                                                     args: [{ node: { $: 'row.id' } }],
                                                                                   },
                                                                                   else: {
-                                                                                    $invoke:
-                                                                                      'spaceStore.setInvolvement',
-                                                                                    args: [
-                                                                                      { $: 'row.id' },
-                                                                                      { $: 'holder.did' },
-                                                                                      { $: 'holder.kind' },
-                                                                                      false,
-                                                                                    ],
+                                                                                    $if: {
+                                                                                      condition: {
+                                                                                        $: 'holder.did in identity.ownDids',
+                                                                                      },
+                                                                                      then: {
+                                                                                        $invoke:
+                                                                                          'ops.core.setOwnInvolvement',
+                                                                                        args: [
+                                                                                          {
+                                                                                            $: '{ node: row.id, kind: holder.kind, on: false }',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      else: {
+                                                                                        $invoke:
+                                                                                          'ops.core.setInvolvement',
+                                                                                        args: [
+                                                                                          {
+                                                                                            $: '{ node: row.id, agent: holder.did, kind: holder.kind, on: false }',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                    },
                                                                                   },
                                                                                 },
                                                                               },
@@ -5519,7 +5597,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: '!count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people)',
+                                                        $: '!count(involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[row.id].people)',
                                                       },
                                                       then: {
                                                         type: 'we-text',
@@ -5545,7 +5623,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: 'workflowStore.available && (count(workflowStore.startable) || count(workflowStore.recordWorkflows[row.id] ?? []))',
+                                        $: 'workflows.workflowsAvailable && (count(workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)) || count((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)))',
                                       },
                                       then: {
                                         type: 'Column',
@@ -5600,10 +5678,10 @@ export const seedBundles: Bundle[] = [
                                                   itemSize: 'sm',
                                                   placement: 'bottom-end',
                                                   items: {
-                                                    $: 'workflowStore.startable.filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !(workflowStore.recordWorkflows[row.id] ?? []).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })',
+                                                    $: 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow).filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })',
                                                   },
                                                   onSelect: {
-                                                    $invoke: 'workflowStore.startWorkflow',
+                                                    $invoke: 'workflows.start',
                                                     args: [{ $: 'arg.id' }, { $: 'row.id' }],
                                                   },
                                                 },
@@ -5626,7 +5704,9 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-badge',
                                                         props: { size: 'xs', variant: 'solid' },
                                                         children: [
-                                                          { $: 'count(workflowStore.recordWorkflows[row.id] ?? [])' },
+                                                          {
+                                                            $: 'count((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow))',
+                                                          },
                                                         ],
                                                       },
                                                       {
@@ -5658,7 +5738,9 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$each',
                                                     props: {
-                                                      items: { $: 'workflowStore.recordWorkflows[row.id] ?? []' },
+                                                      items: {
+                                                        $: '(workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)',
+                                                      },
                                                       as: 'inWorkflow',
                                                     },
                                                     children: [
@@ -5750,18 +5832,13 @@ export const seedBundles: Bundle[] = [
                                                                 props: {
                                                                   size: 'xs',
                                                                   variant: 'ghost',
-                                                                  onClick: [
-                                                                    {
-                                                                      $invoke: 'workflowStore.openWorkflow',
-                                                                      args: [{ $: 'inWorkflow.workflow' }],
-                                                                    },
-                                                                    {
-                                                                      $invoke: 'navigation.navigate',
-                                                                      args: [
-                                                                        { $: '`${navigation.spacePath}/workflows`' },
-                                                                      ],
-                                                                    },
-                                                                  ],
+                                                                  onClick: {
+                                                                    $invoke: 'navigation.navigate',
+                                                                    args: [
+                                                                      { $: '`${navigation.spacePath}/workflows`' },
+                                                                      { $: '{ query: { flow: inWorkflow.workflow } }' },
+                                                                    ],
+                                                                  },
                                                                 },
                                                                 children: [
                                                                   { type: 'we-text', props: {}, children: ['Open'] },
@@ -5803,7 +5880,7 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'xs',
                                                                               variant: 'ghost',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.withdrawRecord',
+                                                                                $invoke: 'workflows.withdraw',
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
@@ -5824,7 +5901,7 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'xs',
                                                                               variant: 'soft',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveRecord',
+                                                                                $invoke: 'workflows.move',
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
@@ -5875,7 +5952,7 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'xs',
                                                                               variant: 'ghost',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveRecord',
+                                                                                $invoke: 'workflows.move',
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
@@ -5907,7 +5984,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: '!count(workflowStore.recordWorkflows[row.id] ?? [])',
+                                                        $: '!count((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow))',
                                                       },
                                                       then: {
                                                         type: 'we-text',
@@ -5991,7 +6068,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[recordStore.displays[e.type].title] ? e.end[recordStore.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : recordStore.displays[e.type].label ? recordStore.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : recordStore.displays[e.type].icon) }) : []",
+                                                    $: "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[entities.displays[e.type].title] ? e.end[entities.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : entities.displays[e.type].label ? entities.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : entities.displays[e.type].icon) }) : []",
                                                   },
                                                   as: 'end',
                                                 },
@@ -6184,7 +6261,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$each',
                                                         props: {
                                                           items: {
-                                                            $: "local.connections.map(link, { link: link, out: (link.source.id ?? link.source) == navigation.params.card }).map(c, { link: c.link, out: c.out, other: c.out ? c.link.target : c.link.source, stored: c.out ? c.link.targetType : c.link.sourceType, kind: find(local.relationshipKinds, { id: c.link.relationshipTypeId }) }).map(c, { link: c.link, out: c.out, other: c.other, kind: c.kind, type: (c.stored ? c.stored : c.other.__subjectClass) }).map(c, { id: c.link.id, otherId: c.other.id ?? c.other, otherType: c.type, name: (!c.other ? 'Removed' : c.other[recordStore.displays[c.type].title] ? c.other[recordStore.displays[c.type].title] : c.other.textContent ? c.other.textContent : (c.type == 'CollectionBlock' ? 'Note' : recordStore.displays[c.type].label ? recordStore.displays[c.type].label : c.type)), icon: (c.type == 'CollectionBlock' ? 'note' : recordStore.displays[c.type].icon), verb: c.out ? (c.kind.name ? c.kind.name : c.link.label) : (c.kind.inverseName ? c.kind.inverseName : c.kind.name ? c.kind.name : c.link.label), arrow: c.kind.directed == false ? 'arrows-left-right' : c.out ? 'arrow-right' : 'arrow-left', tint: c.kind.color })",
+                                                            $: "local.connections.map(link, { link: link, out: (link.source.id ?? link.source) == navigation.params.card }).map(c, { link: c.link, out: c.out, other: c.out ? c.link.target : c.link.source, stored: c.out ? c.link.targetType : c.link.sourceType, kind: find(local.relationshipKinds, { id: c.link.relationshipTypeId }) }).map(c, { link: c.link, out: c.out, other: c.other, kind: c.kind, type: (c.stored ? c.stored : c.other.__subjectClass) }).map(c, { id: c.link.id, otherId: c.other.id ?? c.other, otherType: c.type, name: (!c.other ? 'Removed' : c.other[entities.displays[c.type].title] ? c.other[entities.displays[c.type].title] : c.other.textContent ? c.other.textContent : (c.type == 'CollectionBlock' ? 'Note' : entities.displays[c.type].label ? entities.displays[c.type].label : c.type)), icon: (c.type == 'CollectionBlock' ? 'note' : entities.displays[c.type].icon), verb: c.out ? (c.kind.name ? c.kind.name : c.link.label) : (c.kind.inverseName ? c.kind.inverseName : c.kind.name ? c.kind.name : c.link.label), arrow: c.kind.directed == false ? 'arrows-left-right' : c.out ? 'arrow-right' : 'arrow-left', tint: c.kind.color })",
                                                           },
                                                           as: 'conn',
                                                         },
@@ -6448,7 +6525,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$each',
                                                         props: {
                                                           items: {
-                                                            $: 'signalTypesByUse({ of: row.id, types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
+                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] })',
                                                           },
                                                           as: 'sig',
                                                         },
@@ -6621,27 +6698,38 @@ export const seedBundles: Bundle[] = [
                                                                             $: 'filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } })',
                                                                           },
                                                                           myDids: { $: 'identity.ownDids' },
-                                                                          onSignal: {
-                                                                            $if: {
-                                                                              condition: { $: 'arg == null' },
-                                                                              then: {
-                                                                                $invoke: 'ops.core.withdrawSignal',
-                                                                                args: [
-                                                                                  {
-                                                                                    $: '{ node: row.id, signalType: sig.id }',
-                                                                                  },
-                                                                                ],
-                                                                              },
-                                                                              else: {
-                                                                                $invoke: 'ops.core.upsertSignal',
-                                                                                args: [
-                                                                                  {
-                                                                                    $: '{ node: row.id, signalType: sig.id, value: arg }',
-                                                                                  },
-                                                                                ],
+                                                                          onSignal: [
+                                                                            {
+                                                                              $invoke: 'viewState.holdReactionOrder',
+                                                                              args: [
+                                                                                { $: 'row.id' },
+                                                                                {
+                                                                                  $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] }).map(t, t.id)',
+                                                                                },
+                                                                              ],
+                                                                            },
+                                                                            {
+                                                                              $if: {
+                                                                                condition: { $: 'arg == null' },
+                                                                                then: {
+                                                                                  $invoke: 'ops.core.withdrawSignal',
+                                                                                  args: [
+                                                                                    {
+                                                                                      $: '{ node: row.id, signalType: sig.id }',
+                                                                                    },
+                                                                                  ],
+                                                                                },
+                                                                                else: {
+                                                                                  $invoke: 'ops.core.upsertSignal',
+                                                                                  args: [
+                                                                                    {
+                                                                                      $: '{ node: row.id, signalType: sig.id, value: arg }',
+                                                                                    },
+                                                                                  ],
+                                                                                },
                                                                               },
                                                                             },
-                                                                          },
+                                                                          ],
                                                                         },
                                                                       },
                                                                     ],
@@ -6942,7 +7030,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$each',
                                                                 props: {
                                                                   items: {
-                                                                    $: 'signalTypesByUse({ of: row.id, types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
+                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] })',
                                                                   },
                                                                   as: 'sig',
                                                                 },
@@ -7127,29 +7215,41 @@ export const seedBundles: Bundle[] = [
                                                                                     $: 'filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } })',
                                                                                   },
                                                                                   myDids: { $: 'identity.ownDids' },
-                                                                                  onSignal: {
-                                                                                    $if: {
-                                                                                      condition: { $: 'arg == null' },
-                                                                                      then: {
-                                                                                        $invoke:
-                                                                                          'ops.core.withdrawSignal',
-                                                                                        args: [
-                                                                                          {
-                                                                                            $: '{ node: row.id, signalType: sig.id }',
-                                                                                          },
-                                                                                        ],
-                                                                                      },
-                                                                                      else: {
-                                                                                        $invoke:
-                                                                                          'ops.core.upsertSignal',
-                                                                                        args: [
-                                                                                          {
-                                                                                            $: '{ node: row.id, signalType: sig.id, value: arg }',
-                                                                                          },
-                                                                                        ],
+                                                                                  onSignal: [
+                                                                                    {
+                                                                                      $invoke:
+                                                                                        'viewState.holdReactionOrder',
+                                                                                      args: [
+                                                                                        { $: 'row.id' },
+                                                                                        {
+                                                                                          $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] }).map(t, t.id)',
+                                                                                        },
+                                                                                      ],
+                                                                                    },
+                                                                                    {
+                                                                                      $if: {
+                                                                                        condition: { $: 'arg == null' },
+                                                                                        then: {
+                                                                                          $invoke:
+                                                                                            'ops.core.withdrawSignal',
+                                                                                          args: [
+                                                                                            {
+                                                                                              $: '{ node: row.id, signalType: sig.id }',
+                                                                                            },
+                                                                                          ],
+                                                                                        },
+                                                                                        else: {
+                                                                                          $invoke:
+                                                                                            'ops.core.upsertSignal',
+                                                                                          args: [
+                                                                                            {
+                                                                                              $: '{ node: row.id, signalType: sig.id, value: arg }',
+                                                                                            },
+                                                                                          ],
+                                                                                        },
                                                                                       },
                                                                                     },
-                                                                                  },
+                                                                                  ],
                                                                                 },
                                                                               },
                                                                             ],
@@ -8190,8 +8290,30 @@ export const seedBundles: Bundle[] = [
                                                                                         },
                                                                                         {
                                                                                           $invoke:
-                                                                                            'spaceStore.deleteCollection',
-                                                                                          args: [{ $: 'focused.id' }],
+                                                                                            'ops.core.deletePost',
+                                                                                          args: [
+                                                                                            {
+                                                                                              $: '{ post: focused.id, parts: (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
+                                                                                            },
+                                                                                          ],
+                                                                                          onError: [
+                                                                                            {
+                                                                                              $if: {
+                                                                                                condition: {
+                                                                                                  $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                },
+                                                                                                then: {
+                                                                                                  $invoke:
+                                                                                                    'ops.core.deleteRecords',
+                                                                                                  args: [
+                                                                                                    {
+                                                                                                      $: "{ records: concat([{ entity: 'CollectionBlock', id: focused.id }], (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                    },
+                                                                                                  ],
+                                                                                                },
+                                                                                              },
+                                                                                            },
+                                                                                          ],
                                                                                         },
                                                                                       ],
                                                                                     },
@@ -8321,7 +8443,7 @@ export const seedBundles: Bundle[] = [
                                                                                                         type: '$each',
                                                                                                         props: {
                                                                                                           items: {
-                                                                                                            $: 'signalTypesByUse({ of: focused.id, types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[focused.id] })',
                                                                                                           },
                                                                                                           as: 'focusedSig',
                                                                                                         },
@@ -8613,32 +8735,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                               $: 'focusedSig.name',
                                                                                                                             },
                                                                                                                           onPress:
-                                                                                                                            {
-                                                                                                                              $if: {
-                                                                                                                                condition:
+                                                                                                                            [
+                                                                                                                              {
+                                                                                                                                $invoke:
+                                                                                                                                  'viewState.holdReactionOrder',
+                                                                                                                                args: [
                                                                                                                                   {
-                                                                                                                                    $: '(count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) == null',
+                                                                                                                                    $: 'focused.id',
                                                                                                                                   },
-                                                                                                                                then: {
-                                                                                                                                  $invoke:
-                                                                                                                                    'ops.core.withdrawSignal',
-                                                                                                                                  args: [
+                                                                                                                                  {
+                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] }).map(t, t.id)',
+                                                                                                                                  },
+                                                                                                                                ],
+                                                                                                                              },
+                                                                                                                              {
+                                                                                                                                $if: {
+                                                                                                                                  condition:
                                                                                                                                     {
-                                                                                                                                      $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                      $: '(count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) == null',
                                                                                                                                     },
-                                                                                                                                  ],
-                                                                                                                                },
-                                                                                                                                else: {
-                                                                                                                                  $invoke:
-                                                                                                                                    'ops.core.upsertSignal',
-                                                                                                                                  args: [
-                                                                                                                                    {
-                                                                                                                                      $: '{ node: focused.id, signalType: focusedSig.id, value: (count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) }',
-                                                                                                                                    },
-                                                                                                                                  ],
+                                                                                                                                  then: {
+                                                                                                                                    $invoke:
+                                                                                                                                      'ops.core.withdrawSignal',
+                                                                                                                                    args: [
+                                                                                                                                      {
+                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                      },
+                                                                                                                                    ],
+                                                                                                                                  },
+                                                                                                                                  else: {
+                                                                                                                                    $invoke:
+                                                                                                                                      'ops.core.upsertSignal',
+                                                                                                                                    args: [
+                                                                                                                                      {
+                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id, value: (count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) }',
+                                                                                                                                      },
+                                                                                                                                    ],
+                                                                                                                                  },
                                                                                                                                 },
                                                                                                                               },
-                                                                                                                            },
+                                                                                                                            ],
                                                                                                                         },
                                                                                                                     },
                                                                                                                   ],
@@ -8991,32 +9127,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $: 'identity.ownDids',
                                                                                                                                         },
                                                                                                                                       onSignal:
-                                                                                                                                        {
-                                                                                                                                          $if: {
-                                                                                                                                            condition:
+                                                                                                                                        [
+                                                                                                                                          {
+                                                                                                                                            $invoke:
+                                                                                                                                              'viewState.holdReactionOrder',
+                                                                                                                                            args: [
                                                                                                                                               {
-                                                                                                                                                $: 'arg == null',
+                                                                                                                                                $: 'focused.id',
                                                                                                                                               },
-                                                                                                                                            then: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.withdrawSignal',
-                                                                                                                                              args: [
+                                                                                                                                              {
+                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] }).map(t, t.id)',
+                                                                                                                                              },
+                                                                                                                                            ],
+                                                                                                                                          },
+                                                                                                                                          {
+                                                                                                                                            $if: {
+                                                                                                                                              condition:
                                                                                                                                                 {
-                                                                                                                                                  $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                  $: 'arg == null',
                                                                                                                                                 },
-                                                                                                                                              ],
-                                                                                                                                            },
-                                                                                                                                            else: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.upsertSignal',
-                                                                                                                                              args: [
-                                                                                                                                                {
-                                                                                                                                                  $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
-                                                                                                                                                },
-                                                                                                                                              ],
+                                                                                                                                              then: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.withdrawSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
+                                                                                                                                              else: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.upsertSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
                                                                                                                                             },
                                                                                                                                           },
-                                                                                                                                        },
+                                                                                                                                        ],
                                                                                                                                     },
                                                                                                                                 },
                                                                                                                               ],
@@ -9160,7 +9310,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                 props: {
                                                                                                                   items:
                                                                                                                     {
-                                                                                                                      $: 'signalTypesByUse({ of: focused.id, types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids })',
+                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] })',
                                                                                                                     },
                                                                                                                   as: 'focusedSig',
                                                                                                                 },
@@ -9429,32 +9579,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 $: 'identity.ownDids',
                                                                                                                                               },
                                                                                                                                             onSignal:
-                                                                                                                                              {
-                                                                                                                                                $if: {
-                                                                                                                                                  condition:
+                                                                                                                                              [
+                                                                                                                                                {
+                                                                                                                                                  $invoke:
+                                                                                                                                                    'viewState.holdReactionOrder',
+                                                                                                                                                  args: [
                                                                                                                                                     {
-                                                                                                                                                      $: 'arg == null',
+                                                                                                                                                      $: 'focused.id',
                                                                                                                                                     },
-                                                                                                                                                  then: {
-                                                                                                                                                    $invoke:
-                                                                                                                                                      'ops.core.withdrawSignal',
-                                                                                                                                                    args: [
+                                                                                                                                                    {
+                                                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] }).map(t, t.id)',
+                                                                                                                                                    },
+                                                                                                                                                  ],
+                                                                                                                                                },
+                                                                                                                                                {
+                                                                                                                                                  $if: {
+                                                                                                                                                    condition:
                                                                                                                                                       {
-                                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                        $: 'arg == null',
                                                                                                                                                       },
-                                                                                                                                                    ],
-                                                                                                                                                  },
-                                                                                                                                                  else: {
-                                                                                                                                                    $invoke:
-                                                                                                                                                      'ops.core.upsertSignal',
-                                                                                                                                                    args: [
-                                                                                                                                                      {
-                                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
-                                                                                                                                                      },
-                                                                                                                                                    ],
+                                                                                                                                                    then: {
+                                                                                                                                                      $invoke:
+                                                                                                                                                        'ops.core.withdrawSignal',
+                                                                                                                                                      args: [
+                                                                                                                                                        {
+                                                                                                                                                          $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                        },
+                                                                                                                                                      ],
+                                                                                                                                                    },
+                                                                                                                                                    else: {
+                                                                                                                                                      $invoke:
+                                                                                                                                                        'ops.core.upsertSignal',
+                                                                                                                                                      args: [
+                                                                                                                                                        {
+                                                                                                                                                          $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
+                                                                                                                                                        },
+                                                                                                                                                      ],
+                                                                                                                                                    },
                                                                                                                                                   },
                                                                                                                                                 },
-                                                                                                                                              },
+                                                                                                                                              ],
                                                                                                                                           },
                                                                                                                                       },
                                                                                                                                     ],
@@ -11139,9 +11303,29 @@ export const seedBundles: Bundle[] = [
                                                                                                 },
                                                                                                 {
                                                                                                   $invoke:
-                                                                                                    'spaceStore.deleteCollection',
+                                                                                                    'ops.core.deletePost',
                                                                                                   args: [
-                                                                                                    { $: 'reply.id' },
+                                                                                                    {
+                                                                                                      $: '{ post: reply.id, parts: (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
+                                                                                                    },
+                                                                                                  ],
+                                                                                                  onError: [
+                                                                                                    {
+                                                                                                      $if: {
+                                                                                                        condition: {
+                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                        },
+                                                                                                        then: {
+                                                                                                          $invoke:
+                                                                                                            'ops.core.deleteRecords',
+                                                                                                          args: [
+                                                                                                            {
+                                                                                                              $: "{ records: concat([{ entity: 'CollectionBlock', id: reply.id }], (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                            },
+                                                                                                          ],
+                                                                                                        },
+                                                                                                      },
+                                                                                                    },
                                                                                                   ],
                                                                                                 },
                                                                                               ],
@@ -11356,7 +11540,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                 props: {
                                                                                                                   items:
                                                                                                                     {
-                                                                                                                      $: 'signalTypesByUse({ of: reply.id, types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[reply.id] })',
                                                                                                                     },
                                                                                                                   as: 'replySig',
                                                                                                                 },
@@ -11650,32 +11834,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $: 'replySig.name',
                                                                                                                                         },
                                                                                                                                       onPress:
-                                                                                                                                        {
-                                                                                                                                          $if: {
-                                                                                                                                            condition:
+                                                                                                                                        [
+                                                                                                                                          {
+                                                                                                                                            $invoke:
+                                                                                                                                              'viewState.holdReactionOrder',
+                                                                                                                                            args: [
                                                                                                                                               {
-                                                                                                                                                $: '(count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) == null',
+                                                                                                                                                $: 'reply.id',
                                                                                                                                               },
-                                                                                                                                            then: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.withdrawSignal',
-                                                                                                                                              args: [
+                                                                                                                                              {
+                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] }).map(t, t.id)',
+                                                                                                                                              },
+                                                                                                                                            ],
+                                                                                                                                          },
+                                                                                                                                          {
+                                                                                                                                            $if: {
+                                                                                                                                              condition:
                                                                                                                                                 {
-                                                                                                                                                  $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                  $: '(count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) == null',
                                                                                                                                                 },
-                                                                                                                                              ],
-                                                                                                                                            },
-                                                                                                                                            else: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.upsertSignal',
-                                                                                                                                              args: [
-                                                                                                                                                {
-                                                                                                                                                  $: '{ node: reply.id, signalType: replySig.id, value: (count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) }',
-                                                                                                                                                },
-                                                                                                                                              ],
+                                                                                                                                              then: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.withdrawSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
+                                                                                                                                              else: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.upsertSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id, value: (count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
                                                                                                                                             },
                                                                                                                                           },
-                                                                                                                                        },
+                                                                                                                                        ],
                                                                                                                                     },
                                                                                                                                 },
                                                                                                                               ],
@@ -12029,32 +12227,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                       $: 'identity.ownDids',
                                                                                                                                                     },
                                                                                                                                                   onSignal:
-                                                                                                                                                    {
-                                                                                                                                                      $if: {
-                                                                                                                                                        condition:
+                                                                                                                                                    [
+                                                                                                                                                      {
+                                                                                                                                                        $invoke:
+                                                                                                                                                          'viewState.holdReactionOrder',
+                                                                                                                                                        args: [
                                                                                                                                                           {
-                                                                                                                                                            $: 'arg == null',
+                                                                                                                                                            $: 'reply.id',
                                                                                                                                                           },
-                                                                                                                                                        then: {
-                                                                                                                                                          $invoke:
-                                                                                                                                                            'ops.core.withdrawSignal',
-                                                                                                                                                          args: [
+                                                                                                                                                          {
+                                                                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] }).map(t, t.id)',
+                                                                                                                                                          },
+                                                                                                                                                        ],
+                                                                                                                                                      },
+                                                                                                                                                      {
+                                                                                                                                                        $if: {
+                                                                                                                                                          condition:
                                                                                                                                                             {
-                                                                                                                                                              $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                              $: 'arg == null',
                                                                                                                                                             },
-                                                                                                                                                          ],
-                                                                                                                                                        },
-                                                                                                                                                        else: {
-                                                                                                                                                          $invoke:
-                                                                                                                                                            'ops.core.upsertSignal',
-                                                                                                                                                          args: [
-                                                                                                                                                            {
-                                                                                                                                                              $: '{ node: reply.id, signalType: replySig.id, value: arg }',
-                                                                                                                                                            },
-                                                                                                                                                          ],
+                                                                                                                                                          then: {
+                                                                                                                                                            $invoke:
+                                                                                                                                                              'ops.core.withdrawSignal',
+                                                                                                                                                            args: [
+                                                                                                                                                              {
+                                                                                                                                                                $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                              },
+                                                                                                                                                            ],
+                                                                                                                                                          },
+                                                                                                                                                          else: {
+                                                                                                                                                            $invoke:
+                                                                                                                                                              'ops.core.upsertSignal',
+                                                                                                                                                            args: [
+                                                                                                                                                              {
+                                                                                                                                                                $: '{ node: reply.id, signalType: replySig.id, value: arg }',
+                                                                                                                                                              },
+                                                                                                                                                            ],
+                                                                                                                                                          },
                                                                                                                                                         },
                                                                                                                                                       },
-                                                                                                                                                    },
+                                                                                                                                                    ],
                                                                                                                                                 },
                                                                                                                                             },
                                                                                                                                           ],
@@ -12214,7 +12426,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               {
                                                                                                                                 items:
                                                                                                                                   {
-                                                                                                                                    $: 'signalTypesByUse({ of: reply.id, types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids })',
+                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] })',
                                                                                                                                   },
                                                                                                                                 as: 'replySig',
                                                                                                                               },
@@ -12483,32 +12695,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             $: 'identity.ownDids',
                                                                                                                                                           },
                                                                                                                                                         onSignal:
-                                                                                                                                                          {
-                                                                                                                                                            $if: {
-                                                                                                                                                              condition:
+                                                                                                                                                          [
+                                                                                                                                                            {
+                                                                                                                                                              $invoke:
+                                                                                                                                                                'viewState.holdReactionOrder',
+                                                                                                                                                              args: [
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'arg == null',
+                                                                                                                                                                  $: 'reply.id',
                                                                                                                                                                 },
-                                                                                                                                                              then: {
-                                                                                                                                                                $invoke:
-                                                                                                                                                                  'ops.core.withdrawSignal',
-                                                                                                                                                                args: [
+                                                                                                                                                                {
+                                                                                                                                                                  $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] }).map(t, t.id)',
+                                                                                                                                                                },
+                                                                                                                                                              ],
+                                                                                                                                                            },
+                                                                                                                                                            {
+                                                                                                                                                              $if: {
+                                                                                                                                                                condition:
                                                                                                                                                                   {
-                                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                                    $: 'arg == null',
                                                                                                                                                                   },
-                                                                                                                                                                ],
-                                                                                                                                                              },
-                                                                                                                                                              else: {
-                                                                                                                                                                $invoke:
-                                                                                                                                                                  'ops.core.upsertSignal',
-                                                                                                                                                                args: [
-                                                                                                                                                                  {
-                                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id, value: arg }',
-                                                                                                                                                                  },
-                                                                                                                                                                ],
+                                                                                                                                                                then: {
+                                                                                                                                                                  $invoke:
+                                                                                                                                                                    'ops.core.withdrawSignal',
+                                                                                                                                                                  args: [
+                                                                                                                                                                    {
+                                                                                                                                                                      $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                                    },
+                                                                                                                                                                  ],
+                                                                                                                                                                },
+                                                                                                                                                                else: {
+                                                                                                                                                                  $invoke:
+                                                                                                                                                                    'ops.core.upsertSignal',
+                                                                                                                                                                  args: [
+                                                                                                                                                                    {
+                                                                                                                                                                      $: '{ node: reply.id, signalType: replySig.id, value: arg }',
+                                                                                                                                                                    },
+                                                                                                                                                                  ],
+                                                                                                                                                                },
                                                                                                                                                               },
                                                                                                                                                             },
-                                                                                                                                                          },
+                                                                                                                                                          ],
                                                                                                                                                       },
                                                                                                                                                   },
                                                                                                                                                 ],
@@ -14440,12 +14666,32 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                       },
                                                                                                                                                       {
                                                                                                                                                         $invoke:
-                                                                                                                                                          'spaceStore.deleteCollection',
+                                                                                                                                                          'ops.core.deletePost',
                                                                                                                                                         args: [
                                                                                                                                                           {
-                                                                                                                                                            $: 'reply2.id',
+                                                                                                                                                            $: '{ post: reply2.id, parts: (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                           },
                                                                                                                                                         ],
+                                                                                                                                                        onError:
+                                                                                                                                                          [
+                                                                                                                                                            {
+                                                                                                                                                              $if: {
+                                                                                                                                                                condition:
+                                                                                                                                                                  {
+                                                                                                                                                                    $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                  },
+                                                                                                                                                                then: {
+                                                                                                                                                                  $invoke:
+                                                                                                                                                                    'ops.core.deleteRecords',
+                                                                                                                                                                  args: [
+                                                                                                                                                                    {
+                                                                                                                                                                      $: "{ records: concat([{ entity: 'CollectionBlock', id: reply2.id }], (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                                                                                    },
+                                                                                                                                                                  ],
+                                                                                                                                                                },
+                                                                                                                                                              },
+                                                                                                                                                            },
+                                                                                                                                                          ],
                                                                                                                                                       },
                                                                                                                                                     ],
                                                                                                                                                 },
@@ -14721,7 +14967,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                               {
                                                                                                                                                                                 items:
                                                                                                                                                                                   {
-                                                                                                                                                                                    $: 'signalTypesByUse({ of: reply2.id, types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[reply2.id] })',
                                                                                                                                                                                   },
                                                                                                                                                                                 as: 'reply2Sig',
                                                                                                                                                                               },
@@ -15015,32 +15261,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                       $: 'reply2Sig.name',
                                                                                                                                                                                                     },
                                                                                                                                                                                                   onPress:
-                                                                                                                                                                                                    {
-                                                                                                                                                                                                      $if: {
-                                                                                                                                                                                                        condition:
+                                                                                                                                                                                                    [
+                                                                                                                                                                                                      {
+                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                          'viewState.holdReactionOrder',
+                                                                                                                                                                                                        args: [
                                                                                                                                                                                                           {
-                                                                                                                                                                                                            $: '(count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) == null',
+                                                                                                                                                                                                            $: 'reply2.id',
                                                                                                                                                                                                           },
-                                                                                                                                                                                                        then: {
-                                                                                                                                                                                                          $invoke:
-                                                                                                                                                                                                            'ops.core.withdrawSignal',
-                                                                                                                                                                                                          args: [
+                                                                                                                                                                                                          {
+                                                                                                                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] }).map(t, t.id)',
+                                                                                                                                                                                                          },
+                                                                                                                                                                                                        ],
+                                                                                                                                                                                                      },
+                                                                                                                                                                                                      {
+                                                                                                                                                                                                        $if: {
+                                                                                                                                                                                                          condition:
                                                                                                                                                                                                             {
-                                                                                                                                                                                                              $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                              $: '(count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) == null',
                                                                                                                                                                                                             },
-                                                                                                                                                                                                          ],
-                                                                                                                                                                                                        },
-                                                                                                                                                                                                        else: {
-                                                                                                                                                                                                          $invoke:
-                                                                                                                                                                                                            'ops.core.upsertSignal',
-                                                                                                                                                                                                          args: [
-                                                                                                                                                                                                            {
-                                                                                                                                                                                                              $: '{ node: reply2.id, signalType: reply2Sig.id, value: (count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) }',
-                                                                                                                                                                                                            },
-                                                                                                                                                                                                          ],
+                                                                                                                                                                                                          then: {
+                                                                                                                                                                                                            $invoke:
+                                                                                                                                                                                                              'ops.core.withdrawSignal',
+                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                              {
+                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                              },
+                                                                                                                                                                                                            ],
+                                                                                                                                                                                                          },
+                                                                                                                                                                                                          else: {
+                                                                                                                                                                                                            $invoke:
+                                                                                                                                                                                                              'ops.core.upsertSignal',
+                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                              {
+                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id, value: (count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) }',
+                                                                                                                                                                                                              },
+                                                                                                                                                                                                            ],
+                                                                                                                                                                                                          },
                                                                                                                                                                                                         },
                                                                                                                                                                                                       },
-                                                                                                                                                                                                    },
+                                                                                                                                                                                                    ],
                                                                                                                                                                                                 },
                                                                                                                                                                                             },
                                                                                                                                                                                           ],
@@ -15394,32 +15654,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                   $: 'identity.ownDids',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               onSignal:
-                                                                                                                                                                                                                {
-                                                                                                                                                                                                                  $if: {
-                                                                                                                                                                                                                    condition:
+                                                                                                                                                                                                                [
+                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                    $invoke:
+                                                                                                                                                                                                                      'viewState.holdReactionOrder',
+                                                                                                                                                                                                                    args: [
                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                        $: 'arg == null',
+                                                                                                                                                                                                                        $: 'reply2.id',
                                                                                                                                                                                                                       },
-                                                                                                                                                                                                                    then: {
-                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                        'ops.core.withdrawSignal',
-                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                      {
+                                                                                                                                                                                                                        $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] }).map(t, t.id)',
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                    ],
+                                                                                                                                                                                                                  },
+                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                    $if: {
+                                                                                                                                                                                                                      condition:
                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                          $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                          $: 'arg == null',
                                                                                                                                                                                                                         },
-                                                                                                                                                                                                                      ],
-                                                                                                                                                                                                                    },
-                                                                                                                                                                                                                    else: {
-                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                        'ops.core.upsertSignal',
-                                                                                                                                                                                                                      args: [
-                                                                                                                                                                                                                        {
-                                                                                                                                                                                                                          $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
-                                                                                                                                                                                                                        },
-                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                      then: {
+                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                          'ops.core.withdrawSignal',
+                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                            $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                      else: {
+                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                          'ops.core.upsertSignal',
+                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                            $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
+                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                      },
                                                                                                                                                                                                                     },
                                                                                                                                                                                                                   },
-                                                                                                                                                                                                                },
+                                                                                                                                                                                                                ],
                                                                                                                                                                                                             },
                                                                                                                                                                                                         },
                                                                                                                                                                                                       ],
@@ -15582,7 +15856,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                           {
                                                                                                                                                                                             items:
                                                                                                                                                                                               {
-                                                                                                                                                                                                $: 'signalTypesByUse({ of: reply2.id, types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids })',
+                                                                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] })',
                                                                                                                                                                                               },
                                                                                                                                                                                             as: 'reply2Sig',
                                                                                                                                                                                           },
@@ -15851,32 +16125,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         $: 'identity.ownDids',
                                                                                                                                                                                                                       },
                                                                                                                                                                                                                     onSignal:
-                                                                                                                                                                                                                      {
-                                                                                                                                                                                                                        $if: {
-                                                                                                                                                                                                                          condition:
+                                                                                                                                                                                                                      [
+                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                          $invoke:
+                                                                                                                                                                                                                            'viewState.holdReactionOrder',
+                                                                                                                                                                                                                          args: [
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'arg == null',
+                                                                                                                                                                                                                              $: 'reply2.id',
                                                                                                                                                                                                                             },
-                                                                                                                                                                                                                          then: {
-                                                                                                                                                                                                                            $invoke:
-                                                                                                                                                                                                                              'ops.core.withdrawSignal',
-                                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                              $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] }).map(t, t.id)',
+                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                          ],
+                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                          $if: {
+                                                                                                                                                                                                                            condition:
                                                                                                                                                                                                                               {
-                                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                                $: 'arg == null',
                                                                                                                                                                                                                               },
-                                                                                                                                                                                                                            ],
-                                                                                                                                                                                                                          },
-                                                                                                                                                                                                                          else: {
-                                                                                                                                                                                                                            $invoke:
-                                                                                                                                                                                                                              'ops.core.upsertSignal',
-                                                                                                                                                                                                                            args: [
-                                                                                                                                                                                                                              {
-                                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
-                                                                                                                                                                                                                              },
-                                                                                                                                                                                                                            ],
+                                                                                                                                                                                                                            then: {
+                                                                                                                                                                                                                              $invoke:
+                                                                                                                                                                                                                                'ops.core.withdrawSignal',
+                                                                                                                                                                                                                              args: [
+                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                  $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                              ],
+                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                            else: {
+                                                                                                                                                                                                                              $invoke:
+                                                                                                                                                                                                                                'ops.core.upsertSignal',
+                                                                                                                                                                                                                              args: [
+                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                  $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
+                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                              ],
+                                                                                                                                                                                                                            },
                                                                                                                                                                                                                           },
                                                                                                                                                                                                                         },
-                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                      ],
                                                                                                                                                                                                                   },
                                                                                                                                                                                                               },
                                                                                                                                                                                                             ],
@@ -17910,12 +18198,32 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                 },
                                                                                                                                                                                                                 {
                                                                                                                                                                                                                   $invoke:
-                                                                                                                                                                                                                    'spaceStore.deleteCollection',
+                                                                                                                                                                                                                    'ops.core.deletePost',
                                                                                                                                                                                                                   args: [
                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                      $: 'reply3.id',
+                                                                                                                                                                                                                      $: '{ post: reply3.id, parts: (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                                                                     },
                                                                                                                                                                                                                   ],
+                                                                                                                                                                                                                  onError:
+                                                                                                                                                                                                                    [
+                                                                                                                                                                                                                      {
+                                                                                                                                                                                                                        $if: {
+                                                                                                                                                                                                                          condition:
+                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                          then: {
+                                                                                                                                                                                                                            $invoke:
+                                                                                                                                                                                                                              'ops.core.deleteRecords',
+                                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                                              {
+                                                                                                                                                                                                                                $: "{ records: concat([{ entity: 'CollectionBlock', id: reply3.id }], (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                                                                                                                                              },
+                                                                                                                                                                                                                            ],
+                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                    ],
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               ],
                                                                                                                                                                                                           },
@@ -18191,7 +18499,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                         {
                                                                                                                                                                                                                                           items:
                                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                                              $: 'signalTypesByUse({ of: reply3.id, types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                                                                                                                                              $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[reply3.id] })',
                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                           as: 'reply3Sig',
                                                                                                                                                                                                                                         },
@@ -18485,32 +18793,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                 $: 'reply3Sig.name',
                                                                                                                                                                                                                                                               },
                                                                                                                                                                                                                                                             onPress:
-                                                                                                                                                                                                                                                              {
-                                                                                                                                                                                                                                                                $if: {
-                                                                                                                                                                                                                                                                  condition:
+                                                                                                                                                                                                                                                              [
+                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                  $invoke:
+                                                                                                                                                                                                                                                                    'viewState.holdReactionOrder',
+                                                                                                                                                                                                                                                                  args: [
                                                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                                                      $: '(count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) == null',
+                                                                                                                                                                                                                                                                      $: 'reply3.id',
                                                                                                                                                                                                                                                                     },
-                                                                                                                                                                                                                                                                  then: {
-                                                                                                                                                                                                                                                                    $invoke:
-                                                                                                                                                                                                                                                                      'ops.core.withdrawSignal',
-                                                                                                                                                                                                                                                                    args: [
+                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] }).map(t, t.id)',
+                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                  ],
+                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                  $if: {
+                                                                                                                                                                                                                                                                    condition:
                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                        $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                        $: '(count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) == null',
                                                                                                                                                                                                                                                                       },
-                                                                                                                                                                                                                                                                    ],
-                                                                                                                                                                                                                                                                  },
-                                                                                                                                                                                                                                                                  else: {
-                                                                                                                                                                                                                                                                    $invoke:
-                                                                                                                                                                                                                                                                      'ops.core.upsertSignal',
-                                                                                                                                                                                                                                                                    args: [
-                                                                                                                                                                                                                                                                      {
-                                                                                                                                                                                                                                                                        $: '{ node: reply3.id, signalType: reply3Sig.id, value: (count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) }',
-                                                                                                                                                                                                                                                                      },
-                                                                                                                                                                                                                                                                    ],
+                                                                                                                                                                                                                                                                    then: {
+                                                                                                                                                                                                                                                                      $invoke:
+                                                                                                                                                                                                                                                                        'ops.core.withdrawSignal',
+                                                                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                    else: {
+                                                                                                                                                                                                                                                                      $invoke:
+                                                                                                                                                                                                                                                                        'ops.core.upsertSignal',
+                                                                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id, value: (count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) }',
+                                                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                                                                    },
                                                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                                                 },
-                                                                                                                                                                                                                                                              },
+                                                                                                                                                                                                                                                              ],
                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                     ],
@@ -18864,32 +19186,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                             $: 'identity.ownDids',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         onSignal:
-                                                                                                                                                                                                                                                                          {
-                                                                                                                                                                                                                                                                            $if: {
-                                                                                                                                                                                                                                                                              condition:
+                                                                                                                                                                                                                                                                          [
+                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                              $invoke:
+                                                                                                                                                                                                                                                                                'viewState.holdReactionOrder',
+                                                                                                                                                                                                                                                                              args: [
                                                                                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                                                                                  $: 'arg == null',
+                                                                                                                                                                                                                                                                                  $: 'reply3.id',
                                                                                                                                                                                                                                                                                 },
-                                                                                                                                                                                                                                                                              then: {
-                                                                                                                                                                                                                                                                                $invoke:
-                                                                                                                                                                                                                                                                                  'ops.core.withdrawSignal',
-                                                                                                                                                                                                                                                                                args: [
+                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                  $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] }).map(t, t.id)',
+                                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                              ],
+                                                                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                              $if: {
+                                                                                                                                                                                                                                                                                condition:
                                                                                                                                                                                                                                                                                   {
-                                                                                                                                                                                                                                                                                    $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                    $: 'arg == null',
                                                                                                                                                                                                                                                                                   },
-                                                                                                                                                                                                                                                                                ],
-                                                                                                                                                                                                                                                                              },
-                                                                                                                                                                                                                                                                              else: {
-                                                                                                                                                                                                                                                                                $invoke:
-                                                                                                                                                                                                                                                                                  'ops.core.upsertSignal',
-                                                                                                                                                                                                                                                                                args: [
-                                                                                                                                                                                                                                                                                  {
-                                                                                                                                                                                                                                                                                    $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
-                                                                                                                                                                                                                                                                                  },
-                                                                                                                                                                                                                                                                                ],
+                                                                                                                                                                                                                                                                                then: {
+                                                                                                                                                                                                                                                                                  $invoke:
+                                                                                                                                                                                                                                                                                    'ops.core.withdrawSignal',
+                                                                                                                                                                                                                                                                                  args: [
+                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                      $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                                  ],
+                                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                                else: {
+                                                                                                                                                                                                                                                                                  $invoke:
+                                                                                                                                                                                                                                                                                    'ops.core.upsertSignal',
+                                                                                                                                                                                                                                                                                  args: [
+                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                      $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
+                                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                                  ],
+                                                                                                                                                                                                                                                                                },
                                                                                                                                                                                                                                                                               },
                                                                                                                                                                                                                                                                             },
-                                                                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                                                                          ],
                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                                                 ],
@@ -19052,7 +19388,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                     {
                                                                                                                                                                                                                                                       items:
                                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                                          $: 'signalTypesByUse({ of: reply3.id, types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids })',
+                                                                                                                                                                                                                                                          $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] })',
                                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                                       as: 'reply3Sig',
                                                                                                                                                                                                                                                     },
@@ -19321,32 +19657,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   $: 'identity.ownDids',
                                                                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                                                                               onSignal:
-                                                                                                                                                                                                                                                                                {
-                                                                                                                                                                                                                                                                                  $if: {
-                                                                                                                                                                                                                                                                                    condition:
+                                                                                                                                                                                                                                                                                [
+                                                                                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                                                                                    $invoke:
+                                                                                                                                                                                                                                                                                      'viewState.holdReactionOrder',
+                                                                                                                                                                                                                                                                                    args: [
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'arg == null',
+                                                                                                                                                                                                                                                                                        $: 'reply3.id',
                                                                                                                                                                                                                                                                                       },
-                                                                                                                                                                                                                                                                                    then: {
-                                                                                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                                                                                        'ops.core.withdrawSignal',
-                                                                                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                                                                                      {
+                                                                                                                                                                                                                                                                                        $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] }).map(t, t.id)',
+                                                                                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                                                                                    ],
+                                                                                                                                                                                                                                                                                  },
+                                                                                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                                                                                    $if: {
+                                                                                                                                                                                                                                                                                      condition:
                                                                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                          $: 'arg == null',
                                                                                                                                                                                                                                                                                         },
-                                                                                                                                                                                                                                                                                      ],
-                                                                                                                                                                                                                                                                                    },
-                                                                                                                                                                                                                                                                                    else: {
-                                                                                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                                                                                        'ops.core.upsertSignal',
-                                                                                                                                                                                                                                                                                      args: [
-                                                                                                                                                                                                                                                                                        {
-                                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
-                                                                                                                                                                                                                                                                                        },
-                                                                                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                                                                                      then: {
+                                                                                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                                                                                          'ops.core.withdrawSignal',
+                                                                                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                                                                                            $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                                                                                      else: {
+                                                                                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                                                                                          'ops.core.upsertSignal',
+                                                                                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                                                                                            $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
+                                                                                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                                                                                      },
                                                                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                                                                   },
-                                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                                ],
                                                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                                                       ],
@@ -21026,38 +21376,22 @@ export const seedBundles: Bundle[] = [
                                                                 $setLocal: 'discussionComposerSave',
                                                                 value: { $: 'event.save' },
                                                               },
-                                                              onSave: [
-                                                                { $setLocal: 'discussionComposerBusy', value: true },
+                                                              kind: 'reply',
+                                                              respondsTo: {
+                                                                $: 'local.discussionRoot ? local.discussionRoot : row.id',
+                                                              },
+                                                              onSaved: [
+                                                                { $setLocal: 'discussionComposerBusy', value: false },
                                                                 {
-                                                                  $invoke: 'spaceStore.createPost',
-                                                                  args: [
-                                                                    { $: 'arg' },
-                                                                    {
-                                                                      kind: 'reply',
-                                                                      parentId: {
-                                                                        $: 'local.discussionRoot ? local.discussionRoot : row.id',
-                                                                      },
-                                                                      relation: 'responses',
-                                                                    },
-                                                                  ],
-                                                                  onSuccess: [
-                                                                    {
-                                                                      $setLocal: 'discussionComposerKey',
-                                                                      value: { $: 'local.discussionComposerKey + 1' },
-                                                                    },
-                                                                    {
-                                                                      $setLocal: 'discussionComposerDirty',
-                                                                      value: false,
-                                                                    },
-                                                                  ],
-                                                                  onFinally: [
-                                                                    {
-                                                                      $setLocal: 'discussionComposerBusy',
-                                                                      value: false,
-                                                                    },
-                                                                  ],
+                                                                  $setLocal: 'discussionComposerKey',
+                                                                  value: { $: 'local.discussionComposerKey + 1' },
                                                                 },
+                                                                { $setLocal: 'discussionComposerDirty', value: false },
                                                               ],
+                                                              onSaveFailed: {
+                                                                $setLocal: 'discussionComposerBusy',
+                                                                value: false,
+                                                              },
                                                             },
                                                           },
                                                         ],
@@ -21078,7 +21412,10 @@ export const seedBundles: Bundle[] = [
                                                             $: '!local.discussionComposerDirty || local.discussionComposerBusy',
                                                           },
                                                           loading: { $: 'local.discussionComposerBusy' },
-                                                          onClick: { $callLocal: 'discussionComposerSave' },
+                                                          onClick: [
+                                                            { $setLocal: 'discussionComposerBusy', value: true },
+                                                            { $callLocal: 'discussionComposerSave' },
+                                                          ],
                                                         },
                                                         children: [
                                                           { type: 'we-icon', props: { name: 'paper-plane-tilt' } },
@@ -21147,22 +21484,15 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'savePost',
                                                                     value: { $: 'event.save' },
                                                                   },
-                                                                  onSave: [
-                                                                    { $setLocal: 'submitting', value: true },
-                                                                    {
-                                                                      $invoke: 'spaceStore.updatePost',
-                                                                      args: [
-                                                                        { $: 'local.discussionEditing' },
-                                                                        { $: 'arg' },
-                                                                      ],
-                                                                      onSuccess: [
-                                                                        { $setLocal: 'discussionEditing', value: '' },
-                                                                      ],
-                                                                      onFinally: [
-                                                                        { $setLocal: 'submitting', value: false },
-                                                                      ],
-                                                                    },
+                                                                  post: { $: 'local.discussionEditing' },
+                                                                  onSaved: [
+                                                                    { $setLocal: 'submitting', value: false },
+                                                                    { $setLocal: 'discussionEditing', value: '' },
                                                                   ],
+                                                                  onSaveFailed: {
+                                                                    $setLocal: 'submitting',
+                                                                    value: false,
+                                                                  },
                                                                 },
                                                               },
                                                             ],
@@ -21197,7 +21527,10 @@ export const seedBundles: Bundle[] = [
                                                                   variant: 'solid',
                                                                   loading: { $: 'local.submitting' },
                                                                   disabled: { $: 'local.submitting' },
-                                                                  onClick: { $callLocal: 'savePost' },
+                                                                  onClick: [
+                                                                    { $setLocal: 'submitting', value: true },
+                                                                    { $callLocal: 'savePost' },
+                                                                  ],
                                                                 },
                                                                 children: ['Save'],
                                                               },
@@ -21344,26 +21677,13 @@ export const seedBundles: Bundle[] = [
                                                                 $setLocal: 'savePost',
                                                                 value: { $: 'event.save' },
                                                               },
-                                                              onSave: [
-                                                                { $setLocal: 'submitting', value: true },
-                                                                {
-                                                                  $invoke: 'spaceStore.createPost',
-                                                                  args: [
-                                                                    { $: 'arg' },
-                                                                    {
-                                                                      kind: 'reply',
-                                                                      parentId: { $: 'local.discussionReplyTo' },
-                                                                      relation: 'responses',
-                                                                    },
-                                                                  ],
-                                                                  onSuccess: [
-                                                                    { $setLocal: 'discussionReplyTo', value: '' },
-                                                                  ],
-                                                                  onFinally: [
-                                                                    { $setLocal: 'submitting', value: false },
-                                                                  ],
-                                                                },
+                                                              kind: 'reply',
+                                                              respondsTo: { $: 'local.discussionReplyTo' },
+                                                              onSaved: [
+                                                                { $setLocal: 'submitting', value: false },
+                                                                { $setLocal: 'discussionReplyTo', value: '' },
                                                               ],
+                                                              onSaveFailed: { $setLocal: 'submitting', value: false },
                                                             },
                                                           },
                                                         ],
@@ -21395,7 +21715,10 @@ export const seedBundles: Bundle[] = [
                                                               variant: 'solid',
                                                               loading: { $: 'local.submitting' },
                                                               disabled: { $: 'local.submitting' },
-                                                              onClick: { $callLocal: 'savePost' },
+                                                              onClick: [
+                                                                { $setLocal: 'submitting', value: true },
+                                                                { $callLocal: 'savePost' },
+                                                              ],
                                                             },
                                                             children: ['Reply'],
                                                           },
@@ -21668,7 +21991,7 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "'transcribe' in spaceStore.activeModules" },
+                        condition: { $: '!!modules.transcribe' },
                         then: {
                           type: 'we-tooltip',
                           props: { content: 'Interpretation', placement: 'bottom' },
@@ -21679,13 +22002,13 @@ export const seedBundles: Bundle[] = [
                                 variant: 'ghost',
                                 size: 'md',
                                 square: {
-                                  $: '!count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])',
+                                  $: '!count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])',
                                 },
                                 label: {
-                                  $: "count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)]) ? `Interpretation, ${count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])} ${plural(count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)]), 'suggestion', 'suggestions')} to review` : 'Interpretation'",
+                                  $: "count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)]) ? `Interpretation, ${count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])} ${plural(count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)]), 'suggestion', 'suggestions')} to review` : 'Interpretation'",
                                 },
                                 expanded: { $: 'modules.transcribe.interpretationOpen' },
-                                onClick: { $invoke: 'spaceStore.launchModule', args: ['transcribe:interpretation'] },
+                                onClick: { $invoke: 'shell.launchModule', args: ['transcribe:interpretation'] },
                               },
                               children: [
                                 {
@@ -21700,14 +22023,14 @@ export const seedBundles: Bundle[] = [
                                   type: '$if',
                                   props: {
                                     condition: {
-                                      $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])',
+                                      $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])',
                                     },
                                     then: {
                                       type: 'we-badge',
                                       props: { size: 'xs', variant: 'solid', tone: 'accent' },
                                       children: [
                                         {
-                                          $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])',
+                                          $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])',
                                         },
                                       ],
                                     },
@@ -21731,7 +22054,7 @@ export const seedBundles: Bundle[] = [
                             square: true,
                             label: 'Export the transcript',
                             onClick: {
-                              $invoke: 'spaceStore.exportCallTranscript',
+                              $invoke: 'modules.transcribe.exportTranscript',
                               args: [{ $: 'navigation.params.id' }],
                             },
                           },
@@ -21820,6 +22143,14 @@ export const seedBundles: Bundle[] = [
                       chooserOpen: { type: 'boolean', initial: false },
                       newNoteOpen: { type: 'boolean', initial: false },
                       noteOpen: { type: 'boolean', initial: false },
+                      recordForm: { type: 'object', initial: null },
+                      recordValues: { type: 'object', initial: { $: '{}' } },
+                      recordEntries: { type: 'object', initial: { $: '{}' } },
+                      recordNested: { type: 'object', initial: null },
+                      recordNestedValues: { type: 'object', initial: { $: '{}' } },
+                      recordSeq: { type: 'number', initial: 0 },
+                      recordSaving: { type: 'boolean', initial: false },
+                      recordError: { type: 'string', initial: '' },
                       vocabOpen: { type: 'array', initial: [] },
                       others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
                       treeMode: { type: 'boolean', initial: false, syncParam: { name: 'tree', push: true } },
@@ -21944,7 +22275,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || (((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || (((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -22018,14 +22349,14 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -22076,7 +22407,7 @@ export const seedBundles: Bundle[] = [
                                                 props: { variant: 'heading-sm', truncate: true, minWidth: '0' },
                                                 children: [
                                                   {
-                                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                                   },
                                                 ],
                                               },
@@ -22107,14 +22438,14 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordStore.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                                           },
                                         ],
                                       },
@@ -22138,7 +22469,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                             children: [
                                               {
-                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordStore.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                                               },
                                             ],
                                           },
@@ -22167,7 +22498,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -22196,14 +22527,6 @@ export const seedBundles: Bundle[] = [
                                               color: 'text-muted',
                                               hoverProps: { color: 'text' },
                                               onClick: [
-                                                {
-                                                  $if: {
-                                                    condition: {
-                                                      $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == 'workflows'",
-                                                    },
-                                                    then: { $invoke: 'workflowStore.closeWorkflow' },
-                                                  },
-                                                },
                                                 {
                                                   $invoke: 'navigation.navigate',
                                                   args: [
@@ -22245,7 +22568,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)",
+                                    $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))",
                                   },
                                   then: {
                                     type: '$if',
@@ -22258,7 +22581,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflowStore.open.label",
+                                            $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflows.details[navigation.params.flow].label",
                                           },
                                         ],
                                       },
@@ -22282,7 +22605,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                             children: [
                                               {
-                                                $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflowStore.open.label",
+                                                $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflows.details[navigation.params.flow].label",
                                               },
                                             ],
                                           },
@@ -22326,11 +22649,11 @@ export const seedBundles: Bundle[] = [
                                   variant: 'ghost',
                                   size: 'sm',
                                   onClick: {
-                                    $invoke: 'shellStore.openSpaceSettings',
+                                    $invoke: 'shell.openSpaceSettings',
                                     args: [
                                       'vocabulary',
                                       {
-                                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (shapeStore.spaceShapes.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id) ?? '' : ''",
+                                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (entities.declared.find(c, c.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]) && c.source == 'space').shapeId) ?? '' : ''",
                                       },
                                     ],
                                   },
@@ -22343,7 +22666,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open))",
+                                $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))",
                               },
                               then: {
                                 type: 'DropdownMenu',
@@ -22426,8 +22749,8 @@ export const seedBundles: Bundle[] = [
                                   canvas: {
                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                   },
-                                  members: { id: { $: 'spaceStore.root' }, via: 'children' },
-                                  contains: { $: 'shapeStore.interpretationCandidates' },
+                                  members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+                                  contains: { $: 'entities.interpretable' },
                                   origin: 'extractedFrom',
                                   madeBy: 'generatedBy',
                                   connections: 'Relationship',
@@ -22441,15 +22764,15 @@ export const seedBundles: Bundle[] = [
                                   },
                                   weights: { $: 'local.voices' },
                                   relations: {
-                                    $: 'local.treeMode && treeSpine({ value: local.spine }).relations ? { children: true } : false',
+                                    $: 'local.treeMode && graphTreeSpine({ value: local.spine }).relations ? { children: true } : false',
                                   },
                                   hideWhere: {
-                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceStore.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) ? [{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }] : null) : null",
+                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
                                   },
                                 },
                               },
                               layout: {
-                                $: "local.treeMode ? { type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
+                                $: "local.treeMode ? { type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
                               },
                               expansion: { maxNodes: 3000 },
                               reframeOn: { $: "local.treeMode ? local.cardSize : ''" },
@@ -22465,7 +22788,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                 },
                                 {
-                                  $: "recordStore.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordStore.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordStore.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordStore.kinds, { value: k.value }).hue)) } })",
+                                  $: "entities.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) } })",
                                 },
                                 {
                                   style: {
@@ -22512,18 +22835,18 @@ export const seedBundles: Bundle[] = [
                                   $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': { exists: false } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': spaceStore.root }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': spaceSettings.currentSpace.root }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
                                   $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
                                 },
                               ],
                               edgeStyle: [
                                 {
-                                  $: "local.treeMode ? (treeSpine({ value: local.spine }).offSpine ? [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }, { when: treeSpine({ value: local.spine }).offSpine, style: { opacity: 0.25, dashed: true, arrow: 'none' } }] : [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }]) : []",
+                                  $: "local.treeMode ? (graphTreeSpine({ value: local.spine }).offSpine ? [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }, { when: graphTreeSpine({ value: local.spine }).offSpine, style: { opacity: 0.25, dashed: true, arrow: 'none' } }] : [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }]) : []",
                                 },
                               ],
                               behaviours: {
@@ -22536,27 +22859,50 @@ export const seedBundles: Bundle[] = [
                               emptyIcon: 'squares-four',
                               emptyGradient: 'accent',
                               onEdgeCreate: {
-                                $invoke: 'recordStore.connectNodesNow',
-                                args: [{ $: 'event' }],
-                                onSuccess: [],
+                                $if: {
+                                  condition: { $: 'event.sourceId && event.targetId' },
+                                  then: {
+                                    $invoke: 'ops.core.connectRecords',
+                                    args: [
+                                      {
+                                        $: '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }',
+                                      },
+                                    ],
+                                    onSuccess: [],
+                                  },
+                                },
                               },
                               onNodeDragEnd: {
-                                $invoke: 'recordStore.dragOnCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'count(event.cards) > 0' },
+                                  then: {
+                                    $invoke: 'ops.core.placeCards',
+                                    args: [
+                                      {
+                                        $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y }) }",
+                                      },
+                                      {
+                                        $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: count(event.cards) > 1 ? 'move ' + count(event.cards) + ' cards' : 'move card' }",
+                                      },
+                                    ],
                                   },
-                                  { $: 'event' },
-                                ],
+                                },
                               },
                               onNodeResize: {
-                                $invoke: 'recordStore.resizeOnCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'event.recordId && event.width && event.height' },
+                                  then: {
+                                    $invoke: 'ops.core.styleCards',
+                                    args: [
+                                      {
+                                        $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                      },
+                                      {
+                                        $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'resize card' }",
+                                      },
+                                    ],
                                   },
-                                  { $: 'event' },
-                                ],
+                                },
                               },
                               onEdgeAnchor: {
                                 $invoke: 'recordStore.anchorOnCanvas',
@@ -22612,20 +22958,46 @@ export const seedBundles: Bundle[] = [
                                 },
                               ],
                               onUndo: {
-                                $invoke: 'recordStore.undoCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'local.treeMode' },
+                                  then: {
+                                    $invoke: 'recordStore.undoCanvas',
+                                    args: [
+                                      {
+                                        $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                      },
+                                    ],
                                   },
-                                ],
+                                  else: {
+                                    $invoke: 'history.undo',
+                                    args: [
+                                      {
+                                        $: "'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')",
+                                      },
+                                    ],
+                                  },
+                                },
                               },
                               onRedo: {
-                                $invoke: 'recordStore.redoCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'local.treeMode' },
+                                  then: {
+                                    $invoke: 'recordStore.redoCanvas',
+                                    args: [
+                                      {
+                                        $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                      },
+                                    ],
                                   },
-                                ],
+                                  else: {
+                                    $invoke: 'history.redo',
+                                    args: [
+                                      {
+                                        $: "'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')",
+                                      },
+                                    ],
+                                  },
+                                },
                               },
                               carry: true,
                               selectionActions: [
@@ -22643,8 +23015,15 @@ export const seedBundles: Bundle[] = [
                                   $if: {
                                     condition: { $: "event.action == 'color' && event.preview" },
                                     then: {
-                                      $invoke: 'recordStore.previewCardStyle',
-                                      args: [{ $: 'event.records.map(r, r.recordId)' }, 'color', { $: 'event.value' }],
+                                      $invoke: 'ops.core.styleCards',
+                                      args: [
+                                        {
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
+                                        },
+                                        {
+                                          $: "{ preview: 'colour ' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') }",
+                                        },
+                                      ],
                                     },
                                   },
                                 },
@@ -22652,14 +23031,14 @@ export const seedBundles: Bundle[] = [
                                   $if: {
                                     condition: { $: "event.action == 'color' && !event.preview" },
                                     then: {
-                                      $invoke: 'recordStore.setCardStyle',
+                                      $invoke: 'ops.core.styleCards',
                                       args: [
                                         {
-                                          $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
                                         },
-                                        { $: 'event.records.map(r, r.recordId)' },
-                                        'color',
-                                        { $: 'event.value' },
+                                        {
+                                          $: "{ replacesPreview: 'colour ' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'restyle ' + count(event.records) + ' cards' }",
+                                        },
                                       ],
                                     },
                                   },
@@ -22732,15 +23111,14 @@ export const seedBundles: Bundle[] = [
                                     then: [
                                       { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
                                       {
-                                        $invoke: 'recordStore.placeOnCanvas',
+                                        $invoke: 'ops.core.placeCard',
                                         args: [
                                           {
-                                            $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                            $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }",
                                           },
-                                          { $: 'event.recordId' },
-                                          { $: 'event.recordType' },
-                                          { $: 'event.x' },
-                                          { $: 'event.y' },
+                                          {
+                                            $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'place card' }",
+                                          },
                                         ],
                                       },
                                     ],
@@ -22770,8 +23148,13 @@ export const seedBundles: Bundle[] = [
                                       $: "event.action in ['color', 'cardShape', 'contentScale'] && event.preview",
                                     },
                                     then: {
-                                      $invoke: 'recordStore.previewCardStyle',
-                                      args: [{ $: 'event.recordId' }, { $: 'event.action' }, { $: 'event.value' }],
+                                      $invoke: 'ops.core.styleCards',
+                                      args: [
+                                        {
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
+                                        },
+                                        { $: "{ preview: 'style ' + event.recordId + ' ' + event.action }" },
+                                      ],
                                     },
                                   },
                                 },
@@ -22781,14 +23164,14 @@ export const seedBundles: Bundle[] = [
                                       $: "event.action in ['color', 'cardShape', 'contentScale'] && !event.preview",
                                     },
                                     then: {
-                                      $invoke: 'recordStore.setCardStyle',
+                                      $invoke: 'ops.core.styleCards',
                                       args: [
                                         {
-                                          $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
                                         },
-                                        { $: 'event.recordId' },
-                                        { $: 'event.action' },
-                                        { $: 'event.value' },
+                                        {
+                                          $: "{ replacesPreview: 'style ' + event.recordId + ' ' + event.action, history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'restyle card' }",
+                                        },
                                       ],
                                     },
                                   },
@@ -22800,7 +23183,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                   },
-                                  { $: 'treeSpine({ value: local.spine })' },
+                                  { $: 'graphTreeSpine({ value: local.spine })' },
                                   { $: 'event' },
                                 ],
                               },
@@ -22862,7 +23245,7 @@ export const seedBundles: Bundle[] = [
                                         source: 'vocabulary',
                                         options: {
                                           buckets: {
-                                            $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordStore.creatableEntities.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: recordStore.creatableEntities.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflowStore.workflows.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+                                            $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
                                           },
                                         },
                                       },
@@ -22898,10 +23281,10 @@ export const seedBundles: Bundle[] = [
                                         },
                                         { when: { kind: 'literal' }, style: { shape: 'circle', size: 12 } },
                                         {
-                                          $: "((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') ? [{ when: { 'data.bucket': { exists: true, not: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))))[0] } }, style: { opacity: 0.1 } }] : []",
+                                          $: "((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') ? [{ when: { 'data.bucket': { exists: true, not: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0] } }, style: { opacity: 0.1 } }] : []",
                                         },
                                         {
-                                          $: "([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] || (p[0] == 'policy' && p[1]) || (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']))[0]) ? [{ when: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[2] ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.recordId': { not: p[2] } } : p[0] == 'policy' ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.item': { not: p[1] } } : { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.entity': { not: p[1] } }))[0], style: { opacity: 0.1 } }] : []",
+                                          $: "([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] || (p[0] == 'policy' && p[1]) || (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']))[0]) ? [{ when: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[2] ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.recordId': { not: p[2] } } : p[0] == 'policy' ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.item': { not: p[1] } } : { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.entity': { not: p[1] } }))[0], style: { opacity: 0.1 } }] : []",
                                         },
                                       ],
                                       edgeStyle: [
@@ -22922,7 +23305,7 @@ export const seedBundles: Bundle[] = [
                                         { when: { type: 'move' }, style: { dashed: true, color: 'accent-text' } },
                                       ],
                                       open: {
-                                        $: "distinct(local.vocabOpen, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all' ? [[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))))[0]] : [], [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] ? [p[2]] : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? [p[1]] : [])[0])",
+                                        $: "distinct(local.vocabOpen, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all' ? [[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0]] : [], [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] ? [p[2]] : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? [p[1]] : [])[0])",
                                       },
                                       onNodeOpen: {
                                         $setLocal: 'vocabOpen',
@@ -22931,7 +23314,7 @@ export const seedBundles: Bundle[] = [
                                         },
                                       },
                                       focus: {
-                                        $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? '' : p[2] ? p[2] : p[0] == 'policy' ? (p[1] ? 'policy:' + p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other')))) : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other'))))[0]",
+                                        $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? '' : p[2] ? p[2] : p[0] == 'policy' ? (p[1] ? 'policy:' + p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other')))) : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0]",
                                       },
                                       focusCentre: true,
                                       onNodeClick: [
@@ -23044,7 +23427,7 @@ export const seedBundles: Bundle[] = [
                                               placeholder: 'Any connection',
                                               value: { $: 'local.spine' },
                                               options: {
-                                                $: 'treeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                                                $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
                                               },
                                               onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                                             },
@@ -23168,7 +23551,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$if',
                                                             props: {
                                                               condition: {
-                                                                $: 'count(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }))',
+                                                                $: 'count(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }))',
                                                               },
                                                               else: {
                                                                 type: 'we-text',
@@ -23191,7 +23574,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$each',
                                                                     props: {
                                                                       items: {
-                                                                        $: 'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }).map(v, v.did)',
+                                                                        $: 'graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }).map(v, v.did)',
                                                                       },
                                                                       as: 'voiceDid',
                                                                     },
@@ -23213,14 +23596,14 @@ export const seedBundles: Bundle[] = [
                                                                                 props: {
                                                                                   size: 'xs',
                                                                                   image: {
-                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).avatar',
+                                                                                    $: '(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).avatar',
                                                                                   },
                                                                                   hash: { $: 'voiceDid' },
                                                                                   initials: {
-                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name',
+                                                                                    $: '(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name',
                                                                                   },
                                                                                   icon: {
-                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).pretend ? 'robot' : ''",
+                                                                                    $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).pretend ? 'robot' : ''",
                                                                                   },
                                                                                 },
                                                                               },
@@ -23233,7 +23616,7 @@ export const seedBundles: Bundle[] = [
                                                                                     props: { truncate: true },
                                                                                     children: [
                                                                                       {
-                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mine ? (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name + ' (you)' : (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name",
+                                                                                        $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mine ? (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name + ' (you)' : (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name",
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -23245,7 +23628,7 @@ export const seedBundles: Bundle[] = [
                                                                                     },
                                                                                     children: [
                                                                                       {
-                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards + ' ' + plural((find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards, 'card', 'cards') + ' · average ' + (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mean",
+                                                                                        $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards + ' ' + plural((find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards, 'card', 'cards') + ' · average ' + (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mean",
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -23259,7 +23642,7 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                                 children: [
                                                                                   {
-                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).share + '%'",
+                                                                                    $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).share + '%'",
                                                                                   },
                                                                                 ],
                                                                               },
@@ -23271,7 +23654,7 @@ export const seedBundles: Bundle[] = [
                                                                                   onClick: {
                                                                                     $setLocal: 'voices',
                                                                                     value: {
-                                                                                      $: 'voicesParam({ param: local.voices, only: voiceDid, voices: voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }) })',
+                                                                                      $: 'graphVoicesParam({ param: local.voices, only: voiceDid, voices: graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }) })',
                                                                                     },
                                                                                   },
                                                                                 },
@@ -23288,12 +23671,12 @@ export const seedBundles: Bundle[] = [
                                                                               max: 100,
                                                                               step: 5,
                                                                               value: {
-                                                                                $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).weight',
+                                                                                $: '(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).weight',
                                                                               },
                                                                               onInput: {
                                                                                 $setLocal: 'voices',
                                                                                 value: {
-                                                                                  $: 'voicesParam({ param: local.voices, did: voiceDid, weight: event.detail })',
+                                                                                  $: 'graphVoicesParam({ param: local.voices, did: voiceDid, weight: event.detail })',
                                                                                 },
                                                                               },
                                                                             },
@@ -23327,558 +23710,282 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'recordStore.recordDraft' },
+                          condition: { $: 'local.recordForm' },
                           then: {
-                            type: 'we-modal',
+                            type: '$if',
                             props: {
-                              size: 'md',
-                              close: {
-                                $if: {
-                                  condition: { $: 'recordStore.recordDraftDirty' },
-                                  then: { $setLocal: 'confirmDiscardOpen', value: true },
-                                  else: { $invoke: 'recordStore.cancelRecordForm' },
-                                },
+                              condition: {
+                                $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
                               },
-                            },
-                            $queries: { relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } } },
-                            $localState: {
-                              confirmDiscardOpen: { type: 'boolean', initial: false },
-                              discardGoesBack: { type: 'boolean', initial: false },
-                            },
-                            children: [
-                              {
-                                type: '$if',
+                              then: {
+                                type: 'we-modal',
                                 props: {
-                                  condition: { $: '!recordStore.pendingLink' },
-                                  then: {
-                                    type: 'we-tooltip',
-                                    props: { content: 'Back' },
-                                    children: [
-                                      {
-                                        type: 'we-button',
-                                        props: {
-                                          variant: 'ghost',
-                                          size: 'sm',
-                                          square: true,
-                                          label: 'Back',
-                                          onClick: {
-                                            $if: {
-                                              condition: { $: 'recordStore.recordDraftDirty' },
-                                              then: [
-                                                { $setLocal: 'discardGoesBack', value: true },
-                                                { $setLocal: 'confirmDiscardOpen', value: true },
-                                              ],
-                                              else: [
-                                                { $invoke: 'recordStore.cancelRecordForm' },
-                                                { $setLocal: 'chooserOpen', value: true },
-                                              ],
-                                            },
-                                          },
-                                        },
-                                        children: [{ type: 'we-icon', props: { name: 'arrow-left' } }],
+                                  size: 'md',
+                                  close: {
+                                    $if: {
+                                      condition: {
+                                        $: 'recordFormChanged({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries })',
                                       },
-                                    ],
-                                    slot: 'start-button',
+                                      then: { $setLocal: 'confirmDiscardOpen', value: true },
+                                      else: [
+                                        { $resetLocal: 'recordForm' },
+                                        { $resetLocal: 'recordValues' },
+                                        { $resetLocal: 'recordEntries' },
+                                        { $resetLocal: 'recordNested' },
+                                        { $resetLocal: 'recordNestedValues' },
+                                        { $resetLocal: 'recordSeq' },
+                                        { $resetLocal: 'recordSaving' },
+                                        { $resetLocal: 'recordError' },
+                                      ],
+                                    },
                                   },
                                 },
-                              },
-                              {
-                                type: 'Row',
-                                props: { gap: '300', ay: 'center', width: '100%' },
-                                slot: 'header',
+                                $localState: {
+                                  recordModel: {
+                                    type: 'object',
+                                    initial: {
+                                      $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+                                    },
+                                  },
+                                  recordMakesInline: { type: 'boolean', initial: true },
+                                  confirmDiscardOpen: { type: 'boolean', initial: false },
+                                  discardGoesBack: { type: 'boolean', initial: false },
+                                },
+                                $queries: { relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } } },
+                                leaveGuard: {
+                                  when: {
+                                    $: 'recordFormChanged({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries })',
+                                  },
+                                },
                                 children: [
                                   {
-                                    type: 'Column',
+                                    type: '$if',
                                     props: {
-                                      width: '56px',
-                                      height: '56px',
-                                      flexShrink: '0',
-                                      r: 'full',
-                                      ax: 'center',
-                                      ay: 'center',
-                                      bg: 'surface-sunken',
+                                      condition: { $: '!local.recordForm.link' },
+                                      then: {
+                                        type: 'we-tooltip',
+                                        props: { content: 'Back' },
+                                        children: [
+                                          {
+                                            type: 'we-button',
+                                            props: {
+                                              variant: 'ghost',
+                                              size: 'sm',
+                                              square: true,
+                                              label: 'Back',
+                                              onClick: {
+                                                $if: {
+                                                  condition: {
+                                                    $: 'recordFormChanged({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries })',
+                                                  },
+                                                  then: [
+                                                    { $setLocal: 'discardGoesBack', value: true },
+                                                    { $setLocal: 'confirmDiscardOpen', value: true },
+                                                  ],
+                                                  else: [
+                                                    { $resetLocal: 'recordForm' },
+                                                    { $resetLocal: 'recordValues' },
+                                                    { $resetLocal: 'recordEntries' },
+                                                    { $resetLocal: 'recordNested' },
+                                                    { $resetLocal: 'recordNestedValues' },
+                                                    { $resetLocal: 'recordSeq' },
+                                                    { $resetLocal: 'recordSaving' },
+                                                    { $resetLocal: 'recordError' },
+                                                    { $resetLocal: 'recordForm' },
+                                                    { $resetLocal: 'recordValues' },
+                                                    { $resetLocal: 'recordEntries' },
+                                                    { $resetLocal: 'recordNested' },
+                                                    { $resetLocal: 'recordNestedValues' },
+                                                    { $resetLocal: 'recordSeq' },
+                                                    { $resetLocal: 'recordSaving' },
+                                                    { $resetLocal: 'recordError' },
+                                                    { $setLocal: 'chooserOpen', value: true },
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                            children: [{ type: 'we-icon', props: { name: 'arrow-left' } }],
+                                          },
+                                        ],
+                                        slot: 'start-button',
+                                      },
                                     },
+                                  },
+                                  {
+                                    type: 'Row',
+                                    props: { gap: '300', ay: 'center', width: '100%' },
+                                    slot: 'header',
                                     children: [
                                       {
-                                        type: 'we-icon',
+                                        type: 'Column',
                                         props: {
-                                          name: { $: 'recordStore.recordDraft.icon' },
-                                          color: {
-                                            $: "(((find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color ? find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color : find(recordStore.kinds, { value: recordStore.recordDraft.entity }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color ? find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color : find(recordStore.kinds, { value: recordStore.recordDraft.entity }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color ? find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color : find(recordStore.kinds, { value: recordStore.recordDraft.entity }).hue) ? (find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color ? find(local.typeStyles, { nodeType: recordStore.recordDraft.entity }).color : find(recordStore.kinds, { value: recordStore.recordDraft.entity }).hue) : 'text'))",
-                                          },
+                                          width: '56px',
+                                          height: '56px',
+                                          flexShrink: '0',
+                                          r: 'full',
+                                          ax: 'center',
+                                          ay: 'center',
+                                          bg: 'surface-sunken',
                                         },
+                                        children: [
+                                          {
+                                            type: 'we-icon',
+                                            props: {
+                                              name: { $: 'local.recordModel.icon' },
+                                              color: {
+                                                $: "(((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue) ? (find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue) : 'text'))",
+                                              },
+                                            },
+                                          },
+                                        ],
+                                      },
+                                      {
+                                        type: 'we-text',
+                                        props: { variant: 'heading-md' },
+                                        children: [{ $: '`New ${local.recordModel.label}`' }],
                                       },
                                     ],
                                   },
                                   {
-                                    type: 'we-text',
-                                    props: { variant: 'heading-md' },
-                                    children: [{ $: '`New ${recordStore.recordDraft.label}`' }],
-                                  },
-                                ],
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: { $: 'recordStore.pendingLink' },
-                                  then: {
-                                    type: 'Row',
+                                    type: '$if',
                                     props: {
-                                      gap: '200',
-                                      ay: 'center',
-                                      wrap: true,
-                                      width: '100%',
-                                      bg: 'surface-sunken',
-                                      r: '300',
-                                      px: '300',
-                                      py: '200',
-                                    },
-                                    children: [
-                                      {
-                                        type: 'we-text',
-                                        props: { variant: 'label', truncate: true },
-                                        children: [{ $: 'recordStore.pendingLink.sourceLabel' }],
-                                      },
-                                      {
-                                        type: 'we-icon',
-                                        props: { name: 'arrow-right', size: 'xs', color: 'text-faint' },
-                                      },
-                                      {
-                                        type: 'we-text',
-                                        props: { variant: 'label', truncate: true },
-                                        children: [{ $: 'recordStore.pendingLink.targetLabel' }],
-                                      },
-                                    ],
-                                  },
-                                },
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: { $: 'recordStore.pendingLink && count(local.relationshipKinds)' },
-                                  then: {
-                                    type: 'we-form-field',
-                                    props: { label: 'Kind', width: '100%' },
-                                    children: [
-                                      {
+                                      condition: { $: 'local.recordForm.link' },
+                                      then: {
                                         type: 'Row',
-                                        props: { gap: '200', ay: 'center', width: '100%' },
+                                        props: {
+                                          gap: '200',
+                                          ay: 'center',
+                                          wrap: true,
+                                          width: '100%',
+                                          bg: 'surface-sunken',
+                                          r: '300',
+                                          px: '300',
+                                          py: '200',
+                                        },
                                         children: [
                                           {
-                                            type: 'we-select',
-                                            props: {
-                                              flex: '1',
-                                              minWidth: '0',
-                                              placeholder: 'Unnamed kind',
-                                              options: {
-                                                $: 'local.relationshipKinds.map(item, { label: item.name, value: item.id, icon: item.icon })',
-                                              },
-                                              value: { $: 'recordStore.relationshipKind' },
-                                              onChange: {
-                                                $invoke: 'recordStore.setRelationshipKind',
-                                                args: [{ $: 'event.detail' }],
-                                              },
-                                            },
+                                            type: 'we-text',
+                                            props: { variant: 'label', truncate: true },
+                                            children: [{ $: 'local.recordForm.link.sourceTitle' }],
                                           },
                                           {
-                                            type: '$if',
-                                            props: {
-                                              condition: { $: 'recordStore.relationshipKind' },
-                                              then: {
-                                                type: 'we-tooltip',
-                                                props: { content: 'Leave the kind unnamed' },
-                                                children: [
-                                                  {
+                                            type: 'we-icon',
+                                            props: { name: 'arrow-right', size: 'xs', color: 'text-faint' },
+                                          },
+                                          {
+                                            type: 'we-text',
+                                            props: { variant: 'label', truncate: true },
+                                            children: [{ $: 'local.recordForm.link.targetTitle' }],
+                                          },
+                                        ],
+                                      },
+                                    },
+                                  },
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: { $: 'local.recordForm.link && count(local.relationshipKinds)' },
+                                      then: {
+                                        type: 'we-form-field',
+                                        props: { label: 'Kind', width: '100%' },
+                                        children: [
+                                          {
+                                            type: 'Row',
+                                            props: { gap: '200', ay: 'center', width: '100%' },
+                                            children: [
+                                              {
+                                                type: 'we-select',
+                                                props: {
+                                                  flex: '1',
+                                                  minWidth: '0',
+                                                  placeholder: 'Unnamed kind',
+                                                  options: {
+                                                    $: 'local.relationshipKinds.map(item, { label: item.name, value: item.id, icon: item.icon })',
+                                                  },
+                                                  value: { $: "local.recordForm.kind ?? ''" },
+                                                  onChange: {
+                                                    $setLocal: 'recordForm',
+                                                    merge: { kind: { $: 'event.detail' } },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: 'local.recordForm.kind' },
+                                                  then: {
                                                     type: 'we-button',
                                                     props: {
                                                       variant: 'ghost',
                                                       square: true,
                                                       label: 'Leave the kind unnamed',
                                                       flexShrink: '0',
-                                                      onClick: {
-                                                        $invoke: 'recordStore.setRelationshipKind',
-                                                        args: [''],
-                                                      },
+                                                      onClick: { $setLocal: 'recordForm', merge: { kind: '' } },
                                                     },
                                                     children: [{ type: 'we-icon', props: { name: 'x' } }],
                                                   },
-                                                ],
+                                                },
+                                              },
+                                            ],
+                                          },
+                                        ],
+                                      },
+                                    },
+                                  },
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: { $: 'local.recordModel.place' },
+                                      then: {
+                                        type: 'we-form-field',
+                                        props: { label: 'Location', width: '100%' },
+                                        children: [
+                                          {
+                                            type: 'we-location-picker',
+                                            props: {
+                                              width: '100%',
+                                              latitude: {
+                                                $: "(local.recordValues.latitude ?? '') == '' ? null : local.recordValues.latitude",
+                                              },
+                                              longitude: {
+                                                $: "(local.recordValues.longitude ?? '') == '' ? null : local.recordValues.longitude",
+                                              },
+                                              placeholder: 'Pin it on the map…',
+                                              onChange: {
+                                                $setLocal: 'recordValues',
+                                                value: {
+                                                  $: 'placedValues({ form: local.recordModel, values: local.recordValues, detail: event.detail })',
+                                                },
                                               },
                                             },
                                           },
                                         ],
                                       },
-                                    ],
+                                    },
                                   },
-                                },
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: {
-                                    $: "recordStore.recordDraft.fields.exists(f, f.name == 'latitude') && recordStore.recordDraft.fields.exists(f, f.name == 'longitude')",
-                                  },
-                                  then: {
-                                    type: 'we-form-field',
-                                    props: { label: 'Location', width: '100%' },
-                                    children: [
-                                      {
-                                        type: 'we-location-picker',
-                                        props: {
-                                          width: '100%',
-                                          latitude: {
-                                            $: "find(recordStore.recordDraft.fields, { name: 'latitude' }).value == '' ? null : find(recordStore.recordDraft.fields, { name: 'latitude' }).value",
-                                          },
-                                          longitude: {
-                                            $: "find(recordStore.recordDraft.fields, { name: 'longitude' }).value == '' ? null : find(recordStore.recordDraft.fields, { name: 'longitude' }).value",
-                                          },
-                                          placeholder: 'Pin it on the map…',
-                                          onChange: {
-                                            $invoke: 'recordStore.setRecordPlace',
-                                            args: [{ $: 'arg.detail' }],
-                                          },
-                                        },
-                                      },
-                                    ],
-                                  },
-                                },
-                              },
-                              {
-                                type: '$each',
-                                props: {
-                                  items: {
-                                    $: "recordStore.recordDraft.fields.filter(f, !(recordStore.recordDraft.fields.exists(f, f.name == 'latitude') && recordStore.recordDraft.fields.exists(f, f.name == 'longitude')) || !(f.name in ['latitude', 'longitude']))",
-                                  },
-                                  as: 'field',
-                                },
-                                children: [
                                   {
-                                    type: 'Column',
-                                    props: { width: '100%' },
+                                    type: '$each',
+                                    props: {
+                                      items: {
+                                        $: "local.recordModel.place ? local.recordModel.rows.filter(r, !(r.name in ['latitude', 'longitude'])) : local.recordModel.rows",
+                                      },
+                                      as: 'row',
+                                    },
                                     children: [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: "field.control == 'text'" },
+                                          condition: { $: "row.control == 'relation'" },
                                           then: {
                                             type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-input',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onInput: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  placeholder: { $: 'field.placeholder' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'url'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-input',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onInput: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  type: 'url',
-                                                  placeholder: { $: 'field.placeholder' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'textarea'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-textarea',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onInput: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  rows: 3,
-                                                  placeholder: { $: 'field.placeholder' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'number'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-number-input',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '12rem',
-                                                  maxWidth: '100%',
-                                                  alignSelf: 'start',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  placeholder: { $: 'field.placeholder' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'switch'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-switch',
-                                                props: {
-                                                  checked: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'select'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-select',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '12rem',
-                                                  maxWidth: '100%',
-                                                  alignSelf: 'start',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  options: { $: 'field.options' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'date'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-date-picker',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  placeholder: { $: 'field.placeholder' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'datetime'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-date-picker',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  showTime: true,
-                                                  placeholder: { $: 'field.placeholder' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'color'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-color-picker',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'icon'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-icon-picker',
-                                                props: {
-                                                  value: { $: 'field.value' },
-                                                  width: '100%',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'file'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: {
-                                              label: { $: 'field.label' },
-                                              required: { $: 'field.required' },
-                                              width: '100%',
-                                            },
-                                            children: [
-                                              {
-                                                type: 'we-file-upload',
-                                                props: {
-                                                  width: '100%',
-                                                  onChange: {
-                                                    $invoke: 'recordStore.setRecordField',
-                                                    args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                  },
-                                                  accept: { $: 'field.accept' },
-                                                },
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: "field.control == 'relation'" },
-                                          then: {
-                                            type: 'we-form-field',
-                                            props: { label: { $: 'field.label' }, width: '100%' },
+                                            props: { label: { $: 'row.label' }, width: '100%' },
                                             children: [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "field.inline == 'location'" },
+                                                  condition: {
+                                                    $: "row.relation.inline == 'location' && local.recordMakesInline",
+                                                  },
                                                   then: {
                                                     type: 'Column',
                                                     props: { gap: '200', width: '100%' },
@@ -23888,22 +23995,39 @@ export const seedBundles: Bundle[] = [
                                                         props: {
                                                           width: '100%',
                                                           latitude: {
-                                                            $: 'field.many ? null : first(field.entries).fields.latitude',
+                                                            $: 'row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields.latitude',
                                                           },
                                                           longitude: {
-                                                            $: 'field.many ? null : first(field.entries).fields.longitude',
+                                                            $: 'row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields.longitude',
                                                           },
-                                                          placeholder: { $: '`Pin ${lower(field.label)} on the map…`' },
+                                                          placeholder: { $: '`Pin ${lower(row.label)} on the map…`' },
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationLocation',
-                                                            args: [{ $: 'field.name' }, { $: 'arg.detail' }],
+                                                            $if: {
+                                                              condition: {
+                                                                $: 'placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), detail: event.detail })',
+                                                              },
+                                                              then: [
+                                                                {
+                                                                  $setLocal: 'recordEntries',
+                                                                  value: {
+                                                                    $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != (merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })).id), [merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })]) : [merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })])',
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $setLocal: 'recordSeq',
+                                                                  value: { $: 'local.recordSeq + 1' },
+                                                                },
+                                                              ],
+                                                            },
                                                           },
                                                         },
                                                       },
                                                       {
                                                         type: '$if',
                                                         props: {
-                                                          condition: { $: '!field.many && count(field.entries)' },
+                                                          condition: {
+                                                            $: '!row.relation.many && count((local.recordEntries[row.name] ?? []))',
+                                                          },
                                                           then: {
                                                             type: 'Row',
                                                             props: { gap: '300', wrap: true, width: '100%' },
@@ -23921,16 +24045,13 @@ export const seedBundles: Bundle[] = [
                                                                     props: {
                                                                       size: 'sm',
                                                                       value: {
-                                                                        $: "first(field.entries).fields.name ?? ''",
+                                                                        $: "first((local.recordEntries[row.name] ?? [])).fields.name ?? ''",
                                                                       },
                                                                       onInput: {
-                                                                        $invoke: 'recordStore.setRelationEntryField',
-                                                                        args: [
-                                                                          { $: 'field.name' },
-                                                                          { $: 'first(field.entries).key' },
-                                                                          'name',
-                                                                          { $: 'event.detail' },
-                                                                        ],
+                                                                        $setLocal: 'recordEntries',
+                                                                        value: {
+                                                                          $: "put(local.recordEntries, row.name, [merge(first((local.recordEntries[row.name] ?? [])), { fields: put(first((local.recordEntries[row.name] ?? [])).fields, 'name', event.detail), label: trim(event.detail) != '' ? trim(event.detail) : first((local.recordEntries[row.name] ?? [])).label })])",
+                                                                        },
                                                                       },
                                                                     },
                                                                   },
@@ -23949,16 +24070,13 @@ export const seedBundles: Bundle[] = [
                                                                     props: {
                                                                       size: 'sm',
                                                                       value: {
-                                                                        $: "first(field.entries).fields.address ?? ''",
+                                                                        $: "first((local.recordEntries[row.name] ?? [])).fields.address ?? ''",
                                                                       },
                                                                       onInput: {
-                                                                        $invoke: 'recordStore.setRelationEntryField',
-                                                                        args: [
-                                                                          { $: 'field.name' },
-                                                                          { $: 'first(field.entries).key' },
-                                                                          'address',
-                                                                          { $: 'event.detail' },
-                                                                        ],
+                                                                        $setLocal: 'recordEntries',
+                                                                        value: {
+                                                                          $: "put(local.recordEntries, row.name, [merge(first((local.recordEntries[row.name] ?? [])), { fields: put(first((local.recordEntries[row.name] ?? [])).fields, 'address', event.detail) })])",
+                                                                        },
                                                                       },
                                                                     },
                                                                   },
@@ -23973,118 +24091,167 @@ export const seedBundles: Bundle[] = [
                                                   else: {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: "field.inline == 'image'" },
+                                                      condition: {
+                                                        $: "row.relation.inline == 'image' && local.recordMakesInline",
+                                                      },
                                                       then: {
-                                                        type: '$if',
-                                                        props: {
-                                                          condition: { $: 'field.many' },
-                                                          then: {
-                                                            type: 'Row',
-                                                            props: { gap: '200', wrap: true, width: '100%' },
+                                                        type: 'Column',
+                                                        props: { width: '100%' },
+                                                        $localState: {
+                                                          imageField: {
+                                                            type: 'string',
+                                                            initial: { $: "row.relation.imageField || 'src'" },
+                                                          },
+                                                        },
+                                                        children: [
+                                                          {
+                                                            type: 'Column',
+                                                            props: { width: '100%' },
                                                             children: [
                                                               {
-                                                                type: '$each',
-                                                                props: { items: { $: 'field.entries' }, as: 'entry' },
-                                                                children: [
-                                                                  {
-                                                                    type: 'Column',
-                                                                    props: {
-                                                                      position: 'relative',
-                                                                      width: '96px',
-                                                                      height: '96px',
-                                                                      r: 'surface',
-                                                                      overflow: 'hidden',
-                                                                    },
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: { $: 'row.relation.many' },
+                                                                  then: {
+                                                                    type: 'Row',
+                                                                    props: { gap: '200', wrap: true, width: '100%' },
                                                                     children: [
                                                                       {
-                                                                        type: 'we-image',
+                                                                        type: '$each',
                                                                         props: {
-                                                                          src: { $: 'entry.preview' },
-                                                                          alt: { $: 'entry.label' },
-                                                                          fit: 'cover',
-                                                                          width: '96px',
-                                                                          height: '96px',
-                                                                        },
-                                                                      },
-                                                                      {
-                                                                        type: 'Row',
-                                                                        props: {
-                                                                          position: 'absolute',
-                                                                          top: '100',
-                                                                          right: '100',
+                                                                          items: {
+                                                                            $: '(local.recordEntries[row.name] ?? [])',
+                                                                          },
+                                                                          as: 'entry',
                                                                         },
                                                                         children: [
                                                                           {
-                                                                            type: 'we-button',
+                                                                            type: 'Column',
                                                                             props: {
-                                                                              variant: 'soft',
-                                                                              size: 'xs',
-                                                                              square: true,
-                                                                              label: { $: '`Remove ${entry.label}`' },
-                                                                              onClick: {
-                                                                                $invoke:
-                                                                                  'recordStore.removeRelationEntry',
-                                                                                args: [
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'entry.key' },
-                                                                                ],
-                                                                              },
+                                                                              position: 'relative',
+                                                                              width: '96px',
+                                                                              height: '96px',
+                                                                              r: 'surface',
+                                                                              overflow: 'hidden',
                                                                             },
                                                                             children: [
-                                                                              { type: 'we-icon', props: { name: 'x' } },
+                                                                              {
+                                                                                type: 'we-image',
+                                                                                props: {
+                                                                                  src: { $: 'entry.preview' },
+                                                                                  alt: { $: 'entry.label' },
+                                                                                  fit: 'cover',
+                                                                                  width: '96px',
+                                                                                  height: '96px',
+                                                                                },
+                                                                              },
+                                                                              {
+                                                                                type: 'Row',
+                                                                                props: {
+                                                                                  position: 'absolute',
+                                                                                  top: '100',
+                                                                                  right: '100',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'soft',
+                                                                                      size: 'xs',
+                                                                                      square: true,
+                                                                                      label: {
+                                                                                        $: '`Remove ${entry.label}`',
+                                                                                      },
+                                                                                      onClick: {
+                                                                                        $setLocal: 'recordEntries',
+                                                                                        value: {
+                                                                                          $: 'put(local.recordEntries, row.name, (local.recordEntries[row.name] ?? []).filter(e, e.id != entry.id))',
+                                                                                        },
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: { name: 'x' },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
                                                                             ],
                                                                           },
                                                                         ],
                                                                       },
+                                                                      {
+                                                                        type: 'EditableImage',
+                                                                        props: {
+                                                                          fit: 'cover',
+                                                                          width: '96px',
+                                                                          height: '96px',
+                                                                          r: 'surface',
+                                                                          placeholderIcon: 'image',
+                                                                          uploadLabel: {
+                                                                            $: '`Add ${lower(row.relation.targetLabel)}`',
+                                                                          },
+                                                                          onImageHeld: [
+                                                                            {
+                                                                              $setLocal: 'recordEntries',
+                                                                              value: {
+                                                                                $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: `new-${local.recordSeq + 1}`, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }).id), [{ id: `new-${local.recordSeq + 1}`, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }]) : [{ id: `new-${local.recordSeq + 1}`, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }])',
+                                                                              },
+                                                                            },
+                                                                            {
+                                                                              $setLocal: 'recordSeq',
+                                                                              value: { $: 'local.recordSeq + 1' },
+                                                                            },
+                                                                          ],
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
-                                                                ],
-                                                              },
-                                                              {
-                                                                type: 'EditableImage',
-                                                                props: {
-                                                                  fit: 'cover',
-                                                                  width: '96px',
-                                                                  height: '96px',
-                                                                  r: 'surface',
-                                                                  placeholderIcon: 'image',
-                                                                  uploadLabel: {
-                                                                    $: '`Add ${lower(field.targetLabel)}`',
-                                                                  },
-                                                                  onImageChange: {
-                                                                    $invoke: 'recordStore.addRelationImage',
-                                                                    args: [{ $: 'field.name' }, { $: 'event' }],
+                                                                  else: {
+                                                                    type: 'EditableImage',
+                                                                    props: {
+                                                                      src: {
+                                                                        $: 'first((local.recordEntries[row.name] ?? [])).preview',
+                                                                      },
+                                                                      alt: { $: 'row.label' },
+                                                                      fit: 'cover',
+                                                                      width: '100%',
+                                                                      height: '200px',
+                                                                      r: 'surface',
+                                                                      placeholderIcon: 'image',
+                                                                      uploadLabel: {
+                                                                        $: '`Add ${lower(row.relation.targetLabel)}`',
+                                                                      },
+                                                                      editLabel: {
+                                                                        $: '`Change ${lower(row.relation.targetLabel)}`',
+                                                                      },
+                                                                      onImageHeld: [
+                                                                        {
+                                                                          $setLocal: 'recordEntries',
+                                                                          value: {
+                                                                            $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: `new-${local.recordSeq + 1}`, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }).id), [{ id: `new-${local.recordSeq + 1}`, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }]) : [{ id: `new-${local.recordSeq + 1}`, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }])',
+                                                                          },
+                                                                        },
+                                                                        {
+                                                                          $setLocal: 'recordSeq',
+                                                                          value: { $: 'local.recordSeq + 1' },
+                                                                        },
+                                                                      ],
+                                                                      onImageRemove: {
+                                                                        $setLocal: 'recordEntries',
+                                                                        value: {
+                                                                          $: 'put(local.recordEntries, row.name, [])',
+                                                                        },
+                                                                      },
+                                                                    },
                                                                   },
                                                                 },
                                                               },
                                                             ],
                                                           },
-                                                          else: {
-                                                            type: 'EditableImage',
-                                                            props: {
-                                                              src: { $: 'first(field.entries).preview' },
-                                                              alt: { $: 'field.label' },
-                                                              fit: 'cover',
-                                                              width: '100%',
-                                                              height: '200px',
-                                                              r: 'surface',
-                                                              placeholderIcon: 'image',
-                                                              uploadLabel: { $: '`Add ${lower(field.targetLabel)}`' },
-                                                              editLabel: { $: '`Change ${lower(field.targetLabel)}`' },
-                                                              onImageChange: {
-                                                                $invoke: 'recordStore.addRelationImage',
-                                                                args: [{ $: 'field.name' }, { $: 'event' }],
-                                                              },
-                                                              onImageRemove: {
-                                                                $invoke: 'recordStore.removeRelationEntry',
-                                                                args: [
-                                                                  { $: 'field.name' },
-                                                                  { $: 'first(field.entries).key' },
-                                                                ],
-                                                              },
-                                                            },
-                                                          },
-                                                        },
+                                                        ],
                                                       },
                                                       else: {
                                                         type: 'Column',
@@ -24093,7 +24260,9 @@ export const seedBundles: Bundle[] = [
                                                           {
                                                             type: '$if',
                                                             props: {
-                                                              condition: { $: 'count(field.entries)' },
+                                                              condition: {
+                                                                $: 'count((local.recordEntries[row.name] ?? []))',
+                                                              },
                                                               then: {
                                                                 type: 'Row',
                                                                 props: { gap: '200', wrap: true, width: '100%' },
@@ -24101,7 +24270,9 @@ export const seedBundles: Bundle[] = [
                                                                   {
                                                                     type: '$each',
                                                                     props: {
-                                                                      items: { $: 'field.entries' },
+                                                                      items: {
+                                                                        $: '(local.recordEntries[row.name] ?? [])',
+                                                                      },
                                                                       as: 'entry',
                                                                     },
                                                                     children: [
@@ -24122,7 +24293,7 @@ export const seedBundles: Bundle[] = [
                                                                             type: 'we-icon',
                                                                             props: {
                                                                               name: {
-                                                                                $: "recordStore.displays[entry.entity].icon ?? 'cube'",
+                                                                                $: "entities.displays[entry.entity].icon ?? 'cube'",
                                                                               },
                                                                               size: 'xs',
                                                                               color: 'text-muted',
@@ -24145,12 +24316,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: { $: '`Remove ${entry.label}`' },
                                                                               onClick: {
-                                                                                $invoke:
-                                                                                  'recordStore.removeRelationEntry',
-                                                                                args: [
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'entry.key' },
-                                                                                ],
+                                                                                $setLocal: 'recordEntries',
+                                                                                value: {
+                                                                                  $: 'put(local.recordEntries, row.name, (local.recordEntries[row.name] ?? []).filter(e, e.id != entry.id))',
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -24168,7 +24337,9 @@ export const seedBundles: Bundle[] = [
                                                           {
                                                             type: '$if',
                                                             props: {
-                                                              condition: { $: 'field.many || !count(field.entries)' },
+                                                              condition: {
+                                                                $: 'row.relation.many || !count((local.recordEntries[row.name] ?? []))',
+                                                              },
                                                               then: {
                                                                 type: 'Row',
                                                                 props: {
@@ -24181,13 +24352,13 @@ export const seedBundles: Bundle[] = [
                                                                   {
                                                                     type: '$if',
                                                                     props: {
-                                                                      condition: { $: 'field.canPick' },
+                                                                      condition: { $: 'row.relation.canPick' },
                                                                       then: {
                                                                         type: 'Row',
                                                                         props: { flex: '1 1 12rem', minWidth: '0' },
                                                                         $queries: {
                                                                           candidates: {
-                                                                            entity: { $: 'field.target' },
+                                                                            entity: { $: 'row.relation.target' },
                                                                             limit: 200,
                                                                           },
                                                                         },
@@ -24198,18 +24369,17 @@ export const seedBundles: Bundle[] = [
                                                                               width: '100%',
                                                                               searchable: true,
                                                                               placeholder: {
-                                                                                $: '`Choose ${lower(field.targetLabel)}…`',
+                                                                                $: '`Choose ${lower(row.relation.targetLabel)}…`',
                                                                               },
                                                                               options: {
-                                                                                $: 'local.candidates.map(row, { label: row[recordStore.displays[field.target].title] ?? row.id, value: row.id })',
+                                                                                $: 'local.candidates.map(c, { label: c[entities.displays[row.relation.target].title] ?? c.id, value: c.id })',
                                                                               },
                                                                               value: '',
                                                                               onChange: {
-                                                                                $invoke: 'recordStore.pickRelation',
-                                                                                args: [
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
-                                                                                ],
+                                                                                $setLocal: 'recordEntries',
+                                                                                value: {
+                                                                                  $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }).id), [{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }]) : [{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }])',
+                                                                                },
                                                                               },
                                                                             },
                                                                           },
@@ -24220,20 +24390,29 @@ export const seedBundles: Bundle[] = [
                                                                   {
                                                                     type: '$if',
                                                                     props: {
-                                                                      condition: { $: 'field.canCreate' },
+                                                                      condition: {
+                                                                        $: 'row.relation.canCreate && local.recordMakesInline',
+                                                                      },
                                                                       then: {
                                                                         type: 'we-button',
                                                                         props: {
                                                                           variant: 'soft',
                                                                           size: 'sm',
-                                                                          onClick: {
-                                                                            $invoke: 'recordStore.openRelationForm',
-                                                                            args: [{ $: 'field.name' }],
-                                                                          },
+                                                                          onClick: [
+                                                                            { $resetLocal: 'recordNestedValues' },
+                                                                            {
+                                                                              $setLocal: 'recordNested',
+                                                                              value: {
+                                                                                $: '{ field: row.name, entity: row.relation.target }',
+                                                                              },
+                                                                            },
+                                                                          ],
                                                                         },
                                                                         children: [
                                                                           { type: 'we-icon', props: { name: 'plus' } },
-                                                                          { $: '`Add ${lower(field.targetLabel)}`' },
+                                                                          {
+                                                                            $: '`Add ${lower(row.relation.targetLabel)}`',
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -24250,532 +24429,805 @@ export const seedBundles: Bundle[] = [
                                               },
                                             ],
                                           },
-                                        },
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: { $: 'count(recordStore.recordErrors)' },
-                                  then: {
-                                    type: 'Column',
-                                    props: { gap: '100', width: '100%' },
-                                    children: [
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'recordStore.recordErrors' }, as: 'problem' },
-                                        children: [
-                                          {
-                                            type: 'we-text',
-                                            props: { variant: 'footnote', color: 'danger-text' },
-                                            children: [{ $: 'problem' }],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                },
-                              },
-                              {
-                                type: 'Row',
-                                props: { gap: '300', ax: 'end', width: '100%' },
-                                slot: 'footer',
-                                children: [
-                                  {
-                                    type: 'we-button',
-                                    props: {
-                                      variant: 'soft',
-                                      onClick: {
-                                        $if: {
-                                          condition: { $: 'recordStore.recordDraftDirty' },
-                                          then: { $setLocal: 'confirmDiscardOpen', value: true },
-                                          else: { $invoke: 'recordStore.cancelRecordForm' },
-                                        },
-                                      },
-                                    },
-                                    children: ['Cancel'],
-                                  },
-                                  {
-                                    type: 'we-button',
-                                    props: {
-                                      variant: 'solid',
-                                      loading: { $: 'recordStore.savingRecord' },
-                                      disabled: { $: 'recordStore.savingRecord' },
-                                      onClick: { $invoke: 'recordStore.saveRecord' },
-                                    },
-                                    children: ['Create'],
-                                  },
-                                ],
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: { $: 'recordStore.relationDraft' },
-                                  then: {
-                                    type: 'we-modal',
-                                    props: { size: 'sm', close: { $invoke: 'recordStore.cancelRelationForm' } },
-                                    children: [
-                                      {
-                                        type: 'Row',
-                                        props: { gap: '300', ay: 'center', width: '100%' },
-                                        slot: 'header',
-                                        children: [
-                                          { type: 'we-icon', props: { name: { $: 'recordStore.relationDraft.icon' } } },
-                                          {
-                                            type: 'we-text',
-                                            props: { variant: 'heading-md' },
-                                            children: [{ $: '`New ${lower(recordStore.relationDraft.label)}`' }],
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'recordStore.relationDraft.fields' }, as: 'field' },
-                                        children: [
-                                          {
-                                            type: 'Column',
-                                            props: { width: '100%' },
+                                          else: {
+                                            type: 'we-form-field',
+                                            props: {
+                                              label: { $: 'row.label' },
+                                              required: { $: 'row.required' },
+                                              error: { $: "error('recordValues', row.name, row.rules)" },
+                                              width: '100%',
+                                            },
                                             children: [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "field.control == 'text'" },
+                                                  condition: { $: "row.control == 'text'" },
                                                   then: {
-                                                    type: 'we-form-field',
+                                                    type: 'we-input',
                                                     props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
                                                       width: '100%',
-                                                    },
-                                                    children: [
-                                                      {
-                                                        type: 'we-input',
-                                                        props: {
-                                                          value: { $: 'field.value' },
-                                                          width: '100%',
-                                                          onInput: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
-                                                          },
-                                                          placeholder: { $: 'field.placeholder' },
-                                                        },
+                                                      onInput: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
                                                       },
-                                                    ],
+                                                      placeholder: { $: 'row.placeholder' },
+                                                    },
                                                   },
                                                 },
                                               },
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "field.control == 'url'" },
+                                                  condition: { $: "row.control == 'url'" },
                                                   then: {
-                                                    type: 'we-form-field',
+                                                    type: 'we-input',
                                                     props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
                                                       width: '100%',
+                                                      onInput: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      type: 'url',
+                                                      placeholder: { $: 'row.placeholder' },
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'textarea'" },
+                                                  then: {
+                                                    type: 'we-textarea',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '100%',
+                                                      onInput: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      rows: 3,
+                                                      placeholder: { $: 'row.placeholder' },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'number'" },
+                                                  then: {
+                                                    type: 'we-number-input',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '12rem',
+                                                      maxWidth: '100%',
+                                                      alignSelf: 'start',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      placeholder: { $: 'row.placeholder' },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'switch'" },
+                                                  then: {
+                                                    type: 'we-switch',
+                                                    props: {
+                                                      checked: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'select'" },
+                                                  then: {
+                                                    type: 'we-select',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '12rem',
+                                                      maxWidth: '100%',
+                                                      alignSelf: 'start',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      options: { $: 'row.options' },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'date'" },
+                                                  then: {
+                                                    type: 'we-date-picker',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      placeholder: { $: 'row.placeholder' },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'datetime'" },
+                                                  then: {
+                                                    type: 'we-date-picker',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      showTime: true,
+                                                      placeholder: { $: 'row.placeholder' },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'color'" },
+                                                  then: {
+                                                    type: 'we-color-picker',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'icon'" },
+                                                  then: {
+                                                    type: 'we-icon-picker',
+                                                    props: {
+                                                      value: { $: 'local.recordValues[row.name] ?? row.initial' },
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'file'" },
+                                                  then: {
+                                                    type: 'we-file-upload',
+                                                    props: {
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      accept: { $: 'row.accept' },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            ],
+                                          },
+                                        },
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: { $: 'local.recordError' },
+                                      then: {
+                                        type: 'we-text',
+                                        props: { variant: 'footnote', color: 'danger-text' },
+                                        children: [{ $: 'local.recordError' }],
+                                      },
+                                    },
+                                  },
+                                  {
+                                    type: 'Row',
+                                    props: { gap: '300', ax: 'end', width: '100%' },
+                                    slot: 'footer',
+                                    children: [
+                                      {
+                                        type: 'we-button',
+                                        props: {
+                                          variant: 'soft',
+                                          onClick: {
+                                            $if: {
+                                              condition: {
+                                                $: 'recordFormChanged({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries })',
+                                              },
+                                              then: { $setLocal: 'confirmDiscardOpen', value: true },
+                                              else: [
+                                                { $resetLocal: 'recordForm' },
+                                                { $resetLocal: 'recordValues' },
+                                                { $resetLocal: 'recordEntries' },
+                                                { $resetLocal: 'recordNested' },
+                                                { $resetLocal: 'recordNestedValues' },
+                                                { $resetLocal: 'recordSeq' },
+                                                { $resetLocal: 'recordSaving' },
+                                                { $resetLocal: 'recordError' },
+                                              ],
+                                            },
+                                          },
+                                        },
+                                        children: ['Cancel'],
+                                      },
+                                      {
+                                        type: 'we-button',
+                                        props: {
+                                          variant: 'solid',
+                                          loading: { $: 'local.recordSaving' },
+                                          disabled: { $: 'local.recordSaving' },
+                                          onClick: [
+                                            {
+                                              $setLocal: 'recordValues',
+                                              value: { $: 'merge(local.recordModel.initial, local.recordValues)' },
+                                            },
+                                            { $touch: 'recordValues' },
+                                            {
+                                              $if: {
+                                                condition: {
+                                                  $: "local.recordModel.rows.all(r, valid('recordValues', r.name, r.rules))",
+                                                },
+                                                then: [
+                                                  { $setLocal: 'recordSaving', value: true },
+                                                  { $setLocal: 'recordError', value: '' },
+                                                  {
+                                                    $if: {
+                                                      condition: { $: 'local.recordForm.link' },
+                                                      then: {
+                                                        $invoke: 'ops.core.connectRecords',
+                                                        args: [
+                                                          {
+                                                            $: 'merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, sourceTitle: local.recordForm.link.sourceTitle, targetTitle: local.recordForm.link.targetTitle, fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (local.recordForm.home ?? spaceSettings.currentSpace.root) ? { home: local.recordForm.home ?? spaceSettings.currentSpace.root } : {})',
+                                                          },
+                                                        ],
+                                                        onSuccess: [
+                                                          { $resetLocal: 'recordForm' },
+                                                          { $resetLocal: 'recordValues' },
+                                                          { $resetLocal: 'recordEntries' },
+                                                          { $resetLocal: 'recordNested' },
+                                                          { $resetLocal: 'recordNestedValues' },
+                                                          { $resetLocal: 'recordSeq' },
+                                                          { $resetLocal: 'recordSaving' },
+                                                          { $resetLocal: 'recordError' },
+                                                        ],
+                                                        onError: [
+                                                          { $setLocal: 'recordError', value: { $: 'result.message' } },
+                                                        ],
+                                                        onFinally: [{ $setLocal: 'recordSaving', value: false }],
+                                                      },
+                                                      else: {
+                                                        $invoke: 'ops.core.createRecord',
+                                                        args: [
+                                                          {
+                                                            $: "merge(pick(recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }), ['entity', 'fields', 'relations']), local.recordForm.canvas ? { canvas: local.recordForm.canvas, at: local.recordForm.at } : {}, (local.recordForm.home ?? spaceSettings.currentSpace.root) ? { home: local.recordForm.home ?? spaceSettings.currentSpace.root } : {})",
+                                                          },
+                                                        ],
+                                                        onSuccess: [
+                                                          { $resetLocal: 'recordForm' },
+                                                          { $resetLocal: 'recordValues' },
+                                                          { $resetLocal: 'recordEntries' },
+                                                          { $resetLocal: 'recordNested' },
+                                                          { $resetLocal: 'recordNestedValues' },
+                                                          { $resetLocal: 'recordSeq' },
+                                                          { $resetLocal: 'recordSaving' },
+                                                          { $resetLocal: 'recordError' },
+                                                        ],
+                                                        onError: [
+                                                          { $setLocal: 'recordError', value: { $: 'result.message' } },
+                                                        ],
+                                                        onFinally: [{ $setLocal: 'recordSaving', value: false }],
+                                                      },
+                                                    },
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                          ],
+                                        },
+                                        children: ['Create'],
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: { $: 'local.recordNested' },
+                                      then: {
+                                        type: 'we-modal',
+                                        props: {
+                                          size: 'sm',
+                                          close: [
+                                            { $resetLocal: 'recordNested' },
+                                            { $resetLocal: 'recordNestedValues' },
+                                          ],
+                                        },
+                                        $localState: {
+                                          nestedModel: {
+                                            type: 'object',
+                                            initial: {
+                                              $: 'recordForm({ entity: local.recordNested.entity, declared: entities.declared, nested: true })',
+                                            },
+                                          },
+                                        },
+                                        children: [
+                                          {
+                                            type: 'Row',
+                                            props: { gap: '300', ay: 'center', width: '100%' },
+                                            slot: 'header',
+                                            children: [
+                                              { type: 'we-icon', props: { name: { $: 'local.nestedModel.icon' } } },
+                                              {
+                                                type: 'we-text',
+                                                props: { variant: 'heading-md' },
+                                                children: [{ $: '`New ${lower(local.nestedModel.label)}`' }],
+                                              },
+                                            ],
+                                          },
+                                          {
+                                            type: '$each',
+                                            props: { items: { $: 'local.nestedModel.rows' }, as: 'row' },
+                                            children: [
+                                              {
+                                                type: 'we-form-field',
+                                                props: {
+                                                  label: { $: 'row.label' },
+                                                  required: { $: 'row.required' },
+                                                  error: { $: "error('recordNestedValues', row.name, row.rules)" },
+                                                  width: '100%',
+                                                },
+                                                children: [
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'text'" },
+                                                      then: {
                                                         type: 'we-input',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onInput: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
+                                                          },
+                                                          placeholder: { $: 'row.placeholder' },
+                                                        },
+                                                      },
+                                                    },
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'url'" },
+                                                      then: {
+                                                        type: 'we-input',
+                                                        props: {
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
+                                                          width: '100%',
+                                                          onInput: {
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
                                                           type: 'url',
-                                                          placeholder: { $: 'field.placeholder' },
+                                                          placeholder: { $: 'row.placeholder' },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'textarea'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'textarea'" },
+                                                      then: {
                                                         type: 'we-textarea',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onInput: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
                                                           rows: 3,
-                                                          placeholder: { $: 'field.placeholder' },
+                                                          placeholder: { $: 'row.placeholder' },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'number'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'number'" },
+                                                      then: {
                                                         type: 'we-number-input',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '12rem',
                                                           maxWidth: '100%',
                                                           alignSelf: 'start',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
-                                                          placeholder: { $: 'field.placeholder' },
+                                                          placeholder: { $: 'row.placeholder' },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'switch'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'switch'" },
+                                                      then: {
                                                         type: 'we-switch',
                                                         props: {
-                                                          checked: { $: 'field.value' },
+                                                          checked: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'select'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'select'" },
+                                                      then: {
                                                         type: 'we-select',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '12rem',
                                                           maxWidth: '100%',
                                                           alignSelf: 'start',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
-                                                          options: { $: 'field.options' },
+                                                          options: { $: 'row.options' },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'date'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'date'" },
+                                                      then: {
                                                         type: 'we-date-picker',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
-                                                          placeholder: { $: 'field.placeholder' },
+                                                          placeholder: { $: 'row.placeholder' },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'datetime'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'datetime'" },
+                                                      then: {
                                                         type: 'we-date-picker',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
                                                           showTime: true,
-                                                          placeholder: { $: 'field.placeholder' },
+                                                          placeholder: { $: 'row.placeholder' },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'color'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'color'" },
+                                                      then: {
                                                         type: 'we-color-picker',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'icon'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'icon'" },
+                                                      then: {
                                                         type: 'we-icon-picker',
                                                         props: {
-                                                          value: { $: 'field.value' },
+                                                          value: {
+                                                            $: 'local.recordNestedValues[row.name] ?? row.initial',
+                                                          },
                                                           width: '100%',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
                                                         },
                                                       },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: "field.control == 'file'" },
-                                                  then: {
-                                                    type: 'we-form-field',
-                                                    props: {
-                                                      label: { $: 'field.label' },
-                                                      required: { $: 'field.required' },
-                                                      width: '100%',
                                                     },
-                                                    children: [
-                                                      {
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'file'" },
+                                                      then: {
                                                         type: 'we-file-upload',
                                                         props: {
                                                           width: '100%',
                                                           onChange: {
-                                                            $invoke: 'recordStore.setRelationField',
-                                                            args: [{ $: 'field.name' }, { $: 'event.detail' }],
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
                                                           },
-                                                          accept: { $: 'field.accept' },
+                                                          accept: { $: 'row.accept' },
                                                         },
                                                       },
-                                                    ],
+                                                    },
                                                   },
+                                                ],
+                                              },
+                                            ],
+                                          },
+                                          {
+                                            type: 'Row',
+                                            props: { gap: '300', ax: 'end', width: '100%' },
+                                            slot: 'footer',
+                                            children: [
+                                              {
+                                                type: 'we-button',
+                                                props: {
+                                                  variant: 'soft',
+                                                  onClick: [
+                                                    { $resetLocal: 'recordNested' },
+                                                    { $resetLocal: 'recordNestedValues' },
+                                                  ],
                                                 },
+                                                children: ['Cancel'],
+                                              },
+                                              {
+                                                type: 'we-button',
+                                                props: {
+                                                  variant: 'solid',
+                                                  onClick: [
+                                                    {
+                                                      $setLocal: 'recordNestedValues',
+                                                      value: {
+                                                        $: 'merge(local.nestedModel.initial, local.recordNestedValues)',
+                                                      },
+                                                    },
+                                                    { $touch: 'recordNestedValues' },
+                                                    {
+                                                      $if: {
+                                                        condition: {
+                                                          $: "local.nestedModel.rows.all(r, valid('recordNestedValues', r.name, r.rules))",
+                                                        },
+                                                        then: [
+                                                          {
+                                                            $setLocal: 'recordEntries',
+                                                            value: {
+                                                              $: 'put(local.recordEntries, local.recordNested.field, find(local.recordModel.rows, { name: local.recordNested.field }).relation.many ? concat(local.recordEntries[local.recordNested.field] ?? [], [{ id: `new-${local.recordSeq + 1}`, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }]) : [{ id: `new-${local.recordSeq + 1}`, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }])',
+                                                            },
+                                                          },
+                                                          {
+                                                            $setLocal: 'recordSeq',
+                                                            value: { $: 'local.recordSeq + 1' },
+                                                          },
+                                                          { $resetLocal: 'recordNested' },
+                                                          { $resetLocal: 'recordNestedValues' },
+                                                        ],
+                                                      },
+                                                    },
+                                                  ],
+                                                },
+                                                children: ['Add'],
                                               },
                                             ],
                                           },
                                         ],
                                       },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'recordStore.relationErrors' }, as: 'problem' },
-                                        children: [
-                                          {
-                                            type: 'we-text',
-                                            props: { variant: 'footnote', color: 'danger-text' },
-                                            children: [{ $: 'problem' }],
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: 'Row',
-                                        props: { gap: '300', ax: 'end', width: '100%' },
-                                        slot: 'footer',
-                                        children: [
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'soft',
-                                              onClick: { $invoke: 'recordStore.cancelRelationForm' },
-                                            },
-                                            children: ['Cancel'],
-                                          },
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'solid',
-                                              onClick: { $invoke: 'recordStore.saveRelationForm' },
-                                            },
-                                            children: ['Add'],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                },
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: { $: 'local.confirmDiscardOpen' },
-                                  then: {
-                                    type: 'we-modal',
-                                    props: {
-                                      size: 'sm',
-                                      close: [
-                                        { $setLocal: 'confirmDiscardOpen', value: false },
-                                        { $setLocal: 'discardGoesBack', value: false },
-                                      ],
                                     },
-                                    children: [
-                                      {
-                                        type: 'Row',
-                                        slot: 'header',
-                                        props: { gap: '300', ay: 'center' },
-                                        children: [
-                                          { type: 'we-icon', props: { name: 'warning', color: 'danger-text' } },
-                                          {
-                                            type: 'we-text',
-                                            props: { variant: 'heading-sm' },
-                                            children: ['Discard this entry?'],
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: 'Column',
-                                        props: { gap: '300' },
+                                  },
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: { $: 'local.confirmDiscardOpen' },
+                                      then: {
+                                        type: 'we-modal',
+                                        props: {
+                                          size: 'sm',
+                                          close: [
+                                            { $setLocal: 'confirmDiscardOpen', value: false },
+                                            { $setLocal: 'discardGoesBack', value: false },
+                                          ],
+                                        },
                                         children: [
                                           {
-                                            type: 'we-text',
+                                            type: 'Row',
+                                            slot: 'header',
+                                            props: { gap: '300', ay: 'center' },
                                             children: [
-                                              'What you have filled in will be lost. Nothing has been saved to the space yet.',
+                                              { type: 'we-icon', props: { name: 'warning', color: 'danger-text' } },
+                                              {
+                                                type: 'we-text',
+                                                props: { variant: 'heading-sm' },
+                                                children: ['Discard this entry?'],
+                                              },
+                                            ],
+                                          },
+                                          {
+                                            type: 'Column',
+                                            props: { gap: '300' },
+                                            children: [
+                                              {
+                                                type: 'we-text',
+                                                children: [
+                                                  'What you have filled in will be lost. Nothing has been saved to the space yet.',
+                                                ],
+                                              },
+                                            ],
+                                          },
+                                          {
+                                            type: 'Row',
+                                            slot: 'footer',
+                                            props: { ax: 'end', gap: '300' },
+                                            children: [
+                                              {
+                                                type: 'we-button',
+                                                props: {
+                                                  variant: 'soft',
+                                                  onClick: [
+                                                    { $setLocal: 'confirmDiscardOpen', value: false },
+                                                    { $setLocal: 'discardGoesBack', value: false },
+                                                  ],
+                                                },
+                                                children: ['Keep editing'],
+                                              },
+                                              {
+                                                type: 'we-button',
+                                                props: {
+                                                  variant: 'solid',
+                                                  tone: 'danger',
+                                                  onClick: [
+                                                    {
+                                                      $if: {
+                                                        condition: { $: 'local.discardGoesBack' },
+                                                        then: [
+                                                          { $resetLocal: 'recordForm' },
+                                                          { $resetLocal: 'recordValues' },
+                                                          { $resetLocal: 'recordEntries' },
+                                                          { $resetLocal: 'recordNested' },
+                                                          { $resetLocal: 'recordNestedValues' },
+                                                          { $resetLocal: 'recordSeq' },
+                                                          { $resetLocal: 'recordSaving' },
+                                                          { $resetLocal: 'recordError' },
+                                                          { $resetLocal: 'recordForm' },
+                                                          { $resetLocal: 'recordValues' },
+                                                          { $resetLocal: 'recordEntries' },
+                                                          { $resetLocal: 'recordNested' },
+                                                          { $resetLocal: 'recordNestedValues' },
+                                                          { $resetLocal: 'recordSeq' },
+                                                          { $resetLocal: 'recordSaving' },
+                                                          { $resetLocal: 'recordError' },
+                                                          { $setLocal: 'chooserOpen', value: true },
+                                                        ],
+                                                        else: [
+                                                          { $resetLocal: 'recordForm' },
+                                                          { $resetLocal: 'recordValues' },
+                                                          { $resetLocal: 'recordEntries' },
+                                                          { $resetLocal: 'recordNested' },
+                                                          { $resetLocal: 'recordNestedValues' },
+                                                          { $resetLocal: 'recordSeq' },
+                                                          { $resetLocal: 'recordSaving' },
+                                                          { $resetLocal: 'recordError' },
+                                                        ],
+                                                      },
+                                                    },
+                                                    { $setLocal: 'confirmDiscardOpen', value: false },
+                                                    { $setLocal: 'discardGoesBack', value: false },
+                                                  ],
+                                                },
+                                                children: ['Discard'],
+                                              },
                                             ],
                                           },
                                         ],
                                       },
-                                      {
-                                        type: 'Row',
-                                        slot: 'footer',
-                                        props: { ax: 'end', gap: '300' },
-                                        children: [
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'soft',
-                                              onClick: [
-                                                { $setLocal: 'confirmDiscardOpen', value: false },
-                                                { $setLocal: 'discardGoesBack', value: false },
-                                              ],
-                                            },
-                                            children: ['Keep editing'],
-                                          },
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'solid',
-                                              tone: 'danger',
-                                              onClick: [
-                                                {
-                                                  $if: {
-                                                    condition: { $: 'local.discardGoesBack' },
-                                                    then: [
-                                                      { $invoke: 'recordStore.cancelRecordForm' },
-                                                      { $setLocal: 'chooserOpen', value: true },
-                                                    ],
-                                                    else: { $invoke: 'recordStore.cancelRecordForm' },
-                                                  },
-                                                },
-                                                { $setLocal: 'confirmDiscardOpen', value: false },
-                                                { $setLocal: 'discardGoesBack', value: false },
-                                              ],
-                                            },
-                                            children: ['Discard'],
-                                          },
-                                        ],
-                                      },
-                                    ],
+                                    },
                                   },
-                                },
+                                ],
                               },
-                            ],
+                            },
                           },
                         },
                       },
@@ -24809,34 +25261,49 @@ export const seedBundles: Bundle[] = [
                                       onKeyDown: {
                                         $if: {
                                           condition: {
-                                            $: "arg.detail.key == 'Enter' && count(distinct(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n }))))",
+                                            $: "arg.detail.key == 'Enter' && count(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))))",
                                           },
                                           then: [
                                             { $setLocal: 'chooserOpen', value: false },
                                             {
                                               $if: {
                                                 condition: {
-                                                  $: "first(distinct(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))).via == 'composer'",
+                                                  $: "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).via == 'composer'",
                                                 },
                                                 then: { $setLocal: 'newNoteOpen', value: true },
                                                 else: [
+                                                  { $resetLocal: 'recordForm' },
+                                                  { $resetLocal: 'recordValues' },
+                                                  { $resetLocal: 'recordEntries' },
+                                                  { $resetLocal: 'recordNested' },
+                                                  { $resetLocal: 'recordNestedValues' },
+                                                  { $resetLocal: 'recordSeq' },
+                                                  { $resetLocal: 'recordSaving' },
+                                                  { $resetLocal: 'recordError' },
                                                   {
-                                                    $invoke: 'recordStore.createOnCanvas',
-                                                    args: [
-                                                      {
+                                                    $setLocal: 'recordForm',
+                                                    merge: {
+                                                      entity: {
+                                                        $: "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).value",
+                                                      },
+                                                      canvas: {
                                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                                       },
-                                                      { $: 'local.newAt.x' },
-                                                      { $: 'local.newAt.y' },
-                                                    ],
+                                                      at: { $: 'local.newAt' },
+                                                    },
                                                   },
                                                   {
-                                                    $invoke: 'recordStore.setRecordEntity',
-                                                    args: [
-                                                      {
-                                                        $: "first(distinct(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))).value",
+                                                    $if: {
+                                                      condition: { $: '!local.recordForm.entity' },
+                                                      then: {
+                                                        $setLocal: 'recordForm',
+                                                        merge: {
+                                                          entity: {
+                                                            $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                          },
+                                                        },
                                                       },
-                                                    ],
+                                                    },
                                                   },
                                                 ],
                                               },
@@ -24857,7 +25324,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'))",
+                                        $: "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -24888,7 +25355,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer')",
+                                                    $: "entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer')",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -24915,19 +25382,36 @@ export const seedBundles: Bundle[] = [
                                                             condition: { $: "kind.via == 'composer'" },
                                                             then: { $setLocal: 'newNoteOpen', value: true },
                                                             else: [
+                                                              { $resetLocal: 'recordForm' },
+                                                              { $resetLocal: 'recordValues' },
+                                                              { $resetLocal: 'recordEntries' },
+                                                              { $resetLocal: 'recordNested' },
+                                                              { $resetLocal: 'recordNestedValues' },
+                                                              { $resetLocal: 'recordSeq' },
+                                                              { $resetLocal: 'recordSaving' },
+                                                              { $resetLocal: 'recordError' },
                                                               {
-                                                                $invoke: 'recordStore.createOnCanvas',
-                                                                args: [
-                                                                  {
+                                                                $setLocal: 'recordForm',
+                                                                merge: {
+                                                                  entity: { $: 'kind.value' },
+                                                                  canvas: {
                                                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                                                   },
-                                                                  { $: 'local.newAt.x' },
-                                                                  { $: 'local.newAt.y' },
-                                                                ],
+                                                                  at: { $: 'local.newAt' },
+                                                                },
                                                               },
                                                               {
-                                                                $invoke: 'recordStore.setRecordEntity',
-                                                                args: [{ $: 'kind.value' }],
+                                                                $if: {
+                                                                  condition: { $: '!local.recordForm.entity' },
+                                                                  then: {
+                                                                    $setLocal: 'recordForm',
+                                                                    merge: {
+                                                                      entity: {
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                      },
+                                                                    },
+                                                                  },
+                                                                },
                                                               },
                                                             ],
                                                           },
@@ -24949,7 +25433,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -24960,7 +25444,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -25008,7 +25492,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
+                                        $: "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -25039,7 +25523,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space')",
+                                                    $: "entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space')",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -25066,19 +25550,36 @@ export const seedBundles: Bundle[] = [
                                                             condition: { $: "kind.via == 'composer'" },
                                                             then: { $setLocal: 'newNoteOpen', value: true },
                                                             else: [
+                                                              { $resetLocal: 'recordForm' },
+                                                              { $resetLocal: 'recordValues' },
+                                                              { $resetLocal: 'recordEntries' },
+                                                              { $resetLocal: 'recordNested' },
+                                                              { $resetLocal: 'recordNestedValues' },
+                                                              { $resetLocal: 'recordSeq' },
+                                                              { $resetLocal: 'recordSaving' },
+                                                              { $resetLocal: 'recordError' },
                                                               {
-                                                                $invoke: 'recordStore.createOnCanvas',
-                                                                args: [
-                                                                  {
+                                                                $setLocal: 'recordForm',
+                                                                merge: {
+                                                                  entity: { $: 'kind.value' },
+                                                                  canvas: {
                                                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                                                   },
-                                                                  { $: 'local.newAt.x' },
-                                                                  { $: 'local.newAt.y' },
-                                                                ],
+                                                                  at: { $: 'local.newAt' },
+                                                                },
                                                               },
                                                               {
-                                                                $invoke: 'recordStore.setRecordEntity',
-                                                                args: [{ $: 'kind.value' }],
+                                                                $if: {
+                                                                  condition: { $: '!local.recordForm.entity' },
+                                                                  then: {
+                                                                    $setLocal: 'recordForm',
+                                                                    merge: {
+                                                                      entity: {
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                      },
+                                                                    },
+                                                                  },
+                                                                },
                                                               },
                                                             ],
                                                           },
@@ -25100,7 +25601,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -25111,7 +25612,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -25159,7 +25660,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))",
+                                        $: "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -25190,7 +25691,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n }))",
+                                                    $: "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -25217,19 +25718,36 @@ export const seedBundles: Bundle[] = [
                                                             condition: { $: "kind.via == 'composer'" },
                                                             then: { $setLocal: 'newNoteOpen', value: true },
                                                             else: [
+                                                              { $resetLocal: 'recordForm' },
+                                                              { $resetLocal: 'recordValues' },
+                                                              { $resetLocal: 'recordEntries' },
+                                                              { $resetLocal: 'recordNested' },
+                                                              { $resetLocal: 'recordNestedValues' },
+                                                              { $resetLocal: 'recordSeq' },
+                                                              { $resetLocal: 'recordSaving' },
+                                                              { $resetLocal: 'recordError' },
                                                               {
-                                                                $invoke: 'recordStore.createOnCanvas',
-                                                                args: [
-                                                                  {
+                                                                $setLocal: 'recordForm',
+                                                                merge: {
+                                                                  entity: { $: 'kind.value' },
+                                                                  canvas: {
                                                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                                                   },
-                                                                  { $: 'local.newAt.x' },
-                                                                  { $: 'local.newAt.y' },
-                                                                ],
+                                                                  at: { $: 'local.newAt' },
+                                                                },
                                                               },
                                                               {
-                                                                $invoke: 'recordStore.setRecordEntity',
-                                                                args: [{ $: 'kind.value' }],
+                                                                $if: {
+                                                                  condition: { $: '!local.recordForm.entity' },
+                                                                  then: {
+                                                                    $setLocal: 'recordForm',
+                                                                    merge: {
+                                                                      entity: {
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                      },
+                                                                    },
+                                                                  },
+                                                                },
                                                               },
                                                             ],
                                                           },
@@ -25251,7 +25769,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -25262,7 +25780,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordStore.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -25310,7 +25828,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!count(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)))",
+                                        $: "!count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -25400,7 +25918,7 @@ export const seedBundles: Bundle[] = [
                                         props: {
                                           name: 'note',
                                           color: {
-                                            $: "(((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordStore.kinds, { value: 'CollectionBlock' }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordStore.kinds, { value: 'CollectionBlock' }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordStore.kinds, { value: 'CollectionBlock' }).hue) ? (find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordStore.kinds, { value: 'CollectionBlock' }).hue) : 'text'))",
+                                            $: "(((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue) ? (find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue) : 'text'))",
                                           },
                                         },
                                       },
@@ -25605,10 +26123,12 @@ export const seedBundles: Bundle[] = [
             $queries: {
               channelRecord: {
                 entity: 'CollectionBlock',
-                where: { id: { $: 'navigation.params.channel ? navigation.params.channel : spaceStore.root' } },
+                where: {
+                  id: { $: 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root' },
+                },
                 limit: 1,
                 when: {
-                  $: 'spaceStore.rootLoaded && !((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root)',
+                  $: 'spaceSettings.currentSpace.root && !((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root)',
                 },
               },
               anyCall: {
@@ -25654,7 +26174,7 @@ export const seedBundles: Bundle[] = [
                               label: 'Back',
                               onClick: [
                                 { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
-                                { $invoke: 'shellStore.focusInLane', args: ['tree'] },
+                                { $invoke: 'layout.focusInLane', args: ['tree'] },
                               ],
                             },
                             children: [{ type: 'we-icon', props: { name: 'arrow-left' } }],
@@ -25690,7 +26210,7 @@ export const seedBundles: Bundle[] = [
                     type: 'we-icon',
                     props: {
                       name: {
-                        $: "!(spaceStore.rootLoaded) ? '' : ((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root) ? 'chats-circle' : 'hash'",
+                        $: "!(spaceSettings.currentSpace.root) ? '' : ((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) ? 'chats-circle' : 'hash'",
                       },
                       color: 'text-muted',
                     },
@@ -25703,7 +26223,7 @@ export const seedBundles: Bundle[] = [
                         type: '$if',
                         props: {
                           condition: {
-                            $: '(spaceStore.rootLoaded) && !((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root)',
+                            $: '(spaceSettings.currentSpace.root) && !((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root)',
                           },
                           then: {
                             type: 'Row',
@@ -25746,7 +26266,7 @@ export const seedBundles: Bundle[] = [
                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                         children: [
                           {
-                            $: "(navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')",
+                            $: "(navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')",
                           },
                         ],
                       },
@@ -25795,12 +26315,12 @@ export const seedBundles: Bundle[] = [
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'spaceStore.rootLoaded' },
+                  condition: { $: 'spaceSettings.currentSpace.root' },
                   then: {
                     type: '$if',
                     props: {
                       condition: {
-                        $: '(navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root',
+                        $: '(navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root',
                       },
                       then: {
                         type: 'Column',
@@ -25810,7 +26330,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: '((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root) && local.anyCallLoaded && !count(local.anyCall)',
+                                $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && local.anyCallLoaded && !count(local.anyCall)',
                               },
                               then: {
                                 type: 'Column',
@@ -25934,7 +26454,7 @@ export const seedBundles: Bundle[] = [
                                 props: {
                                   id: 'transcribe.transcriptFeed',
                                   subject: {
-                                    $: 'navigation.params.channel ? navigation.params.channel : spaceStore.root',
+                                    $: 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root',
                                   },
                                 },
                               },
@@ -26019,7 +26539,7 @@ export const seedBundles: Bundle[] = [
                                                       $invoke: 'modules.transcribe.addMessage',
                                                       args: [
                                                         {
-                                                          $: 'navigation.params.channel ? navigation.params.channel : spaceStore.root',
+                                                          $: 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root',
                                                         },
                                                         { $: 'event.text' },
                                                         { $: 'event.marks' },
@@ -26070,6 +26590,8 @@ export const seedBundles: Bundle[] = [
             type: 'Column',
             props: { width: '100%', height: '100%' },
             $localState: {
+              flow: { type: 'string', initial: '' },
+              workflowEdit: { type: 'object', initial: null },
               newWorkflowOpen: { type: 'boolean', initial: false },
               addStepLane: { type: 'number', initial: -1 },
               addStepAfter: { type: 'string', initial: '' },
@@ -26126,7 +26648,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: '!((workflowStore.open))' },
+                          condition: { $: '!((workflows.details[navigation.params.flow]))' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
@@ -26143,17 +26665,14 @@ export const seedBundles: Bundle[] = [
                                   minWidth: '0',
                                   color: 'text-muted',
                                   hoverProps: { color: 'text' },
-                                  onClick: [
-                                    { $invoke: 'workflowStore.closeWorkflow' },
-                                    {
-                                      $invoke: 'navigation.navigate',
-                                      args: [
-                                        {
-                                          $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                        },
-                                      ],
-                                    },
-                                  ],
+                                  onClick: {
+                                    $invoke: 'navigation.navigate',
+                                    args: [
+                                      {
+                                        $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                      },
+                                    ],
+                                  },
                                 },
                                 children: [
                                   {
@@ -26174,11 +26693,11 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'workflowStore.open' },
+                          condition: { $: 'workflows.details[navigation.params.flow]' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
-                            children: [{ $: 'workflowStore.open.label' }],
+                            children: [{ $: 'workflows.details[navigation.params.flow].label' }],
                           },
                         },
                       },
@@ -26235,7 +26754,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'workflowStore.available' },
+                          condition: { $: 'workflows.workflowsAvailable' },
                           then: {
                             type: 'Row',
                             props: {
@@ -26264,7 +26783,9 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflowStore.canEdit' },
+                                          condition: {
+                                            $: 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace',
+                                          },
                                           then: {
                                             type: 'we-tooltip',
                                             props: { placement: 'top', content: 'New workflow' },
@@ -26288,21 +26809,21 @@ export const seedBundles: Bundle[] = [
                                   },
                                   {
                                     type: '$each',
-                                    props: {
-                                      items: { $: 'workflowStore.workflows.filter(f, !f.archived)' },
-                                      as: 'workflow',
-                                    },
+                                    props: { items: { $: 'workflows.list.filter(f, !f.archived)' }, as: 'workflow' },
                                     children: [
                                       {
                                         type: 'we-button',
                                         props: {
                                           variant: {
-                                            $: "workflowStore.open.name == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
+                                            $: "navigation.params.flow == workflow.name && !local.workflowEdit ? 'soft' : 'ghost'",
                                           },
                                           width: '100%',
                                           onClick: [
-                                            { $invoke: 'workflowStore.cancelDraft' },
-                                            { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'workflow.name' }] },
+                                            { $setLocal: 'workflowEdit', value: null },
+                                            {
+                                              $invoke: 'navigation.setParam',
+                                              args: ['flow', { $: 'workflow.name' }, { push: true }],
+                                            },
                                           ],
                                         },
                                         children: [
@@ -26313,7 +26834,9 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: 'we-icon',
                                                 props: {
-                                                  name: { $: "workflow.managedBy ? 'kanban' : 'flow-arrow'" },
+                                                  name: {
+                                                    $: "workflow.name == vocabulary.taskFlow ? 'kanban' : 'flow-arrow'",
+                                                  },
                                                   size: 'sm',
                                                 },
                                               },
@@ -26336,11 +26859,11 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'workflowStore.workflowsLoaded' },
+                                      condition: { $: 'workflows.listLoaded' },
                                       then: {
                                         type: '$if',
                                         props: {
-                                          condition: { $: '!count(workflowStore.workflows)' },
+                                          condition: { $: '!count(workflows.list)' },
                                           then: {
                                             type: 'we-text',
                                             props: { variant: 'footnote', color: 'text-faint' },
@@ -26361,7 +26884,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'workflowStore.workflows.exists(f, f.archived)' },
+                                      condition: { $: 'workflows.list.exists(f, f.archived)' },
                                       then: {
                                         type: 'Column',
                                         props: { gap: '100' },
@@ -26392,7 +26915,7 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$each',
                                                     props: {
-                                                      items: { $: 'workflowStore.workflows.filter(f, f.archived)' },
+                                                      items: { $: 'workflows.list.filter(f, f.archived)' },
                                                       as: 'workflow',
                                                     },
                                                     children: [
@@ -26400,14 +26923,14 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-button',
                                                         props: {
                                                           variant: {
-                                                            $: "workflowStore.open.name == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
+                                                            $: "navigation.params.flow == workflow.name && !local.workflowEdit ? 'soft' : 'ghost'",
                                                           },
                                                           width: '100%',
                                                           onClick: [
-                                                            { $invoke: 'workflowStore.cancelDraft' },
+                                                            { $setLocal: 'workflowEdit', value: null },
                                                             {
-                                                              $invoke: 'workflowStore.openWorkflow',
-                                                              args: [{ $: 'workflow.name' }],
+                                                              $invoke: 'navigation.setParam',
+                                                              args: ['flow', { $: 'workflow.name' }, { push: true }],
                                                             },
                                                           ],
                                                         },
@@ -26420,7 +26943,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-icon',
                                                                 props: {
                                                                   name: {
-                                                                    $: "workflow.managedBy ? 'kanban' : 'flow-arrow'",
+                                                                    $: "workflow.name == vocabulary.taskFlow ? 'kanban' : 'flow-arrow'",
                                                                   },
                                                                   size: 'sm',
                                                                 },
@@ -26458,10 +26981,16 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'workflowStore.draft' },
+                                      condition: { $: 'local.workflowEdit' },
                                       then: {
                                         type: 'Column',
                                         props: { gap: '500', width: '100%' },
+                                        leaveGuard: {
+                                          when: {
+                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
+                                          },
+                                          message: 'This workflow is not saved.',
+                                        },
                                         children: [
                                           {
                                             type: 'Column',
@@ -26474,22 +27003,32 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'workflowStore.draft.isNew' },
+                                                      condition: {
+                                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).isNew',
+                                                      },
                                                       then: {
                                                         type: 'we-input',
                                                         props: {
                                                           label: 'Name',
-                                                          value: { $: 'workflowStore.draft.label' },
+                                                          value: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).label',
+                                                          },
                                                           onChange: {
-                                                            $invoke: 'workflowStore.setDraftLabel',
-                                                            args: [{ $: 'event.detail' }],
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setLabel', label: event.detail } })",
+                                                            },
                                                           },
                                                         },
                                                       },
                                                       else: {
                                                         type: 'we-text',
                                                         props: { variant: 'heading-sm' },
-                                                        children: [{ $: 'workflowStore.draft.label' }],
+                                                        children: [
+                                                          {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).label',
+                                                          },
+                                                        ],
                                                       },
                                                     },
                                                   },
@@ -26498,7 +27037,7 @@ export const seedBundles: Bundle[] = [
                                                     type: 'we-button',
                                                     props: {
                                                       variant: 'ghost',
-                                                      onClick: { $invoke: 'workflowStore.cancelDraft' },
+                                                      onClick: { $setLocal: 'workflowEdit', value: null },
                                                     },
                                                     children: [{ type: 'we-text', props: {}, children: ['Cancel'] }],
                                                   },
@@ -26507,9 +27046,24 @@ export const seedBundles: Bundle[] = [
                                                     props: {
                                                       variant: 'solid',
                                                       disabled: {
-                                                        $: 'count(workflowStore.draft.problems) > 0 || !workflowStore.draft.dirty',
+                                                        $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems) > 0 || !workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
                                                       },
-                                                      onClick: { $invoke: 'workflowStore.saveDraft' },
+                                                      onClick: {
+                                                        $invoke: 'workflows.save',
+                                                        args: [
+                                                          { $: 'workflowDefinition({ edit: local.workflowEdit })' },
+                                                          {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).isNew',
+                                                          },
+                                                        ],
+                                                        onSuccess: [
+                                                          { $setLocal: 'workflowEdit', value: null },
+                                                          {
+                                                            $invoke: 'navigation.setParam',
+                                                            args: ['flow', { $: 'result' }, { push: true }],
+                                                          },
+                                                        ],
+                                                      },
                                                     },
                                                     children: [{ type: 'we-text', props: {}, children: ['Save'] }],
                                                   },
@@ -26519,10 +27073,14 @@ export const seedBundles: Bundle[] = [
                                                 type: 'we-input',
                                                 props: {
                                                   label: 'What it is for',
-                                                  value: { $: 'workflowStore.draft.hint' },
+                                                  value: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).hint',
+                                                  },
                                                   onChange: {
-                                                    $invoke: 'workflowStore.setDraftHint',
-                                                    args: [{ $: 'event.detail' }],
+                                                    $setLocal: 'workflowEdit',
+                                                    value: {
+                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setHint', hint: event.detail } })",
+                                                    },
                                                   },
                                                 },
                                               },
@@ -26537,13 +27095,17 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-select',
                                                         props: {
-                                                          value: { $: "workflowStore.draft.entities[0] ?? ''" },
+                                                          value: {
+                                                            $: "workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).entities[0] ?? ''",
+                                                          },
                                                           options: {
                                                             $: "[{ label: 'Any record', value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]",
                                                           },
                                                           onChange: {
-                                                            $invoke: 'workflowStore.setDraftEntities',
-                                                            args: [{ $: 'event.detail ? [event.detail] : []' }],
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setEntities', entities: event.detail ? [event.detail] : [] } })",
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -26556,13 +27118,17 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-select',
                                                         props: {
-                                                          value: { $: 'workflowStore.draft.rule' },
+                                                          value: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).rule',
+                                                          },
                                                           options: {
                                                             $: "[{ label: 'On to the next', value: 'next' }, { label: 'On, or back one', value: 'next-and-back' }, { label: 'Anywhere', value: 'any' }]",
                                                           },
                                                           onChange: {
-                                                            $invoke: 'workflowStore.setRule',
-                                                            args: [{ $: 'event.detail' }],
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setRule', rule: event.detail } })",
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -26571,8 +27137,24 @@ export const seedBundles: Bundle[] = [
                                                 ],
                                               },
                                               {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: 'local.workflowEdit.refused' },
+                                                  then: {
+                                                    type: 'we-text',
+                                                    props: { variant: 'footnote', color: 'danger' },
+                                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                                  },
+                                                },
+                                              },
+                                              {
                                                 type: '$each',
-                                                props: { items: { $: 'workflowStore.draft.problems' }, as: 'problem' },
+                                                props: {
+                                                  items: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems',
+                                                  },
+                                                  as: 'problem',
+                                                },
                                                 children: [
                                                   {
                                                     type: 'we-text',
@@ -26584,7 +27166,7 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "workflowStore.capabilities.contention == 'stall'" },
+                                                  condition: { $: "workflows.capabilities.contention == 'stall'" },
                                                   then: {
                                                     type: 'we-text',
                                                     props: { variant: 'footnote', color: 'text-faint' },
@@ -26597,7 +27179,7 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "workflowStore.capabilities.enforcement == 'peers'" },
+                                                  condition: { $: "workflows.capabilities.enforcement == 'peers'" },
                                                   then: {
                                                     type: 'we-text',
                                                     props: { variant: 'footnote', color: 'text-faint' },
@@ -26623,7 +27205,12 @@ export const seedBundles: Bundle[] = [
                                             children: [
                                               {
                                                 type: '$each',
-                                                props: { items: { $: 'workflowStore.draft.lanes' }, as: 'lane' },
+                                                props: {
+                                                  items: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes',
+                                                  },
+                                                  as: 'lane',
+                                                },
                                                 children: [
                                                   {
                                                     type: 'Row',
@@ -26813,8 +27400,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: 'Earlier',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveStep',
-                                                                                args: [{ $: 'step.name' }, -1],
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'moveStep', name: step.name, by: -1 } })",
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -26841,8 +27430,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: 'Later',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveStep',
-                                                                                args: [{ $: 'step.name' }, 1],
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'moveStep', name: step.name, by: 1 } })",
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -26968,8 +27559,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: 'Remove this step',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.removeStep',
-                                                                                args: [{ $: 'step.name' }],
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeStep', name: step.name } })",
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -27102,11 +27695,13 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   value: { $: 'lane.rejoins' },
                                                                   options: {
-                                                                    $: "distinct([{ label: 'Ends here', value: '' }], workflowStore.draft.steps.map(s, { label: 'Rejoins at ' + s.label, value: s.name }))",
+                                                                    $: "distinct([{ label: 'Ends here', value: '' }], workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: 'Rejoins at ' + s.label, value: s.name }))",
                                                                   },
                                                                   onChange: {
-                                                                    $invoke: 'workflowStore.setBranchEnd',
-                                                                    args: [{ $: 'lane.index' }, { $: 'event.detail' }],
+                                                                    $setLocal: 'workflowEdit',
+                                                                    value: {
+                                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setBranchEnd', lane: lane.index, rejoins: event.detail } })",
+                                                                    },
                                                                   },
                                                                 },
                                                               },
@@ -27127,7 +27722,9 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: 'count(workflowStore.draft.exceptions) || true' },
+                                                  condition: {
+                                                    $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).exceptions) || true',
+                                                  },
                                                   then: {
                                                     type: 'we-text',
                                                     props: { variant: 'label', color: 'text-muted' },
@@ -27137,7 +27734,12 @@ export const seedBundles: Bundle[] = [
                                               },
                                               {
                                                 type: '$each',
-                                                props: { items: { $: 'workflowStore.draft.exceptions' }, as: 'move' },
+                                                props: {
+                                                  items: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).exceptions',
+                                                  },
+                                                  as: 'move',
+                                                },
                                                 children: [
                                                   {
                                                     type: 'Row',
@@ -27160,8 +27762,10 @@ export const seedBundles: Bundle[] = [
                                                               square: true,
                                                               label: 'Remove this move',
                                                               onClick: {
-                                                                $invoke: 'workflowStore.removeException',
-                                                                args: [{ $: 'move.from' }, { $: 'move.to' }],
+                                                                $setLocal: 'workflowEdit',
+                                                                value: {
+                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeException', from: move.from, to: move.to } })",
+                                                                },
                                                               },
                                                             },
                                                             children: [
@@ -27186,7 +27790,7 @@ export const seedBundles: Bundle[] = [
                                                       placeholder: 'From',
                                                       value: { $: 'local.excFrom' },
                                                       options: {
-                                                        $: 'workflowStore.draft.steps.map(s, { label: s.label, value: s.name })',
+                                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: s.label, value: s.name })',
                                                       },
                                                       onChange: { $setLocal: 'excFrom', value: { $: 'event.detail' } },
                                                     },
@@ -27200,7 +27804,7 @@ export const seedBundles: Bundle[] = [
                                                       placeholder: 'To',
                                                       value: { $: 'local.excTo' },
                                                       options: {
-                                                        $: 'workflowStore.draft.steps.map(s, { label: s.label, value: s.name })',
+                                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: s.label, value: s.name })',
                                                       },
                                                       onChange: { $setLocal: 'excTo', value: { $: 'event.detail' } },
                                                     },
@@ -27213,8 +27817,10 @@ export const seedBundles: Bundle[] = [
                                                       disabled: { $: '!local.excFrom || !local.excTo' },
                                                       onClick: [
                                                         {
-                                                          $invoke: 'workflowStore.addException',
-                                                          args: [{ $: 'local.excFrom' }, { $: 'local.excTo' }],
+                                                          $setLocal: 'workflowEdit',
+                                                          value: {
+                                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addException', from: local.excFrom, to: local.excTo } })",
+                                                          },
                                                         },
                                                         { $setLocal: 'excFrom', value: '' },
                                                         { $setLocal: 'excTo', value: '' },
@@ -27231,7 +27837,7 @@ export const seedBundles: Bundle[] = [
                                       else: {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflowStore.open' },
+                                          condition: { $: 'workflows.details[navigation.params.flow]' },
                                           then: {
                                             type: 'Column',
                                             props: { gap: '500', width: '100%' },
@@ -27247,12 +27853,16 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-text',
                                                         props: { variant: 'heading-sm' },
-                                                        children: [{ $: 'workflowStore.open.label' }],
+                                                        children: [
+                                                          { $: 'workflows.details[navigation.params.flow].label' },
+                                                        ],
                                                       },
                                                       {
                                                         type: '$if',
                                                         props: {
-                                                          condition: { $: 'workflowStore.open.archived' },
+                                                          condition: {
+                                                            $: 'workflows.details[navigation.params.flow].archived',
+                                                          },
                                                           then: {
                                                             type: 'Row',
                                                             props: {
@@ -27278,7 +27888,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: "workflowStore.open.managedBy == 'task-states'",
+                                                            $: 'shell && (navigation.params.flow == vocabulary.taskFlow)',
                                                           },
                                                           then: {
                                                             type: 'we-button',
@@ -27286,7 +27896,7 @@ export const seedBundles: Bundle[] = [
                                                               size: 'sm',
                                                               variant: 'soft',
                                                               onClick: {
-                                                                $invoke: 'shellStore.openSpaceSettings',
+                                                                $invoke: 'shell.openSpaceSettings',
                                                                 args: ['vocabulary'],
                                                               },
                                                             },
@@ -27304,7 +27914,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: 'workflowStore.canEdit && !workflowStore.open.managedBy',
+                                                            $: 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace && !(navigation.params.flow == vocabulary.taskFlow)',
                                                           },
                                                           then: {
                                                             type: 'Row',
@@ -27313,14 +27923,19 @@ export const seedBundles: Bundle[] = [
                                                               {
                                                                 type: '$if',
                                                                 props: {
-                                                                  condition: { $: 'workflowStore.open.editable' },
+                                                                  condition: {
+                                                                    $: 'workflows.details[navigation.params.flow].editable && workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).fits',
+                                                                  },
                                                                   then: {
                                                                     type: 'we-button',
                                                                     props: {
                                                                       size: 'sm',
                                                                       variant: 'soft',
                                                                       onClick: {
-                                                                        $invoke: 'workflowStore.editWorkflow',
+                                                                        $setLocal: 'workflowEdit',
+                                                                        value: {
+                                                                          $: 'workflowDraftOpen({ definition: workflows.details[navigation.params.flow].definition })',
+                                                                        },
                                                                       },
                                                                     },
                                                                     children: [
@@ -27339,10 +27954,11 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   variant: 'ghost',
                                                                   onClick: {
-                                                                    $invoke: 'spaceStore.setWorkflowArchived',
+                                                                    $invoke: 'ops.core.setWorkflowArchived',
                                                                     args: [
-                                                                      { $: 'workflowStore.open.name' },
-                                                                      { $: '!workflowStore.open.archived' },
+                                                                      {
+                                                                        $: '{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }',
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -27352,7 +27968,7 @@ export const seedBundles: Bundle[] = [
                                                                     props: {},
                                                                     children: [
                                                                       {
-                                                                        $: "workflowStore.open.archived ? 'Bring back' : 'Archive'",
+                                                                        $: "workflows.details[navigation.params.flow].archived ? 'Bring back' : 'Archive'",
                                                                       },
                                                                     ],
                                                                   },
@@ -27362,7 +27978,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'workflowStore.open.recordsLoaded && !count(workflowStore.open.records)',
+                                                                    $: 'workflows.details[navigation.params.flow].recordsLoaded && !count(workflows.details[navigation.params.flow].records)',
                                                                   },
                                                                   then: {
                                                                     type: 'we-button',
@@ -27370,8 +27986,14 @@ export const seedBundles: Bundle[] = [
                                                                       size: 'sm',
                                                                       variant: 'ghost',
                                                                       onClick: {
-                                                                        $invoke: 'workflowStore.deleteWorkflow',
-                                                                        args: [{ $: 'workflowStore.open.name' }],
+                                                                        $invoke: 'workflows.remove',
+                                                                        args: [{ $: 'navigation.params.flow' }],
+                                                                        onSuccess: [
+                                                                          {
+                                                                            $invoke: 'navigation.setParam',
+                                                                            args: ['flow', '', { push: true }],
+                                                                          },
+                                                                        ],
                                                                       },
                                                                     },
                                                                     children: [
@@ -27393,11 +28015,15 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'workflowStore.open.hint' },
+                                                      condition: {
+                                                        $: 'workflows.details[navigation.params.flow].hint',
+                                                      },
                                                       then: {
                                                         type: 'we-text',
                                                         props: { color: 'text-muted' },
-                                                        children: [{ $: 'workflowStore.open.hint' }],
+                                                        children: [
+                                                          { $: 'workflows.details[navigation.params.flow].hint' },
+                                                        ],
                                                       },
                                                     },
                                                   },
@@ -27406,14 +28032,16 @@ export const seedBundles: Bundle[] = [
                                                     props: { variant: 'footnote', color: 'text-muted' },
                                                     children: [
                                                       {
-                                                        $: "workflowStore.open.rule == 'any' ? 'Any step can move to any other.' : workflowStore.open.rule == 'next-and-back' ? 'Each step moves on to the next, or back to the one before.' : 'Each step moves on to the next.'",
+                                                        $: "workflows.details[navigation.params.flow].rule == 'any' ? 'Any step can move to any other.' : workflows.details[navigation.params.flow].rule == 'next-and-back' ? 'Each step moves on to the next, or back to the one before.' : 'Each step moves on to the next.'",
                                                       },
                                                     ],
                                                   },
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: '!workflowStore.open.fits' },
+                                                      condition: {
+                                                        $: '!workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).fits',
+                                                      },
                                                       then: {
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', color: 'text-faint' },
@@ -27469,10 +28097,10 @@ export const seedBundles: Bundle[] = [
                                                           seeds: {
                                                             literal: true,
                                                             nodes: {
-                                                              $: "(workflowStore.open.steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
+                                                              $: "(workflows.details[navigation.params.flow].steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
                                                             },
                                                             edges: {
-                                                              $: "(workflowStore.workflows.find(f, f.name == workflowStore.open.name).moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })",
+                                                              $: "(workflows.list.find(w, w.name == navigation.params.flow).moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })",
                                                             },
                                                           },
                                                           layout: {
@@ -27523,7 +28151,9 @@ export const seedBundles: Bundle[] = [
                                                           {
                                                             type: '$each',
                                                             props: {
-                                                              items: { $: 'workflowStore.open.lanes' },
+                                                              items: {
+                                                                $: 'workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).lanes',
+                                                              },
                                                               as: 'lane',
                                                             },
                                                             children: [
@@ -27819,14 +28449,20 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', whiteSpace: 'nowrap' },
-                                                        children: [{ $: 'count(workflowStore.open.records)' }],
+                                                        children: [
+                                                          {
+                                                            $: 'count(workflows.details[navigation.params.flow].records)',
+                                                          },
+                                                        ],
                                                       },
                                                     ],
                                                   },
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'count(workflowStore.open.records) > 1' },
+                                                      condition: {
+                                                        $: 'count(workflows.details[navigation.params.flow].records) > 1',
+                                                      },
                                                       then: {
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', color: 'text-faint' },
@@ -27839,7 +28475,9 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: 'count(workflowStore.open.records)' },
+                                                  condition: {
+                                                    $: 'count(workflows.details[navigation.params.flow].records)',
+                                                  },
                                                   then: {
                                                     type: 'Column',
                                                     props: { gap: '200' },
@@ -27847,7 +28485,9 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: '$each',
                                                         props: {
-                                                          items: { $: 'workflowStore.open.records' },
+                                                          items: {
+                                                            $: 'workflows.details[navigation.params.flow].records',
+                                                          },
                                                           as: 'rec',
                                                         },
                                                         children: [
@@ -27901,7 +28541,7 @@ export const seedBundles: Bundle[] = [
                                                                             },
                                                                             children: [
                                                                               {
-                                                                                $: "(rec.kind ? rec.kind + ' in ' : 'In ') + workflowStore.open.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')",
+                                                                                $: "(rec.kind ? rec.kind + ' in ' : 'In ') + workflows.details[navigation.params.flow].label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')",
                                                                               },
                                                                             ],
                                                                           },
@@ -27918,7 +28558,7 @@ export const seedBundles: Bundle[] = [
                                                                         props: {
                                                                           gap: '100',
                                                                           ay: 'center',
-                                                                          flexShrink: 0,
+                                                                          flexShrink: '0',
                                                                         },
                                                                         children: [
                                                                           {
@@ -27985,8 +28625,11 @@ export const seedBundles: Bundle[] = [
                                                                           label: 'What has happened to it',
                                                                           onClick: [
                                                                             {
-                                                                              $invoke: 'workflowStore.loadHistory',
-                                                                              args: [{ $: 'rec.record' }],
+                                                                              $invoke: 'workflows.loadMoves',
+                                                                              args: [
+                                                                                { $: 'navigation.params.flow' },
+                                                                                { $: 'rec.record' },
+                                                                              ],
                                                                             },
                                                                             {
                                                                               $setLocal: 'historyOf',
@@ -28093,7 +28736,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: '!workflowStore.open.managedBy',
+                                                                            $: '!(navigation.params.flow == vocabulary.taskFlow)',
                                                                           },
                                                                           then: {
                                                                             type: '$if',
@@ -28105,10 +28748,9 @@ export const seedBundles: Bundle[] = [
                                                                                   size: 'sm',
                                                                                   variant: 'ghost',
                                                                                   onClick: {
-                                                                                    $invoke:
-                                                                                      'workflowStore.withdrawRecord',
+                                                                                    $invoke: 'workflows.withdraw',
                                                                                     args: [
-                                                                                      { $: 'workflowStore.open.name' },
+                                                                                      { $: 'navigation.params.flow' },
                                                                                       { $: 'rec.record' },
                                                                                     ],
                                                                                   },
@@ -28127,9 +28769,9 @@ export const seedBundles: Bundle[] = [
                                                                                   size: 'sm',
                                                                                   variant: 'soft',
                                                                                   onClick: {
-                                                                                    $invoke: 'workflowStore.moveRecord',
+                                                                                    $invoke: 'workflows.move',
                                                                                     args: [
-                                                                                      { $: 'workflowStore.open.name' },
+                                                                                      { $: 'navigation.params.flow' },
                                                                                       { $: 'rec.record' },
                                                                                       { $: 'move.to' },
                                                                                     ],
@@ -28155,7 +28797,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: '!workflowStore.open.managedBy && count(rec.next)',
+                                                                    $: '!(navigation.params.flow == vocabulary.taskFlow) && count(rec.next)',
                                                                   },
                                                                   then: {
                                                                     type: 'Row',
@@ -28179,9 +28821,9 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'sm',
                                                                               variant: 'ghost',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveRecord',
+                                                                                $invoke: 'workflows.move',
                                                                                 args: [
-                                                                                  { $: 'workflowStore.open.name' },
+                                                                                  { $: 'navigation.params.flow' },
                                                                                   { $: 'rec.record' },
                                                                                   { $: 'to.name' },
                                                                                 ],
@@ -28217,7 +28859,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$each',
                                                                         props: {
                                                                           items: {
-                                                                            $: 'workflowStore.open.history[rec.record] ?? []',
+                                                                            $: 'workflows.moves[navigation.params.flow][rec.record] ?? []',
                                                                           },
                                                                           as: 'step',
                                                                         },
@@ -28303,7 +28945,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: '!count(workflowStore.open.history[rec.record] ?? [])',
+                                                                            $: '!count(workflows.moves[navigation.params.flow][rec.record] ?? [])',
                                                                           },
                                                                           then: {
                                                                             type: 'we-text',
@@ -28330,7 +28972,7 @@ export const seedBundles: Bundle[] = [
                                                     props: { variant: 'footnote', color: 'text-faint' },
                                                     children: [
                                                       {
-                                                        $: "workflowStore.open.managedBy ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
+                                                        $: "navigation.params.flow == vocabulary.taskFlow ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
                                                       },
                                                     ],
                                                   },
@@ -28445,28 +29087,24 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.workflowLabel' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.newWorkflow',
-                                        args: [
-                                          { $: 'local.workflowPreset' },
-                                          { $: 'local.workflowLabel' },
-                                          {
-                                            $: "local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock']",
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftOpen({ preset: local.workflowPreset, label: local.workflowLabel, entities: local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock'] })",
                                           },
-                                        ],
-                                        onSuccess: [
-                                          {
-                                            $if: {
-                                              condition: { $: "navigation.params.new == '1'" },
-                                              then: [
-                                                { $invoke: 'navigation.setParam', args: ['new', null] },
-                                                { $setLocal: 'newWorkflowOpen', value: false },
-                                              ],
-                                              else: { $setLocal: 'newWorkflowOpen', value: false },
-                                            },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: "navigation.params.new == '1'" },
+                                            then: [
+                                              { $invoke: 'navigation.setParam', args: ['new', null] },
+                                              { $setLocal: 'newWorkflowOpen', value: false },
+                                            ],
+                                            else: { $setLocal: 'newWorkflowOpen', value: false },
                                           },
-                                        ],
-                                      },
+                                        },
+                                      ],
                                     },
                                     children: ['Start writing'],
                                   },
@@ -28500,6 +29138,17 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               {
+                                type: '$if',
+                                props: {
+                                  condition: { $: 'local.workflowEdit.refused' },
+                                  then: {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', color: 'danger' },
+                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                  },
+                                },
+                              },
+                              {
                                 type: 'Row',
                                 slot: 'footer',
                                 props: { ax: 'end', gap: '300' },
@@ -28514,15 +29163,20 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.stepLabel' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.addStep',
-                                        args: [
-                                          { $: 'local.addStepLane' },
-                                          { $: 'local.stepLabel' },
-                                          { $: 'local.addStepAfter' },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'addStepLane', value: -1 }],
-                                      },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addStep', lane: local.addStepLane, label: local.stepLabel, after: local.addStepAfter } })",
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'addStepLane', value: -1 }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Add'],
                                   },
@@ -28570,12 +29224,23 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       value: { $: 'local.branchRejoins' },
                                       options: {
-                                        $: "distinct([{ label: 'It ends there', value: '' }], workflowStore.draft.steps.map(s, { label: 'It rejoins at ' + s.label, value: s.name }))",
+                                        $: "distinct([{ label: 'It ends there', value: '' }], workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: 'It rejoins at ' + s.label, value: s.name }))",
                                       },
                                       onChange: { $setLocal: 'branchRejoins', value: { $: 'event.detail' } },
                                     },
                                   },
                                 ],
+                              },
+                              {
+                                type: '$if',
+                                props: {
+                                  condition: { $: 'local.workflowEdit.refused' },
+                                  then: {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', color: 'danger' },
+                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                  },
+                                },
                               },
                               {
                                 type: 'Row',
@@ -28592,15 +29257,20 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.branchLabel' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.addBranch',
-                                        args: [
-                                          { $: 'local.branchFrom' },
-                                          { $: 'local.branchLabel' },
-                                          { $: 'local.branchRejoins' },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'branchFrom', value: '' }],
-                                      },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addBranch', from: local.branchFrom, label: local.branchLabel, rejoins: local.branchRejoins } })",
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'branchFrom', value: '' }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Add branch'],
                                   },
@@ -28620,22 +29290,26 @@ export const seedBundles: Bundle[] = [
                             $localState: {
                               stepName: {
                                 type: 'string',
-                                initial: { $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).label' },
+                                initial: {
+                                  $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).label',
+                                },
                               },
                               stepHint: {
                                 type: 'string',
-                                initial: { $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).hint' },
+                                initial: {
+                                  $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).hint',
+                                },
                               },
                               stepApprovals: {
                                 type: 'number',
                                 initial: {
-                                  $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).approvals ?? 1',
+                                  $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).approvals ?? 1',
                                 },
                               },
                               stepKind: {
                                 type: 'string',
                                 initial: {
-                                  $: "workflowStore.draft.steps.find(s, s.name == local.editStep).approverKind ?? ''",
+                                  $: "workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).approverKind ?? ''",
                                 },
                               },
                             },
@@ -28693,7 +29367,7 @@ export const seedBundles: Bundle[] = [
                                     type: 'we-select',
                                     props: {
                                       options: {
-                                        $: "distinct([{ label: 'Any member', value: '' }], spaceStore.offeredInvolvementTypes.filter(k, !k.reflexive).map(k, { label: k.name, value: k.slug }))",
+                                        $: "distinct([{ label: 'Any member', value: '' }], vocabulary.offeredInvolvementKinds.filter(k, !k.reflexive).map(k, { label: k.name, value: k.slug }))",
                                       },
                                       value: { $: 'local.stepKind' },
                                       onChange: { $setLocal: 'stepKind', value: { $: 'event.detail' } },
@@ -28714,7 +29388,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$each',
                                     props: {
                                       items: {
-                                        $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).evidence ?? []',
+                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).evidence ?? []',
                                       },
                                       as: 'requirement',
                                     },
@@ -28736,8 +29410,10 @@ export const seedBundles: Bundle[] = [
                                               square: true,
                                               label: 'Remove',
                                               onClick: {
-                                                $invoke: 'workflowStore.removeEvidence',
-                                                args: [{ $: 'local.editStep' }, { $: 'index' }],
+                                                $setLocal: 'workflowEdit',
+                                                value: {
+                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeEvidence', name: local.editStep, index: index } })",
+                                                },
                                               },
                                             },
                                             children: [{ type: 'we-icon', props: { name: 'x', size: 'sm' } }],
@@ -28750,7 +29426,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: '!count(workflowStore.draft.steps.find(s, s.name == local.editStep).evidence ?? [])',
+                                        $: '!count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).evidence ?? [])',
                                       },
                                       then: {
                                         type: 'we-text',
@@ -28771,6 +29447,17 @@ export const seedBundles: Bundle[] = [
                                 ],
                               },
                               {
+                                type: '$if',
+                                props: {
+                                  condition: { $: 'local.workflowEdit.refused' },
+                                  then: {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', color: 'danger' },
+                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                  },
+                                },
+                              },
+                              {
                                 type: 'Row',
                                 slot: 'footer',
                                 props: { ax: 'end', gap: '300' },
@@ -28785,19 +29472,20 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.stepName' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.updateStep',
-                                        args: [
-                                          { $: 'local.editStep' },
-                                          {
-                                            label: { $: 'local.stepName' },
-                                            hint: { $: 'local.stepHint' },
-                                            approvals: { $: 'local.stepApprovals' },
-                                            kind: { $: 'local.stepKind' },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'updateStep', name: local.editStep, label: local.stepName, hint: local.stepHint, approvals: local.stepApprovals, kind: local.stepKind } })",
                                           },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'editStep', value: '' }],
-                                      },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'editStep', value: '' }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Save step'],
                                   },
@@ -28888,16 +29576,20 @@ export const seedBundles: Bundle[] = [
                                     type: 'we-button',
                                     props: {
                                       variant: 'solid',
-                                      onClick: {
-                                        $invoke: 'workflowStore.addEvidence',
-                                        args: [
-                                          { $: 'local.evidenceStep' },
-                                          { $: 'local.evidenceEntity' },
-                                          { $: 'local.evidenceVia' },
-                                          { $: 'local.evidenceMin' },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'evidenceStep', value: '' }],
-                                      },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addEvidence', name: local.evidenceStep, entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin } })",
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'evidenceStep', value: '' }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Add'],
                                   },
@@ -28921,10 +29613,14 @@ export const seedBundles: Bundle[] = [
               subChannels: {
                 entity: 'CollectionBlock',
                 where: { kind: 'channel' },
-                scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceStore.root' } },
+                scope: {
+                  anchor: 'CollectionBlock',
+                  via: 'children',
+                  anchorId: { $: 'spaceSettings.currentSpace.root' },
+                },
                 order: { createdAt: 'asc' },
                 limit: 100,
-                when: { $: 'spaceStore.root' },
+                when: { $: 'spaceSettings.currentSpace.root' },
               },
             },
             children: [
@@ -29032,7 +29728,7 @@ export const seedBundles: Bundle[] = [
                             $invoke: 'navigation.navigate',
                             args: [
                               {
-                                $: "(navigation.spacePath + '?channel=' + (spaceStore.root)) + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '?channel=' + (spaceStore.root), '?') ? '&' : '?') + 'view=canvas' : '')",
+                                $: "(navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)) + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root), '?') ? '&' : '?') + 'view=canvas' : '')",
                               },
                             ],
                           },
@@ -29365,7 +30061,7 @@ export const seedBundles: Bundle[] = [
                                             $: "'Export the transcript of ' + (call.title ? call.title : 'Call')",
                                           },
                                           onClick: {
-                                            $invoke: 'spaceStore.exportCallTranscript',
+                                            $invoke: 'modules.transcribe.exportTranscript',
                                             args: [{ $: 'call.id' }],
                                           },
                                         },
@@ -29727,7 +30423,7 @@ export const seedBundles: Bundle[] = [
                                 props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                 children: [
                                   {
-                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                   },
                                 ],
                               },
@@ -29772,7 +30468,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0' },
                                         children: [
                                           {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -29799,7 +30495,7 @@ export const seedBundles: Bundle[] = [
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                             children: [
                               {
-                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordStore.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                               },
                             ],
                           },
@@ -29813,11 +30509,11 @@ export const seedBundles: Bundle[] = [
                       variant: 'ghost',
                       size: 'sm',
                       onClick: {
-                        $invoke: 'shellStore.openSpaceSettings',
+                        $invoke: 'shell.openSpaceSettings',
                         args: [
                           'vocabulary',
                           {
-                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (shapeStore.spaceShapes.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id) ?? '' : ''",
+                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (entities.declared.find(c, c.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]) && c.source == 'space').shapeId) ?? '' : ''",
                           },
                         ],
                       },
@@ -29872,7 +30568,7 @@ export const seedBundles: Bundle[] = [
                     type: '$if',
                     props: {
                       condition: {
-                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceStore.policy.sentences) == 0",
+                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceSettings.policy.sentences) == 0",
                       },
                       then: {
                         type: 'we-text',
@@ -29897,7 +30593,7 @@ export const seedBundles: Bundle[] = [
                             type: '$each',
                             props: {
                               items: {
-                                $: "[{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
                               },
                               as: 'group',
                             },
@@ -30156,14 +30852,14 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: 'we-text',
                                     props: { color: 'text-muted' },
-                                    children: [{ $: 'count(workflowStore.workflows.filter(f, !f.archived))' }],
+                                    children: [{ $: 'count(workflows.list.filter(f, !f.archived))' }],
                                   },
                                 ],
                               },
                               {
                                 type: '$if',
                                 props: {
-                                  condition: { $: 'count(workflowStore.workflows.filter(f, !f.archived)) > 0' },
+                                  condition: { $: 'count(workflows.list.filter(f, !f.archived)) > 0' },
                                   then: {
                                     type: 'Grid',
                                     props: { minChildWidth: '240px', gap: '300' },
@@ -30171,7 +30867,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$each',
                                         props: {
-                                          items: { $: 'workflowStore.workflows.filter(f, !f.archived)' },
+                                          items: { $: 'workflows.list.filter(f, !f.archived)' },
                                           as: 'workflow',
                                         },
                                         children: [
@@ -30180,20 +30876,15 @@ export const seedBundles: Bundle[] = [
                                             props: {
                                               variant: 'bare',
                                               width: '100%',
-                                              onClick: [
-                                                {
-                                                  $invoke: 'workflowStore.openWorkflow',
-                                                  args: [{ $: 'workflow.name' }],
-                                                },
-                                                {
-                                                  $invoke: 'navigation.navigate',
-                                                  args: [
-                                                    {
-                                                      $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                                    },
-                                                  ],
-                                                },
-                                              ],
+                                              onClick: {
+                                                $invoke: 'navigation.navigate',
+                                                args: [
+                                                  {
+                                                    $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                                  },
+                                                  { $: '{ query: { flow: workflow.name } }' },
+                                                ],
+                                              },
                                             },
                                             children: [
                                               {
@@ -30391,7 +31082,7 @@ export const seedBundles: Bundle[] = [
                             type: '$each',
                             props: {
                               items: {
-                                $: "[{ key: 'models', label: 'Models', classes: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(recordStore.creatableEntities.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), distinct(datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value)) && !(e.name in recordStore.plumbingClasses) && !(e.name in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(e, e.name)).map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
+                                $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
                               },
                               as: 'group',
                             },
@@ -30625,7 +31316,7 @@ export const seedBundles: Bundle[] = [
                                 type: 'we-icon',
                                 props: {
                                   name: {
-                                    $: "({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
+                                    $: "({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
                                   },
                                   color: 'text-muted',
                                 },
@@ -30635,7 +31326,7 @@ export const seedBundles: Bundle[] = [
                                 props: { variant: 'subheading', fontWeight: 'semibold' },
                                 children: [
                                   {
-                                    $: "({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                    $: "({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                   },
                                 ],
                               },
@@ -30644,7 +31335,7 @@ export const seedBundles: Bundle[] = [
                                 props: { color: 'text-muted' },
                                 children: [
                                   {
-                                    $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (!(p[1] in ['TaskState', 'InvolvementType']) && !(p[1] in ['SignalType', 'RelationshipType', 'Topic']) && count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows)) >= 100 ? '100+' : count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))))[0]",
+                                    $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (!(p[1] in ['TaskState', 'InvolvementType']) && !(p[1] in ['SignalType', 'RelationshipType', 'Topic']) && count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows)) >= 100 ? '100+' : count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))))[0]",
                                   },
                                 ],
                               },
@@ -30654,7 +31345,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: "count([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]) > 0",
+                                $: "count([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]) > 0",
                               },
                               then: {
                                 type: 'Grid',
@@ -30664,7 +31355,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$each',
                                     props: {
                                       items: {
-                                        $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: spaceStore.taskStates, InvolvementType: spaceStore.involvementTypes }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]",
+                                        $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]",
                                       },
                                       as: 'row',
                                     },
@@ -30717,7 +31408,7 @@ export const seedBundles: Bundle[] = [
                                                 type: 'we-icon',
                                                 props: {
                                                   name: {
-                                                    $: "row.icon ? row.icon : ({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
+                                                    $: "row.icon ? row.icon : ({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
                                                   },
                                                   color: 'accent-text',
                                                   size: 'md',
@@ -30732,7 +31423,7 @@ export const seedBundles: Bundle[] = [
                                                     props: { fontWeight: 'semibold', truncate: true },
                                                     children: [
                                                       {
-                                                        $: "row[recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].title] ?? row.name ?? row.id",
+                                                        $: "row[entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].title] ?? row.name ?? row.id",
                                                       },
                                                     ],
                                                   },
@@ -30741,7 +31432,7 @@ export const seedBundles: Bundle[] = [
                                                     props: { variant: 'footnote', color: 'text-muted', truncate: true },
                                                     children: [
                                                       {
-                                                        $: "row[recordStore.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].summary] ?? row.description ?? ''",
+                                                        $: "row[entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].summary] ?? row.description ?? ''",
                                                       },
                                                     ],
                                                   },
@@ -30808,7 +31499,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: 'we-text',
                                     props: { color: 'text-muted' },
-                                    children: [{ $: 'count(spaceStore.policy.sentences)' }],
+                                    children: [{ $: 'count(spaceSettings.policy.sentences)' }],
                                   },
                                 ],
                               },
@@ -30817,14 +31508,14 @@ export const seedBundles: Bundle[] = [
                           {
                             type: '$if',
                             props: {
-                              condition: { $: 'count(spaceStore.policy.sentences) > 0' },
+                              condition: { $: 'count(spaceSettings.policy.sentences) > 0' },
                               then: {
                                 type: 'Grid',
                                 props: { minChildWidth: '240px', gap: '300' },
                                 children: [
                                   {
                                     type: '$each',
-                                    props: { items: { $: 'spaceStore.policy.sentences' }, as: 'rule' },
+                                    props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
                                     children: [
                                       {
                                         type: 'we-button',
@@ -30992,7 +31683,7 @@ export const seedBundles: Bundle[] = [
                             props: {
                               size: 'sm',
                               variant: 'soft',
-                              onClick: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                              onClick: { $invoke: 'shell.openView', args: ['profile'] },
                             },
                             children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit profile'],
                           },
@@ -32549,11 +33240,7 @@ export const seedBundles: Bundle[] = [
                     children: [
                       {
                         type: 'we-button',
-                        props: {
-                          variant: 'solid',
-                          size: 'lg',
-                          onClick: { $invoke: 'shellStore.closeShellView', args: [] },
-                        },
+                        props: { variant: 'solid', size: 'lg', onClick: { $invoke: 'shell.closeView', args: [] } },
                         children: ['Open your spaces'],
                       },
                     ],
@@ -33400,7 +34087,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'templateStore.brand.mark' },
+                            src: { $: 'appearance.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -33410,7 +34097,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight', truncate: true },
-                          children: [{ $: 'templateStore.brand.name' }],
+                          children: [{ $: 'appearance.brand.name' }],
                         },
                       ],
                     },
@@ -34770,7 +35457,7 @@ export const seedBundles: Bundle[] = [
               slug: 'assignee',
               semantic: 'responsible',
               reflexive: false,
-              appliesTo: 'TaskBlock',
+              appliesTo: ['TaskBlock'],
               icon: 'user-circle-check',
             },
           },
@@ -34781,7 +35468,7 @@ export const seedBundles: Bundle[] = [
               slug: 'reviewer',
               semantic: 'reviewing',
               reflexive: false,
-              appliesTo: 'TaskBlock',
+              appliesTo: ['TaskBlock'],
               icon: 'eye',
             },
           },
@@ -34792,7 +35479,7 @@ export const seedBundles: Bundle[] = [
               slug: 'going',
               semantic: 'committed',
               reflexive: true,
-              appliesTo: 'EventBlock',
+              appliesTo: ['EventBlock'],
               icon: 'check-circle',
             },
           },
@@ -34803,7 +35490,7 @@ export const seedBundles: Bundle[] = [
               slug: 'maybe',
               semantic: 'interested',
               reflexive: true,
-              appliesTo: 'EventBlock',
+              appliesTo: ['EventBlock'],
               icon: 'question',
             },
           },
@@ -34814,7 +35501,7 @@ export const seedBundles: Bundle[] = [
               slug: 'not-going',
               semantic: 'declined',
               reflexive: true,
-              appliesTo: 'EventBlock',
+              appliesTo: ['EventBlock'],
               icon: 'x-circle',
             },
           },

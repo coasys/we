@@ -50,6 +50,7 @@ import { join } from 'node:path';
 import {
   AD4M_REPO,
   AD4M_REV,
+  crateOnRev,
   describePin,
   lockfileSnapshots,
   PACKAGES,
@@ -286,15 +287,12 @@ const same =
   before &&
   before.kind === next.kind &&
   (next.kind === 'snapshot' ? before.commit === next.commit : before.version === next.version);
-// A merge can bring the JavaScript pin in while a crate keeps the old rev: done only when every
-// crate names the commit too.
+// A merge can bring the JavaScript pin in while a crate keeps the old rev, and an interrupted bump
+// can move a manifest and leave its lockfile: done only when every crate's manifest and lockfile are
+// on the commit.
+const crateFile = (crate, file) => readFileSync(join(ROOT, 'crates', crate.dir, file), 'utf8');
 const cratesOnPin = () =>
-  !to ||
-  RUST_CRATES.every((crate) =>
-    [...readFileSync(join(ROOT, 'crates', crate.dir, 'Cargo.toml'), 'utf8').matchAll(AD4M_REV)].every((m) =>
-      m[0].includes(to),
-    ),
-  );
+  !to || RUST_CRATES.every((crate) => crateOnRev(crateFile(crate, 'Cargo.toml'), crateFile(crate, 'Cargo.lock'), to));
 if (same && lockHasIntegrity() && cratesOnPin()) {
   console.log(`Already on ${describePin(next)}.`);
   process.exit(0);
@@ -350,7 +348,6 @@ if (!to) {
       'still name the old one: move their revs by hand.',
   );
 } else {
-  const moved = [];
   for (const crate of RUST_CRATES) {
     const manifest = join(ROOT, 'crates', crate.dir, 'Cargo.toml');
     const text = readFileSync(manifest, 'utf8');
@@ -358,9 +355,11 @@ if (!to) {
     if (next === text) continue;
     writeFileSync(manifest, next);
     console.log(`Moved crates/${crate.dir} to ad4m ${to.slice(0, 9)}.`);
-    moved.push(crate);
   }
-  for (const crate of moved) {
+  // Every lockfile once any is behind: custody and the phone resolve the identity steps by path, so
+  // a move there reaches their lockfiles with their own manifests unchanged.
+  const stale = cratesOnPin() ? [] : RUST_CRATES;
+  for (const crate of stale) {
     const update = `cargo update ${crate.packages.map((p) => `-p ${p}`).join(' ')}`;
     try {
       // From the crate's folder, so rustup takes the toolchain its `rust-toolchain.toml` pins.

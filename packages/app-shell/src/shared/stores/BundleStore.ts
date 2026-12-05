@@ -41,11 +41,15 @@ import { installBundleWorkflows } from '../bundles/installWorkflows';
 import { judgeBundle, modulesNamedBy } from '../bundles/judgeBundle';
 import { setUpForApp } from '../bundles/setUpForApp';
 import { distinctSignal } from '../distinctSignal';
+import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
+import type { PlatformPort } from '../platform/port';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
 import type { DatasetStore } from './DatasetStore';
+import type { PolicyStore } from './PolicyStore';
+import type { HostPrompts } from './prompts';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
 import type { TemplateStore } from './TemplateStore';
@@ -85,6 +89,8 @@ export interface PendingBundleInstall {
   modulesToTurnOn: string[];
   /** Modules this deployment does not have at all, by id: those parts of the app stay empty. */
   modulesNotInBuild: string[];
+  /** "Works only in WE: …" where it names members no other host has; empty otherwise. Never a refusal. */
+  weOnly: string;
   recordTypes: string[];
   /** Whether the app needs a space set up for it — it brings record types or sections. */
   needsSpace: boolean;
@@ -156,10 +162,15 @@ interface SetUpSource {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const named = (names: string[]) => names.map((name) => `“${name}”`).join(', ');
 
-/** A `File`, however a control reports it — itself, a list of one, or an event carrying either. */
-function fileOf(input: unknown): File | null {
+/**
+ * The picked file, however a control reports it — the token the host holds it under, the file itself,
+ * a list of one, or an event carrying any of those. A token's file is taken from the composition's
+ * table: an app is read here, on this page, and never stored as a file.
+ */
+function fileOf(input: unknown, files: Pick<FileTable, 'take'>): PickedFile | null {
   const value = (input as { detail?: unknown } | null)?.detail ?? input;
   const first: unknown = Array.isArray(value) ? value[0] : value;
+  if (isFileToken(first)) return files.take(first) ?? null;
   return typeof File !== 'undefined' && first instanceof File ? first : null;
 }
 
@@ -177,14 +188,16 @@ export interface BundleSpaceRow {
   id: string;
   name: string;
   avatar: string;
-  isWeSpace: boolean;
-  canAdminister: boolean;
-  views: { id: string; enabled: boolean }[];
+  kind: string;
+  /** `null` while the space's rules have not been read this session: see `governance`. */
+  canAdminister: boolean | null;
 }
 
 /** What it reads and writes of the spaces: which this agent runs, and the modules and sections on. */
 export interface BundleSpaces {
-  spaceList: Accessor<BundleSpaceRow[]>;
+  spaces: Accessor<BundleSpaceRow[]>;
+  /** Each held space's sections, with whether each is on, by dataset id. */
+  spaceFeatures: Accessor<Record<string, { views: { id: string; enabled: boolean }[] }>>;
   installedModules: Accessor<string[]>;
   setModuleInstalled: (moduleId: string, installed: boolean) => Promise<void>;
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
@@ -200,10 +213,28 @@ export interface BundleStoreDeps {
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
   shapeStore: Pick<ShapeStore, 'spaceShapes' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
+  /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
+  policyStore: Pick<PolicyStore, 'governance'>;
+  /** Where the boot snapshot is kept, and the clock an install is dated by. */
+  platform: Pick<PlatformPort, 'storage' | 'now'>;
+  /** The host's safety prompts, where an app read from a file waits for a person's answer. */
+  prompts: Pick<HostPrompts, 'cell'>;
+  /** The composition's held files, where the file an app is installed from is taken from. */
+  files: Pick<FileTable, 'take'>;
+}
+
+/** An app read from a file and judged, waiting in the host's prompt for a person's answer. */
+export interface HeldBundleInstall {
+  bundle: Bundle;
+  view: PendingBundleInstall;
+  /** What confirming agrees to, kept on the install record. */
+  grant: BundleGrant;
+  /** The file's digest, kept on the install record. */
+  digest: string;
 }
 
 export function createBundleStore(deps: BundleStoreDeps): BundleStore {
-  const { reactivity, toasts } = deps;
+  const { reactivity, toasts, platform } = deps;
   const { signal, memo, effect, untrack } = reactivity;
   const templateStore = deps.templateStore;
   const themeStore = deps.themeStore;
@@ -233,17 +264,10 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const text = `${did ?? ''}\n${JSON.stringify(snapshot)}`;
     if (text === written) return;
     written = text;
-    writeBootSnapshot(did, snapshot);
+    writeBootSnapshot(platform.storage, did, snapshot);
   });
 
-  const [pending, setPending] = signal<{
-    bundle: Bundle;
-    view: PendingBundleInstall;
-    /** What confirming agrees to, kept on the install record. */
-    grant: BundleGrant;
-    /** The file's digest, kept on the install record. */
-    digest: string;
-  } | null>(null);
+  const [pending, setPending] = deps.prompts.cell('core:bundlePrompt');
   const [busy, setBusy] = distinctSignal(reactivity, false);
 
   const installedList = () => readInstalledBundles(datasetStore.agentSettings()?.installedBundles);
@@ -285,8 +309,19 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const [chosen, setChosen] = signal<string[]>([]);
   const [pickerFor, setPickerFor] = distinctSignal<string | null>(reactivity, null);
 
+  const candidates = memo(() => spaceStore.spaces().filter((row) => row.kind === 'personal' || row.kind === 'shared'));
   /** The spaces this agent runs — the only ones an app's record types and sections may go into. */
-  const spacesYouRun = memo(() => spaceStore.spaceList().filter((row) => row.isWeSpace && row.canAdminister));
+  const spacesYouRun = memo(() => candidates().filter((row) => row.canAdminister === true));
+  /*
+    Whether this agent runs a space not on screen is known only once its rules have been read, which
+    happens when something offers it — here, when the install prompt opens, for every space it could
+    offer. Never at boot.
+  */
+  effect(() => {
+    if (!pending()) return;
+    for (const row of untrack(candidates))
+      if (row.canAdminister === null) void deps.policyStore.governance(row.id).catch(() => undefined);
+  });
 
   const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'sections'> & { workflows?: unknown[] }) =>
     source.recordTypes.length > 0 || source.sections.length > 0 || (source.workflows?.length ?? 0) > 0;
@@ -299,7 +334,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'sections'>, spaceId: string) => {
     const row = spacesYouRun().find((r) => r.id === spaceId);
     if (!row) return false;
-    const enabled = new Set(row.views.filter((view) => view.enabled).map((view) => view.id));
+    const views = spaceStore.spaceFeatures()[row.id]?.views ?? [];
+    const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
     if (!source.sections.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.sections.length > 0;
     const shapes = new Set(shapeStore.spaceShapes().map((shape) => shape.name));
@@ -376,7 +412,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const settingUp = () => spaceChoices().filter((choice) => choice.chosen);
 
   async function installFromFile(input: unknown): Promise<void> {
-    const file = fileOf(input);
+    const file = fileOf(input, deps.files);
     if (!file) return;
     if (file.size > MAX_BUNDLE_BYTES) {
       toasts.error('That file is too large to be an app');
@@ -444,6 +480,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (judged.adds.brand) adds.push(`Its own name and look: it calls itself “${judged.adds.brand}”`);
     if (judged.adds.bootScreen) adds.push('Its own sign-in screen, around the app’s password field');
     if (judged.adds.base) adds.push('Its own screens before sign-in, shown only in a build that includes this app');
+    if (judged.adds.spaceGate) adds.push('Its own screen for a space you have not joined or set up yet');
 
     const recordTypes = judged.adds.recordTypes;
     const previous = installedList().find((entry) => entry.id === bundle.id);
@@ -471,6 +508,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         blocked: judged.blocked,
         modulesToTurnOn: judged.modulesToTurnOn.map((module) => module.name),
         modulesNotInBuild: judged.modulesNotInBuild,
+        weOnly: judged.weOnly ?? '',
         recordTypes,
         needsSpace: recordTypes.length > 0 || judged.adds.sections.length > 0 || judged.adds.workflows.length > 0,
         display: bundle.display?.spaces ?? '',
@@ -524,7 +562,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       const entry = installedEntry(pieces, {
         name: bundle.name,
         icon: view.icon,
-        at: new Date().toISOString(),
+        at: new Date(platform.now()).toISOString(),
         granted: request.grant,
         digest: request.digest,
       });
@@ -627,8 +665,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         ),
       finish: async () => {
         await copySectionsInto(source, spaceId);
-        const row = spacesYouRun().find((r) => r.id === spaceId);
-        const enabled = new Set((row?.views ?? []).filter((view) => view.enabled).map((view) => view.id));
+        const views = spaceStore.spaceFeatures()[spaceId]?.views ?? [];
+        const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
         for (const section of source.sections)
           if (!enabled.has(section)) await spaceStore.setViewEnabled(section, true, spaceId);
       },

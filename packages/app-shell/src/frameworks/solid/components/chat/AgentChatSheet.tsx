@@ -1,7 +1,7 @@
 /**
  * The chats on a phone: a sheet over the space instead of a window beside it.
  *
- * `chatStore.openChat` sends everything narrow here rather than to a panel — on a phone the global
+ * `shell.openChat` sends everything narrow here rather than to a panel — on a phone the global
  * chat and a space's chat are the same shape: the sheet, dragged up for the full screen, or down to
  * put it away. Rendered at the app template's root so it can cover everything but the rail.
  *

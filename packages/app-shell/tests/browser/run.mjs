@@ -240,6 +240,7 @@ async function main() {
       await page.waitForTimeout(250);
       /** Lines a case wants printed under its label — a measurement is a report, not a verdict. */
       const notes = [];
+      let caseCdp;
       const api = {
         measure: (sel) => page.evaluate((s) => window.__harness.measure(s), sel),
         measureAll: (sel) => page.evaluate((s) => window.__harness.measureAll(s), sel),
@@ -486,6 +487,13 @@ async function main() {
          * when it passes cannot be used to watch a number move.
          */
         note: (text) => notes.push(text),
+        /** The keyboard, for real key presses on whatever has focus — a run of typing, an arrow key. */
+        keyboard: page.keyboard,
+        /*
+          The protocol, for what only the browser can do to a page: throttle its CPU, or compose text
+          as an input method does. One session per case, opened when first asked for.
+        */
+        cdp: async () => (caseCdp ??= await page.context().newCDPSession(page)),
         /** Run a function in the page, for a probe no helper covers. */
         evaluate: (fn, arg) => page.evaluate(fn, arg),
         /*
@@ -531,6 +539,9 @@ async function main() {
         await cdp.send('Profiler.start');
       }
       const problems = (await mod.check(api, width, scale)) ?? [];
+      // A case that throttled the CPU leaves the next one at full speed whatever it did.
+      if (caseCdp) await caseCdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => undefined);
+      await caseCdp?.detach().catch(() => undefined);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       if (viewportMoved && defaultViewport) await page.setViewportSize(defaultViewport);
       if (cdp) {

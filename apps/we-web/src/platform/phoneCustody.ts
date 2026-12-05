@@ -13,7 +13,7 @@
  * is published again each time the state is read (`finishPending`), as the desktop's custody service
  * does; until it is, the state names it as `pending`. Finishing a publish is the identity page's to
  * ask, not an app page's: from Settings the plugin refuses (`NotAllowed`), so the state stays
- * `pending` there until the identity page's next make or read publishes it.
+ * `pending` there until a make on the identity page publishes it (its try again).
  */
 import type { Ad4mCustodyHost, Ad4mCustodyState } from '@we/backend-ad4m';
 
@@ -101,7 +101,9 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
       } catch (error) {
         const thisDevice = { keyId: null, kind: PHONE_KIND };
         const code = (error as DeviceKeyError).code;
-        const made = code === 'NoIdentity' ? await finishMade() : null;
+        // Any refusal but `NoKeys` can stand over an identity made here and not published: offline, the
+        // phone says it could not tell (`Unavailable`), not that it is in none.
+        const made = code === 'NoKeys' ? null : await finishMade();
         if (made === 'published') return publishedState();
         if (made !== null) {
           return { did: null, pending: made, holdsMaster: null, unlock: null, thisDevice, encMismatch };
