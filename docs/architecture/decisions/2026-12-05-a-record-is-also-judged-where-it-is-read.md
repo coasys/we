@@ -1,12 +1,15 @@
 # A record is also judged where it is read, by its author's person
 
-**Status:** Accepted — 2026-12-06
+**Status:** Accepted — 2026-12-05
 
 **Decision.** A space's policy is applied to every record where WE reads it, as well as to every write
 WE makes. A record counts if its author's person could have created it when it was made, so a bot's
 record is judged as its owner's. One function (`judge` in `spacePolicy.ts`) answers both. A role grant
 is held to it too: one its author could not have made gives no role, to a read, a write or the question
 who administers the space. See [space-policy.md](../space-policy.md), "Judged where records are read".
+
+While the rules cannot be read, no record counts; when they arrive or change, what is on screen is
+judged again. Aggregates the backend works out itself are not judged.
 
 **Why.**
 
@@ -16,6 +19,8 @@ who administers the space. See [space-policy.md](../space-policy.md), "Judged wh
   mute or a revoked role reaches it with them. No second set of roles to hand out and take back.
 - **Every author, not bots alone.** One rule, with no need to tell a bot's key from a device's, and it
   holds for whatever else writes around WE.
+- **Nothing shown that has not been judged.** A failed read of the rules is not "no rules", for a
+  read as for a write.
 - **As of when it was written.** The same reading as the policy's own history: losing a role does not
   remove what was written while holding it.
 

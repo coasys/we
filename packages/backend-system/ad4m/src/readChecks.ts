@@ -7,11 +7,13 @@
  * several. A record included under one that counts is judged the same way.
  *
  * With nothing registered, or a query's records all counting, the answer is the executor's own. Where
- * some do not, a page comes back short, and a count reads the records to count them.
+ * some do not, a page comes back short, and a count (a page's total included) reads the records to
+ * count them. A live query is also judged again when the check says its rules changed.
  *
- * A read a write makes to reach a record (`storedRead`) is not judged: what a record is does not
- * change with who may see it, and judging it would refuse its own author's delete as though it had
- * none. The SDK's own reads (`get`, `update`, a save's) do not come through these methods.
+ * A read asked for as stored (`storedRead`) is not judged: what a record is does not change with who
+ * may see it, and judging the read a write makes to reach one would refuse its own author's delete as
+ * though it had none. The SDK's own reads (`get`, `update`, a save's) do not come through these
+ * methods.
  *
  * Installed on the base class, outermost, so every class inherits it and it judges what the other
  * patches answer.
@@ -21,24 +23,17 @@ import {
   countedRecords,
   entityReadTest,
   firstCounted,
-  hasEntityReadCheck,
+  isJudgedRead,
   type RecordReads,
+  watchEntityReads,
   withJudgedFields,
 } from '@we/entities';
-import { type LivePage, type LiveQuery, mapLiveQuery } from '@we/query';
+import { createLiveView, type LivePage, type LiveQuery, mapLiveQuery } from '@we/query';
 
 const PATCHED = Symbol.for('we.ad4m.readChecks');
-/** A symbol, so it travels through a query's spreads and is never sent to the executor. */
-const STORED = Symbol.for('we.ad4m.readChecks.stored');
 
 type Query = Record<string, unknown>;
 type Static = (this: unknown, ...args: unknown[]) => unknown;
-
-/** A query read as stored, unjudged — for a write reaching the record it writes. */
-export const storedRead = <Q extends object>(query: Q): Q => ({ ...query, [STORED]: true });
-
-const judged = (query: unknown): boolean =>
-  hasEntityReadCheck() && !(query as { [STORED]?: boolean } | undefined)?.[STORED];
 
 const idOf = (value: unknown): unknown => (value as { id?: unknown } | null)?.id ?? value;
 
@@ -59,17 +54,51 @@ const reads: RecordReads = {
 
 const counted = (perspective: unknown, rows: unknown[]) => countedRecords(perspective, rows, reads);
 
-/** A live page's records that count, its total less those of the page that do not. */
-function countedLive(perspective: unknown, live: unknown) {
-  return mapLiveQuery(live as LiveQuery<LivePage<unknown>>, async (page) => {
+/** A query without its paging: the whole of what it answers. */
+const unpaged = (query: unknown): Query => {
+  const { limit: _limit, offset: _offset, after: _after, include: _include, ...all } = (query ?? {}) as Query;
+  return all;
+};
+
+/**
+ * A live page's records that count. Its total counts the ones that do: the page's own when it is the
+ * whole result, and otherwise `countAll`'s, since the executor's counts records this page never saw.
+ *
+ * When the rules change the query is opened afresh and judged again: judging leaves records out of the
+ * ones it was handed, so those cannot be judged a second time.
+ */
+function countedLive(perspective: unknown, open: () => unknown, countAll: (reported: number) => Promise<number>) {
+  const judge = async (page: LivePage<unknown>) => {
     const results = await counted(perspective, page.results);
-    const dropped = page.results.length - results.length;
-    return {
-      ...page,
-      results,
-      ...(page.totalCount === undefined ? {} : { totalCount: page.totalCount - dropped }),
-    };
+    if (page.totalCount === undefined) return { ...page, results };
+    const totalCount = page.totalCount === page.results.length ? results.length : await countAll(page.totalCount);
+    return { ...page, results, totalCount };
+  };
+
+  let current: LiveQuery<LivePage<unknown>>;
+  const view = createLiveView<LivePage<unknown>>(() => {
+    unwatch();
+    current.dispose();
   });
+  const follow = () => {
+    const next = mapLiveQuery(open() as LiveQuery<LivePage<unknown>>, judge);
+    current = next;
+    next.subscribe((snapshot) => {
+      if (snapshot.status === 'ready') view.offer(snapshot.data!);
+    });
+    // One replaced before it answered is disposed, which is not the view failing.
+    next.first.catch((error: unknown) => {
+      if (next === current) view.fail(error);
+    });
+  };
+  follow();
+  const unwatch = watchEntityReads(perspective, () => {
+    const previous = current;
+    // Opened before the last is let go, so the two share the executor's subscription.
+    follow();
+    previous.dispose();
+  });
+  return view.live;
 }
 
 export function installReadChecks(model: typeof Ad4mModel): void {
@@ -80,14 +109,14 @@ export function installReadChecks(model: typeof Ad4mModel): void {
   const { findAll, findOne, count, query, findAllOf, queryOf } = target as Record<string, Static>;
 
   target.findAll = async function judgedFindAll(this: unknown, perspective: unknown, q?: unknown, options?: unknown) {
-    if (!judged(q)) return findAll.call(this, perspective, q, options);
+    if (!isJudgedRead(q)) return findAll.call(this, perspective, q, options);
     const found = await findAll.call(this, perspective, withJudgedFields(q), options);
     return counted(perspective, found as unknown[]);
   };
 
   // Over the unjudged `findAll`: the SDK's `findOne` asks for one, and the first may not count.
   target.findOne = async function judgedFindOne(this: unknown, perspective: unknown, q?: unknown, options?: unknown) {
-    if (!judged(q)) return findOne.call(this, perspective, q, options);
+    if (!isJudgedRead(q)) return findOne.call(this, perspective, q, options);
     return firstCounted(
       withJudgedFields((q ?? {}) as Query),
       (sent) => findAll.call(this, perspective, sent, options) as Promise<unknown[]>,
@@ -98,15 +127,19 @@ export function installReadChecks(model: typeof Ad4mModel): void {
   // The executor counts without saying which records, so where some may not count they are read.
   target.count = async function judgedCount(this: unknown, perspective: unknown, q?: unknown, options?: unknown) {
     const entity = (this as typeof Ad4mModel).getModelMetadata?.().className;
-    if (!judged(q) || !(await entityReadTest(perspective, entity))) return count.call(this, perspective, q, options);
-    const { limit: _limit, offset: _offset, after: _after, include: _include, ...all } = (q ?? {}) as Query;
-    const found = await findAll.call(this, perspective, withJudgedFields(all), options);
+    if (!isJudgedRead(q) || !(await entityReadTest(perspective, entity)))
+      return count.call(this, perspective, q, options);
+    const found = await findAll.call(this, perspective, withJudgedFields(unpaged(q)), options);
     return (await counted(perspective, found as unknown[])).length;
   };
 
   target.query = function judgedQuery(this: unknown, perspective: unknown, q?: unknown, options?: unknown) {
-    if (!judged(q)) return query.call(this, perspective, q, options);
-    return countedLive(perspective, query.call(this, perspective, withJudgedFields(q), options));
+    if (!isJudgedRead(q)) return query.call(this, perspective, q, options);
+    return countedLive(
+      perspective,
+      () => query.call(this, perspective, withJudgedFields(q), options),
+      () => (target.count as Static).call(this, perspective, q, options) as Promise<number>,
+    );
   };
 
   target.findAllOf = async function judgedFindAllOf(
@@ -116,7 +149,7 @@ export function installReadChecks(model: typeof Ad4mModel): void {
     q?: unknown,
     options?: unknown,
   ) {
-    if (!judged(q)) return findAllOf.call(this, perspective, classes, q, options);
+    if (!isJudgedRead(q)) return findAllOf.call(this, perspective, classes, q, options);
     const found = await findAllOf.call(this, perspective, classes, withJudgedFields(q), options);
     return counted(perspective, found as unknown[]);
   };
@@ -128,7 +161,19 @@ export function installReadChecks(model: typeof Ad4mModel): void {
     q?: unknown,
     options?: unknown,
   ) {
-    if (!judged(q)) return queryOf.call(this, perspective, classes, q, options);
-    return countedLive(perspective, queryOf.call(this, perspective, classes, withJudgedFields(q), options));
+    if (!isJudgedRead(q)) return queryOf.call(this, perspective, classes, q, options);
+    return countedLive(
+      perspective,
+      () => queryOf.call(this, perspective, classes, withJudgedFields(q), options),
+      async (reported) => {
+        const tests = (classes as (typeof Ad4mModel)[]).map((c) =>
+          entityReadTest(perspective, c.getModelMetadata().className),
+        );
+        // Where nothing is judged the executor's total stands, as it does for `count`.
+        if (!(await Promise.all(tests)).some(Boolean)) return reported;
+        const all = (target.findAllOf as Static).call(this, perspective, classes, unpaged(q), options);
+        return ((await all) as unknown[]).length;
+      },
+    );
   };
 }

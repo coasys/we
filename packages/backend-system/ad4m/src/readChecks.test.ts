@@ -5,11 +5,11 @@
  * executor.
  */
 import { Ad4mModel, HasMany, Model, Property } from '@coasys/ad4m';
-import { registerEntityReadCheck } from '@we/entities';
+import { registerEntityReadCheck, storedRead } from '@we/entities';
 import { createLiveQuery } from '@we/query';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installReadChecks, storedRead } from './readChecks';
+import { installReadChecks } from './readChecks';
 
 @Model({ name: 'ReadReply' })
 class ReadReply extends Ad4mModel {
@@ -108,6 +108,56 @@ describe('read checks on AD4M', () => {
     expect(ids(page.results)).toEqual(['note://good']);
     expect(page.totalCount).toBe(1);
     live.dispose();
+  });
+
+  it('totals a page over the records that count, those outside the page included', async () => {
+    notes = Array.from({ length: 100 }, (_, i) => ({
+      id: `note://${i}`,
+      author: i < 10 ? GOOD : REFUSED,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      title: `${i}`,
+      replies: [],
+    }));
+    for (const live of [
+      ReadNote.query(p, { limit: 10, count: true }),
+      Ad4mModel.queryOf(p, [ReadNote, ReadReply], { limit: 10, count: true }),
+    ]) {
+      const page = await live.first;
+      expect(page.results).toHaveLength(10);
+      expect(page.totalCount).toBe(10);
+      live.dispose();
+    }
+  });
+
+  it('judges a live view again when the rules change, giving back what now counts', async () => {
+    release();
+    let refused = new Set<string>();
+    const rules = new Set<() => void>();
+    release = registerEntityReadCheck(
+      Object.assign(
+        () => Promise.resolve((record: Record<string, unknown>) => Promise.resolve(!refused.has(`${record.id}`))),
+        {
+          watch: (_dataset: unknown, onChange: () => void) => (rules.add(onChange), () => void rules.delete(onChange)),
+        },
+      ),
+    );
+    const change = (now: string[]) => {
+      refused = new Set(now);
+      for (const heard of rules) heard();
+    };
+    const live = ReadNote.query(p, { include: { replies: true } });
+    const shown = () => live.getSnapshot().data?.results.map((note) => [note.id, ...ids(note.replies)].join(' ')) ?? [];
+    await live.first;
+    const all = ['note://bad', 'note://good reply://good reply://bad'];
+    expect(shown()).toEqual(all);
+
+    change(['note://bad', 'reply://bad']);
+    await vi.waitFor(() => expect(shown()).toEqual(['note://good reply://good']));
+    change([]);
+    await vi.waitFor(() => expect(shown()).toEqual(all));
+
+    live.dispose();
+    expect(rules.size).toBe(0);
   });
 
   it('leaves it out of a read over several classes', async () => {

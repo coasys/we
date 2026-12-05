@@ -11,7 +11,7 @@
  * anybody else's key goes through the backend's `PersonPort`.
  */
 import { isRecordExists, SELF_PERSONS } from '@we/backend-shared';
-import { type DatasetProxy, deriveIdentityId, Role, RoleGrant, settledIdentityDomain } from '@we/entities';
+import { type DatasetProxy, deriveIdentityId, Role, RoleGrant, settledIdentityDomain, storedRead } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
@@ -93,7 +93,9 @@ async function createRoleRecord(dataset: DatasetProxy, fields: { slug: string; n
 export async function writeAdminGrant(session: Pick<PolicySession, 'me'>, dataset: DatasetProxy) {
   const me = myPerson(session);
   if (!me) return;
-  const existing = (await Role.findAll(dataset, { where: { slug: ADMIN_ROLE } }).catch(() => [])) as Role[];
+  // As stored, here and below: a write asks what the space holds, whatever is shown of it.
+  const held = storedRead({ where: { slug: ADMIN_ROLE } });
+  const existing = (await Role.findAll(dataset, held).catch(() => [])) as Role[];
   if (!existing.length) await createRoleRecord(dataset, { ...ADMIN_ROLE_RECORD });
   await RoleGrant.create(dataset, { role: ADMIN_ROLE, agent: me });
 }
@@ -147,7 +149,8 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     read: (dataset) =>
       Promise.all([
         Role.findAll(dataset),
-        RoleGrant.findAll(dataset).then((grants) => grantRowsOf(grants as RoleGrant[], personOf)),
+        // As stored: `policyHistory` judges which grants count.
+        RoleGrant.findAll(dataset, storedRead({})).then((grants) => grantRowsOf(grants, personOf)),
       ]),
     apply: ([roles, grants]) => {
       applyRoles(roles);
@@ -222,8 +225,8 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       applyRoles,
     );
     followHalf(
-      () => RoleGrant.query(dataset, {}) as LiveRows<RoleGrant>,
-      () => RoleGrant.findAll(dataset),
+      () => RoleGrant.query(dataset, storedRead({})) as LiveRows<RoleGrant>,
+      () => RoleGrant.findAll(dataset, storedRead({})),
       (rows) => grantRowsOf(rows, personOf),
       setGrantRows,
     );
@@ -248,7 +251,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     const p = administeredDataset('name its roles');
     const slug = deriveSlug(name);
     if (!slug) return;
-    if (((await Role.findAll(p, { where: { slug } }).catch(() => [])) as Role[]).length) {
+    if (((await Role.findAll(p, storedRead({ where: { slug } })).catch(() => [])) as Role[]).length) {
       toasts.error('This space already has one called that.');
       return;
     }
@@ -263,7 +266,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       ...(updates?.description !== undefined ? { description: updates.description.trim() } : {}),
     };
     if (!Object.keys(fields).length) return;
-    for (const record of (await Role.findAll(p, { where: { slug } }).catch(() => [])) as Role[]) {
+    for (const record of (await Role.findAll(p, storedRead({ where: { slug } })).catch(() => [])) as Role[]) {
       await Role.update(p, record.id, fields);
     }
     await reloadRoles();

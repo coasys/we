@@ -4,7 +4,7 @@
  * from the next write, not the next space switch. Part of `PolicyStore` — see `../PolicyStore.ts`.
  */
 import { validatePolicy } from '@we/backend-shared';
-import { type DatasetProxy, Policy } from '@we/entities';
+import { type DatasetProxy, Policy, storedRead } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import type { SpaceStarter } from '@we/schema-shared';
 
@@ -40,12 +40,15 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
   await Policy.create(dataset, { document: POLICY_PRESETS[preset].policy });
 }
 
-/** Every version, with its author as a person. Rejects when they cannot be read: no versions is the open policy. */
+/**
+ * Every version, as stored, with its author as a person: `policyHistory` judges them. Rejects when they
+ * cannot be read: no versions is the open policy.
+ */
 export function readPolicyVersions(
   dataset: DatasetProxy,
   personOf: (did: string) => Promise<string>,
 ): Promise<PolicyVersion[]> {
-  return Policy.findAll(dataset).then((rows) => policyVersionsOf(rows, personOf));
+  return Policy.findAll(dataset, storedRead({})).then((rows) => policyVersionsOf(rows, personOf));
 }
 
 /** The policy records as versions — from a read, or from what a watch pushed. */
@@ -115,7 +118,7 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
         // A space made before policies existed has the entity uninstalled; see the roles part.
         if (schemas) await schemas.ensure(dataset, Policy as never).catch(() => undefined);
         // The query's first result is every version, which is what a read would have given.
-        return current() ? Policy.query(dataset, {}) : undefined;
+        return current() ? Policy.query(dataset, storedRead({})) : undefined;
       },
       {
         store: 'PolicyStore',

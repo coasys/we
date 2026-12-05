@@ -36,9 +36,8 @@
  * view takes in the write being judged.
  */
 import type { Ad4mModel } from '@coasys/ad4m';
-import { checkEntityWrite, type WrittenRecord } from '@we/entities';
+import { checkEntityWrite, storedRead, type WrittenRecord } from '@we/entities';
 
-import { storedRead } from './readChecks';
 import { fieldsOf, stagedRecord } from './stagedRecords';
 
 const PATCHED = Symbol.for('we.ad4m.writeChecks');

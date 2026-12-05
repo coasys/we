@@ -353,20 +353,28 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
   };
 }
 
-// ─── For templates ─────────────────────────────────────────────────────────────
-
 // ─── Reading ───────────────────────────────────────────────────────────────────
 
 /**
- * The records the rules are made of. {@link policyHistory} judges which versions and grants count;
- * judging these reads too would ask for the rules in order to read the rules.
+ * The records that change the rules. Admins make them under every preset, `open` included. Whoever
+ * builds the rules reads them as stored (`storedRead`); every other read of them is judged.
  */
-const RULE_ENTITIES: ReadonlySet<string> = new Set(['Space', 'Policy', 'Role', 'RoleGrant']);
+const RULE_ENTITIES: ReadonlySet<string> = new Set(['Policy', 'Role', 'RoleGrant']);
 
-/** The rules in force at `at`. */
-function policyAt(space: GovernedSpace, at: number | null): Policy {
+/** The rules in force at `at`, or just before it. */
+function policyAt(space: GovernedSpace, at: number | null, before = false): Policy {
   if (at === null || !space.versions) return space.policy;
-  return space.versions.reduce((policy, version) => (version.at <= at ? version.policy : policy), OPEN_POLICY);
+  return space.versions.reduce(
+    (policy, version) => (version.at < at || (!before && version.at === at) ? version.policy : policy),
+    OPEN_POLICY,
+  );
+}
+
+/** The space without a grant, so the grant is not judged by what it gives. */
+function withoutGrant(space: GovernedSpace, id: unknown): GovernedSpace {
+  const { history } = space;
+  if (!history) return space;
+  return { ...space, history: { ...history, grants: history.grants.filter((grant) => grant.id !== id) } };
 }
 
 /**
@@ -381,7 +389,10 @@ export function recordCounts(
 ): boolean {
   const at = momentOf(record.createdAt as string | number | undefined);
   const request = { action: actionOf(entity, 'create'), author: person, after: record };
-  return counts(judge(policyAt(space, at), standingAt(space, at), person, request));
+  // A version or a grant is never judged by itself, as in `policyHistory`.
+  const policy = policyAt(space, at, entity === 'Policy');
+  const standing = standingAt(entity === 'RoleGrant' ? withoutGrant(space, record.id) : space, at);
+  return counts(judge(policy, standing, person, request));
 }
 
 /**
@@ -389,16 +400,27 @@ export function recordCounts(
  * create it there. A record written by an agent that goes past the write check — a bot, whose person
  * is its owner's — is judged here, by the rule everybody else's writes already passed.
  *
- * Rules that cannot be read hide nothing: a space still arriving is shown as it arrives.
+ * While the rules cannot be read — `space` throws, for a space still arriving too — no record
+ * counts, as no write passes. `unreadable` is told of it, to have the rules read again. The `Space`
+ * record is never judged: it is what says there are rules to read.
  */
-export function createPolicyReadCheck(deps: Pick<PolicyCheckDeps, 'personOf' | 'space'>): EntityReadCheck {
+export function createPolicyReadCheck(
+  deps: Pick<PolicyCheckDeps, 'personOf' | 'space'> & { unreadable?(dataset: unknown): void },
+): EntityReadCheck {
   return async (dataset, entity) => {
-    if (RULE_ENTITIES.has(entity)) return null;
-    const space = await deps.space(dataset).catch(() => null);
+    if (entity === 'Space') return null;
+    let space: GovernedSpace | null;
+    try {
+      space = await deps.space(dataset);
+    } catch {
+      deps.unreadable?.(dataset);
+      return () => Promise.resolve(false);
+    }
     if (!space) return null;
-    // Everything is a member's to create under `open`, so a space that never had other rules is not judged.
-    if ([space.policy, ...(space.versions ?? []).map((v) => v.policy)].every((p) => presetOf(p) === 'open'))
-      return null;
+    // Everything is a member's to create under `open`, so in a space that never had other rules only
+    // the rules' own records are judged.
+    const everOpen = [space.policy, ...(space.versions ?? []).map((v) => v.policy)];
+    if (!RULE_ENTITIES.has(entity) && everOpen.every((p) => presetOf(p) === 'open')) return null;
     return async (record) => {
       const author = record.author;
       if (typeof author !== 'string' || !author) return true;
@@ -406,6 +428,8 @@ export function createPolicyReadCheck(deps: Pick<PolicyCheckDeps, 'personOf' | '
     };
   };
 }
+
+// ─── For templates ─────────────────────────────────────────────────────────────
 
 /** The policy of the space on screen, as `spaceSettings.policy` hands it to a template. */
 export interface SpacePolicyView {

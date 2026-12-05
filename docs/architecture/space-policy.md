@@ -147,17 +147,29 @@ anything else holding a key, so each record is also judged where WE reads it:
   the owner's roles are the bot's. It applies to every author, not to bots alone.
 - **What follows from "as of then".** Once an owner loses a role, what their bot writes after that
   does not count, and what it wrote before still does. Muting somebody works the same way.
-- **Not judged:** `Space`, `Policy`, `Role` and `RoleGrant`, which `policyHistory` judges itself; a
-  record with no author; a dataset that is not a space; a space whose rules have all been open; and a
-  space whose rules cannot be read or which is still arriving, where a read shows what is there rather
-  than nothing.
+- **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged like any other, in an `open`
+  space too, so a screen does not show a role or a grant somebody may not write. A version is judged
+  by the rules before it and a grant without itself, so neither approves itself. What builds the rules
+  reads them **as stored** (`storedRead`), unjudged: `policyHistory` walks those rows and decides which
+  count, as above.
+- **Not judged:** `Space`, which says there are rules to read; a record with no author; a dataset
+  that is not a space; and, but for the rules' own records, a space whose rules have all been open.
+- **While the rules cannot be read**, or the space is still arriving, no record counts, as no write
+  passes. Live views judge again when the rules arrive, and ask again after a few seconds where
+  nothing arrives to say they can be read. A space whose rules never read shows no records.
 - **Where.** `@we/entities` holds one **read check** (`registerEntityReadCheck`), registered beside the
   write check (`createPolicyReadCheck`). The backends ask it of `findAll`, `findOne`, `count` and live
   queries, and of the records included under one that counts (`backend-ad4m/src/readChecks.ts`, the
   in-memory entities). Reading the record a write is about to reach is not judged.
-- **Cost.** Nothing in an open space. Otherwise one `personOf` per author, which the person port
-  caches, and the rules as the write check holds them: live for the space on screen, kept a few
-  seconds for any other. A count reads the records it counts.
+- **When the rules change.** A live view is judged again, with no record of its own changing: a mute
+  that syncs after a record it predates takes that record away. The check tells the backends
+  (`EntityReadCheck.watch`), following each space's `Space`, `Policy` and `RoleGrant` records while a
+  view of it is open.
+- **Totals.** A page's total counts the records that count, those outside the page included.
+- **Cost.** In an open space, only the rules' own records. Otherwise one `personOf` per author, which
+  the person port caches, and the rules as the write check holds them: live for the space on screen,
+  kept a few seconds for any other. A count reads the records it counts, as does the total of a page
+  that is not the whole result. A change to the rules runs a space's open live queries again.
 
 ## Operations and the write check
 
@@ -241,10 +253,13 @@ closed names its actions.
 - **Only a record's creation is judged where it is read.** A bot's edit, delete, or relation add or
   remove on a record that already exists is not, so neither is a revocation it writes onto a grant.
   The date judged is the record's own `createdAt`, as its author wrote it.
-- **Some reads are not judged:** a query's `$count` projections, raw link and reference reads, and the
-  in-memory backend's `get<Relation>`. A page with records left out comes back short, a live query
-  re-judges when its records change rather than when only the rules do, and another space's rules can
-  be a few seconds old.
+- **Some reads are not judged:** raw link and reference reads, the in-memory backend's `get<Relation>`,
+  and aggregates (a query's `$count` projections and scalar results). The backend counts those without
+  reading the records, so judging them would mean reading every child of every row in place of the
+  count. So a reaction count includes a reaction that would be left out of the list of them, and the
+  check that keeps a connection from being removed while something is under it counts a child nobody is
+  shown. A page with records left out comes back short, and the rules of a space not on screen can be
+  a few seconds old to a read that is not live.
 - **Approvals and evidence** belong to workflows (see [workflows.md](./workflows.md)), not to
   permissions. A permission that needs several people to agree, or a record to exist first, is later.
   So is a workflow transition as an action the policy names.
@@ -252,8 +267,8 @@ closed names its actions.
   to join comes first after this.
 - **Judged by the writer's own app.** The check runs in the app making the write, so it holds where
   every member uses a version of WE that has it. A write made by other software straight to the
-  space's data, or by a version from before policies, is not judged. Counting only permitted writes
-  when reading is the next step for the production adapter.
+  space's data, or by a version from before policies, is not judged as it is made: only what it
+  creates is judged, where WE reads it.
 - **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
   this device speaks for (the same read `identity.ownDids` and the identity store come from), and
   never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.

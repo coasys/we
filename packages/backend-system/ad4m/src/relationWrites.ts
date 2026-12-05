@@ -49,8 +49,8 @@
  * what the batch already wrote, since a record that has not committed holds nothing else.
  */
 import type { Ad4mModel } from '@coasys/ad4m';
+import { storedRead } from '@we/entities';
 
-import { storedRead } from './readChecks';
 import { stagedInstance } from './stagedRecords';
 
 /** Marker so a second call is a no-op — the adapter can be initialised more than once per process. */

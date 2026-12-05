@@ -36,8 +36,9 @@ import {
   countedRecords,
   firstCounted,
   getEntityForDataset,
-  hasEntityReadCheck,
+  isJudgedRead,
   type RecordReads,
+  watchEntityReads,
   withJudgedFields,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -959,12 +960,13 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
         const dataset = datasetOf(handle);
         await runtime.readGate?.();
         const found = Entity.read(dataset, withJudgedFields(query));
-        return hasEntityReadCheck() ? countedRecords(handle, found, reads) : found;
+        return isJudgedRead(query) ? countedRecords(handle, found, reads) : found;
       }
 
       static async findOne(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity | null> {
         const dataset = datasetOf(handle);
         await runtime.readGate?.();
+        if (!isJudgedRead(query)) return Entity.read(dataset, { ...query, limit: 1 })[0] ?? null;
         return firstCounted(
           withJudgedFields(query),
           (sent) => Promise.resolve(Entity.read(dataset, sent)),
@@ -1166,7 +1168,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
         const dataset = datasetOf(handle);
         const read = () => {
           const found = Entity.read(dataset, withJudgedFields(q));
-          return hasEntityReadCheck()
+          return isJudgedRead(q)
             ? countedRecords(handle, found, reads).then((results) => ({ results }))
             : { results: found };
         };
@@ -1175,7 +1177,15 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
             const held = runtime.readGate?.();
             return held ? held.then(read) : read();
           },
-          watch: (onChange) => watch(dataset, onChange),
+          // A judged view is read again when the rules change too: no row it holds need have.
+          watch: (onChange) => {
+            const stopRows = watch(dataset, onChange);
+            const stopRules = isJudgedRead(q) ? watchEntityReads(handle, onChange) : undefined;
+            return () => {
+              stopRows();
+              stopRules?.();
+            };
+          },
         });
       }
     }

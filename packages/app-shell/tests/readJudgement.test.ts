@@ -6,18 +6,25 @@
  * A bot's key resolves to its owner's person. The write check judges the session (the space's maker
  * here), so a record written `as` another key stands for one written straight to the backend.
  */
+import { createLivePool } from '@we/backend-shared';
 import {
+  bindLivePool,
   CollectionBlock,
+  getEntity,
+  Policy,
   registerEntityReadCheck,
   registerEntityWriteCheck,
   registerIdentityDomain,
+  Role,
   RoleGrant,
   Signal,
   Space,
+  storedRead,
   TaskState,
 } from '@we/entities';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { POLICY_PRESETS } from '../src/shared/spacePolicy';
 import { ADMIN_ROLE } from '../src/shared/spaceRoles';
 import { writeAdminGrant } from '../src/shared/stores/policy/roles';
 import { composeWriteCheck } from '../src/shared/stores/policy/writeCheck';
@@ -38,6 +45,7 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    vi.restoreAllMocks();
   });
 
   async function build(preset: 'open' | 'community' = 'community') {
@@ -103,8 +111,41 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
       const rows = (await CollectionBlock.findAll(dataset, { where: { kind: 'post' } })) as { title?: string }[];
       return rows.map((row) => row.title).sort();
     };
-    return { h, dataset, policy, grant, revoke, state, states, post, posts };
+    /** Leaves the space, so its rules are read as another space's are rather than held live. */
+    const leave = async () => {
+      h.datasets.show(null);
+      setOnScreen(null);
+      await flush();
+    };
+    return { h, dataset, policy, grant, revoke, state, states, post, posts, leave };
   }
+
+  // The composition binds the backend's pool, which shares one subscription between askers of one question.
+  it.each(['stored', 'judged'])(
+    'keeps a stored and a judged live read of one question apart (%s first)',
+    async (first) => {
+      const { h, dataset } = await build();
+      await h.as(BOT, () => RoleGrant.create(dataset, { role: ADMIN_ROLE, agent: BOT }));
+      await later();
+      const pool = createLivePool({ releaseGraceMs: 0, datasetKey: (d) => d as object, timers: h.platform.timers });
+      disposers.push(
+        bindLivePool(() => pool),
+        () => pool.dispose(),
+      );
+
+      const ask = {
+        stored: () => RoleGrant.query(dataset, storedRead({})),
+        judged: () => RoleGrant.query(dataset, {}),
+      };
+      const order = first === 'stored' ? (['stored', 'judged'] as const) : (['judged', 'stored'] as const);
+      const seen: Record<string, string[]> = {};
+      for (const as of order) {
+        const rows = (await ask[as]().first).results as { agent: string }[];
+        seen[as] = rows.map((row) => row.agent).sort();
+      }
+      expect(seen).toEqual({ stored: [BOT, ME].sort(), judged: [ME] });
+    },
+  );
 
   it('does not show or count a record a bot wrote for somebody without the role it takes', async () => {
     const { dataset, state, states } = await build();
@@ -213,6 +254,107 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     const row = (await CollectionBlock.findOne(dataset, { where: { id: parent.id }, include: { signals: true } }))!;
     expect((row.signals as unknown as { id: string }[]).map((signal) => signal.id)).toEqual([counted]);
     expect(await Signal.count(dataset)).toBe(1);
+  });
+
+  /** A read of one kind of rule record that fails, as while the rules are still arriving. */
+  const unreadable = (entity: string) =>
+    vi
+      .spyOn(getEntity(entity) as unknown as { findAll: () => Promise<unknown[]> }, 'findAll')
+      .mockRejectedValue(new Error('still syncing'));
+
+  it('holds records back while the rules cannot be read, and judges them once they arrive', async () => {
+    const { dataset, grant, state, states, leave } = await build();
+    await state(ME, 'Doing');
+    await state(BOT, 'Spam');
+    const rules = unreadable('RoleGrant');
+    await leave();
+
+    expect(await states()).toEqual([]);
+    expect(await TaskState.count(dataset)).toBe(0);
+    const live = TaskState.query(dataset, {});
+    let shown = names((await live.first).results);
+    live.subscribe((snapshot) => (shown = names(snapshot.data?.results ?? [])));
+    expect(shown).toEqual([]);
+
+    // The rules arrive: no record of the query changes.
+    rules.mockRestore();
+    await grant('muted', 'did:scid:somebody');
+    await vi.waitFor(() => expect(shown).toEqual(['Doing']));
+    live.dispose();
+  });
+
+  it('reads the rules again for a live view when nothing arrives to say they can be read', async () => {
+    const { h, dataset, state, leave } = await build();
+    await state(ME, 'Doing');
+    const rules = unreadable('Policy');
+    await leave();
+    const retries: (() => void)[] = [];
+    vi.spyOn(h.platform.timers, 'setTimeout').mockImplementation((retry) => retries.push(retry));
+
+    const live = TaskState.query(dataset, {});
+    let shown = names((await live.first).results);
+    live.subscribe((snapshot) => (shown = names(snapshot.data?.results ?? [])));
+    await flush();
+    expect(shown).toEqual([]);
+
+    rules.mockRestore();
+    for (const retry of retries.splice(0)) retry();
+    await vi.waitFor(() => expect(shown).toEqual(['Doing']));
+    live.dispose();
+  });
+
+  it.each(['on screen', 'elsewhere'])(
+    'judges a shown record again when an older mute arrives late (%s)',
+    async (where) => {
+      const { grant, post, leave, dataset } = await build();
+      const before = Date.now();
+      await later();
+      await post(BOT, 'Hello');
+      if (where === 'elsewhere') await leave();
+      const live = CollectionBlock.query(dataset, { where: { kind: 'post' } });
+      const titles = (rows: unknown[]) => (rows as { title: string }[]).map((row) => row.title);
+      let shown = titles((await live.first).results);
+      live.subscribe((snapshot) => (shown = titles(snapshot.data?.results ?? [])));
+      expect(shown).toEqual(['Hello']);
+
+      // Made before the post, and only now synced.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(before);
+      const granted = grant('muted', OWNER);
+      vi.useRealTimers();
+      await granted;
+
+      await vi.waitFor(() => expect(shown).toEqual([]));
+      live.dispose();
+    },
+  );
+
+  it.each(['open', 'community'] as const)(
+    'does not show the rule records a bot wrote for somebody who may not (%s)',
+    async (preset) => {
+      const { h, dataset, policy } = await build(preset);
+      await h.as(BOT, () => Role.create(dataset, { slug: 'spy', name: 'Spy' }));
+      await h.as(BOT, () => RoleGrant.create(dataset, { role: ADMIN_ROLE, agent: OWNER }));
+      await h.as(BOT, () => Policy.create(dataset, { document: POLICY_PRESETS.open.policy }));
+      await later();
+      await flush();
+
+      const slugs = (rows: unknown[]) => (rows as { slug: string }[]).map((row) => row.slug);
+      expect(slugs(await Role.findAll(dataset))).toEqual([ADMIN_ROLE]);
+      expect(slugs(policy.store.roles())).toEqual([ADMIN_ROLE]);
+      expect(((await RoleGrant.findAll(dataset)) as { agent: string }[]).map((g) => g.agent)).toEqual([ME]);
+      expect(((await Policy.findAll(dataset)) as { author: string }[]).filter((v) => v.author === BOT)).toEqual([]);
+    },
+  );
+
+  it('shows the rule records its admins wrote, a first policy and a grant to somebody else included', async () => {
+    const { dataset, grant } = await build();
+    await Role.create(dataset, { slug: 'gardener', name: 'Gardener' });
+    await grant(ADMIN_ROLE, OWNER);
+
+    expect(await Role.count(dataset)).toBe(2);
+    expect(await RoleGrant.count(dataset)).toBe(2);
+    expect(await Policy.count(dataset)).toBe(1);
   });
 
   it('shows everything in an open space', async () => {

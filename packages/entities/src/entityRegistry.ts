@@ -363,7 +363,14 @@ export type RecordTest = (record: Record<string, unknown>) => Promise<boolean>;
  * A write check judges what this app writes. Whatever is written another way (an agent writing
  * straight to the backend, another app) is judged here, where it is read.
  */
-export type EntityReadCheck = (dataset: unknown, entity: string) => Promise<RecordTest | null>;
+export interface EntityReadCheck {
+  (dataset: unknown, entity: string): Promise<RecordTest | null>;
+  /**
+   * Calls `onChange` when the answers for a dataset may have changed, with no record of a read
+   * changing: its rules arrived, or changed. Returns the remover.
+   */
+  watch?(dataset: unknown, onChange: () => void): () => void;
+}
 
 /** How a backend's records are taken apart, so the records a read included are judged too. */
 export interface RecordReads {
@@ -384,6 +391,27 @@ export function registerEntityReadCheck(check: EntityReadCheck): () => void {
 export function hasEntityReadCheck(): boolean {
   return stackAt<EntityReadCheck>(READ_CHECKS_KEY).length > 0;
 }
+
+/** Follows what the registered read check judges by — see {@link EntityReadCheck.watch}. */
+export function watchEntityReads(dataset: unknown, onChange: () => void): () => void {
+  return newestOn<EntityReadCheck>(READ_CHECKS_KEY)?.watch?.(dataset, onChange) ?? (() => {});
+}
+
+/**
+ * A symbol, so it travels through a query's spreads and is never sent to a backend. A registered one,
+ * so the live pool tells a stored read from a judged one of the same question (`canonicalJson`).
+ */
+const STORED_READ = Symbol.for('we.models.storedRead');
+
+/**
+ * A query read as stored, unjudged — for a write reaching the record it writes, and for reading the
+ * rules themselves.
+ */
+export const storedRead = <Q extends object>(query: Q): Q => ({ ...query, [STORED_READ]: true });
+
+/** Whether a read is to be judged: something is registered, and it was not asked for as stored. */
+export const isJudgedRead = (query: unknown): boolean =>
+  hasEntityReadCheck() && !(query as { [STORED_READ]?: boolean } | undefined)?.[STORED_READ];
 
 /** The registered test for one read, or null when every record counts. */
 export async function entityReadTest(dataset: unknown, entity: string): Promise<RecordTest | null> {
