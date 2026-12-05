@@ -21940,6 +21940,7 @@ export const seedBundles: Bundle[] = [
                       recordError: { type: 'string', initial: '' },
                       vocabOpen: { type: 'array', initial: [] },
                       others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
+                      callOthers: { type: 'string', initial: 'hide', persist: 'coasys.canvas.callOthers' },
                       treeMode: { type: 'boolean', initial: false, syncParam: { name: 'tree', push: true } },
                       spine: { type: 'string', initial: '', syncParam: 'spine' },
                       order: { type: 'string', initial: 'manual', syncParam: 'order' },
@@ -22002,7 +22003,7 @@ export const seedBundles: Bundle[] = [
                             $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''",
                           },
                         },
-                        select: ['title'],
+                        select: ['title', 'recognised'],
                         limit: 1,
                         when: {
                           $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''",
@@ -22463,17 +22464,25 @@ export const seedBundles: Bundle[] = [
                                 type: 'DropdownMenu',
                                 props: {
                                   triggerIcon: {
-                                    $: "local.others == 'hide' ? 'eye-slash' : local.others == 'dim' ? 'circle-half' : 'eye'",
+                                    $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) == 'hide' ? 'eye-slash' : (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) == 'dim' ? 'circle-half' : 'eye'",
                                   },
                                   triggerLabel: {
-                                    $: "local.others == 'hide' ? 'Others hidden' : local.others == 'dim' ? 'Others dimmed' : 'Showing everything'",
+                                    $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) == 'hide' ? 'Others hidden' : (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) == 'dim' ? 'Others dimmed' : 'Showing everything'",
                                   },
                                   triggerTitle: 'What happens to everything outside what is chosen',
                                   triggerVariant: 'ghost',
                                   items: {
-                                    $: "[{ type: 'group', id: 'rest', label: 'Everything else', items: [{ id: 'dim', label: 'Dim', icon: 'circle-half', selected: local.others == 'dim' }, { id: 'hide', label: 'Hide', icon: 'eye-slash', selected: local.others == 'hide' }, { id: 'show', label: 'Show', icon: 'eye', selected: local.others != 'dim' && local.others != 'hide' }] }]",
+                                    $: "[{ type: 'group', id: 'rest', label: 'Everything else', items: [{ id: 'dim', label: 'Dim', icon: 'circle-half', selected: (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) == 'dim' }, { id: 'hide', label: 'Hide', icon: 'eye-slash', selected: (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) == 'hide' }, { id: 'show', label: 'Show', icon: 'eye', selected: (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) != 'dim' && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others) != 'hide' }] }]",
                                   },
-                                  onSelect: { $setLocal: 'others', value: { $: 'arg.id' } },
+                                  onSelect: {
+                                    $if: {
+                                      condition: {
+                                        $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''",
+                                      },
+                                      then: { $setLocal: 'callOthers', value: { $: 'arg.id' } },
+                                      else: { $setLocal: 'others', value: { $: 'arg.id' } },
+                                    },
+                                  },
                                 },
                               },
                             },
@@ -22598,7 +22607,7 @@ export const seedBundles: Bundle[] = [
                                     $: 'local.treeMode && graphTreeSpine({ value: local.spine }).relations ? { children: true } : false',
                                   },
                                   hideWhere: {
-                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
+                                    $: "((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: distinct([((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')], ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).recognised ?? []) : []) }, 'data.recordId': { not: (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).recognised ?? []) : []) } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
                                   },
                                   view: {
                                     $: '{ collapsed: local.collapsed, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
@@ -22689,19 +22698,19 @@ export const seedBundles: Bundle[] = [
                                   style: { borderColor: 'warning-text', borderWidth: 2 },
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') && (((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'dim' || ((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'hide')) ? [{ when: { 'data.origin': { not: distinct([((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')], ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).recognised ?? []) : []) }, 'data.recordId': { not: (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).recognised ?? []) : []) } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': { exists: false } }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && (((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'dim' || ((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'hide')) ? [{ when: { 'data.origin': { exists: false } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': spaceSettings.currentSpace.root }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && (((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'dim' || ((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'hide')) ? [{ when: { 'data.origin': spaceSettings.currentSpace.root }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') && (((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'dim' || ((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'hide')) ? [{ when: { 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) && (((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'dim' || ((((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (local.callOthers ?? 'hide') : local.others)) == 'hide')) ? [{ when: { 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
                                   $: "(local.within != '') ? [{ when: { 'data.inFocus': { exists: false } }, style: { opacity: 0.1 } }] : []",
