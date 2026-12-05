@@ -69,7 +69,8 @@ export interface DatasetStatus {
     address: string;
     loaded: boolean;
     heap?: { usedBytes: number; limitBytes: number };
-    storageBytes: number;
+    /** Absent when the backend stopped measuring before the answer was due. */
+    storageBytes?: number;
     calls: number;
     errors: number;
     inFlight: number;

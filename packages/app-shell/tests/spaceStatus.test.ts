@@ -153,6 +153,14 @@ describe('formatting', () => {
     ]);
   });
 
+  it('leaves out the storage size when the backend did not measure it in time', () => {
+    const groups = statusGroups(
+      status({ language: { address: 'Qm', loaded: true, calls: 0, errors: 0, inFlight: 0, meanCallMs: 0 } }),
+      NOW,
+    );
+    expect(groups[3].rows.map((r) => r.label)).not.toContain('Storage');
+  });
+
   it('writes a log line with its time and level', () => {
     expect(logLineText({ seq: 1, at: Date.UTC(2026, 0, 2, 3, 4, 5), level: 'warn', text: 'slow pull' })).toBe(
       '2026-01-02T03:04:05.000Z WARN  slow pull',

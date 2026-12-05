@@ -176,7 +176,9 @@ export function statusGroups(status: DatasetStatus, now: number): SpaceStatusGro
               },
             ]
           : []),
-        { label: 'Storage', value: formatBytes(language.storageBytes) },
+        ...(language.storageBytes !== undefined
+          ? [{ label: 'Storage', value: formatBytes(language.storageBytes) }]
+          : []),
         { label: 'Calls', value: `${formatCount(language.calls)}, ${formatCount(language.errors)} failed` },
         { label: 'In progress', value: formatCount(language.inFlight) },
         { label: 'Average call', value: formatDuration(language.meanCallMs) },
