@@ -99,12 +99,7 @@ export {
   runtimeSupportsInterpretation,
   transcriptScopeQuery,
 } from './interpretationAdapter';
-export {
-  type Ad4mCapability,
-  capabilitiesFromToken,
-  createCapabilityCheck,
-  holdsOperatorCredential,
-} from './capabilities';
+export { type Ad4mCapability, createCapabilityCheck } from './capabilities';
 export {
   createAd4mCallPort,
   DEFAULT_CALL_CONFIG,
