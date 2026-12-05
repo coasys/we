@@ -27,6 +27,7 @@ members = [
     "we-cli",
     "we-style",
     "we-layout",
+    "we-tui",
 ]
 
 [workspace.dependencies]
@@ -43,6 +44,9 @@ base64 = "0.22"
 smallvec = "1"
 sha2 = "0.10"
 taffy = "0.15"
+ratatui = "0.30.2"
+crossterm = "0.29.0"
+unicode-width = "0.2"
 
 we-fixtures = { path = "we-fixtures" }
 we-metrics = { path = "we-metrics" }
@@ -57,3 +61,4 @@ we-session = { path = "we-session" }
 we-cli = { path = "we-cli" }
 we-style = { path = "we-style" }
 we-layout = { path = "we-layout" }
+we-tui = { path = "we-tui" }
