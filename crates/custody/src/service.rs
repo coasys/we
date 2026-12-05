@@ -26,22 +26,32 @@ use ad4m_client::ws_rpc::WsRpcClient;
 use ad4m_identity_client::executor::IdentityStatus;
 use ad4m_identity_client::flows::create::{resume, CreateFlow, CreateScreen, Created};
 use ad4m_identity_client::flows::link::{Claimed, LinkFlow};
-use ad4m_identity_client::flows::master::{retry_pushes, take_master, Taken};
+use ad4m_identity_client::flows::master::{
+    complete_pending_mark, hold_mark, refresh_master, remove_master, retry_pushes, take_master,
+    Refreshed, Taken,
+};
 use ad4m_identity_client::flows::requests::{self, Answered};
-use ad4m_identity_client::flows::revoke::revoke;
+use ad4m_identity_client::flows::restore::RestoreFlow;
+use ad4m_identity_client::flows::revoke::{
+    finish_revoke, revoke, revoke_and_rotate, PendingRevoke, Revoked,
+};
+use ad4m_identity_client::flows::rotate::{rotate, Rotated};
 use ad4m_identity_client::flows::unlink::unlink_key;
 use ad4m_identity_client::record::{self, Change};
+use ad4m_identity_client::vault::{MasterUse, Stored, Vault};
 use ad4m_identity_client::{
     ClientError, Clock, ExecutorRpc, OsRandom, Secret, SystemClock, VaultError, ViaExecutor,
     WithEncKey,
 };
 use ad4m_identity_core::link::{DeviceString, OfferKind, CONFIRM_GRACE_S, OFFER_TTL_S};
 use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster as Holds, Place};
+use ad4m_identity_core::words::{self, Words};
 use ad4m_identity_core::{Event, Op};
-use ad4m_ldk::identity::DeviceRequestBody;
+use ad4m_ldk::identity::{DeviceRequest, DeviceRequestBody};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc, oneshot};
+use zeroize::Zeroizing;
 
 use crate::enc::CustodyEncKey;
 use crate::seal::{self, PassphraseProblem};
@@ -124,6 +134,15 @@ pub enum IdentityStep {
         #[serde(rename = "keyId")]
         key_id: String,
     },
+    /// Replaces the master key with the next one the 12 words make; this computer keeps it, and
+    /// every other app that kept the old one is sent the new one.
+    ReplaceMaster,
+    /// On a computer of no identity: the 12 words give the identity back here, and lock out the
+    /// devices the person ticks ("Restore with recovery phrase").
+    Restore,
+    /// Forgets this computer's copy of the master key ("Remove master key from this computer?",
+    /// on sign out). Refused while it is the only copy.
+    RemoveMaster,
 }
 
 /// A key a `confirm-revoke` request asks to revoke, as the key log lists it: the key id and its
@@ -279,14 +298,88 @@ pub enum Screen {
     RevokeConfirm {
         #[serde(rename = "keyId")]
         key_id: String,
+        /// The record's name of the device, when it names it: the window shows it before the key id.
+        name: Option<String>,
         /// The device may still hold a valid master key: the key log let it keep one
         /// ([`may_hold_master`]), and a revoke leaves such a copy valid until the master key is
         /// replaced.
         #[serde(rename = "mayHoldMaster")]
         may_hold_master: bool,
+        /// Whether "Also replace master key" starts ticked: when the device may hold a copy.
+        rotate: bool,
         passphrase: bool,
         error: Option<String>,
     },
+    /// Type the 12 words, for `purpose`: `replace`, `restore`, `revoke` (a revoke that also
+    /// replaces the master key) or `answer` (a request that asks for that). `error`: why the
+    /// words typed last were refused; `position`: the word it names, from 1. The words typed are
+    /// never sent back, on this screen or any later one.
+    EnterWords {
+        purpose: &'static str,
+        error: Option<String>,
+        position: Option<usize>,
+    },
+    /// The devices of the identity the words restore, to pick the ones to lock out (`lockOut`
+    /// ticked by default for apps). `note`: why they show by key id only, when they do.
+    RestoreDevices {
+        did: String,
+        devices: Vec<RestoreDevice>,
+        note: Option<String>,
+    },
+    /// The master key was replaced (`rotate` published): `index` is the new master's,
+    /// `revoked` the keys the same event revoked. `note`: what did not happen yet.
+    MasterReplaced {
+        index: u32,
+        revoked: Vec<String>,
+        note: Option<String>,
+    },
+    /// The master key WAS replaced (`rotate` published: master `index` is current, and every
+    /// copy of the one before it stopped working), but this computer could not keep the new one
+    /// (`reason`). Not a last screen: [`StepInput::TryAgain`] asks for the 12 words again and
+    /// replaces the master key once more, with a key this computer keeps. `note`: what else did
+    /// not happen yet.
+    MasterNotKept {
+        index: u32,
+        revoked: Vec<String>,
+        reason: String,
+        note: Option<String>,
+    },
+    /// The master key WAS replaced (master `index` is current) but the revoke that follows the
+    /// rotation was not published: the devices `key_ids` are not revoked yet. `reason`: why, in
+    /// words (the store's refusal of the time, when that was it). Not a last screen:
+    /// [`StepInput::RetryRevoke`] publishes only the revoke, from a `since` the person may correct.
+    /// `needs_words`: the 12 words are asked again first (a restore holds them still).
+    RotatedNotRevoked {
+        index: u32,
+        #[serde(rename = "keyIds")]
+        key_ids: Vec<String>,
+        /// The record's name of each of `key_ids`, in the same order: `None` where it names none.
+        names: Vec<Option<String>>,
+        reason: String,
+        #[serde(rename = "needsWords")]
+        needs_words: bool,
+    },
+    /// A restore's rotation is published (the identity `did` is restored and `revoked` are locked
+    /// out), but this computer is not linked to it yet (`reason`). Not a last screen:
+    /// [`StepInput::TryAgain`] links it again, without the words.
+    RestoreNotLinked {
+        did: String,
+        revoked: Vec<String>,
+        reason: String,
+    },
+    /// The identity is back on this computer, which signs as `key_id` and keeps the new master.
+    Restored {
+        did: String,
+        name: String,
+        #[serde(rename = "keyId")]
+        key_id: String,
+        revoked: Vec<String>,
+        note: Option<String>,
+    },
+    /// What removing the master key from this computer does, before it is done.
+    RemoveMaster { error: Option<String> },
+    /// This computer no longer keeps the master key.
+    MasterRemoved,
     /// The key was revoked (`revoke` published).
     Revoked {
         #[serde(rename = "keyId")]
@@ -312,7 +405,10 @@ impl Screen {
             | Screen::MasterTaken { .. }
             | Screen::RequestAnswered { .. }
             | Screen::Asked { .. }
-            | Screen::Renamed { .. } => Some(StepOutcome::Done),
+            | Screen::Renamed { .. }
+            | Screen::MasterReplaced { .. }
+            | Screen::Restored { .. }
+            | Screen::MasterRemoved => Some(StepOutcome::Done),
             Screen::Failed { .. } => Some(StepOutcome::Failed),
             _ => None,
         }
@@ -327,22 +423,62 @@ pub enum StepOutcome {
     Failed,
 }
 
+/// A secret the identity window typed (a word, the 12 words, a passphrase), as a [`StepInput`]
+/// carries it: wiped when it is dropped, so an input that is refused, cancelled or never read is
+/// wiped too. [`TypedSecret::take`] moves the text into the `Secret` a flow holds, without a copy.
+pub struct TypedSecret(Zeroizing<String>);
+
+impl TypedSecret {
+    /// The text, moved out: the caller wipes it (a `Secret` does).
+    pub fn take(mut self) -> String {
+        std::mem::take(&mut *self.0)
+    }
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    /// Moved into the `Secret` a flow takes.
+    pub fn into_secret(self) -> Secret<String> {
+        Secret::new(self.take())
+    }
+}
+
+impl From<String> for TypedSecret {
+    fn from(text: String) -> Self {
+        TypedSecret(Zeroizing::new(text))
+    }
+}
+
+impl From<&str> for TypedSecret {
+    fn from(text: &str) -> Self {
+        TypedSecret::from(text.to_string())
+    }
+}
+
+impl<'de> Deserialize<'de> for TypedSecret {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(TypedSecret::from)
+    }
+}
+
 /// One input from the identity window.
 ///
-/// Words and passphrases arrive as plain `String`s: they have already crossed the window's DOM, the
-/// host's IPC and the sidecar's JSON line, and serde has made its own copies on the way, none of which
-/// this crate can wipe. Each is moved into a `Secret` as soon as it is read, and that copy is wiped
-/// when the step ends; the earlier ones are only as short-lived as their owners make them.
+/// Words and passphrases arrive as [`TypedSecret`]s, wiped when dropped, whether the step reads them,
+/// refuses them or is cancelled first. The copies before them are not this crate's to wipe: the
+/// window's fields, the host's IPC message, the JSON line (which the sidecar reads into a buffer it
+/// wipes, `sidecar::serve`), and what serde buffers to find `kind` and to unescape a string that
+/// has escapes (the 12 words never do). See `crates/custody/README.md`.
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum StepInput {
     WordsWritten,
     Words {
-        answers: [String; 2],
+        answers: [TypedSecret; 2],
     },
     Passphrase {
-        passphrase: String,
-        confirm: Option<String>,
+        passphrase: TypedSecret,
+        confirm: Option<TypedSecret>,
     },
     /// Wait for the new device to claim the offer (resolves with `Match`).
     WaitClaim,
@@ -374,7 +510,7 @@ pub enum StepInput {
     Accept,
     /// Yes to the request, with the passphrase where the computer needs one.
     Answer {
-        passphrase: Option<String>,
+        passphrase: Option<TypedSecret>,
     },
     /// The device's new name.
     Name {
@@ -382,16 +518,47 @@ pub enum StepInput {
     },
     /// Unlink, with the passphrase where the computer needs one.
     Unlink {
-        passphrase: Option<String>,
+        passphrase: Option<TypedSecret>,
     },
     /// Revoke, with the passphrase where the computer needs one, and the time (ms since the epoch)
-    /// from which the key is no longer trusted; none is the revoke's own time.
+    /// from which the key is no longer trusted; none is the revoke's own time. `rotate`: also
+    /// replace the master key, which asks for the 12 words next; the rotation comes first and the
+    /// revoke follows as its own event, which carries the same `since`.
     Revoke {
-        passphrase: Option<String>,
+        passphrase: Option<TypedSecret>,
+        #[serde(default)]
+        rotate: bool,
         since: Option<u64>,
     },
+    /// The 12 words, as typed: one string, the words separated by spaces.
+    TwelveWords {
+        words: TypedSecret,
+    },
+    /// The devices to lock out of a restore (key ids of `RestoreDevices`), and this computer's
+    /// name.
+    #[serde(rename_all = "camelCase")]
+    LockOut {
+        key_ids: Vec<String>,
+        #[serde(default)]
+        name: Option<String>,
+        /// The time (ms since the epoch) from which the locked-out devices are no longer trusted;
+        /// none is the revoke's own time.
+        #[serde(default)]
+        since: Option<u64>,
+    },
+    /// On `RotatedNotRevoked`: publish the revoke the rotation left, from `since` (the person may
+    /// have corrected it; none is the revoke's own time).
+    RetryRevoke {
+        #[serde(default)]
+        since: Option<u64>,
+    },
+    /// Yes on `RemoveMaster`.
+    Remove,
     /// Forget the identity on `PendingRefused`, which can never be published.
     Discard,
+    /// On `MasterNotKept` (type the 12 words again) or `RestoreNotLinked` (link this computer
+    /// again).
+    TryAgain,
 }
 
 impl std::fmt::Debug for StepInput {
@@ -411,7 +578,12 @@ impl std::fmt::Debug for StepInput {
             StepInput::Name { .. } => "name",
             StepInput::Unlink { .. } => "unlink",
             StepInput::Revoke { .. } => "revoke",
+            StepInput::TwelveWords { .. } => "twelve-words",
+            StepInput::LockOut { .. } => "lock-out",
+            StepInput::RetryRevoke { .. } => "retry-revoke",
+            StepInput::Remove => "remove",
             StepInput::Discard => "discard",
+            StepInput::TryAgain => "try-again",
         };
         f.write_str(name)
     }
@@ -458,7 +630,9 @@ pub const ENC_MISMATCH: &str =
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct HoldsMaster {
-    pub index: u32,
+    /// The index the kept item carries (`Vault::master_index`); `None` when it does not say
+    /// (an item kept before the index was kept with it).
+    pub index: Option<u32>,
 }
 
 /// One device of the private record: its name and whether it holds the master key (`false`,
@@ -484,6 +658,17 @@ pub struct RequestView {
     /// For `confirm-revoke`: the keys it asks to revoke.
     pub key_ids: Vec<String>,
     pub expires: u64,
+}
+
+/// One device on the restore's lock-out list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreDevice {
+    pub key_id: String,
+    /// The record's name; `None` when the record does not name it or could not be read.
+    pub name: Option<String>,
+    pub kind: Option<DeviceKind>,
+    pub lock_out: bool,
 }
 
 /// Where the executor's RPC is, and the admin credential for it. Nothing else of the executor: the
@@ -676,6 +861,65 @@ fn names_no_store(e: &ClientError) -> bool {
     matches!(e, ClientError::Rpc(e) if e.code == 503 && e.message.starts_with("no-store-keys"))
 }
 
+/// Words that are all on the list and pass the checksum, yet make no master key of the identity.
+const NOT_THESE_WORDS: &str = "This recovery phrase doesn't match your identity. Check the \
+     spelling and order of each word. Nothing changed.";
+
+/// A step stopped because this computer lost its count of the changes to the master key it keeps
+/// (`custody-epochs.json`, or an identity's entry in it, gone from the custody folder). The way
+/// back is the words-gated recovery ([`recover_lost_epoch`]): in "Replace master key"
+/// ([`rotate_with_words`]) on a linked computer, in "Restore with recovery phrase"
+/// ([`restore_on`]) on one not linked yet.
+const LOST_EPOCH: &str = "This computer lost track of changes to its master key, so it won't \
+     change or remove the key. Your master key is still here. To fix this, go to Settings > \
+     Devices and choose Replace master key, or Restore with recovery phrase if this computer \
+     isn't linked.";
+
+/// Why a master key is not removed from this computer.
+const ONLY_COPY: &str = "This computer has the only copy of your master key. Send it to another \
+     device before you remove it here. Nothing was removed.";
+
+/// Why a key an earlier version kept, with nothing to say which master it is, is neither
+/// removed nor replaced.
+const UNKNOWN_KEY: &str = "The master key saved on this computer doesn't say which key it \
+     is, so it can't be replaced or removed here. Nothing changed. Delete it by hand from your \
+     keychain or this app's custody folder.";
+
+/// Said on the remove screen when a removal stopped at a call that was not answered.
+const REMOVE_UNFINISHED: &str = "Your master key is still on this computer: removing it didn't \
+     finish. Try again.";
+
+/// Why \"Remove from this computer\" did not end with the key gone.
+const STILL_KEPT: &str = "Your master key is still on this computer: it changed while it was \
+     being removed. Check Devices and try again.";
+
+/// Why the 12 words typed were refused, and the word it names (from 1). Names a word by its
+/// place only: the word typed, or the list word nearest it, may be one of the 12.
+fn words_refused(e: &ad4m_identity_core::words::WordsError) -> (String, Option<usize>) {
+    use ad4m_identity_core::words::WordsError;
+    match e {
+        WordsError::Count(n) => {
+            let noun = if *n == 1 { "word" } else { "words" };
+            (
+                format!("That's {n} {noun}. Enter all 12 words in order."),
+                None,
+            )
+        }
+        WordsError::UnknownWord { position, .. } => (
+            format!("Word {position} isn't a recovery phrase word. Check its spelling."),
+            Some(*position),
+        ),
+        WordsError::Checksum => (
+            "One or more words are wrong. Check the spelling and order of each word.".into(),
+            None,
+        ),
+        WordsError::Index(_) => (
+            "Your master key can't be replaced again with this recovery phrase.".into(),
+            None,
+        ),
+    }
+}
+
 /// Words a person reads, for each way a flow stops.
 fn failed(e: &ClientError) -> Screen {
     let message = match e {
@@ -686,6 +930,7 @@ fn failed(e: &ClientError) -> Screen {
         ClientError::Vault(VaultError::NotFound) => {
             "This computer does not keep your master key.".into()
         }
+        ClientError::Vault(e) if crate::pending::is_lost_epoch(e) => LOST_EPOCH.into(),
         ClientError::Vault(VaultError::Unavailable(why)) => {
             format!("This computer could not keep your master key: {why}")
         }
@@ -704,10 +949,43 @@ fn failed(e: &ClientError) -> Screen {
             log::warn!("custody: the request does not check out: {why}");
             "This request couldn't be verified. Nothing changed.".into()
         }
-        ClientError::NeedsWords => "This request also replaces the master key, which needs \
-                                    your recovery phrase. This version of the app can't do \
-                                    that yet."
+        ClientError::NeedsWords => {
+            "This also replaces your master key, which needs your recovery phrase.".into()
+        }
+        // Never the word itself, nor the list word nearest it: either may be one of the 12.
+        ClientError::Words(e) => words_refused(e).0,
+        ClientError::NotTheseWords(_) => NOT_THESE_WORDS.into(),
+        ClientError::LogBusy => "Another device kept changing your key log. Nothing was \
+                                 replaced. Try again in a moment."
             .into(),
+        ClientError::OnlyCopy => ONLY_COPY.into(),
+        // Both are refused before the master key signs anything.
+        ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => {
+            log::warn!("custody: the key log served is behind: {e}");
+            "This computer got an old copy of your key log. Nothing was signed. Try again in a \
+             moment."
+                .into()
+        }
+        ClientError::ForkedLog { .. } => {
+            log::warn!("custody: the key log served is another branch: {e}");
+            "Your key log doesn't match the one this computer saw before. Nothing was signed."
+                .into()
+        }
+        // The store may hold the write: its answer did not prove it.
+        ClientError::WriteReceipt(why) => {
+            log::warn!("custody: the record write was not confirmed: {why}");
+            "Saved, but this device could not confirm it. Try again.".into()
+        }
+        ClientError::Record(ad4m_identity_core::record::RecordError::StaleHolderFact {
+            ..
+        }) => {
+            log::warn!("custody: the device list served is behind: {e}");
+            "This computer got an old copy of your device list. Try again in a moment.".into()
+        }
+        ClientError::RotatedNotRevoked { pending, .. } => format!(
+            "Your master key was replaced (master #{}), but the devices are not revoked yet.",
+            pending.index
+        ),
         ClientError::RecordBusy => {
             "Another device is changing your device list. Try again in a moment.".into()
         }
@@ -776,6 +1054,18 @@ async fn run_step(step: IdentityStep, reads: &mut StateReads<'_>, rx: &mut Rx, r
         }
         IdentityStep::Revoke { key_id } => {
             let flow = run_revoke(vault, address, &mut flow_rx, reply, key_id);
+            beside(reads, rx, to_flow, flow).await
+        }
+        IdentityStep::ReplaceMaster => {
+            let flow = run_replace_master(vault, address, &mut flow_rx, reply);
+            beside(reads, rx, to_flow, flow).await
+        }
+        IdentityStep::Restore => {
+            let flow = run_restore(vault, address, &mut flow_rx, reply);
+            beside(reads, rx, to_flow, flow).await
+        }
+        IdentityStep::RemoveMaster => {
+            let flow = run_remove_master(vault, address, &mut flow_rx, reply);
             beside(reads, rx, to_flow, flow).await
         }
     }
@@ -1017,6 +1307,8 @@ async fn public_state_on<R: ExecutorRpc>(
         if let Some(Ok(Some(false))) = held {
             retry_quietly(executor, &vault.unlocking(None), did).await;
         }
+        // A holder mark owed since a key was kept here.
+        write_owed_mark(executor, vault, &vault.unlocking(None), did).await;
         // Not held yet: where a new item goes decides. Held: where it rests.
         let os_unlocks = match held {
             Some(Ok(None)) => !needs_passphrase_off(vault).await,
@@ -1024,8 +1316,10 @@ async fn public_state_on<R: ExecutorRpc>(
             _ => false,
         };
         if master_waiting && os_unlocks {
-            match take_master(executor, &vault.unlocking(None), &RANDOM).await {
+            let unlocking = vault.unlocking(None);
+            match take_master(executor, &unlocking, &RANDOM).await {
                 Ok(Some(taken)) => {
+                    let taken = complete_take(executor, &unlocking, taken).await;
                     log::info!("custody: took master #{} of the identity", taken.index);
                     log_unfinished_take(&taken);
                     master_waiting = master_waits(executor).await;
@@ -1034,6 +1328,7 @@ async fn public_state_on<R: ExecutorRpc>(
                 Err(e) => log::warn!("custody: the waiting master key was not taken: {e}"),
             }
         }
+        refresh_stale(executor, vault, did, master_waiting && !os_unlocks).await;
         devices = match record::read(executor, &vault.unlocking(None), did).await {
             Ok(opened) => opened.map(|o| device_names(&o.record)).unwrap_or_default(),
             Err(e) => {
@@ -1065,8 +1360,15 @@ async fn public_state_on<R: ExecutorRpc>(
         },
         None => None,
     };
-    // The index sits inside the sealed item; only master #0 is held for now (no rotation yet).
-    let holds_master = sealed.map(|_| HoldsMaster { index: 0 });
+    // The index of the key held, from the item itself (no unlock), asked off the custody task;
+    // unknown for an item that does not carry it.
+    let holds_master = match (sealed, did.as_deref().and_then(ad4m_identity_core::scid_of)) {
+        (Some(_), Some(scid)) => Some(HoldsMaster {
+            index: master_index_off(vault, scid).await,
+        }),
+        (Some(_), None) => Some(HoldsMaster { index: None }),
+        (None, _) => None,
+    };
     // The unlock of the key reported as held; with none held, the unlock a new one would get.
     let needs_new = match sealed {
         Some(_) => false,
@@ -1126,6 +1428,78 @@ async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
             );
             false
         }
+    }
+}
+
+/// Where this computer keeps a master key of `did` that a rotation on another device replaced:
+/// takes the current one from the inbox, or forgets the replaced one and asks a holder for the
+/// current one ([`refresh_master`]). Only when the log, read fresh, lists a master after the one
+/// kept here, so a log read behind can never make it forget a current key. `sealed_waits`: the
+/// current key waits in the inbox and needs the passphrase of a sealed item, so "Take the master
+/// key" takes it rather than this.
+async fn refresh_stale<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    did: &str,
+    sealed_waits: bool,
+) {
+    let Some(scid) = ad4m_identity_core::scid_of(did) else {
+        return;
+    };
+    // A key a rotation staged and did not promote (cut off between its publish and the promote,
+    // or with its publish still on its way, here or in another app sharing this folder) is
+    // handed to `refresh_master` first, whatever the kept index says: it promotes the key when
+    // the log's current index is the staged one, leaves it while the staged index is ahead of
+    // the log, and discards it only once the log is past it. Nothing here discards a staged key.
+    // Both reads wait for the custody folder's lock and ask the store: off the custody task.
+    let (staged, kept) = {
+        let (vault, scid) = (Arc::clone(vault), scid.to_string());
+        keychain_call(move || {
+            (
+                vault.staged_index(&scid).ok().flatten(),
+                vault.master_index(&scid).ok().flatten(),
+            )
+        })
+        .await
+    };
+    if staged.is_none() {
+        // Nothing to bring forward without a kept index that is known: an unknown one is never
+        // taken for a replaced key.
+        let Some(kept) = kept else {
+            return;
+        };
+        let current = match executor.events(did).await {
+            Ok(events) => match ad4m_identity_core::fold(&events) {
+                Ok(chain) => chain.state().masters.len().saturating_sub(1),
+                Err(e) => return log::warn!("custody: the key log does not fold: {e}"),
+            },
+            Err(e) => return log::warn!("custody: the key log cannot be read now: {e}"),
+        };
+        if kept as usize >= current || sealed_waits {
+            return;
+        }
+    }
+    let kept = kept.map_or_else(|| "unknown".to_string(), |k| format!("#{k}"));
+    match refresh_master(executor, &vault.unlocking(None), did, &CLOCK, &RANDOM).await {
+        Ok(Refreshed::Current) => {}
+        Ok(Refreshed::Promoted { index, record }) => {
+            log::info!("custody: kept master #{index}, which a rotation here had staged");
+            if let Err(e) = record {
+                log::warn!("custody: the record does not yet say this computer holds it: {e}");
+            }
+        }
+        Ok(Refreshed::Taken(taken)) => {
+            log::info!("custody: took master #{} in place of {kept}", taken.index);
+            log_unfinished_take(&taken);
+        }
+        Ok(Refreshed::Asked(id)) => log::info!(
+            "custody: forgot the replaced master {kept}, and asked for the current one ({id})"
+        ),
+        // The vault cannot tell which master it keeps, or keeps none: nothing forgotten.
+        Ok(Refreshed::Unknown) => {
+            log::debug!("custody: the kept master's index is unknown; nothing refreshed")
+        }
+        Err(e) => log::warn!("custody: the master key kept here was not refreshed: {e}"),
     }
 }
 
@@ -1199,6 +1573,31 @@ async fn held_sealed_off(
 async fn needs_passphrase_off(vault: &Arc<DesktopVault>) -> bool {
     let vault = Arc::clone(vault);
     keychain_call(move || vault.needs_passphrase()).await
+}
+
+/// [`UNKNOWN_KEY`] when the key kept here for `did` does not say which master it is, so no
+/// step may remove it or keep another over it: asked before such a step writes or publishes
+/// anything. `None` when it does, or none is kept.
+async fn unknown_key(vault: &Arc<DesktopVault>, did: &str) -> Option<Screen> {
+    let scid = ad4m_identity_core::scid_of(did)?.to_string();
+    let vault = Arc::clone(vault);
+    let unknown =
+        keychain_call(move || Ok(vault.holds(&scid)? && vault.master_index(&scid)?.is_none()))
+            .await;
+    match unknown {
+        Ok(false) => None,
+        Ok(true) => Some(Screen::Failed {
+            message: UNKNOWN_KEY.into(),
+        }),
+        Err(e) => Some(failed(&ClientError::Vault(e))),
+    }
+}
+
+/// The index the held master key's item carries, asked off the custody task; `None` when it is
+/// not known.
+async fn master_index_off(vault: &Arc<DesktopVault>, scid: &str) -> Option<u32> {
+    let (vault, scid) = (Arc::clone(vault), scid.to_string());
+    keychain_call(move || vault.master_index(&scid).ok().flatten()).await
 }
 
 type Reply = Option<oneshot::Sender<Result<Screen, CustodyError>>>;
@@ -1374,10 +1773,9 @@ async fn create_on<R: ExecutorRpc>(
                 Err(e) => return answer(reply, Ok(failed(&e))),
             },
             StepInput::Words { answers } if positions != [0, 0] => {
-                // Moved, not copied, into secrets that wipe themselves when this step ends.
+                // Each answer wipes itself when this step ends, read or refused.
                 let [first, second] = answers;
-                let answers = (Secret::new(first), Secret::new(second));
-                match flow.confirm([answers.0.expose(), answers.1.expose()]) {
+                match flow.confirm([first.expose(), second.expose()]) {
                     Ok(()) => break,
                     Err(ClientError::WrongWords) => answer(
                         reply,
@@ -1407,11 +1805,21 @@ async fn create_on<R: ExecutorRpc>(
 
     // incept, the executor's co-signature, the vault keeps master #0 and the incept, publish.
     let unlocking = vault.unlocking(passphrase);
-    let screen = match flow.finish(executor, &unlocking).await {
-        Ok(created) => Screen::IdentityReady {
-            did: created.did,
-            key_id: created.device_key_id,
-        },
+    // The record lists this computer from the start, as the one that holds master #0.
+    let this = this_computer(None, true, Some(0));
+    let screen = match flow
+        .finish(executor, &unlocking, this, &CLOCK, &RANDOM)
+        .await
+    {
+        Ok(created) => {
+            if let Some(Err(e)) = &created.record {
+                log::warn!("custody: the record does not list this computer yet: {e}");
+            }
+            Screen::IdentityReady {
+                did: created.did,
+                key_id: created.device_key_id,
+            }
+        }
         // Custody came first, so a publish that failed left an identity to finish, not a loss —
         // when the incept kept is this executor's. Another account's is not this step's.
         Err(e) if own_pending(vault, &device_key).ok().flatten().is_some() => unfinished(&e),
@@ -1548,7 +1956,7 @@ async fn link_on<R: ExecutorRpc>(
                 answer(reply, Err(CustodyError::WrongInput));
                 continue;
             };
-            unlocking = vault.unlocking(Some(Secret::new(p)));
+            unlocking = vault.unlocking(Some(p.into_secret()));
         }
         match LinkFlow::open(
             executor,
@@ -1700,7 +2108,9 @@ async fn follow_link<R: ExecutorRpc>(
                     address: None,
                     runs_executor: true,
                     holds_master: Holds::No,
+                    master_index: None,
                     operator: None,
+                    holder_fact: None,
                 };
                 let linked = match flow.confirm(&claim, entry, keep_master && app).await {
                     Ok(linked) => linked,
@@ -1708,13 +2118,13 @@ async fn follow_link<R: ExecutorRpc>(
                 };
                 let mut notes = Vec::new();
                 if let (false, Some(own)) = (own_listed, own_key) {
-                    let own_entry = this_computer(given_name(this_name), true);
-                    let change = Change::Device {
-                        key_id: own.to_string(),
-                        entry: own_entry,
-                    };
-                    if let Err(e) =
-                        record::write(executor, unlocking, did, &[change], &RANDOM).await
+                    let changes = list_own(
+                        own.to_string(),
+                        given_name(this_name),
+                        true,
+                        kept_index(vault, did),
+                    );
+                    if let Err(e) = record::write(executor, unlocking, did, &changes, &RANDOM).await
                     {
                         log::warn!("custody: this computer was not listed in the record: {e}");
                         notes.push(
@@ -1730,7 +2140,7 @@ async fn follow_link<R: ExecutorRpc>(
                     log::warn!("custody: the master key was not put in its inbox: {e}");
                     notes.push(master_note(unlocking, &linked.key_id));
                 }
-                retry_quietly(executor, unlocking, did).await;
+                finish_owed(executor, vault, unlocking, did).await;
                 return answer(
                     reply,
                     Ok(Screen::Linked {
@@ -1750,8 +2160,9 @@ fn given_name(name: Option<String>) -> Option<String> {
     name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty())
 }
 
-/// This computer's entry in the record: the desktop app, holding the master key or not.
-fn this_computer(name: Option<String>, holds: bool) -> DeviceEntry {
+/// This computer's entry in the record: the desktop app, holding the master key or not, with the
+/// index of the one it keeps when its item says (`None`: unknown, or none held).
+fn this_computer(name: Option<String>, holds: bool, index: Option<u32>) -> DeviceEntry {
     DeviceEntry {
         name: name.unwrap_or_else(|| "This computer".into()),
         kind: DeviceKind::DesktopApp,
@@ -1759,8 +2170,41 @@ fn this_computer(name: Option<String>, holds: bool) -> DeviceEntry {
         address: None,
         runs_executor: true,
         holds_master: if holds { Holds::Yes } else { Holds::No },
+        master_index: if holds { index } else { None },
         operator: None,
+        holder_fact: None,
     }
+}
+
+/// The changes that list this computer ([`this_computer`]) under its key id `own`: its entry and,
+/// when its vault says which master it keeps, its own signed word of that. Only that word, never
+/// the entry, gets it a new master key after a rotation and counts it as another copy.
+fn list_own(own: String, name: Option<String>, holds: bool, index: Option<u32>) -> Vec<Change> {
+    let mut changes = vec![Change::Device {
+        key_id: own,
+        entry: this_computer(name, holds, index),
+    }];
+    if let (true, Some(kept)) = (holds, index) {
+        changes.push(Change::HolderFact { kept: Some(kept) });
+    }
+    changes
+}
+
+/// The index the vault's master item for `did` carries, when it carries one.
+fn kept_index(vault: &DesktopVault, did: &str) -> Option<u32> {
+    ad4m_identity_core::scid_of(did).and_then(|scid| vault.master_index(scid).ok().flatten())
+}
+
+/// What a step that holds the passphrase finishes before its last screen: the pushes on the retry
+/// list, and a holder mark owed ([`write_owed_mark`]), which a sealed key may be waiting for.
+async fn finish_owed<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+) {
+    retry_quietly(executor, unlocking, did).await;
+    write_owed_mark(executor, vault, unlocking, did).await;
 }
 
 /// Pushes again what the retry list keeps for `did`, with `unlocking`. Failures stay on the list
@@ -1842,7 +2286,7 @@ async fn run_scan(
                 answer(reply, Err(CustodyError::WrongInput));
                 continue;
             };
-            unlocking = vault.unlocking(Some(Secret::new(p)));
+            unlocking = vault.unlocking(Some(p.into_secret()));
         }
         match LinkFlow::scan(
             &executor,
@@ -2830,9 +3274,12 @@ async fn new_passphrase(
                 passphrase: p,
                 confirm,
             } => {
-                let p = Secret::new(p);
-                let confirm = Secret::new(confirm.unwrap_or_default());
-                match seal::check_new(p.expose(), confirm.expose()) {
+                let p = p.into_secret();
+                let confirm = confirm
+                    .as_ref()
+                    .map(TypedSecret::expose)
+                    .unwrap_or_default();
+                match seal::check_new(p.expose(), confirm) {
                     Ok(()) => return Some(p),
                     Err(problem) => answer(
                         reply,
@@ -2844,6 +3291,86 @@ async fn new_passphrase(
             }
             _ => answer(reply, Err(CustodyError::WrongInput)),
         }
+    }
+}
+
+/// A take whose `holdsMaster` write was refused because the record's recovery key waits for the
+/// new master's attestation ([`Taken::record_pending`]): the master just taken signs the mark
+/// itself, re-attesting the recovery key ([`complete_pending_mark`], one more unlock for
+/// [`MasterUse::Record`]), as `refresh_master` completes its own take. The client acknowledges
+/// only a take whose record says this computer keeps the key, and keeps the message's id to
+/// itself, so once the mark has landed the key is taken again: that stores the same key, finds
+/// the mark and acknowledges. A mark that still did not land leaves the message for a later take,
+/// and stays owed since the key was kept ([`write_owed_mark`]).
+async fn complete_take<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    unlocking: &dyn Vault,
+    mut taken: Taken,
+) -> Taken {
+    if !taken.record_pending {
+        return taken;
+    }
+    taken.record = complete_pending_mark(executor, unlocking, &taken.did, &CLOCK, &RANDOM).await;
+    taken.record_pending = taken.record.is_err();
+    if !taken.record_pending {
+        match take_master(executor, unlocking, &RANDOM).await {
+            Ok(again) => taken.ack = again.and_then(|again| again.ack),
+            Err(e) => taken.ack = Some(Err(e)),
+        }
+    }
+    taken
+}
+
+/// Writes the holder mark owed since this computer kept a master key: the vault notes the debt
+/// before each store or promote, so a stop before the record says it loses nothing. Written from
+/// what the vault keeps now, with no master key sent again, and cleared only once the write lands.
+/// This computer's device key signs it, so a sealed key stays shut. A record whose recovery key
+/// waits for the master's attestation takes the master's signature instead
+/// ([`complete_pending_mark`]), tried only where `unlocking` can open the kept key: the operating
+/// system unlocks it, or a step that took the passphrase runs.
+async fn write_owed_mark<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+) {
+    let Some(scid) = ad4m_identity_core::scid_of(did) else {
+        return;
+    };
+    let read = {
+        let (vault, scid) = (Arc::clone(vault), scid.to_string());
+        keychain_call(move || -> Result<_, VaultError> {
+            if !vault.mark_owed(&scid)? {
+                return Ok(None);
+            }
+            // The epoch first: a change of the kept key after it leaves the mark owed.
+            let epoch = vault.custody_epoch(&scid)?;
+            let kept = vault.master_index(&scid)?;
+            // Held with no index: nothing true can be written of it.
+            if kept.is_none() && vault.holds(&scid)? {
+                return Ok(None);
+            }
+            let sealed = kept.is_some() && vault.needs_passphrase_for(&scid)?;
+            Ok(Some((epoch, kept.is_some(), sealed)))
+        })
+        .await
+    };
+    let (epoch, opens) = match read {
+        Ok(Some((epoch, kept, sealed))) => (epoch, kept && (!sealed || unlocking.has_passphrase())),
+        Ok(None) => return,
+        Err(e) => return log::warn!("custody: the owed holder mark cannot be read now: {e}"),
+    };
+    let reader = record::Reader::Executor;
+    let mut written = hold_mark(executor, unlocking, did, &reader, &RANDOM).await;
+    if opens && matches!(written, Err(ClientError::RecoveryNeedsReattest)) {
+        written = complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await;
+    }
+    if let Err(e) = written {
+        return log::warn!("custody: the record does not mark this computer yet: {e}");
+    }
+    let (vault, scid) = (Arc::clone(vault), scid.to_string());
+    if let Err(e) = keychain_call(move || vault.mark_landed(&scid, epoch)).await {
+        log::warn!("custody: the written holder mark could not be cleared: {e}");
     }
 }
 
@@ -2948,9 +3475,13 @@ async fn take_master_on<R: ExecutorRpc>(
                 answer(reply, Err(CustodyError::WrongInput));
                 continue;
             };
-            unlocking = vault.unlocking(Some(Secret::new(p)));
+            unlocking = vault.unlocking(Some(p.into_secret()));
         }
-        let screen = match take_master(executor, &unlocking, &RANDOM).await {
+        let taken = match take_master(executor, &unlocking, &RANDOM).await {
+            Ok(Some(taken)) => Ok(Some(complete_take(executor, &unlocking, taken).await)),
+            other => other,
+        };
+        let screen = match taken {
             Ok(Some(taken)) => {
                 log_unfinished_take(&taken);
                 Screen::MasterTaken {
@@ -3162,12 +3693,102 @@ async fn answer_on<R: ExecutorRpc>(
             answer(reply, Err(CustodyError::WrongInput));
             continue;
         };
-        let unlocking = vault.unlocking(passphrase.map(Secret::new));
+        let unlocking = vault.unlocking(passphrase.map(TypedSecret::into_secret));
+        let answered_screen = |answered: Answered, stopped: bool| {
+            let targets = revoke_targets(&request);
+            request_answered(kind, device.clone(), answered, targets, stopped)
+        };
         match requests::answer(executor, &unlocking, &did, &request, &CLOCK, &RANDOM).await {
             Ok(answered) => {
-                let screen = request_answered(kind, device.clone(), &answered);
-                retry_quietly(executor, &unlocking, &did).await;
-                return answer(reply, Ok(screen));
+                let stopped = rotation_stopped(executor, &answered).await;
+                let (screen, standing) = answered_screen(answered, stopped);
+                return after_rotation(
+                    executor, vault, address, rx, reply, &unlocking, &did, screen, standing,
+                )
+                .await;
+            }
+            // The request also asks to replace the master key: the words sign that rotation.
+            // The passphrase seals the new key where the old one rests, so it is checked first.
+            Err(ClientError::NeedsWords) if needs && !opens(&unlocking, &did) => answer(
+                reply,
+                Ok(card(Some(
+                    "That passphrase does not open your master key.".into(),
+                ))),
+            ),
+            Err(ClientError::NeedsWords) => {
+                // Read before the rotation, which rewrites the record without the devices it
+                // unlinks: a retry screen names them from here.
+                let names = record_names(executor, vault, &did).await;
+                let mut error = None;
+                let (screen, standing) = loop {
+                    // The typed words and the parsed ones end with this block, before the wait
+                    // for a retry: a pending revoke may wait long, and holds neither.
+                    let answered = {
+                        let Some((_typed, words)) =
+                            ask_words(vault, address, rx, reply, "answer", error.take()).await
+                        else {
+                            return;
+                        };
+                        requests::answer_with_words(
+                            executor, &unlocking, &did, &request, &words, &CLOCK, &RANDOM,
+                        )
+                        .await
+                    };
+                    match answered {
+                        Ok(answered) => {
+                            let stopped = rotation_stopped(executor, &answered).await;
+                            break answered_screen(answered, stopped);
+                        }
+                        Err(ClientError::NotTheseWords(_)) => {
+                            error = Some((NOT_THESE_WORDS.into(), None))
+                        }
+                        // The master key is replaced; the revoke is not published yet.
+                        Err(ClientError::RotatedNotRevoked { pending, cause }) => {
+                            let resumed = resume_revoke(
+                                executor,
+                                vault,
+                                address,
+                                rx,
+                                reply,
+                                &unlocking,
+                                &did,
+                                Some(&request),
+                                &names,
+                                pending,
+                                cause,
+                                "answer",
+                            )
+                            .await;
+                            break match resumed {
+                                None => return,
+                                Some(Ok((revoked, pending, left))) => {
+                                    let note = joined(
+                                        handed_over(&[], &revoked.record, false),
+                                        left.clone(),
+                                    );
+                                    match kept_after_retry(&unlocking, &did, &pending, note.clone())
+                                    {
+                                        Ok(_) => (
+                                            Screen::RequestAnswered {
+                                                kind,
+                                                device: device.clone(),
+                                                note,
+                                            },
+                                            None,
+                                        ),
+                                        Err(not_kept) => (*not_kept, left),
+                                    }
+                                }
+                                Some(Err(e)) => (failed_after_rotation(&e), None),
+                            };
+                        }
+                        Err(e) => break (failed(&e), None),
+                    }
+                };
+                return after_rotation(
+                    executor, vault, address, rx, reply, &unlocking, &did, screen, standing,
+                )
+                .await;
             }
             Err(ClientError::Vault(VaultError::Cancelled)) if needs => answer(
                 reply,
@@ -3180,27 +3801,51 @@ async fn answer_on<R: ExecutorRpc>(
     }
 }
 
-/// The last screen of an answered request. The master key was sent, or the keys revoked,
-/// whatever its note says did not follow: the record's change, or the request's removal.
-fn request_answered(kind: &'static str, device: String, answered: &Answered) -> Screen {
-    let (record, deleted) = match answered {
-        Answered::MasterSent { sent, deleted } => (&sent.record, deleted),
-        Answered::Revoked { revoked, deleted } => (&revoked.record, deleted),
-    };
-    let mut notes = Vec::new();
-    if let Err(e) = record {
-        log::warn!("custody: the record was not changed after the answer: {e}");
-        notes.push("Your device list shows this after its next change.");
-    }
-    if let Err(e) = deleted {
+/// What an answer says when the request could not be removed from the box.
+const NOT_REMOVED: &str = "The request wasn't removed and may still show in Requests.";
+
+/// [`NOT_REMOVED`] when the answered request could not be `deleted`: the answer stands either way.
+fn not_removed(deleted: Result<(), ClientError>) -> Option<String> {
+    deleted.err().map(|e| {
         log::warn!("custody: the answered request was not removed: {e}");
-        notes.push("The request wasn't removed and may still show in Requests.");
-    }
-    Screen::RequestAnswered {
-        kind,
-        device,
-        note: (!notes.is_empty()).then(|| notes.join(" ")),
-    }
+        NOT_REMOVED.to_string()
+    })
+}
+
+/// The screen of an answered request. The master key was sent, or the keys revoked, whatever
+/// its note says did not follow: the record's change, or the request's removal. `targets` are the
+/// keys the request asked to revoke. Beside a [`Screen::MasterNotKept`], what its note says of
+/// the request itself: that stands through a "Try again", which hands over anew
+/// ([`after_rotation`]).
+fn request_answered(
+    kind: &'static str,
+    device: String,
+    answered: Answered,
+    targets: Vec<String>,
+    stopped: bool,
+) -> (Screen, Option<String>) {
+    let note = match answered {
+        Answered::MasterSent { sent, deleted } => {
+            joined(handed_over(&[], &sent.record, false), not_removed(deleted))
+        }
+        Answered::Revoked { revoked, deleted } => joined(
+            handed_over(&[], &revoked.record, false),
+            not_removed(deleted),
+        ),
+        Answered::Rotated { rotated, deleted } => {
+            // The rotation is published: a request left in the box is a note.
+            let left = not_removed(deleted);
+            if rotated.kept.is_err() {
+                let answered = format!("The request from {device} was answered.");
+                let standing = joined(Some(answered), left);
+                let screen = replaced(rotated, targets, standing.clone(), stopped);
+                return (screen, standing);
+            }
+            joined(handed_over(&rotated.pushes, &rotated.record, stopped), left)
+        }
+    };
+    let screen = Screen::RequestAnswered { kind, device, note };
+    (screen, None)
 }
 
 // ─── rename a device ────────────────────────────────────────────────────────────────
@@ -3279,20 +3924,22 @@ async fn rename_on<R: ExecutorRpc>(
         };
         // A device the record does not list yet (this computer, which made the identity before
         // any record existed) is listed with the name; a rename alone would change nothing.
-        let change = if listed.is_some() {
-            Change::Rename {
+        let changes = if listed.is_some() {
+            vec![Change::Rename {
                 key_id: key_id.clone(),
                 name: name.clone(),
-            }
+            }]
         } else if own_key.as_deref() == Some(key_id.as_str()) {
             let holds = ad4m_identity_core::scid_of(&did)
                 .is_some_and(|scid| matches!(vault.holds(scid), Ok(true)));
-            Change::Device {
-                key_id: key_id.clone(),
-                entry: this_computer(Some(name.clone()), holds),
-            }
+            list_own(
+                key_id.clone(),
+                Some(name.clone()),
+                holds,
+                kept_index(vault, &did),
+            )
         } else {
-            Change::Device {
+            vec![Change::Device {
                 key_id: key_id.clone(),
                 entry: DeviceEntry {
                     name: name.clone(),
@@ -3301,12 +3948,14 @@ async fn rename_on<R: ExecutorRpc>(
                     address: None,
                     runs_executor: true,
                     holds_master: Holds::No,
+                    master_index: None,
                     operator: None,
+                    holder_fact: None,
                 },
-            }
+            }]
         };
         let screen =
-            match record::write(executor, &vault.unlocking(None), &did, &[change], &RANDOM).await {
+            match record::write(executor, &vault.unlocking(None), &did, &changes, &RANDOM).await {
                 Ok(_) => Screen::Renamed {
                     key_id: key_id.clone(),
                     name,
@@ -3372,15 +4021,22 @@ fn since_refusal(e: &ClientError) -> Option<String> {
     let ClientError::Rpc(rpc) = e else {
         return None;
     };
-    if !rpc.message.contains("since") {
+    since_sentence(&rpc.message)
+}
+
+/// [`since_refusal`] for a store's message as text, the cause a [`ClientError::RotatedNotRevoked`]
+/// carries.
+fn since_sentence(message: &str) -> Option<String> {
+    if !message.contains("since") {
         return None;
     }
-    Some(if rpc.message.contains("later than") {
+    Some(if message.contains("later than") {
         "That time is in the future. Pick a time that has passed.".into()
-    } else if rpc.message.contains("before the store appended") {
+    } else if message.contains("before the store appended") {
         "That is before this device was added. Pick a later time.".into()
     } else {
-        format!("The time was refused: {}", rpc.message)
+        log::warn!("custody: the store refused the revoke's time: {message}");
+        "That time was not accepted. Pick a time after the device was linked.".into()
     })
 }
 
@@ -3463,14 +4119,14 @@ async fn unlink_on<R: ExecutorRpc>(
             answer(reply, Err(CustodyError::WrongInput));
             continue;
         };
-        let unlocking = vault.unlocking(passphrase.map(Secret::new));
+        let unlocking = vault.unlocking(passphrase.map(TypedSecret::into_secret));
         match unlink_key(executor, &unlocking, &did, &key_id, &CLOCK, &RANDOM).await {
             Ok(unlinked) => {
                 if let Err(e) = &unlinked.record {
                     log::warn!("custody: the record still lists the unlinked device: {e}");
                 }
                 // The main window's refreshes cannot unlock a sealed key; this unlock can.
-                retry_quietly(executor, &unlocking, &did).await;
+                finish_owed(executor, vault, &unlocking, &did).await;
                 return answer(
                     reply,
                     Ok(Screen::Unlinked {
@@ -3506,7 +4162,10 @@ async fn run_revoke(
     revoke_on(&executor, vault, address, rx, reply, key_id).await
 }
 
-/// [`run_revoke`] once the executor answers.
+/// [`run_revoke`] once the executor answers. With "Also replace master key" ticked (by
+/// default when the key log says the device may hold a copy, [`may_hold_master`]), the 12 words
+/// are asked next and the revoke is one rotation to a new master key: the revoked device's copy
+/// stops acting with it.
 async fn revoke_on<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
@@ -3527,24 +4186,103 @@ async fn revoke_on<R: ExecutorRpc>(
         Err(screen) => return answer(reply, Ok(screen)),
     };
     let may_hold_master = may_hold_master(executor, &did, &key_id).await;
-    answer(
-        reply,
-        Ok(Screen::RevokeConfirm {
-            key_id: key_id.clone(),
-            may_hold_master,
-            passphrase: needs,
-            error: None,
-        }),
-    );
+    // Read before the rotation: it rewrites the record without the devices it unlinks, so a retry
+    // screen after it names them from here.
+    let names = record_names(executor, vault, &did).await;
+    let name = name_in(&names, &key_id);
+    let confirm = |error: Option<String>| Screen::RevokeConfirm {
+        key_id: key_id.clone(),
+        name: name.clone(),
+        may_hold_master,
+        rotate: may_hold_master,
+        passphrase: needs,
+        error,
+    };
+    answer(reply, Ok(confirm(None)));
     loop {
         let Some(input) = next_input(vault, address, rx, reply).await else {
             return;
         };
-        let StepInput::Revoke { passphrase, since } = input else {
+        let StepInput::Revoke {
+            passphrase,
+            rotate,
+            since,
+        } = input
+        else {
             answer(reply, Err(CustodyError::WrongInput));
             continue;
         };
-        let unlocking = vault.unlocking(passphrase.map(Secret::new));
+        let unlocking = vault.unlocking(passphrase.map(TypedSecret::into_secret));
+        if rotate {
+            // The words sign the rotation; the passphrase seals the new key where the old one
+            // rests, so it is checked before any word is asked.
+            if needs && !opens(&unlocking, &did) {
+                answer(
+                    reply,
+                    Ok(confirm(Some(
+                        "That passphrase does not open your master key.".into(),
+                    ))),
+                );
+                continue;
+            }
+            if let Some(refused) = unknown_key(vault, &did).await {
+                return answer(reply, Ok(refused));
+            }
+            let revoke = [ad4m_identity_core::KeyId::from(key_id.as_str())];
+            let mut error = None;
+            let screen = loop {
+                // The typed words and the parsed ones end with this block, before the wait for
+                // a retry: a pending revoke may wait long, and holds neither.
+                let rotated = {
+                    let Some((_typed, words)) =
+                        ask_words(vault, address, rx, reply, "revoke", error.take()).await
+                    else {
+                        return;
+                    };
+                    revoke_and_rotate(
+                        executor, &unlocking, &did, &revoke, since, &words, &CLOCK, &RANDOM,
+                    )
+                    .await
+                };
+                match rotated {
+                    Ok(rotated) => {
+                        let stopped = stopped_at_record(executor, &rotated.record).await;
+                        break replaced(rotated, vec![key_id.clone()], None, stopped);
+                    }
+                    // The master key is replaced; the revoke is not published yet.
+                    Err(ClientError::RotatedNotRevoked { pending, cause }) => {
+                        let resumed = resume_revoke(
+                            executor, vault, address, rx, reply, &unlocking, &did, None, &names,
+                            pending, cause, "revoke",
+                        )
+                        .await;
+                        break match resumed {
+                            None => return,
+                            Some(Ok((revoked, pending, _))) => {
+                                let note = handed_over(&[], &revoked.record, false);
+                                match kept_after_retry(&unlocking, &did, &pending, note.clone()) {
+                                    Ok(kept) => Screen::MasterReplaced {
+                                        index: kept,
+                                        revoked: key_names(&pending),
+                                        note,
+                                    },
+                                    Err(not_kept) => *not_kept,
+                                }
+                            }
+                            Some(Err(e)) => failed_after_rotation(&e),
+                        };
+                    }
+                    Err(ClientError::NotTheseWords(_)) => {
+                        error = Some((NOT_THESE_WORDS.into(), None))
+                    }
+                    Err(e) => break failed(&e),
+                }
+            };
+            return after_rotation(
+                executor, vault, address, rx, reply, &unlocking, &did, screen, None,
+            )
+            .await;
+        }
         match revoke(
             executor,
             &unlocking,
@@ -3561,7 +4299,7 @@ async fn revoke_on<R: ExecutorRpc>(
                     log::warn!("custody: the record still lists the revoked device: {e}");
                 }
                 // The main window's refreshes cannot unlock a sealed key; this unlock can.
-                retry_quietly(executor, &unlocking, &did).await;
+                finish_owed(executor, vault, &unlocking, &did).await;
                 return answer(
                     reply,
                     Ok(Screen::Revoked {
@@ -3572,26 +4310,1030 @@ async fn revoke_on<R: ExecutorRpc>(
             }
             Err(ClientError::Vault(VaultError::Cancelled)) if needs => answer(
                 reply,
-                Ok(Screen::RevokeConfirm {
-                    key_id: key_id.clone(),
-                    may_hold_master,
-                    passphrase: true,
-                    error: Some("That passphrase does not open your master key.".into()),
-                }),
+                Ok(confirm(Some(
+                    "That passphrase does not open your master key.".into(),
+                ))),
             ),
             Err(e) => match since_refusal(&e) {
-                Some(error) => answer(
-                    reply,
-                    Ok(Screen::RevokeConfirm {
-                        key_id: key_id.clone(),
-                        may_hold_master,
-                        passphrase: needs,
-                        error: Some(error),
-                    }),
-                ),
+                Some(error) => answer(reply, Ok(confirm(Some(error)))),
                 None => return answer(reply, Ok(failed(&e))),
             },
         }
+    }
+}
+
+/// The key ids a `confirm-revoke` request names.
+fn revoke_targets(request: &DeviceRequest) -> Vec<String> {
+    match &request.body {
+        DeviceRequestBody::ConfirmRevoke { key_ids, .. } => key_ids.clone(),
+        _ => Vec::new(),
+    }
+}
+
+/// The key ids a pending revoke names.
+fn key_names(pending: &PendingRevoke) -> Vec<String> {
+    pending
+        .key_ids
+        .iter()
+        .map(|k| k.as_str().to_string())
+        .collect()
+}
+
+/// The last screen of a rotation whose revoke stopped for good (the log moved on, the words are
+/// not the current master's): the master key stands replaced, so the step never says that nothing
+/// changed.
+fn failed_after_rotation(e: &ClientError) -> Screen {
+    revoke_stopped(e, "Revoke them again from Devices.")
+}
+
+/// [`failed_after_rotation`] with what to do `next`.
+fn revoke_stopped(e: &ClientError, next: &str) -> Screen {
+    Screen::Failed {
+        message: format!(
+            "Your master key was replaced, but the devices are not revoked: {} {next}",
+            after_publish(e)
+        ),
+    }
+}
+
+/// The record's name for each device it lists, as `(key id, name)`: empty when the record cannot be
+/// read, so a screen falls back to the key id.
+async fn record_names<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    did: &str,
+) -> Vec<(String, String)> {
+    match record::read(executor, &vault.unlocking(None), did).await {
+        Ok(opened) => opened
+            .map(|o| device_names(&o.record))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|d| (d.key_id, d.name))
+            .collect(),
+        Err(e) => {
+            log::warn!("custody: the device names cannot be read now: {e}");
+            Vec::new()
+        }
+    }
+}
+
+/// The name `names` gives `key_id`, if any and not blank.
+fn name_in(names: &[(String, String)], key_id: &str) -> Option<String> {
+    names
+        .iter()
+        .find(|(id, name)| id == key_id && !name.trim().is_empty())
+        .map(|(_, name)| name.clone())
+}
+
+/// What a [`Screen::RotatedNotRevoked`] says is wrong, in words: the store's refusal of the time
+/// when that was it, else the cause. Never a word or a passphrase: the cause is the executor's.
+fn not_revoked_reason(cause: &str) -> String {
+    since_sentence(cause).unwrap_or_else(|| {
+        log::warn!("custody: the revoke was refused: {cause}");
+        "The revoke was not accepted. Try again.".into()
+    })
+}
+
+/// Shows [`Screen::RotatedNotRevoked`] and waits for [`StepInput::RetryRevoke`]: the `since` to
+/// publish the revoke with. `None` when the window cancels (the rotation stands).
+#[allow(clippy::too_many_arguments)]
+async fn ask_retry_revoke(
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+    pending: &PendingRevoke,
+    names: &[(String, String)],
+    cause: &str,
+    words: bool,
+) -> Option<Option<u64>> {
+    answer(
+        reply,
+        Ok(Screen::RotatedNotRevoked {
+            index: pending.index,
+            key_ids: key_names(pending),
+            names: key_names(pending)
+                .iter()
+                .map(|id| name_in(names, id))
+                .collect(),
+            reason: not_revoked_reason(cause),
+            needs_words: words,
+        }),
+    );
+    loop {
+        match next_input(vault, address, rx, reply).await? {
+            StepInput::RetryRevoke { since } => return Some(since),
+            _ => answer(reply, Err(CustodyError::WrongInput)),
+        }
+    }
+}
+
+/// The revoke a published rotation left ([`ClientError::RotatedNotRevoked`]), published on its own:
+/// [`finish_revoke`] (or [`requests::finish_answer`] when `request` is the one being answered)
+/// never rotates again. Each try shows [`Screen::RotatedNotRevoked`], asks the 12 words again (the
+/// service holds none between steps; they go to the call and are wiped on drop, never to a screen
+/// or the log) and takes a `since` the person may have corrected. A refusal of the revoke shows the
+/// screen again with the store's words. `Ok` carries the published revoke, its pending (the keys
+/// it ended) and, for a request, a note when it could not be deleted; `Err` is a refusal no retry
+/// answers (the log moved on). `None` when the window cancels.
+#[allow(clippy::too_many_arguments)]
+async fn resume_revoke<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+    request: Option<&DeviceRequest>,
+    names: &[(String, String)],
+    mut pending: PendingRevoke,
+    mut cause: String,
+    purpose: &'static str,
+) -> Option<Result<(Revoked, PendingRevoke, Option<String>), ClientError>> {
+    loop {
+        let since =
+            ask_retry_revoke(vault, address, rx, reply, &pending, names, &cause, true).await?;
+        let mut error = None;
+        loop {
+            let (_typed, words) =
+                ask_words(vault, address, rx, reply, purpose, error.take()).await?;
+            let published = match request {
+                None => finish_revoke(
+                    executor, unlocking, did, &words, &pending, since, &CLOCK, &RANDOM,
+                )
+                .await
+                .map(|revoked| (revoked, None)),
+                Some(request) => requests::finish_answer(
+                    executor, unlocking, did, request, &words, &pending, since, &CLOCK, &RANDOM,
+                )
+                .await
+                .map(|(revoked, deleted)| (revoked, not_removed(deleted))),
+            };
+            match published {
+                Ok((revoked, left)) => return Some(Ok((revoked, pending, left))),
+                Err(ClientError::NotTheseWords(_)) => error = Some((NOT_THESE_WORDS.into(), None)),
+                Err(ClientError::RotatedNotRevoked {
+                    pending: again,
+                    cause: why,
+                }) => {
+                    pending = again;
+                    cause = why;
+                    break;
+                }
+                Err(e) => return Some(Err(e)),
+            }
+        }
+    }
+}
+
+/// The index this computer keeps after a retried revoke ([`resume_revoke`]) published. The first
+/// call of the step reported nothing about the keep: `revoke_and_rotate` answers only the pending
+/// revoke when the revoke fails, and the retry signs from the words and never stores a key. So the
+/// vault is asked, and a key the rotation left staged is promoted (the way `Rotated::kept` does).
+/// [`Screen::MasterNotKept`], with why and `note`, when no key at the rotation's index or later
+/// is kept; the rotation stands, and "Try again" replaces the master key once more.
+fn kept_after_retry(
+    unlocking: &Unlocking<'_>,
+    did: &str,
+    pending: &PendingRevoke,
+    note: Option<String>,
+) -> Result<u32, Box<Screen>> {
+    let kept = ad4m_identity_core::scid_of(did)
+        .ok_or(VaultError::NotFound)
+        .and_then(|scid| match unlocking.promote_master(scid, pending.index) {
+            Ok(Stored::Stored) => Ok(pending.index),
+            Ok(Stored::AlreadyNewer { kept }) => Ok(kept),
+            // Nothing staged: another app kept it already, or no key was ever staged.
+            Err(VaultError::NotFound) => match unlocking.master_index(scid)? {
+                Some(kept) if kept >= pending.index => Ok(kept),
+                _ => Err(VaultError::NotFound),
+            },
+            Err(e) => Err(e),
+        });
+    kept.map_err(|e| {
+        log::warn!(
+            "custody: master #{} is current, and this computer did not keep it: {e}",
+            pending.index
+        );
+        Box::new(Screen::MasterNotKept {
+            index: pending.index,
+            revoked: key_names(pending),
+            reason: after_publish(&ClientError::Vault(e)),
+            note,
+        })
+    })
+}
+
+/// Whether `unlocking` opens the master key of `did` kept here: a passphrase checked before a step
+/// that publishes, so a wrong one cannot leave a new key published and not kept.
+fn opens(unlocking: &Unlocking<'_>, did: &str) -> bool {
+    let Some(scid) = ad4m_identity_core::scid_of(did) else {
+        return false;
+    };
+    Vault::unlock(unlocking, scid, MasterUse::Revoke, CLOCK.now()).is_ok()
+}
+
+// ─── the 12 words: replace the master key, restore ──────────────────────────────────
+
+/// Asks for the 12 words until they parse, saying why each refused set was (a word by its place,
+/// never by what was typed). `None` when the window cancels. The typed string is wiped on drop.
+async fn ask_words(
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+    purpose: &'static str,
+    mut error: Option<(String, Option<usize>)>,
+) -> Option<(Secret<String>, Words)> {
+    loop {
+        let (message, position) = error.take().map_or((None, None), |(m, p)| (Some(m), p));
+        answer(
+            reply,
+            Ok(Screen::EnterWords {
+                purpose,
+                error: message,
+                position,
+            }),
+        );
+        let typed = loop {
+            match next_input(vault, address, rx, reply).await? {
+                StepInput::TwelveWords { words } => break words.into_secret(),
+                _ => answer(reply, Err(CustodyError::WrongInput)),
+            }
+        };
+        match words::parse(typed.expose()) {
+            Ok(parsed) => return Some((typed, parsed)),
+            Err(e) => error = Some(words_refused(&e)),
+        }
+    }
+}
+
+/// The last screen of a rotation that was published, saying what did not happen yet (`extra`
+/// first). When this computer could not keep the new key, [`Screen::MasterNotKept`]: the rotation
+/// stands either way, so neither screen says nothing changed.
+fn replaced(
+    rotated: Rotated,
+    revoked: Vec<String>,
+    extra: Option<String>,
+    stopped: bool,
+) -> Screen {
+    let note = joined(
+        extra,
+        handed_over(&rotated.pushes, &rotated.record, stopped),
+    );
+    match rotated.kept {
+        // The index this computer keeps: the rotation's, or a later one another app on this
+        // computer kept first (the vault never goes back a generation).
+        Ok(kept) => Screen::MasterReplaced {
+            index: kept,
+            revoked,
+            note,
+        },
+        Err(e) => {
+            log::warn!(
+                "custody: master #{} is current, and this computer did not keep it: {e}",
+                rotated.index
+            );
+            Screen::MasterNotKept {
+                index: rotated.index,
+                revoked,
+                reason: after_publish(&e),
+                note,
+            }
+        }
+    }
+}
+
+/// Two notes as one, either or both absent.
+fn joined(first: Option<String>, second: Option<String>) -> Option<String> {
+    match (first, second) {
+        (Some(a), Some(b)) => Some(format!("{a} {b}")),
+        (a, b) => a.or(b),
+    }
+}
+
+/// Why a part of a step after its publish did not happen, in words a person reads. Never says that
+/// nothing changed, as [`failed`] does for a step that stopped before its publish: the publish
+/// stands.
+fn after_publish(e: &ClientError) -> String {
+    match e {
+        e if names_no_store(e) => {
+            "This network has no identity store this computer can use.".into()
+        }
+        ClientError::Vault(VaultError::Cancelled) => "The unlock was cancelled.".into(),
+        ClientError::Vault(VaultError::NotFound) => {
+            "The new master key went missing on this computer.".into()
+        }
+        ClientError::Vault(e) if crate::pending::is_lost_epoch(e) => LOST_EPOCH.into(),
+        ClientError::Vault(VaultError::Unavailable(why)) => format!("Key storage error: {why}"),
+        ClientError::LogBusy => "Another device kept changing your key log.".into(),
+        ClientError::OfferEnded(state) => {
+            log::warn!("custody: linking this computer ended unconfirmed ({state})");
+            "Linking this computer wasn't confirmed.".into()
+        }
+        ClientError::NotAKeeper(_) => "That device can't have the master key.".into(),
+        ClientError::Poster(why) => {
+            log::warn!("custody: the request does not check out: {why}");
+            "This request couldn't be verified.".into()
+        }
+        ClientError::NotTheseWords(_) => "This recovery phrase doesn't match your identity.".into(),
+        // [`failed`] says nothing was signed for these, which is not so after a publish.
+        ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => {
+            log::warn!("custody: the key log served is behind: {e}");
+            "This computer got an old copy of your key log.".into()
+        }
+        ClientError::ForkedLog { .. } => {
+            log::warn!("custody: the key log served is another branch: {e}");
+            "Your key log doesn't match the one this computer saw before.".into()
+        }
+        e => match failed(e) {
+            Screen::Failed { message } => message,
+            _ => unreachable!("failed() answers Failed"),
+        },
+    }
+}
+
+/// Asks for the 12 words (unless `first` holds them) and replaces the master key with them,
+/// asking again for words that are not the identity's. The screen it ends on; `None` when the
+/// window cancels.
+#[allow(clippy::too_many_arguments)]
+async fn rotate_with_words<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+    mut first: Option<Words>,
+) -> Option<Result<Screen, ClientError>> {
+    let mut error = None;
+    loop {
+        let words = match first.take() {
+            Some(words) => words,
+            None => {
+                ask_words(vault, address, rx, reply, "replace", error.take())
+                    .await?
+                    .1
+            }
+        };
+        let rotated = match recover_lost_epoch(executor, vault, did, &words).await {
+            Ok(()) => rotate(executor, unlocking, did, &words, &[], &CLOCK, &RANDOM).await,
+            Err(e) => Err(e),
+        };
+        match rotated {
+            Ok(rotated) => {
+                let stopped = stopped_at_record(executor, &rotated.record).await;
+                return Some(Ok(replaced(rotated, Vec::new(), None, stopped)));
+            }
+            Err(ClientError::NotTheseWords(_)) => error = Some((NOT_THESE_WORDS.into(), None)),
+            Err(e) => return Some(Err(e)),
+        }
+    }
+}
+
+/// The way back from a lost custody epoch ([`LOST_EPOCH`]), taken by "Replace master key"
+/// before it rotates, and by "Restore with recovery phrase" on a computer not linked yet before its rotation
+/// stages and before each try at linking after it ([`restore_on`]). Only when the epoch of `did`'s key here is lost, and only once `words` are
+/// checked to make the identity's current master — the check `rotate` makes before it publishes
+/// ([`words_make_current_master`]) — is the epoch recovered
+/// ([`DesktopVault::recover_custody_epoch`], a fresh incarnation). Words that are not the
+/// identity's recover nothing ([`ClientError::NotTheseWords`]); the rotation that follows moves
+/// the recovered epoch as any change of the kept key does.
+async fn recover_lost_epoch<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    did: &str,
+    words: &Words,
+) -> Result<(), ClientError> {
+    let Some(scid) = ad4m_identity_core::scid_of(did) else {
+        return Ok(());
+    };
+    match vault.custody_epoch(scid) {
+        Ok(_) => return Ok(()),
+        Err(e) if crate::pending::is_lost_epoch(&e) => {}
+        Err(e) => return Err(e.into()),
+    }
+    words_make_current_master(executor, did, words).await?;
+    log::info!("custody: the words make the current master key; recover its custody epoch");
+    vault.recover_custody_epoch(scid)?;
+    Ok(())
+}
+
+/// Whether `words` make `did`'s current master key, as the key log the executor serves says it
+/// (the rule of `ad4m_identity_client::flows::rotate`, whose `current_index` is not public):
+/// master *n* of the words, *n* the current master's index, signs as the log's current master.
+/// [`ClientError::NotTheseWords`] when they do not.
+async fn words_make_current_master<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    did: &str,
+    words: &Words,
+) -> Result<(), ClientError> {
+    let events = executor.events(did).await?;
+    let chain =
+        ad4m_identity_core::fold(&events).map_err(|e| ClientError::Protocol(e.to_string()))?;
+    let state = chain.state();
+    let current = state
+        .current_master()
+        .ok_or_else(|| ClientError::Protocol("the identity has ended".into()))?;
+    let index = u32::try_from(state.masters.len() - 1)
+        .map_err(|_| ClientError::Protocol("the log lists too many masters".into()))?;
+    let key =
+        ad4m_identity_core::words::master_key(&ad4m_identity_core::words::seed(words), index)?;
+    if ad4m_identity_core::build::Signer::key(&key) != current.sign {
+        return Err(ClientError::NotTheseWords(
+            "they do not derive the current master key".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// `screen`, a rotation's last one, naming the devices `done` before it as well as its own.
+fn also_revoked(mut screen: Screen, done: Vec<String>) -> Screen {
+    if let Screen::MasterReplaced { revoked, .. } | Screen::MasterNotKept { revoked, .. } =
+        &mut screen
+    {
+        let new = std::mem::take(revoked);
+        revoked.extend(done);
+        for key_id in new {
+            if !revoked.contains(&key_id) {
+                revoked.push(key_id);
+            }
+        }
+    }
+    screen
+}
+
+/// `screen`, a rotation's last one, with `standing` ahead of its own note.
+fn also_noted(mut screen: Screen, standing: Option<String>) -> Screen {
+    if let Screen::MasterReplaced { note, .. } | Screen::MasterNotKept { note, .. } = &mut screen {
+        *note = joined(standing, note.take());
+    }
+    screen
+}
+
+/// Answers the screen a published rotation ended on, after what is owed is done
+/// ([`finish_owed`]). On [`Screen::MasterNotKept`] the step stays open: [`StepInput::TryAgain`]
+/// asks for the 12 words and replaces the master key once more, with a key this computer keeps. A
+/// second attempt that fails shows `MasterNotKept` again, with why: the first rotation stands, so
+/// the step never says that nothing changed.
+///
+/// `standing` is the part of the first screen's note that no later rotation redoes (an answered
+/// request that was not removed): a published retry's note replaces the rest and keeps it.
+#[allow(clippy::too_many_arguments)]
+async fn after_rotation<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+    mut screen: Screen,
+    standing: Option<String>,
+) {
+    loop {
+        finish_owed(executor, vault, unlocking, did).await;
+        let Screen::MasterNotKept {
+            index,
+            ref revoked,
+            ref note,
+            ..
+        } = screen
+        else {
+            return answer(reply, Ok(screen));
+        };
+        // What was done stands whatever the next try does.
+        let (done, undone) = (revoked.clone(), note.clone());
+        answer(reply, Ok(screen));
+        loop {
+            match next_input(vault, address, rx, reply).await {
+                None => return,
+                Some(StepInput::TryAgain) => break,
+                Some(_) => answer(reply, Err(CustodyError::WrongInput)),
+            }
+        }
+        screen = match rotate_with_words(executor, vault, address, rx, reply, unlocking, did, None)
+            .await
+        {
+            None => return,
+            // A new rotation hands its own key over and writes the record: its note replaces
+            // what the last one left of those.
+            Some(Ok(next)) => also_noted(also_revoked(next, done), standing.clone()),
+            // Nothing was published: what the last rotation left undone is still undone.
+            Some(Err(e)) => {
+                log::warn!("custody: replacing master #{index} again did not work: {e}");
+                Screen::MasterNotKept {
+                    index,
+                    revoked: done,
+                    reason: after_publish(&e),
+                    note: undone,
+                }
+            }
+        };
+    }
+}
+
+/// What the hand-over of a new master key left undone, in words: the apps it has not reached yet
+/// (the retry list sends it again at each unlock), and the device list not updated yet. `stopped`
+/// ([`stopped_at_record`]): the hand-over stopped before any push because this computer cannot
+/// open the record, so no other device was sent the key and nothing writes the list here.
+fn handed_over(
+    pushes: &[(ad4m_identity_core::KeyId, Result<String, ClientError>)],
+    record: &Result<u64, ClientError>,
+    stopped: bool,
+) -> Option<String> {
+    let mut note = Vec::new();
+    let late: Vec<&str> = pushes
+        .iter()
+        .filter(|(_, pushed)| pushed.is_err())
+        .map(|(key_id, _)| key_id.as_str())
+        .collect();
+    for (key_id, pushed) in pushes {
+        if let Err(e) = pushed {
+            log::warn!("custody: the new master key did not reach {key_id} yet: {e}");
+        }
+    }
+    if !late.is_empty() {
+        note.push(format!(
+            "The new master key wasn't sent to {} yet. It's sent again the next time this \
+             computer unlocks.",
+            late.join(", ")
+        ));
+    }
+    if let Err(e) = record {
+        log::warn!("custody: the record was not written after the rotation: {e}");
+        note.push(if stopped {
+            NOT_HANDED_OVER.into()
+        } else {
+            "Your device list shows this after its next change.".into()
+        });
+    }
+    (!note.is_empty()).then(|| note.join(" "))
+}
+
+/// The note of a rotation whose hand-over stopped at the record ([`stopped_at_record`]): the key
+/// log lists an enc key for this computer it no longer keeps ([`ENC_MISMATCH`]), so no other
+/// device was sent the new master key. A device that asks for it is sent it from here all the
+/// same (a push seals to that device's enc key), and holding it, that device revokes this one.
+pub const NOT_HANDED_OVER: &str =
+    "Your other devices weren't sent the new master key, because this computer has lost the key \
+     that opens your device list. When one of them asks for it, review the request in Settings > \
+     Devices here to send it. Then, on that device, revoke this computer and link it again.";
+
+/// Whether the hand-over of a new master key stopped at the record, before any push, because this
+/// computer cannot open it. ad4m's hand-over reads the record as `Reader::Recovery`:
+/// the words' `"recovery"` entry opens it, and a record without one opens only through this
+/// computer's own entry, whose failure it answers as `NoEntry("recovery")` with no push made. That
+/// error alone also covers a read that failed for a passing reason, so the log is asked too: the
+/// enc key it lists for this computer is one it no longer keeps ([`enc_lost_now`]), and that
+/// entry will not open again.
+async fn stopped_at_record<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    record: &Result<u64, ClientError>,
+) -> bool {
+    use ad4m_identity_core::record::{RecordError, RECOVERY_ENTRY};
+    matches!(
+        record,
+        Err(ClientError::Record(RecordError::NoEntry(entry))) if entry == RECOVERY_ENTRY
+    ) && enc_lost_now(executor).await
+}
+
+/// [`stopped_at_record`] for an answered request: only a rotation hands a new master key over.
+async fn rotation_stopped<R: ExecutorRpc>(executor: &ViaExecutor<R>, answered: &Answered) -> bool {
+    match answered {
+        Answered::Rotated { rotated, .. } => stopped_at_record(executor, &rotated.record).await,
+        Answered::MasterSent { .. } | Answered::Revoked { .. } => false,
+    }
+}
+
+/// The executor's identity, or the screen saying it has none.
+async fn identity_of<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> Result<String, Screen> {
+    match executor.status().await {
+        Ok(IdentityStatus { did: Some(did), .. }) => Ok(did),
+        Ok(_) => Err(Screen::Failed {
+            message: "This computer isn't linked yet.".into(),
+        }),
+        Err(e) => Err(failed(&ClientError::Rpc(e))),
+    }
+}
+
+/// The vault for a step that keeps a new master key of `scid` here: with the passphrase of the key
+/// kept here, checked by opening it; with a new one where none is kept and a new item is sealed;
+/// else with none. `None` when the window cancels.
+async fn unlocking_to_keep<'v>(
+    vault: &'v Arc<DesktopVault>,
+    did: &str,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) -> Option<Result<Unlocking<'v>, Screen>> {
+    let scid = ad4m_identity_core::scid_of(did)?;
+    match held_sealed(vault, scid) {
+        Err(e) => Some(Err(failed(&ClientError::Vault(e)))),
+        Ok(None) if vault.needs_passphrase() => {
+            let p = new_passphrase(vault, address, rx, reply).await?;
+            Some(Ok(vault.unlocking(Some(p))))
+        }
+        Ok(None) | Ok(Some(false)) => Some(Ok(vault.unlocking(None))),
+        Ok(Some(true)) => {
+            answer(reply, Ok(Screen::EnterPassphrase { error: None }));
+            loop {
+                let StepInput::Passphrase { passphrase, .. } =
+                    next_input(vault, address, rx, reply).await?
+                else {
+                    answer(reply, Err(CustodyError::WrongInput));
+                    continue;
+                };
+                let unlocking = vault.unlocking(Some(passphrase.into_secret()));
+                if opens(&unlocking, did) {
+                    return Some(Ok(unlocking));
+                }
+                answer(reply, Ok(wrong_passphrase()));
+            }
+        }
+    }
+}
+
+async fn run_replace_master(
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    let executor = match connect(address, vault).await {
+        Ok(e) => e,
+        Err(message) => return answer(reply, Ok(Screen::Failed { message })),
+    };
+    replace_master_on(&executor, vault, address, rx, reply).await
+}
+
+/// Replaces the master key with the next one the 12 words make. Any device of the identity may:
+/// the words, not a kept key, sign the rotation, and this computer keeps the new key — behind its
+/// passphrase where it keeps the old one sealed, or a new one where a new item is sealed. The
+/// other apps that kept the old key are sent the new one; a push that fails stays on the retry
+/// list.
+async fn replace_master_on<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    if let Err(refused) = trusted_store(executor).await {
+        return answer(reply, Ok(refused));
+    }
+    finish_pending_quietly(executor, vault).await;
+    let did = match identity_of(executor).await {
+        Ok(did) => did,
+        Err(screen) => return answer(reply, Ok(screen)),
+    };
+    // A key nothing could be kept over: refused before a rotation is published.
+    if let Some(refused) = unknown_key(vault, &did).await {
+        return answer(reply, Ok(refused));
+    }
+    // Words first, so a typo is caught before a passphrase is asked.
+    let Some((typed, words)) = ask_words(vault, address, rx, reply, "replace", None).await else {
+        return;
+    };
+    let unlocking = match unlocking_to_keep(vault, &did, address, rx, reply).await {
+        None => return,
+        Some(Err(screen)) => return answer(reply, Ok(screen)),
+        Some(Ok(unlocking)) => unlocking,
+    };
+    drop(typed);
+    let screen = match rotate_with_words(
+        executor,
+        vault,
+        address,
+        rx,
+        reply,
+        &unlocking,
+        &did,
+        Some(words),
+    )
+    .await
+    {
+        None => return,
+        Some(Ok(screen)) => screen,
+        Some(Err(e)) => {
+            finish_owed(executor, vault, &unlocking, &did).await;
+            return answer(reply, Ok(failed(&e)));
+        }
+    };
+    after_rotation(
+        executor, vault, address, rx, reply, &unlocking, &did, screen, None,
+    )
+    .await
+}
+
+async fn run_restore(
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    let executor = match connect(address, vault).await {
+        Ok(e) => e,
+        Err(message) => return answer(reply, Ok(Screen::Failed { message })),
+    };
+    restore_on(&executor, vault, address, rx, reply).await
+}
+
+/// "Restore with recovery phrase" on a computer of no identity: the words name the identity (the store's key
+/// index knows whose master #0 they make), its devices are listed with the apps ticked to lock out,
+/// and one rotation revokes the ticked ones and gives this computer the new master key; then
+/// this computer joins as a device, and the apps not locked out are sent the new key.
+async fn restore_on<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    if let Err(refused) = trusted_store(executor).await {
+        return answer(reply, Ok(refused));
+    }
+    match executor.status().await {
+        Ok(IdentityStatus { did: Some(did), .. }) => {
+            return answer(reply, Ok(failed(&ClientError::HasIdentity(did))))
+        }
+        Ok(_) => {}
+        Err(e) => return answer(reply, Ok(failed(&ClientError::Rpc(e)))),
+    }
+    // The parsed words are kept past the flow's start: they are what recovers a lost custody
+    // epoch of the identity they name (`recover_lost_epoch`), once checked against its log.
+    let Some((mut typed, mut words)) = ask_words(vault, address, rx, reply, "restore", None).await
+    else {
+        return;
+    };
+    // The flow is given a vault with no passphrase yet: which one it needs depends on the
+    // identity, which the words name.
+    let unlocking = vault.unlocking(None);
+    let mut flow = loop {
+        match RestoreFlow::start(executor, &unlocking, typed.expose(), &CLOCK, &RANDOM).await {
+            Ok(flow) => break flow,
+            Err(ClientError::NotTheseWords(_)) => {
+                match ask_words(
+                    vault,
+                    address,
+                    rx,
+                    reply,
+                    "restore",
+                    Some((NOT_THESE_WORDS.into(), None)),
+                )
+                .await
+                {
+                    Some((again, parsed)) => {
+                        typed = again;
+                        words = parsed;
+                    }
+                    None => return,
+                }
+            }
+            Err(e) => return answer(reply, Ok(failed(&e))),
+        }
+    };
+    drop(typed);
+    let did = flow.did().to_string();
+    if let Some(refused) = unknown_key(vault, &did).await {
+        return answer(reply, Ok(refused));
+    }
+    // Before the flow keeps the new key: the passphrase of a key of this identity sealed here
+    // already (the new one goes where it rests), or a new one where a new item is sealed.
+    match unlocking_to_keep(vault, &did, address, rx, reply).await {
+        None => return,
+        Some(Err(screen)) => return answer(reply, Ok(screen)),
+        Some(Ok(chosen)) => unlocking.adopt(chosen),
+    }
+    let devices: Vec<RestoreDevice> = flow
+        .devices()
+        .iter()
+        .map(|d| RestoreDevice {
+            key_id: d.key_id.as_str().to_string(),
+            name: d.name.clone(),
+            kind: d.kind,
+            lock_out: d.lock_out,
+        })
+        .collect();
+    let note = flow.record_error().map(|e| {
+        log::warn!("custody: the record could not be read for the restore: {e}");
+        "Couldn't read your device list, so devices show without names.".to_string()
+    });
+    answer(
+        reply,
+        Ok(Screen::RestoreDevices {
+            did: did.clone(),
+            devices: devices.clone(),
+            note,
+        }),
+    );
+    let (lock_out, name, since) = loop {
+        let Some(input) = next_input(vault, address, rx, reply).await else {
+            return;
+        };
+        match input {
+            StepInput::LockOut {
+                key_ids,
+                name,
+                since,
+            } if key_ids
+                .iter()
+                .all(|k| devices.iter().any(|d| &d.key_id == k)) =>
+            {
+                break (key_ids, name, since)
+            }
+            _ => answer(reply, Err(CustodyError::WrongInput)),
+        }
+    };
+    // The vault's item carries the index; the record's comes from the hand-over that keeps it.
+    let entry = this_computer(given_name(name), true, None);
+    let name = entry.name.clone();
+    let lock_out: Vec<ad4m_identity_core::KeyId> = lock_out
+        .iter()
+        .map(|k| ad4m_identity_core::KeyId::from(k.as_str()))
+        .collect();
+    // Before the stage the rotation makes: a custody epoch of this identity this computer lost
+    // (a first restore stopped, a file of the custody folder gone) is recovered here, the words
+    // checked first to make the identity's current master. "Replace master key", the way back
+    // on a linked computer, refuses this one: it is not linked yet.
+    let recovered = recover_lost_epoch(executor, vault, &did, &words).await;
+    // Read again, last before the rotation: choosing the devices takes a while, and this computer
+    // may have joined an identity meanwhile (a link finished in another window or app). The flow
+    // would refuse that only at the enrolment, after the rotation and the revoke are public.
+    match executor.status().await {
+        Ok(IdentityStatus {
+            did: Some(held), ..
+        }) => return answer(reply, Ok(failed(&ClientError::HasIdentity(held)))),
+        Ok(_) => {}
+        Err(e) => return answer(reply, Ok(failed(&ClientError::Rpc(e)))),
+    }
+    let mut finished = match recovered {
+        Ok(()) => flow.finish(&lock_out, since, entry.clone()).await,
+        Err(e) => Err(e),
+    };
+    // Set once the rotation is known to be published and the lock-out's revoke is not.
+    let mut replaced = false;
+    let restored = loop {
+        match finished {
+            Ok(restored) => break restored,
+            // The rotation is published and the lock-out's revoke is not: the flow holds the
+            // pending revoke and the words, so a retry takes only the `since`, which the person
+            // may correct, and enrols after the revoke.
+            Err(ClientError::RotatedNotRevoked { pending, cause }) => {
+                let named: Vec<(String, String)> = devices
+                    .iter()
+                    .filter_map(|d| Some((d.key_id.clone(), d.name.clone()?)))
+                    .collect();
+                let Some(since) =
+                    ask_retry_revoke(vault, address, rx, reply, &pending, &named, &cause, false)
+                        .await
+                else {
+                    return;
+                };
+                replaced = true;
+                finished = flow.revoke_locked_out(since, entry.clone()).await;
+            }
+            // This computer is not linked yet, so another restore is what revokes them.
+            Err(e) if replaced => {
+                let next = "Restore with your recovery phrase again to revoke them.";
+                return answer(reply, Ok(revoke_stopped(&e, next)));
+            }
+            Err(e) => return answer(reply, Ok(failed(&e))),
+        }
+    };
+    // Published from here: the identity is restored and the lock-out stands, whatever follows.
+    let revoked: Vec<String> = restored
+        .revoked
+        .iter()
+        .map(|k| k.as_str().to_string())
+        .collect();
+    let mut enrolled = restored.enrolled;
+    loop {
+        match enrolled {
+            Ok(enrolled) => {
+                finish_owed(executor, vault, &unlocking, &did).await;
+                let stopped = stopped_at_record(executor, &enrolled.record).await;
+                return answer(
+                    reply,
+                    Ok(Screen::Restored {
+                        note: handed_over(&enrolled.pushes, &enrolled.record, stopped),
+                        did: restored.did,
+                        name,
+                        key_id: enrolled.key_id.as_str().to_string(),
+                        revoked,
+                    }),
+                );
+            }
+            Err(e) => {
+                log::warn!("custody: restored, and this computer is not linked yet: {e}");
+                answer(
+                    reply,
+                    Ok(Screen::RestoreNotLinked {
+                        did: did.clone(),
+                        revoked: revoked.clone(),
+                        reason: after_publish(&e),
+                    }),
+                );
+            }
+        }
+        // The same flow links this computer again: it holds the words, which are not asked
+        // again, and refuses a second rotation.
+        loop {
+            match next_input(vault, address, rx, reply).await {
+                None => return,
+                Some(StepInput::TryAgain) => break,
+                Some(_) => answer(reply, Err(CustodyError::WrongInput)),
+            }
+        }
+        // The same words, checked again, recover an epoch lost since the rotation.
+        enrolled = match recover_lost_epoch(executor, vault, &did, &words).await {
+            Ok(()) => flow.enrol(entry.clone()).await,
+            Err(e) => Err(e),
+        };
+    }
+}
+
+// ─── remove the master key from this computer ────────────────────────────────────
+
+async fn run_remove_master(
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    let executor = match connect(address, vault).await {
+        Ok(e) => e,
+        Err(message) => return answer(reply, Ok(Screen::Failed { message })),
+    };
+    remove_master_on(&executor, vault, address, rx, reply).await
+}
+
+/// Forgets this computer's copy of the master key, once the record no longer lists it as
+/// holding one. Refused, with the key left where it is, while no other computer or phone of the
+/// identity keeps a copy. No unlock: forgetting a key needs none.
+async fn remove_master_on<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    let did = match identity_of(executor).await {
+        Ok(did) => did,
+        Err(screen) => return answer(reply, Ok(screen)),
+    };
+    let Some(scid) = ad4m_identity_core::scid_of(&did) else {
+        return answer(reply, Ok(failed(&ClientError::Vault(VaultError::NotFound))));
+    };
+    match vault.holds(scid) {
+        Ok(true) => {}
+        Err(e) => return answer(reply, Ok(failed(&ClientError::Vault(e)))),
+        Ok(false) => return answer(reply, Ok(failed(&ClientError::Vault(VaultError::NotFound)))),
+    }
+    // The client forgets no key of unknown index, and says nothing of it.
+    if let Some(refused) = unknown_key(vault, &did).await {
+        return answer(reply, Ok(refused));
+    }
+    answer(reply, Ok(Screen::RemoveMaster { error: None }));
+    loop {
+        let Some(input) = next_input(vault, address, rx, reply).await else {
+            return;
+        };
+        let StepInput::Remove = input else {
+            answer(reply, Err(CustodyError::WrongInput));
+            continue;
+        };
+        // The client forgets the kept key and owns the staged slot: a stage at or behind the log
+        // goes, one ahead of it (another app's rotation in flight) stays.
+        let screen = match remove_master(executor, &vault.unlocking(None), &did, &RANDOM).await {
+            // The client answers Ok for a key it left: removed only if it is gone.
+            Ok(_) => match vault.holds(scid) {
+                Ok(false) => Screen::MasterRemoved,
+                Ok(true) => Screen::Failed {
+                    message: STILL_KEPT.into(),
+                },
+                Err(e) => failed(&ClientError::Vault(e)),
+            },
+            // A call the executor or the store did not answer, the acknowledgement of a master
+            // key still waiting in the inbox among them: the client stops with the key in the
+            // vault, so the same screen asks again.
+            Err(e @ ClientError::Rpc(_))
+                if !names_no_store(&e) && matches!(vault.holds(scid), Ok(true)) =>
+            {
+                log::warn!("custody: the master key was not removed yet: {e}");
+                answer(
+                    reply,
+                    Ok(Screen::RemoveMaster {
+                        error: Some(REMOVE_UNFINISHED.into()),
+                    }),
+                );
+                continue;
+            }
+            Err(e) => failed(&e),
+        };
+        return answer(reply, Ok(screen));
     }
 }
 
@@ -3645,6 +5387,15 @@ mod tests {
         refuse_publish: Cell<bool>,
         /// A refusal every publish answers with, as a store that never takes this incept.
         refuse_for_good: RefCell<Option<(u16, String)>>,
+        /// A refusal every publish after the first `n` answers with, as a store that takes a
+        /// rotation and refuses the revoke on top of it.
+        refuse_after: RefCell<Option<(u32, u16, String)>>,
+        /// The events `refuse_after` refused with a `422`. The store refuses such an event each
+        /// time it is sent, so these stay refused when a test lifts `refuse_after`: the client
+        /// sends a kept event again before it builds on the log.
+        refused_events: RefCell<Vec<(Value, String)>>,
+        /// The log served from the `n`th publish on, answered once that publish is taken.
+        log_from: RefCell<Option<(u32, Value)>>,
         refuse_cosign: Cell<bool>,
         /// What `identity.status` answers as `store`: a trusted one unless a test says otherwise.
         store: RefCell<Value>,
@@ -3654,8 +5405,12 @@ mod tests {
         canned: RefCell<std::collections::HashMap<&'static str, Value>>,
         /// Every call by name, with its params, in order.
         seen: RefCell<Vec<(String, Value)>>,
+        /// The log whose identity's record a `identity.recordPut` keeps: the record put is what
+        /// `identity.record` answers next, with the store's receipt
+        /// ([`FakeExecutor::keep_puts`]). `None`: a put answers 404.
+        keeps_record: RefCell<Option<Vec<Event>>>,
         /// Once the key's method is called, the method named beside it answers its value.
-        then: RefCell<std::collections::HashMap<&'static str, (&'static str, Value)>>,
+        then: RefCell<std::collections::HashMap<&'static str, Vec<(&'static str, Value)>>>,
         /// What a method refuses with, by name, ahead of anything it would answer.
         refusals: RefCell<std::collections::HashMap<&'static str, (u16, &'static str)>>,
         /// How long a method takes to answer, by name.
@@ -3681,12 +5436,16 @@ mod tests {
                 held: RefCell::new(None),
                 refuse_publish: Cell::new(false),
                 refuse_for_good: RefCell::new(None),
+                refuse_after: RefCell::new(None),
+                refused_events: RefCell::new(Vec::new()),
+                log_from: RefCell::new(None),
                 refuse_cosign: Cell::new(false),
                 store: RefCell::new(json!({ "url": "https://store.example", "trusted": true })),
                 publishes: Cell::new(0),
                 calls: Cell::new(0),
                 canned: RefCell::new(Default::default()),
                 seen: RefCell::new(Vec::new()),
+                keeps_record: RefCell::new(None),
                 then: RefCell::new(Default::default()),
                 refusals: RefCell::new(Default::default()),
                 delays: RefCell::new(Default::default()),
@@ -3704,10 +5463,34 @@ mod tests {
             self.canned.borrow_mut().insert(method, value);
         }
 
+        /// This executor's key id in the log and its signing seed: `d2` of `log_with_d2` when a canned
+        /// status says so ([`joined_executor`]), else `d1`.
+        fn own_device(&self) -> (&'static str, u8) {
+            match self.canned.borrow().get("identity.status") {
+                Some(status) if status["keyId"] == "d2" => ("d2", 4),
+                _ => ("d1", 2),
+            }
+        }
+
+        /// A `identity.recordPut` of the record of `events`' identity is kept, as the executor
+        /// and the store keep it: an envelope sent with an empty `sig` is signed by `d1`, the
+        /// executor's device key in [`executor_with`]'s log; `identity.record` answers it from
+        /// then on, its receipt signed by [`store_key`] at the log's head; the put answers its
+        /// version. So a flow that writes twice reads its own first write.
+        fn keep_puts(&self, events: &[Event]) {
+            *self.keeps_record.borrow_mut() = Some(events.to_vec());
+            // A record key the client drew opens only with `d1`'s secret, not a fixed answer.
+            self.canned.borrow_mut().remove("identity.unwrapRecordKey");
+        }
+
         /// Once `when` is called, `method` answers `value` (an `identity.acceptJoin` that lets the
         /// executor join, say).
         fn answer_after(&self, when: &'static str, method: &'static str, value: Value) {
-            self.then.borrow_mut().insert(when, (method, value));
+            self.then
+                .borrow_mut()
+                .entry(when)
+                .or_default()
+                .push((method, value));
         }
 
         /// `method` refuses with `code` and `message` from now on.
@@ -3740,7 +5523,7 @@ mod tests {
                 tokio::time::sleep(delay).await;
             }
             let then = self.then.borrow_mut().remove(method);
-            if let Some((next, value)) = then {
+            for (next, value) in then.into_iter().flatten() {
                 self.canned.borrow_mut().insert(next, value);
             }
             if let Some((code, message)) = self.refusals.borrow().get(method) {
@@ -3748,6 +5531,17 @@ mod tests {
                     code: *code,
                     message: message.to_string(),
                 });
+            }
+            // The key index lists master #0 of `log_with_d2`'s words alone, so an owner a test
+            // cans is the answer for that key: any other, a rotation's next master among them, is
+            // in no log.
+            if method == "identity.keyOwner" {
+                let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+                let m0 = Signer::key(&words::master_key(&seed, 0).unwrap());
+                let canned = self.canned.borrow().get(method).cloned();
+                return Ok(canned
+                    .filter(|_| p["key"] == json!(m0))
+                    .unwrap_or(Value::Null));
             }
             if let Some(value) = self.canned.borrow().get(method) {
                 return Ok(value.clone());
@@ -3777,9 +5571,101 @@ mod tests {
                     cosign(&mut event, "d1", &self.device).unwrap();
                     Ok(serde_json::to_value(&event).unwrap())
                 }
+                "identity.unwrapRecordKey" if self.keeps_record.borrow().is_some() => {
+                    let events = self.keeps_record.borrow().clone().unwrap();
+                    let secret =
+                        ad4m_identity_core::X25519Secret::from(crate::keylog::tests::D1_ENC_SECRET);
+                    let key = ad4m_identity_core::record::unwrap_key(
+                        p["wrapped"].as_str().unwrap(),
+                        &events[0].scid,
+                        &secret,
+                    )
+                    // A key wrapped for another device: refused, as the executor refuses it.
+                    .map_err(|e| RpcError {
+                        code: 400,
+                        message: e.to_string(),
+                    })?;
+                    Ok(json!({ "key": bs58::encode(*key).into_string() }))
+                }
+                "identity.recordPut" if self.keeps_record.borrow().is_some() => {
+                    // At the log as it is now: the one served, when a test serves one, else the
+                    // one `keep_puts` was given.
+                    let events: Vec<Event> = match self.canned.borrow().get("identity.log") {
+                        Some(log) => log["events"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|e| Event::from_json(e).unwrap())
+                            .collect(),
+                        None => self.keeps_record.borrow().clone().unwrap(),
+                    };
+                    let chain = ad4m_identity_core::fold(&events).unwrap();
+                    let mut sealed: ad4m_identity_core::record::SealedRecord =
+                        serde_json::from_value(p["record"].clone()).unwrap();
+                    if sealed.sig.is_empty() {
+                        let own = KeySigner::new(&[self.own_device().1; 32], 0);
+                        ad4m_identity_core::record::sign_envelope(&chain, &mut sealed, &own)
+                            .unwrap();
+                    }
+                    let receipt = ad4m_identity_core::record::sign_receipt(
+                        chain.id(),
+                        &sealed,
+                        &chain.head(),
+                        CLOCK.now(),
+                        &store_key(),
+                    )
+                    .unwrap();
+                    self.answer(
+                        "identity.record",
+                        json!({ "record": sealed, "receipt": receipt }),
+                    );
+                    // As the executor: the store's answer with the envelope's signature.
+                    Ok(json!({
+                        "version": sealed.version, "sig": sealed.sig, "receipt": receipt,
+                    }))
+                }
+                // As the executor: its device key about its own key id ([`Self::own_device`]).
+                // That key is the log's when puts are kept, else the one it co-signs with.
+                "identity.signHolderFact" if self.held.borrow().is_some() => {
+                    let scid = self.held.borrow().clone().unwrap();
+                    let kept = p["masterIndex"].as_u64().map(|n| u32::try_from(n).unwrap());
+                    let n = p["n"].as_u64().unwrap();
+                    let (key_id, seed) = self.own_device();
+                    let mut fact =
+                        ad4m_identity_core::record::HolderFact::unsigned(&scid, key_id, kept, n);
+                    let bytes = fact.signing_bytes().unwrap();
+                    let sig = if self.keeps_record.borrow().is_some() {
+                        Signer::sign(&KeySigner::new(&[seed; 32], 0), &bytes)
+                    } else {
+                        Signer::sign(&self.device, &bytes)
+                    };
+                    // A proof value: base58btc multibase.
+                    fact.sig = format!("z{}", bs58::encode(sig).into_string());
+                    Ok(serde_json::to_value(&fact).unwrap())
+                }
                 "identity.publish" => {
                     if let Some((code, message)) = self.refuse_for_good.borrow().clone() {
                         return Err(RpcError { code, message });
+                    }
+                    let refused = self
+                        .refused_events
+                        .borrow()
+                        .iter()
+                        .find(|(event, _)| *event == p["events"][0])
+                        .map(|(_, message)| message.clone());
+                    if let Some(message) = refused {
+                        return Err(RpcError { code: 422, message });
+                    }
+                    if let Some((n, code, message)) = self.refuse_after.borrow().clone() {
+                        if self.publishes.get() >= n {
+                            if code == 422 {
+                                let event = p["events"][0].clone();
+                                self.refused_events
+                                    .borrow_mut()
+                                    .push((event, message.clone()));
+                            }
+                            return Err(RpcError { code, message });
+                        }
                     }
                     if self.refuse_publish.replace(false) {
                         return Err(RpcError {
@@ -3790,6 +5676,11 @@ mod tests {
                     let event = Event::from_json(&p["events"][0]).unwrap();
                     self.events.borrow_mut().push(p["events"][0].clone());
                     self.publishes.set(self.publishes.get() + 1);
+                    if let Some((n, log)) = self.log_from.borrow().clone() {
+                        if self.publishes.get() >= n {
+                            self.canned.borrow_mut().insert("identity.log", log);
+                        }
+                    }
                     *self.held.borrow_mut() = Some(event.scid.clone());
                     // A canned log grows with what is published to it, as the store's would: the
                     // client refuses a log that lacks an event it has had published.
@@ -3951,6 +5842,20 @@ mod tests {
         ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
             self.inner.claim_secret(n, b)
         }
+        fn put_tagged(
+            &self,
+            n: &str,
+            b: &[u8],
+            tag: &crate::store::ItemTag,
+        ) -> Result<(), VaultError> {
+            self.inner.put_tagged(n, b, tag)
+        }
+        fn tag_of(&self, n: &str) -> Result<Option<crate::store::ItemTag>, VaultError> {
+            self.inner.tag_of(n)
+        }
+        fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
+            self.inner.rename(from, to)
+        }
     }
 
     /// A state read whose keychain half waits in an unlock prompt leaves the custody task free: a
@@ -3969,7 +5874,13 @@ mod tests {
         ));
         let executor = ViaExecutor::new(FakeExecutor::new());
         confirmed(41)
-            .finish(&executor, &vault.unlocking(None))
+            .finish(
+                &executor,
+                &vault.unlocking(None),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await
             .expect("create");
         fn let_through(open: &(std::sync::Mutex<bool>, std::sync::Condvar)) {
@@ -4094,6 +6005,23 @@ mod tests {
             self.block.enter();
             self.inner.claim_secret(n, b)
         }
+        fn put_tagged(
+            &self,
+            n: &str,
+            b: &[u8],
+            tag: &crate::store::ItemTag,
+        ) -> Result<(), VaultError> {
+            self.block.enter();
+            self.inner.put_tagged(n, b, tag)
+        }
+        fn tag_of(&self, n: &str) -> Result<Option<crate::store::ItemTag>, VaultError> {
+            self.block.enter();
+            self.inner.tag_of(n)
+        }
+        fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
+            self.block.enter();
+            self.inner.rename(from, to)
+        }
     }
 
     struct ManualClock(std::sync::atomic::AtomicU64);
@@ -4161,7 +6089,13 @@ mod tests {
                             CHEAP,
                         ));
                         confirmed(41)
-                            .finish(&executor, &vault.unlocking(None))
+                            .finish(
+                                &executor,
+                                &vault.unlocking(None),
+                                this_computer(None, true, Some(0)),
+                                &CLOCK,
+                                &RANDOM,
+                            )
                             .await
                             .expect("create");
                         let (address, _, _, _, _) = opened();
@@ -4361,7 +6295,13 @@ mod tests {
         executor.rpc().refuse_publish.set(true);
         let vault = open_vault(dir.path());
         let failed_create = confirmed(21)
-            .finish(&executor, &vault.unlocking(pass()))
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await;
         assert!(
             matches!(&failed_create, Err(ClientError::Rpc(e)) if e.code == 503),
@@ -4378,7 +6318,13 @@ mod tests {
 
         // Other words are refused while it is pending, in words a person reads.
         let other = confirmed(22)
-            .finish(&executor, &vault.unlocking(pass()))
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await;
         let Err(e @ ClientError::CreatePending(did)) = &other else {
             panic!("{other:?}");
@@ -4425,7 +6371,13 @@ mod tests {
         let executor = ViaExecutor::new(FakeExecutor::new());
         let vault = open_vault(dir.path());
         let created = confirmed(23)
-            .finish(&executor, &vault.unlocking(pass()))
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await
             .unwrap();
         assert!(vault.pending_incepts().unwrap().is_empty());
@@ -4483,6 +6435,7 @@ mod tests {
             input,
             StepInput::Revoke {
                 passphrase: None,
+                rotate: false,
                 since: Some(1_700_000_000_000)
             }
         ));
@@ -4516,7 +6469,7 @@ mod tests {
         assert_eq!(screen["positions"][1], 11);
         let public = serde_json::to_value(CustodyPublic {
             did: Some("did:scid:coasys:1:Qm".into()),
-            holds_master: Some(HoldsMaster { index: 0 }),
+            holds_master: Some(HoldsMaster { index: Some(0) }),
             unlock: "passphrase",
             blocked: Some(NO_STORE.into()),
             devices: vec![DeviceName {
@@ -4924,7 +6877,13 @@ mod tests {
         let vault = open_vault(dir.path());
         executor.rpc().refuse_publish.set(true);
         let _ = confirmed(31)
-            .finish(&executor, &vault.unlocking(pass()))
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await;
         let scid = vault.pending_incepts().unwrap()[0].scid.clone();
 
@@ -4945,7 +6904,13 @@ mod tests {
         *executor.rpc().refuse_for_good.borrow_mut() =
             Some((409, "conflict: the store's head is seq 2 (h)".into()));
         let _ = confirmed(32)
-            .finish(&executor, &vault.unlocking(pass()))
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await;
         let scid = vault.pending_incepts().unwrap()[0].scid.clone();
         let did = did_of(&scid);
@@ -4981,7 +6946,13 @@ mod tests {
         *executor.rpc().refuse_for_good.borrow_mut() =
             Some((409, "key-taken: z6Mk sits in a log".into()));
         let _ = confirmed(33)
-            .finish(&executor, &vault.unlocking(pass()))
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some(0)),
+                &CLOCK,
+                &RANDOM,
+            )
             .await;
 
         // Cancelled on the refusal screen: the incept is still kept.
@@ -5099,8 +7070,8 @@ mod tests {
             panic!("expected the confirm screen");
         };
         let answers = [
-            words[positions[0] - 1].clone(),
-            words[positions[1] - 1].clone(),
+            words[positions[0] - 1].clone().into(),
+            words[positions[1] - 1].clone().into(),
         ];
         let next = window.step(StepInput::Words { answers }).await;
         assert!(matches!(next, Screen::SetPassphrase { .. }), "{next:?}");
@@ -5168,14 +7139,11 @@ mod tests {
         listed: Option<String>,
     ) -> (ViaExecutor<WithEncKey<FakeExecutor>>, String) {
         use ad4m_identity_client::EncKey;
-        use ad4m_identity_core::inbox::{seal, sign_payload, InboxAddress, InboxBody};
-        use ad4m_identity_core::link::SignedBy;
         let d2 = KeySigner::new(&[4u8; 32], 0);
         let device_key = Signer::key(&d2);
         let custody = CustodyEncKey::for_device(vault.shared_store(), device_key.as_str()).unwrap();
         let enc = listed.unwrap_or_else(|| custody.enc().as_str().to_string());
         let (events, _) = crate::keylog::tests::log_with_d2_enc(true, enc.clone());
-        let chain = ad4m_identity_core::fold(&events).unwrap();
         let scid = events[0].scid.clone();
         let fake = FakeExecutor {
             device: d2,
@@ -5196,19 +7164,40 @@ mod tests {
             }),
         );
         fake.answer("identity.log", log_answer(&events));
-        let master = words::master_key(&words::seed(&words::from_entropy(&[41u8; 16])), 0).unwrap();
+        fake.answer("identity.inboxSealed", sealed_master(&events, &enc, 0));
+        // An acknowledged message is gone from the store.
+        fake.answer("identity.inboxAck", json!({}));
+        fake.answer_after("identity.inboxAck", "identity.inboxSealed", json!([]));
+        let adapter = WithEncKey::new(fake, Box::new(custody), Box::new(SystemClock));
+        (ViaExecutor::new(adapter), scid)
+    }
+
+    /// A sealed inbox holding master #`index` of the words of `log_with_d2`, as `m1`, sealed to
+    /// `d2`'s `enc` key and signed by that master: #0 at the incept, a later one at the head of
+    /// `events`.
+    fn sealed_master(events: &[Event], enc: &str, index: u32) -> Value {
+        use ad4m_identity_core::inbox::{seal, sign_payload, InboxAddress, InboxBody};
+        use ad4m_identity_core::link::SignedBy;
+        let chain = ad4m_identity_core::fold(events).unwrap();
+        let scid = events[0].scid.clone();
+        let master =
+            words::master_key(&words::seed(&words::from_entropy(&[41u8; 16])), index).unwrap();
+        let kel_seq = match index {
+            0 => 0,
+            _ => events.last().unwrap().seq,
+        };
         let payload = sign_payload(
-            device_key,
+            Signer::key(&KeySigner::new(&[4u8; 32], 0)),
             InboxBody::Master {
                 did: did_of(&scid),
-                index: 0,
+                index,
                 secret: bs58::encode(master.to_bytes()).into_string().into(),
             },
             CLOCK.now(),
             SignedBy {
-                key_id: "m0".into(),
-                kel_seq: 0,
-                kel_hash: chain.hash_at(0).unwrap().clone(),
+                key_id: format!("m{index}").as_str().into(),
+                kel_seq,
+                kel_hash: chain.hash_at(kel_seq).unwrap().clone(),
             },
             &master,
         )
@@ -5218,25 +7207,17 @@ mod tests {
             key_id: "d2".into(),
         };
         let sealed = seal(
-            &ad4m_identity_core::Multikey::from(enc.as_str()),
+            &ad4m_identity_core::Multikey::from(enc),
             &address,
             None,
             &payload,
             &mut rand_core::OsRng,
         )
         .unwrap();
-        fake.answer(
-            "identity.inboxSealed",
-            json!([{
-                "id": "m1", "sealed": sealed, "scid": scid, "keyId": "d2",
-                "storedAt": 0, "expires": CLOCK.now() + 300,
-            }]),
-        );
-        // An acknowledged message is gone from the store.
-        fake.answer("identity.inboxAck", json!({}));
-        fake.answer_after("identity.inboxAck", "identity.inboxSealed", json!([]));
-        let adapter = WithEncKey::new(fake, Box::new(custody), Box::new(SystemClock));
-        (ViaExecutor::new(adapter), scid)
+        json!([{
+            "id": "m1", "sealed": sealed, "scid": scid, "keyId": "d2",
+            "storedAt": 0, "expires": CLOCK.now() + 300,
+        }])
     }
 
     /// Gives [`joined_executor`]'s identity a private record that lists `d2`, keeping no master
@@ -5244,6 +7225,13 @@ mod tests {
     fn list_d2(executor: &ViaExecutor<WithEncKey<FakeExecutor>>) {
         let fake = executor.rpc().rpc();
         fake.stores_records.set(true);
+        // The executor signs this computer's holder fact, which the record write carries.
+        *fake.held.borrow_mut() = Some(
+            fake.canned.borrow()["identity.log"]["events"][0]["scid"]
+                .as_str()
+                .unwrap()
+                .to_string(),
+        );
         let log = fake.canned.borrow()["identity.log"]["events"].clone();
         let events: Vec<Event> = log
             .as_array()
@@ -7090,6 +9078,42 @@ mod tests {
         assert!(!vault.holds(&scid).unwrap());
     }
 
+    /// A take whose holder mark cannot be written keeps the mark owed and the message: each later
+    /// state read writes it again, and the message is acknowledged once the record says so.
+    #[tokio::test]
+    async fn a_holder_mark_that_failed_is_written_again_by_a_later_state_read() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        list_d2(&executor);
+        let fake = executor.rpc().rpc();
+
+        fake.refuse("identity.recordPut", 503, "the store is not answering");
+
+        public_state_on(Some(&executor), &vault).await;
+        assert!(vault.holds(&scid).unwrap(), "the key was taken");
+        let first = fake.called("identity.recordPut").len();
+        assert!(first > 0, "the take tried to mark this computer");
+
+        let public = public_state_on(Some(&executor), &vault).await;
+        assert!(public.master_waiting);
+        assert!(
+            fake.called("identity.recordPut").len() > first,
+            "the mark was dropped after one attempt"
+        );
+        assert!(fake.called("identity.inboxAck").is_empty());
+
+        fake.refusals.borrow_mut().remove("identity.recordPut");
+        let public = public_state_on(Some(&executor), &vault).await;
+        assert!(!public.master_waiting);
+        let written = record::read(&executor, &vault.unlocking(None), &did_of(&scid))
+            .await
+            .unwrap()
+            .unwrap();
+        let own = &written.record.devices["d2"];
+        assert_eq!((own.holds_master, own.master_index), (Holds::Yes, Some(0)));
+        assert_eq!(fake.called("identity.inboxAck").len(), 1);
+    }
+
     #[tokio::test]
     async fn a_master_key_taken_into_a_sealed_store_gets_a_passphrase_first() {
         let dir = tempfile::tempdir().unwrap();
@@ -7218,7 +9242,7 @@ mod tests {
             };
             for (kind, answered) in [("send-master", sent), ("confirm-revoke", revoked)] {
                 assert_eq!(
-                    request_answered(kind, "Phone".into(), &answered),
+                    request_answered(kind, "Phone".into(), answered, Vec::new(), false).0,
                     Screen::RequestAnswered {
                         kind,
                         device: "Phone".into(),
@@ -7347,8 +9371,13 @@ mod tests {
 
     impl rand_core::CryptoRng for Fixed {}
 
-    /// `identity.log`'s answer for the identity `events` make, its head signed by the store key
-    /// `[9u8; 32]`: the reader trusts it for the record's receipt as for the head.
+    /// The store's head key in [`log_answer`], which signs the record's receipts.
+    fn store_key() -> KeySigner {
+        KeySigner::new(&[9u8; 32], 0)
+    }
+
+    /// `identity.log`'s answer for the identity `events` make, its head signed by
+    /// [`store_key`]: the reader trusts it for the record's receipt as for the head.
     fn log_answer(events: &[Event]) -> Value {
         let scid = &events[0].scid;
         let json_events: Vec<Value> = events
@@ -7356,7 +9385,7 @@ mod tests {
             .map(|e| serde_json::to_value(e).unwrap())
             .collect();
         let seq = ad4m_identity_core::fold(events).unwrap().head().seq;
-        let store = KeySigner::new(&[9u8; 32], 0);
+        let store = store_key();
         json!({
             "did": did_of(scid), "events": json_events, "fork": null,
             "head": {
@@ -7366,8 +9395,10 @@ mod tests {
         })
     }
 
-    /// An executor that is device `d1` of the identity `events` make, answering its log and
-    /// `record` sealed to the log's readers, as the store would.
+    /// An executor that is device `d1` of the identity `events` make (a log of
+    /// [`crate::keylog::tests::log_with_d2`]), answering its log with the store's signed head and
+    /// `record` sealed to the log's readers and signed by `d1`, with the store's receipt, as the
+    /// store would.
     fn executor_with(
         events: &[Event],
         record: &ad4m_identity_core::record::PrivateRecord,
@@ -7376,7 +9407,7 @@ mod tests {
         let executor = ViaExecutor::new(FakeExecutor::new());
         *executor.rpc().held.borrow_mut() = Some(scid.clone());
         let chain = ad4m_identity_core::fold(events).unwrap();
-        let store = KeySigner::new(&[9u8; 32], 0);
+        let store = store_key();
         executor.rpc().answer("identity.log", log_answer(events));
         // `d1`, the executor's device key in `log_with_d2`, signs the envelope.
         let d1 = KeySigner::new(&[2u8; 32], 0);
@@ -7399,6 +9430,8 @@ mod tests {
             "identity.unwrapRecordKey",
             json!({ "key": bs58::encode([7u8; 32]).into_string() }),
         );
+        // Nothing waits in this computer's inbox, which a removal reads.
+        executor.rpc().answer("identity.inbox", json!([]));
         (executor, did_of(&scid))
     }
 
@@ -7411,8 +9444,32 @@ mod tests {
             address: None,
             runs_executor: true,
             holds_master: Holds::No,
+            master_index: None,
             operator: None,
+            holder_fact: None,
         }
+    }
+
+    /// `entry` with the holder fact device `key_id` (signing key `[seed; 32]`) wrote of `scid`: it
+    /// keeps master `index`.
+    fn by_own_word(
+        mut entry: DeviceEntry,
+        scid: &str,
+        key_id: &str,
+        seed: u8,
+        index: u32,
+    ) -> DeviceEntry {
+        let mut fact =
+            ad4m_identity_core::record::HolderFact::unsigned(scid, key_id, Some(index), 1);
+        let sig = Signer::sign(
+            &KeySigner::new(&[seed; 32], 0),
+            &fact.signing_bytes().unwrap(),
+        );
+        fact.sig = format!("z{}", bs58::encode(sig).into_string());
+        entry.holds_master = Holds::Yes;
+        entry.master_index = Some(index);
+        entry.holder_fact = Some(fact);
+        entry
     }
 
     /// A record that lies about `d3`: it calls it "Printer", a device without the master key.
@@ -7575,12 +9632,46 @@ mod tests {
         assert!(may_hold_master(&executor, "did:scid:coasys:1:Qm", "d2").await);
         let confirm = serde_json::to_value(Screen::RevokeConfirm {
             key_id: "d2".into(),
+            name: Some("Test laptop".into()),
             may_hold_master: true,
+            rotate: true,
             passphrase: false,
             error: None,
         })
         .unwrap();
         assert_eq!(confirm["mayHoldMaster"], true);
+        assert_eq!(confirm["rotate"], true);
+        assert_eq!(confirm["name"], "Test laptop");
+    }
+
+    #[test]
+    fn a_refused_revoke_is_said_in_words_never_as_the_executors_error() {
+        let raw = "executor: 400: invalid: since";
+        let said = not_revoked_reason(raw);
+        assert_eq!(
+            said,
+            "That time was not accepted. Pick a time after the device was linked."
+        );
+        assert!(said.ends_with('.') && !said.contains("executor"), "{said}");
+        assert_eq!(
+            not_revoked_reason("executor: 503: busy"),
+            "The revoke was not accepted. Try again."
+        );
+        assert_eq!(
+            not_revoked_reason("since is later than now"),
+            "That time is in the future. Pick a time that has passed."
+        );
+    }
+
+    #[test]
+    fn a_device_is_named_by_the_record_when_it_names_one() {
+        let names = vec![
+            ("d1".to_string(), "Test laptop".to_string()),
+            ("d2".to_string(), "  ".to_string()),
+        ];
+        assert_eq!(name_in(&names, "d1").as_deref(), Some("Test laptop"));
+        assert_eq!(name_in(&names, "d2"), None);
+        assert_eq!(name_in(&names, "d3"), None);
     }
 
     /// An unlink opens on its own confirm screen, and this computer cannot unlink its own key.
@@ -7659,6 +9750,7 @@ mod tests {
                 window
                     .step(StepInput::Revoke {
                         passphrase: Some(PASSPHRASE.into()),
+                        rotate: false,
                         since: None,
                     })
                     .await
@@ -7781,7 +9873,7 @@ mod tests {
         let (executor, scid) = joined_executor(&vault, None);
         list_d2(&executor);
         let public = public_state_on(Some(&executor), &vault).await;
-        assert_eq!(public.holds_master, Some(HoldsMaster { index: 0 }));
+        assert_eq!(public.holds_master, Some(HoldsMaster { index: Some(0) }));
         assert_eq!(held_sealed(&vault, &scid).unwrap(), Some(false));
         assert!(!public.master_waiting);
         assert!(!public.enc_mismatch);
@@ -7932,5 +10024,3041 @@ mod tests {
                 "needsAccept": true, "accepted": false, "confirmed": true,
             })
         );
+    }
+
+    #[test]
+    fn the_word_steps_cross_ipc_in_their_wire_form_and_never_print_the_words() {
+        for (text, step) in [
+            (r#"{"kind":"replace-master"}"#, IdentityStep::ReplaceMaster),
+            (r#"{"kind":"restore"}"#, IdentityStep::Restore),
+            (r#"{"kind":"remove-master"}"#, IdentityStep::RemoveMaster),
+        ] {
+            assert_eq!(serde_json::from_str::<IdentityStep>(text).unwrap(), step);
+        }
+        let phrase = phrase_of(41);
+        for (text, debug) in [
+            (
+                json!({ "kind": "twelve-words", "words": phrase }).to_string(),
+                "twelve-words",
+            ),
+            (
+                r#"{"kind":"lock-out","keyIds":["d2"],"name":"Laptop"}"#.into(),
+                "lock-out",
+            ),
+            (r#"{"kind":"remove"}"#.into(), "remove"),
+        ] {
+            let input: StepInput = serde_json::from_str(&text).unwrap();
+            let printed = format!("{input:?}");
+            assert!(printed.contains(debug), "{printed}");
+            for word in phrase.split(' ') {
+                assert!(!printed.contains(word), "{printed}");
+            }
+        }
+        let StepInput::LockOut {
+            key_ids,
+            name,
+            since,
+        } = serde_json::from_str(r#"{"kind":"lock-out","keyIds":["d2"],"name":"Laptop"}"#).unwrap()
+        else {
+            panic!("expected lock-out");
+        };
+        assert_eq!(
+            (key_ids, name, since),
+            (vec!["d2".to_string()], Some("Laptop".into()), None)
+        );
+        // The time the locked-out devices stopped being trusted, and the retry's.
+        let StepInput::LockOut { since, .. } =
+            serde_json::from_str(r#"{"kind":"lock-out","keyIds":["d2"],"since":1700000000000}"#)
+                .unwrap()
+        else {
+            panic!("expected lock-out");
+        };
+        assert_eq!(since, Some(1_700_000_000_000));
+        let retry: StepInput =
+            serde_json::from_str(r#"{"kind":"retry-revoke","since":1700000000000}"#).unwrap();
+        assert!(matches!(
+            retry,
+            StepInput::RetryRevoke {
+                since: Some(1_700_000_000_000)
+            }
+        ));
+        let retry: StepInput = serde_json::from_str(r#"{"kind":"retry-revoke"}"#).unwrap();
+        assert!(matches!(retry, StepInput::RetryRevoke { since: None }));
+        // A revoke from a window that offers no choice replaces nothing.
+        let input: StepInput = serde_json::from_str(r#"{"kind":"revoke"}"#).unwrap();
+        assert!(matches!(input, StepInput::Revoke { rotate: false, .. }));
+        let input: StepInput = serde_json::from_str(r#"{"kind":"revoke","rotate":true}"#).unwrap();
+        assert!(matches!(input, StepInput::Revoke { rotate: true, .. }));
+        let screen = serde_json::to_value(Screen::RestoreDevices {
+            did: "did:scid:x".into(),
+            devices: vec![RestoreDevice {
+                key_id: "d2".into(),
+                name: Some("Phone".into()),
+                kind: None,
+                lock_out: true,
+            }],
+            note: None,
+        })
+        .unwrap();
+        assert_eq!(screen["screen"], "restore-devices");
+        assert_eq!(
+            (
+                &screen["devices"][0]["keyId"],
+                &screen["devices"][0]["lockOut"]
+            ),
+            (&json!("d2"), &json!(true))
+        );
+        let screen = serde_json::to_value(Screen::EnterWords {
+            purpose: "replace",
+            error: None,
+            position: None,
+        })
+        .unwrap();
+        assert_eq!(
+            (&screen["screen"], &screen["purpose"]),
+            (&json!("enter-words"), &json!("replace"))
+        );
+        let restored = Screen::Restored {
+            did: "did:scid:x".into(),
+            name: "Laptop".into(),
+            key_id: "d3".into(),
+            revoked: vec!["d1".into()],
+            note: None,
+        };
+        let screen = serde_json::to_value(&restored).unwrap();
+        assert_eq!(
+            (&screen["screen"], &screen["keyId"]),
+            (&json!("restored"), &json!("d3"))
+        );
+        assert_eq!(
+            serde_json::to_value(Screen::MasterRemoved).unwrap()["screen"],
+            "master-removed"
+        );
+        let replaced = Screen::MasterReplaced {
+            index: 1,
+            revoked: vec![],
+            note: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&replaced).unwrap()["screen"],
+            "master-replaced"
+        );
+        for done in [replaced, restored, Screen::MasterRemoved] {
+            assert_eq!(done.outcome(), Some(StepOutcome::Done), "{done:?}");
+        }
+        for open in [
+            Screen::EnterWords {
+                purpose: "replace",
+                error: None,
+                position: None,
+            },
+            Screen::RemoveMaster { error: None },
+        ] {
+            assert_eq!(open.outcome(), None, "{open:?}");
+        }
+    }
+
+    #[test]
+    fn a_refused_word_is_named_by_its_place_and_never_by_what_was_typed() {
+        let phrase = phrase_of(41);
+        let mut typed: Vec<String> = phrase.split(' ').map(str::to_string).collect();
+        let real = typed[2].clone();
+        // One letter off: the word list's nearest word is the real one.
+        typed[2] = format!("{}q", &real[..real.len() - 1]);
+        let e = words::parse(&typed.join(" ")).unwrap_err();
+        let (message, position) = words_refused(&e);
+        assert_eq!(position, Some(3));
+        assert!(message.contains("Word 3"), "{message}");
+        assert!(
+            !message.contains(&typed[2]) && !message.contains(&real),
+            "{message}"
+        );
+        let Screen::Failed { message } = failed(&ClientError::Words(e)) else {
+            panic!("expected a failure");
+        };
+        assert!(
+            !message.contains(&typed[2]) && !message.contains(&real),
+            "{message}"
+        );
+        let short = words::parse("abandon ability").unwrap_err();
+        assert!(words_refused(&short).0.contains("2 words"));
+    }
+
+    #[test]
+    fn a_count_refusal_says_word_for_one_and_words_for_more() {
+        let count = |typed: &str| words_refused(&words::parse(typed).unwrap_err()).0;
+        assert_eq!(
+            count("abandon"),
+            "That's 1 word. Enter all 12 words in order."
+        );
+        assert_eq!(
+            count("abandon ability"),
+            "That's 2 words. Enter all 12 words in order."
+        );
+        assert_eq!(
+            count(&["abandon"; 13].join(" ")),
+            "That's 13 words. Enter all 12 words in order."
+        );
+    }
+
+    /// The 12 words of `entropy`, as a person types them.
+    fn phrase_of(entropy: u8) -> String {
+        words::from_entropy(&[entropy; 16]).words().join(" ")
+    }
+
+    /// A fake executor behind the custody enc adapter, as [`connect`] puts it.
+    type Adapted = ViaExecutor<WithEncKey<FakeExecutor>>;
+
+    /// `fake` behind the custody enc adapter, with an enc key of its own and nothing in its
+    /// sealed inbox: the adapter answers the master key waiting and the inbox from that.
+    fn adapted(fake: FakeExecutor) -> Adapted {
+        fake.answer("identity.inboxSealed", json!([]));
+        let enc = ad4m_identity_client::SoftEncKey::new(ad4m_identity_core::X25519Secret::from(
+            [8u8; 32],
+        ));
+        ViaExecutor::new(WithEncKey::new(fake, Box::new(enc), Box::new(SystemClock)))
+    }
+
+    /// An executor that speaks for the identity `events` make (this computer its `d1`) and serves
+    /// that log, with no record, no request and nothing in the inbox.
+    fn executor_of(events: &[Event]) -> Adapted {
+        let fake = FakeExecutor::new();
+        let scid = events[0].scid.clone();
+        fake.answer(
+            "identity.log",
+            json!({ "did": did_of(&scid), "events": events, "head": null, "fork": null }),
+        );
+        fake.answer("identity.record", Value::Null);
+        fake.answer("identity.requests", json!([]));
+        *fake.held.borrow_mut() = Some(scid);
+        adapted(fake)
+    }
+
+    /// Master `index` of the words of `log_with_d2`, kept in `vault`.
+    fn keep_master(vault: &DesktopVault, scid: &str, index: u32) {
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let key = words::master_key(&seed, index).unwrap();
+        Vault::store_master(
+            &vault.unlocking(None),
+            scid,
+            index,
+            Secret::new(key.to_bytes()),
+        )
+        .unwrap();
+    }
+
+    /// A take after a rotation, with the record's recovery key still attested by the replaced
+    /// master ([`Taken::record_pending`]): the master just taken re-attests it and writes the
+    /// mark, and only then is the message acknowledged. While that write fails, the message stays.
+    #[tokio::test]
+    async fn a_take_whose_record_mark_is_owed_is_completed_by_the_master() {
+        use ad4m_identity_client::EncKey;
+        use ad4m_identity_core::record as core_record;
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        let fake = executor.rpc().rpc();
+        let events: Vec<Event> = fake.canned.borrow()["identity.log"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| Event::from_json(e).unwrap())
+            .collect();
+        // The record as written before the rotation: its recovery key attested by master #0.
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let first_master = KeySigner::new(&words::master_key(&seed, 0).unwrap().to_bytes(), 0);
+        let recovery = core_record::attest_recovery_key(
+            &chain,
+            ad4m_identity_core::x25519_multikey_of(&ad4m_identity_core::X25519Secret::from(
+                [9u8; 32],
+            )),
+            &core_record::Seen::default(),
+            &first_master,
+        )
+        .unwrap();
+        let mut record = core_record::PrivateRecord::default();
+        record.devices.insert("d2".into(), named("Laptop"));
+        let sealed = core_record::seal_record(
+            &chain,
+            1,
+            &record,
+            Some(recovery),
+            &KeySigner::new(&[2u8; 32], 0),
+            &mut Fixed(7),
+        )
+        .unwrap();
+        let receipt =
+            core_record::sign_receipt(&scid, &sealed, &chain.head(), CLOCK.now(), &store_key())
+                .unwrap();
+
+        let rotated = rotated_unlinking(&events, &[]);
+        let d2 = Signer::key(&KeySigner::new(&[4u8; 32], 0));
+        let enc = CustodyEncKey::for_device(vault.shared_store(), d2.as_str())
+            .unwrap()
+            .enc();
+        fake.answer("identity.log", log_answer(&rotated));
+        fake.answer(
+            "identity.record",
+            json!({ "record": sealed, "receipt": receipt }),
+        );
+        fake.keep_puts(&rotated);
+        fake.answer(
+            "identity.inboxSealed",
+            sealed_master(&rotated, enc.as_str(), 1),
+        );
+        // The executor signs this computer's holder fact.
+        *fake.held.borrow_mut() = Some(scid.clone());
+        fake.refuse("identity.recordPut", 503, "the store is down");
+
+        let (address, mut rx, mut reply, _window, first) = opened();
+        take_master_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(
+            matches!(&screen, Screen::MasterTaken { note: Some(note), .. } if note == TAKEN_NOT_LISTED),
+            "{screen:?}"
+        );
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        assert!(fake.called("identity.inboxAck").is_empty());
+
+        fake.refusals.borrow_mut().remove("identity.recordPut");
+        let (address, mut rx, mut reply, _window, first) = opened();
+        take_master_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(
+            matches!(&screen, Screen::MasterTaken { note: None, .. }),
+            "{screen:?}"
+        );
+        assert_eq!(
+            fake.called("identity.inboxAck"),
+            vec![json!({ "id": "m1" })]
+        );
+        let opened_record = record::read(&executor, &vault.unlocking(None), &did_of(&scid))
+            .await
+            .unwrap()
+            .unwrap();
+        let own = &opened_record.record.devices["d2"];
+        assert_eq!((own.holds_master, own.master_index), (Holds::Yes, Some(1)));
+        assert!(opened_record.recovery.is_some());
+    }
+
+    /// Keeping a key owes its mark before anything is written, so a run that stops between the
+    /// two loses nothing: a later run writes the mark from the key the vault keeps, with no
+    /// unlock of the master, and owes it no more.
+    #[tokio::test]
+    async fn an_owed_holder_mark_is_written_by_a_later_run_and_owed_no_more() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record.devices.insert("d1".into(), named("This computer"));
+        let (executor, did) = executor_with(&events, &record);
+        executor.rpc().keep_puts(&events);
+        let dir = tempfile::tempdir().unwrap();
+        let keychain = Arc::new(crate::store::MemoryStore::as_kind(
+            crate::store::StoreKind::Keychain,
+        ));
+        let run = || {
+            Arc::new(DesktopVault::with_kdf(
+                Box::new(keychain.clone()),
+                PendingIncepts::file(dir.path()),
+                CHEAP,
+            ))
+        };
+        // The first run keeps the key and stops.
+        keep_master(&run(), &scid, 0);
+
+        let later = run();
+        assert!(later.mark_owed(&scid).unwrap());
+        write_owed_mark(&executor, &later, &later.unlocking(None), &did).await;
+        assert!(!later.mark_owed(&scid).unwrap());
+        let opened = record::read(&executor, &later.unlocking(None), &did)
+            .await
+            .unwrap()
+            .unwrap();
+        let own = &opened.record.devices["d1"];
+        assert_eq!((own.holds_master, own.master_index), (Holds::Yes, Some(0)));
+        // Nothing owed: nothing written.
+        let puts = executor.rpc().called("identity.recordPut").len();
+        write_owed_mark(&executor, &later, &later.unlocking(None), &did).await;
+        assert_eq!(executor.rpc().called("identity.recordPut").len(), puts);
+    }
+
+    /// A sealed key whose mark needs the master's signature (a rotation left the recovery key to
+    /// attest again) stays owed where no passphrase is at hand, and is written by the next step
+    /// that takes it.
+    #[tokio::test]
+    async fn a_sealed_keys_owed_reattestation_is_written_once_a_step_has_the_passphrase() {
+        use ad4m_identity_core::record as core_record;
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        // The record as written before the rotation: its recovery key attested by master #0.
+        let first_master = KeySigner::new(&words::master_key(&seed, 0).unwrap().to_bytes(), 0);
+        let recovery = core_record::attest_recovery_key(
+            &chain,
+            ad4m_identity_core::x25519_multikey_of(&ad4m_identity_core::X25519Secret::from(
+                [9u8; 32],
+            )),
+            &core_record::Seen::default(),
+            &first_master,
+        )
+        .unwrap();
+        let mut record = core_record::PrivateRecord::default();
+        record.devices.insert("d1".into(), named("This computer"));
+        let sealed = core_record::seal_record(
+            &chain,
+            1,
+            &record,
+            Some(recovery),
+            &KeySigner::new(&[2u8; 32], 0),
+            &mut Fixed(7),
+        )
+        .unwrap();
+        let receipt =
+            core_record::sign_receipt(&scid, &sealed, &chain.head(), CLOCK.now(), &store_key())
+                .unwrap();
+        let rotated = rotated_unlinking(&events, &["d2"]);
+        let (executor, did) = executor_with(&rotated, &core_record::PrivateRecord::default());
+        executor.rpc().answer(
+            "identity.record",
+            json!({ "record": sealed, "receipt": receipt }),
+        );
+        executor.rpc().keep_puts(&rotated);
+
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(crate::store::MemoryStore::as_kind(
+                crate::store::StoreKind::File,
+            )),
+            PendingIncepts::memory(),
+            CHEAP,
+        ));
+        let passphrase = || Some(Secret::new("a passphrase of length".to_string()));
+        Vault::store_master(
+            &vault.unlocking(passphrase()),
+            &scid,
+            1,
+            Secret::new(words::master_key(&seed, 1).unwrap().to_bytes()),
+        )
+        .unwrap();
+
+        write_owed_mark(&executor, &vault, &vault.unlocking(None), &did).await;
+        assert!(vault.mark_owed(&scid).unwrap());
+        assert!(executor.rpc().called("identity.recordPut").is_empty());
+
+        write_owed_mark(&executor, &vault, &vault.unlocking(passphrase()), &did).await;
+        assert!(!vault.mark_owed(&scid).unwrap());
+        let opened = record::read(&executor, &vault.unlocking(None), &did)
+            .await
+            .unwrap()
+            .unwrap();
+        let own = &opened.record.devices["d1"];
+        assert_eq!((own.holds_master, own.master_index), (Holds::Yes, Some(1)));
+        assert!(opened.recovery.is_some());
+    }
+
+    /// The event each `identity.publish` carried.
+    fn published(executor: &Adapted) -> Vec<Event> {
+        executor
+            .rpc()
+            .rpc()
+            .called("identity.publish")
+            .iter()
+            .map(|p| Event::from_json(&p["events"][0]).unwrap())
+            .collect()
+    }
+
+    /// Every string a screen carries, keys left out.
+    fn strings_of(value: &Value, into: &mut Vec<String>) {
+        match value {
+            Value::String(s) => into.push(s.clone()),
+            Value::Array(items) => items.iter().for_each(|v| strings_of(v, into)),
+            Value::Object(fields) => fields.values().for_each(|v| strings_of(v, into)),
+            _ => {}
+        }
+    }
+
+    /// No screen carries a word of the phrase, two of its words together, or what was `typed` in
+    /// a word's place.
+    fn shows_no_word(screens: &[Screen], phrase: &str, typed: &[&str]) {
+        let words: Vec<&str> = phrase.split(' ').collect();
+        for screen in screens {
+            let mut strings = Vec::new();
+            strings_of(&serde_json::to_value(screen).unwrap(), &mut strings);
+            for s in strings {
+                assert!(!words.contains(&s.as_str()), "{s}");
+                for pair in words.windows(2) {
+                    assert!(!s.contains(&pair.join(" ")), "{s}");
+                }
+                for t in typed {
+                    assert!(!s.contains(t), "{s}");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn replacing_the_master_key_asks_again_for_words_that_are_not_the_identitys() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let mut typo: Vec<String> = phrase.split(' ').map(str::to_string).collect();
+        typo[2] = "zzzq".into();
+        let typo = typo.join(" ");
+        let other = phrase_of(9);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            replace_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                for words in [&typo, &other] {
+                    shown.push(
+                        window
+                            .step(StepInput::TwelveWords {
+                                words: words.clone().into(),
+                            })
+                            .await,
+                    );
+                }
+                // Nothing is published for words that are not the identity's.
+                assert_eq!(ex.rpc().rpc().publishes.get(), 0);
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(
+                &screens[0],
+                Screen::EnterWords {
+                    purpose: "replace",
+                    error: None,
+                    ..
+                }
+            ),
+            "{:?}",
+            screens[0]
+        );
+        assert!(
+            matches!(&screens[1], Screen::EnterWords { position: Some(3), error: Some(m), .. } if m.contains("Word 3")),
+            "{:?}",
+            screens[1]
+        );
+        assert!(
+            matches!(&screens[2], Screen::EnterWords { position: None, error: Some(m), .. } if m == NOT_THESE_WORDS),
+            "{:?}",
+            screens[2]
+        );
+        assert!(
+            matches!(&screens[3], Screen::MasterReplaced { index: 1, revoked, .. } if revoked.is_empty()),
+            "{:?}",
+            screens[3]
+        );
+        // One rotation, to master #1, which this computer keeps now.
+        let rotations = published(&executor);
+        assert_eq!(rotations.len(), 1);
+        assert!(matches!(rotations[0].op, Op::Rotate { .. }));
+        let mut log = events.clone();
+        log.extend(rotations);
+        ad4m_identity_core::fold(&log).unwrap();
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        shows_no_word(&screens, &phrase, &["zzzq"]);
+    }
+
+    /// A vault in the keychain (no passphrase) with its custody lists in `dir`, where a file can
+    /// go missing as it does on a disk.
+    fn keychain_vault_in(dir: &std::path::Path) -> Arc<DesktopVault> {
+        Arc::new(DesktopVault::new(
+            Box::new(crate::store::MemoryStore::as_kind(
+                crate::store::StoreKind::Keychain,
+            )),
+            PendingIncepts::file(dir),
+        ))
+    }
+
+    /// A custody folder that lost its epochs file refuses to change the kept key, and "Replace
+    /// master key" is the way back. The words are checked against the log's current master first;
+    /// then the identity's epoch is recovered, and the rotation goes on.
+    #[tokio::test]
+    async fn replacing_the_master_key_recovers_a_lost_custody_epoch_with_the_right_words() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let dir = tempfile::tempdir().unwrap();
+        let vault = keychain_vault_in(dir.path());
+        keep_master(&vault, &scid, 0);
+        let read = vault.custody_epoch(&scid).unwrap();
+        std::fs::remove_file(dir.path().join(crate::pending::EPOCHS_FILE_NAME)).unwrap();
+        assert!(vault.custody_epoch(&scid).is_err());
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ((), screens) = tokio::join!(
+            replace_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::MasterReplaced { index: 1, .. }),
+            "{:?}",
+            screens[1]
+        );
+        assert_eq!(published(&executor).len(), 1);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        let now = vault.custody_epoch(&scid).unwrap();
+        assert_ne!(now, read);
+        // A removal paused across the loss keeps the key.
+        assert_eq!(
+            Vault::forget_master_at(&vault.unlocking(None), &scid, read).unwrap(),
+            ad4m_identity_client::vault::Forgot::Kept(1)
+        );
+    }
+
+    /// The same with words that are not the identity's: nothing is recovered, nothing published,
+    /// and the epoch read is still the error it was.
+    #[tokio::test]
+    async fn words_that_are_not_the_identitys_recover_no_lost_custody_epoch() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let dir = tempfile::tempdir().unwrap();
+        let vault = keychain_vault_in(dir.path());
+        keep_master(&vault, &scid, 0);
+        std::fs::remove_file(dir.path().join(crate::pending::EPOCHS_FILE_NAME)).unwrap();
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let other = phrase_of(9);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            replace_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: other.clone().into(),
+                        })
+                        .await,
+                );
+                assert_eq!(ex.rpc().rpc().publishes.get(), 0);
+                // The window closes: the step ends.
+                drop(window);
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::EnterWords { error: Some(m), .. } if m == NOT_THESE_WORDS),
+            "{:?}",
+            screens[1]
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+        assert!(!dir.path().join(crate::pending::EPOCHS_FILE_NAME).exists());
+        let still = vault.custody_epoch(&scid);
+        assert!(
+            still.as_ref().is_err_and(crate::pending::is_lost_epoch),
+            "{still:?}"
+        );
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+    }
+
+    /// A step that stops on a lost custody epoch says what happened and which step goes on.
+    #[test]
+    fn a_lost_custody_epoch_names_the_step_that_recovers_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = keychain_vault_in(dir.path());
+        Vault::store_master(
+            &vault.unlocking(None),
+            LINKED_SCID,
+            0,
+            Secret::new([3u8; 32]),
+        )
+        .unwrap();
+        std::fs::remove_file(dir.path().join(crate::pending::EPOCHS_FILE_NAME)).unwrap();
+        let lost = vault.custody_epoch(LINKED_SCID).unwrap_err();
+        for message in [
+            match failed(&ClientError::Vault(lost.clone())) {
+                Screen::Failed { message } => message,
+                other => panic!("{other:?}"),
+            },
+            after_publish(&ClientError::Vault(lost)),
+        ] {
+            assert_eq!(message, LOST_EPOCH);
+            assert!(message.contains("Replace master key"), "{message}");
+        }
+    }
+
+    /// A store that refuses its next rename, as a keychain that refuses an update: the vault
+    /// cannot promote the key a rotation staged, once (or every time, [`Self::always`]).
+    struct RefusesRename {
+        items: crate::store::MemoryStore,
+        refuse: std::sync::atomic::AtomicBool,
+        every_time: bool,
+    }
+
+    impl RefusesRename {
+        fn once() -> Arc<DesktopVault> {
+            Self::refusing(false)
+        }
+
+        /// A vault whose store refuses every rename.
+        fn always() -> Arc<DesktopVault> {
+            Self::refusing(true)
+        }
+
+        fn refusing(every_time: bool) -> Arc<DesktopVault> {
+            Arc::new(DesktopVault::new(
+                Box::new(RefusesRename {
+                    items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::Keychain),
+                    refuse: std::sync::atomic::AtomicBool::new(true),
+                    every_time,
+                }),
+                PendingIncepts::memory(),
+            ))
+        }
+    }
+
+    impl crate::store::SecretStore for RefusesRename {
+        fn kind(&self) -> crate::store::StoreKind {
+            self.items.kind()
+        }
+        fn kind_of(&self, name: &str) -> Result<crate::store::StoreKind, VaultError> {
+            self.items.kind_of(name)
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            self.items.put(name, bytes)
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            self.items.get(name)
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.items.contains(name)
+        }
+        fn delete(&self, name: &str) -> Result<(), VaultError> {
+            self.items.delete(name)
+        }
+        fn put_tagged(
+            &self,
+            name: &str,
+            bytes: &[u8],
+            tag: &crate::store::ItemTag,
+        ) -> Result<(), VaultError> {
+            self.items.put_tagged(name, bytes, tag)
+        }
+        fn tag_of(&self, name: &str) -> Result<Option<crate::store::ItemTag>, VaultError> {
+            self.items.tag_of(name)
+        }
+        fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
+            let refused = if self.every_time {
+                self.refuse.load(std::sync::atomic::Ordering::SeqCst)
+            } else {
+                self.refuse.swap(false, std::sync::atomic::Ordering::SeqCst)
+            };
+            if refused {
+                return Err(VaultError::Unavailable(
+                    "the keychain refused the update".into(),
+                ));
+            }
+            self.items.rename(from, to)
+        }
+        fn claim_secret(
+            &self,
+            name: &str,
+            bytes: &[u8],
+        ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
+            self.items.claim_secret(name, bytes)
+        }
+    }
+
+    /// No string of `screens` says that nothing changed: each follows a published rotation.
+    fn says_nothing_changed(screens: &[Screen]) -> Option<String> {
+        let mut strings = Vec::new();
+        for screen in screens {
+            strings_of(&serde_json::to_value(screen).unwrap(), &mut strings);
+        }
+        strings
+            .into_iter()
+            .find(|s| s.contains("Nothing") || s.contains("nothing changed"))
+    }
+
+    /// The log `events` serves, as `executor_of` answers it.
+    fn serve_log(executor: &Adapted, events: &[Event]) {
+        executor.rpc().rpc().answer(
+            "identity.log",
+            json!({ "did": did_of(&events[0].scid), "events": events, "head": null, "fork": null }),
+        );
+    }
+
+    #[tokio::test]
+    async fn a_rotation_this_computer_could_not_keep_says_the_key_was_replaced_and_tries_again() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let vault = RefusesRename::once();
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let log = events.clone();
+        let ((), screens) = tokio::join!(
+            replace_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                // The store serves the rotation that landed.
+                let mut log = log.clone();
+                log.extend(published(ex));
+                serve_log(ex, &log);
+                shown.push(window.step(StepInput::TryAgain).await);
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::MasterNotKept { index: 1, reason, .. }
+                if reason.contains("the keychain refused the update")),
+            "{:?}",
+            screens[1]
+        );
+        assert!(
+            matches!(
+                &screens[2],
+                Screen::EnterWords {
+                    purpose: "replace",
+                    error: None,
+                    ..
+                }
+            ),
+            "{:?}",
+            screens[2]
+        );
+        assert!(
+            matches!(&screens[3], Screen::MasterReplaced { index: 2, .. }),
+            "{:?}",
+            screens[3]
+        );
+        assert_eq!(says_nothing_changed(&screens[1..]), None);
+        // Two rotations landed; this computer keeps the second, and nothing is left staged.
+        let mut log = events.clone();
+        log.extend(published(&executor));
+        assert_eq!(log.len(), 4);
+        ad4m_identity_core::fold(&log).unwrap();
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(2));
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+        shows_no_word(&screens, &phrase, &[]);
+    }
+
+    #[tokio::test]
+    async fn a_restore_whose_enrolment_failed_is_restored_and_links_this_computer_on_try_again() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let did = did_of(&scid);
+        // The executor whose device key is d1's: a computer the identity listed before.
+        let executor = unlinked_executor(&events);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let log = events.clone();
+        // Once the revoke is published the log served moves on to a rotation this restore did
+        // not make, so the enrolment after it fails.
+        ex.rpc().rpc().log_from.replace(Some((
+            2,
+            log_answer(&rotated_again(&rotated_unlinking(&events, &["d2"]))),
+        )));
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::LockOut {
+                            key_ids: vec!["d2".into()],
+                            name: Some("Desk".into()),
+                            since: None,
+                        })
+                        .await,
+                );
+                if matches!(shown.last(), Some(Screen::RestoreNotLinked { .. })) {
+                    let mut log = log.clone();
+                    log.extend(published(ex));
+                    serve_log(ex, &log);
+                    shown.push(window.step(StepInput::TryAgain).await);
+                }
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::RestoreDevices { .. }),
+            "{:?}",
+            screens[1]
+        );
+        assert!(
+            matches!(&screens[2], Screen::RestoreNotLinked { did: d, revoked, .. }
+                if d == &did && revoked == &["d2".to_string()]),
+            "{:?}",
+            screens[2]
+        );
+        assert!(
+            matches!(&screens[3], Screen::Restored { key_id, name, revoked, .. }
+                if key_id == "d1" && name == "Desk" && revoked == &["d2".to_string()]),
+            "{:?}",
+            screens[3]
+        );
+        assert_eq!(says_nothing_changed(&screens[2..]), None);
+        // One rotation and its revoke: "Try again" published nothing and asked for no words;
+        // the vault keeps the key the rotation staged.
+        assert_eq!(executor.rpc().rpc().publishes.get(), 2);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+        shows_no_word(&screens, &phrase, &[]);
+    }
+
+    /// A computer that joined another identity while the person chose the devices to lock out (a
+    /// link finished in another window, or in another app of this executor) is not restored onto:
+    /// nothing is signed, so no device is locked out and no master key is replaced or staged.
+    #[tokio::test]
+    async fn a_restore_does_not_rotate_once_this_computer_joined_while_it_waited() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        // A device key the restored identity's log does not list, speaking for no identity yet.
+        let executor = executor_of(&events);
+        let fake = executor.rpc().rpc();
+        *fake.held.borrow_mut() = None;
+        fake.answer(
+            "identity.keyOwner",
+            json!({ "did": did_of(&scid), "keyId": "m0", "added": 0, "revoked": null }),
+        );
+        fake.answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(&events, &["d2"])),
+        );
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.into(),
+                        })
+                        .await,
+                );
+                // While the device list is up, this computer joins another identity.
+                *ex.rpc().rpc().held.borrow_mut() = Some(LINKED_SCID.into());
+                shown.push(
+                    window
+                        .step(StepInput::LockOut {
+                            key_ids: vec!["d2".into()],
+                            name: Some("Desk".into()),
+                            since: None,
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::RestoreDevices { .. }),
+            "{:?}",
+            screens[1]
+        );
+        let refused = format!("This computer already speaks for {}.", did_of(LINKED_SCID));
+        assert!(
+            matches!(&screens[2], Screen::Failed { message } if message == &refused),
+            "{:?}",
+            screens[2]
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+        assert_eq!(vault.master_index(&scid).unwrap(), None);
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+    }
+
+    /// A restore whose lock-out the store refuses after the rotation: the screen says the master key
+    /// is replaced and the devices are not revoked, asks no words (the flow holds them), and a retry
+    /// with a corrected time revokes and links this computer, without a second rotation.
+    #[tokio::test]
+    async fn a_restore_whose_lock_out_the_store_refused_is_retried_with_a_corrected_time() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = unlinked_executor(&events);
+        executor
+            .rpc()
+            .rpc()
+            .refuse_after
+            .replace(Some((1, 422, "since is later than now".into())));
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::LockOut {
+                            key_ids: vec!["d2".into()],
+                            name: Some("Desk".into()),
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                ex.rpc().rpc().refuse_after.replace(None);
+                shown.push(
+                    window
+                        .step(StepInput::RetryRevoke { since: Some(500) })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[2], Screen::RotatedNotRevoked { index: 1, key_ids, reason, needs_words: false, .. }
+                    if key_ids == &["d2".to_string()]
+                        && reason == "That time is in the future. Pick a time that has passed."),
+            "{:?}",
+            screens[2]
+        );
+        assert!(
+            matches!(&screens[3], Screen::Restored { key_id, revoked, .. }
+                    if key_id == "d1" && revoked == &["d2".to_string()]),
+            "{:?}",
+            screens[3]
+        );
+        // One rotation, however many revokes were tried: the refused time, then the corrected
+        // one, which the last carries. (The fake lists the refused calls too.)
+        let sent = published(&executor);
+        assert_eq!(
+            sent.iter()
+                .filter(|e| matches!(e.op, Op::Rotate { .. }))
+                .count(),
+            1
+        );
+        assert_eq!(revoke_times(&sent), vec![Some(1_000), Some(500)]);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        shows_no_word(&screens, &phrase, &[]);
+    }
+
+    /// A restore's revoke retry that fails for another reason (here the log served is the old one
+    /// again): the rotation stands, so the screen says so and never says nothing was signed.
+    #[tokio::test]
+    async fn a_restore_revoke_retry_that_fails_still_says_the_master_key_was_replaced() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let executor = unlinked_executor(&events);
+        executor
+            .rpc()
+            .rpc()
+            .refuse_after
+            .replace(Some((1, 422, "since is later than now".into())));
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let before = &events;
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::LockOut {
+                            key_ids: vec!["d2".into()],
+                            name: Some("Desk".into()),
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                ex.rpc().rpc().refuse_after.replace(None);
+                serve_log(ex, before);
+                shown.push(
+                    window
+                        .step(StepInput::RetryRevoke { since: Some(500) })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[2], Screen::RotatedNotRevoked { .. }),
+            "{:?}",
+            screens[2]
+        );
+        let Screen::Failed { message } = &screens[3] else {
+            panic!("{:?}", screens[3]);
+        };
+        assert!(
+            message.starts_with("Your master key was replaced, but the devices are not revoked: "),
+            "{message}"
+        );
+        assert_eq!(says_nothing_changed(&screens[3..]), None);
+        shows_no_word(&screens, &phrase, &[]);
+    }
+
+    /// The `since` of each run of the same revoke in `sent`, in order.
+    fn revoke_times(sent: &[Event]) -> Vec<Option<u64>> {
+        let mut times: Vec<Option<u64>> = sent
+            .iter()
+            .filter_map(|e| match &e.op {
+                Op::Revoke { since, .. } => Some(*since),
+                _ => None,
+            })
+            .collect();
+        times.dedup();
+        times
+    }
+
+    /// An executor of no identity yet whose device key is d1's, serving `events` and naming
+    /// their identity as the owner of any words: a computer a first restore runs on.
+    fn unlinked_executor(events: &[Event]) -> Adapted {
+        let executor = adapted(FakeExecutor {
+            device: KeySigner::new(&[2u8; 32], 0),
+            ..FakeExecutor::new()
+        });
+        serve_log(&executor, events);
+        let fake = executor.rpc().rpc();
+        // The restore's rotation (it unlinks the lock-out, d2 in these tests), served once
+        // published for the revoke of the lock-out on top of it.
+        fake.answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(events, &["d2"])),
+        );
+        fake.answer("identity.record", Value::Null);
+        fake.answer("identity.requests", json!([]));
+        fake.answer(
+            "identity.keyOwner",
+            json!({ "did": did_of(&events[0].scid), "keyId": "m0", "added": 0, "revoked": null }),
+        );
+        executor
+    }
+
+    /// "Restore with recovery phrase" with `phrase` on `executor`, every other device locked out, as far as
+    /// it goes: its screens. Where the rotation published and the log served is still the one
+    /// before it, the log is served again with it and "Try again" links this computer, so a
+    /// restore that went through ends on [`Screen::Restored`].
+    async fn restore_with(
+        executor: &Adapted,
+        vault: &Arc<DesktopVault>,
+        events: &[Event],
+        phrase: &str,
+    ) -> Vec<Screen> {
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            restore_on(executor, vault, &address, &mut rx, &mut reply),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.to_string().into(),
+                        })
+                        .await,
+                );
+                if !matches!(shown.last(), Some(Screen::RestoreDevices { .. })) {
+                    return shown;
+                }
+                shown.push(
+                    window
+                        .step(StepInput::LockOut {
+                            key_ids: vec!["d2".into()],
+                            name: Some("Desk".into()),
+                            since: None,
+                        })
+                        .await,
+                );
+                if matches!(shown.last(), Some(Screen::RestoreNotLinked { .. })) {
+                    let mut log = events.to_vec();
+                    log.extend(published(executor));
+                    serve_log(executor, &log);
+                    shown.push(window.step(StepInput::TryAgain).await);
+                }
+                shown
+            }
+        );
+        screens
+    }
+
+    /// On a computer not linked to an identity yet, a lost custody epoch of the identity the words
+    /// name is recovered by "Restore with recovery phrase" — the way back the lost-epoch screen
+    /// names there, "Replace master key" refusing an unlinked computer. The words are checked
+    /// against the log's current master first. Both losses: the whole epochs file, and the
+    /// identity's entry in a file that is there. Another identity noted and lost stays lost.
+    #[tokio::test]
+    async fn a_restore_on_an_unlinked_computer_recovers_a_lost_custody_epoch_with_the_right_words()
+    {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        for whole_file in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let folder = PendingIncepts::file(dir.path());
+            for s in [scid.as_str(), "QmOther"] {
+                folder.exclusive().unwrap().establish_epoch(s).unwrap();
+            }
+            std::fs::remove_file(dir.path().join(crate::pending::EPOCHS_FILE_NAME)).unwrap();
+            if !whole_file {
+                // The file there again, holding a third identity's entry only.
+                folder
+                    .exclusive()
+                    .unwrap()
+                    .recover_epoch("QmThird")
+                    .unwrap();
+            }
+            let vault = keychain_vault_in(dir.path());
+            assert!(vault
+                .custody_epoch(&scid)
+                .as_ref()
+                .is_err_and(crate::pending::is_lost_epoch));
+            let executor = unlinked_executor(&events);
+
+            let screens = restore_with(&executor, &vault, &events, &phrase_of(41)).await;
+            assert!(
+                matches!(screens.last(), Some(Screen::Restored { key_id, revoked, .. })
+                    if key_id == "d1" && revoked == &["d2".to_string()]),
+                "whole file {whole_file}: {screens:?}"
+            );
+            // The rotation and the revoke of the lock-out.
+            assert_eq!(executor.rpc().rpc().publishes.get(), 2);
+            assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+            assert_ne!(vault.custody_epoch(&scid).unwrap(), 0);
+            assert!(vault
+                .custody_epoch("QmOther")
+                .as_ref()
+                .is_err_and(crate::pending::is_lost_epoch));
+            shows_no_word(&screens, &phrase_of(41), &[]);
+        }
+    }
+
+    /// A key of the identity already sealed in a file here, on a computer whose new items go to the
+    /// keychain: the restore asks that key's passphrase, once the words have named the identity,
+    /// and keeps the new key where the old one rests.
+    #[tokio::test]
+    async fn a_restore_asks_the_passphrase_of_a_key_sealed_here_where_new_items_are_not_sealed() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let did = did_of(&scid);
+        let dir = tempfile::tempdir().unwrap();
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        Vault::store_master(
+            &open_vault(dir.path()).unlocking(pass()),
+            &scid,
+            0,
+            Secret::new(words::master_key(&seed, 0).unwrap().to_bytes()),
+        )
+        .unwrap();
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(crate::store::PlacedStore::new(
+                Box::new(FileStore::new(dir.path())),
+                Some(Box::new(crate::store::MemoryStore::as_kind(
+                    crate::store::StoreKind::Keychain,
+                ))),
+                dir.path().join("claim.lock"),
+            )),
+            PendingIncepts::file(dir.path()),
+            CHEAP,
+        ));
+        assert!(!vault.needs_passphrase());
+        assert!(vault.needs_passphrase_for(&scid).unwrap());
+        let executor = unlinked_executor(&events);
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.into(),
+                        })
+                        .await,
+                );
+                for passphrase in ["not the one it has", PASSPHRASE] {
+                    if !matches!(shown.last(), Some(Screen::EnterPassphrase { .. })) {
+                        return shown;
+                    }
+                    shown.push(
+                        window
+                            .step(StepInput::Passphrase {
+                                passphrase: passphrase.to_string().into(),
+                                confirm: None,
+                            })
+                            .await,
+                    );
+                }
+                if matches!(shown.last(), Some(Screen::RestoreDevices { .. })) {
+                    shown.push(
+                        window
+                            .step(StepInput::LockOut {
+                                key_ids: vec![],
+                                name: Some("Desk".into()),
+                                since: None,
+                            })
+                            .await,
+                    );
+                }
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::EnterPassphrase { error: None }),
+            "{screens:?}"
+        );
+        assert!(
+            matches!(&screens[2], Screen::EnterPassphrase { error: Some(_) }),
+            "{screens:?}"
+        );
+        assert!(
+            matches!(&screens[3], Screen::RestoreDevices { did: shown, .. } if shown == &did),
+            "{screens:?}"
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 1, "{screens:?}");
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        assert!(vault.needs_passphrase_for(&scid).unwrap());
+    }
+
+    /// The same lost epoch, and words that are not the identity's: nothing is recovered — the
+    /// custody folder's files are as they were — and nothing is published.
+    #[tokio::test]
+    async fn a_restore_with_the_wrong_words_recovers_no_lost_custody_epoch() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let dir = tempfile::tempdir().unwrap();
+        PendingIncepts::file(dir.path())
+            .exclusive()
+            .unwrap()
+            .establish_epoch(&scid)
+            .unwrap();
+        std::fs::remove_file(dir.path().join(crate::pending::EPOCHS_FILE_NAME)).unwrap();
+        let metadata = dir.path().join(crate::pending::METADATA_FILE_NAME);
+        let before = std::fs::read(&metadata).unwrap();
+        let vault = keychain_vault_in(dir.path());
+        let executor = unlinked_executor(&events);
+
+        let screens = restore_with(&executor, &vault, &events, &phrase_of(9)).await;
+        assert!(
+            matches!(screens.last(), Some(Screen::EnterWords { error: Some(m), .. }) if m == NOT_THESE_WORDS),
+            "{screens:?}"
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+        assert_eq!(std::fs::read(&metadata).unwrap(), before);
+        assert!(!dir.path().join(crate::pending::EPOCHS_FILE_NAME).exists());
+        assert!(vault
+            .custody_epoch(&scid)
+            .as_ref()
+            .is_err_and(crate::pending::is_lost_epoch));
+    }
+
+    /// End to end: a first restore on an unlinked computer stops as a crash would after the
+    /// identity's first epoch entry and before its note (the metadata's write fails: its temp name
+    /// is taken), or before the entry (the epochs file's write fails). The next start, the same
+    /// words restore the identity: the epoch read as it is in the first case, a fresh start in the
+    /// second.
+    #[tokio::test]
+    async fn a_first_restore_stopped_around_its_first_epoch_restores_on_the_next_start() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        for stopped in [
+            crate::pending::METADATA_FILE_NAME,
+            crate::pending::EPOCHS_FILE_NAME,
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            // The restore notes the log's head in the folder before it makes the epoch; noted
+            // already, so the write stopped below is the epoch's.
+            PendingIncepts::file(dir.path())
+                .mark_head_used(
+                    &scid,
+                    &ad4m_identity_core::fold(&events).unwrap().head(),
+                    &|_| true,
+                )
+                .unwrap();
+            let blocked = dir
+                .path()
+                .join(format!("{stopped}.{}.tmp", std::process::id()));
+            std::fs::create_dir_all(&blocked).unwrap();
+            let executor = unlinked_executor(&events);
+            let screens = restore_with(
+                &executor,
+                &keychain_vault_in(dir.path()),
+                &events,
+                &phrase_of(41),
+            )
+            .await;
+            assert!(
+                matches!(screens.last(), Some(Screen::Failed { .. })),
+                "{stopped}: {screens:?}"
+            );
+            assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+            std::fs::remove_dir_all(&blocked).unwrap();
+
+            // The next start: a new vault on the same folder (nothing of the key was kept).
+            let vault = keychain_vault_in(dir.path());
+            let epoch = vault.custody_epoch(&scid);
+            if stopped == crate::pending::METADATA_FILE_NAME {
+                assert!(matches!(epoch, Ok(e) if e != 0), "{epoch:?}");
+            } else {
+                assert!(matches!(epoch, Ok(0)), "{epoch:?}");
+            }
+            let screens = restore_with(&executor, &vault, &events, &phrase_of(41)).await;
+            assert!(
+                matches!(screens.last(), Some(Screen::Restored { .. })),
+                "{stopped}: {screens:?}"
+            );
+            assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        }
+    }
+
+    /// The client's refusals that name no cause a person can read are said in plain words.
+    #[test]
+    fn a_stale_log_or_list_and_an_unconfirmed_write_are_said_in_plain_words() {
+        use ad4m_identity_core::record::RecordError;
+        let said = |e: ClientError| match failed(&e) {
+            Screen::Failed { message } => message,
+            screen => panic!("{screen:?}"),
+        };
+        let behind =
+            "This computer got an old copy of your key log. Nothing was signed. Try again \
+                      in a moment.";
+        assert_eq!(said(ClientError::ServedLog { served: 1, used: 2 }), behind);
+        assert_eq!(said(ClientError::LogBehind { index: 2 }), behind);
+        assert_eq!(
+            said(ClientError::ForkedLog { seq: 2 }),
+            "Your key log doesn't match the one this computer saw before. Nothing was signed."
+        );
+        assert_eq!(
+            said(ClientError::WriteReceipt(RecordError::NoEntry("d1".into()))),
+            "Saved, but this device could not confirm it. Try again."
+        );
+        assert_eq!(
+            said(ClientError::Record(RecordError::StaleHolderFact {
+                key_id: "d2".into(),
+                n: 1,
+                min: 2,
+            })),
+            "This computer got an old copy of your device list. Try again in a moment."
+        );
+    }
+
+    /// After a publish, a stale or forked log is not said as "Nothing was signed".
+    #[test]
+    fn a_refused_log_after_a_publish_does_not_say_nothing_was_signed() {
+        for e in [
+            ClientError::ServedLog { served: 1, used: 2 },
+            ClientError::LogBehind { index: 2 },
+            ClientError::ForkedLog { seq: 2 },
+        ] {
+            let said = after_publish(&e);
+            assert!(!said.contains("Nothing"), "{said}");
+            assert!(said.contains("key log"), "{said}");
+        }
+    }
+
+    /// A rename that lists this computer for the first time says what it holds in its own signed
+    /// word: a rotation sends it the new master key, and another device counts its copy, by that
+    /// word alone.
+    #[tokio::test]
+    async fn naming_this_computer_for_the_first_time_records_its_own_word_of_the_master() {
+        for keeps in [true, false] {
+            let (events, _) = crate::keylog::tests::log_with_d2(true);
+            let scid = events[0].scid.clone();
+            let mut record = ad4m_identity_core::record::PrivateRecord::default();
+            record.devices.insert("d2".into(), named("Phone"));
+            let (executor, did) = executor_with(&events, &record);
+            executor.rpc().keep_puts(&events);
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            if keeps {
+                keep_master(&vault, &scid, 0);
+            }
+            let (address, mut rx, mut reply, window, first) = opened();
+            let ((), screens) = tokio::join!(
+                rename_on(
+                    &executor,
+                    &vault,
+                    &address,
+                    &mut rx,
+                    &mut reply,
+                    "d1".into()
+                ),
+                async {
+                    let mut shown = vec![first.await.unwrap().unwrap()];
+                    shown.push(
+                        window
+                            .step(StepInput::Name {
+                                name: "Desk".into(),
+                            })
+                            .await,
+                    );
+                    shown
+                }
+            );
+
+            assert!(matches!(&screens[1], Screen::Renamed { .. }), "{screens:?}");
+            let opened = record::read(&executor, &vault.unlocking(None), &did)
+                .await
+                .unwrap()
+                .unwrap();
+            let chain = ad4m_identity_core::fold(&events).unwrap();
+            let own = &opened.record.devices["d1"];
+            assert_eq!(own.name, "Desk");
+            assert_eq!(own.holder_fact.is_some(), keeps);
+            assert_eq!(
+                ad4m_identity_core::record::held_master(&chain, "d1", own),
+                keeps.then_some(0)
+            );
+        }
+    }
+
+    #[test]
+    fn what_fails_after_a_publish_never_says_nothing_changed() {
+        let errors = [
+            ClientError::Vault(VaultError::Cancelled),
+            ClientError::Vault(VaultError::NotFound),
+            ClientError::Vault(VaultError::Unavailable("locked".into())),
+            ClientError::LogBusy,
+            ClientError::OfferEnded("expired".into()),
+            ClientError::NotAKeeper("d2".into()),
+            ClientError::Poster("bad".into()),
+            ClientError::NotTheseWords("m1".into()),
+            ClientError::Rpc(RpcError {
+                code: 503,
+                message: "no-store-keys".into(),
+            }),
+        ];
+        for e in &errors {
+            let reason = after_publish(e);
+            assert!(!reason.contains("Nothing"), "{e:?}: {reason}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_revoke_that_also_replaces_the_master_key_publishes_the_rotation_then_the_revoke() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        // The rotation the words make (unlinking d2, which is sent no new master key), which
+        // the log serves once it is published, for the revoke on top of it.
+        let rotated = rotated_unlinking(&events, &["d2"]);
+        executor
+            .rpc()
+            .rpc()
+            .answer_after("identity.publish", "identity.log", log_answer(&rotated));
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ((), screens) = tokio::join!(
+            revoke_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "d2".into()
+            ),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: true,
+                            since: None,
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        // d2 may keep the master key, so the choice starts ticked.
+        assert!(
+            matches!(
+                &screens[0],
+                Screen::RevokeConfirm {
+                    may_hold_master: true,
+                    rotate: true,
+                    ..
+                }
+            ),
+            "{:?}",
+            screens[0]
+        );
+        assert!(matches!(
+            &screens[1],
+            Screen::EnterWords {
+                purpose: "revoke",
+                ..
+            }
+        ));
+        assert!(
+            matches!(&screens[2], Screen::MasterReplaced { index: 1, revoked, .. } if revoked == &["d2".to_string()]),
+            "{:?}",
+            screens[2]
+        );
+        // The rotation comes first and unlinks d2, which is sent no new key; the revoke is
+        // signed by it. d2 ended at the rotation, so `ended_holders` does not list it.
+        let mut log = events.clone();
+        log.extend(published(&executor));
+        assert_eq!(log.len(), 4);
+        assert!(matches!(&log[2].op, Op::Rotate { .. }));
+        assert!(matches!(&log[3].op, Op::Revoke { .. }));
+        assert!(
+            matches!(&log[2].op, Op::Rotate { unlink, .. } if unlink.len() == 1 && unlink[0].as_str() == "d2")
+        );
+        assert!(crate::keylog::ended_holders(&log).is_empty());
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        shows_no_word(&screens, &phrase, &[]);
+    }
+
+    /// The retry screen names the device the way the record did before the rotation: the rotation
+    /// rewrites the private record without the devices it unlinks, so names read after it are gone
+    /// and the screen would show the key id.
+    #[tokio::test]
+    async fn the_retry_screen_names_a_device_the_rotation_took_out_of_the_record() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        let seal = |record: &ad4m_identity_core::record::PrivateRecord| {
+            let d1 = KeySigner::new(&[2u8; 32], 0);
+            let sealed = ad4m_identity_core::record::seal_record(
+                &chain,
+                1,
+                record,
+                None,
+                &d1,
+                &mut Fixed(7),
+            )
+            .unwrap();
+            let receipt = ad4m_identity_core::record::sign_receipt(
+                &scid,
+                &sealed,
+                &chain.head(),
+                CLOCK.now(),
+                &store_key(),
+            )
+            .unwrap();
+            json!({ "record": sealed, "receipt": receipt })
+        };
+        let mut before = ad4m_identity_core::record::PrivateRecord::default();
+        before.devices.insert("d2".into(), named("Test laptop"));
+        let mut after = ad4m_identity_core::record::PrivateRecord::default();
+        after.devices.insert("d1".into(), named("This computer"));
+        let rotated = rotated_unlinking(&events, &["d2"]);
+        // Serves the record as it is before the rotation, sealed to `d1`.
+        let (executor, _) = executor_with(&events, &before);
+        let fake = executor.rpc();
+        fake.answer("identity.requests", json!([]));
+        // The rotation is published: the log is the rotated one and the record is the rewrite.
+        fake.answer_after("identity.publish", "identity.log", log_answer(&rotated));
+        fake.answer_after("identity.publish", "identity.record", seal(&after));
+        fake.refuse_after.replace(Some((
+            1,
+            422,
+            "since is before the store appended the key".into(),
+        )));
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ((), screens) = tokio::join!(
+            revoke_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "d2".into()
+            ),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: true,
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                // Cancel on the retry screen: the rotation stands and the step ends.
+                drop(window);
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[2], Screen::RotatedNotRevoked { key_ids, names, .. }
+                if key_ids == &["d2".to_string()]
+                    && names == &[Some("Test laptop".to_string())]),
+            "{:?}",
+            screens[2]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_revoke_the_store_refuses_after_the_rotation_is_retried_on_its_own_with_a_corrected_time(
+    ) {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let rotated = rotated_unlinking(&events, &["d2"]);
+        let fake = executor.rpc().rpc();
+        fake.answer_after("identity.publish", "identity.log", log_answer(&rotated));
+        // The store takes the rotation and refuses the revoke's time.
+        fake.refuse_after.replace(Some((
+            1,
+            422,
+            "since is before the store appended the key".into(),
+        )));
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            revoke_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "d2".into()
+            ),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: true,
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                // A retry that is refused again shows the screen again, with the words asked
+                // each time.
+                shown.push(
+                    window
+                        .step(StepInput::RetryRevoke { since: Some(2_000) })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                ex.rpc().rpc().refuse_after.replace(None);
+                shown.push(
+                    window
+                        .step(StepInput::RetryRevoke { since: Some(3_000) })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        for at in [2, 4] {
+            assert!(
+                matches!(&screens[at], Screen::RotatedNotRevoked { index: 1, key_ids, reason, needs_words: true, .. }
+                    if key_ids == &["d2".to_string()]
+                        && reason == "That is before this device was added. Pick a later time."),
+                "{at}: {:?}",
+                screens[at]
+            );
+        }
+        assert!(matches!(
+            &screens[3],
+            Screen::EnterWords {
+                purpose: "revoke",
+                ..
+            }
+        ));
+        assert!(
+            matches!(&screens[6], Screen::MasterReplaced { index: 1, revoked, .. } if revoked == &["d2".to_string()]),
+            "{:?}",
+            screens[6]
+        );
+        // One rotation, never made again; each revoke tried carries the time its retry named,
+        // the last being the one taken. (The fake lists the refused calls too.)
+        let sent = published(&executor);
+        assert_eq!(
+            sent.iter()
+                .filter(|e| matches!(e.op, Op::Rotate { .. }))
+                .count(),
+            1
+        );
+        assert_eq!(
+            revoke_times(&sent),
+            vec![Some(1_000), Some(2_000), Some(3_000)]
+        );
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        shows_no_word(&screens, &phrase, &[]);
+    }
+
+    /// A revoke with a master key replacement whose rotation publishes, this computer cannot keep
+    /// the new key (`vault`'s store refuses a rename) and the revoke is refused; then the retry
+    /// publishes. The screens shown, and the identity's scid.
+    async fn retried_after_a_rotation_not_kept(vault: &Arc<DesktopVault>) -> (Vec<Screen>, String) {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let fake = executor.rpc().rpc();
+        fake.answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(&events, &["d2"])),
+        );
+        fake.refuse_after.replace(Some((
+            1,
+            422,
+            "since is before the store appended the key".into(),
+        )));
+        keep_master(vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let said = phrase.clone();
+        let ((), screens) = tokio::join!(
+            revoke_on(&executor, vault, &address, &mut rx, &mut reply, "d2".into()),
+            // Moved in, so the window closes after the last step: a screen that waits for "Try
+            // again" ends with it.
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: true,
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: said.clone().into(),
+                        })
+                        .await,
+                );
+                ex.rpc().rpc().refuse_after.replace(None);
+                shown.push(
+                    window
+                        .step(StepInput::RetryRevoke { since: Some(2_000) })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: said.clone().into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[2], Screen::RotatedNotRevoked { index: 1, .. }),
+            "{:?}",
+            screens[2]
+        );
+        shows_no_word(&screens, &phrase, &[]);
+        (screens, scid)
+    }
+
+    /// The retry of a revoke publishes, and the vault holds the key the rotation staged: the retry
+    /// keeps it, and the screen says the key is replaced.
+    #[tokio::test]
+    async fn a_retried_revoke_keeps_the_new_master_key_the_rotation_left_staged() {
+        let vault = RefusesRename::once();
+        let (screens, scid) = retried_after_a_rotation_not_kept(&vault).await;
+        assert!(
+            matches!(&screens[4], Screen::MasterReplaced { index: 1, revoked, .. }
+                if revoked == &["d2".to_string()]),
+            "{:?}",
+            screens[4]
+        );
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+    }
+
+    /// The retry of a revoke publishes, and this computer still cannot keep the new key: the screen
+    /// is the one for a key not kept, never "This computer has the new master key".
+    #[tokio::test]
+    async fn a_retried_revoke_that_cannot_keep_the_new_master_key_says_so() {
+        let vault = RefusesRename::always();
+        let (screens, scid) = retried_after_a_rotation_not_kept(&vault).await;
+        assert!(
+            matches!(&screens[4], Screen::MasterNotKept { index: 1, revoked, reason, .. }
+                if revoked == &["d2".to_string()] && reason.contains("refused")),
+            "{:?}",
+            screens[4]
+        );
+        // The old key stays kept, and the new one stays staged for the way back.
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), Some(1));
+    }
+
+    /// A revoke with a master key replacement that publishes both, and this computer cannot keep
+    /// the new key: then "Try again" `attempts` times, with the executor refusing to publish where
+    /// the attempt says so. The screens shown.
+    async fn tried_again_after_a_revoke_not_kept(
+        vault: &Arc<DesktopVault>,
+        refused: &[bool],
+    ) -> Vec<Screen> {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        executor.rpc().rpc().answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(&events, &["d2"])),
+        );
+        keep_master(vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            revoke_on(&executor, vault, &address, &mut rx, &mut reply, "d2".into()),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: true,
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                for refuse in refused {
+                    shown.push(window.step(StepInput::TryAgain).await);
+                    let refusal = refuse.then(|| (0, 503, "the store did not answer".into()));
+                    ex.rpc().rpc().refuse_after.replace(refusal);
+                    shown.push(
+                        window
+                            .step(StepInput::TwelveWords {
+                                words: phrase.clone().into(),
+                            })
+                            .await,
+                    );
+                }
+                shown
+            }
+        );
+        screens
+    }
+
+    /// The revoke stands whatever the next try at keeping a master key does: every screen after
+    /// it still names the revoked device.
+    #[tokio::test]
+    async fn a_try_again_still_names_the_devices_already_revoked() {
+        let screens =
+            tried_again_after_a_revoke_not_kept(&RefusesRename::always(), &[true, false]).await;
+        for at in [2, 4, 6] {
+            assert!(
+                matches!(&screens[at], Screen::MasterNotKept { revoked, .. }
+                    if revoked == &["d2".to_string()]),
+                "{at}: {screens:?}"
+            );
+        }
+
+        let screens = tried_again_after_a_revoke_not_kept(&RefusesRename::once(), &[false]).await;
+        assert!(
+            matches!(&screens[2], Screen::MasterNotKept { .. }),
+            "{screens:?}"
+        );
+        assert!(
+            matches!(&screens[4], Screen::MasterReplaced { revoked, .. }
+                if revoked == &["d2".to_string()]),
+            "{screens:?}"
+        );
+    }
+
+    /// `d2`'s `confirm-revoke` request to revoke itself and replace the master key, signed by `d2`
+    /// at the head of `events`, as the request box lists it.
+    fn signed_rotate_request(events: &[Event]) -> Value {
+        use ad4m_identity_core::build::Signer;
+        use sha2::Digest;
+        let chain = ad4m_identity_core::fold(events).unwrap();
+        let did = did_of(&events[0].scid);
+        let expires = CLOCK.now() + 600;
+        // The poster's bytes: `JCS({body, expires})`.
+        let posted = format!(
+            r#"{{"body":{{"keyIds":["d2"],"kind":"confirm-revoke","rotate":true}},"expires":{expires}}}"#
+        );
+        let mut hash = vec![0x12, 32];
+        hash.extend_from_slice(&sha2::Sha256::digest(posted.as_bytes()));
+        let req = json!({
+            "did": did, "store": "did:key:zStore", "keyId": "d2",
+            "kelSeq": chain.head().seq, "kelHash": chain.head().hash, "method": "POST",
+            "path": format!("/v1/requests/{}", events[0].scid),
+            "bodyHash": bs58::encode(hash).into_string(), "nonce": "n", "expires": expires,
+        });
+        let bytes =
+            ad4m_identity_core::signing_bytes(ad4m_identity_core::REQUEST_DOMAIN, &req).unwrap();
+        let sig = Signer::sign(&KeySigner::new(&[4u8; 32], 0), &bytes);
+        json!([{
+            "id": "r1",
+            "body": { "kind": "confirm-revoke", "keyIds": ["d2"], "rotate": true },
+            "by": "d2", "created": 0, "expires": expires,
+            "signed": { "req": req, "sig": format!("z{}", bs58::encode(sig).into_string()) },
+        }])
+    }
+
+    /// A request that was answered but not removed from the box still says so after "Try again":
+    /// the new rotation's note replaces what the last one left to hand over, and nothing about the
+    /// request.
+    #[tokio::test]
+    async fn a_try_again_still_says_the_answered_request_may_show() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let fake = executor.rpc().rpc();
+        fake.answer("identity.requests", signed_rotate_request(&events));
+        fake.answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(&events, &["d2"])),
+        );
+        fake.refuse("identity.deleteRequest", 503, "the store did not answer");
+        let vault = RefusesRename::once();
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            answer_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "r1".into()
+            ),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(window.step(StepInput::Answer { passphrase: None }).await);
+                let words = || StepInput::TwelveWords {
+                    words: phrase_of(41).into(),
+                };
+                shown.push(window.step(words()).await);
+                shown.push(window.step(StepInput::TryAgain).await);
+                shown.push(window.step(words()).await);
+                shown
+            }
+        );
+        let Screen::MasterNotKept { note, .. } = &screens[2] else {
+            panic!("{screens:?}");
+        };
+        assert!(
+            note.as_deref().is_some_and(|n| n.contains(NOT_REMOVED)),
+            "{note:?}"
+        );
+        let Screen::MasterReplaced { note, .. } = &screens[4] else {
+            panic!("{screens:?}");
+        };
+        assert!(
+            note.as_deref().is_some_and(|n| n.contains(NOT_REMOVED)),
+            "{note:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_time_picked_with_a_revoke_and_a_master_key_replacement_reaches_the_revoke() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        executor.rpc().rpc().answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(&events, &["d2"])),
+        );
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            revoke_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "d2".into()
+            ),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: true,
+                            since: Some(1_000),
+                        })
+                        .await,
+                );
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase_of(41).into(),
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[2], Screen::MasterReplaced { .. }),
+            "{:?}",
+            screens[2]
+        );
+        let revoke = published(&executor).pop().unwrap();
+        assert!(matches!(
+            &revoke.op,
+            Op::Revoke {
+                since: Some(1_000),
+                ..
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_revoke_without_the_choice_publishes_a_plain_revoke() {
+        let (events, _) = crate::keylog::tests::log_with_d2(false);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            revoke_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "d2".into()
+            ),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::Revoke {
+                            passphrase: None,
+                            rotate: false,
+                            since: None,
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        // A device that never could keep the master key: the choice starts unticked.
+        assert!(matches!(
+            &screens[0],
+            Screen::RevokeConfirm {
+                may_hold_master: false,
+                rotate: false,
+                ..
+            }
+        ));
+        assert!(
+            matches!(&screens[1], Screen::Revoked { .. }),
+            "{:?}",
+            screens[1]
+        );
+        assert!(matches!(&published(&executor)[0].op, Op::Revoke { .. }));
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+    }
+
+    #[tokio::test]
+    async fn a_restore_finds_the_identity_of_the_words_and_ticks_its_devices_to_lock_out() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let did = did_of(&events[0].scid);
+        let executor = executor_of(&events);
+        // This computer speaks for no identity yet.
+        *executor.rpc().rpc().held.borrow_mut() = None;
+        executor
+            .rpc()
+            .rpc()
+            .answer("identity.keyOwner", Value::Null);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let owner = json!({ "did": did, "keyId": "m0", "added": 0, "revoked": null });
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                // The store knows no identity of these words yet.
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.clone().into(),
+                        })
+                        .await,
+                );
+                ex.rpc().rpc().answer("identity.keyOwner", owner);
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.into(),
+                        })
+                        .await,
+                );
+                // The window closes on the device list.
+                shown
+            }
+        );
+        assert!(matches!(
+            &screens[0],
+            Screen::EnterWords {
+                purpose: "restore",
+                ..
+            }
+        ));
+        assert!(
+            matches!(&screens[1], Screen::EnterWords { error: Some(m), .. } if m == NOT_THESE_WORDS),
+            "{:?}",
+            screens[1]
+        );
+        let Screen::RestoreDevices {
+            did: shown_did,
+            devices,
+            note,
+        } = &screens[2]
+        else {
+            panic!("{:?}", screens[2]);
+        };
+        assert_eq!(shown_did, &did);
+        // No record to name them: listed by key, every one ticked, and the screen says why.
+        let ids: Vec<(&str, bool)> = devices
+            .iter()
+            .map(|d| (d.key_id.as_str(), d.lock_out))
+            .collect();
+        assert_eq!(ids, [("d1", true), ("d2", true)]);
+        assert!(note.is_some());
+        // Closed before finishing: nothing published, nothing kept.
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+        assert!(!vault.holds(&events[0].scid).unwrap());
+        shows_no_word(&screens, &phrase_of(41), &[]);
+    }
+
+    #[tokio::test]
+    async fn a_computer_that_speaks_for_an_identity_restores_nothing() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let executor = executor_of(&events);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        drop(window);
+        restore_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(matches!(&screen, Screen::Failed { .. }), "{screen:?}");
+        assert!(executor.rpc().rpc().called("identity.keyOwner").is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_only_copy_of_the_master_key_is_never_removed() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            remove_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(window.step(StepInput::Remove).await);
+                shown
+            }
+        );
+        assert!(matches!(&screens[0], Screen::RemoveMaster { error: None }));
+        // No record lists another copy: refused, with the reason, and the key stays.
+        assert!(
+            matches!(&screens[1], Screen::Failed { message } if message == ONLY_COPY),
+            "{:?}",
+            screens[1]
+        );
+        assert!(vault.holds(&scid).unwrap());
+
+        // Another device listed as holding it, by no signed word of its own: still the only
+        // copy, since any linked device can write that entry.
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), this_computer(None, true, Some(0)));
+        let mut d2 = named("Phone");
+        d2.holds_master = Holds::Yes;
+        d2.master_index = Some(0);
+        record.devices.insert("d2".into(), d2);
+        let (listing, _) = executor_with(&events, &record);
+        listing.rpc().keep_puts(&events);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            remove_master_on(&listing, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(window.step(StepInput::Remove).await);
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::Failed { message } if message == ONLY_COPY),
+            "{:?}",
+            screens[1]
+        );
+        assert!(vault.holds(&scid).unwrap());
+
+        // A computer that keeps none has nothing to remove.
+        let empty = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        drop(window);
+        remove_master_on(&executor, &empty, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(matches!(&screen, Screen::Failed { .. }), "{screen:?}");
+    }
+
+    /// The logout through the window's remove step, with another device (`d2`) holding the current
+    /// master #0. The kept key goes; a stage at or behind the log goes with it (a refresh would
+    /// bring the removed key back); a stage ahead of the log is another app's rotation in flight
+    /// and stays. One rule, the client's: the service removes nothing after it.
+    #[tokio::test]
+    async fn a_logout_takes_the_kept_key_and_a_stage_up_to_the_log_but_not_one_ahead() {
+        // (staged index, staged index left after the logout)
+        for (staged, left) in [(None, None), (Some(0), None), (Some(1), Some(1))] {
+            let (events, _) = crate::keylog::tests::log_with_d2(true);
+            let scid = events[0].scid.clone();
+            let mut record = ad4m_identity_core::record::PrivateRecord::default();
+            record
+                .devices
+                .insert("d1".into(), this_computer(None, true, Some(0)));
+            let d2 = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+            record.devices.insert("d2".into(), d2);
+            let (executor, did) = executor_with(&events, &record);
+            executor.rpc().keep_puts(&events);
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            keep_master(&vault, &scid, 0);
+            if let Some(index) = staged {
+                let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+                let key = words::master_key(&seed, index).unwrap();
+                Vault::stage_master(
+                    &vault.unlocking(None),
+                    &scid,
+                    index,
+                    Secret::new(key.to_bytes()),
+                    &ad4m_identity_client::StageToken([0xe; 16]),
+                )
+                .unwrap();
+            }
+            let (address, mut rx, mut reply, window, first) = opened();
+            let ((), screens) = tokio::join!(
+                remove_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+                async {
+                    let mut shown = vec![first.await.unwrap().unwrap()];
+                    shown.push(window.step(StepInput::Remove).await);
+                    shown
+                }
+            );
+            assert!(matches!(&screens[0], Screen::RemoveMaster { error: None }));
+            assert!(
+                matches!(&screens[1], Screen::MasterRemoved),
+                "staged {staged:?}: {:?}",
+                screens[1]
+            );
+            // The write before the forget, then the holder mark from what the vault keeps after
+            // it (ad4m's `remove_master`): both say this computer holds no master key.
+            assert_eq!(executor.rpc().called("identity.recordPut").len(), 2);
+            let opened = record::read(&executor, &vault.unlocking(None), &did)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(opened.version, 3);
+            assert_eq!(opened.record.devices["d1"].holds_master, Holds::No);
+            assert_eq!(opened.record.devices["d1"].master_index, None);
+            // And by this computer's own signed word.
+            let fact = opened.record.devices["d1"].holder_fact.as_ref().unwrap();
+            assert!(!fact.holds_master);
+            assert!(!vault.holds(&scid).unwrap(), "staged {staged:?}");
+            assert_eq!(vault.master_index(&scid).unwrap(), None);
+            assert_eq!(
+                vault.staged_index(&scid).unwrap(),
+                left,
+                "staged {staged:?}"
+            );
+        }
+    }
+
+    /// A master key waiting in this computer's inbox is acknowledged before the kept one is
+    /// forgotten, so a later take cannot bring it back. While the store does not answer the
+    /// acknowledgement the key stays, the remove screen says so, and Remove asks again.
+    #[tokio::test]
+    async fn a_removal_whose_acknowledgement_failed_keeps_the_key_and_asks_again() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), this_computer(None, true, Some(0)));
+        let d2 = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+        record.devices.insert("d2".into(), d2);
+        let (executor, _) = executor_with(&events, &record);
+        executor.rpc().keep_puts(&events);
+        executor
+            .rpc()
+            .answer("identity.inbox", json!([{ "id": "m1", "kind": "master" }]));
+        executor.rpc().answer("identity.inboxAck", json!({}));
+        executor
+            .rpc()
+            .refuse("identity.inboxAck", 503, "the store is down");
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            remove_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(window.step(StepInput::Remove).await);
+                let held = vault.holds(&scid).unwrap();
+                executor
+                    .rpc()
+                    .refusals
+                    .borrow_mut()
+                    .remove("identity.inboxAck");
+                shown.push(window.step(StepInput::Remove).await);
+                (shown, held)
+            }
+        );
+        let (screens, held_after_failure) = screens;
+        assert!(
+            matches!(&screens[1], Screen::RemoveMaster { error: Some(error) } if error == REMOVE_UNFINISHED),
+            "{screens:?}"
+        );
+        assert!(
+            held_after_failure,
+            "the key left before the acknowledgement"
+        );
+        assert!(matches!(&screens[2], Screen::MasterRemoved), "{screens:?}");
+        assert!(!vault.holds(&scid).unwrap());
+        assert_eq!(
+            executor.rpc().called("identity.inboxAck"),
+            vec![json!({ "id": "m1" }), json!({ "id": "m1" })]
+        );
+    }
+
+    /// A keychain that keeps `scid`'s key as an earlier version did, with nothing beside it to
+    /// say which master it is.
+    fn unindexed_vault(scid: &str) -> (Arc<crate::store::MemoryStore>, Arc<DesktopVault>) {
+        use crate::store::SecretStore as _;
+        let store = Arc::new(crate::store::MemoryStore::as_kind(
+            crate::store::StoreKind::Keychain,
+        ));
+        store
+            .put(&crate::store::item_name(scid), b"an earlier item")
+            .unwrap();
+        let vault = DesktopVault::new(Box::new(store.clone()), PendingIncepts::memory());
+        (store, Arc::new(vault))
+    }
+
+    /// A kept key that does not say its index cannot be removed: refused before anything is
+    /// written, never reported as removed.
+    #[tokio::test]
+    async fn a_kept_key_of_unknown_index_is_not_reported_removed() {
+        use crate::store::SecretStore as _;
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), this_computer(None, true, Some(0)));
+        let d2 = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+        record.devices.insert("d2".into(), d2);
+        let (executor, _) = executor_with(&events, &record);
+        executor.rpc().keep_puts(&events);
+        let (store, vault) = unindexed_vault(&scid);
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            remove_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                if matches!(shown[0], Screen::RemoveMaster { .. }) {
+                    shown.push(window.step(StepInput::Remove).await);
+                }
+                shown
+            }
+        );
+        assert!(
+            matches!(screens.last(), Some(Screen::Failed { message }) if message == UNKNOWN_KEY),
+            "{screens:?}"
+        );
+        assert!(executor.rpc().called("identity.recordPut").is_empty());
+        assert!(store.contains(&crate::store::item_name(&scid)).unwrap());
+    }
+
+    /// Nor is it replaced: the new key could not be kept over it, so nothing is published.
+    #[tokio::test]
+    async fn a_kept_key_of_unknown_index_is_not_replaced() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let (_, vault) = unindexed_vault(&scid);
+        let (address, mut rx, mut reply, window, first) = opened();
+        drop(window);
+        replace_master_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(
+            matches!(&screen, Screen::Failed { message } if message == UNKNOWN_KEY),
+            "{screen:?}"
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+    }
+
+    /// Nor on a computer that restores the identity over it.
+    #[tokio::test]
+    async fn a_restore_over_a_key_of_unknown_index_publishes_nothing() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let executor = unlinked_executor(&events);
+        let (_, vault) = unindexed_vault(&events[0].scid);
+        let screens = restore_with(&executor, &vault, &events, &phrase_of(41)).await;
+        assert!(
+            matches!(screens.last(), Some(Screen::Failed { message }) if message == UNKNOWN_KEY),
+            "{screens:?}"
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+    }
+
+    /// Nor by a revoke with "Also replace master key": refused before a word is asked, with
+    /// nothing published.
+    #[tokio::test]
+    async fn a_revoke_that_would_replace_a_key_of_unknown_index_publishes_nothing() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let executor = executor_of(&events);
+        let (_, vault) = unindexed_vault(&events[0].scid);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screen) = tokio::join!(
+            revoke_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                "d2".into()
+            ),
+            async {
+                let confirm = first.await.unwrap().unwrap();
+                assert!(
+                    matches!(confirm, Screen::RevokeConfirm { .. }),
+                    "{confirm:?}"
+                );
+                let screen = window
+                    .step(StepInput::Revoke {
+                        passphrase: None,
+                        rotate: true,
+                        since: None,
+                    })
+                    .await;
+                drop(window);
+                screen
+            }
+        );
+        assert!(
+            matches!(&screen, Screen::Failed { message } if message == UNKNOWN_KEY),
+            "{screen:?}"
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+    }
+
+    /// A keychain whose delete answers and leaves the item.
+    struct Undeletable(crate::store::MemoryStore);
+
+    impl crate::store::SecretStore for Undeletable {
+        fn kind(&self) -> crate::store::StoreKind {
+            self.0.kind()
+        }
+        fn kind_of(&self, name: &str) -> Result<crate::store::StoreKind, VaultError> {
+            self.0.kind_of(name)
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            self.0.put(name, bytes)
+        }
+        fn put_tagged(
+            &self,
+            name: &str,
+            bytes: &[u8],
+            tag: &crate::store::ItemTag,
+        ) -> Result<(), VaultError> {
+            self.0.put_tagged(name, bytes, tag)
+        }
+        fn tag_of(&self, name: &str) -> Result<Option<crate::store::ItemTag>, VaultError> {
+            self.0.tag_of(name)
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            self.0.get(name)
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.0.contains(name)
+        }
+        fn delete(&self, _: &str) -> Result<(), VaultError> {
+            Ok(())
+        }
+        fn claim_secret(
+            &self,
+            name: &str,
+            bytes: &[u8],
+        ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
+            self.0.claim_secret(name, bytes)
+        }
+    }
+
+    /// "Removed" is said only of a key that is gone.
+    #[tokio::test]
+    async fn a_key_still_there_after_the_removal_is_not_reported_removed() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), this_computer(None, true, Some(0)));
+        let d2 = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+        record.devices.insert("d2".into(), d2);
+        let (executor, _) = executor_with(&events, &record);
+        executor.rpc().keep_puts(&events);
+        let vault = Arc::new(DesktopVault::new(
+            Box::new(Undeletable(crate::store::MemoryStore::as_kind(
+                crate::store::StoreKind::Keychain,
+            ))),
+            PendingIncepts::memory(),
+        ));
+        keep_master(&vault, &scid, 0);
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            remove_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(window.step(StepInput::Remove).await);
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::Failed { message } if message == STILL_KEPT),
+            "{screens:?}"
+        );
+    }
+
+    /// The log of `log_with_d2`, rotated once to master #1 elsewhere.
+    fn rotated_log() -> Vec<Event> {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        rotated_unlinking(&events, &[])
+    }
+
+    /// `events` rotated to master #1 (the words of `phrase_of(41)`), unlinking `unlink`.
+    fn rotated_unlinking(events: &[Event], unlink: &[&str]) -> Vec<Event> {
+        let mut events = events.to_vec();
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        let m1 = words::master_key(&seed, 1).unwrap();
+        let salt = bs58::encode(words::salt(&seed, 1)).into_string();
+        let (next, _) = words::next_commitment(&seed, 2).unwrap();
+        let unlink: Vec<ad4m_identity_core::KeyId> = unlink
+            .iter()
+            .map(|k| ad4m_identity_core::KeyId::from(*k))
+            .collect();
+        events.push(
+            ad4m_identity_core::build::rotate(&chain, &m1, &salt, Some(next), &unlink).unwrap(),
+        );
+        ad4m_identity_core::fold(&events).unwrap();
+        events
+    }
+
+    /// `at_1` (the log of `rotated_log`) rotated once more, to master #2.
+    fn rotated_again(at_1: &[Event]) -> Vec<Event> {
+        let mut events = at_1.to_vec();
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        let m2 = words::master_key(&seed, 2).unwrap();
+        let salt = bs58::encode(words::salt(&seed, 2)).into_string();
+        let (next, _) = words::next_commitment(&seed, 3).unwrap();
+        events
+            .push(ad4m_identity_core::build::rotate(&chain, &m2, &salt, Some(next), &[]).unwrap());
+        assert_eq!(
+            ad4m_identity_core::fold(&events)
+                .unwrap()
+                .state()
+                .masters
+                .len(),
+            3
+        );
+        events
+    }
+
+    /// This computer keeps master #0; another app here, rebuilding from the words, staged #2 and
+    /// its publish is on its way; the log is at #1. A refresh leaves #2 (ahead of the log), forgets
+    /// #0 (behind it) and asks for the current key — and the forget must not take the stage with
+    /// it. The publish of #2 then lands, the rotating flow is cut off before its promote, and the
+    /// next refresh promotes #2.
+    async fn a_stage_ahead_of_the_log_outlives_forgetting_the_kept_key(
+        vault: &DesktopVault,
+        passphrase: Option<&str>,
+    ) {
+        let at_1 = rotated_log();
+        let at_2 = rotated_again(&at_1);
+        let scid = at_1[0].scid.clone();
+        let did = did_of(&scid);
+        let executor = executor_of(&at_1);
+        executor
+            .rpc()
+            .rpc()
+            .answer("identity.postRequest", json!({ "id": "r9" }));
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let key = |index| Secret::new(words::master_key(&seed, index).unwrap().to_bytes());
+        let flow = vault.unlocking(passphrase.map(|p| Secret::new(p.to_string())));
+        flow.store_master(&scid, 0, key(0)).unwrap();
+        flow.stage_master(
+            &scid,
+            2,
+            key(2),
+            &ad4m_identity_client::StageToken([0xd; 16]),
+        )
+        .unwrap();
+
+        let refreshed = refresh_master(&executor, &vault.unlocking(None), &did, &CLOCK, &RANDOM)
+            .await
+            .unwrap();
+        assert!(matches!(refreshed, Refreshed::Asked(_)), "{refreshed:?}");
+        assert_eq!(executor.rpc().rpc().called("identity.postRequest").len(), 1);
+        assert_eq!(vault.master_index(&scid).unwrap(), None);
+        assert_eq!(vault.staged_index(&scid).unwrap(), Some(2));
+
+        // The publish of #2 lands; the flow that staged it never promotes.
+        serve_log(&executor, &at_2);
+        let refreshed = refresh_master(&executor, &vault.unlocking(None), &did, &CLOCK, &RANDOM)
+            .await
+            .unwrap();
+        assert!(
+            matches!(refreshed, Refreshed::Promoted { index: 2, .. }),
+            "{refreshed:?}"
+        );
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(2));
+        let unlocked = flow
+            .unlock(&scid, ad4m_identity_client::MasterUse::Link, 0)
+            .unwrap();
+        assert_eq!(
+            Signer::key(unlocked.signer(0).unwrap()),
+            Signer::key(&KeySigner::new(key(2).expose(), 2))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refresh_keeps_a_stage_ahead_of_the_log_in_a_sealed_file() {
+        let dir = tempfile::tempdir().unwrap();
+        a_stage_ahead_of_the_log_outlives_forgetting_the_kept_key(
+            &open_vault(dir.path()),
+            Some(PASSPHRASE),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_refresh_keeps_a_stage_ahead_of_the_log_in_the_keychain() {
+        a_stage_ahead_of_the_log_outlives_forgetting_the_kept_key(
+            &memory_vault(crate::store::StoreKind::Keychain),
+            None,
+        )
+        .await;
+    }
+
+    /// A refresh reads both slots under the custody folder's lock. While another app on this
+    /// computer holds the lock, the custody task stays free: a timer on it fires first.
+    #[tokio::test]
+    async fn a_refresh_waiting_for_the_custody_folder_leaves_the_custody_task_free() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(crate::store::MemoryStore::as_kind(
+                crate::store::StoreKind::Keychain,
+            )),
+            PendingIncepts::file(dir.path()),
+            CHEAP,
+        ));
+        keep_master(&vault, &scid, 0);
+        let executor = executor_of(&events);
+        let did = did_of(&scid);
+        let (locked, is_locked) = std::sync::mpsc::channel();
+        let other_app = std::thread::spawn({
+            let path = dir.path().to_path_buf();
+            move || {
+                let other = PendingIncepts::file(path);
+                let folder = other.exclusive().unwrap();
+                locked.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(1500));
+                drop(folder);
+            }
+        });
+        is_locked.recv().unwrap();
+        let started = std::time::Instant::now();
+        let refresh = refresh_stale(&executor, &vault, &did, false);
+        tokio::pin!(refresh);
+        tokio::select! {
+            () = &mut refresh => panic!("the refresh ran on the custody task, in front of its timer"),
+            () = tokio::time::sleep(Duration::from_millis(100)) => {}
+        }
+        assert!(
+            started.elapsed() < Duration::from_millis(1000),
+            "the custody task waited on the folder's lock"
+        );
+        refresh.await;
+        other_app.join().unwrap();
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+    }
+
+    #[tokio::test]
+    async fn a_master_key_a_rotation_replaced_is_forgotten_and_the_current_one_asked_for() {
+        let events = rotated_log();
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        executor
+            .rpc()
+            .rpc()
+            .answer("identity.postRequest", json!({ "id": "r9" }));
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        let public = public_state_on(Some(&executor), &vault).await;
+        // Master #0 no longer signs: it is gone, and a holder is asked for #1.
+        assert!(!vault.holds(&scid).unwrap());
+        assert_eq!(public.holds_master, None);
+        assert_eq!(executor.rpc().rpc().called("identity.postRequest").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_current_master_key_is_kept_and_reported_with_its_index() {
+        let events = rotated_log();
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 1);
+        let public = public_state_on(Some(&executor), &vault).await;
+        assert_eq!(public.holds_master, Some(HoldsMaster { index: Some(1) }));
+        assert!(executor
+            .rpc()
+            .rpc()
+            .called("identity.postRequest")
+            .is_empty());
+        // A log read behind the kept key never makes this computer forget it.
+        let (behind, _) = crate::keylog::tests::log_with_d2(true);
+        let executor = executor_of(&behind);
+        public_state_on(Some(&executor), &vault).await;
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+    }
+
+    /// This computer, `d2` of `log_with_d2_enc`, keeping master #0, its log listing `listed` for it
+    /// (its own custody enc key when `None`), and the store serving a record in which `d1` holds
+    /// master #0, sealed to the log's readers with a `"recovery"` entry or without one.
+    fn holder_with_record(
+        vault: &Arc<DesktopVault>,
+        listed: Option<String>,
+        recovery_entry: bool,
+    ) -> (Adapted, String) {
+        let (executor, scid) = joined_executor(vault, listed.clone());
+        let enc = listed.unwrap_or_else(|| {
+            use ad4m_identity_client::EncKey;
+            let d2 = Signer::key(&KeySigner::new(&[4u8; 32], 0));
+            CustodyEncKey::for_device(vault.shared_store(), d2.as_str())
+                .unwrap()
+                .enc()
+                .as_str()
+                .to_string()
+        });
+        let (events, _) = crate::keylog::tests::log_with_d2_enc(true, enc);
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        let d1 = named("Laptop");
+        // By its own word, so a rotation sends it the new key.
+        let d1 = by_own_word(d1, &scid, "d1", 2, 0);
+        record.devices.insert("d1".into(), d1);
+        record
+            .devices
+            .insert("d2".into(), this_computer(None, true, Some(0)));
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        let recovery = recovery_entry.then(|| {
+            let key = ad4m_identity_core::x25519_multikey_of(&words::recovery_secret(&seed));
+            let master = words::master_key(&seed, 0).unwrap();
+            let seen = ad4m_identity_core::record::Seen::default();
+            ad4m_identity_core::record::attest_recovery_key(&chain, key, &seen, &master).unwrap()
+        });
+        let d1_signer = KeySigner::new(&[2u8; 32], 0);
+        let sealed = ad4m_identity_core::record::seal_record(
+            &chain,
+            1,
+            &record,
+            recovery,
+            &d1_signer,
+            &mut Fixed(7),
+        )
+        .unwrap();
+        let receipt = ad4m_identity_core::record::sign_receipt(
+            &scid,
+            &sealed,
+            &chain.head(),
+            CLOCK.now(),
+            &store_key(),
+        )
+        .unwrap();
+        let fake = executor.rpc().rpc();
+        fake.answer(
+            "identity.record",
+            json!({ "record": sealed, "receipt": receipt }),
+        );
+        fake.keep_puts(&events);
+        // The rotation the words make, which the log serves once it is published.
+        let mut rotated = events.clone();
+        let m1 = words::master_key(&seed, 1).unwrap();
+        let salt = bs58::encode(words::salt(&seed, 1)).into_string();
+        let (next, _) = words::next_commitment(&seed, 2).unwrap();
+        rotated
+            .push(ad4m_identity_core::build::rotate(&chain, &m1, &salt, Some(next), &[]).unwrap());
+        fake.answer_after("identity.publish", "identity.log", log_answer(&rotated));
+        keep_master(vault, &scid, 0);
+        (executor, scid)
+    }
+
+    /// "Replace master key" on a computer whose log lists an enc key it lost: the words sign the
+    /// rotation and this computer keeps the new key. With no `"recovery"` entry in the record, ad4m's
+    /// hand-over cannot open it, stops there and pushes to no one, and the screen says so — not that
+    /// the device list catches up. The same record with this computer's own key listed opens, `d1` is
+    /// pushed the key and the list is written; so is a lost key with a `"recovery"` entry, which the
+    /// words open. A list write that fails for another reason is said to catch up.
+    #[tokio::test]
+    async fn replacing_the_master_key_with_a_lost_enc_key_says_no_other_device_was_sent_it() {
+        let lost = || Some(ad4m_identity_core::encode_x25519_multikey(&[5u8; 32]));
+        for (listed, recovery_entry, stopped) in [
+            (lost(), false, true),
+            (None, false, false),
+            (lost(), true, false),
+        ] {
+            let case = format!("lost {} recovery {recovery_entry}", listed.is_some());
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            let (executor, scid) = holder_with_record(&vault, listed, recovery_entry);
+            let (address, mut rx, mut reply, window, first) = opened();
+            let ((), screens) = tokio::join!(
+                replace_master_on(&executor, &vault, &address, &mut rx, &mut reply),
+                async {
+                    let mut shown = vec![first.await.unwrap().unwrap()];
+                    shown.push(
+                        window
+                            .step(StepInput::TwelveWords {
+                                words: phrase_of(41).into(),
+                            })
+                            .await,
+                    );
+                    shown
+                }
+            );
+            let Screen::MasterReplaced { index: 1, note, .. } = &screens[1] else {
+                panic!("{case}: {:?}", screens[1]);
+            };
+            let note = note.as_deref().unwrap_or_default();
+            assert_eq!(note.contains(NOT_HANDED_OVER), stopped, "{case}: {note}");
+            assert!(!note.contains("after its next change"), "{case}: {note}");
+            let written = executor.rpc().rpc().called("identity.recordPut").len();
+            assert_eq!(written == 0, stopped, "{case}");
+            // Stopped at the record, the hand-over pushed to no one; else `d1` was sent the key.
+            let pushed = executor.rpc().rpc().called("identity.inboxPut").len();
+            assert_eq!(pushed == 0, stopped, "{case}");
+            assert_eq!(vault.master_index(&scid).unwrap(), Some(1), "{case}");
+        }
+        let busy = handed_over(&[], &Err(ClientError::RecordBusy), false).unwrap();
+        assert!(busy.contains("after its next change"), "{busy}");
     }
 }

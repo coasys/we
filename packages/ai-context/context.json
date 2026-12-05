@@ -7105,7 +7105,8 @@
             "canRevoke",
             "name",
             "holdsMaster",
-            "master"
+            "master",
+            "replaceMaster"
           ]
         },
         "devicesLoaded": {
@@ -7118,6 +7119,15 @@
           "type": "boolean"
         },
         "canAskMaster": {
+          "type": "boolean"
+        },
+        "canReplaceMaster": {
+          "type": "boolean"
+        },
+        "canRestore": {
+          "type": "boolean"
+        },
+        "canRemoveMaster": {
           "type": "boolean"
         },
         "masterWaiting": {
@@ -7178,6 +7188,9 @@
         "cancelUnlink",
         "unlinkThisComputer",
         "revoke",
+        "replaceMaster",
+        "restore",
+        "removeMaster",
         "setServerAddress",
         "addServer",
         "serveFrom",
@@ -7190,6 +7203,9 @@
         "askMaster": "devices",
         "canAskMaster": "devices",
         "canManage": "devices",
+        "canRemoveMaster": "devices",
+        "canReplaceMaster": "devices",
+        "canRestore": "devices",
         "canShowCode": "devices",
         "canSwitch": "devices",
         "cancelUnlink": "devices",
@@ -7199,9 +7215,12 @@
         "encMismatch": "devices",
         "error": "devices",
         "masterWaiting": "devices",
+        "removeMaster": "devices",
         "removeServer": "devices",
         "rename": "devices",
+        "replaceMaster": "devices",
         "requests": "devices",
+        "restore": "devices",
         "revoke": "devices",
         "scanDevice": "devices",
         "serveFrom": "devices",
