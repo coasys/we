@@ -328,6 +328,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
+    embedsUnavailable: state('session'),
     identityCapabilities: state('session'),
     devFeatures: state('session'),
     devTools: state('session'),
