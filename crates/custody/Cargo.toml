@@ -27,9 +27,9 @@ cheap-kdf = []
 # the two agree. For a local ad4m checkout, override with
 #   cargo test --config 'patch."https://github.com/coasys/ad4m".ad4m-identity-client.path="<ad4m>/ad4m-identity-client"' …
 # (and the same for ad4m-identity-core and ad4m-client), as `crates/custody/README.md` says.
-ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "7feeeea3cbdb5f7dd02be26f905c787ccf4cf7c9", features = ["ws"] }
-ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "7feeeea3cbdb5f7dd02be26f905c787ccf4cf7c9", features = ["build", "words"] }
-ad4m-client = { git = "https://github.com/coasys/ad4m", rev = "7feeeea3cbdb5f7dd02be26f905c787ccf4cf7c9" }
+ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "85d4a5c09d6424b041cd0aebd2aaa9d8efce3e9d", features = ["ws"] }
+ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "85d4a5c09d6424b041cd0aebd2aaa9d8efce3e9d", features = ["build", "words"] }
+ad4m-client = { git = "https://github.com/coasys/ad4m", rev = "85d4a5c09d6424b041cd0aebd2aaa9d8efce3e9d" }
 # `io-std` and `io-util`: the sidecar's lines on stdin and stdout.
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "io-std", "io-util"] }
 serde = { version = "1", features = ["derive"] }
