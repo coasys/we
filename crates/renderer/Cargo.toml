@@ -5,6 +5,7 @@
 # Dependency direction, never the other way:
 #   we-expr <- we-screen <- we-template <- we-data
 #   we-expr <- we-style <- we-layout (taffy over we-template's ResolvedNode)
+#   we-layout <- we-egui <- we-app (the only crates that use egui)
 #   we-metrics is a leaf below we-template, we-style and we-layout.
 # we-expr, we-screen, we-template, we-data, we-style, we-layout and we-metrics must build for
 # wasm32-unknown-unknown and must not depend on tokio.
@@ -28,6 +29,8 @@ members = [
     "we-style",
     "we-layout",
     "we-tui",
+    "we-egui",
+    "we-app",
 ]
 
 [workspace.dependencies]
@@ -47,6 +50,11 @@ taffy = "0.15"
 ratatui = "0.30.2"
 crossterm = "0.29.0"
 unicode-width = "0.2"
+egui = { version = "0.37", features = ["default_fonts"] }
+eframe = "0.37"
+egui_kittest = "0.37"
+egui-pop-phosphor = { version = "0.15", default-features = false, features = ["regular", "bold", "fill"] }
+egui_extras = { version = "0.37", default-features = false, features = ["image", "http", "webp", "svg"] }
 
 we-fixtures = { path = "we-fixtures" }
 we-metrics = { path = "we-metrics" }
@@ -62,3 +70,4 @@ we-cli = { path = "we-cli" }
 we-style = { path = "we-style" }
 we-layout = { path = "we-layout" }
 we-tui = { path = "we-tui" }
+we-egui = { path = "we-egui" }
