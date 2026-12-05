@@ -44,7 +44,15 @@ describe('the tiers', () => {
     expect(APP_TIER).not.toContain('runtime-admin');
     expect(APP_TIER).not.toContain('editor');
     expect(APP_TIER).not.toContain('chrome-only');
-    expect([...APP_TIER, 'runtime-admin', 'editor', 'chrome-only'].sort()).toEqual([...CHROME_TIER].sort());
+    expect([...APP_TIER, 'runtime-admin', 'editor', 'chrome-only', 'bots'].sort()).toEqual([...CHROME_TIER].sort());
+  });
+
+  // A grant change is confirmed nowhere else, and a new bot's credential is readable from the store.
+  it('keep the bots to WE’s own pages: no installed app, no space template', () => {
+    expect(CHROME_TIER).toContain('bots');
+    expect(APP_TIER).not.toContain('bots');
+    expect(SPACE_TIER).not.toContain('bots');
+    expect(appGrants(from('theirs'), installed(['content', 'bots']))).toEqual(['content']);
   });
 
   it('give a sign-in screen only what signing in needs', () => {

@@ -37,6 +37,7 @@ import {
   UnlinkUncertainError,
 } from '@we/backend-shared';
 
+import { type BotClientLike, createAd4mBotPort } from './botPort';
 import { sharedInFlight } from './inFlight';
 import {
   type ConnectRemote,
@@ -61,6 +62,8 @@ export interface IdentityClientLike {
     unlinkSelf(): Promise<unknown>;
   };
   on?: (type: 'identity-fork', handler: (event: unknown) => void) => () => void;
+  /** `bot.*`: absent on an SDK that predates bots. */
+  bot?: BotClientLike;
 }
 
 /**
@@ -259,6 +262,8 @@ export function deviceAuthor(sign: string): string {
 export function readDevices(value: unknown): DeviceKeyView[] {
   return (Array.isArray(value) ? value : []).map((item) => {
     const device = record(item);
+    // Any mark at all is a bot's key: a shape this build does not know never makes it a device.
+    const mark = device.bot === null || device.bot === undefined || device.bot === false ? null : record(device.bot);
     const sign = text(device.sign) ?? '';
     return {
       keyId: text(device.keyId) ?? '',
@@ -268,6 +273,11 @@ export function readDevices(value: unknown): DeviceKeyView[] {
       addedSeq: count(device.addedSeq) ?? 0,
       unlinkedSeq: count(device.unlinkedSeq),
       revokedSeq: count(device.revokedSeq),
+      bot: mark && {
+        can: (Array.isArray(mark.can) ? mark.can : []).filter((c): c is string => typeof c === 'string'),
+        expires: count(mark.expires),
+      },
+      expires: count(device.expires),
     };
   });
 }
@@ -303,6 +313,18 @@ export function createAd4mIdentityPort(
 ): IdentityPort {
   const client = backendClient as IdentityClientLike & Partial<Ad4mClient>;
 
+  /** Whether this executor runs bots: it answers `bot.list`. */
+  async function answersBots(): Promise<boolean> {
+    if (!client.bot) return false;
+    try {
+      await client.bot.list();
+      return true;
+    } catch (error) {
+      recordMissingMethod(error);
+      return false;
+    }
+  }
+
   // `capabilities` and `status` both read `identity.status`, and the shell asks both at startup.
   const readStatus = () => sharedInFlight(client, 'identity.status', () => client.identity.status());
 
@@ -320,6 +342,7 @@ export function createAd4mIdentityPort(
       // The custody service also takes the 12 words back, to replace the master key or restore.
       return {
         ...NO_IDENTITY_CAPABILITIES,
+        bots: await answersBots(),
         keyLog: true,
         devices: true,
         masterKey: !!custody,
@@ -361,6 +384,7 @@ export function createAd4mIdentityPort(
     },
   };
 
+  if (client.bot) port.bots = createAd4mBotPort(client.bot);
   if (custody) {
     port.custody = async () => readCustody(await custody.publicState());
     port.change = (change) => custody.open(change);
