@@ -2178,8 +2178,30 @@ fn a_restore_does_not_rotate_once_the_phone_joined_while_it_waited() {
     );
 }
 
-// Once the restore's rotation is published, the identity made earlier is given up: publishing it
-// while the restore waits to retry would take the phone's key from the identity being restored.
+// A restore gives up the identity made earlier before it publishes its rotation, so an app killed
+// right after that publish cannot still publish the earlier one. Here the rotation does not reach
+// the store, and the earlier identity is given up all the same.
+#[test]
+fn a_restore_gives_up_the_identity_made_earlier_before_it_publishes_its_rotation() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let steps = at_the_device_list_with_a_make_pending(&phone);
+    let published = phone.http.appends.lock().unwrap().len();
+
+    phone.http.refuse_publish.store(true, Ordering::SeqCst);
+    let stopped = lock_out(&steps, &["d1"]);
+    assert!(stopped.is_err(), "{stopped:?}");
+    phone.http.refuse_publish.store(false, Ordering::SeqCst);
+    let (_, identity) = reopened(&phone);
+    assert_eq!(identity.finish_pending().unwrap(), None);
+    assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+    assert_eq!(kept_incepts(&phone), 0);
+}
+
+// The identity made earlier is not published while the restore waits to retry its revoke: that
+// would take the phone's key from the identity being restored.
 #[test]
 fn a_published_rotation_gives_up_the_identity_made_earlier() {
     let world = world();
@@ -3075,11 +3097,9 @@ fn kept_incepts(phone: &Phone) -> usize {
     file["incepts"].as_array().map_or(0, Vec::len)
 }
 
-/// A restore with a make pending whose revoke is refused, on a disk that fails from that moment,
-/// so the pending identity cannot be dropped: the steps and what blocks the master-key file.
-fn a_revoke_to_retry_with_the_cleanup_failed(
-    phone: &Phone,
-) -> (Arc<IdentitySteps>, std::path::PathBuf) {
+/// A restore with a make pending whose revoke is refused, on a disk that fails from that moment:
+/// the steps and what blocks the master-key file.
+fn a_revoke_to_retry_on_a_failing_disk(phone: &Phone) -> (Arc<IdentitySteps>, std::path::PathBuf) {
     let steps = at_the_device_list_with_a_make_pending(phone);
     let blocker = phone.dir.path().join("master-keys.json.tmp");
     *phone.http.block_at_refusal.lock().unwrap() = Some(blocker.clone());
@@ -3093,23 +3113,22 @@ fn a_revoke_to_retry_with_the_cleanup_failed(
         .http
         .refuse_publish_after
         .store(usize::MAX, Ordering::SeqCst);
-    assert_eq!(kept_incepts(phone), 1, "not dropped");
     (steps, blocker)
 }
 
-// The pending identity cannot be dropped after the rotation: the revoke retry stays, the pending
-// identity is not published meanwhile, and the retry drops it once the disk writes again.
+// The disk fails once the rotation is published: the pending identity was given up before it, so
+// nothing publishes it meanwhile, and the revoke retry stays and works once the disk writes again.
 #[test]
-fn a_failed_cleanup_keeps_the_revoke_retry_and_the_pending_make_unpublished() {
+fn a_disk_failing_after_the_rotation_keeps_the_revoke_retry_and_the_pending_make_unpublished() {
     let world = world();
     let laptop = computer(&world, 1);
     let did = create(&world, &laptop, 61);
     let phone = phone(&world, "strongbox");
-    let (steps, blocker) = a_revoke_to_retry_with_the_cleanup_failed(&phone);
+    let (steps, blocker) = a_revoke_to_retry_on_a_failing_disk(&phone);
     let published = phone.http.appends.lock().unwrap().len();
+    assert_eq!(kept_incepts(&phone), 0);
     assert_eq!(phone.identity.pending_identity().unwrap(), None);
-    let finished = phone.identity.finish_pending();
-    assert!(finished.is_err(), "{finished:?}");
+    assert_eq!(phone.identity.finish_pending().unwrap(), None);
     assert_eq!(phone.http.appends.lock().unwrap().len(), published);
 
     std::fs::remove_dir(&blocker).unwrap();
@@ -3118,25 +3137,48 @@ fn a_failed_cleanup_keeps_the_revoke_retry_and_the_pending_make_unpublished() {
         matches!(&restored, Ok(PhoneScreen::Restored { did: d, revoked, .. }) if *d == did && revoked == &["d1"]),
         "{restored:?}"
     );
-    assert_eq!(kept_incepts(&phone), 0, "dropped on the retry");
 }
 
-// The person gives that restore up instead: the replaced identity is still not published, and is
-// dropped when the app next asks for it to be finished.
+// The person gives that restore up instead and the app is killed: opened again from the same
+// folder, the phone does not publish the identity the restore gave up.
 #[test]
 fn a_pending_make_a_restore_replaced_is_never_published_after_the_restore_is_gone() {
     let world = world();
     let laptop = computer(&world, 1);
     create(&world, &laptop, 61);
     let phone = phone(&world, "strongbox");
-    let (steps, blocker) = a_revoke_to_retry_with_the_cleanup_failed(&phone);
+    let (steps, blocker) = a_revoke_to_retry_on_a_failing_disk(&phone);
     steps.cancel();
     wait_ended(&steps);
     std::fs::remove_dir(&blocker).unwrap();
     let published = phone.http.appends.lock().unwrap().len();
-    assert_eq!(phone.identity.finish_pending().unwrap(), None);
+
+    let (_, identity) = reopened(&phone);
+    let pending = identity.pending_identity().unwrap();
+    let finished = identity.finish_pending().unwrap();
     assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+    assert_eq!((pending, finished), (None, None));
     assert_eq!(kept_incepts(&phone), 0);
+}
+
+// The pending identity cannot be retired: the restore stops before it publishes any rotation, and
+// the pending identity stays as it was.
+#[test]
+fn a_restore_that_cannot_retire_the_pending_make_publishes_nothing() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let steps = at_the_device_list_with_a_make_pending(&phone);
+    let pending = phone.identity.pending_identity().unwrap();
+    let published = phone.http.appends.lock().unwrap().len();
+    std::fs::create_dir(phone.dir.path().join("master-keys.json.tmp")).unwrap();
+
+    let stopped = lock_out(&steps, &["d1"]);
+    assert!(stopped.is_err(), "{stopped:?}");
+    assert_eq!(phone.http.appends.lock().unwrap().len(), published);
+    assert_eq!(phone.identity.pending_identity().unwrap(), pending);
+    assert_eq!(kept_incepts(&phone), 1);
 }
 
 /// A make on `phone` whose publish reached the store and whose answer did not reach the phone,

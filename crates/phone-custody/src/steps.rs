@@ -48,8 +48,9 @@
 //!   of what the phone has joined to the key file's record. It is never held while a screen waits.
 //! - From a restore's last check until its flow ends, the phone's key is promised to it: no new
 //!   make, restore, claim or pending publish starts.
-//! - A restore that publishes its rotation gives up a make this phone never published. It is marked
-//!   first and then dropped, so a drop that fails leaves it unpublished and the restore goes on.
+//! - A restore that rotates gives up a make this phone never published: it is dropped before the
+//!   rotation is published, in the save that keeps the restore's choice, so a restart cannot
+//!   publish it. A save that fails stops the restore with nothing published.
 //! - With the master-key file lost nothing says what was chosen here, so a restore asks for the
 //!   words before it refuses a log that lists the phone's key, and goes on only when they name that
 //!   log and it has not removed the key.
@@ -679,7 +680,7 @@ fn own_pending(vault: &PhoneVault, device_key: &str) -> Result<Option<Event>, Va
 }
 
 /// Publishes an identity this phone made and has not published yet, and records it in the key
-/// file, both under the publish gate. `None` when there is none, or when a restore replaced it.
+/// file, both under the publish gate. `None` when there is none.
 /// `Refused` when one is pending while a restore holds this phone's key. An incept kept for a key
 /// that speaks for another identity now can never be published, and is dropped. No prompt: the
 /// incept is signed already.
@@ -689,7 +690,6 @@ pub(crate) fn finish_pending(
     exec: &Executor,
 ) -> Result<Option<Created>, PhoneKeyError> {
     let publishing = block_on(vault.publishing().hold());
-    drop_replaced(parts, vault)?;
     let Some(keys) = parts.keys.status().keys else {
         return Err(PhoneKeyError::NoKeys);
     };
@@ -713,50 +713,13 @@ pub(crate) fn finish_pending(
     }
 }
 
-/// Gives up the identity this phone made and never published, once a restore of another one has
-/// published its rotation: the phone's key goes into the restored identity, and the store takes
-/// it into one log only. Publishing the other one now would leave the restore unable to finish,
-/// so it is marked first, never to be published, and then dropped. A vault that cannot be written
-/// does not end the restore: the mark stays, and each later look drops it
-/// ([`drop_replaced`]).
-fn give_up_pending(parts: &Parts, vault: &PhoneVault) {
-    let Some(keys) = parts.keys.status().keys else {
-        return;
-    };
-    if let Ok(Some(incept)) = own_pending(vault, &keys.sign) {
-        log::warn!(
-            "phone: giving up {}, made here and never published, for a restore",
-            did_of(&incept.scid)
-        );
-        vault.replace_incept(&incept.scid);
-    }
-    if let Err(e) = drop_replaced(parts, vault) {
-        log::warn!("phone: the identity made here is not dropped yet: {e}");
-    }
-}
-
-/// Drops the kept incept [`give_up_pending`] marked, if it is still there.
-fn drop_replaced(parts: &Parts, vault: &PhoneVault) -> Result<(), PhoneKeyError> {
-    let Some(keys) = parts.keys.status().keys else {
-        return Ok(());
-    };
-    let kept = own_pending(vault, &keys.sign).map_err(vault_error)?;
-    if let Some(incept) = kept.filter(|incept| vault.is_replaced(&incept.scid)) {
-        vault.incept_published(&incept.scid).map_err(vault_error)?;
-        vault.publishing().forget(&incept.scid);
-    }
-    Ok(())
-}
-
 /// The did of the identity this phone made and is still to publish; `None` when there is none.
-/// One a restore replaced is not to be published, whether or not it is dropped yet.
 pub(crate) fn pending_did(
     vault: &PhoneVault,
     device_key: &str,
 ) -> Result<Option<String>, PhoneKeyError> {
     Ok(own_pending(vault, device_key)
         .map_err(vault_error)?
-        .filter(|incept| !vault.is_replaced(&incept.scid))
         .map(|incept| did_of(&incept.scid)))
 }
 
@@ -913,7 +876,6 @@ fn publish_new(
     entry: DeviceEntry,
 ) -> Result<Created, PhoneKeyError> {
     parts.keys.check_key_not_promised()?;
-    drop_replaced(parts, vault)?;
     let keys = not_linked_here(parts)?;
     let own = pending_did(vault, &keys.sign)?;
     let mut chosen = vault.chosen().map_err(vault_error)?;
@@ -1137,7 +1099,8 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         Some(&did),
     )?;
     // The person's choice of this identity, kept before anything of it is published: it is what
-    // lets the phone find itself in it again should the key file not be written ([`rejoin`]).
+    // lets the phone find itself in it again should the key file not be written ([`rejoin`]). The
+    // same save gives up an identity made here and not published ([`PhoneVault::choose`]).
     let scid = scid_of(&did).ok_or_else(|| PhoneKeyError::Refused {
         reason: format!("{did} is not a did:scid:coasys:1"),
     })?;
@@ -1151,9 +1114,6 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         None,
         entry.clone(),
     ));
-    if matches!(finished, Ok(_) | Err(ClientError::RotatedNotRevoked { .. })) {
-        give_up_pending(parts, vault);
-    }
     // What the retry screen names, once the rotation is known to be published and the lock-out's
     // revoke is not: the new master's index, the keys to revoke and their names.
     let mut unrevoked: Option<(u32, Vec<String>, Vec<Option<String>>)> = None;
@@ -1208,7 +1168,6 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
         talk.check()?;
         publishing = block_on(vault.publishing().hold());
         talk.check()?;
-        give_up_pending(parts, vault);
         finished = block_on(revoke_again(&mut flow, None, entry.clone()));
     };
     // Published from here: the identity is restored and the lock-out stands, whatever follows.

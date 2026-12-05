@@ -213,11 +213,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     refuses the revoke after the rotation is published, the page shows "Devices not revoked yet"
     (`rotated-not-revoked`). Try again publishes only the revoke, with no words typed again, and
     then joins the phone. Just before the rotation the phone checks again that it has joined no
-    identity while the screens waited; a restore that publishes gives up an identity made on the
-    phone and never published. A restore with the right words also recovers a phone whose master
-    key file was lost, but not one that lost a key log's head mark with it. Such a phone may be
-    listed in a log already: it is asked for the words first, and goes on only when they name the
-    identity that lists it and have not removed it.
+    identity while the screens waited. A restore that rotates gives up an earlier identity the
+    phone made and never published: it is dropped before the rotation is published, in the write
+    that records which identity is being restored, so a restart cannot publish it, and it stays
+    given up if the rotation then fails. If that write fails, the restore stops with nothing
+    published. A restore with the right words also recovers a phone whose master key file was lost,
+    but not one that lost a key log's head mark with it. Such a phone may be listed in a log
+    already: it is asked for the words first, and goes on only when they name the identity that
+    lists it and have not removed it.
 
   Two rules keep the phone's key out of two logs. Every publish that puts it into one (a make, a
   pending make, a restore's rotation, the revoke's retry and the enrolment) holds one gate, with

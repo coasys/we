@@ -633,10 +633,6 @@ pub struct PhoneVault {
     allow_weak: Mutex<Vec<ThreadId>>,
     /// The publishes of this vault's pending incepts: one at a time, a refusal for good remembered.
     publishing: we_identity_steps::PublishGate,
-    /// The pending incepts (by scid) a restore's published rotation replaced: never published,
-    /// and dropped at the next look if the drop failed. In memory, for a vault that cannot be
-    /// written has nowhere else to keep it.
-    replaced: Mutex<BTreeSet<String>>,
 }
 
 impl PhoneVault {
@@ -654,20 +650,31 @@ impl PhoneVault {
             lock: Mutex::new(()),
             allow_weak: Mutex::new(Vec::new()),
             publishing: we_identity_steps::PublishGate::new(),
-            replaced: Mutex::new(BTreeSet::new()),
         })
     }
 
     /// Keeps that the person chose `scid` on this phone, before anything of a restore of it is
     /// published. A make's identity is kept with its pending incept
     /// ([`Vault::store_pending_incept`]).
+    ///
+    /// The same save drops every pending incept: the restore takes the phone's key, the store takes
+    /// a key into one log only, and publishing an identity made here earlier would leave the
+    /// restore unable to finish, in this run of the app or a later one. (`scid`'s own, if kept, has
+    /// nothing left to publish: the words found its log.)
     pub(crate) fn choose(&self, scid: &str) -> Result<(), VaultError> {
         let mut held = self.held(false)?;
-        if held.file.chosen.contains(scid) {
-            return Ok(());
-        }
         let mut next = held.file.clone();
         next.chosen.insert(scid.to_string());
+        next.incepts.clear();
+        if next == held.file {
+            return Ok(());
+        }
+        for incept in &held.file.incepts {
+            log::warn!(
+                "phone: giving up the identity {} made here and not published, for a restore",
+                incept["scid"]
+            );
+        }
         self.save(&mut held, next)
     }
 
@@ -688,22 +695,6 @@ impl PhoneVault {
             .map_err(unavailable)?;
         let readable = there || !held.marker.written;
         Ok(readable.then(|| held.file.chosen.iter().cloned().collect()))
-    }
-
-    /// Keeps that the pending incept of `scid` is never to be published.
-    pub(crate) fn replace_incept(&self, scid: &str) {
-        self.replaced_incepts().insert(scid.to_string());
-    }
-
-    /// Whether the pending incept of `scid` is never to be published.
-    pub(crate) fn is_replaced(&self, scid: &str) -> bool {
-        self.replaced_incepts().contains(scid)
-    }
-
-    fn replaced_incepts(&self) -> MutexGuard<'_, BTreeSet<String>> {
-        self.replaced
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The gate this vault's pending incepts are published through.
