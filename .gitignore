@@ -46,3 +46,9 @@ crates/renderer/we-ffi/generated/
 .seed-build/
 # The seed's product name, identifier and icons for Tauri, merged in with --config on every build.
 apps/we-tauri/src-tauri/tauri.seed.conf.json
+
+# apps/native/ios build outputs (apps/native/ios/scripts/build-ios.sh)
+apps/native/ios/Frameworks/
+apps/native/ios/Generated/
+apps/native/ios/WeIdentity.xcodeproj/
+apps/native/ios/Sources/WeIdentity/Resources/

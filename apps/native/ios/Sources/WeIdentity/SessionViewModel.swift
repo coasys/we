@@ -25,7 +25,7 @@ final class SessionViewModel: ObservableObject {
                 return
             }
             let session = try WeSession.loadBootScreen(bundleJson: json, snapshotJson: nil)
-            try session.setWaker(listener: WakeOnMain { [weak self] in self?.refresh() })
+            try session.setWaker(listener: WakeOnMain { [weak self] in try? self?.refresh() })
             self.session = session
             try refresh()
         } catch {

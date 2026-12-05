@@ -1,8 +1,18 @@
-# WeIdentity — iOS skeleton (unbuilt)
+# WeIdentity — iOS skeleton
 
-**Not built here** — no Xcode/Swift toolchain on this box. The sources are
-a working sketch of the shape: `WeSession` drives the session, the flat
-node list renders as native SwiftUI controls.
+Builds and runs in the iOS Simulator (arm64). `WeSession` drives the
+session, and the flat node list renders as native SwiftUI controls. On
+launch it shows the boot screen, whose two host parts are labelled
+stand-ins.
+
+## Build
+
+`scripts/build-ios.sh` builds the XCFramework and the Swift bindings, copies
+the bundle, runs `xcodegen generate` (`project.yml`) and builds for the
+Simulator. Needs Xcode, `xcodegen` and the `aarch64-apple-ios` /
+`aarch64-apple-ios-sim` rustup targets. There is no signing identity yet,
+so device builds are not set up. `Package.swift` is not used for the app
+build.
 
 ## What it needs
 
