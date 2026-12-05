@@ -115,11 +115,13 @@ shared with the Electron app, which runs the same crate as a sidecar.
 Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-window`)
 over the `identity_flow_*` commands, built from `identity/` by `vite.identity.config.ts` into
 `dist/identity/` under a strict CSP, with its own capability (`src-tauri/capabilities/identity.json`).
-The main window may only open it on a step and read public custody state (`identity_open`,
-`identity_public_state`); `build.rs` declares every command in an app manifest so none is callable
-without a capability. The steps it opens — making the identity, linking a device either way, taking,
-asking for and sending the master key, naming and revoking a device — are the custody service's
-(`crates/custody/README.md`, "Devices and the master key").
+The main window may open it on a step, read public custody state, which changes nothing
+(`identity_open`, `identity_public_state`), and, around its own unlink of this computer, have custody
+delete the master key kept here (`identity_forget_unlinked`). `build.rs` declares every command in an
+app manifest so none is callable without a capability. The steps it opens — making the identity,
+linking a device either way, taking, asking for, sending and sending again the master key, naming and
+revoking a device — are the custody service's (`crates/custody/README.md`, "Devices and the master
+key").
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
 mainnet seed's store serves an ordinary build with no configuration. A build on another store passes

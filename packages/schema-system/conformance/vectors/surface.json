@@ -2783,6 +2783,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.pending": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.needsFirstRun": {
       "group": "keys",
       "kind": "state"
@@ -2841,6 +2845,18 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.masterUnsent": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.masterLeft": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.deletingMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.requests": {
       "group": "devices",
       "kind": "state"
@@ -2869,6 +2885,14 @@
       "kind": "action"
     },
     "deviceStore.askMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.sendMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.deleteMasterKey": {
       "group": "devices",
       "kind": "action"
     },

@@ -1,8 +1,8 @@
 //! The identity window's commands over the custody service in `we-custody`.
 //!
-//! The main window may call `identity_open` and `identity_public_state` and nothing else here; the
-//! identity window calls the `identity_flow_*` commands and nothing else at all. The capabilities
-//! say so (`capabilities/*.json`), and every handler checks its caller's label too
+//! The main window may call `identity_open`, `identity_public_state` and
+//! `identity_forget_unlinked` and nothing else here; the identity window calls the `identity_flow_*`
+//! commands and nothing else at all. The capabilities say so (`capabilities/*.json`), and every handler checks its caller's label too
 //! (`we_custody::window::require`), so a capability mistake fails closed.
 //!
 //! What crosses to the main window: that a step ended, and how (`identity-step-done`). Never a
@@ -45,6 +45,7 @@ fn step_kind(step: &Option<IdentityStep>) -> &'static str {
         Some(IdentityStep::ScanDevice) => "scan-device",
         Some(IdentityStep::ShowCode) => "show-code",
         Some(IdentityStep::TakeMaster) => "take-master",
+        Some(IdentityStep::RetrySend) => "retry-send",
         Some(IdentityStep::AskMaster) => "ask-master",
         Some(IdentityStep::AnswerRequest { .. }) => "answer-request",
         Some(IdentityStep::Rename { .. }) => "rename",
@@ -142,6 +143,21 @@ pub async fn identity_public_state(
     state
         .custody
         .public_state()
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Deletes the master key of an identity this computer unlinked itself from
+/// ([`CustodyHandle::forget_unlinked`]).
+#[tauri::command]
+pub async fn identity_forget_unlinked(
+    window: Window,
+    state: State<'_, IdentityState>,
+) -> Result<(), String> {
+    check("identity_forget_unlinked", &window)?;
+    state
+        .custody
+        .forget_unlinked()
         .await
         .map_err(|e| e.to_string())
 }

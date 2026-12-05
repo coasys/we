@@ -174,15 +174,18 @@ with the Tauri app, which links the same crate.
   development too, so it shares nothing with the app. It is sandboxed, has its own preload
   (`electron/identityPreload.js`) exposing only its four calls, may not navigate or open windows,
   and has no inspector in a packaged build.
-- **The main window** may only open it on a step (`identity-open`, which resolves with how the step
-  ended) and read public custody state (`identity-public-state`). One identity window at a time:
-  asking again focuses it and starts nothing; closing it mid-step cancels the step. `ipcSender.js`
-  answers each channel for its own window only. No word, passphrase or key reaches the main window.
+- **The main window** may open it on a step (`identity-open`, which resolves with how the step
+  ended), read public custody state (`identity-public-state`, which changes nothing) and, around its
+  own unlink of this computer, have custody delete the master key kept here
+  (`identity-forget-unlinked`; custody deletes only once the identity's key log shows this computer's
+  key ended). One identity window at a time: asking again focuses it and starts nothing; closing it
+  mid-step cancels the step. `ipcSender.js` answers each channel for its own window only. No word,
+  passphrase or key reaches the main window.
 - **The steps** it may open are the custody service's (`crates/custody/README.md`, "Devices and the
   master key"): make the identity, add a server by link, scan or paste a new device's code, show
-  this computer's code, take or ask for the master key, answer another device's request, name a
-  device, revoke one. `identityWindow.js` refuses any other step, and a step that names a device or
-  a request without one.
+  this computer's code, take, ask for or send again the master key, answer another device's request,
+  name a device, revoke one. `identityWindow.js` refuses any other step, and a step that names a
+  device or a request without one.
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
 mainnet seed's store serves the app with no configuration. To use another store, set it in the

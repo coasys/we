@@ -242,8 +242,9 @@ export const keyLogSummary: SchemaNode[] = [
 ];
 
 /**
- * Making the identity later, for somebody who chose "Start now" at the first run. Only where this
- * app keeps master keys; elsewhere the identity is made in an app that does.
+ * Making the identity later, for somebody who chose "Start now" at the first run, or finishing one
+ * made here that is not published yet (`identityStore.pending`): nothing publishes it unasked. Only
+ * where this app keeps master keys; elsewhere the identity is made in an app that does.
  */
 export const makeIdentityCard: SchemaNode = {
   type: '$if',
@@ -258,13 +259,21 @@ export const makeIdentityCard: SchemaNode = {
           props: { gap: '300', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'sparkle', color: 'accent-text' } },
-            { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Create your identity'] },
+            {
+              type: 'we-text',
+              props: { fontWeight: 'semibold' },
+              children: [{ $: "identityStore.pending ? 'Finish creating your identity' : 'Create your identity'" }],
+            },
           ],
         },
         {
           type: 'we-text',
           props: { variant: 'body', color: 'text-muted' },
-          children: ['No email or password needed. This computer becomes your first device and keeps your master key.'],
+          children: [
+            {
+              $: "identityStore.pending ? 'Your identity is made on this computer but not published yet.' : 'No email or password needed. This computer becomes your first device and keeps your master key.'",
+            },
+          ],
         },
         {
           type: 'Row',
@@ -278,7 +287,7 @@ export const makeIdentityCard: SchemaNode = {
                 disabled: { $: 'identityStore.busy' },
                 onClick: { $invoke: 'identityStore.makeIdentity' },
               },
-              children: ['Create identity'],
+              children: [{ $: "identityStore.pending ? 'Finish' : 'Create identity'" }],
             },
           ],
         },
@@ -425,15 +434,15 @@ export const deviceList: SchemaNode = {
 
 /**
  * "Unlink this computer?", raised by `deviceStore.unlink` on this computer's own row. Dismissing it
- * unlinks nothing. Unlinking leaves a master key kept here in place, and the confirm says so. It adds
- * the warning about the master key when this computer keeps the only copy a linked device could use
+ * unlinks nothing. Unlinking deletes a master key kept here, and the confirm says so. It adds a
+ * warning when this computer keeps the only copy a linked device could use
  * (`deviceStore.unlinkLeavesNoMaster`).
  */
 export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   open: { $: 'deviceStore.confirmingUnlink' },
   close: { $invoke: 'deviceStore.cancelUnlink' },
   title: 'Unlink this computer?',
-  body: "This computer leaves your identity and is signed out. Unlinking doesn't remove a master key kept here: it stays on this computer. What it did before stays yours.",
+  body: 'This computer leaves your identity and is signed out. Any master key kept here is deleted. What it did before stays yours.',
   children: [
     {
       type: '$if',
@@ -443,7 +452,7 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
           type: 'we-alert',
           props: { tone: 'warning' },
           children: [
-            'This computer keeps your master key, and no other device does. The key stays on this computer after the unlink, so your other devices still have none to use.',
+            'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device first.',
           ],
         },
       },
@@ -512,7 +521,8 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
 
 /**
  * What this computer can do about the master key and joining an identity: show its code to join
- * one, take the master key sent here, or ask a device that keeps it.
+ * one, take the master key sent here, send one that did not go, ask a device that keeps it, or
+ * delete one left behind by an unlink. Each waits for the person to press it.
  */
 export const masterKeyCards: SchemaNode[] = [
   when(
@@ -528,6 +538,29 @@ export const masterKeyCards: SchemaNode[] = [
     'deviceStore.masterWaiting',
     stepCard('key', 'Master key sent to this computer', 'Accept it so this computer can add and remove devices.', [
       stepButton('Accept master key', 'deviceStore.takeMaster'),
+    ]),
+  ),
+  when(
+    'deviceStore.masterUnsent',
+    stepCard('key', 'Master key not sent', 'It hasn’t reached your other device yet.', [
+      stepButton('Send master key', 'deviceStore.sendMaster'),
+    ]),
+  ),
+  when(
+    'deviceStore.masterLeft',
+    stepCard('key', 'Master key still on this computer', 'This computer is unlinked, so delete the key it still has.', [
+      // Not a step in the identity window: it deletes at once, and asks no unlock.
+      {
+        type: 'we-button',
+        props: {
+          variant: 'solid',
+          size: 'sm',
+          loading: { $: 'deviceStore.deletingMaster' },
+          disabled: { $: 'deviceStore.deletingMaster || deviceStore.unlinking' },
+          onClick: { $invoke: 'deviceStore.deleteMasterKey' },
+        },
+        children: ['Delete master key'],
+      },
     ]),
   ),
   when(

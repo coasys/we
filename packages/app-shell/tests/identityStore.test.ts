@@ -15,7 +15,7 @@ import type {
   ServingSessionEnded,
   ServingView,
 } from '@we/backend-shared';
-import { NO_IDENTITY_CAPABILITIES, UnlinkUncertainError } from '@we/backend-shared';
+import { MasterKeptError, NO_IDENTITY_CAPABILITIES, UnlinkUncertainError } from '@we/backend-shared';
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -135,6 +135,9 @@ const NO_CUSTODY: IdentityCustodyView = {
   requests: [],
   masterWaiting: false,
   encMismatch: false,
+  pending: null,
+  unsent: false,
+  masterLeft: false,
 };
 
 /** The port able to sign changes: `custody` and `change` answered by the test. */
@@ -781,6 +784,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(2);
       });
 
+      it('is done, and says so, when only deleting the master key failed after the unlink', async () => {
+        const { b, c, identity, devices: deviceStore } = setup(true);
+        const view = c.identity.custody!;
+        let left = false;
+        c.identity.custody = async () => ({ ...(await view()), masterLeft: left });
+        c.identity.unlinkSelf = async () => {
+          b.state.did = null;
+          left = true;
+          throw new MasterKeptError("This computer is unlinked, but its master key couldn't be deleted.");
+        };
+        await flush();
+        await flush();
+        await deviceStore.unlink('d1');
+        expect(await deviceStore.unlinkThisComputer()).toBe('done');
+        await flush();
+        expect(identity.did()).toBe('');
+        expect(deviceStore.masterLeft()).toBe(true);
+        expect(deviceStore.error()).toBe("This computer is unlinked, but its master key couldn't be deleted.");
+      });
+
       it('frees the device buttons when reading again after the unlink throws', async () => {
         const { devices: deviceStore } = setup(false);
         await flush();
@@ -832,6 +855,78 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           await first;
           expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
         });
+      });
+    });
+
+    describe('what waits for the person', () => {
+      /** A computer whose custody view is `waiting`, with a recorded delete of the left master key. */
+      function waiting(view: Partial<IdentityCustodyView>, fails: Error[] = []) {
+        const b = backend({ did: null, events: [], devices: [] });
+        const c = custody(b.port, () => {});
+        let state = { ...NO_CUSTODY, ...view };
+        const deletes: number[] = [];
+        c.identity.custody = async () => state;
+        c.identity.forgetUnlinked = async () => {
+          deletes.push(deletes.length);
+          await flush();
+          const failure = fails.shift();
+          if (failure) throw failure;
+          state = { ...state, masterLeft: false };
+        };
+        setPorts({ identity: c.identity });
+        return { c, deletes, ...mount() };
+      }
+
+      it('says an identity made here is not published, and finishes it only when asked', async () => {
+        const { c, identity } = waiting({ pending: DID, holdsMaster: true });
+        await flush();
+        await flush();
+        expect(identity.pending()).toBe(true);
+        await identity.refresh();
+        expect(c.changes).toEqual([]);
+        await identity.makeIdentity();
+        expect(c.changes).toEqual([{ kind: 'create' }]);
+      });
+
+      it('says a master key was not sent, and sends it only when asked', async () => {
+        const { c, devices: deviceStore } = waiting({ unsent: true });
+        await flush();
+        await flush();
+        expect(deviceStore.masterUnsent()).toBe(true);
+        await deviceStore.refresh();
+        expect(c.changes).toEqual([]);
+        expect(await deviceStore.sendMaster()).toBe('done');
+        expect(c.changes).toEqual([{ kind: 'retry-send' }]);
+      });
+
+      it('deletes a master key left behind when asked, once for a repeated press, and reads again', async () => {
+        const { c, deletes, devices: deviceStore } = waiting({ masterLeft: true });
+        await flush();
+        await flush();
+        expect(deviceStore.masterLeft()).toBe(true);
+        expect(deletes).toHaveLength(0);
+        const first = deviceStore.deleteMasterKey();
+        expect(deviceStore.deletingMaster()).toBe(true);
+        expect(await deviceStore.deleteMasterKey()).toBe('cancelled');
+        expect(await first).toBe('done');
+        expect(deletes).toHaveLength(1);
+        expect(deviceStore.deletingMaster()).toBe(false);
+        expect(deviceStore.masterLeft()).toBe(false);
+        expect(c.changes).toEqual([]);
+      });
+
+      it('says why the delete failed, and keeps offering it', async () => {
+        const { devices: deviceStore } = waiting({ masterLeft: true }, [
+          new Error("The master key couldn't be deleted. Try again."),
+        ]);
+        await flush();
+        await flush();
+        expect(await deviceStore.deleteMasterKey()).toBe('failed');
+        expect(deviceStore.error()).toBe("The master key couldn't be deleted. Try again.");
+        expect(deviceStore.masterLeft()).toBe(true);
+        expect(deviceStore.deletingMaster()).toBe(false);
+        expect(await deviceStore.deleteMasterKey()).toBe('done');
+        expect(deviceStore.error()).toBe('');
       });
     });
 

@@ -966,10 +966,12 @@ handle('get-dev-link-language-bundle', () => {
 
 // ── Identity channels ────────────────────────────────────────────────────────
 // The main window may open the identity window on a step (answered with how the step ended, never a
-// screen) and read public custody state. Only the identity window runs the flow.
+// screen), read public custody state, and have the master key of an identity this computer left
+// deleted. Only the identity window runs the flow.
 
 handle('identity-open', (_event, step) => identity.open(step));
 handle('identity-public-state', () => identity.publicState());
+handle('identity-forget-unlinked', () => identity.forgetUnlinked());
 
 const handleIdentity = (channel, handler) =>
   handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, channel, handler);

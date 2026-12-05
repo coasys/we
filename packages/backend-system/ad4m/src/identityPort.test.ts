@@ -3,7 +3,7 @@
  * degrades on an executor that predates them.
  */
 import type { DeviceView, IdentityLog, IdentityStatus, SignedHead } from '@coasys/ad4m';
-import { UnlinkUncertainError } from '@we/backend-shared';
+import { MasterKeptError, UnlinkUncertainError } from '@we/backend-shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Ad4mCustodyState, createAd4mIdentityPort, readKeyLog } from './identityPort';
@@ -221,6 +221,7 @@ describe('the AD4M identity port', () => {
 describe('the AD4M identity port with a custody service', () => {
   const custody = (state: Partial<Ad4mCustodyState> = {}) => ({
     open: vi.fn(async () => 'done' as const),
+    forgetUnlinked: vi.fn(async () => {}),
     publicState: vi.fn(
       async () =>
         ({ did: DID, holdsMaster: { index: 0 }, unlock: 'os', encMismatch: false, ...state }) as Ad4mCustodyState,
@@ -251,7 +252,18 @@ describe('the AD4M identity port with a custody service', () => {
       requests: [],
       masterWaiting: false,
       encMismatch: false,
+      pending: null,
+      unsent: false,
+      masterLeft: false,
     });
+  });
+
+  it('reads what waits for the person: an unfinished identity, an unsent master key, a key left behind', async () => {
+    const port = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({ pending: DID, unsent: true, masterLeft: true }),
+    );
+    expect(await port.custody!()).toMatchObject({ pending: DID, unsent: true, masterLeft: true });
   });
 
   it('carries the custody service’s word that this computer lost its enc key', async () => {
@@ -308,6 +320,7 @@ describe('the AD4M identity port with a custody service', () => {
       { kind: 'scan-device' },
       { kind: 'show-code' },
       { kind: 'take-master' },
+      { kind: 'retry-send' },
       { kind: 'ask-master' },
       { kind: 'answer-request', id: 'r1' },
       { kind: 'rename', keyId: 'd2' },
@@ -315,6 +328,65 @@ describe('the AD4M identity port with a custody service', () => {
       await port.change!(change);
       expect(host.open).toHaveBeenLastCalledWith(change);
     }
+  });
+
+  /** A port whose unlink and custody calls are recorded in the order they happen. */
+  function leaving({ unlink, forget }: { unlink?: Error; forget?: (Error | null)[] } = {}) {
+    const order: string[] = [];
+    const failures = [...(forget ?? [])];
+    const host = custody();
+    host.forgetUnlinked.mockImplementation(async () => {
+      order.push('forget');
+      const failure = failures.shift();
+      if (failure) throw failure;
+    });
+    const unlinkSelf = async () => {
+      order.push('unlink');
+      if (unlink) throw unlink;
+      return head;
+    };
+    const c = client({ status: {} });
+    return { order, port: createAd4mIdentityPort({ identity: { ...c.identity, unlinkSelf } }, host) };
+  }
+
+  it('has custody note the key before an unlink and delete the master key after it', async () => {
+    const { order, port } = leaving();
+    await port.unlinkSelf();
+    expect(order).toEqual(['forget', 'unlink', 'forget']);
+  });
+
+  it('does not unlink when custody cannot note the key first', async () => {
+    const { order, port } = leaving({ forget: [new Error('a step is already open')] });
+    await expect(port.unlinkSelf()).rejects.toThrow(
+      "This computer wasn't unlinked. Close the identity window if it's open, then try again.",
+    );
+    expect(order).toEqual(['forget']);
+  });
+
+  it('says the computer is unlinked when only deleting its master key failed', async () => {
+    const { port } = leaving({ forget: [null, new Error('the keychain said no')] });
+    const error = await port.unlinkSelf().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MasterKeptError);
+    expect((error as Error).message).toBe("This computer is unlinked, but its master key couldn't be deleted.");
+  });
+
+  it('still asks for the delete when the unlink may have happened, and says that', async () => {
+    const { order, port } = leaving({ unlink: new Error('socket closed'), forget: [null, new Error('offline')] });
+    await expect(port.unlinkSelf()).rejects.toBeInstanceOf(UnlinkUncertainError);
+    expect(order).toEqual(['forget', 'unlink', 'forget']);
+  });
+
+  it('asks for no delete after an unlink the executor refused', async () => {
+    const { order, port } = leaving({ unlink: Object.assign(new Error('not-listed: d9'), { status: 409 }) });
+    await expect(port.unlinkSelf()).rejects.toThrow(/doesn't list this computer/);
+    expect(order).toEqual(['forget', 'unlink']);
+  });
+
+  it('deletes the master key again on asking, and says when it cannot', async () => {
+    const { order, port } = leaving({ forget: [new Error('the keychain said no'), null] });
+    await expect(port.forgetUnlinked!()).rejects.toThrow("The master key couldn't be deleted. Try again.");
+    await expect(port.forgetUnlinked!()).resolves.toBeUndefined();
+    expect(order).toEqual(['forget', 'forget']);
   });
 
   it('says why changes are blocked', async () => {

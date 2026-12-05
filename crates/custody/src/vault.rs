@@ -23,9 +23,9 @@ use ad4m_identity_core::record::Seen;
 use ad4m_identity_core::Event;
 use zeroize::Zeroizing;
 
-use crate::pending::PendingIncepts;
+use crate::pending::{Leaving, PendingIncepts};
 use crate::seal::{self, CustodyItem, Kdf};
-use crate::store::{item_name, SecretStore};
+use crate::store::{enc_item_name, item_name, SecretStore};
 
 pub struct DesktopVault {
     store: Arc<dyn SecretStore>,
@@ -66,6 +66,32 @@ impl DesktopVault {
     pub fn forget_pending(&self, scid: &str) -> Result<(), VaultError> {
         log::info!("custody: forget an incept that cannot be published");
         self.pending.forget(scid)
+    }
+
+    /// The keys noted as leaving this computer ([`Leaving`]). Needs no unlock.
+    pub fn leaving(&self) -> Result<Vec<Leaving>, VaultError> {
+        self.pending.leaving()
+    }
+
+    /// Notes that a key is leaving its identity. Deletes nothing.
+    pub fn note_leaving(&self, leaving: &Leaving) -> Result<(), VaultError> {
+        self.pending.keep_leaving(leaving)
+    }
+
+    /// Deletes what this computer holds of the identity `left` has left: that key's enc key, the
+    /// master-key pushes waiting to be sent, then the master key itself, and with all gone the note.
+    /// Needs no unlock. What fails leaves the note, so it can be asked again; what is already gone
+    /// is no failure.
+    pub fn delete_left(&self, left: &Leaving) -> Result<(), VaultError> {
+        log::info!("custody: delete the master key of an identity this computer left");
+        self.store.delete(&enc_item_name(&left.device_key)?)?;
+        for push in self.pending.pushes()? {
+            if push.scid == left.scid {
+                self.pending.push_done(&push)?;
+            }
+        }
+        self.store.delete(&item_name(&left.scid))?;
+        self.pending.leaving_done(left)
     }
 
     /// Whether the identity window must ask for a passphrase before making a NEW identity here:

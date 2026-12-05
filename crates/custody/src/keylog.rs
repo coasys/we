@@ -76,6 +76,16 @@ pub fn ended_holders(events: &[Event]) -> Vec<String> {
     ended
 }
 
+/// Whether the log lists the signing key `sign` and has ended it: unlinked or revoked. False for a
+/// log that does not fold.
+pub fn key_ended(events: &[Event], sign: &str) -> bool {
+    ad4m_identity_core::fold(events).is_ok_and(|chain| {
+        chain.state().keys.values().any(|key| {
+            key.sign.as_str() == sign && (key.revoked.is_some() || key.unlinked.is_some())
+        })
+    })
+}
+
 /// Whether the log lists device `key_id` as one that may keep the master key, not revoked, with an
 /// enc key other than `custody_enc`: the holder seals the master key and wraps the record key to the
 /// log's, which this computer then cannot open. A device that may not keep the master key is

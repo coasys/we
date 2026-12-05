@@ -1,8 +1,8 @@
 //! The incepts of identities made on this computer whose publish has not been confirmed.
 //!
 //! `create` keeps master #0 and the co-signed incept before it publishes, and forgets the incept once
-//! the publish answers. If the app stops in between, the incept is what lets the next start finish
-//! the same identity instead of leaving a master key for an identity nobody can find. So it must
+//! the publish answers. If the app stops in between, the incept is what lets the person finish the
+//! same identity later instead of leaving a master key for an identity nobody can find. So it must
 //! survive a restart — and it can sit in a plain file: an incept holds public keys and proofs only,
 //! no secret, which is also why it is not in the OS secret store with the master key.
 //!
@@ -14,9 +14,10 @@
 //! a master key this computer is putting into another device's inbox (the person chose "Keep the
 //! master key on this device" while linking it, or said yes to its request) is listed here before
 //! the put and forgotten once the store answers it (takes it, or refuses it for good: any refusal
-//! but a 5xx or 429), so a push the app did not see through is tried
-//! again at the next start and unlock (`flows::master::retry_pushes`). Each entry is an identity and
-//! a device key id: no secret — every try seals the master key current then.
+//! but a 5xx or 429), so a push the app did not see through is tried again when a step the person
+//! started next unlocks that master key (`flows::master::retry_pushes`; the `retry-send` step does
+//! only that). Each entry is an identity and a device key id: no secret — every try seals the master
+//! key current then.
 //!
 //! And each **signed key-log event not yet seen in a served log** (`<dir>/pending-publishes.json`,
 //! [`Vault::keep_publish`]), one per identity, so a publish whose answer was lost is sent again
@@ -34,6 +35,10 @@
 //! rises only to a head whose log holds it, and another hash at the marked seq, or a higher head on
 //! another branch, changes nothing and is answered `false`. So of two flows that read two branches
 //! of one log only the first to note its head goes on.
+//!
+//! And the **keys leaving this computer** (`<dir>/leaving-keys.json`, [`Leaving`]): noted before a
+//! self-unlink, so that the master key can still be deleted once the executor no longer says which
+//! identity this computer was, also after a delete that failed or a restart. Public ids.
 //!
 //! Those two are not lists that may empty: what they hold is what a missing one would undo (a
 //! rolled-back record or log taken as the first). So each file is never removed once written, an
@@ -80,6 +85,18 @@ pub const HEAD_USED_FILE_NAME: &str = "head-used.json";
 
 /// The file of signed events not yet seen in a served log, inside the custody folder.
 pub const PUBLISHES_FILE_NAME: &str = "pending-publishes.json";
+
+/// The file of the keys leaving this computer, inside the custody folder.
+pub const LEAVING_FILE_NAME: &str = "leaving-keys.json";
+
+/// An executor's key that is being unlinked from its identity: `scid`'s master key is to be deleted
+/// from this computer once the key log shows `device_key` ended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Leaving {
+    pub scid: String,
+    pub device_key: String,
+}
 
 /// The file in the custody folder that notes which of the files that must not go missing
 /// (the high-water marks) have been written.
@@ -174,6 +191,7 @@ pub struct Lists {
     publishes: Vec<KeptPublish>,
     seen: Vec<RecordMark>,
     heads: Vec<HeadMark>,
+    leaving: Vec<Leaving>,
 }
 
 /// What a lost file's error says after its name.
@@ -285,6 +303,33 @@ impl PendingIncepts {
             PUSHES_FILE_NAME,
             |m| &mut m.pushes,
             |pushes: &mut Vec<PendingPush>| pushes.retain(|p| p != push),
+        )
+    }
+
+    /// The keys noted as leaving this computer.
+    pub fn leaving(&self) -> Result<Vec<Leaving>, VaultError> {
+        self.read_one(LEAVING_FILE_NAME, |m| m.leaving.clone())
+    }
+
+    /// Notes `leaving`; noting one already noted is no change.
+    pub fn keep_leaving(&self, leaving: &Leaving) -> Result<(), VaultError> {
+        self.change(
+            LEAVING_FILE_NAME,
+            |m| &mut m.leaving,
+            |noted: &mut Vec<Leaving>| {
+                if !noted.contains(leaving) {
+                    noted.push(leaving.clone());
+                }
+            },
+        )
+    }
+
+    /// Forgets the note `left`; nothing to do when it is not noted.
+    pub fn leaving_done(&self, left: &Leaving) -> Result<(), VaultError> {
+        self.change(
+            LEAVING_FILE_NAME,
+            |m| &mut m.leaving,
+            |noted: &mut Vec<Leaving>| noted.retain(|n| n != left),
         )
     }
 

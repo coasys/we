@@ -7126,6 +7126,15 @@
         "encMismatch": {
           "type": "boolean"
         },
+        "masterUnsent": {
+          "type": "boolean"
+        },
+        "masterLeft": {
+          "type": "boolean"
+        },
+        "deletingMaster": {
+          "type": "boolean"
+        },
         "requests": {
           "type": "array",
           "properties": ["id", "kind", "title", "detail"]
@@ -7172,6 +7181,8 @@
         "showCode",
         "takeMaster",
         "askMaster",
+        "sendMaster",
+        "deleteMasterKey",
         "answerRequest",
         "rename",
         "unlink",
@@ -7194,16 +7205,21 @@
         "canSwitch": "devices",
         "cancelUnlink": "devices",
         "confirmingUnlink": "devices",
+        "deleteMasterKey": "devices",
+        "deletingMaster": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "encMismatch": "devices",
         "error": "devices",
+        "masterLeft": "devices",
+        "masterUnsent": "devices",
         "masterWaiting": "devices",
         "removeServer": "devices",
         "rename": "devices",
         "requests": "devices",
         "revoke": "devices",
         "scanDevice": "devices",
+        "sendMaster": "devices",
         "serveFrom": "devices",
         "serverAddress": "devices",
         "serverBusy": "devices",
@@ -7292,6 +7308,9 @@
         "custody": {
           "type": "object"
         },
+        "pending": {
+          "type": "boolean"
+        },
         "needsFirstRun": {
           "type": "boolean"
         },
@@ -7319,6 +7338,7 @@
         "lastOutcome": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
+        "pending": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
         "statusLoaded": "keys"

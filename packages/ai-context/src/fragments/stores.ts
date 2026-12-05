@@ -696,6 +696,7 @@ export const storeEntries: StoreEntry[] = [
       forked: { type: 'boolean' },
       custody: { type: 'object' },
       needsFirstRun: { type: 'boolean' },
+      pending: { type: 'boolean' },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -728,6 +729,9 @@ export const storeEntries: StoreEntry[] = [
       canShowCode: { type: 'boolean' },
       canAskMaster: { type: 'boolean' },
       masterWaiting: { type: 'boolean' },
+      masterUnsent: { type: 'boolean' },
+      masterLeft: { type: 'boolean' },
+      deletingMaster: { type: 'boolean' },
       encMismatch: { type: 'boolean' },
       requests: { type: 'array', properties: ['id', 'kind', 'title', 'detail'] },
       error: { type: 'string' },
@@ -748,6 +752,8 @@ export const storeEntries: StoreEntry[] = [
       'showCode',
       'takeMaster',
       'askMaster',
+      'sendMaster',
+      'deleteMasterKey',
       'answerRequest',
       'rename',
       'unlink',
@@ -1976,16 +1982,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       keyLogLoaded: 'boolean — the log has been read once',
       forked: 'boolean — the backend found two different logs for this identity',
       custody:
-        "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
+        "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
         'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
+      pending:
+        'boolean — an identity was made on this computer and not published yet. Nothing publishes it on its own: `makeIdentity` finishes it, so word that control "Finish"',
       busy: 'boolean — a change is running',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last change ended",
       error:
         'string — why the last read or change failed, ready to show, or empty. A change never rejects: it resolves "failed" and the reason is here, so draw it beside the control that asked',
     },
     actions: {
-      makeIdentity: '(): "Make my identity here" — runs `create`',
+      makeIdentity: '(): "Make my identity here" — runs `create`, which finishes a pending identity',
       startWithoutIdentity:
         '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
     },
@@ -2002,6 +2010,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — "Ask for master key" can be offered: a device of the identity that does not keep the master key, has none waiting, and could open one (not encMismatch)',
       masterWaiting:
         'boolean — a master key another device sent waits here and this computer can open it: offer "Accept master key"',
+      masterUnsent:
+        'boolean — a master key this computer owes another device has not been sent: offer "Send master key" (`sendMaster`)',
+      masterLeft:
+        'boolean — this computer was unlinked and still keeps that identity’s master key: offer "Delete master key" (`deleteMasterKey`), whether or not anyone is signed in to an identity',
+      deletingMaster: 'boolean — that delete is running: keep its button busy',
       encMismatch:
         'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names or master-key words then). Show a warning that says to revoke this computer from a device that holds the master key, then link it again',
       requests:
@@ -2010,7 +2023,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       confirmingUnlink:
         'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `deviceStore.unlinkThisComputer` and whose close is `deviceStore.cancelUnlink`',
       unlinkLeavesNoMaster:
-        'boolean — this computer keeps the master key and no other active device keeps it or is being sent it: the confirm adds that the identity’s other devices then have no master key to use',
+        'boolean — this computer keeps the master key and no other active device keeps it or is being sent it: the confirm adds that this is the only copy and unlinking deletes it',
       unlinking:
         'boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "deviceStore.unlinking" }`) and disable the other device buttons',
       canSwitch:
@@ -2038,7 +2051,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Enter code" — adds a device by the code it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:
         '(): "Show code" — on a computer of no identity yet, shows its code (QR and link) until a device of the identity adds it',
-      takeMaster: '(): "Accept master key" — keeps the master key another device sent here',
+      takeMaster:
+        '(): "Accept master key" — keeps the master key another device sent here. Nothing takes it without this, also where the computer’s own prompt unlocks it',
+      sendMaster: '(): "Send master key" — sends again a master key that did not go',
+      deleteMasterKey:
+        '(): "Delete master key" — deletes the master key left on this unlinked computer. Opens no window. A failure is said in `error` and answers \'failed\'',
       askMaster:
         '(): "Ask for master key" — asks the devices that keep it to send it here; one answers from its own requests',
       answerRequest:
@@ -2049,7 +2066,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelUnlink:
         '(): dismisses the confirm for unlinking this computer; nothing is unlinked. Does nothing once the unlink has been sent',
       unlinkThisComputer:
-        "(): unlinks this computer — its key leaves the identity, signed by itself with no master key, and this computer is signed out; it can act as the person again only once it is linked from another device. The session and the identity are read again after. A refusal is said in `error` and resolves 'failed'; a failure that may have come after the unlink was made (no answer, a closed connection) is said in `error` as one that may have happened and resolves 'uncertain', with the status read again to show which. A second call while one runs does nothing",
+        "(): unlinks this computer — its key leaves the identity, signed by itself with no master key, this computer is signed out and any master key kept here is deleted (if only that fails it resolves 'done', says so in `error`, and `masterLeft` offers it again); it can act as the person again only once it is linked from another device. The session and the identity are read again after. A refusal is said in `error` and resolves 'failed'; a failure that may have come after the unlink was made (no answer, a closed connection) is said in `error` as one that may have happened and resolves 'uncertain', with the status read again to show which. A second call while one runs does nothing",
       revoke:
         '(keyId: string): revokes that device key, lost or stolen, once the person confirms it where the master key is kept and says since when it was missing. Resolves with the outcome',
     },

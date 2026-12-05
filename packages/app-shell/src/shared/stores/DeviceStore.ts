@@ -20,6 +20,7 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type IdentityChangeOutcome,
+  MasterKeptError,
   type ServingSessionEnded,
   type ServingView,
   THIS_COMPUTER_ID,
@@ -97,6 +98,12 @@ export interface DeviceStore {
    * it until it is revoked from a device that holds the master key and linked again.
    */
   encMismatch: Accessor<boolean>;
+  /** A master key meant for another device has not been sent: "Send master key". */
+  masterUnsent: Accessor<boolean>;
+  /** This computer was unlinked and still keeps that identity's master key: "Delete master key". */
+  masterLeft: Accessor<boolean>;
+  /** That delete is running. */
+  deletingMaster: Accessor<boolean>;
   /** What other devices asked, waiting for an answer from a device that keeps the master key. */
   requests: Accessor<RequestRow[]>;
   /** Why the last read failed, or empty. */
@@ -113,6 +120,13 @@ export interface DeviceStore {
   takeMaster: () => Promise<IdentityChangeOutcome>;
   /** Asks a device that keeps the master key to send it here. */
   askMaster: () => Promise<IdentityChangeOutcome>;
+  /** Sends again the master key that did not go. */
+  sendMaster: () => Promise<IdentityChangeOutcome>;
+  /**
+   * Deletes the master key left on this unlinked computer. A failure is said in `error` and answers
+   * `'failed'`; a second call while one runs does nothing and answers `'cancelled'`.
+   */
+  deleteMasterKey: () => Promise<IdentityChangeOutcome>;
   /** Answers the request `id` of another device. */
   answerRequest: (id: string) => Promise<IdentityChangeOutcome>;
   /** Names the device `keyId`. */
@@ -137,11 +151,13 @@ export interface DeviceStore {
   cancelUnlink: () => void;
   /**
    * Unlinks this computer: its key leaves the identity, signed by itself, and this computer is signed
-   * out. The session's own identity and the identity are read again after, so they show the new
-   * state. A refusal is said in `error` and answers `'failed'`; an answer that never came, or a
-   * failure that may have come after the unlink was recorded, is said in `error` as one that may
-   * have happened, answers `'uncertain'`, and the status is read again to show which. A second call
-   * while one runs does nothing and answers `'cancelled'`.
+   * out. A master key kept here is deleted; if only that fails this still answers `'done'`, says so
+   * in `error`, and `masterLeft` offers it again. The session's own identity and the identity are
+   * read again after, so they show the new state. A refusal is said in `error` and answers
+   * `'failed'`; an answer that never came, or a failure that may have come after the unlink was
+   * recorded, is said in `error` as one that may have happened, answers `'uncertain'`, and the
+   * status is read again to show which. A second call while one runs does nothing and answers
+   * `'cancelled'`.
    */
   unlinkThisComputer: () => Promise<UnlinkOutcome>;
   /** Revokes the device key `keyId`, lost or stolen; the person says since when, where they unlock. */
@@ -195,6 +211,7 @@ export function createDeviceStore({
   const [error, setError] = signal('');
   const [confirmingUnlink, setConfirmingUnlink] = signal(false);
   const [unlinking, setUnlinking] = signal(false);
+  const [deletingMaster, setDeletingMaster] = signal(false);
 
   // As in the identity store: a reply belongs to the port it was asked of and to the latest read.
   const reads = latest();
@@ -280,7 +297,8 @@ export function createDeviceStore({
     try {
       await p.unlinkSelf();
     } catch (e) {
-      outcome = e instanceof UnlinkUncertainError ? 'uncertain' : 'failed';
+      // A `MasterKeptError` is an unlink that happened: only the delete after it did not.
+      outcome = e instanceof MasterKeptError ? 'done' : e instanceof UnlinkUncertainError ? 'uncertain' : 'failed';
       reason = e instanceof Error ? e.message : String(e);
     }
     // The reads are the truth about what this computer is now; nothing is guessed here. The identity
@@ -301,6 +319,28 @@ export function createDeviceStore({
       setConfirmingUnlink(false);
     }
     return outcome;
+  }
+
+  async function deleteMasterKey(): Promise<IdentityChangeOutcome> {
+    const p = port();
+    if (!p?.forgetUnlinked) return 'failed';
+    if (deletingMaster()) return 'cancelled';
+    setDeletingMaster(true);
+    setError('');
+    let reason = '';
+    try {
+      await p.forgetUnlinked();
+    } catch (e) {
+      reason = e instanceof Error ? e.message : String(e);
+    }
+    try {
+      await identity.refresh();
+      await refresh();
+    } finally {
+      if (reason) setError(reason);
+      setDeletingMaster(false);
+    }
+    return reason ? 'failed' : 'done';
   }
 
   // ── Which device serves this session ──
@@ -433,6 +473,11 @@ export function createDeviceStore({
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),
+    sendMaster: () => step(() => identity.open({ kind: 'retry-send' })),
+    masterUnsent: () => !!identity.custody()?.unsent,
+    masterLeft: () => !!identity.custody()?.masterLeft,
+    deletingMaster,
+    deleteMasterKey,
     askMaster: () => step(() => identity.open({ kind: 'ask-master' })),
     answerRequest: (id: string) => step(() => identity.open({ kind: 'answer-request', id })),
     rename: (keyId: string) => step(() => identity.open({ kind: 'rename', keyId })),

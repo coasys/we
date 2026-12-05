@@ -7,6 +7,8 @@
 //! with `"id": null`. The methods are what the Tauri commands ask of [`CustodyHandle`]:
 //!
 //! - `publicState` → [`crate::CustodyPublic`]
+//! - `forgetUnlinked` → `null` once the master key of an identity this computer left is deleted
+//!   ([`CustodyHandle::forget_unlinked`])
 //! - `start` `{step}` → `{screen, outcome}`: the first [`crate::Screen`] of that step
 //! - `step` `{input}` → `{screen, outcome}`: the next screen
 //! - `cancel` → `null` once the open step ended and was wiped, or `{screen, outcome}` when it could
@@ -273,6 +275,7 @@ async fn call(custody: &CustodyHandle, method: &str, params: Value) -> Result<Va
     let fail = |e: crate::CustodyError| e.to_string();
     let result = match method {
         "publicState" => serde_json::to_value(custody.public_state().await.map_err(fail)?),
+        "forgetUnlinked" => serde_json::to_value(custody.forget_unlinked().await.map_err(fail)?),
         "start" => {
             let StartParams { step } = params_of(method, params)?;
             serde_json::to_value(Shown::of(custody.start(step).await.map_err(fail)?))

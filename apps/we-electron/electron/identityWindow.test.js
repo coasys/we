@@ -257,6 +257,7 @@ describe('the identity window', () => {
       { kind: 'show-code' },
       { kind: 'take-master' },
       { kind: 'ask-master' },
+      { kind: 'retry-send' },
       { kind: 'answer-request', id: 'r1' },
       { kind: 'rename', keyId: 'd2' },
       { kind: 'unlink', keyId: 'd2' },
@@ -275,6 +276,13 @@ describe('the identity window', () => {
   it('starts nothing when no step was asked for', async () => {
     const { identity } = setup({ start: WORDS });
     await expect(identity.start()).rejects.toThrow('no step was asked for');
+  });
+
+  it('asks custody to delete the master key of an identity left behind, with no window', async () => {
+    const { identity, calls, windows } = setup({ forgetUnlinked: null });
+    await identity.forgetUnlinked();
+    expect(calls).toEqual([['forgetUnlinked', undefined]]);
+    expect(windows).toHaveLength(0);
   });
 
   it('says so when the custody service is not running', async () => {

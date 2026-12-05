@@ -408,6 +408,7 @@ function body(screen: Screen): Child[] {
     case 'linked':
     case 'unlinked':
     case 'revoked':
+    case 'master-sent':
     case 'request-answered':
     case 'renamed':
     case 'failed':

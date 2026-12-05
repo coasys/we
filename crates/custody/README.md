@@ -85,12 +85,16 @@ uses, as below. After the credential line it speaks lines of JSON on stdin and s
 ← {"id": 1, "result": {"screen": {"screen": "show-words", "words": […]}, "outcome": null}}
 ```
 
-| Method        | Params    | Result                                        |
-| ------------- | --------- | --------------------------------------------- |
-| `publicState` |           | `CustodyPublic`                               |
-| `start`       | `{step}`  | `{screen, outcome}` — the step's first screen |
-| `step`        | `{input}` | `{screen, outcome}` — the next screen         |
-| `cancel`      |           | `null`, or `{screen, outcome}` (below)        |
+| Method           | Params    | Result                                        |
+| ---------------- | --------- | --------------------------------------------- |
+| `publicState`    |           | `CustodyPublic`                               |
+| `forgetUnlinked` |           | `null` ("Unlinking this computer", below)     |
+| `start`          | `{step}`  | `{screen, outcome}` — the step's first screen |
+| `step`           | `{input}` | `{screen, outcome}` — the next screen         |
+| `cancel`         |           | `null`, or `{screen, outcome}` (below)        |
+
+**`publicState` only reads.** It publishes nothing, sends nothing, takes nothing from the inbox and
+unlocks no master key. Whatever changes something is a step the person starts, or `forgetUnlinked`.
 
 `cancel` answers `null` once the open step is ended and wiped, and the host may close the window.
 Cancelling a shown code ends it on the executor (`identity.endPrepared`): its ticket read stops,
@@ -167,7 +171,9 @@ publish with "the agent language does not serve identity-append". ad4m's identit
 ## Pending identities
 
 `create` keeps the identity's incept in `<custody dir>/pending-incepts.json` until its publish is
-confirmed, and the next attempt publishes it again. That folder is shared by every account on the
+confirmed, and the next attempt publishes it again: `create` (or `show-code`, before it shows a
+code) when the person starts it, with no unlock; never a state read, which reports it as `pending`.
+That folder is shared by every account on the
 computer, so an account only finishes — or reports — an incept that lists its own executor's device
 key. An incept that can never be published is not retried forever: one whose executor already
 speaks for another identity is forgotten, and one the store refused for good (its key already in a
@@ -200,7 +206,8 @@ the app resets a lost mark (`src/pending.rs`).
 
 ## Devices and the master key
 
-The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`:
+The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`
+(of another device):
 
 | Step             | Where                          | What it does                                                                               |
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -208,6 +215,7 @@ The steps the main window may open (`IdentityStep`) besides `create`, `unlink` a
 | `scan-device`    | a computer with the master key | "Enter code": takes the `coasys:device:1:…` code a new device shows and sends it the offer |
 | `show-code`      | a computer of no identity yet  | "Show code": its device code as a QR code and a copyable link, until a holder links it     |
 | `take-master`    | a linked device                | "Accept master key": keeps the master key another device sent here                         |
+| `retry-send`     | a computer with the master key | "Send master key": unlocks and sends again each master key on the retry list               |
 | `ask-master`     | a linked device                | "Ask for master key": posts a `send-master` request for a holder to answer                 |
 | `answer-request` | a computer with the master key | answers another device's `send-master` or `confirm-revoke` request, on the person's yes    |
 | `rename`         | a computer with the master key | names a device in the identity's private record                                            |
@@ -220,18 +228,19 @@ What did not happen yet is said on the last screen (`Linked.note`):
 
 - **The master key** a device was given waits in `<custody dir>/pending-pushes.json` until the store
   answers its put: it took it, or refused it for good (any refusal but a 5xx or 429). A failure
-  before the put keeps it. The list is retried each time a link or an answer unlocks this computer's master key, and
-  when `publicState` finds the key held in a store that unlocks itself.
+  before the put keeps it. The list is retried when a step the person started unlocks this computer's
+  master key (a link, an answer, an unlink or a revoke), and by `retry-send`, which does only that.
+  `publicState` says `unsent` while the list holds one.
 - **The private record** (names, kinds, who keeps the master key) is written after each link,
   revoke, rename and answer; the client merges a write that raced another device's. A write that
   fails is said on the last screen and not retried: the device shows by its key id until it is
   named, and `rename` writes its whole entry when the record lacks one.
 
-On the device, a master key waiting in its inbox is taken by `publicState` without asking where the
-store unlocks itself (the macOS keychain): the key is then behind the OS unlock like any other, and
-the device marks itself a holder in the private record. A sealed store (a passphrase file, the Linux
-Secret Service) needs the passphrase, so there the person takes it with `take-master`, which asks
-for one, or a new one when this computer keeps no master key yet.
+On the device, a master key waiting in its inbox stays there (`masterWaiting`) until the person takes
+it with `take-master`. Where the store unlocks itself (the macOS keychain) it asks for nothing more:
+the key is then behind the OS unlock like any other, and the device marks itself a holder in the
+private record. A sealed store (a passphrase file, the Linux Secret Service) asks for the passphrase,
+or for a new one when this computer keeps no master key yet.
 
 A take keeps the key, writes the record, and only then acknowledges the inbox message. A record
 write that fails leaves the message, so `masterWaiting` stays and a later take writes the record
@@ -240,7 +249,7 @@ logged, and the next take only acknowledges.
 
 `publicState` carries what the Devices page draws: `devices` (the private record's names, kinds and
 `holdsMaster`: `true`, `false` or `"offered"`), `requests` (what other devices asked, never their
-signed parts), `masterWaiting` and `encMismatch` (the log lists another enc key for this computer
+signed parts), `masterWaiting`, `pending`, `unsent`, `masterLeft` and `encMismatch` (the log lists another enc key for this computer
 than the one kept here: a master key sent to it cannot be opened, and `take-master` and `ask-master`
 say to revoke this computer and link it again). Saying no to a request is closing the window: the
 request waits until it expires.
@@ -255,6 +264,28 @@ claim it joined with said `canKeepMaster`. A record saying `holdsMaster: false` 
 and a revoke does not change the master key, so the person is told to replace it. Nor does an
 unlink: the status lists every revoked or unlinked key that may still hold it (`endedHolders`, from
 `keylog::ended_holders`, cleared by a rotation), and the device list warns on those rows.
+
+## Unlinking this computer
+
+The app unlinks its own computer through the executor (`identity.unlinkSelf`), with no master key
+and no identity window. An unlinked computer keeps nothing that can act as the person, so the app
+asks custody to delete the master key kept here, with `forgetUnlinked`, twice:
+
+1. **Before the unlink**, while the executor still speaks for the identity: custody notes the
+   identity and this computer's device key in `<custody dir>/leaving-keys.json` (no secret).
+   Afterwards the executor has re-keyed and nothing says which key left. Where this fails, the app
+   unlinks nothing.
+2. **After it**: for each noted key whose identity the executor no longer speaks for, custody reads
+   that identity's key log, and only if the log shows the key unlinked or revoked deletes the
+   identity's master key, this computer's custody enc key, its retry-list entries and then the note.
+
+A delete that fails, or an unlink whose publish was not seen yet, leaves the note. `publicState`
+then says `masterLeft` once the log shows the key ended, and Settings offers "Delete master key",
+which is the same call. No unlock is asked: deleting reads nothing. `forgetUnlinked` is refused while
+a step is open.
+
+Unlinking the computer that holds the only copy of the master key deletes that copy; the confirm
+says so first.
 
 ## Testing
 

@@ -2,7 +2,9 @@
  * The identity window's life, as the Tauri app's `identity_open` runs it (`apps/we-tauri/src-tauri/src/
  * commands/identity.rs`).
  *
- * The main window may open the window on a step and read public custody state, and nothing else.
+ * The main window may open the window on a step, read public custody state (which changes nothing),
+ * and, around its own unlink of this computer, ask custody to delete the master key left behind.
+ * Nothing else.
  * The identity window runs that step and no other, against the custody sidecar. One window at a
  * time: asking again focuses the one open and starts nothing. Closing the window ends the step: an
  * unfinished one is cancelled in custody, and the main window hears how it ended — never a screen.
@@ -58,7 +60,15 @@ function isIdentityStep(step) {
 }
 
 /** The steps that name nothing but their kind. */
-const PLAIN_STEPS = new Set(['create', 'add-device', 'scan-device', 'show-code', 'take-master', 'ask-master']);
+const PLAIN_STEPS = new Set([
+  'create',
+  'add-device',
+  'scan-device',
+  'show-code',
+  'take-master',
+  'ask-master',
+  'retry-send',
+]);
 
 /**
  * `custody()` is the running sidecar's client, or null; it changes when the executor restarts.
@@ -137,6 +147,8 @@ export function createIdentity({ custody, openWindow }) {
     },
 
     publicState: async () => service().call('publicState'),
+
+    forgetUnlinked: async () => service().call('forgetUnlinked'),
 
     /** Starts the step the main window opened this window for. The window cannot choose another. */
     async start() {
