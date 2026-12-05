@@ -5407,7 +5407,18 @@ async fn restore_on<R: ExecutorRpc>(
     // (a first restore stopped, a file of the custody folder gone) is recovered here, the words
     // checked first to make the identity's current master. "Replace master key", the way back
     // on a linked computer, refuses this one: it is not linked yet.
-    let mut finished = match recover_lost_epoch(executor, vault, &did, &words).await {
+    let recovered = recover_lost_epoch(executor, vault, &did, &words).await;
+    // Read again, last before the rotation: choosing the devices takes a while, and this computer
+    // may have joined an identity meanwhile (a link finished in another window or app). The flow
+    // would refuse that only at the enrolment, after the rotation and the revoke are public.
+    match executor.status().await {
+        Ok(IdentityStatus {
+            did: Some(held), ..
+        }) => return answer(reply, Ok(failed(&ClientError::HasIdentity(held)))),
+        Ok(_) => {}
+        Err(e) => return answer(reply, Ok(failed(&ClientError::Rpc(e)))),
+    }
+    let mut finished = match recovered {
         Ok(()) => flow.finish(&lock_out, since, entry.clone()).await,
         Err(e) => Err(e),
     };
@@ -11355,6 +11366,71 @@ mod tests {
         assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
         assert_eq!(vault.staged_index(&scid).unwrap(), None);
         shows_no_word(&screens, &phrase, &[]);
+    }
+
+    /// A computer that joined another identity while the person chose the devices to lock out (a
+    /// link finished in another window, or in another app of this executor) is not restored onto:
+    /// nothing is signed, so no device is locked out and no master key is replaced or staged.
+    #[tokio::test]
+    async fn a_restore_does_not_rotate_once_this_computer_joined_while_it_waited() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        // A device key the restored identity's log does not list, speaking for no identity yet.
+        let executor = executor_of(&events);
+        let fake = executor.rpc().rpc();
+        *fake.held.borrow_mut() = None;
+        fake.answer(
+            "identity.keyOwner",
+            json!({ "did": did_of(&scid), "keyId": "m0", "added": 0, "revoked": null }),
+        );
+        fake.answer_after(
+            "identity.publish",
+            "identity.log",
+            log_answer(&rotated_unlinking(&events, &["d2"])),
+        );
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let phrase = phrase_of(41);
+        let ex = &executor;
+        let ((), screens) = tokio::join!(
+            restore_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async move {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(
+                    window
+                        .step(StepInput::TwelveWords {
+                            words: phrase.into(),
+                        })
+                        .await,
+                );
+                // While the device list is up, this computer joins another identity.
+                *ex.rpc().rpc().held.borrow_mut() = Some(LINKED_SCID.into());
+                shown.push(
+                    window
+                        .step(StepInput::LockOut {
+                            key_ids: vec!["d2".into()],
+                            name: Some("Desk".into()),
+                            since: None,
+                        })
+                        .await,
+                );
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::RestoreDevices { .. }),
+            "{:?}",
+            screens[1]
+        );
+        let refused = format!("This computer already speaks for {}.", did_of(LINKED_SCID));
+        assert!(
+            matches!(&screens[2], Screen::Failed { message } if message == &refused),
+            "{:?}",
+            screens[2]
+        );
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
+        assert_eq!(vault.master_index(&scid).unwrap(), None);
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
     }
 
     /// A restore whose lock-out the store refuses after the rotation: the screen says the master key
