@@ -177,6 +177,8 @@ PR instead, as above: the feature and the ad4m it depends on are one change.
 
 It rewrites the root `pnpm.overrides` (and nothing else), runs `pnpm install`, writes a snapshot's
 integrity into the lockfile, and prints the ad4m commits since the old pin for the PR description.
+It moves the Rust crates (`crates/custody`, `identity-steps`, `phone-custody`) to the same commit,
+and updates all their lockfiles while any manifest or lockfile is behind it.
 The bot runs it with `--if-newer` (a target it cannot move to yet ends the run quietly),
 `--lockfile-only` (updates `pnpm-lock.yaml` without installing) and `--pr-body <file>`.
 

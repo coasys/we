@@ -60,8 +60,10 @@
 //! missing while the file stays, is an error on every operation, never an empty start: the way
 //! back is explicit — [`PhoneVault::recover_custody_epoch`] for an epoch (a fresh incarnation,
 //! so no epoch read before the loss repeats) and [`Vault::record_seen_reset`] for a record
-//! mark. A lost head mark has no way back, as on the desktop: the flows that hand out trust
-//! stop for that identity. The
+//! mark. A restore reads which identities the person chose from a lost file as none, before it
+//! has the words, and counts the identity's epoch again before it writes anything. A lost head
+//! mark has no way back, as on the desktop: the flows that hand out trust stop for that
+//! identity. The
 //! note is written after the file that earns it (a crash between the two leaves an entry that
 //! is there and not yet noted, which reads as it is and is noted under the lock by the next
 //! operation that relies on it), and a noted identity is never dropped: a forgotten key's
@@ -74,9 +76,10 @@
 //! agreed to keep it at the level the phone has ([`PhoneVault::allow_weak_protection`]): an
 //! emulator's Keystore is software, which anything that can read the app's files can open.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::ThreadId;
 
 use ad4m_identity_client::vault::KeySigner;
 use ad4m_identity_client::{
@@ -273,6 +276,11 @@ struct MasterFile {
     /// which had none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ids: Vec<IdEntry>,
+    /// The identities the person made or restored on this phone ([`PhoneVault::choose`]),
+    /// never dropped: the only ones a key file that names none may be given back
+    /// (`identity::rejoin`). Absent in a file that has none.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    chosen: BTreeSet<String>,
 }
 
 /// This vault's id for one identity.
@@ -413,6 +421,30 @@ fn lost_epoch(scid: &str) -> VaultError {
         "{scid}'s custody epoch was written in this folder and is gone; \
          it is not counted again from nothing"
     ))
+}
+
+/// Whether `e` says a custody epoch was written here and is gone: this identity's entry
+/// ([`lost_epoch`]) or the whole master-key file ([`lost_file`]).
+fn is_lost_epoch(e: &VaultError) -> bool {
+    matches!(e, VaultError::Unavailable(why)
+        if why.contains("custody epoch was written in this folder and is gone")
+            || why.contains(LOST_FILE))
+}
+
+/// The words-gated way back from a lost custody epoch that a replace and a restore take
+/// (`we-identity-steps`), over [`PhoneVault::recover_custody_epoch`].
+impl we_identity_steps::EpochRecovery for PhoneVault {
+    fn custody_epoch(&self, scid: &str) -> Result<u64, VaultError> {
+        Vault::custody_epoch(self, scid)
+    }
+
+    fn recover_custody_epoch(&self, scid: &str) -> Result<u64, VaultError> {
+        PhoneVault::recover_custody_epoch(self, scid)
+    }
+
+    fn is_lost_epoch(&self, error: &VaultError) -> bool {
+        is_lost_epoch(error)
+    }
 }
 
 fn lost_mark(scid: &str) -> VaultError {
@@ -573,6 +605,22 @@ struct Held<'a> {
     marker: Marker,
 }
 
+/// The person's agreement to weak protection, while it holds
+/// ([`PhoneVault::allow_weak_protection`]).
+pub struct WeakAllowed<'v> {
+    vault: &'v PhoneVault,
+    thread: ThreadId,
+}
+
+impl Drop for WeakAllowed<'_> {
+    fn drop(&mut self) {
+        let mut allowed = self.vault.weak_allowed();
+        if let Some(at) = allowed.iter().position(|t| *t == self.thread) {
+            allowed.swap_remove(at);
+        }
+    }
+}
+
 /// The phone's master-key vault: `master-keys.json` in the key directory, the seeds sealed by
 /// [`MasterSealer`] and the entries tagged by the device [`Sealer`]. Keeps no copy of the file:
 /// every operation reads it again under the folder's lock ([`Held`]).
@@ -581,7 +629,10 @@ pub struct PhoneVault {
     master: Arc<dyn MasterSealer>,
     device: Arc<dyn Sealer>,
     lock: Mutex<()>,
-    allow_weak: AtomicBool,
+    /// The threads a [`WeakAllowed`] is held on.
+    allow_weak: Mutex<Vec<ThreadId>>,
+    /// The publishes of this vault's pending incepts: one at a time, a refusal for good remembered.
+    publishing: we_identity_steps::PublishGate,
 }
 
 impl PhoneVault {
@@ -597,14 +648,78 @@ impl PhoneVault {
             master,
             device,
             lock: Mutex::new(()),
-            allow_weak: AtomicBool::new(false),
+            allow_weak: Mutex::new(Vec::new()),
+            publishing: we_identity_steps::PublishGate::new(),
         })
     }
 
+    /// Keeps that the person chose `scid` on this phone, before anything of a restore of it is
+    /// published. A make's identity is kept with its pending incept
+    /// ([`Vault::store_pending_incept`]).
+    ///
+    /// The same save drops every pending incept: the restore takes the phone's key, the store takes
+    /// a key into one log only, and publishing an identity made here earlier would leave the
+    /// restore unable to finish, in this run of the app or a later one. (`scid`'s own, if kept, has
+    /// nothing left to publish: the words found its log.)
+    pub(crate) fn choose(&self, scid: &str) -> Result<(), VaultError> {
+        let mut held = self.held(false)?;
+        let mut next = held.file.clone();
+        next.chosen.insert(scid.to_string());
+        next.incepts.clear();
+        if next == held.file {
+            return Ok(());
+        }
+        for incept in &held.file.incepts {
+            log::warn!(
+                "phone: giving up the identity {} made here and not published, for a restore",
+                incept["scid"]
+            );
+        }
+        self.save(&mut held, next)
+    }
+
+    /// The identities the person chose on this phone.
+    pub(crate) fn chosen(&self) -> Result<Vec<String>, VaultError> {
+        Ok(self.held(false)?.file.chosen.iter().cloned().collect())
+    }
+
+    /// [`chosen`](Self::chosen) as a restore reads it before it has the words: a restore is the
+    /// way back from a lost `master-keys.json`. `None` when that file was written and is gone:
+    /// what the person chose here before cannot be read. Writes nothing.
+    pub(crate) fn chosen_for_restore(&self) -> Result<Option<Vec<String>>, VaultError> {
+        let held = self.held(true)?;
+        let there = self
+            .dir
+            .join(MASTER_FILE_NAME)
+            .try_exists()
+            .map_err(unavailable)?;
+        let readable = there || !held.marker.written;
+        Ok(readable.then(|| held.file.chosen.iter().cloned().collect()))
+    }
+
+    /// The gate this vault's pending incepts are published through.
+    pub fn publishing(&self) -> &we_identity_steps::PublishGate {
+        &self.publishing
+    }
+
     /// The person agreed to keep a master key at the protection the phone has, below StrongBox
-    /// and the TEE. Lasts for this vault object: the app asks again the next time.
-    pub fn allow_weak_protection(&self, allow: bool) {
-        self.allow_weak.store(allow, Ordering::SeqCst);
+    /// and the TEE. It holds for what this thread does until the answer is dropped, and for
+    /// nothing else: a flow keeps it for its whole thread, and no other call can grant it or take
+    /// it back. The app asks the person again the next time.
+    #[must_use]
+    pub fn allow_weak_protection(&self) -> WeakAllowed<'_> {
+        let thread = std::thread::current().id();
+        self.weak_allowed().push(thread);
+        WeakAllowed {
+            vault: self,
+            thread,
+        }
+    }
+
+    fn weak_allowed(&self) -> MutexGuard<'_, Vec<ThreadId>> {
+        self.allow_weak
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// What the master sealer's key has.
@@ -616,7 +731,7 @@ impl PhoneVault {
     pub fn check_protection(&self) -> Result<(), VaultError> {
         let protection = self.master.protection();
         if matches!(protection.as_str(), "strongbox" | "tee")
-            || self.allow_weak.load(Ordering::SeqCst)
+            || self.weak_allowed().contains(&std::thread::current().id())
         {
             return Ok(());
         }
@@ -1109,6 +1224,7 @@ impl Vault for PhoneVault {
         next.incepts
             .retain(|kept| kept["scid"].as_str() != Some(incept.scid.as_str()));
         next.incepts.push(value);
+        next.chosen.insert(incept.scid.clone());
         self.save(&mut held, next)
     }
 

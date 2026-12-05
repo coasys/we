@@ -129,6 +129,20 @@ export function custodyCommit(text = readFileSync(join(ROOT, 'crates', 'custody'
   return revs.size === 1 ? [...revs][0] : undefined;
 }
 
+/** An ad4m package's source in a Cargo.lock; the group is the rev it was resolved from. */
+const LOCKED_AD4M_REV = /git\+https:\/\/github\.com\/coasys\/ad4m\?rev=([0-9a-f]+)#/g;
+
+/**
+ * Whether a Rust crate builds against `commit`: every ad4m rev its manifest names, and every ad4m
+ * source its lockfile resolved. The lockfile is read as well because a crate takes the revs of a
+ * crate it depends on by path, which move without its own manifest changing.
+ */
+export function crateOnRev(manifest, lockfile, commit) {
+  const named = [...manifest.matchAll(AD4M_REV)].map((m) => m[2]);
+  const locked = [...lockfile.matchAll(LOCKED_AD4M_REV)].map((m) => m[1]);
+  return locked.length > 0 && [...named, ...locked].every((rev) => rev === commit);
+}
+
 /**
  * The commit whose executor WE runs: the pin's commit, as `pinCommit`. A version's commit needs
  * npm, so with npm out of reach (a network error, not an answer) a version falls back to the

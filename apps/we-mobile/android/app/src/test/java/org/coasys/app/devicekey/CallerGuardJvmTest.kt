@@ -226,6 +226,39 @@ class CallerGuardJvmTest {
   }
 
   @Test
+  fun anAnswerForADocumentThatWentReleasesWhatItStarted() {
+    val doc = CallerDocument()
+    doc.load(identity)
+    val ticket = doc.admit(identityOnly = true)!!
+    val released = mutableListOf<String>()
+    // The document that asked is still there: the answer reaches it, and what it names stays.
+    assertTrue(doc.holdsOrReleases(ticket, "flow-1") { released.add(it) })
+    assertEquals(emptyList<String>(), released)
+    // The page went while the first screen was waited for: nothing can ever name the flow again.
+    doc.load(identity)
+    assertFalse(doc.holdsOrReleases(ticket, "flow-1") { released.add(it) })
+    assertEquals(listOf("flow-1"), released)
+  }
+
+  @Test
+  fun aNewDocumentReleasesWhatTheOldOneHeld() {
+    var releases = 0
+    val doc = CallerDocument { releases++ }
+    doc.load(identity)
+    assertEquals(1, releases)
+    val ticket = doc.admit(identityOnly = true)!!
+    // The page goes before a step admitted under it runs: nothing of it is waited for to release
+    // what it held.
+    doc.started(identity)
+    assertEquals(2, releases)
+    assertFalse(doc.holds(ticket))
+    // The rest of the same load, and a change of the address that loads nothing, release nothing.
+    doc.commit(identity)
+    doc.finished(identity)
+    assertEquals(2, releases)
+  }
+
+  @Test
   fun aNewLoadVoidsAPendingCall() {
     val doc = CallerDocument()
     doc.load(identity)
