@@ -6,7 +6,7 @@
 //! of it: only how the step ended, and [`CustodyPublic`].
 //!
 //! The flows are the identity client's (`create`, `link`, `unlink`, `revoke`); the executor is reached over
-//! its WebSocket RPC with the admin credential ([`ExecutorAddress`]), never in process, so moving
+//! its WebSocket RPC with a credential ([`ExecutorAddress`]), never in process, so moving
 //! the executor into a child process later changes nothing here.
 //!
 //! The client's futures are not `Send` (their RPC trait is `?Send`), so the service runs on a
@@ -345,13 +345,15 @@ pub struct HoldsMaster {
     pub index: u32,
 }
 
-/// Where the executor's RPC is, and the admin credential for it. Nothing else of the executor: the
+/// Where the executor's RPC is, and the credential for it. Nothing else of the executor: the
 /// identity store it uses, and whether it trusts it, are asked of it (`identity.status`).
 #[derive(Clone)]
 pub struct ExecutorAddress {
     /// `http://127.0.0.1:<port>`
     pub url: String,
-    pub admin_credential: Arc<str>,
+    /// The credential custody calls the executor with: the custody credential where the executor
+    /// runs `--custody-channel` (the sidecar's), else the admin credential (Tauri, no custody channel).
+    pub credential: Arc<str>,
 }
 
 impl std::fmt::Debug for ExecutorAddress {
@@ -435,7 +437,7 @@ pub fn spawn(vault: DesktopVault, executor: ExecutorAddress) -> CustodyHandle {
 type Rx = mpsc::UnboundedReceiver<Request>;
 
 async fn connect(address: &ExecutorAddress) -> Result<ViaExecutor<WsRpcClient>, String> {
-    WsRpcClient::connect(&address.url, &address.admin_credential)
+    WsRpcClient::connect(&address.url, &address.credential)
         .await
         .map(ViaExecutor::new)
         .map_err(|_| {
@@ -1891,7 +1893,7 @@ mod tests {
             vault,
             ExecutorAddress {
                 url: "http://127.0.0.1:9".into(),
-                admin_credential: Arc::from("x"),
+                credential: Arc::from("x"),
             },
         );
         assert_eq!(
@@ -2147,7 +2149,7 @@ mod tests {
     {
         let address = ExecutorAddress {
             url: "http://127.0.0.1:9".into(),
-            admin_credential: Arc::from("x"),
+            credential: Arc::from("x"),
         };
         let (tx, mut rx) = mpsc::unbounded_channel();
         let (first_tx, first_rx) = oneshot::channel();
@@ -2357,7 +2359,7 @@ mod tests {
                         .expect("create");
                     let address = ExecutorAddress {
                         url: "http://127.0.0.1:9".into(),
-                        admin_credential: Arc::from("x"),
+                        credential: Arc::from("x"),
                     };
                     let mut reply = Some(first_tx);
                     link_on(

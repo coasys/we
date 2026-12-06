@@ -81,7 +81,17 @@ The arguments are `executorArgs` in `electron/executorProcess.js`:
 - `--log-dir <data folder>/logs`: the executor's own log, one file per run, five runs kept
   (`executor-0.log` is this run). `runtime.logTail` reads it. `ad4m.log` (below) keeps this app's
   `HOST` lines and what the executor still prints to stdout.
-- `--custody-channel true`: opens `identity.custodyStatus` to the custody service beside it.
+- `--custody-channel true`: opens `identity.custodyStatus` to the custody service beside it. That
+  service connects with the **custody credential**, which the app makes afresh at every start beside
+  the admin credential and which is never the same as it. The executor reads it from the first line
+  of its stdin, which the app writes right after the spawn, before waiting for the executor to
+  answer (`custodyCredentialLine`). It is never an argument and never in the environment: the window's
+  admin credential could read an environment back through the executor (`/proc/<pid>/environ`), and
+  the custody guard exists to keep the window away from `identity.takeMaster`. The executor refuses
+  to start (78, not restarted) with `AD4M_CUSTODY_CREDENTIAL` or `AD4M_CUSTODY_CREDENTIAL_FILE` set,
+  so the app strips both from every child's environment (`withoutCustodyCredential`). Against an
+  executor the app did not start (`WE_EXTERNAL_AD4M_PORT`), pass the credential that executor was given
+  in `WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL`; without it the app runs with identity off.
 
 What the app does when the executor exits (`afterExecutorExit`):
 
@@ -121,7 +131,8 @@ protocol, the identity store settings and how to test it are in `crates/custody/
 with the Tauri app, which links the same crate.
 
 - **The sidecar** (`electron/custodySidecar.js`) starts once the executor answers, against its port,
-  with the admin credential in its environment and never on its command line. It stops with the
+  with the custody credential as the first line of its stdin — never on its command line or in its
+  environment, and the admin credential does not reach it at all. It stops with the
   executor (an account switch, a settings restart, quitting), and exits on its own when this process
   goes, because its stdin closes. In development it is the crate's release build
   (`crates/custody/target/release/we-custody`); packaged, `resources/we-custody` beside the executor.
