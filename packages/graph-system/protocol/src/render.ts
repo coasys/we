@@ -36,6 +36,8 @@ export interface NodeVisual {
   scaleLabelWithZoom?: boolean;
   icon?: string;
   image?: string;
+  /** Drawn, never picked. See `NodeStyle.passive`. */
+  passive?: boolean;
   /** Registered node-content renderer to draw inside a card — see `NodeStyle.content`. */
   content?: string;
   /** Zoom below which the content is hidden and the label stands in for it. */

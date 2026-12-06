@@ -822,6 +822,23 @@
   white-space: pre-line;
 }
 
+.we-graph__card-icon {
+  /*
+    A word's size and colour, on the first line: the label's own, set by `--node-label-size`. Through
+    the icon's own variable, since it sizes itself from it; a width and height on the element left the
+    glyph at the icon's default size, taller than the line, which pushed the label down and out of the
+    card.
+  */
+  --icon-size: 1.2em;
+  display: inline-block;
+  // Its middle on the middle of the capitals beside it, which sit about a third of an em above the
+  // baseline: half its own height less that, below the baseline.
+  vertical-align: -0.25em;
+  margin-inline-end: 0.4em;
+  // The label's ink, quieter, so the words lead and the icon marks the kind.
+  opacity: 0.65;
+}
+
 .we-graph__more--card {
   position: absolute;
   right: var(--we-space-200);

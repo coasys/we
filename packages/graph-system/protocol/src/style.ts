@@ -261,8 +261,18 @@ export interface NodeStyle {
    * what you can see.
    */
   scaleLabelWithZoom?: boolean;
-  icon?: string;
+  /**
+   * A Phosphor icon name. A card draws it before its label; a mark does not draw it. A field reference
+   * (`{ from: 'data.icon' }`) lets each node carry its own, as a colour can.
+   */
+  icon?: StyleValue<string>;
   image?: string;
+  /**
+   * Drawn, never picked: a press over it lands on what is beneath, the canvas included, so it pans.
+   * For a frame around a group of cards, or a caption on the board, which would otherwise swallow
+   * every press inside its box.
+   */
+  passive?: boolean;
   /** Name of a registered node renderer, when the built-in shapes are not enough. */
   renderer?: string;
 }

@@ -4298,7 +4298,15 @@ export function GraphView(props: GraphViewProps) {
                           </Show>
                           <Show
                             when={contentMayMount(entry) && cardContent(entry.visual)}
-                            fallback={<span class="we-graph__card-text">{entry.visual.label}</span>}
+                            fallback={
+                              <span class="we-graph__card-text">
+                                {/* Inline, so the label wraps beside it and under it like a word. */}
+                                <Show when={entry.visual.icon}>
+                                  <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
+                                </Show>
+                                {entry.visual.label}
+                              </span>
+                            }
                           >
                             {(Content) => <Dynamic component={Content()} node={entry.node} />}
                           </Show>

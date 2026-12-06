@@ -92,6 +92,14 @@ describe('style resolution', () => {
     expect(nodeVisual(belief, {}, NO_METRICS).borderStyle).toBeUndefined();
   });
 
+  it('reads an icon off the node, and keeps the earlier rule where the node carries none', () => {
+    const withIcon = { ...belief, data: { ...belief.data, icon: 'database' } };
+    const rules = [{ style: { icon: 'circle' } }, { style: { icon: { from: 'data.icon' } } }];
+    expect(nodeVisual(withIcon, resolveStyle(withIcon, rules), NO_METRICS).icon).toBe('database');
+    expect(nodeVisual(belief, resolveStyle(belief, rules), NO_METRICS).icon).toBe('circle');
+    expect(nodeVisual(belief, {}, NO_METRICS).icon).toBeUndefined();
+  });
+
   it('falls back to the type when a node has no label', () => {
     const visual = nodeVisual({ id: 'x', kind: 'entity', type: 'Task' }, {}, NO_METRICS);
     expect(visual.label).toBe('Task');
