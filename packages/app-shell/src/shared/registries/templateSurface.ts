@@ -1710,6 +1710,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     startFork: ambient('appearance'),
     startFresh: ambient('appearance'),
+    // A view for a slot, named and made where it is seen — the same act as starting a template.
+    startView: ambient('appearance'),
+    editView: ambient('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),
@@ -1915,7 +1918,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     chatStore: ['openChat'],
-    editorStore: ['startFork', 'startFresh', 'enterTemplateEditing', 'enterThemeEditing'],
+    editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },
 };

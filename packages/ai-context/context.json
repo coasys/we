@@ -6868,6 +6868,8 @@
         "openChat",
         "startFork",
         "startFresh",
+        "startView",
+        "editView",
         "enterTemplateEditing",
         "enterThemeEditing",
         "startThemeFork",
@@ -6887,14 +6889,24 @@
         "openChat": "chatStore",
         "startFork": "editorStore",
         "startFresh": "editorStore",
+        "startView": "editorStore",
+        "editView": "editorStore",
         "enterTemplateEditing": "editorStore",
         "enterThemeEditing": "editorStore",
         "startThemeFork": "themeStore",
         "moduleLaunchers": "spaceStore",
         "launchModule": "spaceStore"
       },
-      "ambient": ["closeView", "closeSpaceSettings", "startFork", "startFresh", "startThemeFork"],
-      "needsArgs": ["openView", "reorderSpaces", "launchModule"]
+      "ambient": [
+        "closeView",
+        "closeSpaceSettings",
+        "startFork",
+        "startFresh",
+        "startView",
+        "editView",
+        "startThemeFork"
+      ],
+      "needsArgs": ["openView", "reorderSpaces", "startView", "editView", "launchModule"]
     },
     {
       "name": "accountStore",

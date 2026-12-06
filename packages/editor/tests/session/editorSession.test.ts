@@ -54,7 +54,14 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
   });
 
   function mount(
-    options: { screen?: TemplateSchema; firstScreenOpen?: boolean; now?: number; owned?: (id: string) => boolean } = {},
+    options: {
+      screen?: TemplateSchema;
+      firstScreenOpen?: boolean;
+      now?: number;
+      owned?: (id: string) => boolean;
+      /** An agent on the backend, recording what it is handed. */
+      agentRuns?: unknown[];
+    } = {},
   ) {
     const { signal, untrack } = reactivity;
     const told: string[] = [];
@@ -64,6 +71,9 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     const themeSaves: string[] = [];
     const putOnScreen: string[] = [];
     const asked: string[] = [];
+    /** Templates `saveTemplateAs` was given, and the views shown in a slot. */
+    const made: TemplateSchema[] = [];
+    const shown: string[] = [];
     let probe!: Parameters<EditorSessionHost['template']['onReplacedUnderSession']>[0];
 
     const [screen, setScreen] = signal<TemplateSchema>(options.screen ?? template('mine'));
@@ -118,14 +128,17 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
         installFromMarketplace: async () => {},
         deleteMarketplaceTemplate: async () => {},
         publishToMarketplace: async () => true,
-        allTemplates: () => [],
+        allTemplates: () => made,
         appTemplate: () => template('app'),
         appTemplateId: () => 'app',
         setAppTemplate: async () => true,
         isBuiltInTemplateId: (id) => id === 'default',
         getTemplateRecord: (id) => (id === 'default' ? undefined : { id }),
-        saveTemplateAs: async () => true,
-        storedAt: () => undefined,
+        saveTemplateAs: async (schema, where) => {
+          made.push({ ...schema, ...(where === 'space' ? { _fromSpace: 'space-1' } : {}) } as TemplateSchema);
+          return true;
+        },
+        storedAt: (t) => (options.agentRuns ? { dataset: 'ds', recordId: `rec-${t.id}` } : undefined),
         writtenElsewhere: async (_t, run) => ({ result: await run(), stored: undefined }),
         onReplacedUnderSession: (p) => {
           probe = p;
@@ -150,7 +163,13 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
         opened: (theme) => ({ ...theme, overrides: '{"opened":true}' }),
         rebased: (theme, preset) => ({ ...theme, css: `/* ${preset ?? 'none'} */` }),
       },
-      assistant: { languageModel: () => languageModel as never, agents: () => undefined },
+      assistant: {
+        languageModel: () => languageModel as never,
+        agents: () =>
+          options.agentRuns
+            ? ({ run: async (request: unknown) => (options.agentRuns!.push(request), { text: 'Done.' }) } as never)
+            : undefined,
+      },
       chats: {
         home: () => 'root',
         about: async (templateId) => {
@@ -166,6 +185,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       validation: () => ({}) as never,
       models: () => [],
       currentSpace: () => null,
+      showInSlot: (slot, viewId) => void shown.push(`${slot}:${viewId}`),
       platform: { listen: () => () => {}, now: () => options.now ?? 0, randomId: () => 'abcdefgh' },
       toasts: {
         info: (m) => told.push(m),
@@ -193,6 +213,8 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       chatLoads,
       saved,
       asked,
+      made,
+      shown,
       previews,
       themeSaves,
       putOnScreen,
@@ -202,6 +224,56 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       setCurrentThemeId,
     };
   }
+
+  it('makes a view for a slot: drawing what the slot hands over, saved where asked, shown there and edited in place', async () => {
+    const { session, made, shown, edit } = mount();
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'record', entity: 'Workflow' } });
+    expect(session.pickerOpen()).toBe(true);
+    expect(session.pickerAction()).toBe('view');
+    expect(session.pickerDefaultName()).toBe('Flows view');
+
+    await session.confirmPicker('Flowchart', 'flow-arrow', 'space');
+
+    expect(session.pickerOpen()).toBe(false);
+    expect(made).toHaveLength(1);
+    expect(made[0].meta).toMatchObject({
+      name: 'Flowchart',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Workflow' }],
+    });
+    expect(made[0]._fromSpace).toBeTruthy();
+    expect(shown).toEqual([`flow:${made[0].id}`]);
+    expect(edit.target()).toMatchObject({ kind: 'view', id: made[0].id });
+    expect(session.isEditingTemplate()).toBe(true);
+  });
+
+  it('edits a stored view where it is drawn, and refuses one that is not a stored copy', async () => {
+    const { session, made, edit } = mount();
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
+    await session.confirmPicker('Map', 'map', 'space');
+    edit.leave();
+    expect(edit.target()).toMatchObject({ kind: 'screen' });
+
+    expect(session.editView(made[0].id!)).toBe(true);
+    expect(edit.target()).toMatchObject({ kind: 'view', id: made[0].id });
+    expect(session.isEditingTemplate()).toBe(true);
+    expect(session.editView('no-such-view')).toBe(false);
+  });
+
+  it('hands a page’s edit to the backend’s agent, and keeps a view’s for its own loop', async () => {
+    const agentRuns: unknown[] = [];
+    const { session, made } = mount({ agentRuns });
+    session.enterTemplateEditing();
+    await session.sendMessage('Make the header blue');
+    expect(agentRuns).toHaveLength(1);
+
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
+    await session.confirmPicker('Map', 'map', 'space');
+    expect(session.editView(made[0].id!)).toBe(true);
+    await session.sendMessage('Change the heading');
+    // Not handed over: a backend's released tools can be older than view slots.
+    expect(agentRuns).toHaveLength(1);
+  });
 
   it('opens a session on the template on screen and docks the chat; a built-in offers its fork instead', () => {
     const own = mount();

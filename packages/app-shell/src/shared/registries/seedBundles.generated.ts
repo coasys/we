@@ -2735,6 +2735,30 @@ export const seedBundles: Bundle[] = [
                                               },
                                             },
                                           },
+                                          {
+                                            type: '$if',
+                                            props: {
+                                              condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+                                              then: {
+                                                type: 'DropdownMenu',
+                                                props: {
+                                                  triggerIcon: 'plus',
+                                                  triggerVariant: 'ghost',
+                                                  triggerTitle: 'New view',
+                                                  size: 'xs',
+                                                  itemSize: 'sm',
+                                                  placement: 'bottom-end',
+                                                  items: {
+                                                    $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
+                                                  },
+                                                  onSelect: {
+                                                    $invoke: 'shell.startView',
+                                                    args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }],
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
                                         ],
                                       },
                                     ],
@@ -2781,6 +2805,98 @@ export const seedBundles: Bundle[] = [
                                                       then: {
                                                         type: 'we-icon',
                                                         props: { name: 'check', color: 'accent-text' },
+                                                      },
+                                                    },
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: {
+                                                        $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+                                                      },
+                                                      then: {
+                                                        type: 'we-tooltip',
+                                                        props: { content: 'Edit this view', placement: 'top' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'ghost',
+                                                              square: true,
+                                                              size: 'sm',
+                                                              color: 'text-faint',
+                                                              hoverProps: { color: 'text' },
+                                                              onClick: [
+                                                                {
+                                                                  $invoke: 'navigation.setParam',
+                                                                  args: [
+                                                                    { $: "'view-' + slot.id" },
+                                                                    { $: 'option.id' },
+                                                                  ],
+                                                                },
+                                                                {
+                                                                  $if: {
+                                                                    condition: { $: "slot.id == 'canvas'" },
+                                                                    then: {
+                                                                      $invoke: 'navigation.setParam',
+                                                                      args: ['view', 'canvas'],
+                                                                    },
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $if: {
+                                                                    condition: {
+                                                                      $: "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]",
+                                                                    },
+                                                                    then: [
+                                                                      {
+                                                                        $invoke: 'navigation.setParam',
+                                                                        args: ['view', null],
+                                                                      },
+                                                                      {
+                                                                        $invoke: 'navigation.navigate',
+                                                                        args: [
+                                                                          {
+                                                                            $: "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]",
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $if: {
+                                                                    condition: { $: "slot.id == 'channel'" },
+                                                                    then: [
+                                                                      {
+                                                                        $invoke: 'navigation.setParam',
+                                                                        args: ['view', null],
+                                                                      },
+                                                                      {
+                                                                        $invoke: 'navigation.navigate',
+                                                                        args: [
+                                                                          {
+                                                                            $: "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)",
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                                {
+                                                                  $invoke: 'shell.editView',
+                                                                  args: [{ $: 'option.id' }],
+                                                                },
+                                                              ],
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'we-icon',
+                                                                props: { name: 'pencil-simple', weight: 'regular' },
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
                                                       },
                                                     },
                                                   },
@@ -22871,7 +22987,7 @@ export const seedBundles: Bundle[] = [
                           {
                             type: '$if',
                             props: {
-                              condition: { $: "count(find(spaceStore.viewSlots, { id: 'canvas' }).options) > 0" },
+                              condition: { $: "find(spaceStore.viewSlots, { id: 'canvas' })" },
                               then: {
                                 type: 'DropdownMenu',
                                 props: {
@@ -22884,11 +23000,20 @@ export const seedBundles: Bundle[] = [
                                   itemSize: 'sm',
                                   placement: 'bottom-end',
                                   items: {
-                                    $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'canvas' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) }))",
+                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
                                   },
                                   onSelect: {
-                                    $invoke: 'navigation.setParam',
-                                    args: ['view-canvas', { $: 'arg.id ? arg.id : null' }],
+                                    $if: {
+                                      condition: { $: "arg.id == '$new'" },
+                                      then: {
+                                        $invoke: 'shell.startView',
+                                        args: [{ $: "find(spaceStore.viewSlots, { id: 'canvas' })" }],
+                                      },
+                                      else: {
+                                        $invoke: 'navigation.setParam',
+                                        args: ['view-canvas', { $: "arg.id == '$default' ? null : arg.id" }],
+                                      },
+                                    },
                                   },
                                 },
                               },
@@ -26536,7 +26661,7 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'channel' }).options) > 0" },
+                      condition: { $: "find(spaceStore.viewSlots, { id: 'channel' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
@@ -26547,11 +26672,20 @@ export const seedBundles: Bundle[] = [
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channel' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) }))",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
-                            $invoke: 'navigation.setParam',
-                            args: ['view-channel', { $: 'arg.id ? arg.id : null' }],
+                            $if: {
+                              condition: { $: "arg.id == '$new'" },
+                              then: {
+                                $invoke: 'shell.startView',
+                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channel' })" }],
+                              },
+                              else: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-channel', { $: "arg.id == '$default' ? null : arg.id" }],
+                              },
+                            },
                           },
                         },
                       },
@@ -26998,7 +27132,7 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'flows' }).options) > 0" },
+                      condition: { $: "find(spaceStore.viewSlots, { id: 'flows' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
@@ -27009,11 +27143,20 @@ export const seedBundles: Bundle[] = [
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'flows' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) }))",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
-                            $invoke: 'navigation.setParam',
-                            args: ['view-flows', { $: 'arg.id ? arg.id : null' }],
+                            $if: {
+                              condition: { $: "arg.id == '$new'" },
+                              then: {
+                                $invoke: 'shell.startView',
+                                args: [{ $: "find(spaceStore.viewSlots, { id: 'flows' })" }],
+                              },
+                              else: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-flows', { $: "arg.id == '$default' ? null : arg.id" }],
+                              },
+                            },
                           },
                         },
                       },
@@ -30053,7 +30196,7 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'channels' }).options) > 0" },
+                      condition: { $: "find(spaceStore.viewSlots, { id: 'channels' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
@@ -30066,11 +30209,20 @@ export const seedBundles: Bundle[] = [
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channels' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) }))",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
-                            $invoke: 'navigation.setParam',
-                            args: ['view-channels', { $: 'arg.id ? arg.id : null' }],
+                            $if: {
+                              condition: { $: "arg.id == '$new'" },
+                              then: {
+                                $invoke: 'shell.startView',
+                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channels' })" }],
+                              },
+                              else: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-channels', { $: "arg.id == '$default' ? null : arg.id" }],
+                              },
+                            },
                           },
                         },
                       },
@@ -30303,7 +30455,7 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'calls' }).options) > 0" },
+                      condition: { $: "find(spaceStore.viewSlots, { id: 'calls' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
@@ -30314,11 +30466,20 @@ export const seedBundles: Bundle[] = [
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'calls' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) }))",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
-                            $invoke: 'navigation.setParam',
-                            args: ['view-calls', { $: 'arg.id ? arg.id : null' }],
+                            $if: {
+                              condition: { $: "arg.id == '$new'" },
+                              then: {
+                                $invoke: 'shell.startView',
+                                args: [{ $: "find(spaceStore.viewSlots, { id: 'calls' })" }],
+                              },
+                              else: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-calls', { $: "arg.id == '$default' ? null : arg.id" }],
+                              },
+                            },
                           },
                         },
                       },
@@ -30575,7 +30736,7 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'people' }).options) > 0" },
+                      condition: { $: "find(spaceStore.viewSlots, { id: 'people' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
@@ -30586,11 +30747,20 @@ export const seedBundles: Bundle[] = [
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'people' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) }))",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
-                            $invoke: 'navigation.setParam',
-                            args: ['view-people', { $: 'arg.id ? arg.id : null' }],
+                            $if: {
+                              condition: { $: "arg.id == '$new'" },
+                              then: {
+                                $invoke: 'shell.startView',
+                                args: [{ $: "find(spaceStore.viewSlots, { id: 'people' })" }],
+                              },
+                              else: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-people', { $: "arg.id == '$default' ? null : arg.id" }],
+                              },
+                            },
                           },
                         },
                       },
@@ -30991,7 +31161,7 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'dna' }).options) > 0" },
+                      condition: { $: "find(spaceStore.viewSlots, { id: 'dna' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
@@ -31002,11 +31172,20 @@ export const seedBundles: Bundle[] = [
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'dna' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) }))",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
-                            $invoke: 'navigation.setParam',
-                            args: ['view-dna', { $: 'arg.id ? arg.id : null' }],
+                            $if: {
+                              condition: { $: "arg.id == '$new'" },
+                              then: {
+                                $invoke: 'shell.startView',
+                                args: [{ $: "find(spaceStore.viewSlots, { id: 'dna' })" }],
+                              },
+                              else: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-dna', { $: "arg.id == '$default' ? null : arg.id" }],
+                              },
+                            },
                           },
                         },
                       },
@@ -32190,7 +32369,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: "count(find(spaceStore.viewSlots, { id: 'person' }).options) > 0" },
+                          condition: { $: "find(spaceStore.viewSlots, { id: 'person' })" },
                           then: {
                             type: 'DropdownMenu',
                             props: {
@@ -32203,11 +32382,20 @@ export const seedBundles: Bundle[] = [
                               itemSize: 'sm',
                               placement: 'bottom-end',
                               items: {
-                                $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'person' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) }))",
+                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
                               },
                               onSelect: {
-                                $invoke: 'navigation.setParam',
-                                args: ['view-person', { $: 'arg.id ? arg.id : null' }],
+                                $if: {
+                                  condition: { $: "arg.id == '$new'" },
+                                  then: {
+                                    $invoke: 'shell.startView',
+                                    args: [{ $: "find(spaceStore.viewSlots, { id: 'person' })" }],
+                                  },
+                                  else: {
+                                    $invoke: 'navigation.setParam',
+                                    args: ['view-person', { $: "arg.id == '$default' ? null : arg.id" }],
+                                  },
+                                },
                               },
                             },
                           },

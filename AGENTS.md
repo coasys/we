@@ -161,7 +161,7 @@ commit both together.
 
 ### Authoring templates and themes
 
-- [`packages/schema-system/AGENTS.md`](packages/schema-system/AGENTS.md) — Schema Structure · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
+- [`packages/schema-system/AGENTS.md`](packages/schema-system/AGENTS.md) — Schema Structure · View slots: parts of a space another view can take · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
 - [`packages/templates/AGENTS.md`](packages/templates/AGENTS.md) — Store Usage Patterns · Common Patterns · Routing Structure · Panels · Rules & Best Practices · Schema Validation · Running Schema Validation
 - [`packages/design-system/AGENTS.md`](packages/design-system/AGENTS.md) — Component Registry · Component Plugin Registries
 - [`packages/design-system/utils/AGENTS.md`](packages/design-system/utils/AGENTS.md) — Design System Props

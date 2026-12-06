@@ -917,6 +917,11 @@ describe('the Coasys cartridge', () => {
       // Views lists, under each view slot, the views that can take it; pressing one shows it there.
       expect(inside[3].props?.value).toBe('group|views');
       expect(JSON.stringify(inside[3])).toContain("'view|' + slot.id + '|' + option.id");
+      // Each offers its edit where it is drawn, for whoever may change it.
+      expect(JSON.stringify(inside[3])).toContain('"$invoke":"shell.editView"');
+      expect(JSON.stringify(inside[3])).toContain(
+        'option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+      );
 
       // Active flows lists a row for each record still running, and opens like any group with rows.
       const active = top[2];

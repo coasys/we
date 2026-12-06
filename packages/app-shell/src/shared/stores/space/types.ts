@@ -223,8 +223,19 @@ export interface ViewSlotRow {
   id: string;
   label: string;
   accepts: ViewDraws;
-  /** The views that fit, each with the entity and kind it draws where it names them. */
-  options: { id: string; name: string; icon: string; entity?: string; kind?: string }[];
+  /**
+   * The views that fit, each with the entity and kind it draws where it names them, whether it can be
+   * edited where it is drawn, and whether it is the space's own (which only whoever runs it may change).
+   */
+  options: {
+    id: string;
+    name: string;
+    icon: string;
+    entity?: string;
+    kind?: string;
+    editable: boolean;
+    fromSpace: boolean;
+  }[];
   /** The community's choice for the slot, or '' for the template's own. */
   chosen: string;
 }

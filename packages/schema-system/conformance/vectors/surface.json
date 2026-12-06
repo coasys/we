@@ -3022,6 +3022,16 @@
       "kind": "action",
       "ambient": true
     },
+    "editorStore.startView": {
+      "group": "appearance",
+      "kind": "action",
+      "ambient": true
+    },
+    "editorStore.editView": {
+      "group": "appearance",
+      "kind": "action",
+      "ambient": true
+    },
     "editorStore.confirmPicker": {
       "group": "editor",
       "kind": "action"
@@ -3239,7 +3249,7 @@
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
       "chatStore": ["openChat"],
-      "editorStore": ["startFork", "startFresh", "enterTemplateEditing", "enterThemeEditing"],
+      "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }
   },

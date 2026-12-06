@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SchemaNode, TemplateSchema } from './types';
-import { collectViewSlots, expandViewSlots, fitOf, refusedChoice, slotCandidates, type SlotView } from './viewSlots';
+import {
+  collectViewSlots,
+  expandViewSlots,
+  fitOf,
+  refusedChoice,
+  slotCandidates,
+  type SlotView,
+  slotViewStarter,
+} from './viewSlots';
 
 const view = (id: string, draws: unknown, body: SchemaNode = { type: 'we-text', children: [id] }): SlotView => ({
   id,
@@ -169,5 +177,18 @@ describe('a choice that cannot show', () => {
     expect(refusedChoice(page, views, 'call-room', { entity: 'CollectionBlock', kind: 'post' })).toBe(
       '“call-room” draws a call, and Record page shows a post, so it shows its own view.',
     );
+  });
+});
+
+describe('a new view for a slot', () => {
+  it('draws what the slot hands over, is a valid view, and shows its subject', () => {
+    const starter = slotViewStarter({ name: 'Flowchart', accepts: { subject: 'record', entity: 'Workflow' } });
+    expect(starter.meta).toMatchObject({
+      name: 'Flowchart',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Workflow' }],
+    });
+    expect(slotCandidates({ subject: 'record', entity: 'Workflow' }, [{ id: 'x', schema: starter }])).toHaveLength(1);
+    expect(JSON.stringify(starter)).toContain('subject.id');
   });
 });

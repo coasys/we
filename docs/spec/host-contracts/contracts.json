@@ -1915,7 +1915,7 @@
     {
       "id": "shell",
       "namespace": "shell",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "title": "Shell",
       "description": "The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: \"shell\" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.",
       "members": [
@@ -2086,6 +2086,34 @@
           "ambient": true,
           "args": [],
           "description": "Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button.",
+          "events": []
+        },
+        {
+          "path": "shell.startView",
+          "kind": "action",
+          "group": "appearance",
+          "ambient": true,
+          "args": [
+            {
+              "name": "slot",
+              "type": "{ id, label, accepts }"
+            }
+          ],
+          "description": "Opens the host’s own dialog for naming a new view for a view slot — a row of the slots the space template marks. Once named, the view is made drawing what the slot hands over, shown in the slot for this reader and edited there. Opening it makes nothing.",
+          "events": []
+        },
+        {
+          "path": "shell.editView",
+          "kind": "action",
+          "group": "appearance",
+          "ambient": true,
+          "args": [
+            {
+              "name": "id",
+              "type": "string"
+            }
+          ],
+          "description": "Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.",
           "events": []
         },
         {

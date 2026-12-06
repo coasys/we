@@ -337,3 +337,36 @@ export function refusedChoice(
   const what = draws.length ? draws.map(describeDraws).join(' or ') : 'nothing it says';
   return `“${name}” draws ${what}, and ${slot.label} shows ${shown}, so it shows its own view.`;
 }
+
+/**
+ * A new view for a slot, before anybody has changed it: it draws what the slot hands over, and says
+ * so on screen — its name as a heading, and the subject it was given — so the author starts from a
+ * view that already fits the slot and shows them what they have to work with.
+ */
+export function slotViewStarter(opts: { name: string; icon?: string; accepts: ViewDraws }): TemplateSchema {
+  const { name, icon, accepts } = opts;
+  return {
+    schemaVersion: 1,
+    meta: {
+      name,
+      description: '',
+      icon: icon || 'squares-four',
+      role: 'view',
+      draws: [{ ...accepts }],
+    },
+    type: 'Column',
+    props: { width: '100%', height: '100%', p: '500', gap: '300', overflowY: 'auto' },
+    children: [
+      { type: 'we-text', props: { variant: 'heading-md', tag: 'h1' }, children: [name] },
+      {
+        type: 'we-text',
+        props: { color: 'text-muted' },
+        children: [
+          {
+            $: `'Drawing ${describeDraws(accepts)}: ' + (subject.type == 'agent' ? subject.did : subject.id)`,
+          },
+        ],
+      },
+    ],
+  };
+}

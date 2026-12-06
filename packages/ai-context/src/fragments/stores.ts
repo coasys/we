@@ -1038,6 +1038,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       startFork:
         "(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press",
       startFresh: "(): opens the host's dialog for naming a new, empty template. Needs a press",
+      editView:
+        "(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press",
+      startView:
+        "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceStore.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
       enterTemplateEditing:
         "(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead",
       enterThemeEditing:
@@ -1512,7 +1516,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       routableViews:
         'ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked',
       viewSlots:
-        "{ id, label, accepts, options: { id, name, icon, entity?, kind? }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
+        "{ id, label, accepts, options: { id, name, icon, entity?, kind?, editable, fromSpace }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
       slotViewPool:
         'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off. What the host expands $viewSlot with',
       enabledViewIds:
@@ -1727,7 +1731,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   editorStore: {
     state: {
       pickerOpen: 'boolean — the fork/fresh naming dialog is showing',
-      pickerAction: "'fork' | 'fresh' — which the open picker is for",
+      pickerAction: "'fork' | 'fresh' | 'view' — which the open picker is for",
       pickerDefaultName: 'string — what the picker’s name field starts with',
       pickerDefaultIcon: 'string — what its icon field starts with',
       pickerShowDestination:
@@ -1752,6 +1756,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited",
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
+      startView:
+        '(slot): opens the picker to name a new view for a view slot — a row of spaceStore.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
+      editView:
+        '(id): opens a session on a stored view in place, where the space draws it. Answers false for a view that is not a stored copy (a built-in, or a subscribed one)',
       close: '(): closes the AI panel — its dock’s close button',
       closeCodePanel: '(): closes the code panel — its dock’s close button',
       closeThemePanel: '(): closes the theme panel — its dock’s close button',

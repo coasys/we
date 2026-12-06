@@ -350,6 +350,7 @@ export {
   slotCandidates,
   slotParam,
   type SlotView,
+  slotViewStarter,
   VIEW_SLOT,
   viewBody,
   type ViewSlotInfo,

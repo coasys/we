@@ -19,7 +19,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Entities](#entities) | `entities` | 0.3.0 | 6 |
 | [Workflows](#workflows) | `workflows` | 0.2.0 | 15 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.3.0 | 18 |
+| [Shell](#shell) | `shell` | 0.4.0 | 20 |
 
 ## navigation
 
@@ -358,7 +358,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## shell
 
-**Shell, version 0.3.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+**Shell, version 0.4.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
 
 ### State
 
@@ -383,6 +383,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `shell.openChat` | `request?: { datasetId?: string, spaceName?: string, draft?: string, prefill?: string }` | `view-state` | no | — | Opens the host’s conversation with the assistant: the one about the space on screen, or the app’s own with no space named. Words a template gives (`draft` or `prefill`) are put in the composer for the person to read and send, never sent: a template asks, a person sends. From a space’s template the conversation is always the space on screen’s, whatever `datasetId` says or leaves out, so such a template names none; a host drawing app chrome may name another space, or none for the app’s own. |
 | `shell.startFork` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a copy of the template on screen. Opening it copies nothing: the person names the copy and presses its button. |
 | `shell.startFresh` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button. |
+| `shell.startView` | `slot: { id, label, accepts }` | `appearance` | yes | — | Opens the host’s own dialog for naming a new view for a view slot — a row of the slots the space template marks. Once named, the view is made drawing what the slot hands over, shown in the slot for this reader and edited there. Opening it makes nothing. |
+| `shell.editView` | `id: string` | `appearance` | yes | — | Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place. |
 | `shell.enterTemplateEditing` | `action?: 'edit' \| 'fork' \| 'fresh'` | `appearance` | no | — | Opens the host’s editor on the template on screen (`edit`, the default), or the dialog for a copy (`fork`) or a new one (`fresh`). Answers whether an editing session opened: asking to edit one the person may not change, a built-in, offers its copy instead. Saving is the editor’s own controls’. |
 | `shell.enterThemeEditing` | `themeId?: string` | `appearance` | no | — | Opens the host’s theme editor on a theme by its id, else on the one being edited, else on the theme on screen. Saving is the editor’s own controls’. |
 | `shell.startThemeFork` | `themeId?: string` | `appearance` | yes | — | Opens the host’s own dialog for naming a new theme, a copy of the one named, or of the theme on screen without one. Opening it makes nothing. |
