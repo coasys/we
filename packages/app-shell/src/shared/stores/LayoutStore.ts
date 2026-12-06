@@ -121,6 +121,13 @@ export interface LayoutStore {
    * and the Escape key.
    */
   panelMaximised: Accessor<boolean>;
+  /**
+   * Whether the window is narrower than `NARROW_WINDOW_PX` (the `sm` breakpoint) — a phone held
+   * upright. Read by the app's own chrome, which sits outside every surface and so has no
+   * `surface.tier` to ask: below it the sidebar opens from a menu button rather than under the
+   * pointer, because on a touch screen the pointer arrives with every tap and never leaves.
+   */
+  narrowWindow: Accessor<boolean>;
   /** Remember a dock's current size, so the drag that follows is measured from it. */
   beginDockResize: (id: string) => void;
   /**

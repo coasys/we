@@ -239,6 +239,14 @@ master's attestation needs the master's signature: `publicState` gives it where 
 itself; where the key is sealed the entry stays until one of those steps, which holds the
 passphrase, signs it. Forgetting a key adds no entry.
 
+Beside it, `custody-notes.json` holds the identity client's custody notes: per identity and device
+key, that device's account of its own custody decisions (a key kept here whose record mark is owed,
+a release). The notes do not replace `owed-marks.json`. The client reads the note to know that a
+take or promote here still owes its mark, so `publicState` runs `refresh_master` for it, and while
+it stays owed `publicState` answers `masterWaiting`, so that `take-master` makes the mark from the
+note, after asking a sealed item's passphrase. The notes are not secret, and a notes file that was
+written and is gone is an error, never "no note".
+
 ## Devices and the master key
 
 The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`:

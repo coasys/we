@@ -36,7 +36,7 @@ import type {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type KeyLogRow, keyLogRows } from '../identityRows';
+import { custodyDevice, type KeyLogRow, keyLogRows } from '../identityRows';
 import type { PlatformPort, PlatformStorage } from '../platform/port';
 
 /**
@@ -336,7 +336,11 @@ export function createIdentityStore({
     keyId,
     thisDeviceRevoked: () => status()?.revoked != null,
     thisDeviceUnlinked: () => status()?.unlinked != null,
-    keyLog: memo(() => keyLogRows(events(), keyId() || null)),
+    keyLog: memo(() => {
+      // A phone's custody service answers for the phone: its key is the one the log marks as here.
+      const here = custodyDevice(custody());
+      return here ? keyLogRows(events(), here.keyId, here.label) : keyLogRows(events(), keyId() || null);
+    }),
     keyLogLoaded,
     forked: () => fork() !== null,
     fork,

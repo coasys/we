@@ -2253,6 +2253,10 @@
     "layoutStore.provideTemplateSaver": {
       "wiring": true
     },
+    "layoutStore.narrowWindow": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
     "layoutStore.dockGeometry": {
       "group": "chrome-only",
       "kind": "state"
@@ -2823,6 +2827,14 @@
       "kind": "state"
     },
     "deviceStore.devicesLoaded": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serving": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.deviceNoun": {
       "group": "devices",
       "kind": "state"
     },
