@@ -2933,7 +2933,7 @@ export const contextData: ContextData = {
         'closeThemePanel',
         'toggleVisualPanel',
       ],
-      needsArgs: ['confirmPicker'],
+      needsArgs: ['startView', 'editView', 'confirmPicker'],
     },
     { name: 'historyStore', state: {}, actions: [] },
     {

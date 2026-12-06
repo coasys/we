@@ -7219,7 +7219,7 @@
         "closeThemePanel",
         "toggleVisualPanel"
       ],
-      "needsArgs": ["confirmPicker"]
+      "needsArgs": ["startView", "editView", "confirmPicker"]
     },
     {
       "name": "historyStore",
