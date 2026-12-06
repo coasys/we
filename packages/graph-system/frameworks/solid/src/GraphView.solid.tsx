@@ -4271,6 +4271,8 @@ export function GraphView(props: GraphViewProps) {
                       'we-graph__card--cut': nodeClip(entry.visual) !== 'none' && !entry.visual.morph,
                       'we-graph__card--morphing': !!entry.visual.morph,
                       'we-graph__card--flow': nodeFlow(entry.visual).left !== 'none',
+                      'we-graph__card--centred': entry.visual.labelAlign === 'center',
+                      'we-graph__card--unfaded': entry.visual.fade === false,
                       // A card with no fill is text on the board, and a shadow would draw the box it does not have.
                       'we-graph__card--clear': entry.visual.color === 'transparent',
                     }}
@@ -4313,7 +4315,7 @@ export function GraphView(props: GraphViewProps) {
                                 <Show when={entry.visual.icon}>
                                   <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
                                 </Show>
-                                {entry.visual.label}
+                                <span class="we-graph__card-label">{entry.visual.label}</span>
                               </span>
                             }
                           >

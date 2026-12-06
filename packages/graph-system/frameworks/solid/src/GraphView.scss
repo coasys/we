@@ -839,6 +839,40 @@
   opacity: 0.65;
 }
 
+// A card that is a name: the label in the middle, by the middle of its capitals rather than of its line
+// box, which carries room for descenders below and reads as sitting high. `text-box` trims the line to
+// cap height and baseline; where a browser lacks it, the flex centring alone is close.
+.we-graph__card--centred {
+  .we-graph__card-scale {
+    display: flex;
+    align-items: center;
+  }
+
+  .we-graph__card-text {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    overflow: visible;
+  }
+
+  .we-graph__card-icon {
+    // A box as tall as its glyph. As an inline block it held a line of text's room below the glyph, so
+    // centring the box set the glyph a quarter of its height above the capitals beside it.
+    display: flex;
+    flex-shrink: 0;
+    margin-inline-end: 0;
+  }
+
+  .we-graph__card-label {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+// See `NodeStyle.fade`.
+.we-graph__card--unfaded .we-graph__card-content--overflows::after {
+  display: none;
+}
+
 .we-graph__more--card {
   position: absolute;
   right: var(--we-space-200);

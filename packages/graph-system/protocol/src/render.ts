@@ -38,6 +38,10 @@ export interface NodeVisual {
   image?: string;
   /** Drawn, never picked. See `NodeStyle.passive`. */
   passive?: boolean;
+  /** See `NodeStyle.labelAlign`. Absent is `top`. */
+  labelAlign?: 'top' | 'center';
+  /** See `NodeStyle.fade`. Absent is a fade. */
+  fade?: boolean;
   /** Registered node-content renderer to draw inside a card — see `NodeStyle.content`. */
   content?: string;
   /** Zoom below which the content is hidden and the label stands in for it. */

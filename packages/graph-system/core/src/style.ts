@@ -317,6 +317,8 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
   }
   if (style.image !== undefined) visual.image = style.image;
   if (style.passive) visual.passive = true;
+  if (style.labelAlign === 'center') visual.labelAlign = 'center';
+  if (style.fade === false) visual.fade = false;
 
   // A placeholder must look like one. Without this an unsynced relation target is indistinguishable
   // from a real node with a short name, which is the difference between "not here yet" and "empty".

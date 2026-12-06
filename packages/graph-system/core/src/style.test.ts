@@ -100,6 +100,15 @@ describe('style resolution', () => {
     expect(nodeVisual(belief, {}, NO_METRICS).icon).toBeUndefined();
   });
 
+  it('carries a centred label and no fade through to what is drawn, and says nothing when unset', () => {
+    const visual = nodeVisual(belief, { shape: 'card', labelAlign: 'center', fade: false }, NO_METRICS);
+    expect(visual.labelAlign).toBe('center');
+    expect(visual.fade).toBe(false);
+    const plain = nodeVisual(belief, { shape: 'card' }, NO_METRICS);
+    expect(plain.labelAlign).toBeUndefined();
+    expect(plain.fade).toBeUndefined();
+  });
+
   it('falls back to the type when a node has no label', () => {
     const visual = nodeVisual({ id: 'x', kind: 'entity', type: 'Task' }, {}, NO_METRICS);
     expect(visual.label).toBe('Task');

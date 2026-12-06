@@ -273,6 +273,16 @@ export interface NodeStyle {
    * every press inside its box.
    */
   passive?: boolean;
+  /**
+   * Where a card's label sits: `top` (the default), where a note's first line starts, or `center`,
+   * its middle on the card's middle, for a card that is a name and nothing more.
+   */
+  labelAlign?: 'top' | 'center';
+  /**
+   * `false`: no fade at the bottom of a card whose text runs past it. The fade says "there is more,
+   * open it", which is right for a note and wrong for a card that is only ever a name.
+   */
+  fade?: boolean;
   /** Name of a registered node renderer, when the built-in shapes are not enough. */
   renderer?: string;
 }
