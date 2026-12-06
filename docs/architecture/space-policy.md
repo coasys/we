@@ -79,6 +79,14 @@ it is not a space, and a space just joined may not be listed yet. Only the globa
 the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
 cannot be read.
 
+Nor does a read that answers with no `Space` record say it. For a space this agent already holds, or
+a joined dataset, the record has not synced yet: the space is **still arriving**, so writes are
+refused and what has arrived is held back until the record has. A directory, a dataset made here and
+not shared, and another app's dataset (one holding its own schema and none of WE's,
+`isSpaceAwaitingRecord`) are not spaces waiting for a record, and are not judged. Neither is the
+dataset on screen that opened as another app's while it is being made a space: it holds WE's schema by
+then, and the writes that make it one are checked before its record can be read.
+
 ## Where it is enforced
 
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
@@ -161,8 +169,10 @@ anything else holding a key, so each record is also judged where WE reads it:
   passes, and the reader is told: a read rejects with `RulesUnavailable`, and a live view not yet
   answered is `error`, which a screen reports as it does any failed read. Live views judge again when
   the rules arrive, and ask again after a few seconds where nothing arrives to say they can be read.
-  A view that had already answered has no error to give, so it empties until then. A record included
-  under one that counts is left out, rather than failing the read of that one.
+  A view that had already answered has no error to give, so it empties until then, its page saying
+  why (`unavailable`), which a screen reports in the same way: held back is not deleted. A read over
+  several entities carries that through, and one whose part failed to open stays open for it. A record
+  included under one that counts is left out, rather than failing the read of that one.
 - **Where.** `@we/entities` holds one **read check** (`registerEntityReadCheck`), registered beside the
   write check (`createPolicyReadCheck`). The backends ask it of `findAll`, `findOne`, `count` and live
   queries, and of the records included under one that counts (`backend-ad4m/src/readChecks.ts`, the
@@ -173,7 +183,8 @@ anything else holding a key, so each record is also judged where WE reads it:
   view of it is open, on screen or not.
 - **Totals.** Where the page is the whole result, its total counts the records that count. A page of a
   longer judged result has no total (`totalCount` is absent, as for a query that asked for none):
-  working one out would read every matching record on every change.
+  working one out would read every matching record on every change. It says there is more instead
+  (`hasMore`), so it is not taken for the whole result.
 - **Cost.** In an open space, only the rules' own records. Otherwise one `personOf` per author, which
   the person port caches, and the rules as the write check holds them: live for the space on screen,
   kept a few seconds for any other. A count reads the records it counts. A change to the rules runs a

@@ -392,17 +392,17 @@ const isRulesUnavailable = (error: unknown): boolean =>
 
 /**
  * One page of a judged live read. A view that has already answered has no error left to give, so
- * while the rules cannot be read it is answered with no records.
+ * while the rules cannot be read it is answered with no records, and why (`unavailable`).
  */
 export async function judgedPage<P>(
   view: Pick<LiveQuery<unknown>, 'getSnapshot'>,
   judge: () => Promise<P>,
-): Promise<P | { results: [] }> {
+): Promise<P | { results: []; unavailable: Error }> {
   try {
     return await judge();
   } catch (error) {
     if (!isRulesUnavailable(error) || view.getSnapshot().status !== 'ready') throw error;
-    return { results: [] };
+    return { results: [], unavailable: error as Error };
   }
 }
 

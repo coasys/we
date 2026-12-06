@@ -45,14 +45,14 @@ function differ(a: readonly string[], b: readonly string[]): boolean {
 /**
  * A page as the whole answer to a read, or `undefined` when it may be only part of one.
  *
- * A live query opens on a page, and a backend that counts says so through `totalCount`. Rows short of
- * that count are a page of something larger, and answering a read from them would draw a canvas
- * missing the rest — so only a page that is everything there is, or everything the read asked for,
- * stands in for the read.
+ * A live query opens on a page, and a backend that counts says so through `totalCount`, or through
+ * `hasMore` where it cannot say how many. Rows short of that are a page of something larger, and
+ * answering a read from them would draw a canvas missing the rest — so only a page that is
+ * everything there is, or everything the read asked for, stands in for the read.
  */
 export function wholeAnswer<T>(page: Page<T>, limit: number | undefined): readonly T[] | undefined {
-  const { results, totalCount } = page;
-  if (totalCount === undefined || totalCount <= results.length) return results;
+  const { results, totalCount, hasMore } = page;
+  if (!hasMore && (totalCount === undefined || totalCount <= results.length)) return results;
   return limit !== undefined && results.length >= limit ? results : undefined;
 }
 
@@ -79,7 +79,8 @@ export function readThroughWatch<T>(
   const stop = followRead(subscription, follow);
   const rows = (async () => {
     const page = await subscription.first.catch(() => undefined);
-    const whole = page ? wholeAnswer(page, limit) : undefined;
+    // A page held back answers nothing: the ordinary read says why.
+    const whole = page && !page.unavailable ? wholeAnswer(page, limit) : undefined;
     const answer = whole ?? (await complete());
     onRead(answer, whole ? 'watch' : 'read');
     return answer;

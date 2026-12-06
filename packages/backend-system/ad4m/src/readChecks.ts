@@ -66,7 +66,7 @@ const unpaged = (query: unknown): Query => {
  * A live page's records that count. Its total counts the ones that do: the page's own when it is the
  * whole result. The executor's total of a longer one counts records this page never saw, and counting
  * those that count would read every one on every change, so where the records are `governed` such a
- * page has no total.
+ * page has no total, and says there is more (`hasMore`).
  *
  * When the rules change the query is opened afresh and judged again: judging leaves records out of the
  * ones it was handed, so those cannot be judged a second time.
@@ -78,7 +78,7 @@ function countedLive(perspective: unknown, open: () => unknown, governed: () => 
       const { totalCount, ...untotalled } = page;
       if (totalCount === undefined) return { ...page, results };
       if (totalCount === page.results.length) return { ...page, results, totalCount: results.length };
-      return (await governed()) ? { ...untotalled, results } : { ...page, results };
+      return (await governed()) ? { ...untotalled, results, hasMore: true } : { ...page, results };
     });
 
   let current: LiveQuery<LivePage<unknown>>;

@@ -6,7 +6,7 @@
  */
 import { Ad4mModel, HasMany, Model, Property } from '@coasys/ad4m';
 import { registerEntityReadCheck, RulesUnavailable, storedRead } from '@we/entities';
-import { createLiveQuery } from '@we/query';
+import { createLiveQuery, type LivePage } from '@we/query';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installReadChecks } from './readChecks';
@@ -127,6 +127,8 @@ describe('read checks on AD4M', () => {
       const page = await live.first;
       expect(page.results).toHaveLength(10);
       expect(page).not.toHaveProperty('totalCount');
+      // No total, and not the whole answer either.
+      expect((page as LivePage<unknown>).hasMore).toBe(true);
       expect(sent).toHaveLength(1);
       live.dispose();
     }
@@ -168,8 +170,12 @@ describe('read checks on AD4M', () => {
     await vi.waitFor(() => expect(shown()).toEqual(['note://bad', 'note://good']));
     change(false);
     await vi.waitFor(() => expect(shown()).toEqual([]));
+    // Held back, not gone: the page says which.
+    const held = () => (live.getSnapshot().data as LivePage<unknown> | undefined)?.unavailable;
+    expect(held()).toBeInstanceOf(RulesUnavailable);
     change(true);
     await vi.waitFor(() => expect(shown()).toHaveLength(2));
+    expect(held()).toBeUndefined();
     live.dispose();
   });
 

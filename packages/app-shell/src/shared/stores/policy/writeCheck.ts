@@ -32,7 +32,7 @@ import {
   type SpaceStanding,
 } from '../../spacePolicy';
 import { administers, rolesView } from '../../spaceRoles';
-import { isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
+import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
 import type { PolicyContext } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
@@ -116,8 +116,12 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     policy: no roles means no admins and the creator's word, so a failed read must not count as none.
     A failed read of the `Space` record refuses too: it does not say the dataset is not a space, so
     only the directories, which are exempt, are left unjudged by one. A read that answers with no
-    `Space` record for a known space is the record still syncing, not a dataset that is not a space,
-    and it is refused as still arriving.
+    `Space` record does not say it either: for a known space, or a joined dataset that is not another
+    app's (`isSpaceAwaitingRecord`), it is the record still syncing, and it is refused as still
+    arriving. A joined space may be unlisted and off screen all that time, with its content already
+    in. The dataset on screen as another app's (`isWeSpace` false) is not waiting: WE's schema is in
+    it only once somebody is making it a space, and AD4M checks that space's root while its record is
+    still staged, where no read sees it.
 
     One space is matched by its local id even once it is shared: the creator's own, in the moment
     between publishing it and writing its address onto its record. That write is the one that makes
@@ -136,7 +140,10 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     if (!selves.length && ds.sharedId) selves = (await read({ uuid: ds.id })).map((s) => withSpaceAddress(ds, s));
     const [self] = selves;
     if (!self) {
-      if (knownSpace(ds)) throw new SpaceArriving();
+      const joined = Boolean(ds.sharedId) && !isDirectory(ds);
+      const another = ds.id === datasetStore.currentDataset()?.id && !datasetStore.isWeSpace();
+      const awaited = joined && !another && (await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle));
+      if (knownSpace(ds) || awaited) throw new SpaceArriving();
       return null;
     }
     const [roleRecords, grants, versions] = await Promise.all([

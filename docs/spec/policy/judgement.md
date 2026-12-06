@@ -103,6 +103,9 @@ A dataset whose policy versions, roles or grants could not be read refuses every
 `unreadable`, and does not read as having no policy: "no versions" means the open policy, so a failed
 read must not count as none. A write waits until the rules can be read.
 
+The same holds for a joined space whose `Space` record has not arrived: its other records may be
+here first, and an empty answer does not say the dataset is not a space.
+
 ## Counting a record where it is read
 
 Not every writer judges its writes: an agent writing straight to the backend does not. So a reader
@@ -120,10 +123,11 @@ and a `Policy` or a `RoleGrant` is shown exactly where that pass accepted it, so
 itself or by what came after it. A `Space` record is what says a dataset has rules, and is not judged.
 
 While the rules cannot be read, no record counts, and a reader says the rules are unavailable rather
-than that there is nothing to read. A reader holding records it has judged judges them again when the
-rules arrive or change: a grant that syncs late can take away a record already shown, or give one
-back. A total over records counts only those that count; a reader that has not judged them all gives
-no total.
+than that there is nothing to read, including where it stops showing records it had shown. A reader
+holding records it has judged judges them again when the rules arrive or change: a grant that syncs
+late can take away a record already shown, or give one back. A total over records counts only those
+that count; a reader that has not judged them all gives no total, and does not present what it has as
+the whole.
 
 > **Open for the shared version.** A count a backend works out without reading the records (a
 > reaction count, say) is not judged in WE's implementation.

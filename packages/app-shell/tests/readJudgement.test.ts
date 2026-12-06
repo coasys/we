@@ -17,6 +17,7 @@ import {
   registerIdentityDomain,
   Role,
   RoleGrant,
+  RulesUnavailable,
   Signal,
   Space,
   storedRead,
@@ -52,6 +53,7 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     const h: SpaceHarness = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-b', name: 'Orchard' },
+      { id: 'ds-c', name: 'Pond', sharedUri: 'inmemory://pond' },
     ]);
     h.ports.persons = { personOf: (did) => Promise.resolve(PERSONS[did] ?? did) };
     const dataset = (await h.datasets.get('ds-a')).handle;
@@ -324,6 +326,8 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     unreadable('Policy');
     await grant('muted', 'did:scid:somebody');
     await vi.waitFor(() => expect(shown).toEqual([]));
+    // Held back, not gone: the page says which.
+    expect(live.getSnapshot().data?.unavailable).toBeInstanceOf(RulesUnavailable);
     live.dispose();
   });
 
@@ -346,6 +350,65 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     self.mockRestore();
     expect(names(await TaskState.findAll(joined))).toEqual(['Doing']);
   });
+
+  /** What another device wrote, arriving by sync: this app's write check is not asked of it. */
+  const arrive = async (write: () => Promise<unknown>) => {
+    const off = registerEntityWriteCheck(() => {});
+    try {
+      await write();
+    } finally {
+      off();
+    }
+    await later();
+  };
+
+  it('holds back, and writes nothing to, a joined space whose own record has not arrived, until it has', async () => {
+    const { h } = await build();
+    const joined = (await h.datasets.get('ds-c')).handle;
+    await arrive(() => Policy.create(joined, { document: POLICY_PRESETS.community.policy }));
+    await arrive(() => TaskState.create(joined, { name: 'Doing' }));
+    await arrive(() => h.as(BOT, () => TaskState.create(joined, { name: 'Spam' })));
+
+    await expect(TaskState.findAll(joined)).rejects.toThrow(UNREADABLE);
+    await expect(TaskState.create(joined, { name: 'Mine' })).rejects.toThrow(/still arriving/);
+    const live = TaskState.query(joined, {});
+    await expect(live.first).rejects.toThrow(UNREADABLE);
+    let shown: string[] | null = null;
+    live.subscribe((snapshot) => (shown = snapshot.data ? names(snapshot.data.results) : null));
+
+    await arrive(() => Space.create(joined, { uuid: 'their-id', name: 'The Pond', url: 'pond' }));
+    await vi.waitFor(() => expect(shown).toEqual(['Doing']));
+    live.dispose();
+  });
+
+  /*
+    "Initialize as WE space": WE's schema goes into another app's dataset, then one transaction writes
+    the `Space` record and its root. AD4M checks the root while the record is still staged, where no
+    read sees it (this backend checks at commit), so the root is asked for here with no record.
+  */
+  it('writes to the dataset on screen as another app’s while it is being made a space', async () => {
+    const { h } = await build();
+    h.datasets.show('ds-c');
+    vi.spyOn(h.ctx.datasetStore, 'isWeSpace').mockReturnValue(false);
+    const joined = (await h.datasets.get('ds-c')).handle;
+
+    await expect(CollectionBlock.create(joined, { kind: 'root' })).resolves.toBeTruthy();
+  });
+
+  it.each(['another app’s dataset', 'a directory', 'a dataset made here'])(
+    'does not take %s with no space record for a space still arriving',
+    async (which) => {
+      const { h } = await build();
+      const id = which === 'a dataset made here' ? 'ds-b' : 'ds-c';
+      // Another app's community holds its own schema and none of WE's.
+      if (which === 'another app’s dataset') vi.spyOn(h.ports.schemas, 'hasCoreSchema').mockResolvedValue(false);
+      if (which === 'a directory') h.datasets.setDirectory('global', id);
+      const dataset = (await h.datasets.get(id)).handle;
+      await TaskState.create(dataset, { name: 'Doing' });
+
+      expect(names(await TaskState.findAll(dataset))).toEqual(['Doing']);
+    },
+  );
 
   it('follows the space record of a view opened on screen once it is left', async () => {
     const { dataset, state, leave } = await build();

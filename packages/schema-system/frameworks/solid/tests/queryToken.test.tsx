@@ -239,6 +239,34 @@ describe('$query token', () => {
     expect(container.querySelector('[data-testid="data"]')?.textContent).toBe('[{"id":"p1","title":"Back"}]');
   });
 
+  it('says why a view’s rows are held back, and draws them when they return', async () => {
+    const view = createLiveView<{ results: unknown[]; unavailable?: Error }>(() => undefined);
+    const onError = vi.fn();
+    const stores = {
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
+      $getEntity: () => ({ query: () => view.live, findAll: vi.fn() }),
+      $onError: onError,
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      props: { data: { $query: { entity: 'Post', subscribe: true } } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    const shown = () => container.querySelector('[data-testid="data"]')?.textContent;
+    view.offer({ results: [{ id: 'p1' }] });
+    await tick();
+
+    view.offer({ results: [], unavailable: new Error('content is hidden') });
+    await tick();
+    expect(shown()).toBe('[]');
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('content is hidden'));
+
+    view.offer({ results: [{ id: 'p1' }] });
+    await tick();
+    expect(shown()).toBe('[{"id":"p1"}]');
+    expect(onError).toHaveBeenCalledOnce();
+  });
+
   it('updates when subscription pushes new results', async () => {
     const builder = createMockBuilder();
     const MockEntity = { query: vi.fn(() => builder), findAll: vi.fn() };

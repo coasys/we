@@ -52,6 +52,7 @@ import { type SharingPickerOption, sharingPickerOptions } from '../../sharingOpt
 import { writeSpaceLandmark } from '../../spaceLandmarks';
 import {
   giveSpaceAddress,
+  isSpaceAwaitingRecord,
   isSpaceSelf,
   type LocationData,
   removeSpaceFromParent,
@@ -621,22 +622,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     return space.id;
   }
 
-  /*
-    Whether a dataset with no space record is a space all the same, whose record has not arrived:
-    it holds WE's schema, or none at all yet (just joined, nothing synced, and WE makes it a space
-    once it has). Another app's community holds its own schema and names nothing. A check that
-    fails says yes, so a doubt is a refusal rather than an id that names the wrong record.
-  */
-  async function isSpaceAwaitingRecord(ds: AppDataset): Promise<boolean> {
-    const schemas = session.backendPorts()?.schemas;
-    if (!schemas) return false;
-    try {
-      return (await schemas.hasCoreSchema(ds.handle)) || !(await schemas.hasAnySchema(ds.handle));
-    } catch {
-      return true;
-    }
-  }
-
   async function identityDomain(handle: unknown): Promise<IdentityDomain> {
     const known = [
       ...untrack(datasetStore.datasets),
@@ -652,7 +637,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     if (!ds || isSystemDataset(ds.name) || untrack(datasetStore.systemDatasetUuids).includes(ds.id)) return null;
     const found = await spaceRecordId(ds);
     if (found) return found;
-    if (!(await isSpaceAwaitingRecord(ds))) return null;
+    if (!(await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle))) return null;
     /*
       A member who joined before the space's record synced. Its record usually lands within moments,
       so the create waits for it, briefly; past that it is refused as arriving rather than derived

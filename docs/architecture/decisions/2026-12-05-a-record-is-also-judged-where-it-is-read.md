@@ -10,7 +10,7 @@ who administers the space. See [space-policy.md](../space-policy.md), "Judged wh
 
 While the rules cannot be read, no record counts, and the read says so rather than answering empty;
 when they arrive or change, what is on screen is judged again. A page of a longer judged result has
-no total. Aggregates the backend works out itself are not judged.
+no total, and says there is more. Aggregates the backend works out itself are not judged.
 
 **Why.**
 

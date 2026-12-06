@@ -56,12 +56,18 @@ export function unionByFanOut(parts: readonly UnionPart[]): EntityClass {
     query(dataset: DatasetHandle, opts: QueryOptions): LiveQuery<Page<unknown>> {
       refuseOffset(opts);
       const lives = parts.map((part) => part.Model.query(dataset, optionsFor(part, opts)));
-      return combineLiveQueries(lives, (pages) => ({
-        results: combine(
-          pages.map((page) => page.results),
-          opts,
-        ),
-      }));
+      return combineLiveQueries(lives, (pages): Page<unknown> => {
+        // A part's `hasMore` or `unavailable` holds for the union.
+        const unavailable = pages.find((page) => page.unavailable)?.unavailable;
+        return {
+          results: combine(
+            pages.map((page) => page.results),
+            opts,
+          ),
+          ...(pages.some((page) => page.hasMore) && { hasMore: true }),
+          ...(unavailable && { unavailable }),
+        };
+      });
     },
 
     async findAll(dataset, opts, ctl) {

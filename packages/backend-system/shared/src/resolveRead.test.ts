@@ -138,3 +138,23 @@ describe('resolveRead', () => {
     expect(resolveRead({ entity: ['Task', 'Event'], limit: 5, offset: 5 }, from).ok).toBe(false);
   });
 });
+
+describe('a read over several entities, fanned out', () => {
+  it.each([
+    ['holds rows back', { unavailable: new Error('hidden') }],
+    ['has more behind its page', { hasMore: true }],
+  ])('says so when a part %s', async (_what, said) => {
+    const part = (page: object): EntityClass => ({
+      query: () => createLiveQuery({ read: () => ({ results: [], ...page }), watch: () => () => undefined }),
+      findAll: () => Promise.resolve([]),
+    });
+    const models: Record<string, EntityClass> = { Task: part({}), Event: part(said) };
+    const { sources: from } = sources([], { model: (entity) => models[entity] });
+    const read = resolveRead({ entity: ['Task', 'Event'] }, from);
+    if (!read.ok) throw new Error(read.error);
+
+    const live = read.Model.query({} as never, read.options);
+    expect(await live.first).toEqual({ results: [], ...said });
+    live.dispose();
+  });
+});
