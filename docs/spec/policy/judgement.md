@@ -64,7 +64,11 @@ A refusal is data. A reader writes its own words for it; it carries no sentence.
 _Level: roles._ A **role** is a `Role` record in the dataset, named by its `slug`. A person **holds**
 a role from the moment a `RoleGrant` record granting it to them is written, until the grant is
 revoked. A grant is revoked by writing its `revokedAt`, never by deleting it: who held what, and when,
-is what the judgement of earlier policy versions reads.
+is what the judgement of earlier policy versions reads. Each link that sets `revokedAt` is a revoke of
+its own, at the moment its value states, and counts only if whoever wrote that link could have made
+the grant then. The grant ends at the first that counts; a later link, or one by somebody who could
+not have made the grant, changes nothing (see [the policy in force](#the-policy-in-force)). A link
+whose signature did not verify names no author, so it never counts.
 
 The person who created the dataset holds the `admin` role while nobody else does, so a new dataset
 always has someone who can change its rules.
@@ -110,16 +114,21 @@ here first, and an empty answer does not say the dataset is not a space.
 
 Not every writer judges its writes: an agent writing straight to the backend does not. So a reader
 also judges the records it reads. A record **counts** when the judgement allows its creation, as the
-request `<Type>.create` with the record as `after`, by the policy in force and the roles held when the
-record was written (its `createdAt`), for the person its author speaks for. A reader leaves out of
-what it shows and counts a record that does not. A refusal of `newer-format` leaves nothing out.
+request `<Type>.create` with the record as `after`, for the person its author speaks for: by the policy
+in force and the roles held when the record was written (its `createdAt`), or, where its author is a
+bot, whose `createdAt` it sets itself, by the policy in force and the roles its person holds now. A
+reader leaves out of what it shows and counts a record that does not. A refusal of `newer-format` leaves nothing out.
 
 `Policy`, `Role` and `RoleGrant` records are what the judgement reads. To work out the rules, a
 reader takes them as stored and applies [the policy in force](#the-policy-in-force), and to a grant
 the same rule: it gives its role only if its author could write `RoleGrant.create` when it was
 written. Versions and grants are taken in one pass, oldest first by `createdAt`; at one moment grants
-come before versions, and each by id. What it **shows** of them is counted under the open policy too,
-and a `Policy` or a `RoleGrant` is shown exactly where that pass accepted it, so none is judged by
+come before versions, and each by id. A grant's revokes are taken in the same pass, each link that
+set `revokedAt` at the moment its value states (never before the grant), after the grant it ends and
+before a version of that moment, in the order the links were written. A revoke counts only if the
+author of that link could write `RoleGrant.create` then, with the roles and rules then; the grant
+ends at the first that does, and with none that does it stays held. What it **shows** of them is
+counted under the open policy too, and a `Policy` or a `RoleGrant` is shown exactly where that pass accepted it, so none is judged by
 itself or by what came after it. A `Space` record is what says a dataset has rules, and is not judged.
 
 While the rules cannot be read, no record counts, and a reader says the rules are unavailable rather

@@ -36,9 +36,17 @@ export interface PersonPort {
    * Returns `null` only for an empty id.
    */
   personOf(did: string): Promise<string | null>;
+  /**
+   * Whether `did` is a bot's key — one the person's key log lists with a bot mark — rather than one of
+   * their devices. A record a bot wrote has no time its judge can trust (the bot sets its own
+   * `createdAt`), so WE judges it by the person's standing now. A backend with no bots answers
+   * `false`.
+   */
+  isBot(did: string): Promise<boolean>;
 }
 
 /** Every key its own person: the answer for a backend that has no notion of a person beyond a key. */
 export const SELF_PERSONS: PersonPort = {
   personOf: (did) => Promise.resolve(did || null),
+  isBot: () => Promise.resolve(false),
 };

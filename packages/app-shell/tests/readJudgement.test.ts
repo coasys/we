@@ -1,6 +1,6 @@
 /**
  * A space's rules judged where its records are read: each record by the person its author speaks for,
- * as of when it was written. A bot writes through the backend without WE's write check, so this is
+ * as of when it was written, or, for a bot, as things stand now. A bot writes through the backend without WE's write check, so this is
  * what makes a space's rules apply to it, and the same rule applies to everybody else.
  *
  * A bot's key resolves to its owner's person. The write check judges the session (the space's maker
@@ -55,7 +55,10 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
       { id: 'ds-b', name: 'Orchard' },
       { id: 'ds-c', name: 'Pond', sharedUri: 'inmemory://pond' },
     ]);
-    h.ports.persons = { personOf: (did) => Promise.resolve(PERSONS[did] ?? did) };
+    h.ports.persons = {
+      personOf: (did) => Promise.resolve(PERSONS[did] ?? did),
+      isBot: (did) => Promise.resolve(did === BOT),
+    };
     const dataset = (await h.datasets.get('ds-a')).handle;
     await Space.create(dataset, { uuid: 'ds-a', name: 'The Allotment', url: 'inmemory://allotment' });
     let spaces!: SpaceList;
@@ -198,23 +201,69 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     expect((first as { name?: string } | null)?.name).toBe('Doing');
   });
 
-  it('stops showing what a bot writes once its owner loses the role, keeping what counted before', async () => {
+  it('judges what a bot wrote by its owner’s role now, and what the owner wrote by the role they held then', async () => {
     const { grant, revoke, state, states } = await build();
     const held = await grant(ADMIN_ROLE, OWNER);
-    await state(BOT, 'Before');
+    await state(BOT, 'BotBefore');
+    await state(OWNER_DEVICE, 'OwnerBefore');
     await revoke(held.id);
-    await state(BOT, 'After');
+    await state(BOT, 'BotAfter');
 
-    expect(await states()).toEqual(['Before']);
+    expect(await states()).toEqual(['OwnerBefore']);
   });
 
-  it('hides what a bot writes while its owner is muted', async () => {
+  it('hides everything a bot wrote while its owner is muted, and what the owner wrote before stays', async () => {
     const { grant, post, posts } = await build();
-    await post(BOT, 'Hello');
+    await post(BOT, 'BotHello');
+    await post(OWNER_DEVICE, 'OwnerHello');
     await grant('muted', OWNER);
-    await post(BOT, 'Muted');
+    await post(BOT, 'BotMuted');
 
-    expect(await posts()).toEqual(['Hello']);
+    expect(await posts()).toEqual(['OwnerHello']);
+  });
+
+  it('judges a bot’s records again in a live view as its owner is muted and let go', async () => {
+    const { dataset, grant, revoke, post } = await build();
+    await post(BOT, 'BotHello');
+    await post(OWNER_DEVICE, 'OwnerHello');
+    const live = CollectionBlock.query(dataset, { where: { kind: 'post' } });
+    const titles = (rows: unknown[]) => (rows as { title: string }[]).map((row) => row.title).sort();
+    let shown = titles((await live.first).results);
+    live.subscribe((snapshot) => (shown = titles(snapshot.data?.results ?? [])));
+    expect(shown).toEqual(['BotHello', 'OwnerHello']);
+
+    const muted = await grant('muted', OWNER);
+    await vi.waitFor(() => expect(shown).toEqual(['OwnerHello']));
+    await revoke(muted.id);
+    await vi.waitFor(() => expect(shown).toEqual(['BotHello', 'OwnerHello']));
+    live.dispose();
+  });
+
+  it('keeps its owner muted when a bot revokes the grant, and lets go when an admin does', async () => {
+    const { dataset, h, grant, revoke, post, posts } = await build();
+    const muted = await grant('muted', OWNER);
+    await h.as(BOT, () => RoleGrant.update(dataset, muted.id, { revokedAt: new Date().toISOString() }));
+    await later();
+    await flush();
+    await post(OWNER_DEVICE, 'Still muted');
+    expect(await posts()).toEqual([]);
+
+    await revoke(muted.id);
+    await post(OWNER_DEVICE, 'Free');
+    expect(await posts()).toEqual(['Free']);
+  });
+
+  it('keeps its owner released when the bot writes another revoke after the admin’s', async () => {
+    const { dataset, h, grant, revoke, post, posts } = await build();
+    const muted = await grant('muted', OWNER);
+    await revoke(muted.id);
+    await h.as(BOT, () =>
+      RoleGrant.update(dataset, muted.id, { revokedAt: new Date(Date.now() + 1000).toISOString() }),
+    );
+    await later();
+    await flush();
+    await post(OWNER_DEVICE, 'Free');
+    expect(await posts()).toEqual(['Free']);
   });
 
   it('does not count a role grant its author could not make', async () => {
@@ -243,7 +292,7 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     expect(tables.CollectionBlock.find((block) => block.id === parent.id)!.children).toEqual([reply.id]);
   });
 
-  it('counts a bot’s reaction only while its owner may react', async () => {
+  it('counts a bot’s reaction only while its owner may react, whenever it was made', async () => {
     const { dataset, h, grant, post } = await build();
     const parent = await post(ME, 'Plot 4');
     const react = async () => {
@@ -253,12 +302,19 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
       return signal.id;
     };
     const counted = await react();
-    await grant('muted', OWNER);
+    const reactions = async () => {
+      const row = (await CollectionBlock.findOne(dataset, { where: { id: parent.id }, include: { signals: true } }))!;
+      return (row.signals as unknown as { id: string }[]).map((signal) => signal.id);
+    };
+    expect(await reactions()).toEqual([counted]);
+    const muted = await grant('muted', OWNER);
     await react();
 
-    const row = (await CollectionBlock.findOne(dataset, { where: { id: parent.id }, include: { signals: true } }))!;
-    expect((row.signals as unknown as { id: string }[]).map((signal) => signal.id)).toEqual([counted]);
-    expect(await Signal.count(dataset)).toBe(1);
+    expect(await reactions()).toEqual([]);
+    expect(await Signal.count(dataset)).toBe(0);
+    await RoleGrant.update(dataset, muted.id, { revokedAt: new Date().toISOString() });
+    await later();
+    expect(await reactions()).toHaveLength(2);
   });
 
   /** A read of one kind of rule record that fails, as while the rules are still arriving. */

@@ -22,7 +22,7 @@ import {
   recordCounts,
   type SpaceStanding,
 } from '../src/shared/spacePolicy';
-import { type RoleGrantRow, rolesView } from '../src/shared/spaceRoles';
+import { type RevokeLink, type RoleGrantRow, rolesView } from '../src/shared/spaceRoles';
 
 const standing: SpaceStanding = {
   roles: rolesView(
@@ -145,7 +145,14 @@ describe('the policy in force', () => {
 
   it('judges a version by the roles held when it was written, so it outlasts its author’s role', () => {
     const grants = [
-      { id: 'g1', role: 'admin', agent: 'did:ann', createdAt: 0, revokedAt: new Date(10).toISOString() },
+      {
+        id: 'g1',
+        role: 'admin',
+        agent: 'did:ann',
+        createdAt: 0,
+        revokedAt: new Date(10).toISOString(),
+        revokedBy: [{ person: 'did:ann', at: new Date(10).toISOString() }],
+      },
       { id: 'g2', role: 'admin', agent: 'did:bob', createdAt: 5 },
     ];
     const history: SpaceStanding = { roles: rolesView([], grants), creator: 'did:ann', history: { roles: [], grants } };
@@ -316,5 +323,124 @@ describe('describePolicy', () => {
       'Members, except anyone muted, may edit tasks, changing only the status.',
     );
     expect(describePolicy(COMMUNITY_POLICY)).toContain('Admins may delete the space.');
+  });
+});
+
+describe('a bot’s records and a grant’s revoke', () => {
+  const OWNER = 'did:owner';
+  const community = [
+    { id: 'v1', author: 'did:admin', createdAt: 1, document: structuredClone(COMMUNITY_POLICY) as unknown },
+  ];
+  /** `did:admin` is made an admin by the space's maker; the owner is muted at 10. */
+  const grants = (extra: Partial<RoleGrantRow> = {}): RoleGrantRow[] => [
+    { id: 'g0', role: 'admin', agent: 'did:admin', author: 'did:ann', createdAt: 0 },
+    { id: 'g1', role: 'muted', agent: OWNER, author: 'did:admin', createdAt: 10, ...extra },
+  ];
+  const space = (rows: RoleGrantRow[]) => {
+    const standing: SpaceStanding = {
+      roles: rolesView([], rows),
+      creator: 'did:ann',
+      history: { roles: [], grants: rows },
+    };
+    return governedBy(policyHistory(community, standing), standing);
+  };
+  const post = (createdAt: number) => ({ id: 'p', author: 'did:key:device', createdAt });
+  /** A link that set `revokedAt`, by `person`, to the moment `ms`. */
+  const revokeBy = (person: string | null, ms: number): RevokeLink => ({ person, at: new Date(ms).toISOString() });
+
+  describe('a record dated before its owner was muted', () => {
+    it('is hidden when a bot wrote it, as the author sets its date', () => {
+      expect(recordCounts(space(grants()), 'CollectionBlock', post(5), OWNER, true)).toBe(false);
+    });
+
+    it('is hidden when a bot wrote it before the first restricted policy, which is not judged as open', () => {
+      expect(recordCounts(space(grants()), 'CollectionBlock', post(0), OWNER, true)).toBe(false);
+    });
+
+    it('is still shown when its owner wrote it', () => {
+      expect(recordCounts(space(grants()), 'CollectionBlock', post(5), OWNER, false)).toBe(true);
+      expect(recordCounts(space(grants()), 'CollectionBlock', post(5), OWNER)).toBe(true);
+    });
+
+    it('is shown when a bot wrote it for an owner who is not muted', () => {
+      expect(
+        recordCounts(
+          space(grants({ revokedBy: [revokeBy('did:admin', 20)] })),
+          'CollectionBlock',
+          post(5),
+          OWNER,
+          true,
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('the revoke of a grant', () => {
+    const mutedNow = (rows: RoleGrantRow[]) => {
+      const { grants: counted } = policyHistory(community, {
+        roles: rolesView([], rows),
+        creator: 'did:ann',
+        history: { roles: [], grants: rows },
+      });
+      return rolesView([], counted).find((r) => r.slug === 'muted')?.holders ?? [];
+    };
+
+    it('does not count when its author could not administer the grant: the owner stays muted', () => {
+      expect(mutedNow(grants({ revokedBy: [revokeBy(OWNER, 20)] }))).toEqual([OWNER]);
+    });
+
+    it('is a link at a time: an admin’s revoke stands when the owner writes another link after it', () => {
+      const rows = grants({ revokedBy: [revokeBy('did:admin', 20), revokeBy(OWNER, 25)] });
+      expect(mutedNow(rows)).toEqual([]);
+      expect(recordCounts(space(rows), 'CollectionBlock', post(5), OWNER, true)).toBe(true);
+    });
+
+    it('stands whatever the owner’s later link says, even one dated before the admin’s', () => {
+      expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 20), revokeBy(OWNER, 12)] }))).toEqual([]);
+    });
+
+    it('ends the grant at the first link whose author could administer it, not at an earlier one', () => {
+      const rows = grants({ revokedBy: [revokeBy(OWNER, 12), revokeBy('did:admin', 20)] });
+      const { grants: counted } = policyHistory(community, {
+        roles: rolesView([], rows),
+        creator: 'did:ann',
+        history: { roles: [], grants: rows },
+      });
+      expect(counted.find((g) => g.id === 'g1')?.revokedAt).toBe(new Date(20).toISOString());
+    });
+
+    it('does not count with only unauthorised links, or with none, or with an author unknown', () => {
+      expect(mutedNow(grants({ revokedBy: [revokeBy(OWNER, 20), revokeBy('did:other', 21)] }))).toEqual([OWNER]);
+      expect(mutedNow(grants({ revokedAt: new Date(20).toISOString() }))).toEqual([OWNER]);
+      expect(mutedNow(grants({ revokedBy: [revokeBy(null, 20)] }))).toEqual([OWNER]);
+    });
+
+    it('is never before its grant, whatever moment its link gives', () => {
+      expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 3)] }))).toEqual([]);
+    });
+
+    it('is judged by the roles held when it was made: an admin who has stepped down does not revoke', () => {
+      const rows = [
+        ...grants({ revokedBy: [revokeBy('did:admin2', 20)] }),
+        {
+          id: 'g2',
+          role: 'admin',
+          agent: 'did:admin2',
+          author: 'did:admin',
+          createdAt: 2,
+          revokedBy: [revokeBy('did:admin', 15)],
+        },
+      ];
+      expect(mutedNow(rows)).toEqual([OWNER]);
+    });
+
+    it('is judged in the walk’s order: a grant and its revoke at one moment', () => {
+      expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 10)] }))).toEqual([]);
+    });
+
+    it('makes a bot’s record count again once an admin let its owner go', () => {
+      const rows = grants({ revokedBy: [revokeBy('did:admin', 20)] });
+      expect(recordCounts(space(rows), 'CollectionBlock', post(5), OWNER, true)).toBe(true);
+    });
   });
 });

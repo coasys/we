@@ -36,6 +36,20 @@ export interface RoleGrantRow {
   createdAt?: string | number;
   /** When it was taken back; empty while it is held. */
   revokedAt?: string;
+  /**
+   * The revokes written to it, one per link that set `revokedAt`, oldest first. Each is an event of its
+   * own, judged by its author (see `policyHistory`); the grant ends at the first whose author could
+   * administer it. With none that could, the grant is held, whatever `revokedAt` says.
+   */
+  revokedBy?: RevokeLink[];
+}
+
+/** One link that set `revokedAt`: who wrote it, and the moment its value states. */
+export interface RevokeLink {
+  /** The person who wrote it; `null` for a link with no author. */
+  person: string | null;
+  /** The moment the link's value gives. */
+  at: string;
 }
 
 /** A moment as milliseconds, or `null` for one that does not read as a moment. */

@@ -32,17 +32,54 @@ import { deriveSlug } from '../../utils';
 import type { LiveRows } from '../space/types';
 import type { PolicyContext, PolicySession } from './context';
 
-/** The grant records as the store holds them, each with its author as a person. */
+/**
+ * The grant records as the store holds them, with the links that set `revokedAt` read along: a revoke
+ * is judged by whoever wrote them (see `policyHistory`).
+ */
+export const STORED_GRANTS = storedRead<{ links: ['revokedAt'] }>({ links: ['revokedAt'] });
+
+/** What a `revokedAt` link's target says: the moment, from a string literal or as written. */
+const valueOfTarget = (target: string): string => {
+  const literal = /^literal:(?:\/\/)?string:/.exec(target);
+  if (!literal) return target;
+  try {
+    return decodeURIComponent(target.slice(literal[0].length));
+  } catch {
+    return target;
+  }
+};
+
+interface RevokeRow {
+  author?: string;
+  data?: { target?: string };
+  /** The executor's signature verdict; a link whose signature does not verify names nobody. */
+  proof?: { valid?: boolean };
+}
+
+/**
+ * The grant records as read with {@link STORED_GRANTS}, each with its author as a person, and, for
+ * each link that set `revokedAt`, who wrote it and the moment its value states (`revokedBy`, oldest
+ * first), which is what `policyHistory` judges a revoke by.
+ */
 export const grantRowsOf = (grants: RoleGrant[], personOf: (did: string) => Promise<string>): Promise<RoleGrantRow[]> =>
   Promise.all(
-    grants.map(async (g) => ({
-      id: g.id,
-      role: g.role,
-      agent: g.agent,
-      author: g.author ? await personOf(g.author) : undefined,
-      createdAt: g.createdAt as RoleGrantRow['createdAt'],
-      revokedAt: g.revokedAt,
-    })),
+    grants.map(async (g) => {
+      const links = (g as { __links?: Record<string, RevokeRow[]> }).__links?.revokedAt ?? [];
+      return {
+        id: g.id,
+        role: g.role,
+        agent: g.agent,
+        author: g.author ? await personOf(g.author) : undefined,
+        createdAt: g.createdAt as RoleGrantRow['createdAt'],
+        revokedAt: g.revokedAt,
+        revokedBy: await Promise.all(
+          links.map(async (l) => ({
+            person: l.author && l.proof?.valid !== false ? await personOf(l.author) : null,
+            at: valueOfTarget(l.data?.target ?? ''),
+          })),
+        ),
+      };
+    }),
   );
 
 /**
@@ -150,7 +187,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       Promise.all([
         Role.findAll(dataset),
         // As stored: `policyHistory` judges which grants count.
-        RoleGrant.findAll(dataset, storedRead({})).then((grants) => grantRowsOf(grants, personOf)),
+        RoleGrant.findAll(dataset, STORED_GRANTS).then((grants) => grantRowsOf(grants, personOf)),
       ]),
     apply: ([roles, grants]) => {
       applyRoles(roles);
@@ -225,8 +262,8 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       applyRoles,
     );
     followHalf(
-      () => RoleGrant.query(dataset, storedRead({})) as LiveRows<RoleGrant>,
-      () => RoleGrant.findAll(dataset, storedRead({})),
+      () => RoleGrant.query(dataset, STORED_GRANTS) as LiveRows<RoleGrant>,
+      () => RoleGrant.findAll(dataset, STORED_GRANTS),
       (rows) => grantRowsOf(rows, personOf),
       setGrantRows,
     );

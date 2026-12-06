@@ -61,6 +61,15 @@ version. The one in force is worked out by `policyHistory`:
   deleting it: the history is what the judgement reads.
 - A role grant counts the same way: only if its author could make it under the rules and roles then.
   A grant written straight to the backend by somebody who may not hand out roles gives nobody a role.
+- **So does the revoke of one.** `revokedAt` is read with the links that set it (`RoleGrant.revokedBy`:
+  the author and the moment the value states, for each, oldest first). Each link is a revoke of its
+  own, taken in the walk after the grant it ends, at that moment and never before the grant, and
+  judged by its own author under the rules and roles then. The grant ends at the first that could
+  have created it; a later link, or one by somebody who could not, changes nothing. So a bot cannot
+  lift its owner's `muted`, nor cancel an admin's revoke by writing another link, and a grant
+  none of whose revoke links counts stays held. Both backends return the links, so there is no
+  fallback that counts a revoke unattributed. A link whose signature the executor did not verify
+  (`proof.valid` false) names no author, so it counts as nobody's.
 - A version that does not parse is skipped. Within one, a permission that does not parse is dropped,
   which can only ever allow less.
 
@@ -150,12 +159,15 @@ through the record, which is an edit.) For the same reason, setting a relation's
 The write check covers what WE writes. A [bot](./agents.md) writes through the backend itself, as does
 anything else holding a key, so each record is also judged where WE reads it:
 
-- **The rule.** A record counts if its author's **person** could have created it when it was made:
-  `judge`, the function the write check asks, given `<Entity>.create`, the record, and the rules and
-  roles held at its `createdAt`. A bot's key speaks for its owner's person (`PersonPort.personOf`), so
-  the owner's roles are the bot's. It applies to every author, not to bots alone.
-- **What follows from "as of then".** Once an owner loses a role, what their bot writes after that
-  does not count, and what it wrote before still does. Muting somebody works the same way.
+- **The rule.** A record counts if its author's **person** could have created it: `judge`, the
+  function the write check asks, given `<Entity>.create` and the record. A bot's key speaks for its
+  owner's person (`PersonPort.personOf`), so the owner's roles are the bot's.
+- **When it is judged.** A person's record, by the rules and roles held at its `createdAt`. A bot's
+  (`PersonPort.isBot`, from the `coasys:bot` mark in the key log), by its owner's roles and the rules
+  **now**: a bot sets its own `createdAt`, so no time of its records is trusted, and a bot whose owner
+  was muted cannot date its next record before the mute. So once an owner loses a role, or is muted,
+  everything their bot wrote stops counting, whenever it is dated, and counts again if they get it
+  back. What the owner wrote themselves still counts as of when it was written.
 - **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged in an `open` space too, so a
   screen does not show a role or a grant somebody may not write. What builds the rules reads them
   **as stored** (`storedRead`), unjudged: `policyHistory` walks those rows oldest first (at one
@@ -272,8 +284,10 @@ closed names its actions.
 - **Nothing is private.** A policy has no read permission: whatever counts is visible to everybody in
   the space, and what does not count is only left out by WE. Another app reading the space sees it.
 - **Only a record's creation is judged where it is read.** A bot's edit, delete, or relation add or
-  remove on a record that already exists is not, so neither is a revocation it writes onto a grant.
-  The date judged is the record's own `createdAt`, as its author wrote it.
+  remove on a record that already exists is not. (A revocation written onto a grant is, by the walk:
+  see above.) What is judged of a person's records is the record's own `createdAt`, as its author
+  wrote it, and the walk dates a grant, a revoke and a version the same way, so a bot can still choose
+  where among them its own rule records fall.
 - **Some reads are not judged:** raw link and reference reads, the in-memory backend's `get<Relation>`,
   and aggregates (a query's `$count` projections and scalar results). The backend counts those without
   reading the records, so judging them would mean reading every child of every row in place of the

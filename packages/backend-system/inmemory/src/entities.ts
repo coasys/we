@@ -125,6 +125,50 @@ function writeField(row: Record<string, unknown>, key: string, value: unknown): 
   else row[key] = value;
 }
 
+/** One write of a field, as the production backend's `links` read answers it. */
+interface FieldWrite {
+  author: unknown;
+  timestamp: unknown;
+  value: unknown;
+}
+
+/**
+ * Every write of each field of a row, oldest first, by the row's id: the author, the time and the
+ * value of each, where the production backend keeps a link for each. A row nobody has written to since
+ * it was seeded has one, by its `author`, holding what the field holds.
+ */
+const fieldWrites = new WeakMap<object, Map<string, Record<string, FieldWrite[]>>>();
+
+function noteWrites(dataset: object, id: unknown, values: Record<string, unknown>, author: string): void {
+  let rows = fieldWrites.get(dataset);
+  if (!rows) fieldWrites.set(dataset, (rows = new Map<string, Record<string, FieldWrite[]>>()));
+  const writes = rows.get(String(id)) ?? {};
+  const timestamp = new Date().toISOString();
+  for (const [field, value] of Object.entries(values)) (writes[field] ??= []).push({ author, timestamp, value });
+  rows.set(String(id), writes);
+}
+
+/** The rows of the links asked for with a read's `links`: one per write of the field, oldest first. */
+function linksOf(dataset: object, row: Record<string, unknown>, asked: unknown): Record<string, unknown[]> {
+  const writes = fieldWrites.get(dataset)?.get(String(row.id));
+  const names = Array.isArray(asked) ? (asked as string[]) : [];
+  const linkOf = (write: FieldWrite) => ({
+    author: write.author,
+    timestamp: write.timestamp,
+    data: { source: row.id, target: write.value },
+  });
+  return Object.fromEntries(
+    names.map((field) => [
+      field,
+      writes?.[field]
+        ? writes[field].map(linkOf)
+        : row[field] === undefined
+          ? []
+          : [linkOf({ author: row.author, timestamp: row.updatedAt, value: row[field] })],
+    ]),
+  );
+}
+
 /** Writes notify per dataset, so a live query re-runs exactly when its dataset changed. */
 const listeners = new WeakMap<object, Set<() => void>>();
 
@@ -310,6 +354,8 @@ const READ_KEYS = new Set([
   // What every adapter's `lower` emits. Whether a read follows the data is the method called
   // (`query` or `findAll`), so it means nothing here.
   'subscribe',
+  // The links behind each field, with their authors: see `linksOf`.
+  'links',
 ]);
 const RELATION_KEYS = new Set([
   'where',
@@ -815,6 +861,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
               record: copied(row),
             });
             for (const [key, value] of Object.entries(changed)) writeField(row, key, value);
+            noteWrites(dataset, row.id, changed, runtime.selfId() ?? '');
             row.updatedAt = new Date().toISOString();
           }
           for (const [key, ids] of Object.entries(lists)) {
@@ -953,6 +1000,8 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           const instance = Entity.hydrate(dataset, row) as Entity & Record<string, unknown>;
           if (narrowed) keepOnly(instance, row);
           if (include) narrowIncluded(instance, row, include);
+          // Not a field: a save never writes it back.
+          if (query.links) Object.defineProperty(instance, '__links', { value: linksOf(dataset, row, query.links) });
           return instance;
         });
       }
@@ -1019,6 +1068,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           refuseExisting(dataset, row.id as string);
           await checkEntityWrite({ dataset: handle, entity: name, kind: 'create', data, record: () => null });
           tableOf(dataset, name).push(row);
+          noteWrites(dataset, row.id, row, runtime.selfId() ?? '');
           notify(dataset);
           writingCreate.add(instance);
           try {

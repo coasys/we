@@ -197,21 +197,41 @@ const timeOf = (version: PolicyVersion) => momentOf(version.createdAt) ?? 0;
  * version or a grant giving its own author the right to write it does not count. A version that does
  * not parse is skipped, and a grant with no author on it counts.
  *
+ * Each link that set `revokedAt` (`revokedBy`) is a revoke event of its own, at the moment its value
+ * states and never before the grant, judged in the same walk as the grant is: by its author, with the
+ * standing and rules then. The grant ends at the first one whose author could create that grant; a
+ * later link changes nothing, and neither does one whose author could not, whenever it is dated. A
+ * grant with no such link is held, whatever `revokedAt` says.
+ *
  * As of then, not now: a version an admin wrote stays in force after they step down, and granting
  * somebody a role today does not bring back a version they wrote before they held it. That is why a
  * revoked grant is kept rather than deleted.
  */
 export function policyHistory(versions: readonly PolicyVersion[], standing: SpaceStanding): PolicyHistory {
   const events = [
-    ...(standing.history?.grants ?? []).map((grant) => ({
-      at: momentOf(grant.createdAt) ?? 0,
-      id: grant.id,
-      grant,
-      version: undefined,
+    ...(standing.history?.grants ?? []).flatMap((grant) => {
+      const made = momentOf(grant.createdAt) ?? 0;
+      return [
+        { at: made, rank: 0, id: grant.id, grant, version: undefined, revoke: undefined },
+        ...(grant.revokedBy ?? []).flatMap((revoke) => {
+          const stated = momentOf(revoke.at);
+          // Never before the grant itself, whatever date the link gives.
+          return stated === null
+            ? []
+            : [{ at: Math.max(made, stated), rank: 1, id: grant.id, grant, version: undefined, revoke }];
+        }),
+      ];
+    }),
+    ...versions.map((version) => ({
+      at: timeOf(version),
+      rank: 2,
+      id: version.id,
+      grant: undefined,
+      version,
+      revoke: undefined,
     })),
-    ...versions.map((version) => ({ at: timeOf(version), id: version.id, grant: undefined, version })),
-    // At one moment a grant comes first: it was held when a version written then was.
-  ].sort((a, b) => a.at - b.at || Number(!a.grant) - Number(!b.grant) || a.id.localeCompare(b.id));
+    // At one moment a grant comes first, then its revoke: it was held when a version written then was.
+  ].sort((a, b) => a.at - b.at || a.rank - b.rank || a.id.localeCompare(b.id));
   let policy = OPEN_POLICY;
   const counted: PolicyAt[] = [];
   const grants: RoleGrantRow[] = [];
@@ -223,14 +243,27 @@ export function policyHistory(versions: readonly PolicyVersion[], standing: Spac
     const roles = rolesView(history.roles, grants);
     return standingAt({ ...standing, roles, history: { roles: history.roles, grants } }, at);
   };
-  for (const { at, grant, version } of events) {
+  for (const { at, grant, version, revoke } of events) {
+    if (grant && revoke) {
+      // A revoke link: judged as the grant's creation is, by its own author, as things stood then. One
+      // for a grant that is not held, or already ended, changes nothing.
+      const held = grants.findIndex((g) => g.id === grant.id);
+      if (held < 0 || momentOf(grants[held].revokedAt) !== null) continue;
+      const author = revoke.person;
+      const request = { action: actionOf('RoleGrant', 'create'), author, after: { ...grant } };
+      if (counts(judge(policy, then(at), author, request))) {
+        grants[held] = { ...grant, revokedAt: new Date(at).toISOString() };
+      }
+      continue;
+    }
     if (grant) {
       const author = grant.author ?? null;
       const request = { action: actionOf('RoleGrant', 'create'), author, after: { ...grant } };
       const given =
         grant.author === undefined || counts(judge(policy, then(momentOf(grant.createdAt)), author, request));
       verdicts.set(grant.id, given);
-      if (given) grants.push(grant);
+      // Held until a revoke link has been judged.
+      if (given) grants.push({ ...grant, revokedAt: undefined });
       continue;
     }
     const next = readPolicy(version.document);
@@ -385,7 +418,8 @@ function policyAt(space: GovernedSpace, at: number | null): Policy {
 
 /**
  * Whether a record counts: whether the person it was written by could create it, by the rules in
- * force and the roles they held when it was written.
+ * force and the roles they held when it was written — or, for a record a bot wrote (`bot`), whose
+ * `createdAt` the bot sets, by the rules and the roles its owner holds now.
  *
  * A version or a grant counts as {@link policyHistory} found it, in the walk's order: two written at
  * one moment are not told apart by their time. One the walk has not seen is not among the rules, so
@@ -396,10 +430,13 @@ export function recordCounts(
   entity: string,
   record: Record<string, unknown>,
   person: string,
+  bot = false,
 ): boolean {
   const walked = entity === 'Policy' || entity === 'RoleGrant' ? space.verdicts?.get(record.id as string) : undefined;
   if (walked !== undefined) return walked;
-  const at = momentOf(record.createdAt as string | number | undefined);
+  // A bot sets its own `createdAt`, so no time of its record can be trusted: it is judged by its
+  // owner's standing and the rules as they are now.
+  const at = bot ? null : momentOf(record.createdAt as string | number | undefined);
   const request = { action: actionOf(entity, 'create'), author: person, after: record };
   return counts(judge(policyAt(space, at), standingAt(space, at), person, request));
 }
@@ -407,7 +444,8 @@ export function recordCounts(
 /**
  * The read check the host registers: a record in a space counts only if its author's person could
  * create it there. A record written by an agent that goes past the write check — a bot, whose person
- * is its owner's — is judged here, by the rule everybody else's writes already passed.
+ * is its owner's — is judged here, by the rule everybody else's writes already passed: a person's
+ * record as of when it was written, a bot's as things stand now (see {@link recordCounts}).
  *
  * While the rules cannot be read — `space` throws, for a space still arriving too — the check rejects
  * with {@link RulesUnavailable}: no record is shown, as no write passes, and the reader is told why.
@@ -415,7 +453,11 @@ export function recordCounts(
  * what says there are rules to read.
  */
 export function createPolicyReadCheck(
-  deps: Pick<PolicyCheckDeps, 'personOf' | 'space'> & { unreadable?(dataset: unknown): void },
+  deps: Pick<PolicyCheckDeps, 'personOf' | 'space'> & {
+    unreadable?(dataset: unknown): void;
+    /** Whether a key is a bot's (see `PersonPort.isBot`). */
+    isBot(did: string): Promise<boolean>;
+  },
 ): EntityReadCheck {
   return async (dataset, entity) => {
     if (entity === 'Space') return null;
@@ -434,7 +476,7 @@ export function createPolicyReadCheck(
     return async (record) => {
       const author = record.author;
       if (typeof author !== 'string' || !author) return true;
-      return recordCounts(space, entity, record, await deps.personOf(author));
+      return recordCounts(space, entity, record, await deps.personOf(author), await deps.isBot(author));
     };
   };
 }

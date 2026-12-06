@@ -43,9 +43,26 @@ function personIn(result: unknown): string | null {
   return typeof id === 'string' && id.startsWith('did:scid:') ? id : null;
 }
 
+/**
+ * Whether a resolution of a `did:key` says it is a bot's: the person's document lists the key (the
+ * resolution's `coasys:keyId`) with a `coasys:bot` scope.
+ */
+function botIn(result: unknown): boolean {
+  const { didDocument, didResolutionMetadata } = (result ?? {}) as {
+    didDocument?: { verificationMethod?: { id?: unknown; 'coasys:bot'?: unknown }[] } | null;
+    didResolutionMetadata?: { 'coasys:keyId'?: unknown } | null;
+  };
+  const keyId = didResolutionMetadata?.['coasys:keyId'];
+  if (typeof keyId !== 'string' || !Array.isArray(didDocument?.verificationMethod)) return false;
+  return didDocument.verificationMethod.some(
+    (method) => typeof method.id === 'string' && method.id.endsWith(`#${keyId}`) && Boolean(method['coasys:bot']),
+  );
+}
+
 export function createAd4mPersonPort(backendClient: unknown, now: () => number = Date.now): PersonPort {
   const client = backendClient as PersonClientLike;
   const found = new Map<string, string>();
+  const bots = new Set<string>();
   const missed = new Map<string, number>();
   const inflight = new Map<string, Promise<string>>();
   let unsupported = false;
@@ -53,9 +70,11 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
   async function ask(did: string): Promise<string> {
     if (unsupported) return did;
     try {
-      const person = personIn(await client.identity.resolve(did));
+      const result = await client.identity.resolve(did);
+      const person = personIn(result);
       if (person) {
         found.set(did, person);
+        if (botIn(result)) bots.add(did);
         missed.delete(did);
         return person;
       }
@@ -83,6 +102,10 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
       const answer = ask(did).finally(() => inflight.delete(did));
       inflight.set(did, answer);
       return answer;
+    },
+    async isBot(did: string): Promise<boolean> {
+      await this.personOf(did);
+      return bots.has(did);
     },
   };
 }

@@ -8,7 +8,7 @@
  * nobody does — applied only to roles that have been read. A space whose rules have not been read
  * this session has no answer yet, rather than a guess.
  */
-import { isPolicyRefusal } from '@we/backend-shared';
+import { isPolicyRefusal, SELF_PERSONS } from '@we/backend-shared';
 import {
   type DatasetProxy,
   type EntityReadCheck,
@@ -36,7 +36,7 @@ import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } 
 import { isSystemDataset } from '../../systemDatasets';
 import type { PolicyContext } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
-import { grantRowsOf, myPerson, type PolicyRoles } from './roles';
+import { grantRowsOf, myPerson, type PolicyRoles, STORED_GRANTS } from './roles';
 
 /** Spaces other than the one on screen are remembered this long — see `governedElsewhere`. */
 export const GOVERNED_TTL_MS = 5_000;
@@ -149,7 +149,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     const [roleRecords, grants, versions] = await Promise.all([
       // As stored: these are what records are judged by, the rule records included.
       Role.findAll(ds.handle, storedRead({})),
-      RoleGrant.findAll(ds.handle, storedRead({})),
+      RoleGrant.findAll(ds.handle, STORED_GRANTS),
       readPolicyVersions(ds.handle, personOf),
     ]);
     const grantRows = await grantRowsOf(grants, personOf);
@@ -284,7 +284,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     // space's own record is followed on screen too: a view may stay open once the space is left.
     const queries: LiveQuery<unknown>[] = [
       Policy.query(ds.handle, storedRead({})),
-      RoleGrant.query(ds.handle, storedRead({})),
+      RoleGrant.query(ds.handle, STORED_GRANTS),
       Space.query(ds.handle, storedRead({})),
     ];
     // Once when all have answered, rather than once each, and then on every change.
@@ -354,6 +354,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
 
   const judgedBy = createPolicyReadCheck({
     personOf,
+    isBot: (did) => (session.backendPorts()?.persons ?? SELF_PERSONS).isBot(did),
     unreadable: rereadRules,
     space: async (handle) => {
       const key = handle as object;
