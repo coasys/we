@@ -103,8 +103,14 @@ const DEFAULT_CARD_HEIGHT = 120;
 
 export type * from './GraphView.types';
 
-/** Sensible without being opinionated: look around, select things, open things. */
-const DEFAULT_BEHAVIOURS = ['pan-zoom', 'select', 'expand-on-double-click'];
+/**
+ * Sensible without being opinionated: look around, select things, open things.
+ *
+ * `select` before `pan-zoom`, which claims a press on anything that is not a card. Behind it, `select`
+ * never saw a press on a line or the background, so `onEdgeClick` could not fire and a background
+ * click cleared nothing. `select` claims no press, so the pan still starts. Exported for its test.
+ */
+export const DEFAULT_BEHAVIOURS = ['select', 'pan-zoom', 'expand-on-double-click'];
 
 /**
  * A route, as an SVG path.
