@@ -537,7 +537,8 @@ describe('the Coasys cartridge', () => {
         });
     };
     const graph = findNode(canvasPane, (n) => n.type === 'GraphView')!;
-    const focusRules = ((graph.props as { nodeStyle: unknown[] }).nodeStyle as unknown[]).slice(-5);
+    // The lens's five, before the view's focus into a card, which is last.
+    const focusRules = ((graph.props as { nodeStyle: unknown[] }).nodeStyle as unknown[]).slice(-6, -1);
     const hideWhere = (graph.props as { seeds: { options: { hideWhere: unknown } } }).seeds.options.hideWhere;
     /** Which of these cards the rules dim, by the graph's own style resolver. */
     const dimmedOf = (rules: unknown[], cards: { id: string; data: Record<string, unknown> }[]) =>

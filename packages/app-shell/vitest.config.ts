@@ -184,6 +184,7 @@ const SOLID_TESTS = [
   'tests/treeRelation.test.tsx',
   // Mounts a card's reaction mark and presses it.
   'tests/reactionBadge.test.tsx',
+  'tests/collapseBadge.test.tsx',
   // Types into the host's password field through real primitives and watches where the value goes.
   'tests/credentialField.test.tsx',
   // Safe mode reads the address, both storages and keys on a real window.

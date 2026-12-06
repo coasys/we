@@ -4363,6 +4363,16 @@ export function GraphView(props: GraphViewProps) {
                               component={Badge()}
                               node={entry.node}
                               keepStill={(on: boolean) => engine.keepStill(opened, on)}
+                              act={(action: string, value?: unknown) =>
+                                props.onNodeAction?.({
+                                  action,
+                                  id: entry.node.id,
+                                  x: entry.at.x,
+                                  y: entry.at.y,
+                                  ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+                                  ...(value === undefined ? {} : { value }),
+                                })
+                              }
                               {...(isRecordAddress(at) && at.id ? { recordId: at.id, recordType: at.type } : {})}
                             />
                           </div>
