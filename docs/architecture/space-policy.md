@@ -171,8 +171,10 @@ anything else holding a key, so each record is also judged where WE reads it:
   the rules arrive, and ask again after a few seconds where nothing arrives to say they can be read.
   A view that had already answered has no error to give, so it empties until then, its page saying
   why (`unavailable`), which a screen reports in the same way: held back is not deleted. A read over
-  several entities carries that through, and one whose part failed to open stays open for it. A record
-  included under one that counts is left out, rather than failing the read of that one.
+  several entities carries that through, with none of its other rows, and one whose part failed to
+  open stays open for it; asked once, it rejects rather than answering with the rest. A graph takes
+  such a page as no answer: it reads again, and shows that read's rejection. A record included under
+  one that counts is left out, rather than failing the read of that one.
 - **Where.** `@we/entities` holds one **read check** (`registerEntityReadCheck`), registered beside the
   write check (`createPolicyReadCheck`). The backends ask it of `findAll`, `findOne`, `count` and live
   queries, and of the records included under one that counts (`backend-ad4m/src/readChecks.ts`, the

@@ -157,4 +157,25 @@ describe('a read over several entities, fanned out', () => {
     expect(await live.first).toEqual({ results: [], ...said });
     live.dispose();
   });
+
+  it('answers none of the other parts’ rows while one is held back', async () => {
+    const held = Object.assign(new Error('hidden'), { name: 'RulesUnavailable' });
+    const open: EntityClass = {
+      query: () => createLiveQuery({ read: () => ({ results: [{ id: 't1' }] }), watch: () => () => undefined }),
+      findAll: () => Promise.resolve([{ id: 't1' }]),
+    };
+    const closed: EntityClass = {
+      query: () => createLiveQuery({ read: () => ({ results: [], unavailable: held }), watch: () => () => undefined }),
+      findAll: () => Promise.reject(held),
+    };
+    const { sources: from } = sources([], { model: (entity) => (entity === 'Task' ? open : closed) });
+    const read = resolveRead({ entity: ['Task', 'Event'] }, from);
+    if (!read.ok) throw new Error(read.error);
+
+    const live = read.Model.query({} as never, read.options);
+    expect(await live.first).toEqual({ results: [], unavailable: held });
+    // A one-shot read otherwise answers with the parts that could be read.
+    await expect(read.Model.findAll({} as never, read.options)).rejects.toBe(held);
+    live.dispose();
+  });
 });

@@ -43,7 +43,8 @@ function differ(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * A page as the whole answer to a read, or `undefined` when it may be only part of one.
+ * A page as the whole answer to a read, or `undefined` when it is none: its rows are held back, or it
+ * may be only part of one.
  *
  * A live query opens on a page, and a backend that counts says so through `totalCount`, or through
  * `hasMore` where it cannot say how many. Rows short of that are a page of something larger, and
@@ -51,7 +52,9 @@ function differ(a: readonly string[], b: readonly string[]): boolean {
  * everything there is, or everything the read asked for, stands in for the read.
  */
 export function wholeAnswer<T>(page: Page<T>, limit: number | undefined): readonly T[] | undefined {
-  const { results, totalCount, hasMore } = page;
+  const { results, totalCount, hasMore, unavailable } = page;
+  // Not an empty answer. With none handed on, the read is asked again, and its rejection says why.
+  if (unavailable) return undefined;
   if (!hasMore && (totalCount === undefined || totalCount <= results.length)) return results;
   return limit !== undefined && results.length >= limit ? results : undefined;
 }
@@ -79,8 +82,7 @@ export function readThroughWatch<T>(
   const stop = followRead(subscription, follow);
   const rows = (async () => {
     const page = await subscription.first.catch(() => undefined);
-    // A page held back answers nothing: the ordinary read says why.
-    const whole = page && !page.unavailable ? wholeAnswer(page, limit) : undefined;
+    const whole = page ? wholeAnswer(page, limit) : undefined;
     const answer = whole ?? (await complete());
     onRead(answer, whole ? 'watch' : 'read');
     return answer;
@@ -107,7 +109,9 @@ export function followRead<T>(subscription: LiveRead<T>, { seen, onChange, onErr
     if (!live || snapshot.status !== 'ready' || !snapshot.data) return;
     if (!snapshot.initial) return onChange(snapshot.data);
     const read = seen();
-    if (read !== undefined && differ(read, idsOf(snapshot.data.results))) onChange(snapshot.data);
+    // Rows held back differ from any read, an empty one included.
+    if (read !== undefined && (snapshot.data.unavailable || differ(read, idsOf(snapshot.data.results))))
+      onChange(snapshot.data);
   });
   subscription.first.catch((error: unknown) => {
     if (live) onError(error);
