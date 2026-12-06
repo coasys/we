@@ -10,7 +10,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.4.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.2.0 | 17 |
-| [Layout](#layout) | `layout` | 0.1.0 | 5 |
+| [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.4.0 | 11 |
 | [Space settings](#space-settings) | `spaceSettings` | 0.3.0 | 10 |
@@ -95,7 +95,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## layout
 
-**Layout, version 0.1.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.
+**Layout, version 0.2.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.
 
 ### State
 
@@ -110,6 +110,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- | --- | --- |
 | `layout.toggleLane` | `lane: string` | `view-state` | yes | `layout` | Folds a lane away, or brings it back. Its contents stay mounted while folded. |
 | `layout.setLaneCollapsed` | `lane: string`, `collapsed: boolean` | `view-state` | yes | `layout` | Folds a lane away or brings it back, as said rather than flipped. |
+| `layout.focusInLane` | `lane: string` | `view-state` | yes | — | Moves focus into a lane just brought back: its selected row, else its first control. What the way back from a view covering the lane calls after `setLaneCollapsed`, so the keyboard is left on screen. Nothing a contract reads changes. |
 | `layout.resetTemplateLayout` | none | `view-state` | yes | `layout` | Puts every declared panel back as the template declared it, reopening the closed ones and unfolding every lane. |
 
 ### Events

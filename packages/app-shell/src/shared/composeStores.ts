@@ -53,7 +53,7 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
-import { createLayoutStore } from './stores/LayoutStore';
+import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -87,6 +87,8 @@ export interface StoreCompositionDeps {
   credential: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
+  /** What the layout store reads of the page: whether a cover asks for the whole window. */
+  layoutHost: LayoutHostState;
   /** The signal order and task workflow the space store writes. */
   spaceHost: SpaceHostState;
 }
@@ -157,7 +159,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     the app and its lanes declare, the outlets a template draws into, and the window they are laid out
     against — this composition's own, so a second one in the page draws none of them.
   */
-  const layoutStore = createLayoutStore({ reactivity, platform, shellStore });
+  const layoutStore = createLayoutStore({ reactivity, platform, shellStore, host: deps.layoutHost });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
   const chatStore = createChatStore({ reactivity, platform, layoutStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The

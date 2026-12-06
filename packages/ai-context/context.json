@@ -245,6 +245,12 @@
           "type": "boolean",
           "optional": false,
           "default": "false"
+        },
+        {
+          "name": "autofocus",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
         }
       ]
     },
@@ -6452,16 +6458,17 @@
           "type": "array"
         }
       },
-      "actions": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
+      "actions": ["toggleLane", "setLaneCollapsed", "focusInLane", "resetTemplateLayout"],
       "homes": {
         "layoutDirty": "layoutStore",
         "collapsedLanes": "layoutStore",
         "toggleLane": "layoutStore",
         "setLaneCollapsed": "layoutStore",
+        "focusInLane": "layoutStore",
         "resetTemplateLayout": "layoutStore"
       },
-      "ambient": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
-      "needsArgs": ["toggleLane", "setLaneCollapsed"]
+      "ambient": ["toggleLane", "setLaneCollapsed", "focusInLane", "resetTemplateLayout"],
+      "needsArgs": ["toggleLane", "setLaneCollapsed", "focusInLane"]
     },
     {
       "name": "presence",
@@ -6962,6 +6969,115 @@
       },
       "ambient": ["activateApp", "deactivateApp"],
       "needsArgs": ["activateApp"]
+    },
+    {
+      "name": "baseStore",
+      "state": {
+        "stage": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "hostKind": {
+          "type": "string"
+        },
+        "brand": {
+          "type": "object"
+        },
+        "executorReason": {
+          "type": "string"
+        },
+        "executorStopped": {
+          "type": "boolean"
+        },
+        "identityKnown": {
+          "type": "boolean"
+        },
+        "did": {
+          "type": "string"
+        },
+        "unpublished": {
+          "type": "string"
+        },
+        "keepsLine": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "string"
+        },
+        "devices": {
+          "type": "array",
+          "properties": ["keyId", "label", "subtitle", "icon", "thisDevice", "master"]
+        },
+        "doors": {
+          "type": "object"
+        },
+        "signInFirst": {
+          "type": "string"
+        },
+        "connections": {
+          "type": "array",
+          "properties": ["id", "kind", "label", "detail", "icon", "chosen"]
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "lastOutcome": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "offlineReason": {
+          "type": "string"
+        }
+      },
+      "actions": [
+        "makeIdentity",
+        "linkIdentity",
+        "useWords",
+        "signIn",
+        "startNow",
+        "choose",
+        "retry",
+        "showConnections",
+        "openPage",
+        "closePage"
+      ],
+      "groups": {
+        "blocked": "keys",
+        "brand": "session",
+        "busy": "session",
+        "choose": "session",
+        "closePage": "session",
+        "connections": "session",
+        "devices": "devices",
+        "did": "keys",
+        "doors": "keys",
+        "error": "session",
+        "executorReason": "session",
+        "executorStopped": "session",
+        "hostKind": "session",
+        "identityKnown": "keys",
+        "keepsLine": "keys",
+        "lastOutcome": "keys",
+        "linkIdentity": "keys",
+        "makeIdentity": "keys",
+        "offlineReason": "session",
+        "openPage": "session",
+        "page": "session",
+        "retry": "session",
+        "showConnections": "session",
+        "signIn": "session",
+        "signInFirst": "keys",
+        "stage": "session",
+        "startNow": "keys",
+        "unpublished": "keys",
+        "useWords": "keys"
+      },
+      "ambient": ["showConnections", "openPage", "closePage"],
+      "needsArgs": ["choose", "openPage"]
     },
     {
       "name": "botStore",
@@ -7540,6 +7656,9 @@
         "narrowWindow": {
           "type": "boolean"
         },
+        "chromeCovered": {
+          "type": "boolean"
+        },
         "dockPlacement": {
           "type": "object"
         },
@@ -7609,6 +7728,7 @@
         "beginDockMove": "chrome-only",
         "beginDockResize": "chrome-only",
         "beginTabDrag": "chrome-only",
+        "chromeCovered": "view-state",
         "closeModulePanel": "chrome-only",
         "customisingLayout": "chrome-only",
         "dockGeometry": "chrome-only",
@@ -7625,7 +7745,7 @@
         "moveDock": "chrome-only",
         "moveTab": "chrome-only",
         "movingDock": "chrome-only",
-        "narrowWindow": "chrome-only",
+        "narrowWindow": "view-state",
         "panelFrames": "chrome-only",
         "panelMaximised": "view-state",
         "panelSupplied": "chrome-only",

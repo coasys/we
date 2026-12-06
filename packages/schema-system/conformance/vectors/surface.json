@@ -2254,7 +2254,11 @@
       "wiring": true
     },
     "layoutStore.narrowWindow": {
-      "group": "chrome-only",
+      "group": "view-state",
+      "kind": "state"
+    },
+    "layoutStore.chromeCovered": {
+      "group": "view-state",
       "kind": "state"
     },
     "layoutStore.dockGeometry": {
@@ -2470,6 +2474,11 @@
       "ambient": true
     },
     "layoutStore.setLaneCollapsed": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "layoutStore.focusInLane": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
@@ -2821,6 +2830,128 @@
     "identityStore.startWithoutIdentity": {
       "group": "keys",
       "kind": "action"
+    },
+    "baseStore.stage": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.page": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostKind": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.brand": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.executorReason": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.executorStopped": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.identityKnown": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.did": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.unpublished": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.keepsLine": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.blocked": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.devices": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "baseStore.doors": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.signInFirst": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.connections": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.busy": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.lastOutcome": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "baseStore.error": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.offlineReason": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "baseStore.linkIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "baseStore.useWords": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "baseStore.signIn": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.startNow": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "baseStore.choose": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.retry": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.showConnections": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.openPage": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.closePage": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.handBack": {
+      "wiring": true
     },
     "deviceStore.devices": {
       "group": "devices",
@@ -3372,7 +3503,14 @@
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "layout": {
-      "layoutStore": ["layoutDirty", "collapsedLanes", "toggleLane", "setLaneCollapsed", "resetTemplateLayout"]
+      "layoutStore": [
+        "layoutDirty",
+        "collapsedLanes",
+        "toggleLane",
+        "setLaneCollapsed",
+        "focusInLane",
+        "resetTemplateLayout"
+      ]
     },
     "presence": {
       "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]

@@ -17,10 +17,10 @@ import '@we/primitives';
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
 
-import { edgeOfSnap } from '@shared/kernels/dockLayout';
+import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/kernels/dockLayout';
 import { createLeaveGuards } from '@shared/leaveGuards';
 import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
-import { provideChromeBag } from '@shared/registries/templateBag';
+import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
 import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
@@ -33,8 +33,9 @@ import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
 import { injectDSInteropStyles } from '@solid/dsInterop';
 import { askBeforeLeaving } from '@solid/layouts/askBeforeLeaving';
 import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
-import { StoreRegistryContext } from '@solid/stores/useStore';
+import { StoreRegistryContext, useStore } from '@solid/stores/useStore';
 import { buildRoutes } from '@solid/utils/buildRoutes';
+import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
 import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
 import { BlockHostProvider } from '@we/block-solid';
@@ -70,10 +71,11 @@ import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
 import { leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
-import { createComponent, createEffect, createSignal, type JSX } from 'solid-js';
+import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
+import { CHAT_COVERS } from '../../../templates/cartridges/src/coasys/space/paths.ts';
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
@@ -228,7 +230,13 @@ function mount(name: string, width: number, scale?: number): void {
   const chrome = scenario.registry === 'chrome';
   if (chrome) releaseChromeBag = provideChromeBag(buildTemplateBag(stores, { grants: CHROME_TIER }) as never);
   const registry = chrome ? chromeComponentRegistry : componentRegistry;
-  disposeMount = render(
+  /*
+    What the app's layer has (`TemplateProvider`): an element that covers the window — a phone's
+    menu, open — holds the rest inert and Tab inside it. Without it a case about that would be judging
+    a mount the app never draws.
+  */
+  const stopCover = installWindowCover(host, () => window.innerWidth < NARROW_WINDOW_PX);
+  const disposeRender = render(
     () =>
       createComponent(BlockHostProvider, {
         person,
@@ -238,6 +246,10 @@ function mount(name: string, width: number, scale?: number): void {
       }),
     host,
   );
+  disposeMount = () => {
+    stopCover();
+    disposeRender();
+  };
 }
 
 /** The box a schema node drew, and the handful of computed values a layout assertion reads. */
@@ -431,6 +443,22 @@ function focused(): string {
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
   if (!el || el === document.body) return '';
   return `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ').join('.') : ''}`;
+}
+
+/**
+ * What a person would call the control that holds the cursor: its label, or else its words.
+ *
+ * `focused()` says a button has it, which every control in a menu is. A case asking whether focus
+ * went back to the one that opened something needs to know which — `we-button` keeps its real
+ * `<button>` in its shadow root, so the words are the host's and the label may be either's.
+ */
+function focusedName(): string {
+  let el: Element | null = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || el === document.body) return '';
+  const host = (el.getRootNode() as ShadowRoot).host ?? el;
+  const label = el.getAttribute('aria-label') ?? host.getAttribute('aria-label');
+  return (label ?? host.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 /** What the page is painted on, for a case asking whether a colour stands out from it. */
@@ -1167,7 +1195,12 @@ function withShellStore(build: (shellStore: ShellStore & LayoutStore) => JSX.Ele
     platform: createBrowserPlatform(),
     prompts: createHostPrompts(solidReactivity),
   });
-  const layoutStore = createLayoutStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), shellStore });
+  const layoutStore = createLayoutStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    shellStore,
+    host: { chromeCovered },
+  });
   const both = { ...shellStore, ...layoutStore };
   return createComponent(StoreRegistryContext.Provider, {
     value: { shellStore, layoutStore },
@@ -1380,6 +1413,246 @@ function dockProbeBoxes(): Record<
   if (space) out.$space = read(space);
   out.$window = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, visible: true };
   return out;
+}
+
+/**
+ * The cover–frame–surface triangle, mounted the way the app mounts it.
+ *
+ * A space like the Coasys one: a `tree` lane at home on the left, a view beside it whose thread is
+ * marked `data-we-covers-window` off `CHAT_COVERS` itself — under a `$surface` positioned as the
+ * app's own surface is, the window less the frame's bands and the dock's inset. The frame is
+ * declared by the same wiring `TemplateProvider` runs (`declareAppFrame` from `narrowWindow` and
+ * `chromeCovered`), the layer carries the window-cover machinery, and `dock` adds a displacing
+ * panel — the other thing that can put the surface at the tier the mark reads. Everything that
+ * could feed back into the mark is then the real code path, which is the point: the case is that
+ * it settles.
+ *
+ * The window's width is the case's to set first (`setViewport` — `narrowWindow` reads
+ * `window.innerWidth`, not the mount). Disposed by `editorProbeDispose`.
+ */
+let coverProbeShell: (ShellStore & LayoutStore) | undefined;
+function coverProbe(dock = false): void {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  const address = window.location.pathname;
+  window.history.replaceState({}, '', '/space/probe');
+  const entry = {
+    id: 'probe:dock',
+    moduleId: 'probe',
+    name: 'dock',
+    title: 'dock',
+    edge: 'edge:dock',
+    size: 'size:dock',
+    float: 'float:dock',
+    node: { type: 'Column' },
+  };
+  if (dock) {
+    probeDisposers.push(
+      registerHostDockStore('probe', {
+        'edge:dock': () => 'right',
+        'size:dock': () => 'md',
+        'float:dock': () => false,
+      }),
+    );
+    dockRegistry.register(entry as never);
+  }
+  // As the Coasys space declares them: the tree at home on the left, the dock the `dock` asks for.
+  setTemplatePanels(
+    [
+      {
+        id: 'tree',
+        node: {
+          type: 'Column',
+          props: { p: '200' },
+          children: [
+            { type: 'button', children: ['Search'] },
+            { type: 'button', props: { 'aria-selected': 'true' }, children: ['Chosen'] },
+          ],
+        },
+        home: 'tree',
+        grow: 1,
+        fixed: true,
+      },
+      ...(dock
+        ? [{ id: 'dock', module: 'probe', dock: 'dock', snap: 'right' as const, displace: true, box: { width: 320 } }]
+        : []),
+    ],
+    'cover-probe',
+  );
+  const root = document.createElement('div');
+  document.body.append(root);
+  const Chrome = () => {
+    const shellStore = useStore('shellStore');
+    const layoutStore = useStore('layoutStore');
+    coverProbeShell = { ...shellStore, ...layoutStore };
+    const bag = buildTemplateBag({ shellStore, layoutStore } as never, { grants: SPACE_TIER }) as never;
+    // Panel frames draw with the chrome's bag (`PanelFrame`) and a template panel's body with the
+    // template's (`TemplatePanelBody`) — both provided, as the app provides them, or a lane's
+    // sections render nothing at all.
+    probeDisposers.push(provideChromeBag(bag) as () => void, provideTemplateBag(bag) as () => void);
+    // The frame's own wiring, as `TemplateProvider` has it — the bands a whole-window cover takes.
+    createEffect(() =>
+      layoutStore.declareAppFrame({ left: 72 }, layoutStore.narrowWindow(), layoutStore.chromeCovered()),
+    );
+    const app = document.createElement('div');
+    app.id = 'probe-app';
+    Object.assign(app.style, { position: 'fixed', inset: '0' });
+    onCleanup(installWindowCover(app, layoutStore.narrowWindow));
+    // What the declared band draws: the chrome a "window" cover would hold inert over everything.
+    const band = document.createElement('button');
+    band.id = 'probe-band';
+    band.textContent = 'Rail';
+    Object.assign(band.style, {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      bottom: '0',
+      padding: '0',
+      border: '0',
+    });
+    createEffect(() => {
+      band.style.width = `${layoutStore.appFrame().left}px`;
+    });
+    const space = document.createElement('div');
+    space.id = 'probe-space';
+    space.style.position = 'fixed';
+    createEffect(() => {
+      const inset = layoutStore.contentInset();
+      const frame = layoutStore.appFrame();
+      Object.assign(space.style, {
+        left: `${frame.left + inset.left}px`,
+        right: `${frame.right + inset.right}px`,
+        top: `${frame.top + inset.top}px`,
+        bottom: `${frame.bottom + inset.bottom}px`,
+      });
+    });
+    insert(
+      space,
+      RenderSchema({
+        node: {
+          type: '$surface',
+          children: [
+            {
+              type: 'Row',
+              props: { width: '100%', height: '100%' },
+              children: [
+                {
+                  type: 'PanelLane',
+                  props: { lane: 'tree', width: '280px', minWidth: '220px', resize: 'end' },
+                },
+                {
+                  type: 'Column',
+                  props: { id: 'probe-view', flex: '1', minWidth: '0', height: '100%', overflow: 'hidden' },
+                  children: [
+                    {
+                      // The chat route's mark, verbatim — see `views.ts`.
+                      type: 'Column',
+                      props: {
+                        id: 'probe-thread',
+                        width: '100%',
+                        height: '100%',
+                        position: { $: `${CHAT_COVERS} ? 'fixed' : 'static'` },
+                        top: '0',
+                        left: '0',
+                        right: '0',
+                        bottom: '0',
+                        zIndex: 'modal',
+                        bg: 'page',
+                        'data-we-covers-window': { $: `${CHAT_COVERS} ? 'window' : 'false'` },
+                      },
+                      children: [
+                        {
+                          type: 'we-button',
+                          props: {
+                            label: 'Back',
+                            onClick: [
+                              { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
+                              { $invoke: 'layout.focusInLane', args: ['tree'] },
+                            ],
+                          },
+                        },
+                        {
+                          type: 'we-text',
+                          props: { id: 'probe-tier' },
+                          children: [{ $: 'surface.tier' }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        stores: bag,
+        registry: componentRegistry,
+      } as never) as never,
+    );
+    insert(app, band);
+    insert(app, space);
+    if (dock)
+      insert(
+        app,
+        RenderSchema({
+          node: dockFrame(entry as never, {
+            type: 'Column',
+            props: { id: 'content-dock', height: '100%' },
+            children: ['dock'],
+          }),
+          stores: bag,
+          registry: componentRegistry,
+        } as never) as never,
+      );
+    return [app, createComponent(EdgeLanes, {}), createComponent(PanelHost, {})];
+  };
+  const dispose = render(() => withShellStore(() => createComponent(Chrome, {})), root);
+  probeDisposers.unshift(dispose);
+  probeDisposers.push(() => {
+    root.remove();
+    window.history.replaceState({}, '', address);
+    setTemplatePanels(undefined);
+    if (dock) dockRegistry.remove(entry.id);
+    coverProbeShell = undefined;
+  });
+}
+
+/** A shell or layout store action on the cover probe's stores — `setLaneCollapsed('tree', true)`, … */
+function coverProbeAct(action: string, ...args: unknown[]): unknown {
+  const fn = (coverProbeShell as unknown as Record<string, (...a: unknown[]) => unknown> | undefined)?.[action];
+  return fn?.(...args);
+}
+
+/**
+ * Every leg of the cover–frame–surface triangle as it stands: the band the frame declares, whether
+ * chrome is covered, the mark the thread wears, the tier the surface reads, what went inert, and
+ * the surface's width — enough to tell "settled on the right side" from "still moving".
+ */
+function coverProbeState(): {
+  frame: number;
+  covered: boolean;
+  mark: string | null;
+  tier: string;
+  spaceW: number;
+  bandInert: boolean;
+  bandW: number;
+  viewInert: boolean;
+} {
+  const band = document.getElementById('probe-band') as HTMLElement | null;
+  const view = document.getElementById('probe-view') as HTMLElement | null;
+  /*
+    `closest('[inert]')`, not `el.inert`: the lane puts the row's *wrappers* out of reach, and a
+    `display: contents` wrapper is not the view itself — the property reads only the element's own
+    flag, where a person is kept out by any inert above them.
+  */
+  return {
+    frame: coverProbeShell?.appFrame().left ?? 0,
+    covered: chromeCovered(),
+    mark: document.getElementById('probe-thread')?.getAttribute(COVER_ATTR) ?? null,
+    tier: (document.getElementById('probe-tier')?.textContent ?? '').trim(),
+    spaceW: Math.round(document.getElementById('probe-space')?.getBoundingClientRect().width ?? 0),
+    bandInert: band ? band.closest('[inert]') !== null : false,
+    bandW: Math.round(band?.getBoundingClientRect().width ?? 0),
+    viewInert: view ? view.closest('[inert]') !== null : false,
+  };
 }
 
 /**
@@ -1705,6 +1978,9 @@ function leaveGuardPath(): string {
   dockProbeMoving,
   dockProbeGrow,
   dockProbeOpen,
+  coverProbe,
+  coverProbeAct,
+  coverProbeState,
   // The theme pipeline itself, for a probe of how an apply behaves.
   themeApi: { applyThemeVars, clearThemeVars, setDisplayPreferences, setThemeLive },
   themeDrag,
@@ -1745,6 +2021,7 @@ function leaveGuardPath(): string {
   paintAt,
   probeColor,
   focused,
+  focusedName,
   html,
   scenarios: Object.keys(scenarios),
 };

@@ -52,6 +52,8 @@ export interface PlatformEvents {
   /** The window came to the front again. */
   focus: FocusEvent;
   popstate: PopStateEvent;
+  /** The device came back onto a network. */
+  online: Event;
   keydown: KeyboardEvent;
   pointermove: PointerEvent;
   pointerup: PointerEvent;
@@ -104,6 +106,12 @@ export interface PlatformDocument {
    * whether there was one to bring, so a store waiting on something still being drawn can look again.
    */
   reveal(id: string, options?: { block?: 'start' | 'center' | 'end' | 'nearest' }): boolean;
+  /**
+   * Put focus inside an element the host registered with a store: on what it marks `aria-selected`,
+   * else on the first thing in it that takes focus. Answers whether anything took it — false while it
+   * is held `inert` or has nothing drawn yet, so a store waiting on it can look again.
+   */
+  focusInto(element: unknown): boolean;
   /**
    * Post a message to every embedded frame showing a page from one of `origins`, with that origin as
    * the target, so nothing else embedded hears it. Answers how many frames it reached.

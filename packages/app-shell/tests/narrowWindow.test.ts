@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { NARROW_WINDOW_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
-import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { APP_TIER, TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
@@ -34,7 +34,10 @@ describe.each(reactivityPorts)('layoutStore.narrowWindow under %s', (_name, make
     expect(narrowWindow()).toBe(false);
   });
 
-  it('is chrome-only state: the app chrome reads it, a space template answers to its surface', () => {
-    expect(TEMPLATE_SURFACE.layoutStore?.narrowWindow).toEqual({ group: 'chrome-only', kind: 'state' });
+  // The Coasys app's rail is a bar on a phone, and an installed app is not granted `chrome-only`.
+  it('is view state: an installed app’s own rail reads it, as the app chrome does', () => {
+    expect(TEMPLATE_SURFACE.layoutStore?.narrowWindow).toEqual({ group: 'view-state', kind: 'state' });
+    expect(APP_TIER).toContain('view-state');
+    expect(APP_TIER).not.toContain('chrome-only');
   });
 });

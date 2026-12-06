@@ -26,6 +26,7 @@ import { overlaySurfaceStyle } from '@shared/overlaySurface';
 import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
+import { provideTemplateSurface } from '@shared/registries/templateBag';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
 import {
   buildTemplateBag,
@@ -419,6 +420,8 @@ export function TemplateLayout(
     entirely correct, and never adapt.
   */
   const templateSurface = createSurface();
+  // Lent for the render sites this owner never reaches — a panel body draws under `PanelHost`'s.
+  onCleanup(provideTemplateSurface(templateSurface.surface));
 
   createEffect(() => {
     const td = stores.themeStore.activeTemplateTheme();

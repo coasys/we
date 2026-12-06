@@ -72,7 +72,7 @@ import {
   draftProblem,
   grantSpaces,
 } from '../../src/shared/botRows';
-import { custodyDevice, deviceRows, servingDevice } from '../../src/shared/identityRows';
+import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
 
@@ -2031,6 +2031,22 @@ const shellSettings = (scale?: number): Scenario => {
     routes: _routes,
     ...settings
   } = settingsTemplate as SchemaNode & { meta?: unknown; routes?: unknown };
+  /*
+    A router that moves, so a case can go from a phone's list to a page and back. Opened on Devices,
+    as a link into Settings would open it; the stand-in page is drawn whatever the path.
+  */
+  const [path, setPath] = createSignal('/devices');
+  const routeStore = {
+    params: {},
+    templateSegments: [],
+    get currentPath() {
+      return path();
+    },
+    get segments() {
+      return path().split('/').filter(Boolean);
+    },
+    navigate: (to: string) => setPath(to),
+  };
   return {
     node: {
       type: 'Column',
@@ -2040,7 +2056,15 @@ const shellSettings = (scale?: number): Scenario => {
         sidebar,
         {
           type: 'Column',
-          props: { id: 'settings-frame', position: 'absolute', top: '0', left: '80px', right: '0', bottom: '0' },
+          // Where the app's frame puts a shell view: beside the 80px rail, or under a phone's 56px bar.
+          props: {
+            id: 'settings-frame',
+            position: 'absolute',
+            top: windowWidth < 640 ? '56px' : '0',
+            left: windowWidth < 640 ? '0' : '80px',
+            right: '0',
+            bottom: '0',
+          },
           children: [
             {
               type: '$surface',
@@ -2056,12 +2080,51 @@ const shellSettings = (scale?: number): Scenario => {
       sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
       shellStore: { activeView: 'settings' },
       layoutStore: { panelMaximised: false, narrowWindow: windowWidth < 640 },
-      routeStore: { params: {}, currentPath: '/devices', segments: ['devices'], templateSegments: [] },
+      routeStore,
       templateStore: { brand: { name: 'WE' } },
       runtimeStore: { canManageAi: true, canManageApps: true },
       datasetStore: { marketplaceConfigured: false },
       appStore: { apps: [], appsWithWe: [], activeAppId: null },
       spaceStore: { mutedDids: [], currentSpace: { id: 'space-1' }, members: [], spaces: [] },
+    },
+  };
+};
+
+/**
+ * A space's settings panel, as a window of a given width shows it: on a phone covering the window
+ * (`PanelLane`'s `foldEmpty`), on a desktop in its 340px lane beside the space.
+ *
+ * The real `spaceSettingsPanel` over one space. Its sections read stores this harness does not
+ * mount, and what is measured is the frame around them: the tabs, or on a phone the list of
+ * sections and a section under Back. `scale` is the window's width, which `layoutStore.narrowWindow`
+ * answers to.
+ */
+const spaceSettingsPanelScenario = (scale?: number): Scenario => {
+  const windowWidth = scale ?? 1280;
+  return {
+    node: {
+      type: 'Column',
+      props: {
+        id: 'space-settings',
+        width: windowWidth < 640 ? '100%' : '340px',
+        height: '100vh',
+        overflow: 'hidden',
+        bg: 'chrome',
+      },
+      children: [{ type: '$surface', props: { height: '100%' }, children: [spaceSettingsPanel] }],
+    },
+    tables: {},
+    stores: {
+      shellStore: { spaceSettingsTab: 'about', spaceSettingsFocus: '' },
+      layoutStore: { narrowWindow: windowWidth < 640 },
+      datasetStore: { currentDataset: { id: 'space-1' } },
+      // Under their store names: the harness lends `shell.spaces` and `appearance.brand` from these.
+      spaceStore: {
+        spaces: [{ id: 'space-1', name: 'Club Business', kind: 'shared', canAdminister: false }],
+        spaceInvites: {},
+      },
+      templateStore: { brand: { name: 'WE' } },
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
     },
   };
 };
@@ -2460,7 +2523,7 @@ const coasysBar = (): Scenario => {
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
     },
   };
 };
@@ -2487,7 +2550,7 @@ const coasysCallBar = (live = true): Scenario => {
     tables: {},
     stores: {
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
         transcribe: {
@@ -2554,7 +2617,7 @@ const coasysFlowsPage = (): Scenario => {
         setParam: () => {},
         navigate: () => {},
       },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
       spaceStore: { currentSpace: { id: 'space-1', root: 'root' }, spacePath: '/space/s1' },
       workflowStore: {
         workflowsAvailable: true,
@@ -2622,7 +2685,7 @@ const coasysCallsPage = (): Scenario => {
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
-      shellStore: { collapsedLanes: [] },
+      layoutStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: [{ recordId: 'call-3', count: 2 }] },
         transcribe: { exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id) },
@@ -2652,6 +2715,11 @@ const coasysLockup = (): Scenario => {
   const band = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
     const n = node as Record<string, unknown>;
+    // A desktop's rail: on a phone the mark is the Menu button in a bar, which signing in does not
+    // fade onto from the sign-in screen's corner.
+    const props = n.props as { condition?: unknown; else?: unknown } | undefined;
+    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'layoutStore.narrowWindow' }))
+      return band(props?.else);
     if (Array.isArray(n.children) && n.children.some(isMark)) return structuredClone(n) as SchemaNode;
     for (const v of Object.values(n)) {
       const found = Array.isArray(v) ? v.map(band).find(Boolean) : band(v);
@@ -3114,7 +3182,7 @@ const devicesEncMismatch = (): Scenario => {
     keyId,
     addedSeq,
     revokedSeq: null,
-    label: thisDevice ? 'This computer' : `Device ${keyId}`,
+    label: thisDevice ? 'This computer' : UNNAMED_DEVICE,
     subtitle: `${keyId} · added at #${addedSeq}`,
     icon: thisDevice ? 'laptop' : 'key',
     thisDevice,
@@ -3655,7 +3723,7 @@ const coasysTreeSection = (): Scenario => ({
   node: { type: 'Column', props: { width: '100%', height: '500px', bg: 'chrome' }, children: [treeSection] },
   stores: {
     routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
-    shellStore: { collapsedLanes: [] },
+    layoutStore: { collapsedLanes: [] },
     spaceStore: {
       currentSpace: { name: 'Community', description: 'A space for the people building it.', id: 'space-1' },
       activeModules: [],
@@ -3694,6 +3762,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
   'shell:settings': shellSettings,
+  'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
   'coasys:tree-top': coasysTreeTop,
   'coasys:tree-section': coasysTreeSection,

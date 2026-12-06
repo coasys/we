@@ -479,6 +479,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       );
     if (judged.adds.brand) adds.push(`Its own name and look: it calls itself “${judged.adds.brand}”`);
     if (judged.adds.bootScreen) adds.push('Its own sign-in screen, around the app’s password field');
+    if (judged.adds.base) adds.push('Its own screens before sign-in, shown only in a build that includes this app');
     if (judged.adds.spaceGate) adds.push('Its own screen for a space you have not joined or set up yet');
 
     const recordTypes = judged.adds.recordTypes;

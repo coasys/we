@@ -751,6 +751,7 @@ export const neutralContractHost: ContractHostKit = {
       firstScreen: createFirstScreen({ signal: reactivity.signal }),
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
+      layoutHost: { chromeCovered: () => false },
       spaceHost: { signalOrder: createSignalOrder(reactivity) },
       close: () => {},
     };

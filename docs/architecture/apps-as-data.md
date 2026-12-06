@@ -25,6 +25,7 @@ data the host already understands.
 | `themes`                                | The same, for an app offering several looks, its default first. A bundle uses one or the other.             |
 | `brand`                                 | `{ name, mark?, wordmark?, about?, aboutPage? }`: what the app calls itself. See "Whitelabelling".          |
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
+| `base`                                  | A template with `meta.role: 'base'`: the app before a session. See "Before a session".                      |
 | `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
@@ -41,7 +42,7 @@ and the older host still reads it; a file claiming format 1 and carrying operati
 
 **What a bundle needs and what it can do are not in it.** `judgeBundle`
 (`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app and its pages at the app tier, its sign-in screen at the
-pre-sign-in tier, everything else at the space tier (see "What an installed app may do") — and validates its record types and its operations (against WE's vocabulary and those record types). A
+pre-sign-in tier, its screens before a session at the base tier, everything else at the space tier (see "What an installed app may do") — and validates its record types and its operations (against WE's vocabulary and those record types). A
 list an author writes is a claim; an install prompt shows only what the walk found.
 
 `bundles/` at the repository root holds the two checked in, the field guide and the tool library,
@@ -165,6 +166,64 @@ template — with its own router inside, so one page can hold sub-pages at paths
 - A built-in bundle's pages join the registries (`seedBundlePages`); an installed one's are written
   to the library with its other templates and removed with them. `templateStore.bundlePage` finds
   either, and `resolveShellView` asks it first.
+
+## Before a session
+
+An app can also say what a device shows before it has any backend: the first run (make an identity,
+link this device to one, bring one back from the 12 words), a phone joining an identity, the choice
+of where to connect, the offline state, and the identity's devices and security, read only. That is
+the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's is
+`packages/templates/cartridges/src/coasys/base.ts`.
+
+- **It reads `baseStore` alone.** No other store exists before a session. `judgeBundle` judges the
+  base at `BASE_TIER`, the host draws it with a bag cut to the same tier (`baseBag`), and
+  `realBundles.test.ts` fails a checked-in base that names any other store.
+- **`pnpm validate:schemas` judges it too**, since a deployment that edits its JSON meets no install
+  screen. Every bundle under `bundles/` has its `base` judged at `BASE_TIER` and its `bootScreen` at
+  `PRE_SIGN_IN_TIER` by the same code as `judgeBundle` (`preSessionIssues`), and a reference past the
+  tier is an error naming the bundle, the screen and the reference. An install only reports it.
+- **It never takes a secret.** Every door that needs one (`makeIdentity`, `linkIdentity`, `useWords`)
+  opens the host's own identity window: the custody service's window on a computer, the phone's
+  identity page on a phone. The base only says how the step ended.
+- **A desktop is signed in to first.** The custody service's steps run against the executor's agent,
+  which only a session makes or unlocks. Until it is unlocked (`BaseIdentitySource.signInFirst`) the
+  doors stay closed, `baseStore.signInFirst` says which of "Create account" and "Sign in" is due, and
+  `baseStore.signIn` goes there. A phone and a browser need neither.
+- **Only a built-in bundle's base is drawn.** An installed bundle is installed into a session, which
+  exists by then. The deployment's app (the first built-in bundle with an app, or `host.ui.app`) gives
+  the base; `deploymentBase` in `app-shell/src/frameworks/solid/base/BaseApp.tsx` finds it.
+
+**The host.** `BaseBoot` (same file) is what a host renders in place of WE's `App`. It takes a
+`BaseHost` (`app-shell/src/shared/platform/baseHost.ts`): what kind of device this is, its identity
+source, its own executor if it runs one, the places it can connect to, and the connector for each. Each
+host app brings its own, in its platform layer; the one both desktop shells use is the shell's
+(`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
+
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                       |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer (the account's servers: listed, not wired yet) |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect           |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                                 |
+
+The desktop's remote servers are bookkeeping only until coasys/we#428: they are listed, but choosing
+one refuses in words (`ServerNotConnectable`), because the desktop's one connector reaches this
+computer's executor with its own admin credential and must never be handed over for another place.
+
+**The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
+host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
+base's offline state with "Try again", not to the session's error screen. A deployment whose app has
+no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
+in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
+resumed rather than asked.
+
+**With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
+failure and the offline state, so those are never a blank page.
+
+`apps/we-web` is the web entry (the browser, and the phone app's WebView). The Electron and Tauri
+entries render the same `BaseBoot` with the desktop host. Which app is drawn before a session is the
+seed's choice, so no host app depends on any app's content or on another host app. Electron opens its window before its
+executor is up and reports the executor's state to it (`executor-state`, `executor-start`), so a
+failure to start is a screen with "Try again" rather than a dialog and a quit.
 
 ## Whitelabelling
 
@@ -293,6 +352,10 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
   records what it reaches.
 - **`PRE_SIGN_IN_TIER`** — an app's own sign-in screen: `session`, `appearance` and `navigation`,
   fixed, since what somebody agreed to is in their settings, which open only after sign-in.
+- **`BASE_TIER`** — an app's screens before a session (`base`): the sign-in screen's three, and
+  `keys` and `devices`, which those screens are for (the identity's recovery words and custody, and
+  its devices). Fixed for the same reason, and never `APP_TIER`, which assumes a session and grants
+  what such a screen has no business with (a space's administration, the library).
 
 Which tier is chosen by where the app came from, at the render site — never by anything the app says
 about itself. The library record it was read from says that: its `origin`. An app installed from the
