@@ -157,7 +157,7 @@ const spaces: SchemaNode = {
     condition: { $: `${pending}.needsSpace` },
     then: spaceChecklist([
       {
-        $: `count(${pending}.recordTypes) ? \`It adds \${join(${pending}.recordTypes, ', ')} and its sections to each space you tick, for everyone in it. They stay if you remove the app, because they hold what people make with it.\` : 'It adds its sections to each space you tick, for everyone in it.'`,
+        $: `count(${pending}.recordTypes) ? \`It adds \${join(${pending}.recordTypes, ', ')} and its views to each space you tick, for everyone in it. They stay if you remove the app, because they hold what people make with it.\` : 'It adds its sections to each space you tick, for everyone in it.'`,
       },
     ]),
   },

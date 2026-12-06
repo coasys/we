@@ -148,7 +148,7 @@ export interface BundleStore {
 interface SetUpSource {
   id: string;
   name: string;
-  sections: string[];
+  views: string[];
   recordTypes: BundleRecordType[];
   /** The workflows its records move through, installed after the record types they are about. */
   workflows: WorkflowDefinition[];
@@ -156,7 +156,7 @@ interface SetUpSource {
    * Whether its sections have to be copied into the space for everyone in it to have them. An installed
    * app's live in one person's library; a deployment's are built in for every member already.
    */
-  copySections: boolean;
+  copyViews: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -291,18 +291,18 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     ...seedBundlePieces.map((pieces) => ({
       id: pieces.bundleId,
       name: pieces.name,
-      sections: pieces.sections.map((section) => section.id),
+      views: pieces.views.map((view) => view.id),
       recordTypes: pieces.recordTypes,
       workflows: pieces.workflows,
-      copySections: false,
+      copyViews: false,
     })),
     ...installedList().map((entry) => ({
       id: entry.id,
       name: entry.name,
-      sections: entry.sections,
+      views: entry.views,
       recordTypes: entry.recordTypes,
       workflows: entry.workflows ?? [],
-      copySections: true,
+      copyViews: true,
     })),
   ];
 
@@ -323,21 +323,21 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       if (row.canAdminister === null) void deps.policyStore.governance(row.id).catch(() => undefined);
   });
 
-  const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'sections'> & { workflows?: unknown[] }) =>
-    source.recordTypes.length > 0 || source.sections.length > 0 || (source.workflows?.length ?? 0) > 0;
+  const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'views'> & { workflows?: unknown[] }) =>
+    source.recordTypes.length > 0 || source.views.length > 0 || (source.workflows?.length ?? 0) > 0;
 
   /**
    * Whether one space has what a bundle needs. Its sections switched on is the sign, since set-up
    * switches them on last; the space on screen also has its record types checked, which are loaded
    * for it and for no other.
    */
-  const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'sections'>, spaceId: string) => {
+  const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views'>, spaceId: string) => {
     const row = spacesYouRun().find((r) => r.id === spaceId);
     if (!row) return false;
     const views = spaceStore.spaceFeatures()[row.id]?.views ?? [];
     const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
-    if (!source.sections.every((id) => enabled.has(id))) return false;
-    if (spaceId !== datasetStore.currentDataset()?.id) return source.sections.length > 0;
+    if (!source.views.every((id) => enabled.has(id))) return false;
+    if (spaceId !== datasetStore.currentDataset()?.id) return source.views.length > 0;
     const shapes = new Set(shapeStore.spaceShapes().map((shape) => shape.name));
     return source.recordTypes.every((type) => shapes.has(type.name));
   };
@@ -367,13 +367,13 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   ]);
 
   /** What the list is about: the app being installed, or the one the picker was opened for. */
-  const subject = (): Pick<SetUpSource, 'recordTypes' | 'sections'> | null => {
+  const subject = (): Pick<SetUpSource, 'recordTypes' | 'views'> | null => {
     const request = pending();
     if (request) {
       const pieces = bundlePieces(request.bundle);
       return {
         recordTypes: request.bundle.recordTypes ?? [],
-        sections: pieces.sections.map((section) => section.id ?? ''),
+        views: pieces.views.map((view) => view.id ?? ''),
       };
     }
     const id = pickerFor();
@@ -463,8 +463,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       adds.push(
         `${plural(judged.adds.spaceTemplates.length, 'space template', 'space templates')}: ${named(judged.adds.spaceTemplates)}`,
       );
-    if (judged.adds.sections.length)
-      adds.push(`${plural(judged.adds.sections.length, 'section', 'sections')}: ${named(judged.adds.sections)}`);
+    if (judged.adds.views.length)
+      adds.push(`${plural(judged.adds.views.length, 'view', 'views')}: ${named(judged.adds.views)}`);
     if (judged.adds.pages.length)
       adds.push(`${plural(judged.adds.pages.length, 'page', 'pages')} of its own: ${named(judged.adds.pages)}`);
     if (judged.adds.themes.length)
@@ -509,7 +509,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         modulesNotInBuild: judged.modulesNotInBuild,
         weOnly: judged.weOnly ?? '',
         recordTypes,
-        needsSpace: recordTypes.length > 0 || judged.adds.sections.length > 0 || judged.adds.workflows.length > 0,
+        needsSpace: recordTypes.length > 0 || judged.adds.views.length > 0 || judged.adds.workflows.length > 0,
         display: bundle.display?.spaces ?? '',
       },
     });
@@ -552,7 +552,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
             }
           : template;
       await templateStore.writeLibraryTemplates(
-        [...(pieces.app ? [pieces.app] : []), ...pieces.shells, ...pieces.sections, ...pieces.pages].map(pointAtTheme),
+        [...(pieces.app ? [pieces.app] : []), ...pieces.spaceTemplates, ...pieces.views, ...pieces.pages].map(
+          pointAtTheme,
+        ),
         'bundle',
       );
 
@@ -575,9 +577,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       if (pieces.app) await templateStore.setAppTemplate(pieces.app.id);
       const unset = await setUpSpaces(bundle.id, spaces);
       /*
-        The sections a space was set up with are copies, so without this an update reached the
+        The views a space was set up with are copies, so without this an update reached the
         installer's own library and no one else: every other member of a space set up for the old
-        version went on seeing it. Copying the sections again is all an update needs — the record
+        version went on seeing it. Copying the views again is all an update needs — the record
         types are recognised by where they came from and left alone.
       */
       const source = sources().find((s) => s.id === bundle.id);
@@ -634,17 +636,17 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
   /*
     A section switched on is a section every member is shown, so every member has to have it: an
-    installed app's sections are copied into the space, as a space's own templates are stored. From
+    installed app's views are copied into the space, as a space's own templates are stored. From
     this agent's library, which holds the version they installed — so a set-up after an update, or
     the update itself, replaces the copy.
   */
   async function copySectionsInto(source: SetUpSource, spaceId: string): Promise<void> {
-    if (!source.copySections) return;
-    const wanted = new Set(source.sections);
-    const sections = templateStore
+    if (!source.copyViews) return;
+    const wanted = new Set(source.views);
+    const views = templateStore
       .allTemplates()
       .filter((template) => !template._fromSpace && wanted.has(template.id ?? ''));
-    if (sections.length) await templateStore.writeSpaceTemplates(sections, 'bundle', spaceId);
+    if (views.length) await templateStore.writeSpaceTemplates(views, 'bundle', spaceId);
   }
 
   /** Add a bundle's record types to one space this agent runs, copy its sections in, and switch them on. */
@@ -666,7 +668,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         await copySectionsInto(source, spaceId);
         const views = spaceStore.spaceFeatures()[spaceId]?.views ?? [];
         const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
-        for (const section of source.sections)
+        for (const section of source.views)
           if (!enabled.has(section)) await spaceStore.setViewEnabled(section, true, spaceId);
       },
     });

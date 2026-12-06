@@ -35,7 +35,7 @@ describe('the starting templates', () => {
 });
 
 describe('template_create', () => {
-  it('makes a shell in the person’s library by default, with the fields the app’s own save writes', async () => {
+  it('makes a space template in the person’s library by default, with the fields the app’s own save writes', async () => {
     const answer = await create({ name: 'Lending Desk', description: 'Borrow a drill', icon: 'wrench' });
     expect(answer.text).not.toMatch(/^Error/);
     expect(answer.text).toContain(TEMPLATE_READ);
@@ -91,7 +91,7 @@ describe('template_create', () => {
 
   it('refuses a role the template it forks is not', async () => {
     const answer = await create({ name: 'X', role: 'view' }, { record: asRecord(trelloTemplate as TemplateSchema) });
-    expect(answer.text).toMatch(/^Error: The template to start from is a shell/);
+    expect(answer.text).toMatch(/^Error: The template to start from is a space template/);
   });
 
   it('judges a whole schema as an edit is judged, and saves nothing it refuses', async () => {

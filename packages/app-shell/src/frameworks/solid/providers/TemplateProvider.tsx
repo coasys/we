@@ -10,7 +10,6 @@ import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
-import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '@shared/registries/sectionRoutes';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
   provideBuiltInBag,
@@ -27,6 +26,7 @@ import {
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
 } from '@shared/registries/templateSurface';
+import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
@@ -1090,7 +1090,7 @@ export default function TemplateProvider() {
     copied under another id is drawn as it is, with the template's. Declared before the memo below,
     which reads it as it is created.
   */
-  const grantedSection = (view: ResolvedView): ResolvedView =>
+  const grantedView = (view: ResolvedView): ResolvedView =>
     builtInViewGrants(view.id).length && view.schema === viewRegistry[view.id]
       ? {
           ...view,
@@ -1144,9 +1144,9 @@ export default function TemplateProvider() {
     */
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
-        expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
-          activeIds: ENABLED_SECTIONS,
-          notInSpace: noSectionsNode,
+        expandViewRoutes(routes, spaceStore.routableViews().map(grantedView), {
+          activeIds: ENABLED_VIEWS,
+          notInSpace: noViewsNode,
           notHere: notHereNode,
           extraRoutes: extras,
         }),

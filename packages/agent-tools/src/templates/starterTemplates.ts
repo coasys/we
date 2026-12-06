@@ -6,25 +6,25 @@
  * an agent's next step is to read it and patch it, and every node here is one it would otherwise
  * have to take out.
  *
- * - **shell**: a space's chrome — its sections down the side from `navigation.viewNav`, the section
- *   on screen beside them, and the marker the host expands into one route per section.
- * - **view**: one section, a heading and room under it.
+ * - **space**: a space template — its views down the side from `navigation.viewNav`, the view on
+ *   screen beside them, and the marker the host expands into one route per view.
+ * - **view**: one view, a heading and room under it.
  * - **app**: WE's own chrome placed as host parts, which is what an app is for. An app of somebody's
  *   own then moves them, leaves one out, or puts its own nodes beside them.
  */
 import { TEMPLATE_SCHEMA_VERSION, type TemplateSchema, VIEWS_MARKER } from '@we/schema-shared';
 
-export type TemplateRole = 'shell' | 'view' | 'app';
+export type TemplateRole = 'space' | 'view' | 'app';
 
-export const TEMPLATE_ROLES: TemplateRole[] = ['shell', 'view', 'app'];
+export const TEMPLATE_ROLES: TemplateRole[] = ['space', 'view', 'app'];
 
-/** What a template's `meta.role` says it is. Absent means shell. */
+/** What a template's `meta.role` says it is. Absent means a space template. */
 export function roleOfTemplate(template: { meta?: { role?: unknown } }): TemplateRole {
   const role = template.meta?.role;
-  return role === 'view' || role === 'app' ? role : 'shell';
+  return role === 'view' || role === 'app' ? role : 'space';
 }
 
-const shell = (): TemplateSchema => ({
+const space = (): TemplateSchema => ({
   schemaVersion: TEMPLATE_SCHEMA_VERSION,
   meta: { name: '', description: '', icon: '' },
   type: 'Column',
@@ -102,7 +102,7 @@ const app = (): TemplateSchema => ({
   ],
 });
 
-const STARTERS: Record<TemplateRole, () => TemplateSchema> = { shell, view, app };
+const STARTERS: Record<TemplateRole, () => TemplateSchema> = { space, view, app };
 
 /** A new template of `role`, called `name`. A view's heading says its name, and it suggests a segment. */
 export function starterTemplate(role: TemplateRole, name: string, segment: string): TemplateSchema {

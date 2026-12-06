@@ -564,7 +564,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     onScreen,
     writes,
   });
-  spaces.provideSectionSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
+  spaces.provideViewSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
 
   /*
     Who administers each space is the policy store's answer, and it is built after this store, over

@@ -125,9 +125,9 @@ export function createSpaceList(deps: SpaceListDeps) {
   /*
     Turning a section on in a new space, for the sections its app brings. The modules part decides
     what a section switch writes, and it reads the spaces this part holds — so it is built after
-    this one and lends the switch back through `provideSectionSwitch`, reached only at a create press.
+    this one and lends the switch back through `provideViewSwitch`, reached only at a create press.
   */
-  const sectionSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
+  const viewSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
 
   /*
     Going to a space, which the navigation part does — built after this one, so lent back through
@@ -385,8 +385,8 @@ export function createSpaceList(deps: SpaceListDeps) {
         pieces.recordTypes.length ? shapeStore.addRecordTypes(pieces.bundleId, pieces.recordTypes, spaceId) : [],
       installWorkflows: () => installBundleWorkflows(session.backendPorts()?.workflows, handle, pieces.workflows),
       finish: async () => {
-        for (const section of pieces.sections)
-          await sectionSwitch.need('SpaceStore: the section switch (provideSectionSwitch)')(section.id, spaceId);
+        for (const view of pieces.views)
+          await viewSwitch.need('SpaceStore: the view switch (provideViewSwitch)')(view.id, spaceId);
       },
     });
     if (problems.length) {
@@ -1298,7 +1298,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     rootOf,
     spaceRows,
     onRemoved,
-    provideSectionSwitch: sectionSwitch.provide,
+    provideViewSwitch: viewSwitch.provide,
     provideSpaceFocus: spaceFocus.provide,
     identityDomain,
   };

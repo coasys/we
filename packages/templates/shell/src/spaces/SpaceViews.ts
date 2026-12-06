@@ -35,7 +35,7 @@ import { onSpace } from './onSpace.ts';
  *
  * The other case needs nothing — a section the space does not have is under a heading that says so.
  */
-const sectionStatus: SchemaNode = {
+const viewStatus: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'view.enabled && !view.visible' },
@@ -47,7 +47,7 @@ const sectionStatus: SchemaNode = {
   },
 };
 
-const sectionRow: SchemaNode = {
+const viewRow: SchemaNode = {
   type: 'Row',
   props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
   children: [
@@ -121,7 +121,7 @@ const sectionRow: SchemaNode = {
               props: { variant: 'footnote', color: 'text-faint' },
               children: [{ $: 'view.description' }],
             },
-            sectionStatus,
+            viewStatus,
           ],
         },
       ],
@@ -185,7 +185,7 @@ const sectionRow: SchemaNode = {
 const draggableRow: SchemaNode = {
   type: 'div',
   props: { 'data-we-id': { $: 'view.id' }, style: { width: '100%' } },
-  children: [sectionRow],
+  children: [viewRow],
 };
 
 /**
@@ -200,12 +200,12 @@ const noSectionsNotice: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
-    { type: 'we-text', props: { variant: 'label' }, children: ['Sections'] },
+    { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
     {
       type: 'we-text',
       props: { variant: 'footnote', color: 'text-faint' },
       children: [
-        'The template this space uses arranges its own pages rather than drawing from a section list, so there is nothing to configure here.',
+        'The template this space uses arranges its own pages rather than drawing from a list of views, so there is nothing to configure here.',
       ],
     },
   ],
@@ -219,7 +219,7 @@ const sectionsCard: SchemaNode = {
       type: 'Column',
       props: { gap: '100' },
       children: [
-        { type: 'we-text', props: { variant: 'label' }, children: ['Sections'] },
+        { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
         {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-faint' },
@@ -272,7 +272,7 @@ const sectionsCard: SchemaNode = {
                 items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: false })' },
                 as: 'view',
               },
-              children: [sectionRow],
+              children: [viewRow],
             },
           ],
         },
@@ -281,10 +281,10 @@ const sectionsCard: SchemaNode = {
   ],
 };
 
-export const spaceSectionsSection: SchemaNode = {
+export const spaceViewsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'spaceStore.spaceFeatures[space.id].usesSections' },
+    condition: { $: 'spaceStore.spaceFeatures[space.id].usesViews' },
     then: sectionsCard,
     else: noSectionsNotice,
   },

@@ -194,7 +194,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
       settings: {
         appTemplateId: 'lure',
         installedBundles: [
-          { id: 'theirs', templates: [], sections: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
+          { id: 'theirs', templates: [], views: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
         ],
       },
     });

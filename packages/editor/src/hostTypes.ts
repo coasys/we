@@ -398,12 +398,12 @@ export interface OwnersPort {
  * seen. The host decides which sections may be; the editor decides when to go in and come out.
  */
 export interface EditTargetsPort {
-  /** The section being edited in place, or null while it is the template on screen. */
-  section: () => { id: string; name: string } | null;
+  /** The view being edited in place, or null while it is the template on screen. */
+  view: () => { id: string; name: string } | null;
   /** Whether a section the shell draws can be edited where it is — one the agent may change. */
-  canEditSection: (id: string) => boolean;
+  canEditView: (id: string) => boolean;
   /** Edit that section in place. False when it cannot be. */
-  enterSection: (id: string) => boolean;
+  enterView: (id: string) => boolean;
   /** The app being edited — the chrome around every space — or null while it is not. */
   app?: () => { name: string } | null;
   /** Edit the app the agent is in, where it is drawn. False when this host has no app to edit. */
@@ -436,7 +436,7 @@ export interface EditorHost {
  */
 export type EditTarget =
   | { kind: 'screen' }
-  | { kind: 'section'; id: string; name: string; draft: TemplateSchema }
+  | { kind: 'view'; id: string; name: string; draft: TemplateSchema }
   /** The app around every space — its working copy is what the chrome is drawn from while edited. */
   | { kind: 'app'; draft: TemplateSchema };
 
@@ -452,7 +452,7 @@ export interface EditTargetPort {
   /** What is being edited. */
   target: () => EditTarget;
   /** Edit a section where its shell draws it, from the template the shell draws it from. */
-  enterSection: (id: string, saved: TemplateSchema) => void;
+  enterView: (id: string, saved: TemplateSchema) => void;
   /** Edit the app the agent is in, where it is drawn: around everything. */
   enterApp: (saved: TemplateSchema) => void;
   /** Back to the template on screen. A section's working copy is dropped; its edits are saved already. */

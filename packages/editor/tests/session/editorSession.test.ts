@@ -86,7 +86,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     // A plain edit target: the template on screen, or the app's working copy.
     const edit: EditTargetPort = {
       target,
-      enterSection: (id, saved) => setTarget({ kind: 'section', id, name: id, draft: saved }),
+      enterView: (id, saved) => setTarget({ kind: 'view', id, name: id, draft: saved }),
       enterApp: (saved) => setTarget({ kind: 'app', draft: saved }),
       leave: () => setTarget({ kind: 'screen' }),
       template: () => {

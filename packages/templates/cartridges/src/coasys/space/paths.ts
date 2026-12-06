@@ -76,7 +76,7 @@ export const dnaPage = (focus: string): SchemaProp => ({
   args: [{ $: "navigation.spacePath + '/dna'" }, { $: `{ query: { ${DNA_PARAM}: ${focus} } }` }],
 });
 
-/** The inspector's panel id, as the space declares it — see `shell.ts`. */
+/** The inspector's panel id, as the space declares it — see `template.ts`. */
 export const INSPECTOR_PANEL = 'inspector';
 
 /**

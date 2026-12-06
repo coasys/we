@@ -43,16 +43,16 @@ import type { ToastLook } from '@we/components/solid';
 import { ToastContainer, toastService } from '@we/components/solid';
 import {
   CopiedPartNote,
-  EditingSectionBar,
+  EditingViewBar,
   EditorHostProvider,
   EditorOverlay,
   EditTargetSwitch,
   OwnerCard,
   PartCard,
   PartsPalette,
-  SectionOnItsOwnBar,
   SuppliedPanelNote,
   ThemePanel,
+  ViewOnItsOwnBar,
 } from '@we/editor';
 import { solidReactivity } from '@we/reactivity-solid';
 import {
@@ -739,7 +739,7 @@ function editorProbe(): void {
     ],
   };
   const [selected, setSelected] = createSignal<string | null>(null);
-  const [editingSection, setEditingSection] = createSignal<{ id: string; name: string } | null>(null);
+  const [editingView, setEditingView] = createSignal<{ id: string; name: string } | null>(null);
   const [editingApp, setEditingApp] = createSignal(false);
   const appTemplate = {
     id: 'my-app',
@@ -790,17 +790,17 @@ function editorProbe(): void {
     // The template being edited: the one on screen, or the About section once it is gone into.
     template: {
       get currentTemplate() {
-        return editingApp() ? appTemplate : editingSection() ? aboutSection : template;
+        return editingApp() ? appTemplate : editingView() ? aboutSection : template;
       },
       updateTemplate: () => record('__probeUpdated', true),
     },
     // About is a section this agent may change, so a press can go into it and edit it where it is.
     targets: {
-      section: editingSection,
-      canEditSection: (id: string) => id === 'about',
-      enterSection: (id: string) => {
-        setEditingSection({ id, name: 'About' });
-        record('__probeTarget', `section:${id}`);
+      view: editingView,
+      canEditView: (id: string) => id === 'about',
+      enterView: (id: string) => {
+        setEditingView({ id, name: 'About' });
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: () => (editingApp() ? { name: 'My app' } : null),
@@ -810,8 +810,8 @@ function editorProbe(): void {
         return true;
       },
       leave: () => {
-        if (editingSection() || editingApp()) record('__probeTarget', 'screen');
-        setEditingSection(null);
+        if (editingView() || editingApp()) record('__probeTarget', 'screen');
+        setEditingView(null);
         setEditingApp(false);
       },
     },
@@ -918,11 +918,11 @@ function ownerCardProbe(
   const [barApp, setBarApp] = createSignal<{ name: string } | null>(null);
   const host = {
     targets: {
-      section: () => null,
+      view: () => null,
       // Only the copy, and only where the shell draws it so it can be edited in place.
-      canEditSection: (id: string) => kind === 'view-editable' && id === 'about-yours',
-      enterSection: (id: string) => {
-        record('__probeTarget', `section:${id}`);
+      canEditView: (id: string) => kind === 'view-editable' && id === 'about-yours',
+      enterView: (id: string) => {
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: barApp,
@@ -1049,9 +1049,9 @@ function ownerCardProbe(
               if (kind === 'arranged' || kind === 'arranged-placed')
                 return createComponent(SuppliedPanelNote, { nodeId: 'bbbbbbbbbb' });
               if (kind.startsWith('copied-')) return createComponent(CopiedPartNote, { nodeId: 'vvvvvvvvvv' });
-              if (kind === 'section-alone') return createComponent(SectionOnItsOwnBar, {});
+              if (kind === 'section-alone') return createComponent(ViewOnItsOwnBar, {});
               if (kind === 'targets')
-                return [createComponent(EditTargetSwitch, {}), createComponent(EditingSectionBar, {})];
+                return [createComponent(EditTargetSwitch, {}), createComponent(EditingViewBar, {})];
               if (kind === 'part-node')
                 return createComponent(OwnerCard, {
                   owner: {

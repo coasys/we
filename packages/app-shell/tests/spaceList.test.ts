@@ -18,7 +18,7 @@ const NO_DETAILS = () => ({
   canAdminister: false,
   modules: [],
   views: [],
-  usesSections: true,
+  usesViews: true,
   templateOverride: '',
   themeOverride: '',
 });

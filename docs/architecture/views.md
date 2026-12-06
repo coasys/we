@@ -1,18 +1,19 @@
-# Views — a space's sections, as their own unit
+# Views — the swappable parts of a space, as their own unit
 
-A **view** is a template that renders one section of a space rather than the whole interface.
-A **shell** is a template that owns the chrome, the arrangement and the route table, and says where
-its sections go. Both are `TemplateSchema`; `meta.role` is the difference, and absent means shell.
+A **view** is a template that renders one part of a space rather than the whole interface.
+A **space template** owns the chrome, the arrangement and the route table, and says where its views
+go. Both are `TemplateSchema`; `meta.role` (`'space'` or `'view'`) is the difference, and absent
+means a space template.
 
 ## Why this exists
 
-Sections used to be routes hardcoded inside the shell template, listed twice — once as a `routes`
+Views used to be routes hardcoded inside the space template, listed twice — once as a `routes`
 array and once as the nav strip beside it. That had two costs, and the first had already happened:
 
 - **The two lists drift.** The default template's header layout listed About and Settings with Flux
   commented out; its sidebar layout listed Flux and neither of the other two. One template, two
   ideas of what a space contains.
-- **A section is not forkable.** Wanting a seventh one meant forking the entire shell, and every
+- **A view is not forkable.** Wanting a seventh one meant forking the entire space template, and every
   later improvement to it arrived as a merge conflict. The thing people wanted to change was one
   page; the smallest thing they could fork was the whole interface.
 
@@ -27,34 +28,34 @@ The same shape modules already use, one tier up:
 | Layer      | Where                         | Who decides                   | Semantics                                                |
 | ---------- | ----------------------------- | ----------------------------- | -------------------------------------------------------- |
 | Deployment | `we-seed.json`'s `views` list | whoever builds the app        | which views exist at all; **order is the default order** |
-| Community  | `Space.enabledViews`          | whoever administers the space | which sections this space _has_, and in what order       |
+| Community  | `Space.enabledViews`          | whoever administers the space | which views this space _has_, and in what order          |
 | Agent      | `SpacePreference.hiddenViews` | each member, privately        | which of those they bother to see                        |
 
 Two rules carry across from modules, and both exist because of what their opposite would do:
 
 - **Unset means "not decided", never "none".** Every space predating views has no stored list, so
   reading empty as "none" would land as every existing space losing every tab.
-- **The agent layer holds exclusions, not inclusions.** A section the community adds later shows up,
+- **The agent layer holds exclusions, not inclusions.** A view the community adds later shows up,
   because silence about a view is "no opinion" rather than "no".
 
 One rule deliberately does _not_ carry across. `activeModules` intersects an "installed by me" layer;
-`spaceViews` has no such layer. A module is a capability an agent chooses to run, while a section is
+`spaceViews` has no such layer. A module is a capability an agent chooses to run, while a view is
 part of what the space _is_ — and if a missing personal install could remove one, two members
 opening the same URL would disagree about whether it exists.
 
-## How a shell places its sections
+## How a space template places its views
 
 ```ts
 routes: [{ path: VIEWS_MARKER }]; // '$views'
 ```
 
-`expandViewRoutes` replaces the marker with one route per resolved section, at `/<segment>`, plus the
-index redirect. The redirect comes from the expansion rather than from the shell on purpose: it has
-to follow the list, or a community that turns off whichever section their shell happened to name
+`expandViewRoutes` replaces the marker with one route per resolved view, at `/<segment>`, plus the
+index redirect. The redirect comes from the expansion rather than from the space template on purpose: it has
+to follow the list, or a community that turns off whichever view their space template happened to name
 lands on a 404 in their own space.
 
-A shell may have no marker at all — the showcase templates don't, and a Discord-shaped space having
-channels rather than sections is a design rather than an omission. `usesSections` on each row of
+A space template may have no marker at all — the showcase templates don't, and a Discord-shaped space having
+channels rather than views is a design rather than an omission. `usesViews` on each row of
 `shell.spaces` reports this so the settings page explains instead of offering switches nothing reads.
 
 The expansion happens once in `TemplateProvider`, before `buildRoutes`, so everything downstream —
@@ -63,12 +64,12 @@ about views.
 
 ## Segments
 
-`meta.segment` is the view's **suggestion**. The space's section list is what actually pairs a view
+`meta.segment` is the view's **suggestion**. The space's view list is what actually pairs a view
 with a segment, so two views can offer the same default and a community can put either at `/cards`.
 
 Duplicates resolve first-come; the loser falls back to its id, which is unique by construction.
 Renaming silently beats the alternative — a duplicate path makes the router match whichever route it
-reaches first, so one of the two sections would be unreachable with nothing on screen to say which,
+reaches first, so one of the two views would be unreachable with nothing on screen to say which,
 or why.
 
 Segments are in the URL, so changing one breaks every link anyone has shared. Treat them as stable.
@@ -80,7 +81,7 @@ versioning. `Template.role` is a queryable mirror of `meta.role`, written at eve
 site the way `Template.themeId` mirrors `meta.themeId` — a marketplace listing cannot filter on a
 field it would have to parse every record to read.
 
-**Absent means shell**, so the templates shelf asks for `role: { not: 'view' }`. Asking for `'shell'`
+**Absent means a space template**, so the templates shelf asks for `role: { not: 'view' }`. Asking for `'space'`
 would empty it of everything published before this existed.
 
 They get separate shelves because they answer different questions. "What should this space look
@@ -89,7 +90,7 @@ like" and "what should this space have in it" are not alternatives.
 ## What a view may assume
 
 That it renders somewhere inside a space, and nothing else. Not what surrounds it, not which segment
-it was given, not which other sections exist. A view that reaches for its neighbours is a shell that
+it was given, not which other views exist. A view that reaches for its neighbours is a space template that
 has not admitted it.
 
 Views run at the **space tier** of [`templateSurface.ts`](../../packages/app-shell/src/shared/registries/templateSurface.ts),
@@ -105,33 +106,33 @@ Both are paid, and both are the kind of thing that would otherwise fail silently
   exists solely to give the walk a starting point. A view installed from a marketplace is beyond it
   by definition, and is validated at install instead.
 - **Module requirements.** `spaceStore.requiredModules` derives dependencies by walking the schema,
-  and now walks the shell _plus_ every resolved view. Missed, `missingModules` would stop reporting a
+  and now walks the space template _plus_ every resolved view. Missed, `missingModules` would stop reporting a
   real gap and — worse — the guard in `setModuleInstalled` would stop refusing, so uninstalling the
-  globe module while a space had the globe section on would succeed and that section would render
+  globe module while a space had the globe view on would succeed and that view would render
   nothing.
 
-## Editing a section where its shell draws it
+## Editing a view where its space template draws it
 
-A section the agent may change — a stored copy, not a built-in or a module's, and, for a space's own,
+A view the agent may change — a stored copy, not a built-in or a module's, and, for a space's own,
 only for whoever runs the space — is edited in place: the first press in visual mode selects the
-section whole, and a second press (or one with the modifier) makes it the editor's **edit target**
-(`stores/editTarget.ts`). The session then edits a working copy of the section
-(`shared/templateDrafts.ts`, a live document the renderer lends — `shared/liveTemplate.ts`), which the space store's available views (`shared/stores/space/modules.ts`) prefer while it is open, so the shell
-draws each edit where it will be seen. One thing is edited at a time: while the section is the
+view whole, and a second press (or one with the modifier) makes it the editor's **edit target**
+(`stores/editTarget.ts`). The session then edits a working copy of the view
+(`shared/templateDrafts.ts`, a live document the renderer lends — `shared/liveTemplate.ts`), which the space store's available views (`shared/stores/space/modules.ts`) prefer while it is open, so the space template
+draws each edit where it will be seen. One thing is edited at a time: while the view is the
 target nothing outside it lights up, and a press outside it only comes back out, selecting nothing.
-Escape at its top and Done come back out too. A built-in section is copied first ("Make your own
+Escape at its top and Done come back out too. A built-in view is copied first ("Make your own
 copy"), and copying goes straight into editing the copy where it is drawn, as forking a template
 opens the fork.
 
 ## A record's own page
 
-The host mounts a page for one record beside a shell's sections, at `/record/:entity?id=…`. It used
+The host mounts a page for one record beside a space template's views, at `/record/:entity?id=…`. It used
 to be the generic `RecordPage` for everything, drawn from the model's declaration. Which view draws a
 record is now decided in rungs, most specific first (`schema-system/shared/src/recordViews.ts`):
 
 1. **The template's own map**, `meta.recordViews`: `'Entity'` or `'Entity:kind'` to a view node of
    the template's, or to the id of a view available here. These nodes are the template's, judged and
-   drawn with it, and never sections a space switches on.
+   drawn with it, and never views a space switches on.
 2. **Any view available here that says what it draws**, `meta.draws: { entity, kind? }` — one a
    module, a bundle or the space brings.
 3. **The generic page.**
@@ -155,4 +156,4 @@ the first two; not yet.
 | The three layers, wired         | `packages/app-shell/src/shared/stores/space/modules.ts` (`spaceStore.spaceViews` / `viewNav`; the community's list written by `core.setViewEnabled` / `core.reorderViews`) |
 | Built-in views                  | `packages/templates/views/`                                                                                                                                                |
 | Which ones this build ships     | `we-seed.json`'s `views` → `bundledViews.generated.ts`                                                                                                                     |
-| Configuring them                | Settings → Spaces & data → a space → Sections                                                                                                                              |
+| Configuring them                | Settings → Spaces & data → a space → Views                                                                                                                                 |

@@ -88,10 +88,10 @@ The ROOT node carries two more, and both are required:
   reads, before anything else, rather than rendering part of it. Write 1.
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
-  keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
+  keys: role: 'view' for a view rather than a space template (absent means a space template; 'page' is an app's own
   page, which only a bundle brings and which opens with shell.openView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
-  chromeReserve for a band the shell pins over the content. A root node without meta is refused.
+  chromeReserve for a band the space template pins over the content. A root node without meta is refused.
 
 - meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
   a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
