@@ -6,7 +6,7 @@
     {
       "id": "interface",
       "label": "Interface",
-      "description": "Any renderer. Depends only on the core, never on identity and sync."
+      "description": "Any renderer. Depends only on the shared centre, the data core and behaviour, never on identity and sync."
     }
   ],
   "specs": [
@@ -95,10 +95,11 @@
       "file": "host-contracts/README.md",
       "status": "1.1",
       "summary": "The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and what is host-only.",
-      "buildsOn": ["template", "operations"],
+      "buildsOn": ["template", "operations", "workflows"],
       "takes": {
         "template": "Who reads and calls a contract: a template's expressions and actions, under the template's capability groups and gesture rules.",
-        "operations": "Where a contract's action writes records, whether a template may call it is the operation's own grant."
+        "operations": "Where a contract's action writes records, whether a template may call it is the operation's own grant.",
+        "workflows": "What the workflows contract reports and acts on: a space's workflows, where each record stands in them, and the moves it asks for, as Workflows defines them."
       },
       "reuses": ["json"]
     },
@@ -109,9 +110,11 @@
       "file": "host-functions/catalogs.md",
       "status": "Each catalog 0.1",
       "summary": "The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.",
-      "buildsOn": ["template"],
+      "buildsOn": ["template", "workflows", "policy"],
       "takes": {
-        "template": "Where its functions are called: a template's expressions call them by name, once the template names the catalog in meta.requires."
+        "template": "Where its functions are called: a template's expressions call them by name, once the template names the catalog in meta.requires.",
+        "workflows": "What the requirements catalog reads and writes: workflow definitions, their states and what entering one requires.",
+        "policy": "What the permissions catalog judges: whether a person may take an action under the space's policy, the judgement Policy defines."
       },
       "reuses": ["json"]
     },

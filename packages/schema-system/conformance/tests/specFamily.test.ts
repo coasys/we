@@ -8,8 +8,8 @@
  * - a spec's `reuses` names exactly the standards its "Reuses" section links to, and every spec of the
  *   family that section links to is among its `buildsOn`;
  * - a spec builds only on specs its own files link to, never in a cycle, and never on a layer the
- *   README says it must not depend on: the data core on nothing above it, the interface on nothing in
- *   behaviour;
+ *   README says it must not depend on: the data core on nothing above it, the interface on the shared
+ *   centre (the data core and behaviour) and nothing else;
  * - each spec says what it takes from every spec it builds on (`takes`), and of no other.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -153,7 +153,7 @@ describe('docs/spec/family.json', () => {
     const below: Record<string, string[]> = {
       'data core': ['data core'],
       behaviour: ['data core', 'behaviour'],
-      interface: ['data core', 'interface'],
+      interface: ['data core', 'behaviour', 'interface'],
     };
     for (const spec of family.specs) {
       for (const id of spec.buildsOn) {

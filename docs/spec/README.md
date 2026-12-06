@@ -44,8 +44,9 @@ EXISTING STANDARDS (cited, never rewritten)
 - **The data core and behaviour are the shared centre.** They are the specs every engine
   implements: an interface engine and a data engine meet there, and depend on
   each other only through them.
-- **The interface and the identity and sync layer never depend on each other**, only on the core. A template
-  needs no identity system or network; a data engine needs no renderer. Each can be adopted alone.
+- **The interface and the identity and sync layer never depend on each other**, only on the shared
+  centre. A template needs no identity system or network; a data engine needs no renderer. Each can be
+  adopted alone.
 - **A bridge connects a system that is not an engine**: a database, another network, a peer-to-peer
   application. Written once, as a mapping and a small driver, it runs in every engine that implements
   the family, so the same system is never mapped twice.
