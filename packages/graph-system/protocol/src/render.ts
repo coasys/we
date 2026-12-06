@@ -286,6 +286,12 @@ export type GraphEvent =
    */
   | { type: 'canvasDoubleClick'; at: Point }
   /**
+   * A click that landed on nothing: no card, no line. Emitted by `select`, beside the selection it
+   * clears; separate because a selection already empty clears nothing and says nothing, and a reader
+   * who pressed a line and then the background still means "put that away".
+   */
+  | { type: 'canvasClick'; at: Point }
+  /**
    * The user dragged a card to somewhere else in a hierarchy.
    *
    * Intent, never a mutation — the same rule `edgeCreate` follows, and for a stronger version of the

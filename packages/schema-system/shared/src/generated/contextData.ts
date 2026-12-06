@@ -1290,6 +1290,7 @@ export const contextData: ContextData = {
           optional: true,
         },
         { name: 'onCanvasDoubleClick', type: '((payload: { x: number; y: number; }) => void)', optional: true },
+        { name: 'onCanvasClick', type: '((payload: { x: number; y: number; }) => void)', optional: true },
         { name: 'onSelectionChange', type: '((ids: string[]) => void)', optional: true },
         {
           name: 'onNodeDragEnd',

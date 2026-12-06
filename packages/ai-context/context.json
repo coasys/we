@@ -3722,6 +3722,11 @@
           "optional": true
         },
         {
+          "name": "onCanvasClick",
+          "type": "((payload: { x: number; y: number; }) => void)",
+          "optional": true
+        },
+        {
           "name": "onSelectionChange",
           "type": "((ids: string[]) => void)",
           "optional": true

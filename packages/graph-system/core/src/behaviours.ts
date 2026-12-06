@@ -239,6 +239,7 @@ export function selectBehaviour(rawOptions?: Record<string, unknown>): Behaviour
           return true;
         }
         ctx.select([]);
+        ctx.emit({ type: 'canvasClick', at: ctx.toWorld(input.at) });
         return;
       }
       ctx.select([id], input.shiftKey ? 'toggle' : 'replace');

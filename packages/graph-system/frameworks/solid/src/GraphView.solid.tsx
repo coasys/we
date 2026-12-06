@@ -699,6 +699,9 @@ export function GraphView(props: GraphViewProps) {
         case 'canvasDoubleClick':
           props.onCanvasDoubleClick?.({ x: event.at.x, y: event.at.y });
           break;
+        case 'canvasClick':
+          props.onCanvasClick?.({ x: event.at.x, y: event.at.y });
+          break;
         case 'selectionChange':
           // Not while `focus` is selecting: the interface asked for this selection, and hearing it
           // back is an echo — a harmful one when a line is chosen, since clearing the node selection

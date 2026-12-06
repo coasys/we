@@ -544,6 +544,16 @@ describe('pan-zoom and select, in both orders', () => {
     expect(selections).toEqual([[]]);
   });
 
+  it('says a click landed on nothing, even when there was no selection to clear', () => {
+    const { ctx } = harness();
+    const behaviours = [selectBehaviour(), panZoomBehaviour()];
+
+    dispatchPointer(behaviours, 'onPointerDown', background, ctx);
+    dispatchPointer(behaviours, 'onPointerUp', background, ctx);
+
+    expect(ctx.emit).toHaveBeenCalledWith({ type: 'canvasClick', at: { x: 10, y: 10 } });
+  });
+
   it('clears nothing when pan-zoom comes first', () => {
     // The regression, pinned: pan-zoom claims the press, `select` never records that one began, and
     // its release handler has nothing to compare against.

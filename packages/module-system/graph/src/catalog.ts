@@ -575,7 +575,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'select',
       category: 'behaviour',
       description:
-        'Click to select, shift-click to extend, background to clear. Emits onNodeClick, and onSelectionChange with an empty list when a background click clears it. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
+        'Click to select, shift-click to extend, background to clear. Emits onNodeClick and onEdgeClick; on the background, onSelectionChange with an empty list when it clears one, and onCanvasClick always. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
     },
     {
       id: 'marquee-select',
