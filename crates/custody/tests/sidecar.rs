@@ -60,3 +60,13 @@ fn the_sidecar_refuses_to_start_without_a_credential() {
         .unwrap();
     assert_eq!(status.code(), Some(2));
 }
+
+/// The acceptance world tells the harness build from the shipped one by this line in the binary
+/// (`tests/acceptance/src/world/checkout.ts`), so a build without the feature must not hold it.
+#[test]
+fn only_the_harness_build_holds_the_line_that_names_it() {
+    let binary = std::fs::read(env!("CARGO_BIN_EXE_we-custody")).unwrap();
+    let marker: &[u8] = b"the harness build: custody items in memory";
+    let held = binary.windows(marker.len()).any(|w| w == marker);
+    assert_eq!(held, cfg!(feature = "harness"));
+}
