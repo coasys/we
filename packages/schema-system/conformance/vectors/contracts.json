@@ -6326,6 +6326,9 @@
           "type": "string",
           "default": ""
         },
+        "slotViews": {
+          "type": "json"
+        },
         "taskWorkflowRule": {
           "type": "string",
           "default": ""

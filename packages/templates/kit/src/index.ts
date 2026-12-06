@@ -196,3 +196,4 @@ export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
 export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
+export { viewSwitcher } from './we/viewSwitcher.ts';

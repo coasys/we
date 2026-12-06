@@ -5238,6 +5238,12 @@
           "required": false
         },
         {
+          "name": "slotViews",
+          "type": "json",
+          "predicate": "we://slot_views",
+          "required": false
+        },
+        {
           "name": "extractionTargets",
           "type": "json",
           "predicate": "we://extraction_targets",
@@ -8451,6 +8457,9 @@
         "enabledViewIds": {
           "type": "array"
         },
+        "viewSlots": {
+          "type": "array"
+        },
         "sharingOptions": {
           "type": "array"
         },
@@ -8508,7 +8517,8 @@
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
         "spaceModuleSettings": "space-settings",
-        "starterChoices": "space-admin"
+        "starterChoices": "space-admin",
+        "viewSlots": "navigation"
       },
       "destructive": ["removeSpace"],
       "needsArgs": [
@@ -12457,6 +12467,36 @@
       "effects": {
         "entities": {
           "SignalType": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setSlotView",
+      "description": "Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.",
+      "params": {
+        "space": {
+          "type": "string",
+          "required": true,
+          "description": "The space record’s id."
+        },
+        "slot": {
+          "type": "string",
+          "required": true,
+          "description": "The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record."
+        },
+        "view": {
+          "type": "string",
+          "required": true,
+          "description": "The view’s id; empty clears the choice."
+        }
+      },
+      "returns": true,
+      "effects": {
+        "entities": {
+          "Space": ["edit"]
         },
         "categories": {},
         "bulk": false,

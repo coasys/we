@@ -2,7 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS, canvasPane } from './canvas.ts';
-import { IN_CANVAS, INSPECTOR_PANEL } from './paths.ts';
+import { IN_CANVAS, INSPECTOR_PANEL, VIEW_PARAM, viewSlot } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -74,19 +74,27 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
       {
         id: INSPECTOR_PANEL,
-        node: (() => {
-          const panel = inspectorPanel({
-            call: { $: CALL },
-            empty: 'Choose something in the tree, or on the canvas, to look inside it.',
-            close: CLOSE_INSPECTOR,
-            workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
-            // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
-            deleteRecords: canvasDelete(CANVAS),
-          });
-          // The landmarks bound in the panel's own scope, so that delete can name the canvas; only the
-          // canvas pane bound them, and from here the key read as `canvas:` with no canvas.
-          return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
-        })(),
+        // A slot for any record: a view drawing one kind of record can stand in for the kit's
+        // inspector while that kind is chosen. See `viewSlot`.
+        node: viewSlot(
+          'inspector',
+          'Inspector',
+          { subject: 'record' },
+          "{ type: 'record', entity: navigation.params.cardType, id: navigation.params.card }",
+          (() => {
+            const panel = inspectorPanel({
+              call: { $: CALL },
+              empty: 'Choose something in the tree, or on the canvas, to look inside it.',
+              close: CLOSE_INSPECTOR,
+              workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+              // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
+              deleteRecords: canvasDelete(CANVAS),
+            });
+            // The landmarks bound in the panel's own scope, so that delete can name the canvas; only the
+            // canvas pane bound them, and from here the key read as `canvas:` with no canvas.
+            return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
+          })(),
+        ),
         title: 'Inspector',
         home: 'inspector',
         snap: 'right',
@@ -116,6 +124,8 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
     ],
     recordViews: { 'CollectionBlock:call': callPage },
+    // Page or Canvas is how the space is being looked at, so it comes along wherever the tree goes.
+    keepParams: [VIEW_PARAM],
   },
   type: 'Row',
   props: { bg: 'page', width: '100%', height: '100%' },
