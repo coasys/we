@@ -92,7 +92,7 @@
     },
     {
       "id": "template",
-      "title": "Template format, core",
+      "title": "Templates",
       "layer": "interface",
       "file": "template/README.md",
       "status": "1.1",
