@@ -80,6 +80,11 @@ export interface Scenario {
    */
   registry?: 'chrome';
   /**
+   * The app's own stores, for a component that reads them through `useStore` rather than the template
+   * bag: the graph view, which reaches for datasets, layout and records as the app composes them.
+   */
+  hostStores?: Record<string, unknown>;
+  /**
    * What a profiled interaction can do to this scenario beyond writing a row — for a surface whose
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
@@ -2370,6 +2375,64 @@ const coasysCallBar = (live = true): Scenario => {
  * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
  * records going through it, the second chosen (`?card=`) as a row under Active flows chooses it.
  */
+/** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
+const coasysSpecMap = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const find = (node: unknown): SchemaNode | undefined => {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as Record<string, unknown>;
+    if (n.id === 'specs' && (n.meta as { role?: string } | undefined)?.role === 'page')
+      return structuredClone(n) as SchemaNode;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const page = find(coasysBundle)!;
+  return {
+    node: { type: 'Column', theme: glow, props: { width: '100%', height: '900px', bg: 'page' }, children: [page] },
+    tables: {},
+    stores: {},
+    hostStores: hostStandIns(),
+  };
+};
+
+/**
+ * Stand-ins for the app's stores the graph view reads, answering empty: a static map draws from its
+ * own seed and asks them for nothing it shows. Any member is a function answering nothing, read
+ * through, so a store the view reads and this does not know about still answers.
+ */
+function hostStandIns(): Record<string, unknown> {
+  // What answers a list or a map answers an empty one; anything else answers nothing.
+  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceShapes'];
+  const maps = ['byRecord', 'displays', 'coveredInset'];
+  const store = (): unknown =>
+    new Proxy(
+      {},
+      {
+        get: (_t, key) => {
+          if (typeof key !== 'string' || key === 'then') return undefined;
+          if (lists.includes(key)) return () => [];
+          if (maps.includes(key)) return () => ({});
+          return () => undefined;
+        },
+      },
+    );
+  const keys = [
+    'datasetStore',
+    'layoutStore',
+    'operations',
+    'sessionStore',
+    'profileStore',
+    'recordStore',
+    'shapeStore',
+    'workflowStore',
+    'spaceStore',
+  ];
+  return Object.fromEntries(keys.map((key) => [key, store()]));
+}
+
 const coasysFlowsPage = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const find = (node: unknown): SchemaNode | undefined => {
@@ -3327,6 +3390,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': coasysFlowsPage,
+  'coasys:spec-map': coasysSpecMap,
   'viewSlot:own': () => viewSlotScenario('own'),
   'viewSlot:reader': () => viewSlotScenario('reader'),
   'viewSlot:community': () => viewSlotScenario('community'),

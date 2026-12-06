@@ -33,7 +33,12 @@ import PanelLane from '@solid/components/PanelLane';
 import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
 import { injectDSInteropStyles } from '@solid/dsInterop';
 import { askBeforeLeaving } from '@solid/layouts/askBeforeLeaving';
-import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
+import {
+  chromeComponentRegistry,
+  componentRegistry,
+  registerModuleComponents,
+} from '@solid/registries/componentRegistry';
+import { GraphViewOnDemand } from '@solid/registries/moduleComponents';
 import { StoreRegistryContext } from '@solid/stores/useStore';
 import { buildRoutes } from '@solid/utils/buildRoutes';
 import { Router, useNavigate } from '@solidjs/router';
@@ -87,6 +92,10 @@ import { installLayoutCounter, profile } from './instrument';
 import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
 import * as recordForms from './recordFormProbe';
 import { type Scenario, scenarios } from './scenarios';
+
+// The graph module's view, as the module contributes it when the host registers modules: a page that
+// draws a graph, like Coasys's spec map, needs it to be measured at all.
+registerModuleComponents({ GraphView: GraphViewOnDemand });
 
 installLayoutCounter();
 // As the app does, so a scenario rendered against a gated bag is judged by the same tracker.
@@ -241,7 +250,15 @@ function mount(name: string, width: number, scale?: number): void {
         person,
         get children() {
           // View slots expanded as the host expands them, with no view installed: what the template draws.
-          return RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
+          const draw = () =>
+            RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
+          if (!scenario.hostStores) return draw();
+          return createComponent(StoreRegistryContext.Provider, {
+            value: scenario.hostStores as never,
+            get children() {
+              return draw();
+            },
+          });
         },
       }),
     host,
