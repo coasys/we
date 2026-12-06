@@ -67,10 +67,11 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     // The stored lines hold a word of each recorded line — words the space's name and the page's
     // controls do not, so only the transcript can pass this. The speech model's spelling, not the script's.
     // The microphone is off until this press, so the recording has not started yet.
+    (await world()).speech?.pinTranscript(lines);
     await unmute(alice.page);
     const said = await untilHeard(perspective, callId, HEARD, SLOW);
-    // The fake microphone plays its recording in a loop; every line is in, so it stops here, and
-    // interpretation reads one pass of the recording rather than a transcript that grows without end.
+    // The fake microphone plays its recording in a loop; every line is in, so it stops here. A speech
+    // server would otherwise grow the transcript, and every interpretation prompt, without end.
     await stopTranscribing(alice.page);
     // On the screen: a stored line that holds one of the heard words, exactly as the speech model wrote it.
     const line = said.find((t) => HEARD.some((word) => t.toLowerCase().includes(word)));
