@@ -591,6 +591,11 @@
   overflow: hidden;
 }
 
+// A card with no fill — a heading on the board — casts no shadow either.
+.we-graph__card--clear > .we-graph__card-shape {
+  box-shadow: none;
+}
+
 /*
   Text that flows to a cut shape.
 

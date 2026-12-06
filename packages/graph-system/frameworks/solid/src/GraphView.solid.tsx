@@ -4262,6 +4262,8 @@ export function GraphView(props: GraphViewProps) {
                       'we-graph__card--cut': nodeClip(entry.visual) !== 'none' && !entry.visual.morph,
                       'we-graph__card--morphing': !!entry.visual.morph,
                       'we-graph__card--flow': nodeFlow(entry.visual).left !== 'none',
+                      // A card with no fill is text on the board, and a shadow would draw the box it does not have.
+                      'we-graph__card--clear': entry.visual.color === 'transparent',
                     }}
                   >
                     <div class="we-graph__card-shape">
