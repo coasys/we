@@ -173,7 +173,7 @@ export interface Ad4mRuntimeOptions {
    * Narrower than both other questions. The executor keeps some calls to the operator alone, and a
    * grant never passes that guard, whatever its capabilities — so a connection that administers its
    * node through an app token holding `*` (WE web against a local executor) is still refused them.
-   * See `holdsOperatorCredential`.
+   * Connect answers it: `core.operator` — the operator credential is no JWT, and a grant never is.
    */
   operator?: boolean;
 

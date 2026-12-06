@@ -20,6 +20,34 @@ import { rpcStatus } from './rpcStatus';
 
 const SCHEME = 'neighbourhood://';
 
+/**
+ * The one URL this executor joins by, `neighbourhood://<id>`, from a bare id, that URL, or a WE share
+ * link (`http(s)://<host>/space/<id>`, any query or hash). Anything else is refused here rather than
+ * wrapped in the scheme: `neighbourhood://https://…` is a neighbourhood the executor can only fail
+ * to find, and its error names the wrong problem.
+ */
+export function neighbourhoodUriOf(input: string): string {
+  const raw = input.replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g, ' ').trim();
+  let id: string | undefined = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const segments = new URL(raw).pathname.split('/').filter(Boolean);
+      const marker = segments.indexOf('space');
+      id = marker === -1 ? undefined : segments[marker + 1];
+    } catch {
+      id = undefined;
+    }
+  } else if (raw.toLowerCase().startsWith(SCHEME)) {
+    id = raw.slice(SCHEME.length);
+  }
+  if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
+    throw new Error(
+      `join: "${raw}" is not a neighbourhood address. Expected a share link, a neighbourhood:// address, or the id.`,
+    );
+  }
+  return SCHEME + id;
+}
+
 /** Template parameters a template may declare and still publish without a value. */
 const OPTIONAL_TEMPLATE_PARAMS = ['description'];
 
@@ -289,8 +317,7 @@ export function createAd4mDatasetLifecycle(
     sharingOptions: publishableTemplates,
 
     async join(idOrUri) {
-      // Accept a bare shared id: this backend's URIs carry the neighbourhood scheme.
-      const uri = idOrUri.includes('://') ? idOrUri : SCHEME + idOrUri;
+      const uri = neighbourhoodUriOf(idOrUri);
       const { uuid } = await client.neighbourhood.joinFromUrl(uri);
       const joined = await listed(uuid);
       if (!joined) throw new Error(`join: no dataset handle after joining ${uri}`);

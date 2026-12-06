@@ -10,8 +10,8 @@
  * is how a working transcription model came to look like no model at all.
  *
  * The token is a JWT whose payload carries the capability list the executor issued. Decoding it is
- * not the "probe each call and catch the error" this file's older comment warned against: probing
- * means making a call to find out; this is reading the answer we were handed at authentication.
+ * Connect's job — its `capabilities` getter reads the answer handed out at authentication, and the
+ * adapter consumes the result through `runtimeAdminAdapter`'s `capabilities` option.
  *
  * ## Advisory only
  *
@@ -56,52 +56,6 @@ export const CAP_VERB = {
   quit: 'QUIT',
 } as const;
 
-interface TokenClaims {
-  capabilities?: { capabilities?: Ad4mCapability[] };
-}
-
-/**
- * The capability list inside a JWT, or `null` when there isn't one to read.
- *
- * `null` means *unknown*, and every caller must treat it as "assume permitted" rather than "assume
- * denied". An empty token is the local case — the executor answers an empty token with
- * `ALL_CAPABILITY` when no admin credential is configured — and a token that is the admin credential
- * is not a JWT at all. Reading either as "no capabilities" would empty the settings page on exactly
- * the hosts that own the node.
- */
-export function capabilitiesFromToken(token: string | undefined | null): Ad4mCapability[] | null {
-  if (!token) return null;
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-
-  try {
-    // base64url → base64, then decode. No signature check: see "Advisory only" above.
-    const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const json = atob(payload.padEnd(payload.length + ((4 - (payload.length % 4)) % 4), '='));
-    const claims = JSON.parse(json) as TokenClaims;
-    const capabilities = claims.capabilities?.capabilities;
-    return Array.isArray(capabilities) ? capabilities : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether a token is the executor's operator credential rather than a grant.
- *
- * The executor's own rule: the admin credential is the operator, and so is no token on loopback where
- * no credential is set. A JWT is a grant, and "a grant never is [the operator], whatever its
- * capabilities" — an app token holding `*` included, which is what WE web connects with. The
- * executor keeps a few calls to the operator alone (installing local AI, for one), so a grant holding
- * every capability still cannot make them.
- *
- * Advisory, like everything in this file: it decides what to offer, and the executor decides.
- */
-export function holdsOperatorCredential(token: string | undefined | null): boolean {
-  if (!token) return true;
-  return token.split('.').length !== 3;
-}
-
 /**
  * A `(domain, verb) => boolean` check over a decoded grant.
  *
@@ -113,7 +67,9 @@ export function holdsOperatorCredential(token: string | undefined | null): boole
 export function createCapabilityCheck(
   capabilities: Ad4mCapability[] | null,
 ): (domain: string, verb: string) => boolean {
-  // Unknown grant: offer everything and let the executor refuse. See `capabilitiesFromToken`.
+  // Unknown grant: offer everything and let the executor refuse. A token that yields no readable
+  // grant is *unknown* — an empty token is the local case the executor answers with ALL_CAPABILITY
+  // — never "nothing", or the settings page would empty on the hosts that own the node.
   if (!capabilities) return () => true;
 
   return (domain, verb) =>

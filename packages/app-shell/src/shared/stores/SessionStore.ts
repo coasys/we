@@ -131,6 +131,8 @@ export interface SessionStore {
    * name, since the usual explanation ("your account was set up outside WE") is untrue here.
    */
   isGuest: Accessor<boolean>;
+  /** Why embedded apps cannot reach the backend, when they cannot. See `BackendInitResult.embedsUnavailable`. */
+  embedsUnavailable: Accessor<string | undefined>;
   /**
    * What the backend can do with this person's identity beyond the session — change a password, list
    * devices, run bots. Every flag off until the backend answers, and for good on a backend with no
@@ -311,6 +313,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const token = (): string | undefined => connectionDetails()?.token;
   const [serverUrl, setServerUrl] = flag<string | undefined>(undefined);
   const [isGuest, setIsGuest] = flag(false);
+  const [embedsUnavailable, setEmbedsUnavailable] = flag<string | undefined>(undefined);
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
   const [host, setHost] = flag<BackendHostInfo | undefined>(undefined);
   const [hostAccount, setHostAccount] = flag<BackendAccountInfo | undefined>(undefined);
@@ -436,6 +439,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         host: hostInfo,
         account,
         guest,
+        embedsUnavailable: embedsBlocked,
       } = await backend.initialize({
         selfId: () => me()?.did,
         afterFirstScreen: () => firstScreen.whenOpen(),
@@ -445,6 +449,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setHost(hostInfo);
       setHostAccount(account);
       setIsGuest(guest === true);
+      setEmbedsUnavailable(embedsBlocked);
       setClient(c);
       setBackendPorts(ports);
       const session = ports.agentSession;
@@ -700,6 +705,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     host,
     hostAccount,
     isGuest,
+    embedsUnavailable,
     identityCapabilities,
     devFeatures: () => DEV_FEATURES,
     devTools,

@@ -599,6 +599,32 @@ describe('datasets over the SDK’s perspective list', () => {
     expect((await lifecycle.list()).find((d) => d.id === 'j')?.handle).toBe(ref.handle);
     expect(executor.count('perspective.all')).toBe(1);
   });
+
+  it('asks the executor for exactly neighbourhood://<id>, whichever form it was handed', async () => {
+    const joined = wirePerspective('j', 'neighbourhood://Qm-j', 'neighbourhood://Qm-j');
+    const urls: string[] = [];
+    const { executor, lifecycle } = connect({
+      'neighbourhood.join': (params: Record<string, string>) => {
+        urls.push(params.url);
+        return joined;
+      },
+    });
+    executor.perspectives.set('j', joined);
+
+    await lifecycle.join!('Qm-j');
+    await lifecycle.join!(' neighbourhood://Qm-j ');
+    await lifecycle.join!('https://dev--coasys-we.netlify.app/space/Qm-j?x=1#y');
+
+    expect(urls).toEqual(['neighbourhood://Qm-j', 'neighbourhood://Qm-j', 'neighbourhood://Qm-j']);
+  });
+
+  it('refuses an address it cannot read instead of wrapping it in the scheme', async () => {
+    const { executor, lifecycle } = connect({ 'neighbourhood.join': () => null });
+    for (const bad of ['https://we.example/join/Qm-j', 'we.example/space/Qm-j', 'other://Qm-j', '']) {
+      await expect(lifecycle.join!(bad), bad).rejects.toThrow(/neighbourhood/);
+    }
+    expect(executor.count('neighbourhood.join')).toBe(0);
+  });
 });
 
 /**
