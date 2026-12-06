@@ -3766,7 +3766,9 @@ export function GraphView(props: GraphViewProps) {
                   fill="none"
                   stroke={color(entry.visual.color, 'neutral-300')}
                   stroke-width={entry.visual.width}
-                  stroke-opacity={entry.visual.opacity ?? 1}
+                  // The element's opacity, not the stroke's: an arrowhead is a marker, drawn apart from
+                  // the stroke, and a faded line with a whole arrowhead still pointed somewhere.
+                  opacity={entry.visual.opacity ?? 1}
                   stroke-dasharray={entry.visual.dashed ? '4 4' : undefined}
                   // SVG's own answer to "keep this stroke a constant width whatever the transform".
                   vector-effect={entry.visual.scaleWithZoom ? undefined : 'non-scaling-stroke'}
