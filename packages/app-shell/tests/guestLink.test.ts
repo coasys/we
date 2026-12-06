@@ -10,6 +10,7 @@ import {
   buildGuestLink,
   consumeGuestBootTarget,
   isAllowedGuestHost,
+  isSpaceId,
   parseGuestLink,
   writeGuestBootTarget,
 } from '@shared/guestLink';
@@ -58,6 +59,13 @@ describe('isAllowedGuestHost', () => {
   it('bounds the 172.16/12 range at both ends', () => {
     expect(isAllowedGuestHost('http://172.15.0.1:12000')).toBe(false);
     expect(isAllowedGuestHost('http://172.32.0.1:12000')).toBe(false);
+  });
+});
+
+describe('isSpaceId', () => {
+  it('takes dataset ids and CIDs, dots included, and refuses ids made only of dots or dashes', () => {
+    expect(isSpaceId('Qm-hood.v2')).toBe(true);
+    for (const id of ['.', '..', '...', '-', '._-', '', 'a/b', 'x'.repeat(129)]) expect(isSpaceId(id)).toBe(false);
   });
 });
 

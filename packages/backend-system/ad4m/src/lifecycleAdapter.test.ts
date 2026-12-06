@@ -3,7 +3,7 @@ import type { DatasetRef } from '@we/backend-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Answers, connectToFakeExecutor, wirePerspective } from '../tests/support/executorSocket';
-import { createAd4mDatasetLifecycle } from './lifecycleAdapter';
+import { createAd4mDatasetLifecycle, neighbourhoodUriOf } from './lifecycleAdapter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -61,6 +61,14 @@ describe('sharedIdOf', () => {
     const lifecycle = createAd4mDatasetLifecycle(mockClient([]) as unknown as Ad4mClient);
     expect(lifecycle.sharedIdOf('neighbourhood://Qm-hood')).toBe('Qm-hood');
     expect(lifecycle.sharedIdOf('Qm-hood')).toBe('Qm-hood');
+  });
+});
+
+describe('neighbourhoodUriOf', () => {
+  it('refuses an id made only of dots, which would be a path segment, not a space', () => {
+    for (const raw of ['..', 'neighbourhood://.', 'https://we.example/space/..'])
+      expect(() => neighbourhoodUriOf(raw)).toThrow(/not a neighbourhood address/);
+    expect(neighbourhoodUriOf('neighbourhood://Qm.hood')).toBe('neighbourhood://Qm.hood');
   });
 });
 
@@ -599,6 +607,37 @@ describe('datasets over the SDK’s perspective list', () => {
     expect((await lifecycle.list()).find((d) => d.id === 'j')?.handle).toBe(ref.handle);
     expect(executor.count('perspective.all')).toBe(1);
   });
+
+  it('asks the executor for exactly neighbourhood://<id>, whichever form it was handed', async () => {
+    const joined = wirePerspective('j', 'neighbourhood://Qm-j', 'neighbourhood://Qm-j');
+    const urls: string[] = [];
+    const { executor, lifecycle } = connect({
+      'neighbourhood.join': (params: Record<string, string>) => {
+        urls.push(params.url);
+        return joined;
+      },
+    });
+    executor.perspectives.set('j', joined);
+
+    await lifecycle.join!('Qm-j');
+    await lifecycle.join!(' neighbourhood://Qm-j ');
+    await lifecycle.join!('https://dev--coasys-we.netlify.app/space/Qm-j?x=1#y');
+
+    expect(urls).toEqual(['neighbourhood://Qm-j', 'neighbourhood://Qm-j', 'neighbourhood://Qm-j']);
+  });
+
+  it('refuses an address it cannot read instead of wrapping it in the scheme', async () => {
+    const { executor, lifecycle } = connect({ 'neighbourhood.join': () => null });
+    for (const bad of ['https://we.example/join/Qm-j', 'we.example/space/Qm-j', 'other://Qm-j', '']) {
+      await expect(lifecycle.join!(bad), bad).rejects.toThrow(/neighbourhood/);
+    }
+    expect(executor.count('neighbourhood.join')).toBe(0);
+  });
+
+  it('names the refusal so the shell does not mistake it for a transport failure', async () => {
+    const { lifecycle } = connect({ 'neighbourhood.join': () => null });
+    await expect(lifecycle.join!('other://websocket')).rejects.toMatchObject({ name: 'JoinAddressError' });
+  });
 });
 
 /**
@@ -691,5 +730,12 @@ describe('whenSynced', () => {
     const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
 
     await expect(lifecycle.whenSynced!('hood')).rejects.toThrow(/hood/);
+  });
+});
+
+describe('neighbourhoodUriOf', () => {
+  it('deletes an invisible inside the scheme and allows a dot in the id', () => {
+    expect(neighbourhoodUriOf('neighbourhood:/​/Qm.j')).toBe('neighbourhood://Qm.j');
+    expect(neighbourhoodUriOf('https://we.example/space/Qm.j')).toBe('neighbourhood://Qm.j');
   });
 });
