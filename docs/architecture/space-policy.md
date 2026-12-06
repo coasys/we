@@ -69,7 +69,9 @@ version. The one in force is worked out by `policyHistory`:
   lift its owner's `muted`, nor cancel an admin's revoke by writing another link, and a grant
   none of whose revoke links counts stays held. Both backends return the links, so there is no
   fallback that counts a revoke unattributed. A link whose signature the executor did not verify
-  (`proof.valid` false) names no author, so it counts as nobody's.
+  (`proof.valid` false) names no author, so it counts as nobody's: it is not a revoke event at all,
+  whatever the policy lets `anyone` create. `revokeRole` ends the grants the walk holds, not the
+  rows whose `revokedAt` is empty, so an admin can revoke a grant someone wrote a bogus `revokedAt` on.
 - A version that does not parse is skipped. Within one, a permission that does not parse is dropped,
   which can only ever allow less.
 
@@ -167,7 +169,12 @@ anything else holding a key, so each record is also judged where WE reads it:
   **now**: a bot sets its own `createdAt`, so no time of its records is trusted, and a bot whose owner
   was muted cannot date its next record before the mute. So once an owner loses a role, or is muted,
   everything their bot wrote stops counting, whenever it is dated, and counts again if they get it
-  back. What the owner wrote themselves still counts as of when it was written.
+  back. What the owner wrote themselves still counts as of when it was written. While the lookup that
+  says whether a key is a bot's has failed, its records are held like unreadable rules (the read
+  rejects with `RulesUnavailable`) and judged again once it succeeds; a key that resolved to no
+  person or to a device is a definite "not a bot".
+  **The exception:** a bot can still backdate a governance record (`Policy`, `RoleGrant`) into the
+  window in which its owner was an admin, because `policyHistory` orders those by `createdAt`.
 - **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged in an `open` space too, so a
   screen does not show a role or a grant somebody may not write. What builds the rules reads them
   **as stored** (`storedRead`), unjudged: `policyHistory` walks those rows oldest first (at one

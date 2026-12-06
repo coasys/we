@@ -419,6 +419,19 @@ describe('a bot’s records and a grant’s revoke', () => {
       expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 3)] }))).toEqual([]);
     });
 
+    it('is not judged when its link has no valid author, even where anyone may create a grant', () => {
+      const anyone: Policy = {
+        format: COMMUNITY_POLICY.format,
+        permissions: [{ action: 'RoleGrant.create', by: ['anyone'] }, ...COMMUNITY_POLICY.permissions],
+      };
+      const rows = grants({ revokedBy: [revokeBy(null, 20)] });
+      const { grants: counted } = policyHistory(
+        [{ id: 'v1', author: 'did:admin', createdAt: 1, document: structuredClone(anyone) as unknown }],
+        { roles: rolesView([], rows), creator: 'did:ann', history: { roles: [], grants: rows } },
+      );
+      expect(rolesView([], counted).find((r) => r.slug === 'muted')?.holders).toEqual([OWNER]);
+    });
+
     it('is judged by the roles held when it was made: an admin who has stepped down does not revoke', () => {
       const rows = [
         ...grants({ revokedBy: [revokeBy('did:admin2', 20)] }),

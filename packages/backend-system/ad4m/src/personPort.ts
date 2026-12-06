@@ -64,6 +64,8 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
   const found = new Map<string, string>();
   const bots = new Set<string>();
   const missed = new Map<string, number>();
+  /** The keys whose last lookup failed, as against being answered with no person. */
+  const failed = new Set<string>();
   const inflight = new Map<string, Promise<string>>();
   let unsupported = false;
 
@@ -71,6 +73,7 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
     if (unsupported) return did;
     try {
       const result = await client.identity.resolve(did);
+      failed.delete(did);
       const person = personIn(result);
       if (person) {
         found.set(did, person);
@@ -82,7 +85,10 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
       // An executor that predates `identity.resolve`: every key is its own person, and the refusal
       // is recorded once rather than asked again for every author on screen.
       if (recordMissingMethod(error)) unsupported = true;
-      else console.warn(`ad4m: could not resolve who ${did} speaks for`, error);
+      else {
+        failed.add(did);
+        console.warn(`ad4m: could not resolve who ${did} speaks for`, error);
+      }
     }
     missed.set(did, now());
     return did;
@@ -105,6 +111,8 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
     },
     async isBot(did: string): Promise<boolean> {
       await this.personOf(did);
+      // A failed lookup is no answer: a bot must not be taken for somebody's own device meanwhile.
+      if (failed.has(did)) throw new Error(`ad4m: who ${did} speaks for could not be looked up`);
       return bots.has(did);
     },
   };

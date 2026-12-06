@@ -253,6 +253,23 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     expect(await posts()).toEqual(['Free']);
   });
 
+  it('lets an admin revoke a grant that somebody wrote a revokedAt on without the right to', async () => {
+    const { dataset, h, policy, grant, post, posts } = await build();
+    const muted = await grant('muted', OWNER);
+    await h.as(BOT, () => RoleGrant.update(dataset, muted.id, { revokedAt: new Date().toISOString() }));
+    await later();
+    await flush();
+    const holders = () => policy.store.roles().find((role) => role.slug === 'muted')?.holders ?? [];
+    expect(holders()).toEqual([OWNER]);
+
+    await policy.store.revokeRole('muted', OWNER);
+    await later();
+    await flush();
+    expect(holders()).toEqual([]);
+    await post(OWNER_DEVICE, 'Free');
+    expect(await posts()).toEqual(['Free']);
+  });
+
   it('keeps its owner released when the bot writes another revoke after the admin’s', async () => {
     const { dataset, h, grant, revoke, post, posts } = await build();
     const muted = await grant('muted', OWNER);
@@ -385,6 +402,30 @@ describe.each(reactivityPorts)('read judgement under %s', (_name, makePort) => {
     // Held back, not gone: the page says which.
     expect(live.getSnapshot().data?.unavailable).toBeInstanceOf(RulesUnavailable);
     live.dispose();
+  });
+
+  it('holds a record whose key could not be looked up, rather than judging it as a member’s, and judges it as a bot’s once it can', async () => {
+    const { h, grant, state, states, leave } = await build();
+    // Written before its owner held the role: as a person's record it would not count, as a bot's it does.
+    await state(BOT, 'Review');
+    await grant(ADMIN_ROLE, OWNER);
+    let reachable = false;
+    h.ports.persons = {
+      personOf: (did) => Promise.resolve(PERSONS[did] ?? did),
+      isBot: (did) =>
+        did === BOT && !reachable
+          ? Promise.reject(new Error('identity store unreachable'))
+          : Promise.resolve(did === BOT),
+    };
+    await leave();
+    const retries: (() => void)[] = [];
+    vi.spyOn(h.platform.timers, 'setTimeout').mockImplementation((retry) => retries.push(retry));
+
+    await expect(states()).rejects.toThrow(UNREADABLE);
+
+    reachable = true;
+    for (const retry of retries.splice(0)) retry();
+    expect(await states()).toEqual(['Review']);
   });
 
   it('holds back a joined space not yet listed whose own record cannot be read, until it can', async () => {

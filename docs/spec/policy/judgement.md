@@ -68,7 +68,8 @@ is what the judgement of earlier policy versions reads. Each link that sets `rev
 its own, at the moment its value states, and counts only if whoever wrote that link could have made
 the grant then. The grant ends at the first that counts; a later link, or one by somebody who could
 not have made the grant, changes nothing (see [the policy in force](#the-policy-in-force)). A link
-whose signature did not verify names no author, so it never counts.
+whose signature did not verify names no author, so it is not a revoke at all, whatever the policy
+lets anyone create.
 
 The person who created the dataset holds the `admin` role while nobody else does, so a new dataset
 always has someone who can change its rules.
@@ -118,6 +119,10 @@ request `<Type>.create` with the record as `after`, for the person its author sp
 in force and the roles held when the record was written (its `createdAt`), or, where its author is a
 bot, whose `createdAt` it sets itself, by the policy in force and the roles its person holds now. A
 reader leaves out of what it shows and counts a record that does not. A refusal of `newer-format` leaves nothing out.
+Where a reader cannot tell whether an author is a bot (its lookup failed), it holds the record as it
+holds a record while the rules cannot be read, and judges it again once it can. The exception: a
+bot's `Policy` and `RoleGrant` records are placed in the walk below by their `createdAt`, so a bot
+can still backdate one into a window in which its person was an admin.
 
 `Policy`, `Role` and `RoleGrant` records are what the judgement reads. To work out the rules, a
 reader takes them as stored and applies [the policy in force](#the-policy-in-force), and to a grant

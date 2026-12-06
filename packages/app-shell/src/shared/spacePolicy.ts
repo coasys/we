@@ -201,7 +201,8 @@ const timeOf = (version: PolicyVersion) => momentOf(version.createdAt) ?? 0;
  * states and never before the grant, judged in the same walk as the grant is: by its author, with the
  * standing and rules then. The grant ends at the first one whose author could create that grant; a
  * later link changes nothing, and neither does one whose author could not, whenever it is dated. A
- * grant with no such link is held, whatever `revokedAt` says.
+ * grant with no such link is held, whatever `revokedAt` says. A link with no valid author is not a
+ * revoke event at all.
  *
  * As of then, not now: a version an admin wrote stays in force after they step down, and granting
  * somebody a role today does not bring back a version they wrote before they held it. That is why a
@@ -215,8 +216,9 @@ export function policyHistory(versions: readonly PolicyVersion[], standing: Spac
         { at: made, rank: 0, id: grant.id, grant, version: undefined, revoke: undefined },
         ...(grant.revokedBy ?? []).flatMap((revoke) => {
           const stated = momentOf(revoke.at);
-          // Never before the grant itself, whatever date the link gives.
-          return stated === null
+          // Never before the grant itself, whatever date the link gives. A link with no valid author
+          // (an unattributed one, or a signature that does not verify) is nobody's, so is not judged.
+          return stated === null || revoke.person === null
             ? []
             : [{ at: Math.max(made, stated), rank: 1, id: grant.id, grant, version: undefined, revoke }];
         }),
@@ -449,8 +451,9 @@ export function recordCounts(
  *
  * While the rules cannot be read — `space` throws, for a space still arriving too — the check rejects
  * with {@link RulesUnavailable}: no record is shown, as no write passes, and the reader is told why.
- * `unreadable` is told of it, to have the rules read again. The `Space` record is never judged: it is
- * what says there are rules to read.
+ * `unreadable` is told of it, to have the rules read again. A key whose lookup fails (`isBot` rejects)
+ * is held the same way, as it is not known whose standing judges its records. The `Space` record is
+ * never judged: it is what says there are rules to read.
  */
 export function createPolicyReadCheck(
   deps: Pick<PolicyCheckDeps, 'personOf' | 'space'> & {
@@ -476,7 +479,16 @@ export function createPolicyReadCheck(
     return async (record) => {
       const author = record.author;
       if (typeof author !== 'string' || !author) return true;
-      return recordCounts(space, entity, record, await deps.personOf(author), await deps.isBot(author));
+      let bot: boolean;
+      try {
+        bot = await deps.isBot(author);
+      } catch (cause) {
+        // Who the key is could not be had, which is no answer to "is it a bot": held like unreadable
+        // rules, and judged again when the rules are read again.
+        deps.unreadable?.(dataset);
+        throw new RulesUnavailable(cause);
+      }
+      return recordCounts(space, entity, record, await deps.personOf(author), bot);
     };
   };
 }

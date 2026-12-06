@@ -334,7 +334,8 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     }
     // Marked rather than deleted: the policy's history is judged by who held what when. See `RoleGrant`.
     const revokedAt = new Date(platform.now()).toISOString();
-    for (const grant of grantRows().filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
+    // The grants held, as the walk judges them: a `revokedAt` nobody could rightly write ends nothing.
+    for (const grant of history().grants.filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
       await RoleGrant.update(p, grant.id, { revokedAt });
     }
     await reloadRoles();

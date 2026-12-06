@@ -40,7 +40,8 @@ export interface PersonPort {
    * Whether `did` is a bot's key — one the person's key log lists with a bot mark — rather than one of
    * their devices. A record a bot wrote has no time its judge can trust (the bot sets its own
    * `createdAt`), so WE judges it by the person's standing now. A backend with no bots answers
-   * `false`.
+   * `false`. Rejects when the answer could not be had (a lookup that failed): that is not "no", and the
+   * caller holds the record until it can ask again.
    */
   isBot(did: string): Promise<boolean>;
 }
