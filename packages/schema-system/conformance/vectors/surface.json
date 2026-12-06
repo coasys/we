@@ -2883,6 +2883,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "baseStore.signInFirst": {
+      "group": "keys",
+      "kind": "state"
+    },
     "baseStore.connections": {
       "group": "session",
       "kind": "state"
@@ -2913,6 +2917,10 @@
     },
     "baseStore.useWords": {
       "group": "keys",
+      "kind": "action"
+    },
+    "baseStore.signIn": {
+      "group": "session",
       "kind": "action"
     },
     "baseStore.startNow": {
