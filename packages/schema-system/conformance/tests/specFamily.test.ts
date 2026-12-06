@@ -9,7 +9,8 @@
  *   family that section links to is among its `buildsOn`;
  * - a spec builds only on specs its own files link to, never in a cycle, and never on a layer the
  *   README says it must not depend on: the data core on nothing above it, the interface on nothing in
- *   behaviour.
+ *   behaviour;
+ * - each spec says what it takes from every spec it builds on (`takes`), and of no other.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -28,6 +29,7 @@ interface Spec {
   status: string;
   summary: string;
   buildsOn: string[];
+  takes?: Record<string, string>;
   reuses: string[];
 }
 interface Family {
@@ -135,6 +137,15 @@ describe('docs/spec/family.json', () => {
       const linked = linkedSpecs(spec);
       for (const id of spec.buildsOn)
         expect(linked.has(id), `${spec.id} builds on ${id} but never links to it`).toBe(true);
+    }
+  });
+
+  it('says what each spec takes from every spec it builds on, and from no other', () => {
+    for (const spec of family.specs) {
+      const said = Object.keys(spec.takes ?? {}).sort();
+      expect(said, `${spec.id}: takes`).toEqual([...spec.buildsOn].sort());
+      for (const [id, note] of Object.entries(spec.takes ?? {}))
+        expect(note.trim(), `${spec.id} takes from ${id}`).not.toBe('');
     }
   });
 

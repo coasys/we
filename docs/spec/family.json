@@ -1,5 +1,5 @@
 {
-  "description": "The family as data: each spec, the layer it sits in, the specs it builds on and the standards it reuses. What a map of the family is drawn from. The README's table and each spec's 'Reuses' section are the prose this follows; a test holds the two together.",
+  "description": "The family as data: each spec, the layer it sits in, the specs it builds on and what it takes from each, and the standards it reuses. What a map of the family is drawn from. The README's table and each spec's 'Reuses' section are the prose this follows; a test holds the two together.",
   "layers": [
     { "id": "data core", "label": "Data core", "description": "Every engine implements it." },
     { "id": "behaviour", "label": "Behaviour", "description": "Builds on the core." },
@@ -28,6 +28,9 @@
       "status": "Draft 0.1",
       "summary": "Asking for records: the where-object, order and paging, include and select, traversal, counts, live reads, provenance conditions, refusal, by level.",
       "buildsOn": ["records"],
+      "takes": {
+        "records": "The data model a query asks about: record types, fields and relations, record metadata such as author and createdAt, the clearing rule and stored order. Its SPARQL meaning reads records' RDF form."
+      },
       "reuses": ["sparql", "json", "json-ld", "rfc2119"]
     },
     {
@@ -38,6 +41,9 @@
       "status": "1.3",
       "summary": "Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.",
       "buildsOn": ["records"],
+      "takes": {
+        "records": "What it writes: its create, set and link steps are records' writes, under records' clearing rule."
+      },
       "reuses": ["json", "json-ld", "rdf", "uuid"]
     },
     {
@@ -48,6 +54,11 @@
       "status": "Draft 0.1",
       "summary": "How a system's own data becomes records and back: the contract every bridge meets, and the declarative mapping.",
       "buildsOn": ["records", "query", "operations"],
+      "takes": {
+        "records": "What a mapping produces: it says which of a system's items are records of which record type, and a runner hands its engine records as records defines them.",
+        "query": "What a runner answers: queries over the bridged system, with its changes as what live queries follow.",
+        "operations": "How values are transformed and actions called: a mapping uses operations' expressions, and a system's actions are called from operations' steps."
+      },
       "reuses": ["r2rml", "rml", "uri-template", "json-pointer"]
     },
     {
@@ -58,6 +69,10 @@
       "status": "Draft 0.1",
       "summary": "States a record moves through, what entering one requires, approvals, and the outcome of a move.",
       "buildsOn": ["records", "query"],
+      "takes": {
+        "records": "What moves between states: a record, by its id.",
+        "query": "How a state's requirements are written: query's where-object."
+      },
       "reuses": ["scxml"]
     },
     {
@@ -68,6 +83,9 @@
       "status": "Draft 0.1",
       "summary": "Who may write what in a space, as a profile of ODRL, and the one judgement every engine makes the same way.",
       "buildsOn": ["records"],
+      "takes": {
+        "records": "What a permission governs: record types, records and the writes on them, named by their RDF IRIs."
+      },
       "reuses": ["odrl"]
     },
     {
@@ -78,6 +96,10 @@
       "status": "1.1",
       "summary": "The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and what is host-only.",
       "buildsOn": ["template", "operations"],
+      "takes": {
+        "template": "Who reads and calls a contract: a template's expressions and actions, under the template's capability groups and gesture rules.",
+        "operations": "Where a contract's action writes records, whether a template may call it is the operation's own grant."
+      },
       "reuses": ["json"]
     },
     {
@@ -88,6 +110,9 @@
       "status": "Each catalog 0.1",
       "summary": "The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.",
       "buildsOn": ["template"],
+      "takes": {
+        "template": "Where its functions are called: a template's expressions call them by name, once the template names the catalog in meta.requires."
+      },
       "reuses": ["json"]
     },
     {
@@ -98,6 +123,10 @@
       "status": "1.1",
       "summary": "The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.",
       "buildsOn": ["query", "operations"],
+      "takes": {
+        "query": "How a template reads records: $query, a query object with when and dataset added.",
+        "operations": "How a template writes: its actions call declared operations, and may run one as a preview."
+      },
       "reuses": ["json", "json-ld", "rdf"]
     }
   ],
