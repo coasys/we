@@ -6,9 +6,9 @@ The shared specs that WE, AD4M and any other implementation could all implement 
 
 The rest of this page explains what that rule says, why JSON is the syntax rather than Turtle, SHACL or SPARQL, and what accepting it would mean for AD4M, for RDF-native clients and for backends that are not RDF at all.
 
-## Three layers, not two formats
+## Model, syntax and meaning
 
-Asking whether a spec is "JSON or RDF" mixes up three things.
+Each spec fixes three separate things. The model matters most, but the form it is sent in and what that form means are decisions too:
 
 | Layer       | What it is                                                                                  | Tied to a format?                 |
 | ----------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
