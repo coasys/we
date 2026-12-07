@@ -12,6 +12,7 @@ import {
   ClusterLevels,
   clusterRadiusOf,
   FeatureDiffer,
+  followFrame,
   followTime,
   type LonLat,
   type Mark,
@@ -192,11 +193,14 @@ export async function renderPoints(
   };
 
   // Markers appear and fade as the clock passes their moment; only those that changed are redrawn.
+  // Where the rows are, for a globe that frames its data.
+  const place = followFrame(context);
   const time = followTime(context, () => void rebuild(options));
 
   const rebuild = (next: PointsOptions) => {
     options = next;
     features = pointFeatures(next, time.slice(next.data, next));
+    place(next);
     byId = new Map(features.map((f) => [f.id, f]));
     levels = clusterRadius() ? new ClusterLevels(features) : null;
     grouped = currentClusters();
