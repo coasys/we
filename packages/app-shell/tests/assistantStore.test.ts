@@ -187,6 +187,27 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(offered).not.toContain('define_model');
   });
 
+  it('offers kinds of record, flows and the rules only to someone who administers the space', async () => {
+    const hosts: Partial<AssistantStoreDeps> = {
+      flows: { list: () => [], read: () => null, save: () => Promise.resolve(), remove: () => Promise.resolve() },
+      policy: {
+        current: () => ({ policy: { format: 1, permissions: [] }, sentences: [], roles: [] }),
+        set: () => Promise.resolve(),
+      },
+    };
+    const offeredTo = async (administers: boolean) => {
+      const { converse, seen } = scripted([{ text: 'Noted.' }]);
+      await ask(mount({ converse, deps: { ...hosts, administers: () => administers } }), 'Track our plots');
+      return (seen[0].tools ?? []).map((t) => t.name);
+    };
+    expect(await offeredTo(true)).toEqual(expect.arrayContaining(['define_model', 'flow_save', 'policy_update']));
+    // The policy would let them, but on some backends it does not judge these: administering is asked too.
+    const member = await offeredTo(false);
+    expect(member).not.toContain('define_model');
+    expect(member.some((name) => name.startsWith('flow_') || name.startsWith('policy_'))).toBe(false);
+    expect(member).toContain('create_record');
+  });
+
   it('opens itself on a new space, and stays closed once closed', async () => {
     const [isNew, setNew] = port.signal(true);
     const store = mount({ isNew });

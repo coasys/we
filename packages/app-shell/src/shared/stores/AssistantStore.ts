@@ -44,6 +44,7 @@ import {
   type AssistantPermissions,
   type AssistantRunOptions,
   type Choice,
+  type FlowSummary,
   type ModelDefinition,
   type Pointed,
   type PointTarget,
@@ -61,6 +62,8 @@ import type {
   AgentStep,
   ConversationTurn,
   EntityManifestEntry,
+  Policy,
+  WorkflowDefinition,
 } from '@we/backend-shared';
 import { type DatasetProxy, getEntity } from '@we/entities';
 import type { DockEdge } from '@we/module-shared';
@@ -224,6 +227,29 @@ export interface AssistantStoreDeps {
   spaceTheme?: { current: () => string | undefined; set: (themeId: string) => Promise<void> };
   /** Listening to the person. Absent: no mic is offered. */
   listen?: AssistantListen;
+  /**
+   * Whether the person administers the space on screen. Asked beside the policy for kinds of record
+   * and flows, which not every backend's policy judges yet, and for the rules themselves.
+   */
+  administers?: () => boolean;
+  /** The space's flows — `flow_*`. Absent: not offered. */
+  flows?: AssistantFlows;
+  /** The space's rules — `policy_*`. Absent: not offered. */
+  policy?: AssistantPolicy;
+}
+
+/** The space's flows, as the assistant's host reaches them. */
+export interface AssistantFlows {
+  list(): FlowSummary[];
+  read(name: string): WorkflowDefinition | null;
+  save(definition: WorkflowDefinition, isNew: boolean): Promise<unknown>;
+  remove(name: string): Promise<void>;
+}
+
+/** The space's rules, as the assistant's host reaches them. */
+export interface AssistantPolicy {
+  current(): { policy: Policy; sentences: string[]; roles: { slug: string; name: string }[] };
+  set(policy: Policy): Promise<void>;
 }
 
 type Row = Record<string, unknown> & { id: string };
@@ -314,12 +340,25 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       templateId ? entity('Template').findOne(dataset, { where: { id: templateId } }) : null,
       themeId ? entity('Theme').findOne(dataset, { where: { id: themeId } }) : null,
     ]);
-    const [mayTemplate, mayTheme, mayModels] = await Promise.all([
+    const [mayTemplate, mayTheme, mayModels, mayRules] = await Promise.all([
       template ? deps.may(datasetId, 'Template.edit', template) : Promise.resolve(false),
       theme ? deps.may(datasetId, 'Theme.edit', theme) : deps.may(datasetId, 'Theme.create'),
       deps.may(datasetId, 'Shape.create'),
+      deps.may(datasetId, 'Policy.edit'),
     ]);
-    return { template: mayTemplate, theme: mayTheme, models: mayModels };
+    /*
+      Kinds of record and flows are asked of whether the person administers the space too: on some
+      backends they are written where the policy does not judge them, and administering is what the
+      app's own pages ask.
+    */
+    const administers = untrack(() => deps.administers?.() ?? false);
+    return {
+      template: mayTemplate,
+      theme: mayTheme,
+      models: mayModels && administers,
+      flows: administers && !!deps.flows,
+      policy: mayRules && administers && !!deps.policy,
+    };
   }
 
   /** Template and Theme records for the record toolsets: the space's, and the person's library. */
@@ -383,6 +422,15 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       invoker: me,
       operations: deps.operations,
       ...(deps.spaceTheme ? { setSpaceTheme: (id) => deps.spaceTheme!.set(id ?? '') } : {}),
+      ...(deps.policy ? { setPolicy: (policy) => deps.policy!.set(policy) } : {}),
+      ...(deps.flows
+        ? {
+            flows: {
+              save: (definition) => deps.flows!.save(definition, false),
+              remove: (name) => deps.flows!.remove(name),
+            },
+          }
+        : {}),
     });
     if (kept.models.length)
       result.kept.push(
@@ -448,6 +496,28 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
           return id;
         }
       : undefined;
+    // The rules and flows as they were, kept when a reply changes them, for its Undo.
+    const flows = deps.flows;
+    const policy = deps.policy;
+    const flowHost = flows && {
+      list: () => Promise.resolve(untrack(() => flows.list())),
+      read: (name: string) => Promise.resolve(untrack(() => flows.read(name))),
+      save: async (definition: WorkflowDefinition, isNew: boolean) => {
+        const before = isNew ? null : untrack(() => flows.read(definition.name));
+        await flows.save(definition, isNew);
+        // A changed flow whose old definition was never read is not one Undo could put back: it
+        // would take the flow away instead.
+        if (isNew || before) looks.push({ flow: definition.name, before });
+      },
+    };
+    const policyHost = policy && {
+      read: () => Promise.resolve(untrack(() => policy.current())),
+      update: async (next: Policy) => {
+        const before = untrack(() => policy.current().policy);
+        await policy.set(next);
+        looks.push({ policy: before });
+      },
+    };
     const templateRecordId = untrack(space.templateRecordId);
     /*
       Steps are written as each one settles, not as each starts: a step's start is worth drawing on
@@ -484,6 +554,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         },
         records: recordHost(dataset),
         ...(createTheme ? { themes: { createTheme } } : {}),
+        ...(flowHost ? { flows: flowHost } : {}),
+        ...(policyHost ? { policy: policyHost } : {}),
         ...(deps.ui ? { ui: deps.ui } : {}),
         point: {
           targets: deps.pointTargets ?? [],

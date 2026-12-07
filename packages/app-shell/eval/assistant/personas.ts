@@ -179,7 +179,7 @@ export const PERSONAS: Persona[] = [
       {
         say: 'Who can change things here? Only the three of us organising should edit the plan.',
         needs: ['policy-tools'],
-        checks: [called('ui_invoke')],
+        checks: [called('policy_update')],
       },
       {
         say: 'Put a schedule up: the brass band at 12, the choir at 2, the raffle at 4.',
