@@ -10,6 +10,7 @@ import {
   type ProposedGroup,
   type ProposedLine,
 } from './specProposal.ts';
+import { type TopicBlock, TOPICS } from './specTopics.ts';
 
 /**
  * The spec family, as a map of the structure we propose (`specProposal.ts`): a neutral core both WE and
@@ -26,6 +27,8 @@ import {
  *   row allows to over what it leans on, so every line points up.
  * - The lines are faint until a card is pressed, when its own lines come forward and every card outside
  *   its neighbourhood fades. A line can be pressed too, and the panel says what it means.
+ * - Above the map, a button for each topic (`specTopics.ts`): a question about the family as a whole,
+ *   whose document opens in the same panel and keeps whole the cards it is about.
  */
 
 export interface FamilySpec {
@@ -61,10 +64,10 @@ interface Ref {
   note?: string;
 }
 
-/** What the panel shows about one card or line: a spec, or a line between two specs. */
+/** What the panel shows about one card, line or topic. */
 interface Entry {
   key: string;
-  kind: 'spec' | 'link';
+  kind: 'spec' | 'link' | 'topic';
   title: string;
   /** The family and the layer, as a line above the title. */
   context: string;
@@ -86,6 +89,8 @@ interface Entry {
   parts: string;
   implements: Ref[];
   implementedBy: Ref[];
+  /** A topic's document: prose and code, in order. */
+  blocks: TopicBlock[];
 }
 
 /** A card's size, and the room each takes in a row and a column. */
@@ -177,6 +182,7 @@ const blank = (key: string, kind: Entry['kind']): Entry => ({
   parts: '',
   implements: [],
   implementedBy: [],
+  blocks: [],
 });
 
 /**
@@ -395,8 +401,29 @@ function build(families: SpecFamily[]) {
   return { nodes, edges, entries: [...entries.values()] };
 }
 
+/**
+ * Each topic as an entry the panel opens, and as part of the neighbourhood of every card it is about, so
+ * pressing it keeps those cards whole. A line between two of them is the topic's too (`data.topics`).
+ */
+function withTopics(map: ReturnType<typeof build>) {
+  for (const topic of TOPICS) {
+    map.entries.push({ ...blank(topic.key, 'topic'), title: topic.title, context: 'Topic', blocks: topic.blocks });
+    const about = new Set(topic.about);
+    for (const node of map.nodes) {
+      const data = node.data as { key?: string; near?: string };
+      if (data.key && about.has(data.key)) data.near = `${data.near ?? '|'}${topic.key}|`;
+    }
+    for (const edge of map.edges) {
+      const data = edge.data as { topics?: string };
+      if (about.has(String(edge.source)) && about.has(String(edge.target)))
+        data.topics = `${data.topics ?? '|'}${topic.key}|`;
+    }
+  }
+  return map;
+}
+
 /** What the page draws and shows, built once. Exported for its test. */
-export const MAP = withNeighbourhoods(build(SPEC_FAMILIES));
+export const MAP = withTopics(withNeighbourhoods(build(SPEC_FAMILIES)));
 
 /** The card the panel is about. */
 const SEL = `local.entries.filter(e, e.key == local.selected)[0]`;
@@ -544,6 +571,39 @@ const panel: SchemaNode = {
                 condition: { $: `${SEL}.summary` },
                 then: { type: 'we-text', props: { variant: 'body' }, children: [{ $: `${SEL}.summary` }] },
               },
+            },
+            {
+              type: '$each',
+              props: { items: { $: `${SEL}.blocks` }, as: 'block' },
+              children: [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: "block.kind == 'code'" },
+                    /*
+                      In a column of its own, kept at its height: straight in the scrolling panel, the
+                      viewer (which clips what it holds) shrinks to nothing.
+                    */
+                    then: {
+                      type: 'Column',
+                      props: { flexShrink: '0' },
+                      children: [
+                        {
+                          type: 'CodeEditor',
+                          props: {
+                            code: { $: 'block.code' },
+                            language: { $: "block.language == 'json' ? 'json' : ''" },
+                            readOnly: true,
+                            styles: { width: '100%' },
+                          },
+                        },
+                      ],
+                    },
+                    // A wider gap than the default between paragraphs, so a long document reads in parts.
+                    else: { type: 'we-markdown', props: { content: { $: 'block.markdown' }, markdownGap: '1em' } },
+                  },
+                },
+              ],
             },
             {
               type: '$if',
@@ -757,6 +817,8 @@ const graph: SchemaNode = {
       { when: { 'data.from': { $: 'local.selected' } }, style: { opacity: 1, width: 2 } },
       { when: { 'data.to': { $: 'local.selected' } }, style: { opacity: 1, width: 2 } },
       { when: { 'data.key': { $: 'local.selected' } }, style: { opacity: 1, width: 3 } },
+      // A topic pressed: the lines between the cards it is about.
+      { when: { 'data.topics': { contains: { $: "'|' + local.selected + '|'" } } }, style: { opacity: 1 } },
     ],
     focus: { $: 'local.selected' },
     onNodeClick: { $setLocal: 'selected', value: { $: "event.data.key ?? ''" } },
@@ -785,6 +847,20 @@ const header: SchemaNode = {
           children: [LEGEND],
         },
       ],
+    },
+    // A button per topic, pressed while its document is open.
+    {
+      type: 'Row',
+      props: { gap: '200', flexShrink: '0' },
+      children: TOPICS.map((topic): SchemaNode => ({
+        type: 'we-button',
+        props: {
+          variant: { $: `local.selected == '${topic.key}' ? 'solid' : 'soft'` },
+          size: 'sm',
+          onClick: { $setLocal: 'selected', value: topic.key },
+        },
+        children: [{ type: 'we-icon', props: { name: topic.icon } }, topic.label],
+      })),
     },
   ],
 };

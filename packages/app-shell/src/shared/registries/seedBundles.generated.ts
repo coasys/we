@@ -34507,7 +34507,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 840,
                   y: 80,
-                  near: '|p:records|p:query|builds-on:p:query>p:records|p:operations|builds-on:p:operations>p:records|p:policy|builds-on:p:policy>p:records|p:authorship|builds-on:p:authorship>p:records|p:we:manifest|implements:p:we:manifest>p:records|p:coasys:07|implements:p:coasys:07>p:records|',
+                  near: '|p:records|p:query|builds-on:p:query>p:records|p:operations|builds-on:p:operations>p:records|p:policy|builds-on:p:policy>p:records|p:authorship|builds-on:p:authorship>p:records|p:we:manifest|implements:p:we:manifest>p:records|p:coasys:07|implements:p:coasys:07>p:records|topic:json-syntax|',
                 },
               },
               {
@@ -34523,7 +34523,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 840,
                   y: 190,
-                  near: '|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|',
+                  near: '|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|topic:json-syntax|',
                 },
               },
               {
@@ -34545,7 +34545,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 580,
                   y: 374,
-                  near: '|p:operations|p:records|builds-on:p:operations>p:records|p:bridges|builds-on:p:bridges>p:operations|p:we:operations|implements:p:we:operations>p:operations|p:coasys:07|implements:p:coasys:07>p:operations|',
+                  near: '|p:operations|p:records|builds-on:p:operations>p:records|p:bridges|builds-on:p:bridges>p:operations|p:we:operations|implements:p:we:operations>p:operations|p:coasys:07|implements:p:coasys:07>p:operations|topic:json-syntax|',
                 },
               },
               {
@@ -34561,7 +34561,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 840,
                   y: 374,
-                  near: '|p:policy|p:records|builds-on:p:policy>p:records|p:we:policy|implements:p:we:policy>p:policy|p:ad4m:governance|implements:p:ad4m:governance>p:policy|',
+                  near: '|p:policy|p:records|builds-on:p:policy>p:records|p:we:policy|implements:p:we:policy>p:policy|p:ad4m:governance|implements:p:ad4m:governance>p:policy|topic:json-syntax|',
                 },
               },
               {
@@ -34577,7 +34577,7 @@ export const seedBundles: Bundle[] = [
                   new: true,
                   x: 1100,
                   y: 374,
-                  near: '|p:authorship|p:records|builds-on:p:authorship>p:records|p:coasys:11|implements:p:coasys:11>p:authorship|',
+                  near: '|p:authorship|p:records|builds-on:p:authorship>p:records|p:coasys:11|implements:p:coasys:11>p:authorship|topic:json-syntax|',
                 },
               },
               {
@@ -34593,7 +34593,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 710,
                   y: 484,
-                  near: '|p:bridges|p:operations|builds-on:p:bridges>p:operations|p:query|builds-on:p:bridges>p:query|p:we:backend|implements:p:we:backend>p:bridges|p:ad4m:languages|implements:p:ad4m:languages>p:bridges|',
+                  near: '|p:bridges|p:operations|builds-on:p:bridges>p:operations|p:query|builds-on:p:bridges>p:query|p:we:backend|implements:p:we:backend>p:bridges|p:ad4m:languages|implements:p:ad4m:languages>p:bridges|topic:json-syntax|',
                 },
               },
               {
@@ -34609,7 +34609,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 970,
                   y: 484,
-                  near: '|p:workflows|p:query|builds-on:p:workflows>p:query|p:we:task-flows|implements:p:we:task-flows>p:workflows|p:ad4m:flows|implements:p:ad4m:flows>p:workflows|',
+                  near: '|p:workflows|p:query|builds-on:p:workflows>p:query|p:we:task-flows|implements:p:we:task-flows>p:workflows|p:ad4m:flows|implements:p:ad4m:flows>p:workflows|topic:json-syntax|',
                 },
               },
               {
@@ -35087,43 +35087,78 @@ export const seedBundles: Bundle[] = [
                 source: 'p:query',
                 target: 'p:records',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:query>p:records', from: 'p:query', to: 'p:records' },
+                data: {
+                  key: 'builds-on:p:query>p:records',
+                  from: 'p:query',
+                  to: 'p:records',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:operations',
                 target: 'p:records',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:operations>p:records', from: 'p:operations', to: 'p:records' },
+                data: {
+                  key: 'builds-on:p:operations>p:records',
+                  from: 'p:operations',
+                  to: 'p:records',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:policy',
                 target: 'p:records',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:policy>p:records', from: 'p:policy', to: 'p:records' },
+                data: {
+                  key: 'builds-on:p:policy>p:records',
+                  from: 'p:policy',
+                  to: 'p:records',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:authorship',
                 target: 'p:records',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:authorship>p:records', from: 'p:authorship', to: 'p:records' },
+                data: {
+                  key: 'builds-on:p:authorship>p:records',
+                  from: 'p:authorship',
+                  to: 'p:records',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:workflows',
                 target: 'p:query',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:workflows>p:query', from: 'p:workflows', to: 'p:query' },
+                data: {
+                  key: 'builds-on:p:workflows>p:query',
+                  from: 'p:workflows',
+                  to: 'p:query',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:bridges',
                 target: 'p:operations',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:bridges>p:operations', from: 'p:bridges', to: 'p:operations' },
+                data: {
+                  key: 'builds-on:p:bridges>p:operations',
+                  from: 'p:bridges',
+                  to: 'p:operations',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:bridges',
                 target: 'p:query',
                 type: 'builds-on',
-                data: { key: 'builds-on:p:bridges>p:query', from: 'p:bridges', to: 'p:query' },
+                data: {
+                  key: 'builds-on:p:bridges>p:query',
+                  from: 'p:bridges',
+                  to: 'p:query',
+                  topics: '|topic:json-syntax|',
+                },
               },
               {
                 source: 'p:template',
@@ -35535,6 +35570,7 @@ export const seedBundles: Bundle[] = [
                     note: 'A record type is a subject class, a record an instance of it: the binding, largely through Records’ RDF reading.',
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:query',
@@ -35590,6 +35626,7 @@ export const seedBundles: Bundle[] = [
                     note: "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own. Compiled to SPARQL over the store, as Query's SPARQL annex defines it.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:operations',
@@ -35640,6 +35677,7 @@ export const seedBundles: Bundle[] = [
                     note: "Proposed: a subject class's actions (constructors, setters) as a binding of declared operations.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:policy',
@@ -35688,6 +35726,7 @@ export const seedBundles: Bundle[] = [
                     note: "Proposed: every replica judges each write under the space's policy, read as Policy defines it.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:authorship',
@@ -35726,6 +35765,7 @@ export const seedBundles: Bundle[] = [
                     note: "AD4M's way of proving authorship: a signed envelope in Data Integrity form.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:bridges',
@@ -35774,6 +35814,7 @@ export const seedBundles: Bundle[] = [
                     note: 'Proposed: a language that runs bridge mappings, so the same bridge runs in AD4M and in WE.',
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:workflows',
@@ -35822,6 +35863,7 @@ export const seedBundles: Bundle[] = [
                     note: 'Proposed: a binding of Workflows. States, moves and approvals as Workflows defines them, with votes as how AD4M agrees a move.',
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:we:manifest',
@@ -35882,6 +35924,7 @@ export const seedBundles: Bundle[] = [
                     note: 'Holds records of the record types it is given, as Records defines them.',
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:we:query',
@@ -35911,6 +35954,7 @@ export const seedBundles: Bundle[] = [
                 implementedBy: [
                   { key: 'p:we:backend', title: 'Backend contract', note: 'Answers queries, at the levels it claims.' },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:we:operations',
@@ -35961,6 +36005,7 @@ export const seedBundles: Bundle[] = [
                     note: "Gives each declared operation the one transaction its writes land in, together or not at all. WE's runner (entities/src/operations) runs the operation itself, above any backend.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:we:policy',
@@ -36011,6 +36056,7 @@ export const seedBundles: Bundle[] = [
                     note: "Proposed: a backend that judges policy itself says so, and carries it out: AD4M's through Governance on every peer, a server's on the server. A backend that cannot leaves it to WE's write check, which runs above it, as every backend does today.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:we:task-flows',
@@ -36062,6 +36108,7 @@ export const seedBundles: Bundle[] = [
                     note: "Runs workflows through each adapter's workflow port. On AD4M, translated into AD4M's own flows.",
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:template',
@@ -36117,6 +36164,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:we:themes',
@@ -36156,6 +36204,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:host-functions',
@@ -36202,6 +36251,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:host-contracts',
@@ -36248,6 +36298,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:we:modules',
@@ -36297,6 +36348,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:we:bundles',
@@ -36352,6 +36404,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:we:backend',
@@ -36407,6 +36460,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:01',
@@ -36432,6 +36486,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:02',
@@ -36462,6 +36517,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:04',
@@ -36492,6 +36548,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:05',
@@ -36522,6 +36579,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:11',
@@ -36559,6 +36617,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:03',
@@ -36588,6 +36647,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:08',
@@ -36613,6 +36673,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:06',
@@ -36652,6 +36713,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:09',
@@ -36677,6 +36739,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:07',
@@ -36732,6 +36795,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:coasys:10',
@@ -36778,6 +36842,7 @@ export const seedBundles: Bundle[] = [
                     note: 'A neighbourhood is kept in sync through its link language.',
                   },
                 ],
+                blocks: [],
               },
               {
                 key: 'p:ad4m:model-query',
@@ -36833,6 +36898,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:ad4m:languages',
@@ -36871,6 +36937,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:ad4m:flows',
@@ -36926,6 +36993,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:ad4m:governance',
@@ -36963,6 +37031,7 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'p:ad4m:sdna',
@@ -36997,6 +37066,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:query>p:records',
@@ -37019,6 +37089,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:operations>p:records',
@@ -37041,6 +37112,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:policy>p:records',
@@ -37063,6 +37135,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:authorship>p:records',
@@ -37085,6 +37158,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:workflows>p:query',
@@ -37107,6 +37181,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:bridges>p:operations',
@@ -37129,6 +37204,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:bridges>p:query',
@@ -37151,6 +37227,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:template>p:we:query',
@@ -37173,6 +37250,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:template>p:we:operations',
@@ -37195,6 +37273,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:host-contracts>p:template',
@@ -37217,6 +37296,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:host-functions>p:template',
@@ -37239,6 +37319,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:host-contracts>p:we:task-flows',
@@ -37262,6 +37343,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:host-functions>p:we:task-flows',
@@ -37285,6 +37367,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:host-functions>p:we:policy',
@@ -37308,6 +37391,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:we:manifest',
@@ -37330,6 +37414,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:we:operations',
@@ -37352,6 +37437,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:we:task-flows',
@@ -37374,6 +37460,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:we:themes',
@@ -37396,6 +37483,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:host-contracts>p:we:themes',
@@ -37419,6 +37507,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:we:policy',
@@ -37442,6 +37531,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:template',
@@ -37464,6 +37554,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:bundles>p:we:modules',
@@ -37486,6 +37577,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:modules>p:template',
@@ -37508,6 +37600,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:we:modules>p:we:manifest',
@@ -37530,6 +37623,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:sdna>p:coasys:07',
@@ -37552,6 +37646,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:sdna>p:ad4m:flows',
@@ -37574,6 +37669,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:manifest>p:records',
@@ -37597,6 +37693,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:query>p:query',
@@ -37619,6 +37716,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:operations>p:operations',
@@ -37642,6 +37740,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:policy>p:policy',
@@ -37665,6 +37764,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:task-flows>p:workflows',
@@ -37687,6 +37787,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:coasys:07>p:operations',
@@ -37710,6 +37811,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:coasys:07>p:records',
@@ -37733,6 +37835,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:ad4m:model-query>p:query',
@@ -37756,6 +37859,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:model-query>p:coasys:07',
@@ -37778,6 +37882,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:model-query>p:coasys:06',
@@ -37801,6 +37906,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:flows>p:ad4m:model-query',
@@ -37823,6 +37929,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:coasys:11>p:authorship',
@@ -37845,6 +37952,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:backend>p:we:manifest',
@@ -37867,6 +37975,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:backend>p:we:query',
@@ -37889,6 +37998,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:backend>p:bridges',
@@ -37911,6 +38021,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:backend>p:we:policy',
@@ -37934,6 +38045,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:backend>p:we:operations',
@@ -37957,6 +38069,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:we:backend>p:we:task-flows',
@@ -37980,6 +38093,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:ad4m:governance>p:policy',
@@ -38003,6 +38117,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:governance>p:ad4m:flows',
@@ -38025,6 +38140,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:ad4m:flows>p:workflows',
@@ -38048,6 +38164,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:flows>p:coasys:07',
@@ -38070,6 +38187,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:ad4m:governance>p:coasys:10',
@@ -38092,6 +38210,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:ad4m:languages>p:bridges',
@@ -38114,6 +38233,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'implements:p:ad4m:languages>p:coasys:10',
@@ -38136,6 +38256,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:07>p:coasys:06',
@@ -38158,6 +38279,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:06>p:coasys:03',
@@ -38180,6 +38302,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:10>p:coasys:06',
@@ -38202,6 +38325,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:10>p:coasys:09',
@@ -38224,6 +38348,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:05>p:coasys:02',
@@ -38246,6 +38371,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:09>p:coasys:03',
@@ -38268,6 +38394,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:02>p:coasys:04',
@@ -38290,6 +38417,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:04>p:coasys:05',
@@ -38312,6 +38440,7 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
               },
               {
                 key: 'builds-on:p:coasys:11>p:coasys:01',
@@ -38334,6 +38463,49 @@ export const seedBundles: Bundle[] = [
                 parts: '',
                 implements: [],
                 implementedBy: [],
+                blocks: [],
+              },
+              {
+                key: 'topic:json-syntax',
+                kind: 'topic',
+                title: 'JSON as the neutral syntax for the core specs',
+                context: 'Topic',
+                status: '',
+                summary: '',
+                url: '',
+                buildsOn: [],
+                usedBy: [],
+                ends: [],
+                examples: [],
+                why: '',
+                backends: '',
+                instances: '',
+                parts: '',
+                implements: [],
+                implementedBy: [],
+                blocks: [
+                  {
+                    kind: 'text',
+                    markdown:
+                      'The shared specs that WE, AD4M and any other implementation could all implement start with two: **Records** (what a piece of data is) and **Query** (how data is asked for). After them come the shared specs: Operations, Policy, Workflows, Bridges and Verifiable authorship. This page proposes one rule for how all of them are written:\n\n> Each spec defines an **abstract model**. It is exchanged in one **syntax**: JSON, as JSON-LD with a fixed `@context`. Its **meaning** is given normatively in RDF: Records through an RDF and SHACL reading, Query through a SPARQL annex.\n\nThe rest of this page explains what that rule says, why JSON is the syntax rather than Turtle, SHACL or SPARQL, and what accepting it would mean for AD4M, for RDF-native clients and for backends that are not RDF at all.\n\n## Three layers, not two formats\n\nAsking whether a spec is "JSON or RDF" mixes up three things.\n\n| Layer       | What it is                                                                                | Tied to a format?                            |\n| ----------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- |\n| **Model**   | Record types, fields, relations, records, writes and their refusal; what a query asks for | No. It is abstract and belongs to no format. |\n| **Syntax**  | How the model is written down where two implementations meet                              | Yes, one: JSON-LD                            |\n| **Meaning** | What a record or query means alongside anyone else\'s data                                 | Yes: RDF (triples, SHACL, SPARQL)            |\n\nSo the model is format-independent. But "the specs can be written in either JSON or RDF" is not true at the level that matters for interoperability. A spec has to pick **one** form that crosses the boundary, or two implementations cannot talk to each other. RDF is then the _meaning_ of that form, not a second, equal way to send it.\n\nHere is one record type, the same in each layer:',
+                  },
+                  {
+                    kind: 'code',
+                    language: 'json',
+                    code: '{\n  "@context": "https://example.org/ns/records/v1",\n  "@id": "https://example.org/tasks#Task",\n  "properties": {\n    "title": { "type": "string", "required": true },\n    "status": { "type": "string", "options": ["todo", "doing", "done"] }\n  },\n  "relations": {\n    "assignee": {\n      "to": "https://example.org/people#Person",\n      "cardinality": "one"\n    }\n  }\n}',
+                  },
+                  { kind: 'text', markdown: 'and its RDF and SHACL reading, which the spec defines and tests:' },
+                  {
+                    kind: 'code',
+                    language: 'turtle',
+                    code: 'tasks:Task a rdfs:Class, sh:NodeShape ;\n  sh:property\n    [ sh:path tasks:title ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,\n    [ sh:path tasks:status ; sh:datatype xsd:string ; sh:maxCount 1 ;\n      sh:in ( "todo" "doing" "done" ) ] ,\n    [ sh:path tasks:assignee ; sh:class people:Person ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .',
+                  },
+                  {
+                    kind: 'text',
+                    markdown:
+                      "## Why the mapping only works one way\n\nIf the JSON and RDF forms could be converted freely in both directions, it would not matter which one is the base. They can't.\n\n- **Records to RDF/SHACL works for every record type, but not back.** A record type says things SHACL does not express:\n  - which writes are refused, and the reasons, field by field;\n  - that an empty string and `null` both mean \"no value\";\n  - that a relation's order matters;\n  - the fixed metadata every record carries (`id`, `type`, `author`, `createdAt`, `updatedAt`).\n\n  In the other direction, SHACL allows endless shapes that are not record types at all: property paths, `sh:or`, SPARQL-based constraints. So every record type has a SHACL reading, but most SHACL shapes are not record types.\n\n- **Query to SPARQL works for every query, but not back.** Query is a deliberately smaller language:\n  - a query object and a where-object;\n  - organised in levels: core, traversal, aggregates, live, provenance;\n  - with its meaning defined by compiling each query to SPARQL.\n\n  Every Query becomes SPARQL. Most SPARQL (OPTIONAL patterns, property paths, arbitrary joins, CONSTRUCT) is not a Query.\n\nWhen one direction works for everything and the other doesn't, the smaller language is the one to standardise. The larger one is where its meaning is grounded. That is the relationship between JSON and RDF here.\n\n## Why JSON as the syntax\n\n**1. Backend neutrality depends on it.** If SHACL and SPARQL were the base syntax, every conforming backend would need an RDF engine. That suits RDF-native systems (AD4M, NextGraph, Solid) and shuts out SQL, Holochain and document stores.\n\n- With JSON as the syntax, a SQL backend accepts a query object and compiles it to SQL, as an RDF backend compiles it to SPARQL. Both are judged by the same test vectors.\n- This is already proven, not speculative: a SQL backend and a Holochain backend each pass WE's backend conformance suite without any RDF stack.\n\n**2. Everything that writes these documents already writes JSON.** That includes:\n\n- app templates and their query objects;\n- LLM tool calls;\n- AD4M's own model query, which is a JSON object today;\n- ATProto's Lexicons;\n- most of the web's APIs.\n\nA syntax that people and models produce reliably matters more for a spec meant to be adopted than one that is more expressive.\n\n**3. A small, closed language can be tested.**\n\n- Test vectors can say exactly what conforms: this document, this query, this answer.\n- RDF assumes an open world, so a shape never tells you what is missing. That is right for merging data from many sources, and wrong for a contract between two implementations.\n\n**4. JSON-LD keeps what RDF is for.**\n\n- Every document carries an `@context`, and record types and fields are named by IRI.\n- So the JSON people write is RDF to any reader that wants it.\n- Global names, merging with other vocabularies and SPARQL over the result are all kept. Nothing is translated away.\n\n**5. There is precedent.** W3C's Verifiable Credentials 2.0 works the same way. Its data model is RDF in meaning, but credentials are exchanged as JSON-LD documents with a required `@context`, not in \"any RDF syntax\". Because the context is fixed, a consumer can process a credential as plain JSON, and run a JSON-LD processor only if it wants the triples.\n\n## What this does not mean\n\n- **It does not demote RDF.** The RDF reading is a normative part of each spec, checked by the same test vectors as the JSON. If it were an informative appendix, \"JSON with an RDF meaning\" would slide into \"JSON, and RDF if you're lucky\". It must not.\n- **It does not mean storing JSON.** An RDF database stores triples, and a SQL database stores rows. The specs say nothing about the inside of an implementation, only about its boundary.\n- **It does not forbid SPARQL, Turtle or SHACL.** An RDF store keeps answering raw SPARQL, exports Turtle and validates with SHACL. Those stay the store's own features, outside the neutral specs. They work only with RDF backends, and that is fine.\n- **It is not WE's JSON.** The neutral forms use the family's words and IRIs, not any one project's. For example:\n  - `type` rather than WE's `entity`;\n  - one record type per document rather than a map of them;\n  - IRIs rather than names under a namespace key.\n\n  WE's own formats change to match, as AD4M's do.\n\n## What accepting it means in practice\n\n### For the specs\n\n- Each spec publishes a fixed JSON-LD `@context` and names every term by IRI, in a namespace the family owns (not `example.org`, and not one project's).\n- Test vectors are JSON in and JSON out, plus the RDF expected from each JSON document. A JSON answer that is right but whose triples are wrong fails.\n- Consumers may treat conforming documents as plain JSON, without a JSON-LD processor, because the context is fixed. Anyone who wants triples gets them from the context.\n\n### For any implementation\n\nIt must accept and produce the JSON at its boundary:\n\n- its API or backend contract;\n- the bundles it installs;\n- the record type documents and saved queries it shares.\n\nIts JSON must also mean, as RDF, what the spec says. Inside, it may store and compute however it likes.\n\n### For an RDF database, with AD4M as the example\n\nAD4M already works this way: its model query is a JSON object compiled to SPARQL, its shapes are registered as SHACL written in JSON, and its instances come back as JSON. Where the JSON appears:\n\n| Moment                   | What crosses the boundary | What the RDF database does inside                                        |\n| ------------------------ | ------------------------- | ------------------------------------------------------------------------ |\n| Installing a record type | A record type document    | Derives the SHACL shape and stores it                                    |\n| A write                  | A record                  | Turns it into triples, or loads the JSON-LD directly through its context |\n| A query                  | A query object            | Compiles it to SPARQL and runs it                                        |\n| An answer                | Records                   | Builds them from the triples it found                                    |\n\nWhat would change for AD4M is _which_ JSON, not whether it uses JSON:\n\n1. **The model query becomes a binding of Query.** It would use Query's query object and where-object, plus AD4M's own additions (author, principal, link status). WE's AD4M backend could then hand queries over unchanged, instead of translating them.\n2. **Record types become an input.** Registering shapes would also accept a neutral record type document and derive the SHACL itself, as AD4M's model classes already derive it from a class.\n3. **Real IRIs and a published context.** Predicates such as `recipe://name` become proper, namespaced IRIs.\n4. **AD4M's link encoding must produce Records' triples.** Its encoding (a direct triple, a reifier, metadata) has to yield the triples Records says a record means, including author and timestamps. This is the one real obligation, and AD4M is closer to it than any other backend, because the meaning is native to it.\n\nAD4M's graph stays the source of truth; links, SPARQL and stored SHACL are untouched. If anything the rule favours AD4M, since a SQL backend has to map onto a meaning AD4M already has.\n\n### For a backend that is not RDF\n\nA SQL, Holochain or document backend accepts and produces the same JSON. If its JSON-LD conforms, it is already producing RDF, without running an RDF engine. That is what lets its data meet everyone else's.\n\n### For an RDF-native client, such as a semantic browser\n\nA client that keeps its own graph (Turtle as source, an Oxigraph store) loses nothing.\n\n- **Reading:** records arrive as JSON-LD, which loads into its store as triples through the context, with no converter.\n- **Writing:** it keeps its graph internally and sends JSON-LD at the boundary. Compacting its triples with the context gives exactly that.\n- **Querying:** it keeps SPARQL locally. To query any conforming backend, including ones that aren't RDF, it sends a Query object. Against an RDF backend it may still send SPARQL directly, outside the neutral specs.\n\nSuch a client would also be the clearest proof of the whole arrangement: an app that is neither WE nor built on AD4M, reading and writing the same spaces through Records and Query.\n\n## Open questions\n\n- **Interface formats.** This page covers the data specs. Pages and templates are a separate decision. The same reasoning applies if they become things shared between implementations, which would make their exchange form JSON-LD too. Order is where that is contested:\n  - a page is an ordered tree, and RDF keeps no order natively;\n  - a JSON-LD page with `@list` children has an exact RDF reading, so it can still be loaded and edited as a graph;\n  - but if the graph is the source of truth, keeping the tree well-formed and ordered becomes a rule every editor must follow, rather than something the format guarantees.\n- **Ordered relations in Records.** For the same reason they are an optional level, not core: a link store keeps no order without extra links.\n- **Who hosts the context and the namespace,** under a change process that every implementing project accepts. A context hosted in one project's repository is that project's spec under a neutral name.\n- **How strictly consumers must treat the context.** Fixed and checked by value (as in Verifiable Credentials 2.0), or resolved like any JSON-LD context. Fixed is simpler and safer, and is what this page assumes.",
+                  },
+                ],
               },
             ],
           },
@@ -38355,6 +38527,21 @@ export const seedBundles: Bundle[] = [
                     children: [
                       'The structure we propose: a neutral core both projects implement, shared specs an implementation may claim, and each project on its own side. A purple arrow points to what a card implements, a grey one to what it builds on. A card edged in yellow would change, in dashes is still to write. Press one to see what changes.',
                     ],
+                  },
+                ],
+              },
+              {
+                type: 'Row',
+                props: { gap: '200', flexShrink: '0' },
+                children: [
+                  {
+                    type: 'we-button',
+                    props: {
+                      variant: { $: "local.selected == 'topic:json-syntax' ? 'solid' : 'soft'" },
+                      size: 'sm',
+                      onClick: { $setLocal: 'selected', value: 'topic:json-syntax' },
+                    },
+                    children: [{ type: 'we-icon', props: { name: 'brackets-curly' } }, 'Why JSON'],
                   },
                 ],
               },
@@ -38419,6 +38606,10 @@ export const seedBundles: Bundle[] = [
                         { when: { 'data.from': { $: 'local.selected' } }, style: { opacity: 1, width: 2 } },
                         { when: { 'data.to': { $: 'local.selected' } }, style: { opacity: 1, width: 2 } },
                         { when: { 'data.key': { $: 'local.selected' } }, style: { opacity: 1, width: 3 } },
+                        {
+                          when: { 'data.topics': { contains: { $: "'|' + local.selected + '|'" } } },
+                          style: { opacity: 1 },
+                        },
                       ],
                       focus: { $: 'local.selected' },
                       onNodeClick: { $setLocal: 'selected', value: { $: "event.data.key ?? ''" } },
@@ -38514,6 +38705,40 @@ export const seedBundles: Bundle[] = [
                                 children: [{ $: 'local.entries.filter(e, e.key == local.selected)[0].summary' }],
                               },
                             },
+                          },
+                          {
+                            type: '$each',
+                            props: {
+                              items: { $: 'local.entries.filter(e, e.key == local.selected)[0].blocks' },
+                              as: 'block',
+                            },
+                            children: [
+                              {
+                                type: '$if',
+                                props: {
+                                  condition: { $: "block.kind == 'code'" },
+                                  then: {
+                                    type: 'Column',
+                                    props: { flexShrink: '0' },
+                                    children: [
+                                      {
+                                        type: 'CodeEditor',
+                                        props: {
+                                          code: { $: 'block.code' },
+                                          language: { $: "block.language == 'json' ? 'json' : ''" },
+                                          readOnly: true,
+                                          styles: { width: '100%' },
+                                        },
+                                      },
+                                    ],
+                                  },
+                                  else: {
+                                    type: 'we-markdown',
+                                    props: { content: { $: 'block.markdown' }, markdownGap: '1em' },
+                                  },
+                                },
+                              },
+                            ],
                           },
                           {
                             type: '$if',

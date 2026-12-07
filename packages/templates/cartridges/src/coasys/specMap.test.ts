@@ -10,6 +10,7 @@ import { CARD_EXAMPLES, EXAMPLE_WIDTH, SPEC_EXAMPLES } from './specExamples.ts';
 import { SPEC_FAMILIES } from './specFamilies.ts';
 import { MAP } from './specMap.ts';
 import { PROPOSED_ARRANGEMENT, PROPOSED_CARDS, PROPOSED_LINES } from './specProposal.ts';
+import { readTopic, TOPICS } from './specTopics.ts';
 
 describe('the spec map', () => {
   it('resolves every dependency, overlap and standard a family names', () => {
@@ -145,5 +146,48 @@ describe('the spec map', () => {
       .filter((e) => !(e.type === 'builds-on' && reaches(e.target as string, e.source as string)))
       .map((e) => `${String(e.source)} → ${String(e.target)}`);
     expect(down).toEqual([]);
+  });
+
+  describe('topics', () => {
+    it('each has a key no card or line has, and its own', () => {
+      const keys = TOPICS.map((t) => t.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      const others = MAP.entries.filter((e) => e.kind !== 'topic').map((e) => e.key);
+      expect(keys.filter((key) => others.includes(key))).toEqual([]);
+    });
+
+    it('is about cards the map has, and keeps them whole when pressed', () => {
+      for (const topic of TOPICS) {
+        expect(topic.about.length).toBeGreaterThan(0);
+        expect(topic.about.filter((key) => !ids.has(key))).toEqual([]);
+        const lit = MAP.nodes
+          .filter((n) => String((n.data as { near?: string }).near).includes(`|${topic.key}|`))
+          .map((n) => n.id);
+        expect(lit.sort()).toEqual([...topic.about].sort());
+      }
+    });
+
+    it('opens a document with a title, prose, and JSON that parses', () => {
+      for (const topic of TOPICS) {
+        expect(MAP.entries.find((e) => e.key === topic.key)?.title).toBe(topic.title);
+        expect(topic.title).not.toBe('');
+        expect(topic.blocks.some((b) => b.kind === 'text')).toBe(true);
+        for (const block of topic.blocks)
+          if (block.kind === 'code' && block.language === 'json') expect(() => JSON.parse(block.code)).not.toThrow();
+      }
+    });
+
+    it('reads prose and code apart, and refuses a document without its title or with a fence left open', () => {
+      expect(readTopic('# T\n\nSome *prose*.\n\n```json\n{}\n```\n\nMore.')).toEqual({
+        title: 'T',
+        blocks: [
+          { kind: 'text', markdown: 'Some *prose*.' },
+          { kind: 'code', language: 'json', code: '{}' },
+          { kind: 'text', markdown: 'More.' },
+        ],
+      });
+      expect(() => readTopic('No title')).toThrow();
+      expect(() => readTopic('# T\n```json\n{}')).toThrow();
+    });
   });
 });
