@@ -3890,6 +3890,11 @@ async fn run_answer(
     answer_on(&executor, vault, address, rx, reply, id).await
 }
 
+/// A `confirm-revoke` request that names this computer's own key: refused, never answered.
+const OWN_KEY_IN_REQUEST: &str = "This request asks to remove this computer's own key, which this \
+     computer cannot do. Nothing was removed. If you didn't expect this request, a device that \
+     made it may be in the wrong hands.";
+
 /// [`run_answer`] once the executor answers.
 async fn answer_on<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
@@ -3902,7 +3907,7 @@ async fn answer_on<R: ExecutorRpc>(
     if let Err(refused) = trusted_store(executor).await {
         return answer(reply, Ok(refused));
     }
-    let (did, _) = match holder_of(executor, vault).await {
+    let (did, own_key) = match holder_of(executor, vault).await {
         Ok(holder) => holder,
         Err(screen) => return answer(reply, Ok(screen)),
     };
@@ -3942,6 +3947,19 @@ async fn answer_on<R: ExecutorRpc>(
     let (kind, targets) = match &request.body {
         DeviceRequestBody::SendMaster {} => ("send-master", Vec::new()),
         DeviceRequestBody::ConfirmRevoke { key_ids, .. } => {
+            // As a revoke started here refuses this computer's own key ([`open_key_change`]), so
+            // does an answer: ad4m's `answer` does not, and any linked device may post the request.
+            if key_ids
+                .iter()
+                .any(|key_id| Some(key_id) == own_key.as_ref())
+            {
+                return answer(
+                    reply,
+                    Ok(Screen::Failed {
+                        message: OWN_KEY_IN_REQUEST.into(),
+                    }),
+                );
+            }
             let mut targets = Vec::with_capacity(key_ids.len());
             for key_id in key_ids {
                 let Some(logged) = crate::keylog::device(&events, key_id) else {
@@ -9930,7 +9948,7 @@ mod tests {
             let (executor, did) = executor_with(&events, &lying_record());
             executor
                 .rpc()
-                .answer("identity.requests", revoke_request(&did, &["d3", "d1"]));
+                .answer("identity.requests", revoke_request(&did, &["d3", "d2"]));
             let screen = first_answer_screen(&executor).await;
             let Screen::Request {
                 kind,
@@ -9944,7 +9962,7 @@ mod tests {
             };
             assert_eq!((*kind, key_id.as_str()), ("confirm-revoke", "d2"));
             assert_eq!(device, "Laptop");
-            let d1_sign = Signer::key(&KeySigner::new(&[2u8; 32], 0));
+            let d2_sign = Signer::key(&KeySigner::new(&[4u8; 32], 0));
             assert_eq!(
                 *targets,
                 vec![
@@ -9954,11 +9972,11 @@ mod tests {
                         record_name: Some("Printer".into()),
                         may_hold_master: d3_may_keep,
                     },
-                    // The incept's standing key may keep it; the record does not name it.
+                    // The device asking may revoke itself.
                     RevokeTarget {
-                        key_id: "d1".into(),
-                        fingerprint: crate::keylog::fingerprint(d1_sign.as_str()),
-                        record_name: None,
+                        key_id: "d2".into(),
+                        fingerprint: crate::keylog::fingerprint(d2_sign.as_str()),
+                        record_name: Some("Laptop".into()),
                         may_hold_master: true,
                     },
                 ]
@@ -9968,6 +9986,23 @@ mod tests {
             assert_eq!(wire["targets"][0]["recordName"], "Printer");
             assert_eq!(wire["targets"][0]["mayHoldMaster"], d3_may_keep);
         }
+    }
+
+    /// A revoke request that names this computer's own key (`d1`) is refused, as a revoke started
+    /// here is: a device in the wrong hands cannot have this computer revoke itself by asking.
+    #[tokio::test]
+    async fn a_revoke_request_for_this_computers_own_key_is_refused() {
+        let (mut events, _) = crate::keylog::tests::log_with_d2(true);
+        crate::keylog::tests::add_d3(&mut events, true);
+        let (executor, did) = executor_with(&events, &lying_record());
+        executor
+            .rpc()
+            .answer("identity.requests", revoke_request(&did, &["d3", "d1"]));
+        let screen = first_answer_screen(&executor).await;
+        assert!(
+            matches!(&screen, Screen::Failed { message } if message == OWN_KEY_IN_REQUEST),
+            "{screen:?}"
+        );
     }
 
     /// A revoke request for a key the log does not list is refused rather than drawn by a name.
