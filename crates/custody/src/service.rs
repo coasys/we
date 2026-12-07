@@ -33,8 +33,8 @@ use ad4m_identity_client::executor::IdentityStatus;
 use ad4m_identity_client::flows::create::{resume, CreateFlow, CreateScreen, Created};
 use ad4m_identity_client::flows::link::{Claimed, LinkFlow};
 use ad4m_identity_client::flows::master::{
-    complete_pending_mark, hold_mark, refresh_master, remove_master, retry_pushes, take_master,
-    Refreshed, Taken,
+    complete_pending_mark, complete_taken, hold_mark, refresh_master, remove_master, retry_pushes,
+    take_master, Refreshed, Taken,
 };
 use ad4m_identity_client::flows::requests::{self, Answered};
 use ad4m_identity_client::flows::restore::RestoreFlow;
@@ -995,6 +995,12 @@ fn words_refused(e: &ad4m_identity_core::words::WordsError) -> (String, Option<u
     }
 }
 
+const STAGED_NEWER: &str =
+    "Another app on this computer is replacing your master key. Try again in a moment.";
+
+const CUSTODY_MOVED: &str =
+    "What this computer keeps of your master key changed meanwhile. Try again.";
+
 /// Words a person reads, for each way a flow stops.
 fn failed(e: &ClientError) -> Screen {
     let message = match e {
@@ -1009,6 +1015,10 @@ fn failed(e: &ClientError) -> Screen {
         ClientError::Vault(VaultError::Unavailable(why)) => {
             format!("This computer could not keep your master key: {why}")
         }
+        // Another app's rotation staged a later key: nothing of this one was written over it.
+        ClientError::Vault(VaultError::StagedNewer { .. }) => STAGED_NEWER.into(),
+        // Another step or app changed what this computer keeps while this one ran.
+        ClientError::CustodyMoved | ClientError::HolderFactSuperseded => CUSTODY_MOVED.into(),
         ClientError::HasIdentity(did) => format!("This computer already speaks for {did}."),
         ClientError::CreatePending(did) => format!(
             "{did} was made on this computer and is still being finished. Open this step again \
@@ -1689,12 +1699,14 @@ async fn refresh_stale<R: ExecutorRpc>(
         }
     }
     let kept = kept.map_or_else(|| "unknown".to_string(), |k| format!("#{k}"));
-    match refresh_master(executor, &vault.unlocking(None), did, &CLOCK, &RANDOM).await {
+    // Nobody started this, so no key is opened ([`DesktopVault::unprompted`]): after a promote
+    // the holder mark stays owed for the next step the person starts ([`write_owed_mark`]).
+    match refresh_master(executor, &vault.unprompted(), did, &CLOCK, &RANDOM).await {
         Ok(Refreshed::Current) => {}
         Ok(Refreshed::Promoted { index, record }) => {
             log::info!("custody: kept master #{index}, which a rotation here had staged");
             if let Err(e) = record {
-                log::warn!("custody: the record does not yet say this computer holds it: {e}");
+                log::info!("custody: the record does not yet say this computer holds it: {e}");
             }
         }
         Ok(Refreshed::Taken(taken)) => {
@@ -1704,6 +1716,9 @@ async fn refresh_stale<R: ExecutorRpc>(
         Ok(Refreshed::Asked(id)) => log::info!(
             "custody: forgot the replaced master {kept}, and asked for the current one ({id})"
         ),
+        Ok(Refreshed::Ended) => {
+            log::info!("custody: the identity ended; the master {kept} kept here is forgotten")
+        }
         // The vault cannot tell which master it keeps, or keeps none: nothing forgotten.
         Ok(Refreshed::Unknown) => {
             log::debug!("custody: the kept master's index is unknown; nothing refreshed")
@@ -2336,12 +2351,15 @@ async fn follow_link<R: ExecutorRpc>(
                         true,
                         kept_index(vault, did),
                     );
-                    if let Err(e) = record::write(executor, unlocking, did, &changes, &RANDOM).await
-                    {
-                        log::warn!("custody: this computer was not listed in the record: {e}");
-                        notes.push(
-                            "This computer's name wasn't saved. Rename it in Settings > Devices.",
-                        );
+                    match record::write(executor, unlocking, did, &changes, &RANDOM).await {
+                        Ok(_) => owe_unproven(vault, did).await,
+                        Err(e) => {
+                            log::warn!("custody: this computer was not listed in the record: {e}");
+                            notes.push(
+                                "This computer's name wasn't saved. Rename it in Settings > \
+                                 Devices.",
+                            );
+                        }
                     }
                 }
                 if let Err(e) = &linked.record {
@@ -2389,8 +2407,9 @@ fn this_computer(name: Option<String>, holds: bool, index: Option<u32>) -> Devic
 }
 
 /// The changes that list this computer ([`this_computer`]) under its key id `own`: its entry and,
-/// when its vault says which master it keeps, its own signed word of that. Only that word, never
-/// the entry, gets it a new master key after a rotation and counts it as another copy.
+/// when its vault says which master it keeps, the holder fact its vault proved of that
+/// ([`DesktopVault::holder_fact`]; none proven, none written, see [`owe_unproven`]). Only that
+/// fact, never the entry, gets it a new master key after a rotation and counts it as another copy.
 fn list_own(own: String, name: Option<String>, holds: bool, index: Option<u32>) -> Vec<Change> {
     let mut changes = vec![Change::Device {
         key_id: own,
@@ -2405,6 +2424,26 @@ fn list_own(own: String, name: Option<String>, holds: bool, index: Option<u32>) 
 /// The index the vault's master item for `did` carries, when it carries one.
 fn kept_index(vault: &DesktopVault, did: &str) -> Option<u32> {
     ad4m_identity_core::scid_of(did).and_then(|scid| vault.master_index(scid).ok().flatten())
+}
+
+/// After this computer was listed: where its vault keeps a master key with no proven holder fact
+/// beside it (kept by an earlier build, or its proof failed), the mark is owed, so the next step
+/// that opens the key proves it ([`write_owed_mark`]).
+async fn owe_unproven(vault: &Arc<DesktopVault>, did: &str) {
+    let Some(scid) = ad4m_identity_core::scid_of(did) else {
+        return;
+    };
+    let (vault, scid) = (Arc::clone(vault), scid.to_string());
+    let owed = keychain_call(move || -> Result<(), VaultError> {
+        if vault.master_index(&scid)?.is_some() && vault.holder_fact(&scid)?.is_none() {
+            vault.owe_mark(&scid)?;
+        }
+        Ok(())
+    })
+    .await;
+    if let Err(e) = owed {
+        log::warn!("custody: the holder mark could not be noted as owed: {e}");
+    }
 }
 
 /// What a step that holds the passphrase finishes before its last screen: the pushes on the retry
@@ -3524,40 +3563,16 @@ async fn new_passphrase(
     }
 }
 
-/// A take whose `holdsMaster` write was refused because the record's recovery key waits for the
-/// new master's attestation ([`Taken::record_pending`]): the master just taken signs the mark
-/// itself, re-attesting the recovery key ([`complete_pending_mark`], one more unlock for
-/// [`MasterUse::Record`]), as `refresh_master` completes its own take. The client acknowledges
-/// only a take whose record says this computer keeps the key, and keeps the message's id to
-/// itself, so once the mark has landed the key is taken again: that stores the same key, finds
-/// the mark and acknowledges. A mark that still did not land leaves the message for a later take,
-/// and stays owed since the key was kept ([`write_owed_mark`]).
-async fn complete_take<R: ExecutorRpc>(
-    executor: &ViaExecutor<R>,
-    unlocking: &dyn Vault,
-    mut taken: Taken,
-) -> Taken {
-    if !taken.record_pending {
-        return taken;
-    }
-    taken.record = complete_pending_mark(executor, unlocking, &taken.did, &CLOCK, &RANDOM).await;
-    taken.record_pending = taken.record.is_err();
-    if !taken.record_pending {
-        match take_master(executor, unlocking, &RANDOM).await {
-            Ok(again) => taken.ack = again.and_then(|again| again.ack),
-            Err(e) => taken.ack = Some(Err(e)),
-        }
-    }
-    taken
-}
-
 /// Writes the holder mark owed since this computer kept a master key: the vault notes the debt
 /// before each store or promote, so a stop before the record says it loses nothing. Written from
-/// what the vault keeps now, with no master key sent again, and cleared only once the write lands.
-/// This computer's device key signs it, so a sealed key stays shut. A record whose recovery key
-/// waits for the master's attestation takes the master's signature instead
-/// ([`complete_pending_mark`]), tried only where `unlocking` can open the kept key: the operating
-/// system unlocks it, or a step that took the passphrase runs.
+/// what the vault keeps now, with no master key sent again, and cleared only once the write lands
+/// and, for a kept key, the vault keeps the proof of it ([`DesktopVault::holder_fact`]).
+///
+/// This computer's device key signs the mark, so a sealed key stays shut. The master key itself is
+/// wanted for two things ([`complete_pending_mark`]): a record whose recovery key waits for its
+/// attestation, and a kept key with no proven holder fact. Both are tried only where `unlocking`
+/// can open the kept key: the operating system unlocks it, or a step that took the passphrase
+/// runs. Otherwise the mark stays owed.
 async fn write_owed_mark<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
@@ -3581,25 +3596,42 @@ async fn write_owed_mark<R: ExecutorRpc>(
                 return Ok(None);
             }
             let sealed = kept.is_some() && vault.needs_passphrase_for(&scid)?;
-            Ok(Some((epoch, kept.is_some(), sealed)))
+            let unproven = kept.is_some() && vault.holder_fact(&scid)?.is_none();
+            Ok(Some((epoch, kept.is_some(), sealed, unproven)))
         })
         .await
     };
-    let (epoch, opens) = match read {
-        Ok(Some((epoch, kept, sealed))) => (epoch, kept && (!sealed || unlocking.has_passphrase())),
+    let (epoch, kept, opens, unproven) = match read {
+        Ok(Some((epoch, kept, sealed, unproven))) => (
+            epoch,
+            kept,
+            kept && (!sealed || unlocking.has_passphrase()),
+            unproven,
+        ),
         Ok(None) => return,
         Err(e) => return log::warn!("custody: the owed holder mark cannot be read now: {e}"),
     };
     let reader = record::Reader::Executor;
     let mut written = hold_mark(executor, unlocking, did, &reader, &RANDOM).await;
-    if opens && matches!(written, Err(ClientError::RecoveryNeedsReattest)) {
+    let wants_master = match &written {
+        Ok(_) => unproven,
+        Err(e) => matches!(e, ClientError::RecoveryNeedsReattest),
+    };
+    if opens && wants_master {
         written = complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await;
     }
     if let Err(e) = written {
         return log::warn!("custody: the record does not mark this computer yet: {e}");
     }
     let (vault, scid) = (Arc::clone(vault), scid.to_string());
-    if let Err(e) = keychain_call(move || vault.mark_landed(&scid, epoch)).await {
+    let cleared = keychain_call(move || -> Result<(), VaultError> {
+        if kept && vault.holder_fact(&scid)?.is_none() {
+            return Ok(());
+        }
+        vault.mark_landed(&scid, epoch)
+    })
+    .await;
+    if let Err(e) = cleared {
         log::warn!("custody: the written holder mark could not be cleared: {e}");
     }
 }
@@ -3708,7 +3740,12 @@ async fn take_master_on<R: ExecutorRpc>(
             unlocking = vault.unlocking(Some(p.into_secret()));
         }
         let taken = match take_master(executor, &unlocking, &RANDOM).await {
-            Ok(Some(taken)) => Ok(Some(complete_take(executor, &unlocking, taken).await)),
+            // A take whose mark waits on the record's recovery key is finished with the master
+            // just taken (one more unlock, for [`MasterUse::Record`]).
+            Ok(Some(mut taken)) => {
+                complete_taken(executor, &unlocking, &mut taken, &CLOCK, &RANDOM).await;
+                Ok(Some(taken))
+            }
             other => other,
         };
         let screen = match taken {
@@ -4044,7 +4081,9 @@ async fn answer_on<R: ExecutorRpc>(
                             return;
                         };
                         requests::answer_with_words(
-                            executor, &unlocking, &did, &request, &words, &CLOCK, &RANDOM,
+                            executor, &unlocking, &did, &request,
+                            // The request screens ask for no "Missing since" time.
+                            None, &words, &CLOCK, &RANDOM,
                         )
                         .await
                     };
@@ -4270,10 +4309,15 @@ async fn rename_on<R: ExecutorRpc>(
         };
         let screen =
             match record::write(executor, &vault.unlocking(None), &did, &changes, &RANDOM).await {
-                Ok(_) => Screen::Renamed {
-                    key_id: key_id.clone(),
-                    name,
-                },
+                Ok(_) => {
+                    if own_key.as_deref() == Some(key_id.as_str()) {
+                        owe_unproven(vault, &did).await;
+                    }
+                    Screen::Renamed {
+                        key_id: key_id.clone(),
+                        name,
+                    }
+                }
                 Err(e) => failed(&e),
             };
         return answer(reply, Ok(screen));
@@ -5031,7 +5075,7 @@ fn kept_after_retry(
     let kept = ad4m_identity_core::scid_of(did)
         .ok_or(VaultError::NotFound)
         .and_then(|scid| match unlocking.promote_master(scid, pending.index) {
-            Ok(Stored::Stored) => Ok(pending.index),
+            Ok(Stored::Stored { .. }) => Ok(pending.index),
             Ok(Stored::AlreadyNewer { kept }) => Ok(kept),
             // Nothing staged: another app kept it already, or no key was ever staged.
             Err(VaultError::NotFound) => match unlocking.master_index(scid)? {
@@ -10035,6 +10079,33 @@ mod tests {
         }
     }
 
+    /// The private half of master `index` of the words of `log_with_d2`.
+    fn test_master_secret(index: u32) -> [u8; 32] {
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        words::master_key(&seed, index).unwrap().to_bytes()
+    }
+
+    /// The holder fact device `key_id` (signing key `[seed; 32]`) wrote of `scid`, proven by master
+    /// `index` it keeps: its `n`th word.
+    fn proven_fact(
+        scid: &str,
+        key_id: &str,
+        seed: u8,
+        index: u32,
+        n: u64,
+    ) -> ad4m_identity_core::record::HolderFact {
+        let mut fact =
+            ad4m_identity_core::record::HolderFact::unsigned(scid, key_id, Some(index), n);
+        let sig = Signer::sign(
+            &KeySigner::new(&[seed; 32], 0),
+            &fact.signing_bytes().unwrap(),
+        );
+        fact.sig = format!("z{}", bs58::encode(sig).into_string());
+        fact.prove(&KeySigner::new(&test_master_secret(index), index))
+            .unwrap();
+        fact
+    }
+
     /// `entry` with the holder fact device `key_id` (signing key `[seed; 32]`) wrote of `scid`: it
     /// keeps master `index`.
     fn by_own_word(
@@ -10044,16 +10115,9 @@ mod tests {
         seed: u8,
         index: u32,
     ) -> DeviceEntry {
-        let mut fact =
-            ad4m_identity_core::record::HolderFact::unsigned(scid, key_id, Some(index), 1);
-        let sig = Signer::sign(
-            &KeySigner::new(&[seed; 32], 0),
-            &fact.signing_bytes().unwrap(),
-        );
-        fact.sig = format!("z{}", bs58::encode(sig).into_string());
         entry.holds_master = Holds::Yes;
         entry.master_index = Some(index);
-        entry.holder_fact = Some(fact);
+        entry.holder_fact = Some(proven_fact(scid, key_id, seed, index, 1));
         entry
     }
 
@@ -11263,13 +11327,11 @@ mod tests {
 
     /// Master `index` of the words of `log_with_d2`, kept in `vault`.
     fn keep_master(vault: &DesktopVault, scid: &str, index: u32) {
-        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
-        let key = words::master_key(&seed, index).unwrap();
         Vault::store_master(
             &vault.unlocking(None),
             scid,
             index,
-            Secret::new(key.to_bytes()),
+            Secret::new(test_master_secret(index)),
         )
         .unwrap();
     }
@@ -12321,7 +12383,8 @@ mod tests {
                         .await,
                 );
                 ex.rpc().rpc().refuse_after.replace(None);
-                serve_log(ex, before);
+                // With a head, as an executor serves it: the retry reads the head first.
+                ex.rpc().rpc().answer("identity.log", log_answer(before));
                 shown.push(
                     window
                         .step(StepInput::RetryRevoke { since: Some(500) })
@@ -12682,6 +12745,12 @@ mod tests {
             "Saved, but this device could not confirm it. Try again."
         );
         assert_eq!(
+            said(ClientError::Vault(VaultError::StagedNewer { staged: 2 })),
+            STAGED_NEWER
+        );
+        assert_eq!(said(ClientError::CustodyMoved), CUSTODY_MOVED);
+        assert_eq!(said(ClientError::HolderFactSuperseded), CUSTODY_MOVED);
+        assert_eq!(
             said(ClientError::Record(RecordError::StaleHolderFact {
                 key_id: "d2".into(),
                 n: 1,
@@ -12705,21 +12774,44 @@ mod tests {
         }
     }
 
-    /// A rename that lists this computer for the first time says what it holds in its own signed
-    /// word: a rotation sends it the new master key, and another device counts its copy, by that
-    /// word alone.
+    /// A rename that lists this computer for the first time writes the proof its vault keeps of what
+    /// it holds: a rotation sends it the new master key, and another device counts its copy, by that
+    /// proof alone. A key kept with no proof is listed without one and owes it: the next step that
+    /// opens the key proves it, which a sealed key waits for the passphrase to do.
     #[tokio::test]
     async fn naming_this_computer_for_the_first_time_records_its_own_word_of_the_master() {
-        for keeps in [true, false] {
+        use crate::store::StoreKind;
+        const PASS: &str = "a passphrase of length";
+        for (kind, keeps, proven) in [
+            (StoreKind::Keychain, false, false),
+            (StoreKind::Keychain, true, true),
+            (StoreKind::Keychain, true, false),
+            (StoreKind::File, true, false),
+        ] {
+            let sealed = kind == StoreKind::File;
+            let case = format!("sealed {sealed} keeps {keeps} proven {proven}");
             let (events, _) = crate::keylog::tests::log_with_d2(true);
             let scid = events[0].scid.clone();
             let mut record = ad4m_identity_core::record::PrivateRecord::default();
             record.devices.insert("d2".into(), named("Phone"));
             let (executor, did) = executor_with(&events, &record);
             executor.rpc().keep_puts(&events);
-            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            let vault = Arc::new(DesktopVault::with_kdf(
+                Box::new(crate::store::MemoryStore::as_kind(kind)),
+                PendingIncepts::memory(),
+                CHEAP,
+            ));
+            let passphrase = || sealed.then(|| Secret::new(PASS.to_string()));
             if keeps {
-                keep_master(&vault, &scid, 0);
+                let flow = vault.unlocking(passphrase());
+                Vault::store_master(&flow, &scid, 0, Secret::new(test_master_secret(0))).unwrap();
+                let epoch = vault.custody_epoch(&scid).unwrap();
+                if proven {
+                    let fact = proven_fact(&scid, "d1", 2, 0, 1);
+                    assert!(flow.keep_holder_fact(&fact, epoch).unwrap(), "{case}");
+                }
+                // Nothing owed from the store itself: the rename is what notes a missing proof.
+                vault.mark_landed(&scid, epoch).unwrap();
             }
             let (address, mut rx, mut reply, window, first) = opened();
             let ((), screens) = tokio::join!(
@@ -12745,18 +12837,33 @@ mod tests {
             );
 
             assert!(matches!(&screens[1], Screen::Renamed { .. }), "{screens:?}");
-            let opened = record::read(&executor, &vault.unlocking(None), &did)
-                .await
-                .unwrap()
-                .unwrap();
             let chain = ad4m_identity_core::fold(&events).unwrap();
-            let own = &opened.record.devices["d1"];
-            assert_eq!(own.name, "Desk");
-            assert_eq!(own.holder_fact.is_some(), keeps);
-            assert_eq!(
-                ad4m_identity_core::record::held_master(&chain, "d1", own),
-                keeps.then_some(0)
-            );
+            let listed = || async {
+                let opened = record::read(&executor, &vault.unlocking(None), &did)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                opened.record.devices["d1"].clone()
+            };
+            let held =
+                |own: &DeviceEntry| ad4m_identity_core::record::held_master(&chain, "d1", own);
+            let own = listed().await;
+            assert_eq!(own.name, "Desk", "{case}");
+            assert_eq!(held(&own), proven.then_some(0), "{case}");
+            let unproven = keeps && !proven;
+            assert_eq!(vault.mark_owed(&scid).unwrap(), unproven, "{case}");
+            if !unproven {
+                continue;
+            }
+
+            write_owed_mark(&executor, &vault, &vault.unlocking(None), &did).await;
+            if sealed {
+                assert_eq!(held(&listed().await), None, "{case}");
+                assert!(vault.mark_owed(&scid).unwrap(), "{case}");
+                write_owed_mark(&executor, &vault, &vault.unlocking(passphrase()), &did).await;
+            }
+            assert_eq!(held(&listed().await), Some(0), "{case}");
+            assert!(!vault.mark_owed(&scid).unwrap(), "{case}");
         }
     }
 
@@ -14098,6 +14205,48 @@ mod tests {
         refresh.await;
         other_app.join().unwrap();
         assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+    }
+
+    /// A state read that promotes a rotation's staged key opens no key, so the operating system asks
+    /// the person nothing: no proof is made and no mark written. Both stay owed, and the next step
+    /// the person starts makes them.
+    #[tokio::test]
+    async fn a_state_read_that_promotes_a_key_leaves_its_proof_to_a_step_the_person_starts() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let rotated = rotated_unlinking(&events, &[]);
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record.devices.insert("d1".into(), named("This computer"));
+        let (executor, did) = executor_with(&rotated, &record);
+        executor.rpc().keep_puts(&rotated);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        Vault::stage_master(
+            &vault.unlocking(None),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xe; 16]),
+        )
+        .unwrap();
+
+        refresh_stale(&executor, &vault, &did, false).await;
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        assert_eq!(vault.holder_fact(&scid).unwrap(), None);
+        assert!(vault.mark_owed(&scid).unwrap());
+        assert!(executor.rpc().called("identity.recordPut").is_empty());
+
+        write_owed_mark(&executor, &vault, &vault.unlocking(None), &did).await;
+        assert!(!vault.mark_owed(&scid).unwrap());
+        let opened = record::read(&executor, &vault.unlocking(None), &did)
+            .await
+            .unwrap()
+            .unwrap();
+        let chain = ad4m_identity_core::fold(&rotated).unwrap();
+        assert_eq!(
+            ad4m_identity_core::record::held_master(&chain, "d1", &opened.record.devices["d1"]),
+            Some(1)
+        );
     }
 
     #[tokio::test]

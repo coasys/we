@@ -240,17 +240,23 @@ The two mark files are noted in `custody-metadata.json` and never removed. One t
 is an error, not an empty start, since an empty start would accept the older log or record. No step in
 the app resets a lost mark (`src/pending.rs`).
 
+`holder-facts.json` keeps, per identity, this computer's holder fact once the kept master key has
+proven it (below). It is kept only beside a key at the index it names, goes when that key is replaced
+or forgotten, and is not secret.
+
 One more list, `owed-marks.json`, names the identities whose private record may not yet say what
 this computer keeps of their master key. The entry is made before a key is stored or promoted, under
-the same lock, so a stop at any point leaves it. It is cleared only when the holder mark written
-from the kept key lands (the identity client's `hold_mark`), and only if the custody epoch is still
-the one that write started from, compared and removed under one lock: the entry stays when the kept
-key changed during the write. A mark a flow wrote itself does not clear the entry, so the next try
-writes it once more. A link, unlink, revoke, answered request, master key replacement and restore
-try before their last screen, with no key sent again and signed by the device key, so a later run of
-either app finishes it; `publicState` does not. A record whose recovery key waits for the master's
-attestation needs the master's signature: those steps give it where the store unlocks itself or they
-hold the passphrase. Forgetting a key adds no entry.
+the same lock, so a stop at any point leaves it; a link or a rename that lists this computer while
+its kept key has no proven fact makes it too. It is cleared only when the holder mark written from
+the kept key lands, the vault keeps the proof of a kept key, and the custody epoch is still the one
+that write started from, compared and removed under one lock: the entry stays when the kept key
+changed during the write. A mark a flow wrote itself does not clear the entry, so the next try writes
+it once more. A link, unlink, revoke, answered request, master key replacement and restore try before
+their last screen, with no key sent again; `publicState` does not. Writing a fact already proven
+needs only the device key (the identity client's `hold_mark`). Proving one, and a record whose
+recovery key waits for the master's attestation, need the master's signature
+(`complete_pending_mark`): those steps give it where the store unlocks itself (on macOS the keychain
+may ask for the person) or they hold the passphrase. Forgetting a key adds no entry.
 
 ## Devices and the master key
 
@@ -322,17 +328,21 @@ After a rotation the other devices that kept the master key hold a replaced one.
 compares the master index this computer keeps with the log's: a replaced key is forgotten and the
 current one asked for from a holder (`send-master`, through `refresh_master`). While a master key
 waits in the inbox it leaves both as they are, and the person accepts it. A log read behind never
-makes it forget a current key. The current
+makes it forget a current key. Nobody started that read, so it opens no key
+(`DesktopVault::unprompted`) and the operating system asks the person nothing: a key it promotes has
+no proof yet, and its holder mark stays owed (Marks above). The current
 master key sealed to each holder goes on the same retry list as a link's push (`pending-pushes.json`).
 
-**A device holds the master key by its own signed word only.** Its entry in the private record
-carries a holder fact: whether it keeps the key, which index, and a counter, signed by its device
-key. The executor signs it for the custody channel alone (`identity.signHolderFact`; a caller it
-does not admit gets none). The ad4m client asks for one with a create, a taken or promoted key, a
-rotation's keep and `remove-master`; this service asks too when a link or a rename first lists this
-computer. A new master key goes only to a device whose fact says it kept one, and `remove-master`
-counts another copy only by such a fact: `holdsMaster` in an entry, which any linked device can
-write, is what the Devices page shows and decides neither.
+**A device holds the master key by a proven holder fact only.** Its entry in the private record
+carries the fact: whether it keeps the key, which index, and a counter, signed by its device key, and
+for a kept key also by the master it names. The executor signs the device part for the custody
+channel alone (`identity.signHolderFact`; a caller it does not admit gets none). The master part is
+made once, when a step has that key open, and the vault keeps the proven fact; later writes copy it
+and open nothing. The ad4m client writes one with a create, a taken or promoted key, a rotation's
+keep and `remove-master`. When a link or a rename lists this computer, the service writes the kept
+proof, or owes the mark where there is none. A new master key goes only to a device whose fact says
+it kept one, and `remove-master` counts another copy only by such a fact: `holdsMaster` in an entry,
+which any linked device can write, is what the Devices page shows and decides neither.
 
 **Each kept master key carries its index.** The index can be read without an unlock and cannot be
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated
@@ -361,7 +371,9 @@ it. If the publish is refused, the staged key is discarded — only the one
 that rotation staged. Each stage carries the staging flow's token beside its index, authenticated the
 same way: in a sealed item's header (`coasys-custody/3`), or after the index in the keychain comment
 (`coasys-master-index:<n>;owner:<hex>`). A rotation's discard names its token and leaves a key
-another app staged since. A newer stage replaces any staged key, whoever staged it. A key staged
+another app staged since. A stage replaces any staged key at its index or behind, whoever staged it;
+one that comes late, over a key staged at a later index, writes nothing and the step asks to try
+again. A key staged
 before tokens were kept has none, and only a read whose log is past it discards it. A read that
 forgets a replaced kept key (the log is past it and no key waits in the inbox) leaves the staged slot
 alone, since a rotation's publish may be on its way. `remove-master` (the logout) writes the record
@@ -497,8 +509,8 @@ A take keeps the key, writes the record, and only then acknowledges the inbox me
 write that fails leaves the message, so `masterWaiting` stays and a later take writes the record, or
 finds it written by the owed mark (above), and acknowledges (`MasterTaken.note` says the device list
 does not show it yet). A write refused because the record's recovery key waits for the new master's
-attestation is made by the master just taken (`complete_pending_mark`), and the key is then taken
-once more to acknowledge the message; `refresh_master` does both itself. An acknowledgement that
+attestation is made by the master just taken, and the message is then acknowledged (the identity
+client's `complete_taken`; `refresh_master` does both itself). An acknowledgement that
 fails is logged, and the next take only acknowledges.
 
 `publicState` carries what the Devices page draws: `devices` (the private record's names, kinds and
