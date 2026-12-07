@@ -16,12 +16,20 @@
  * values were not kept stays.
  */
 import type { RecordChange } from '@we/agent-tools';
+import type { Policy, WorkflowDefinition } from '@we/backend-shared';
 import { type DatasetProxy, getEntity, isOperationError } from '@we/entities';
 
 import type { Operations } from '../invokeOperation';
 
-/** One change a reply made: a record's, or the space's look. */
-export type ReplyChange = RecordChange | { spaceTheme: string | undefined };
+/**
+ * One change a reply made: a record's; the space's look; the space's rules, as they were before; or
+ * a flow, as it was before (`null` for one the reply made).
+ */
+export type ReplyChange =
+  | RecordChange
+  | { spaceTheme: string | undefined }
+  | { policy: Policy }
+  | { flow: string; before: WorkflowDefinition | null };
 
 export interface UndoDeps {
   space: DatasetProxy;
@@ -31,6 +39,10 @@ export interface UndoDeps {
   operations: Pick<Operations, 'invoke'>;
   /** Make a theme the space's look again — or none, for the look it had before it had its own. */
   setSpaceTheme?: (themeId: string | undefined) => Promise<void>;
+  /** Put rules in place as a new version — the ones a change replaced. */
+  setPolicy?: (policy: Policy) => Promise<void>;
+  /** Save a flow as it was, or take away one the reply made. */
+  flows?: { save(definition: WorkflowDefinition): Promise<unknown>; remove(name: string): Promise<void> };
 }
 
 export interface UndoResult {
@@ -59,6 +71,26 @@ export async function undoChanges(changes: ReplyChange[], deps: UndoDeps): Promi
           continue;
         }
         await deps.setSpaceTheme(change.spaceTheme);
+        result.undone++;
+        continue;
+      }
+      if ('policy' in change) {
+        if (!deps.setPolicy) {
+          result.kept.push('The space’s rules could not be set back.');
+          continue;
+        }
+        // Forward, as a new version holding the old rules: the rules' history keeps both.
+        await deps.setPolicy(change.policy);
+        result.undone++;
+        continue;
+      }
+      if ('flow' in change) {
+        if (!deps.flows) {
+          result.kept.push(`The flow ${change.flow} could not be set back.`);
+          continue;
+        }
+        if (change.before) await deps.flows.save(change.before);
+        else await deps.flows.remove(change.flow);
         result.undone++;
         continue;
       }
@@ -98,7 +130,15 @@ export async function undoChanges(changes: ReplyChange[], deps: UndoDeps): Promi
       result.undone++;
     } catch (error) {
       const why = isOperationError(error) ? error.message : error instanceof Error ? error.message : String(error);
-      result.kept.push(`A change to a ${'entity' in change ? change.entity : 'record'} was not put back: ${why}`);
+      const what =
+        'entity' in change
+          ? `a ${change.entity}`
+          : 'flow' in change
+            ? `the flow ${change.flow}`
+            : 'policy' in change
+              ? 'the rules'
+              : 'the look';
+      result.kept.push(`A change to ${what} was not put back: ${why}`);
     }
   }
   return result;
