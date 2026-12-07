@@ -69,16 +69,16 @@ AD4M's layer is the right default for a community with no system of its own. It 
 
 Four cases:
 
-| Community                            | AD4M's layer?                              |
-| ------------------------------------ | ------------------------------------------ |
-| A new community with no system yet   | **Yes**                                    |
-| A NextGraph group                    | **Mostly no**                              |
-| A Bluesky (ATProto) community        | **No**, and a bridge rather than a backend |
-| An institution with its own database | **Usually no**                             |
+| Community                            | AD4M's layer?                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| A new community with no system yet   | **Yes**                                                                               |
+| A NextGraph group                    | **Mostly no**                                                                         |
+| A Bluesky (ATProto) community        | **No**: a bridge, or with Spaces a backend; AD4M beside it for encrypted private work |
+| An institution with its own database | **Usually no**                                                                        |
 
 - **A new community with no system yet** gets identity, provenance, sync and a local copy all at once, and in the browser with nothing to install.
 - **A NextGraph group** already has a local-first RDF store with SPARQL, signed commits, end-to-end encryption, capability-based permissions and its own identity. NextGraph is a peer of AD4M: a different answer to the same problem. Through AD4M its data would sit in two stores, under two identities and two layers of signatures, with its CRDT documents flattened into link diffs. Directly under WE, records become NextGraph documents and queries run as SPARQL on NextGraph's own store.
-- **A Bluesky (ATProto) community** already has `did:plc` identities, signed repositories, Lexicon-typed records, and index services (AppViews) for queries, at a scale no local copy could hold. But ATProto has no records that many people edit together, so for WE and AD4M alike it is best as a source of data, through a bridge.
+- **A Bluesky (ATProto) community** already has `did:plc` identities, signed repositories, Lexicon-typed records, and index services (AppViews) for queries, at a scale no local copy could hold. Its public data fits a bridge, which reads posts and follows in as records and writes the person's own records back to their repository. With ATProto Spaces (in beta), a group can also keep its own records, and that makes it a backend candidate too. Each record still has one writer, so shared records such as a task anyone can move are built from each member's writes, as AD4M builds them from links. AD4M's layer would duplicate what it has, except where ATProto stops: Spaces are access control only, so a group whose private work must stay unreadable to its hosts could keep that work in an AD4M neighbourhood beside its ATProto data.
 - **An institution with its own database** has a system of record it must keep, often in one place for legal reasons. A copy in AD4M would be a second source of truth. Directly under WE, queries run on its database.
 
 The direct path's demand is still mostly unproven: the SQL and Holochain backends that pass WE's suite today are our own experiments, and no outside project has asked for one yet. The case for it rests on communities like the last three, and on not tying everything to one implementation.
