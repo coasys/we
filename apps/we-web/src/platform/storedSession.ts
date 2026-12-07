@@ -1,13 +1,17 @@
 /**
  * Does this browser already hold somebody's real AD4M session?
  *
- * Split out from `guestConnector` and importing nothing, so the one decision that stands between a
- * guest link and an agent's existing identity can be tested without an executor, a connect client
- * or a DOM. It reads localStorage and answers a question; that is the whole module.
+ * Split out from `guestConnector`, so the one decision that stands between a guest link and an
+ * agent's existing identity can be tested without an executor, a connect client or a DOM. It reads
+ * localStorage and answers a question — the browser-mode half by asking Connect, whose stored
+ * session it is — and that is the whole module.
  */
+import { hasStoredBrowserSession } from '@coasys/ad4m-connect';
 
 /*
-  The three keys ad4m-connect writes, named without their prefix.
+  The two credential keys ad4m-connect writes, named without their prefix. The third thing that
+  makes a session — a stored browser-mode choice — is Connect's own key, and `hasStoredBrowserSession`
+  is its own read of it (the versioned-key migration included), so it is not scanned here.
 
   Read here, never written — this module does not manage them, it only asks what is there.
 */
@@ -112,6 +116,11 @@ export function storedGuestHost(): string | null {
 }
 
 export function hasStoredSession(): boolean {
+  // A stored browser-mode choice is an existing session for the same reason a stored token is:
+  // following a guest invite would swap the agent's identity — the one the in-tab executor holds
+  // in this origin's IndexedDB — for a throwaway one.
+  if (hasStoredBrowserSession()) return true;
+
   const entries = localEntries();
   const read = (key: string): string | null => entries.find(([k]) => k === key)?.[1] || null;
 

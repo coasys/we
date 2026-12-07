@@ -15,7 +15,7 @@
 import type { Stores } from '@shared/stores/storeBag';
 import { Column } from '@we/components/solid';
 import { panelResizing } from '@we/editor/runtime';
-import { For, untrack } from 'solid-js';
+import { For, Show, untrack } from 'solid-js';
 
 import { computeBottomOffset, computeLeftOffset, computeRightOffset, computeTopOffset } from './TemplateLayout';
 
@@ -54,7 +54,29 @@ export function PersistentAppFrames(props: { stores: Stores }) {
             width="100%"
             height="100%"
           >
-            <we-iframe src={app.url} title={app.name} allow={app.allow} width="100%" height="100%" display="block" />
+            {/* An app that cannot reach the backend would sit on its own loading screen, waiting
+                 for credentials that never come. Say why instead. */}
+            <Show
+              when={!stores.sessionStore.embedsUnavailable()}
+              fallback={
+                <Column
+                  data-testid="embeds-unavailable"
+                  width="100%"
+                  height="100%"
+                  ax="center"
+                  ay="center"
+                  p="400"
+                  styles={{ 'text-align': 'center' }}
+                >
+                  <p>
+                    <strong>{app.name}</strong> is not available here yet.
+                  </p>
+                  <p>{stores.sessionStore.embedsUnavailable()}</p>
+                </Column>
+              }
+            >
+              <we-iframe src={app.url} title={app.name} allow={app.allow} width="100%" height="100%" display="block" />
+            </Show>
           </Column>
         )}
       </For>

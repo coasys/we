@@ -6,7 +6,14 @@
  * written against *prefixed* keys throughout, with the unprefixed spelling covered only as the
  * legacy case: a test built on the shape the bug assumed would have passed while the bug was live.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The browser-mode half of "is there a session here" is Connect's own read of its own key; the
+// real `hasStoredBrowserSession` and its versioned-key migration are tested on the ad4m side.
+const browserSession = vi.hoisted(() => ({ stored: false }));
+vi.mock('@coasys/ad4m-connect', () => ({
+  hasStoredBrowserSession: () => browserSession.stored,
+}));
 
 import { hasStoredSession, storedGuestHost } from './storedSession';
 
@@ -44,11 +51,30 @@ let storage: MemoryStorage;
 beforeEach(() => {
   storage = new MemoryStorage();
   useStorage(storage);
+  browserSession.stored = false;
 });
 
 describe('hasStoredSession', () => {
   it('is false with nothing stored', () => {
     expect(hasStoredSession()).toBe(false);
+  });
+
+  it('treats a stored browser mode choice as an existing session', () => {
+    // A user who chose "Run ADAM in this browser" has an agent in this browser. Opening an
+    // invite link must not replace it with a guest identity. The token is empty in browser mode,
+    // so the token-based branch alone would miss them and send them through createGuestConnector.
+    // Whether the choice is stored is Connect's own read now (hasStoredBrowserSession).
+    browserSession.stored = true;
+    expect(hasStoredSession()).toBe(true);
+  });
+
+  it('invite + reload: a browser-mode session survives a reload that also carries a guest invite', () => {
+    // Scenario: user chose browser mode, got their WE home, then someone pastes them a /join URL.
+    // On reload, parseGuestParams fires. hasStoredSession must still return true so the guest
+    // connector is skipped and the browser-mode agent is reconnected, not replaced.
+    browserSession.stored = true;
+    // No token: browser mode has none.
+    expect(hasStoredSession()).toBe(true); // invite is ignored, browser agent reconnects
   });
 
   it('finds a real session written under the version prefix', () => {
