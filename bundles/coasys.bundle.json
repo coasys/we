@@ -32491,7 +32491,7 @@
                 "new": false,
                 "x": 840,
                 "y": 190,
-                "near": "|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:coasys:07|implements:p:coasys:07>p:query|p:coasys:06|implements:p:coasys:06>p:query|"
+                "near": "|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|p:coasys:06|implements:p:coasys:06>p:query|"
               }
             },
             {
@@ -32909,7 +32909,7 @@
                 "new": false,
                 "x": 1180,
                 "y": 998,
-                "near": "|p:coasys:06|p:query|implements:p:coasys:06>p:query|p:coasys:07|builds-on:p:coasys:07>p:coasys:06|p:coasys:03|builds-on:p:coasys:06>p:coasys:03|p:coasys:10|builds-on:p:coasys:10>p:coasys:06|"
+                "near": "|p:coasys:06|p:ad4m:model-query|builds-on:p:ad4m:model-query>p:coasys:06|p:query|implements:p:coasys:06>p:query|p:coasys:07|builds-on:p:coasys:07>p:coasys:06|p:coasys:03|builds-on:p:coasys:06>p:coasys:03|p:coasys:10|builds-on:p:coasys:10>p:coasys:06|"
               }
             },
             {
@@ -32941,7 +32941,7 @@
                 "new": false,
                 "x": 1180,
                 "y": 1108,
-                "near": "|p:coasys:07|p:ad4m:sdna|builds-on:p:ad4m:sdna>p:coasys:07|p:operations|implements:p:coasys:07>p:operations|p:records|implements:p:coasys:07>p:records|p:query|implements:p:coasys:07>p:query|p:ad4m:flows|builds-on:p:ad4m:flows>p:coasys:07|p:coasys:06|builds-on:p:coasys:07>p:coasys:06|"
+                "near": "|p:coasys:07|p:ad4m:sdna|builds-on:p:ad4m:sdna>p:coasys:07|p:operations|implements:p:coasys:07>p:operations|p:records|implements:p:coasys:07>p:records|p:ad4m:model-query|builds-on:p:ad4m:model-query>p:coasys:07|p:ad4m:flows|builds-on:p:ad4m:flows>p:coasys:07|p:coasys:06|builds-on:p:coasys:07>p:coasys:06|"
               }
             },
             {
@@ -32961,19 +32961,19 @@
               }
             },
             {
-              "id": "p:ad4m:flows",
+              "id": "p:ad4m:model-query",
               "type": "spec",
-              "label": "Flows",
+              "label": "Model query",
               "data": {
-                "key": "p:ad4m:flows",
+                "key": "p:ad4m:model-query",
                 "group": "ad4m",
                 "family": "coasys",
-                "icon": "arrows-split",
+                "icon": "magnifying-glass",
                 "changed": true,
                 "new": false,
-                "x": 1310,
+                "x": 1180,
                 "y": 1218,
-                "near": "|p:ad4m:flows|p:ad4m:sdna|builds-on:p:ad4m:sdna>p:ad4m:flows|p:ad4m:governance|builds-on:p:ad4m:governance>p:ad4m:flows|p:workflows|implements:p:ad4m:flows>p:workflows|p:coasys:07|builds-on:p:ad4m:flows>p:coasys:07|"
+                "near": "|p:ad4m:model-query|p:query|implements:p:ad4m:model-query>p:query|p:coasys:07|builds-on:p:ad4m:model-query>p:coasys:07|p:coasys:06|builds-on:p:ad4m:model-query>p:coasys:06|p:ad4m:flows|builds-on:p:ad4m:flows>p:ad4m:model-query|"
               }
             },
             {
@@ -32987,9 +32987,25 @@
                 "icon": "puzzle-piece",
                 "changed": true,
                 "new": false,
-                "x": 1050,
-                "y": 1328,
+                "x": 1440,
+                "y": 1218,
                 "near": "|p:ad4m:languages|p:bridges|implements:p:ad4m:languages>p:bridges|p:coasys:10|implements:p:ad4m:languages>p:coasys:10|"
+              }
+            },
+            {
+              "id": "p:ad4m:flows",
+              "type": "spec",
+              "label": "Flows",
+              "data": {
+                "key": "p:ad4m:flows",
+                "group": "ad4m",
+                "family": "coasys",
+                "icon": "arrows-split",
+                "changed": true,
+                "new": false,
+                "x": 1310,
+                "y": 1328,
+                "near": "|p:ad4m:flows|p:ad4m:sdna|builds-on:p:ad4m:sdna>p:ad4m:flows|p:ad4m:model-query|builds-on:p:ad4m:flows>p:ad4m:model-query|p:ad4m:governance|builds-on:p:ad4m:governance>p:ad4m:flows|p:workflows|implements:p:ad4m:flows>p:workflows|p:coasys:07|builds-on:p:ad4m:flows>p:coasys:07|"
               }
             },
             {
@@ -33003,8 +33019,8 @@
                 "icon": "scales",
                 "changed": true,
                 "new": true,
-                "x": 1310,
-                "y": 1328,
+                "x": 1180,
+                "y": 1438,
                 "near": "|p:ad4m:governance|p:policy|implements:p:ad4m:governance>p:policy|p:ad4m:flows|builds-on:p:ad4m:governance>p:ad4m:flows|p:coasys:10|builds-on:p:ad4m:governance>p:coasys:10|"
               }
             },
@@ -33019,8 +33035,8 @@
                 "icon": "dna",
                 "changed": true,
                 "new": false,
-                "x": 1570,
-                "y": 1328,
+                "x": 1440,
+                "y": 1438,
                 "near": "|p:ad4m:sdna|p:coasys:07|builds-on:p:ad4m:sdna>p:coasys:07|p:ad4m:flows|builds-on:p:ad4m:sdna>p:ad4m:flows|"
               }
             },
@@ -33028,7 +33044,7 @@
               "id": "p:group:ad4m",
               "type": "group",
               "label": "AD4M: its extensions of the shared specs, agents and network",
-              "data": { "x": 1310, "y": 980, "w": 780, "h": 784 }
+              "data": { "x": 1310, "y": 1035, "w": 780, "h": 894 }
             }
           ]
         },
@@ -33266,10 +33282,40 @@
               "data": { "key": "implements:p:coasys:07>p:records", "from": "p:coasys:07", "to": "p:records" }
             },
             {
-              "source": "p:coasys:07",
+              "source": "p:ad4m:model-query",
               "target": "p:query",
               "type": "implements",
-              "data": { "key": "implements:p:coasys:07>p:query", "from": "p:coasys:07", "to": "p:query" }
+              "data": { "key": "implements:p:ad4m:model-query>p:query", "from": "p:ad4m:model-query", "to": "p:query" }
+            },
+            {
+              "source": "p:ad4m:model-query",
+              "target": "p:coasys:07",
+              "type": "builds-on",
+              "data": {
+                "key": "builds-on:p:ad4m:model-query>p:coasys:07",
+                "from": "p:ad4m:model-query",
+                "to": "p:coasys:07"
+              }
+            },
+            {
+              "source": "p:ad4m:model-query",
+              "target": "p:coasys:06",
+              "type": "builds-on",
+              "data": {
+                "key": "builds-on:p:ad4m:model-query>p:coasys:06",
+                "from": "p:ad4m:model-query",
+                "to": "p:coasys:06"
+              }
+            },
+            {
+              "source": "p:ad4m:flows",
+              "target": "p:ad4m:model-query",
+              "type": "builds-on",
+              "data": {
+                "key": "builds-on:p:ad4m:flows>p:ad4m:model-query",
+                "from": "p:ad4m:flows",
+                "to": "p:ad4m:model-query"
+              }
             },
             {
               "source": "p:coasys:06",
@@ -33555,9 +33601,9 @@
               "implementedBy": [
                 { "key": "p:we:query", "title": "Query IR", "note": "The query object, as WE writes it." },
                 {
-                  "key": "p:coasys:07",
-                  "title": "7. Subject Classes",
-                  "note": "Querying a class's instances, as Query defines it, rather than in a dialect of its own."
+                  "key": "p:ad4m:model-query",
+                  "title": "Model query",
+                  "note": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own."
                 },
                 {
                   "key": "p:coasys:06",
@@ -33877,7 +33923,7 @@
                 }
               ],
               "why": "Nearly the neutral form itself, so little moves. It is drawn so WE's side reaches Query as AD4M's does, through a card of its own.",
-              "backends": "With the AD4M backend, lowered into Ad4mModel's query dialect today; proposed, handed over as it is, once Ad4mModel speaks Query. With other backends, the adapter answers it: evaluated in memory, or compiled to SQL.",
+              "backends": "With the AD4M backend, lowered into AD4M's model query today; proposed, handed over as it is, once the model query is a binding of Query. With other backends, the adapter answers it: evaluated in memory, or compiled to SQL.",
               "instances": "",
               "parts": "",
               "implements": [{ "key": "p:query", "title": "Query", "note": "The query object, as WE writes it." }],
@@ -34582,6 +34628,11 @@
               "url": "https://github.com/coasys/specs/blob/main/spec/06-graph-store.md",
               "buildsOn": [{ "key": "p:coasys:03", "title": "3. Agent Keys" }],
               "usedBy": [
+                {
+                  "key": "p:ad4m:model-query",
+                  "title": "Model query",
+                  "note": "Where it runs: compiled to SPARQL over the store, and kept live through the store's subscribe."
+                },
                 { "key": "p:coasys:07", "title": "7. Subject Classes" },
                 { "key": "p:coasys:10", "title": "10. Shared Graph Sync" }
               ],
@@ -34648,6 +34699,11 @@
               "usedBy": [
                 { "key": "p:ad4m:sdna", "title": "Social DNA", "note": "What it holds first: subject classes." },
                 {
+                  "key": "p:ad4m:model-query",
+                  "title": "Model query",
+                  "note": "What it asks for: the instances of subject classes, through their properties and relations."
+                },
+                {
                   "key": "p:ad4m:flows",
                   "title": "Flows",
                   "note": "What moves through a flow: a subject class's instances."
@@ -34666,9 +34722,9 @@
                   "code": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ad4m: <ad4m://> .\n\n<recipe://RecipeShape>\n  a sh:NodeShape ;\n  sh:targetClass <recipe://Recipe> ;\n  sh:property [\n    a sh:PropertyShape ;\n    sh:name \"name\" ;\n    sh:path <recipe://name> ;\n    sh:datatype <xsd://string> ;\n    sh:maxCount 1 ;\n    ad4m:setter \"[{\\\"action\\\":\\\"setSingleTarget\\\",…}]\"\n  ] ;\n  sh:property [\n    a <ad4m://CollectionShape> ;\n    sh:name \"ingredients\" ;\n    sh:path <recipe://ingredient> ;\n    ad4m:relationKind \"hasMany\"\n  ] ."
                 }
               ],
-              "why": "Today it restates what a record type is, and holds flows too (§7.8). Proposed, Records says what a record type is once and this binds it, much of it through Records' RDF reading, since a subject class is already a SHACL shape over RDF. Flows move to a chapter of their own, so this is the binding of Records and Query and nothing more.",
+              "why": "Today it restates what a record type is, and holds flows too (§7.8). Proposed, Records says what a record type is once and this binds it, much of it through Records' RDF reading, since a subject class is already a SHACL shape over RDF. Flows (§7.8) and the model query (§7.9) move to chapters of their own, so this is the binding of Records and nothing more.",
               "backends": "",
-              "instances": "Ad4mModel (core/src/model), AD4M's client for subject classes and the surface apps write against: it declares them, and queries and writes their instances. WE's AD4M backend reads and writes through it. Its queries speak their own flat dialect today; proposed, they speak Query and run its test vectors.",
+              "instances": "Ad4mModel (core/src/model), AD4M's client for subject classes and the surface apps write against: it declares them and writes their instances, and asks for them through Model query. WE's AD4M backend reads and writes through it.",
               "parts": "",
               "implements": [
                 {
@@ -34680,11 +34736,6 @@
                   "key": "p:records",
                   "title": "Records",
                   "note": "A record type is a subject class, a record an instance of it: the binding, largely through Records’ RDF reading."
-                },
-                {
-                  "key": "p:query",
-                  "title": "Query",
-                  "note": "Querying a class's instances, as Query defines it, rather than in a dialect of its own."
                 }
               ],
               "implementedBy": []
@@ -34735,50 +34786,54 @@
               ]
             },
             {
-              "key": "p:ad4m:flows",
+              "key": "p:ad4m:model-query",
               "kind": "spec",
-              "title": "Flows",
+              "title": "Model query",
               "context": "AD4M",
               "status": "To split out of Subject Classes",
-              "summary": "AD4M's workflows: the states a subject class's instances move through, and moves made by signed proposals and votes, which every replica works out for itself from what it holds. Built: the executor's flow engine (rust-executor/src/perspectives/flow_classes.rs, flow_context), with FlowInstance on the client.",
-              "url": "",
+              "summary": "AD4M's query over subject classes: a JSON object naming a class, with a where-object (property operators, relations by some and none, author and principal), includes that nest, order, offset and keyset paging, counts, and live queries through the graph's subscribe. Answered by the executor, which compiles it to SPARQL over the store.",
+              "url": "https://github.com/coasys/specs/blob/main/spec/07-subject-classes.md#79-query",
               "buildsOn": [
                 {
                   "key": "p:coasys:07",
                   "title": "7. Subject Classes",
-                  "note": "What moves through a flow: a subject class's instances."
+                  "note": "What it asks for: the instances of subject classes, through their properties and relations."
+                },
+                {
+                  "key": "p:coasys:06",
+                  "title": "6. Agent Graph Store",
+                  "note": "Where it runs: compiled to SPARQL over the store, and kept live through the store's subscribe."
                 }
               ],
               "usedBy": [
-                { "key": "p:ad4m:sdna", "title": "Social DNA", "note": "And the flows their instances move through." },
                 {
-                  "key": "p:ad4m:governance",
-                  "title": "Governance",
-                  "note": "A rule point is bound to a flow: a change to the DNA is made by moving through it."
+                  "key": "p:ad4m:flows",
+                  "title": "Flows",
+                  "note": "Who may vote on a move: a role's fromRole is a model query."
                 }
               ],
               "ends": [],
               "examples": [
                 {
-                  "label": "A flow definition",
+                  "label": "Asking for instances, through Ad4mModel",
                   "language": "typescript",
-                  "code": "const flow = new SHACLFlow(\"TaskFlow\", \"handover://\");\nflow.inputTypes = [\"HandoverTask\"];\nflow.consensusRule = { n: 1 };\n\nflow.addState({ name: \"Ready\", value: 0 });\nflow.addState({ name: \"InReview\", value: 2 });\nflow.addState({\n  name: \"Done\",\n  value: 3,\n  requires: [{\n    className: \"HandoverReviewNote\",\n    linkedTo: \"base\",\n    count: { min: 1 },\n  }],\n  consensusRule: { n: 2 },\n});\nflow.addTransition({ actionName: \"Accept\",\n  fromState: \"InReview\", toState: \"Done\",\n  actions: [] });"
+                  "code": "const recipes = await Recipe.findAll(perspective, {\n  where: {\n    category: \"MainCourse\",\n    rating: { gt: 4 }\n  },\n  order: { createdAt: \"DESC\" },\n  limit: 5\n});"
                 },
                 {
-                  "label": "A run moving by two votes",
-                  "language": "typescript",
-                  "code": "await p.addFlow(\"TaskFlow\", flow);\nconst run = await FlowInstance.start(\n  p, \"TaskFlow\", task.id\n);\n\n// Alice proposes: one vote of two, nothing fires\nconst a = await run.proposeTransition(\"Done\");\na.derivedState; // \"InReview\"\n\n// Bob presses the same button: quorum, it fires\nconst b = await bobRun.proposeTransition(\"Done\");\nb.outcomes[0].toState; // \"Done\""
+                  "label": "A model query as the executor reads it",
+                  "language": "json",
+                  "code": "{\n  \"className\": \"recipe://Recipe\",\n  \"where\": {\n    \"category\": \"MainCourse\",\n    \"rating\": { \"gt\": 4 },\n    \"comments\": {\n      \"some\": { \"author\": \"did:key:z6Mk…\" }\n    }\n  },\n  \"include\": { \"comments\": { \"limit\": 3 } },\n  \"order\": { \"createdAt\": \"DESC\" },\n  \"limit\": 5,\n  \"after\": \"\",\n  \"count\": true\n}"
                 }
               ],
-              "why": "Specified today inside Subject Classes (§7.8). Proposed, a chapter of its own and a binding of Workflows, as Subject Classes is of Records, so WE stops translating its workflows into flows. Governance rests on it: a rule point is bound to a flow.",
+              "why": "Specified today inside Subject Classes (§7.9). Proposed, a chapter of its own and a binding of Query, as Flows is of Workflows: the same query object and where-object, with what AD4M adds (author and principal, link status) as its extension, and Query's test vectors run against the executor. WE's AD4M backend then hands its queries over as they are, rather than lowering them into this dialect.",
               "backends": "",
-              "instances": "",
+              "instances": "The executor's model query engine (rust-executor/src/perspectives/model_query), and Ad4mModel's findAll, findOne, paginate, count and query (core/src/model), which send it.",
               "parts": "",
               "implements": [
                 {
-                  "key": "p:workflows",
-                  "title": "Workflows",
-                  "note": "Proposed: a binding of Workflows. States, moves and approvals as Workflows defines them, with votes as how AD4M agrees a move."
+                  "key": "p:query",
+                  "title": "Query",
+                  "note": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own."
                 }
               ],
               "implementedBy": []
@@ -34815,6 +34870,60 @@
                   "key": "p:coasys:10",
                   "title": "10. Shared Graph Sync",
                   "note": "A neighbourhood is kept in sync through its link language."
+                }
+              ],
+              "implementedBy": []
+            },
+            {
+              "key": "p:ad4m:flows",
+              "kind": "spec",
+              "title": "Flows",
+              "context": "AD4M",
+              "status": "To split out of Subject Classes",
+              "summary": "AD4M's workflows: the states a subject class's instances move through, and moves made by signed proposals and votes, which every replica works out for itself from what it holds. Built: the executor's flow engine (rust-executor/src/perspectives/flow_classes.rs, flow_context), with FlowInstance on the client.",
+              "url": "",
+              "buildsOn": [
+                {
+                  "key": "p:ad4m:model-query",
+                  "title": "Model query",
+                  "note": "Who may vote on a move: a role's fromRole is a model query."
+                },
+                {
+                  "key": "p:coasys:07",
+                  "title": "7. Subject Classes",
+                  "note": "What moves through a flow: a subject class's instances."
+                }
+              ],
+              "usedBy": [
+                { "key": "p:ad4m:sdna", "title": "Social DNA", "note": "And the flows their instances move through." },
+                {
+                  "key": "p:ad4m:governance",
+                  "title": "Governance",
+                  "note": "A rule point is bound to a flow: a change to the DNA is made by moving through it."
+                }
+              ],
+              "ends": [],
+              "examples": [
+                {
+                  "label": "A flow definition",
+                  "language": "typescript",
+                  "code": "const flow = new SHACLFlow(\"TaskFlow\", \"handover://\");\nflow.inputTypes = [\"HandoverTask\"];\nflow.consensusRule = { n: 1 };\n\nflow.addState({ name: \"Ready\", value: 0 });\nflow.addState({ name: \"InReview\", value: 2 });\nflow.addState({\n  name: \"Done\",\n  value: 3,\n  requires: [{\n    className: \"HandoverReviewNote\",\n    linkedTo: \"base\",\n    count: { min: 1 },\n  }],\n  consensusRule: { n: 2 },\n});\nflow.addTransition({ actionName: \"Accept\",\n  fromState: \"InReview\", toState: \"Done\",\n  actions: [] });"
+                },
+                {
+                  "label": "A run moving by two votes",
+                  "language": "typescript",
+                  "code": "await p.addFlow(\"TaskFlow\", flow);\nconst run = await FlowInstance.start(\n  p, \"TaskFlow\", task.id\n);\n\n// Alice proposes: one vote of two, nothing fires\nconst a = await run.proposeTransition(\"Done\");\na.derivedState; // \"InReview\"\n\n// Bob presses the same button: quorum, it fires\nconst b = await bobRun.proposeTransition(\"Done\");\nb.outcomes[0].toState; // \"Done\""
+                }
+              ],
+              "why": "Specified today inside Subject Classes (§7.8). Proposed, a chapter of its own and a binding of Workflows, as Subject Classes is of Records, so WE stops translating its workflows into flows. Governance rests on it: a rule point is bound to a flow.",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [
+                {
+                  "key": "p:workflows",
+                  "title": "Workflows",
+                  "note": "Proposed: a binding of Workflows. States, moves and approvals as Workflows defines them, with votes as how AD4M agrees a move."
                 }
               ],
               "implementedBy": []
@@ -35619,18 +35728,84 @@
               "implementedBy": []
             },
             {
-              "key": "implements:p:coasys:07>p:query",
+              "key": "implements:p:ad4m:model-query>p:query",
               "kind": "link",
-              "title": "7. Subject Classes implements Query",
+              "title": "Model query implements Query",
               "context": "Implements",
               "status": "",
-              "summary": "Querying a class's instances, as Query defines it, rather than in a dialect of its own.",
+              "summary": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own.",
               "url": "",
               "buildsOn": [],
               "usedBy": [],
               "ends": [
-                { "key": "p:coasys:07", "title": "7. Subject Classes" },
+                { "key": "p:ad4m:model-query", "title": "Model query" },
                 { "key": "p:query", "title": "Query" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": []
+            },
+            {
+              "key": "builds-on:p:ad4m:model-query>p:coasys:07",
+              "kind": "link",
+              "title": "Model query builds on 7. Subject Classes",
+              "context": "Builds on",
+              "status": "",
+              "summary": "What it asks for: the instances of subject classes, through their properties and relations.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:ad4m:model-query", "title": "Model query" },
+                { "key": "p:coasys:07", "title": "7. Subject Classes" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": []
+            },
+            {
+              "key": "builds-on:p:ad4m:model-query>p:coasys:06",
+              "kind": "link",
+              "title": "Model query builds on 6. Agent Graph Store",
+              "context": "Builds on",
+              "status": "",
+              "summary": "Where it runs: compiled to SPARQL over the store, and kept live through the store's subscribe.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:ad4m:model-query", "title": "Model query" },
+                { "key": "p:coasys:06", "title": "6. Agent Graph Store" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": []
+            },
+            {
+              "key": "builds-on:p:ad4m:flows>p:ad4m:model-query",
+              "kind": "link",
+              "title": "Flows builds on Model query",
+              "context": "Builds on",
+              "status": "",
+              "summary": "Who may vote on a move: a role's fromRole is a model query.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:ad4m:flows", "title": "Flows" },
+                { "key": "p:ad4m:model-query", "title": "Model query" }
               ],
               "examples": [],
               "why": "",

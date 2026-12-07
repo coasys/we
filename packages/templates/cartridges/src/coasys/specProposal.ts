@@ -182,7 +182,7 @@ export const PROPOSED_CARDS: ProposedCard[] = [
     change: 'unchanged',
     examplesOf: 'we:query',
     backends:
-      "With the AD4M backend, lowered into Ad4mModel's query dialect today; proposed, handed over as it is, once Ad4mModel speaks Query. With other backends, the adapter answers it: evaluated in memory, or compiled to SQL.",
+      "With the AD4M backend, lowered into AD4M's model query today; proposed, handed over as it is, once the model query is a binding of Query. With other backends, the adapter answers it: evaluated in memory, or compiled to SQL.",
     role: "WE's query, as WE's code and templates write it: the query object, validated, with what a template's $query adds (when, dataset).",
     why: "Nearly the neutral form itself, so little moves. It is drawn so WE's side reaches Query as AD4M's does, through a card of its own.",
   },
@@ -270,8 +270,8 @@ export const PROPOSED_CARDS: ProposedCard[] = [
     change: 'binding',
     role: 'How records sit in an agent graph: a record type is a subject class, a record an instance of it. Plus what AD4M adds: recognising instances. In AD4M, subject classes are SHACL shapes stored in the graph (core/src/shacl).',
     instances:
-      "Ad4mModel (core/src/model), AD4M's client for subject classes and the surface apps write against: it declares them, and queries and writes their instances. WE's AD4M backend reads and writes through it. Its queries speak their own flat dialect today; proposed, they speak Query and run its test vectors.",
-    why: "Today it restates what a record type is, and holds flows too (§7.8). Proposed, Records says what a record type is once and this binds it, much of it through Records' RDF reading, since a subject class is already a SHACL shape over RDF. Flows move to a chapter of their own, so this is the binding of Records and Query and nothing more.",
+      "Ad4mModel (core/src/model), AD4M's client for subject classes and the surface apps write against: it declares them and writes their instances, and asks for them through Model query. WE's AD4M backend reads and writes through it.",
+    why: "Today it restates what a record type is, and holds flows too (§7.8). Proposed, Records says what a record type is once and this binds it, much of it through Records' RDF reading, since a subject class is already a SHACL shape over RDF. Flows (§7.8) and the model query (§7.9) move to chapters of their own, so this is the binding of Records and nothing more.",
   },
   {
     key: 'p:coasys:06',
@@ -304,6 +304,18 @@ export const PROPOSED_CARDS: ProposedCard[] = [
     role: 'Neighbourhoods: a graph shared between agents and kept in sync. In AD4M, the executor syncs a neighbourhood through its link language.',
   },
 
+  {
+    key: 'p:ad4m:model-query',
+    title: 'Model query',
+    icon: 'magnifying-glass',
+    url: 'https://github.com/coasys/specs/blob/main/spec/07-subject-classes.md#79-query',
+    kind: 'spec',
+    change: 'split',
+    role: "AD4M's query over subject classes: a JSON object naming a class, with a where-object (property operators, relations by some and none, author and principal), includes that nest, order, offset and keyset paging, counts, and live queries through the graph's subscribe. Answered by the executor, which compiles it to SPARQL over the store.",
+    instances:
+      "The executor's model query engine (rust-executor/src/perspectives/model_query), and Ad4mModel's findAll, findOne, paginate, count and query (core/src/model), which send it.",
+    why: "Specified today inside Subject Classes (§7.9). Proposed, a chapter of its own and a binding of Query, as Flows is of Workflows: the same query object and where-object, with what AD4M adds (author and principal, link status) as its extension, and Query's test vectors run against the executor. WE's AD4M backend then hands its queries over as they are, rather than lowering them into this dialect.",
+  },
   {
     key: 'p:ad4m:flows',
     title: 'Flows',
@@ -579,10 +591,28 @@ export const PROPOSED_LINES: ProposedLine[] = [
     note: 'A record type is a subject class, a record an instance of it: the binding, largely through Records’ RDF reading.',
   },
   {
-    from: 'p:coasys:07',
+    from: 'p:ad4m:model-query',
     to: 'p:query',
     kind: 'implements',
-    note: "Querying a class's instances, as Query defines it, rather than in a dialect of its own.",
+    note: "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own.",
+  },
+  {
+    from: 'p:ad4m:model-query',
+    to: 'p:coasys:07',
+    kind: 'builds-on',
+    note: 'What it asks for: the instances of subject classes, through their properties and relations.',
+  },
+  {
+    from: 'p:ad4m:model-query',
+    to: 'p:coasys:06',
+    kind: 'builds-on',
+    note: "Where it runs: compiled to SPARQL over the store, and kept live through the store's subscribe.",
+  },
+  {
+    from: 'p:ad4m:flows',
+    to: 'p:ad4m:model-query',
+    kind: 'builds-on',
+    note: "Who may vote on a move: a role's fromRole is a model query.",
   },
   {
     from: 'p:coasys:06',
@@ -719,8 +749,9 @@ export const PROPOSED_ARRANGEMENT: ProposedGroup[][] = [
         ['p:coasys:03', 'p:coasys:08', 'p:coasys:11'],
         ['p:coasys:06', 'p:coasys:09'],
         ['p:coasys:07', 'p:coasys:10'],
+        ['p:ad4m:model-query', 'p:ad4m:languages'],
         ['p:ad4m:flows'],
-        ['p:ad4m:governance', 'p:ad4m:sdna', 'p:ad4m:languages'],
+        ['p:ad4m:governance', 'p:ad4m:sdna'],
       ],
     },
   ],

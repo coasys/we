@@ -67,6 +67,7 @@ export async function check({ evaluate, pressAt, screenshot }) {
     'Module contract',
     'Themes',
     'Social DNA',
+    'Model query',
   ])
     if (!proposed.includes(want)) problems.push(`the map lacks ${want}: ${proposed.join(', ')}`);
   // One implementation of many is named in a panel, never drawn.

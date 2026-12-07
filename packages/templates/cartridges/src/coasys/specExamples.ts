@@ -932,6 +932,41 @@ await Recipe.register(perspective);`,
   ] .`,
     },
   ],
+  'p:ad4m:model-query': [
+    {
+      label: 'Asking for instances, through Ad4mModel',
+      language: 'typescript',
+      // From the ad4m repository: docs-src/pages/developer-guides/model-classes.mdx:879
+      code: `const recipes = await Recipe.findAll(perspective, {
+  where: {
+    category: "MainCourse",
+    rating: { gt: 4 }
+  },
+  order: { createdAt: "DESC" },
+  limit: 5
+});`,
+    },
+    {
+      label: 'A model query as the executor reads it',
+      language: 'json',
+      // The ModelQuery interface of the Coasys spec's Subject Classes, section 7.9.
+      code: `{
+  "className": "recipe://Recipe",
+  "where": {
+    "category": "MainCourse",
+    "rating": { "gt": 4 },
+    "comments": {
+      "some": { "author": "did:key:z6Mk…" }
+    }
+  },
+  "include": { "comments": { "limit": 3 } },
+  "order": { "createdAt": "DESC" },
+  "limit": 5,
+  "after": "",
+  "count": true
+}`,
+    },
+  ],
   'p:coasys:08': [
     {
       label: 'An expression URL, resolved by the client',
