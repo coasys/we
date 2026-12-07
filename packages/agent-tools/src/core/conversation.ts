@@ -16,8 +16,11 @@
  * - **What other people wrote is data.** A tool whose answer holds records says so (`untrusted`), and
  *   its answer reaches the model fenced as material to use rather than instructions to follow.
  * - **A failed call is the model's to fix.** It answers with text starting `Error: `, never a throw.
+ * - **What was done is never lost.** The loop says each step as it starts and ends (`onStep`), stops
+ *   between calls when asked (`signal`), and a model that fails or is stopped mid-way still leaves
+ *   the result holding everything already written.
  */
-import type { ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
+import type { AgentStep, ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
 
 import { showToolset } from '../session/show';
 import { readArguments, type RecordInput, type RecordToolset } from './toolset';
@@ -167,18 +170,39 @@ export interface AgentConversationOptions {
   /** How many times the model may be called before the conversation stops. */
   maxModelCalls?: number;
   model?: string;
+  /** Stops the conversation: the model's turn in flight, and any call not yet started. */
   signal?: AbortSignal;
+  /**
+   * Told of each tool call as it starts (`outcome: 'running'`) and again when it ends, by its
+   * index in the result's `toolCalls`, in the shape a surface already draws conversation steps in.
+   */
+  onStep?: (index: number, step: AgentStep) => void;
+  /** Everything the agent has said so far, each time more arrives, its replies so far included. */
+  onText?: (textSoFar: string) => void;
+}
+
+/** A tool call the loop answered, with what it was called with. */
+export interface ConversationCall {
+  name: string;
+  ok: boolean;
+  args: Record<string, unknown>;
 }
 
 export interface AgentConversationResult {
-  /** `done` when the model answered; `truncated` when its reply was cut off; `exhausted` at the limit. */
-  outcome: 'done' | 'truncated' | 'exhausted';
+  /**
+   * `done` when the model answered; `truncated` when its reply was cut off; `exhausted` at the
+   * limit; `cancelled` when the signal stopped it; `error` when the model could not be reached or
+   * failed (`error` says why). Whatever the outcome, `wrote` holds everything already written.
+   */
+  outcome: 'done' | 'truncated' | 'exhausted' | 'cancelled' | 'error';
+  /** Why, when the outcome is `error`. */
+  error?: string;
   /** What the agent said, its last answer last. */
   text: string;
   actions: AgentAction[];
   wrote: RecordChange[];
   modelCalls: number;
-  toolCalls: { name: string; ok: boolean }[];
+  toolCalls: ConversationCall[];
 }
 
 export const DEFAULT_MAX_MODEL_CALLS = 8;
@@ -209,17 +233,35 @@ export async function runAgentConversation(options: AgentConversationOptions): P
     toolCalls: [],
   };
   const said: string[] = [];
+  const sayingSoFar = (more: string) => [...said, more].filter(Boolean).join('\n\n');
+  const stopped = () => options.signal?.aborted === true;
 
   while (result.modelCalls < maxModelCalls) {
+    if (stopped()) {
+      result.outcome = 'cancelled';
+      break;
+    }
     result.modelCalls++;
-    const reply = await options.converse({
-      system: `${options.system}\n\n${UNTRUSTED_NOTE}`,
-      turns,
-      tools: offered.map(({ name, description, parameters }) => ({ name, description, parameters })),
-      model: options.model,
-      signal: options.signal,
-    });
+    let reply: ConversationReply;
+    try {
+      reply = await options.converse({
+        system: `${options.system}\n\n${UNTRUSTED_NOTE}`,
+        turns,
+        tools: offered.map(({ name, description, parameters }) => ({ name, description, parameters })),
+        model: options.model,
+        signal: options.signal,
+        ...(options.onText ? { onText: (so: string) => options.onText?.(sayingSoFar(so)) } : {}),
+      });
+    } catch (error) {
+      if (stopped()) result.outcome = 'cancelled';
+      else {
+        result.outcome = 'error';
+        result.error = error instanceof Error ? error.message : String(error);
+      }
+      break;
+    }
     if (reply.text) said.push(reply.text);
+    options.onText?.(sayingSoFar(''));
     if (reply.finish === 'truncated') {
       result.outcome = 'truncated';
       break;
@@ -231,17 +273,57 @@ export async function runAgentConversation(options: AgentConversationOptions): P
 
     turns.push({ role: 'assistant', text: reply.text, calls: reply.calls });
     for (const call of reply.calls) {
+      const args = readArguments(call.arguments ?? {}) ?? {};
+      const index = result.toolCalls.length;
+      const target = targetOf(args);
+      if (stopped()) {
+        // Every call must be answered, or the next request is malformed; this one never ran.
+        turns.push({ role: 'tool', callId: call.id, result: 'Error: Stopped before this ran.' });
+        result.toolCalls.push({ name: call.name, ok: false, args });
+        options.onStep?.(index, { tool: call.name, target, outcome: 'stopped' });
+        continue;
+      }
+      result.toolCalls.push({ name: call.name, ok: false, args });
+      options.onStep?.(index, { tool: call.name, target, outcome: 'running' });
       const answer = await answerCall(call.name, call.arguments, owner, mayWrite, options.confirm);
-      result.toolCalls.push({ name: call.name, ok: !answer.text.startsWith('Error:') });
+      const ok = !answer.text.startsWith('Error:');
+      result.toolCalls[index] = { name: call.name, ok, args };
       result.actions.push(...(answer.actions ?? []));
       result.wrote.push(...(answer.wrote ?? []));
-      const untrusted = owner.get(call.name)?.tool.untrusted && !answer.text.startsWith('Error:');
+      options.onStep?.(index, stepOf(call.name, target, answer, owner.get(call.name)?.tool.writes === true));
+      const untrusted = owner.get(call.name)?.tool.untrusted && ok;
       turns.push({ role: 'tool', callId: call.id, result: untrusted ? fence(answer.text) : answer.text });
     }
   }
 
   result.text = said.join('\n\n');
   return result;
+}
+
+/** What a call aimed at, where its arguments say: a record's id, else the entity it named. */
+function targetOf(args: Record<string, unknown>): string | undefined {
+  for (const key of ['id', 'entity', 'name', 'target'])
+    if (typeof args[key] === 'string' && args[key]) return args[key] as string;
+  return undefined;
+}
+
+const REFUSED = /^Error: (The person was asked|\S+ changes the space, and this request only allows reading)/;
+
+/** A finished call, as a surface draws it: how it went, and the first line of what came back. */
+function stepOf(tool: string, target: string | undefined, answer: SessionAnswer, writes: boolean): AgentStep {
+  const firstLine = answer.text.split('\n', 1)[0] ?? '';
+  const summary = firstLine.length > 120 ? `${firstLine.slice(0, 119)}…` : firstLine;
+  if (answer.text.startsWith('Error:')) {
+    const error = summary.replace(/^Error:\s*/, '');
+    return { tool, target, outcome: 'error', error, ...(REFUSED.test(answer.text) ? { refused: true } : {}) };
+  }
+  return {
+    tool,
+    target,
+    outcome: 'ok',
+    summary,
+    ...(writes && (answer.wrote?.length ?? 0) > 0 ? { wrote: true } : {}),
+  };
 }
 
 async function answerCall(
