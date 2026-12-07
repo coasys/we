@@ -71,8 +71,8 @@ export const TOPICS: Topic[] = [
     about: ['p:records', 'p:query', 'p:operations', 'p:policy', 'p:authorship', 'p:workflows', 'p:bridges'],
   }),
   /*
-    The waist and the two ways to it: the core, each side's binding of it, and the contract each side
-    is plugged into through.
+    The waist and the connectors: the core and Bridges, each side's binding of the core, and the two
+    plug points a connector is loaded through.
   */
   topic('both-paths.md', {
     key: 'topic:both-paths',
@@ -81,6 +81,7 @@ export const TOPICS: Topic[] = [
     about: [
       'p:records',
       'p:query',
+      'p:bridges',
       'p:we:manifest',
       'p:we:query',
       'p:we:backend',

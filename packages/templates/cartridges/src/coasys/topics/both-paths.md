@@ -1,114 +1,124 @@
-# Many apps, many backends: why WE stays backend-neutral
+# One connector, and the choice of AD4M's layer: why WE stays backend-neutral
 
-There is a simpler arrangement than the one on this map: make WE an AD4M app and nothing else, and let AD4M's specs be the specs for everything. One runtime, one data model, one set of specs, and less to keep in step. This page sets out why the map proposes something else, and why it is better for AD4M as well as for WE.
+There is a simpler arrangement than the one on this map: make WE an AD4M app and nothing else, and let AD4M's specs be the specs for everything. One runtime, one data model, one set of specs, and less to keep in step. This page sets out why the map proposes something else.
 
-In short: AD4M is a place many apps can connect to, and WE is a place many backends can connect to. The neutral core specs, Records and Query, are the narrow waist between the two. Data written through one path reads the same through the other, so a project can come in through whichever path suits it, and move later without starting again.
+In short: AD4M and WE connect to outside systems in almost the same way. An AD4M Language and a WE backend are both connectors: something that takes a system's data and answers for it. Written once against the shared specs (Records, Query and Bridges), one connector can work under both. So the real question for a community is not "WE or AD4M", but whether it wants **AD4M's layer**: one identity across apps, signed provenance and a local copy of its data. Some communities will want that layer, and some already have their own. WE stays backend-neutral so that this remains a choice rather than a requirement.
 
 ## The shape: an hourglass
 
 ```
    apps      WE   AD4M apps   a semantic browser   …
                \       |          |               /
-   waist        Records · Query  (+ shared specs)
+   waist      Records · Query · Bridges  (+ shared specs)
                /       |          |               \
-   backends  AD4M   a SQL store   Holochain   NextGraph …
+   systems   AD4M   a database   NextGraph   ATProto …
 ```
 
 The internet works this way: many applications and many networks, with one small protocol in the middle that both sides speak. So does the web, with many browsers and many servers meeting in HTTP and HTML, and code editors, which meet many programming languages in one protocol (LSP). In each case a small shared middle turns N times M pairs of integrations into N plus M implementations, and lets either side grow without asking the other.
 
-Two things follow for us:
+The waist is deliberately thin. It holds only what every app and every backend means the same way: what a record and a record type are, how data is asked for, and how another system's data maps into records. Everything else stays where it is richest: AD4M's agent layer in AD4M, WE's templates, themes and spaces in WE.
 
-- **AD4M is a backend under the waist,** and the one that does the most: identity, signed data, peer-to-peer sync, neighbourhoods, social DNA. Apps built for AD4M keep talking to it through its own client, which is richer than the waist and always will be.
-- **WE is an app above the waist,** and the one that does the most there: templates, themes, modules, bundles, spaces and the tools to build them. Backends connect to it through its backend contract, which every backend proves against the same conformance suite.
+## Two plug points that do the same job
 
-The waist is deliberately thin. It holds only what every app and every backend means the same way: what a record and a record type are, and how data is asked for. Everything else stays where it is richest.
+Each project has a place where outside systems plug in.
 
-## Two valid paths
+**AD4M's Language interface.** A Language gives AD4M access to a system's data. It can:
 
-A project that wants to join this ecosystem has two ways in. Neither is a fallback.
+- sync a shared perspective, as link diffs, through any transport;
+- mount a system's records as a perspective, from the record shapes and a snapshot of the records;
+- answer queries itself, "without requiring a full local replica", from a remote store. This one is specified but is not yet how model queries run: today they run against AD4M's local store.
 
-### Through AD4M
+**WE's backend contract.** A backend gives WE a system's data. It answers Records and Query natively (an in-memory store evaluates a query directly, and a SQL store compiles it to SQL), and it proves this against the same conformance suite every backend passes.
 
-The project builds an AD4M app, or connects its storage or network as an AD4M Language.
+These are the same job. Today each is written separately, so connecting a database, NextGraph or ATProto would mean writing the connector twice, once for each project, each in its own way. The **Bridges** spec removes that duplication: a mapping from a system's data to records, written as data, plus a small driver. A bridge written once can be loaded as an AD4M Language or as a WE backend.
 
-What it gains:
+What that needs:
 
-- agent identity, keys and signed provenance on every write, without building any of it;
-- peer-to-peer neighbourhoods, kept in sync without a server;
-- social DNA: shapes, flows and, once built, governance judged by every peer;
-- every other AD4M app, working on the same data;
-- WE as well, since WE runs on AD4M.
+- **from AD4M:** model queries that can be handed to a Language and answered there, through the query capability its Language spec already describes, instead of always copying the data in first;
+- **from WE:** a backend contract that can load a bridge, so a backend for another system is a mapping plus a driver rather than a full adapter.
 
-What it costs:
+## AD4M's layer: what it adds
 
-- every user needs an AD4M executor, their own or a hosted one: a separate runtime with its own install and upgrades;
-- its data takes AD4M's form: links in perspectives, with AD4M's encoding;
-- a system that already has its own storage, identity or network has to be wrapped as a Language, and its own guarantees sit underneath AD4M's rather than beside them.
+Going through AD4M adds a layer between an app and the systems underneath. That layer is what AD4M is for, and for many communities it is exactly what they need:
 
-### Directly into WE
+- **One identity across apps and devices.** An agent's DID and keys go with them into every AD4M app.
+- **Signed provenance.** Every link carries its author, a timestamp and a signature made with the agent's key, so who wrote what survives any transport, server or copy.
+- **A local copy.** A neighbourhood is held locally, so it works offline and answers queries fast.
+- **Neighbourhoods.** Shared perspectives kept in sync through any link language.
+- **Social DNA.** Shapes, flows and, once built, governance that every peer judges for itself.
+- **Every other AD4M app on the same data.**
 
-The project implements WE's backend contract, which for its data means Records and Query, and passes the conformance suite.
+There are three ways to run that layer:
 
-What it gains:
+| Way to run AD4M                | What it takes                                     | What it gives                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Installed                      | an executor on the user's device                  | everything, with peer-to-peer sync over Holochain                                                                                                  |
+| Hosted                         | an account on someone's node                      | everything, with the host holding the agent's node                                                                                                 |
+| In the browser tab (in review) | nothing to install: it runs inside the app's page | a lighter layer: neighbourhoods sync through a link server rather than Holochain, there is no Prolog or AI yet, and storage depends on the browser |
 
-- WE's whole app layer on its existing storage: spaces, templates, themes, modules, bundles and AI tools;
-- no new runtime: its database, service or network stays as it is, with its own hosting, identity and operations;
-- a small, testable contract: a SQL backend and a Holochain backend each pass the suite today;
-- data that already means what AD4M's data means, through the same core specs, so it can be bridged or moved later.
+Running in the browser removes what used to be the main cost of AD4M: having to install or host anything at all. It does not change what the layer is.
 
-What it costs:
+## When a community would not want it
 
-- AD4M's agent-centric guarantees, unless its own system has them: no signed provenance, no peer-to-peer neighbourhoods, and, once AD4M's governance is built, no policy judged on every replica;
-- WE's rules are only as strong as the backend under them; where a backend cannot enforce a policy, WE checks it in its own client, which holds only while every writer runs WE;
-- other AD4M apps do not see its data unless it is bridged in.
+AD4M's layer is the right default for a community with no system of its own. It is a poor fit for one that already has the same things in another form, because the layer is then added on top of them rather than instead of them:
 
-### Who would choose which
+- **a second identity,** beside the one the system already has;
+- **a second layer of signatures,** where the system already signs what is written;
+- **a second copy of the data,** in AD4M's store, beside the system's own;
+- **AD4M's model over the system's own,** with its structures turned into links and its sync into link diffs.
 
-| A project that…                                                    | Would likely choose      |
-| ------------------------------------------------------------------ | ------------------------ |
-| wants communities to own their data with no server in the middle   | AD4M                     |
-| wants signed, attributable data and peer-to-peer sync from day one | AD4M                     |
-| wants its data shared with other agent-centric apps                | AD4M                     |
-| already runs a database or a hosted service its users trust        | WE directly              |
-| has a network of its own (Holochain, NextGraph, Solid, ATProto)    | WE directly, or a bridge |
-| must keep data in one place for legal or institutional reasons     | WE directly              |
-| wants a quick local or in-browser start, with no install           | WE directly, then AD4M   |
+Four cases:
 
-The last row matters most. Many communities will not start with a peer-to-peer runtime: they start where they are. A neutral WE lets them start there and still be on the path to AD4M.
+| Community                            | AD4M's layer?                              |
+| ------------------------------------ | ------------------------------------------ |
+| A new community with no system yet   | **Yes**                                    |
+| A NextGraph group                    | **Mostly no**                              |
+| A Bluesky (ATProto) community        | **No**, and a bridge rather than a backend |
+| An institution with its own database | **Usually no**                             |
 
-## How the two paths help each other
+- **A new community with no system yet** gets identity, provenance, sync and a local copy all at once, and in the browser with nothing to install.
+- **A NextGraph group** already has a local-first RDF store with SPARQL, signed commits, end-to-end encryption, capability-based permissions and its own identity. NextGraph is a peer of AD4M: a different answer to the same problem. Through AD4M its data would sit in two stores, under two identities and two layers of signatures, with its CRDT documents flattened into link diffs. Directly under WE, records become NextGraph documents and queries run as SPARQL on NextGraph's own store.
+- **A Bluesky (ATProto) community** already has `did:plc` identities, signed repositories, Lexicon-typed records, and index services (AppViews) for queries, at a scale no local copy could hold. But ATProto has no records that many people edit together, so for WE and AD4M alike it is best as a source of data, through a bridge.
+- **An institution with its own database** has a system of record it must keep, often in one place for legal reasons. A copy in AD4M would be a second source of truth. Directly under WE, queries run on its database.
 
-**WE is an on-ramp to AD4M.** A community that starts on a hosted database uses the same record types, queries and templates it would use on AD4M. Moving to AD4M later is a move of data, not a rewrite of its app. If WE only ran on AD4M, the executor would be the price of trying WE at all, and many would never try.
+The direct path's demand is still mostly unproven: the SQL and Holochain backends that pass WE's suite today are our own experiments, and no outside project has asked for one yet. The case for it rests on communities like the last three, and on not tying everything to one implementation.
 
-**Two implementations make the specs real.** A spec with one implementation describes that implementation, quirks included. W3C asks for two independent implementations before a specification becomes a standard for exactly this reason. Every backend that passes WE's suite tests the same core AD4M implements, so ambiguities show up as failing tests rather than as surprises years later.
+## Why WE stays neutral, then
 
-**AD4M gains apps it would not otherwise reach.** Through the waist, any app that speaks Records and Query can use an AD4M node, not only apps written against AD4M's client. A semantic browser, an analytics tool or another project's app could read and write AD4M neighbourhoods without learning AD4M.
+If WE ran only on AD4M, the communities in the last three rows could use WE only by taking on AD4M's layer as well, whether or not they want it. Keeping WE backend-neutral keeps that a choice:
 
-**Each side feeds the core what it does best.** AD4M brings provenance, signatures and agent identity, which is what Verifiable authorship is about, and its Signed Expression already meets it. WE brings record types, operations and policy as people author them. The core grows from both, and neither project's quirks become everyone's.
+- **A community decides about AD4M's layer on its merits,** not because the app it wants requires it. Many will choose it; those that already have its equivalent need not duplicate it.
+- **No single implementation everything depends on.** With WE on AD4M only, every WE user depends on one executor, one team's capacity and one release cycle, and that executor signs as the agent with full authority. The backend contract is the insurance, and most of its cost is already paid: the contract exists, and other backends pass its suite.
+- **The specs get a second implementation.** A spec with one implementation describes that implementation, quirks included. W3C asks for two independent implementations before a specification becomes a standard for exactly this reason. Every backend that passes WE's suite tests the same core AD4M implements.
 
-**A connector is written once.** Bridges map another system's data into records. A bridge written for ATProto, a database or a Holochain app runs on both sides, instead of each project connecting the same system its own way.
+## How the two help each other
 
-**Neither blocks the other.** WE can ship a feature without waiting for an AD4M release, and AD4M can change its internals without breaking WE, as long as both still pass the core's tests. Today WE pins AD4M by exact commit, so changes on the two sides have to be paired by hand.
-
-**The living web stays a web.** Partners who will not adopt the AD4M runtime, such as funded European stacks built on NextGraph or communities on ATProto, can still adopt the specs and WE. Every one of them that does is a step towards the ideas AD4M stands for, rather than a competitor to them.
+- **Connectors are written once.** A bridge to a database, NextGraph or ATProto serves both projects, instead of each connecting the same system its own way.
+- **A community can start where its data is.** It can use WE on the system it already has, and take on AD4M's layer later, as a move of data rather than a rewrite of its app, because the record types, queries and templates are the same.
+- **AD4M gains apps it would not otherwise reach.** Any app that speaks Records and Query can use an AD4M node, not only apps written for AD4M's client.
+- **Each feeds the core what it does best.** AD4M brings provenance, signatures and agent identity, which is what Verifiable authorship is about, and its Signed Expression already meets it. WE brings record types, operations and policy as people author them.
+- **Neither blocks the other.** WE can ship without waiting for an AD4M release, and AD4M can change its internals without breaking WE, as long as both pass the core's tests. Today WE pins AD4M by exact commit, so changes on the two sides have to be paired by hand.
+- **Partners who will not adopt AD4M can still adopt the specs and WE,** such as funded European stacks built on NextGraph. Every one that does is a step towards the ideas AD4M stands for.
 
 ## The case for merging, and the answer to it
 
-The case for making WE an AD4M app is real:
+The case for making WE an AD4M app is real, and running AD4M in the browser makes it stronger:
 
 - **Fewer layers.** One runtime and one data model are simpler to build, explain and maintain, and the team is small.
-- **AD4M already varies what sits underneath.** Languages let AD4M run over Holochain, IPFS and others, so WE gets that variety through AD4M without a second layer.
-- **A neutral layer can sink to the lowest common denominator,** giving up what makes AD4M distinctive.
+- **AD4M is now as easy to try as anything else.** With the executor in the browser tab, there is nothing to install, so the cost of AD4M no longer keeps anyone away from WE.
+- **AD4M already varies what sits underneath.** Languages let it run over many transports, and now on several targets, so WE gets that variety through AD4M.
+- **Neutrality makes WE redo what AD4M has.** Space policy is checked in WE's client and task flows are translated into AD4M's, where WE could use AD4M's own.
 
 The answers:
 
-- **Languages vary the storage and transport, not the node.** Every path still runs through one executor, one perspective model and one rule engine. A web that depends on a single implementation of its runtime is a platform, not a web.
-- **The cost is mostly paid.** WE's backend contract exists, AD4M is one backend behind it, and other backends already pass the suite. Merging would undo a separation that works.
-- **The waist is thin on purpose.** It holds only what both mean the same way. Everything distinctive about AD4M stays in AD4M, and the shared specs are levels a backend says it supports, not a floor everyone sinks to.
-- **AD4M stays first.** It is WE's default and best-supported backend, and the one the core is most closely modelled on. Being neutral is about who can implement the specs, not about WE preferring anyone else.
+- **The layer, not the install, is the question.** Running in the browser makes AD4M cheap to run. It does not make its identity, signatures and copy of the data right for a community that already has its own.
+- **Languages and targets vary where AD4M runs, not who implements the specs.** The browser executor is the same code built for another target. A web that depends on a single implementation of its runtime is a platform, not a web.
+- **The waist is thin on purpose,** and the shared specs are levels a backend says it supports, not a floor everyone sinks to.
+- **Where AD4M has the stronger feature, WE should use it.** Policy judged on every replica and flows agreed by vote belong in AD4M. WE should reach them through the contract's levels when the backend is AD4M, rather than keep a parallel version for neutrality's sake.
+- **AD4M stays first.** It is WE's default and best-supported backend, and the one everything is tried on first.
 
 ## What this asks of each project
 
-- **Of the specs:** keep the waist thin, give it test vectors both sides run, and have a home both projects own, rather than one project's repository.
-- **Of AD4M:** make its model query a binding of Query and its subject classes a binding of Records, and run the core's tests. AD4M's own richer client stays as it is.
-- **Of WE:** keep the backend contract the only way WE reaches a backend, say for every feature how strong it is with each backend, and keep AD4M as the backend everything is tried on first.
+- **Of the specs:** a thin waist with test vectors both sides run; Bridges written as the one way to connect another system; and a home both projects own, rather than one project's repository.
+- **Of AD4M:** its model query as a binding of Query; queries that can be answered by a Language rather than always from a local copy; and Languages that can load bridges.
+- **Of WE:** the backend contract as the only way WE reaches a backend, able to load bridges; a plain statement, for every feature, of how strong it is with each backend; and AD4M's own features used wherever AD4M is the backend.
