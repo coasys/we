@@ -37,4 +37,5 @@ export * from './space/dataToolset';
 export * from './space/themeCreate';
 export * from './space/flowToolset';
 export * from './space/policyToolset';
+export * from './space/shareToolset';
 export * from './toolsets';

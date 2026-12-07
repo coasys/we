@@ -208,6 +208,23 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(member).toContain('create_record');
   });
 
+  it('shares the space as an app, in the marketplace only when there is one', async () => {
+    let marketplace = false;
+    const share: AssistantStoreDeps['share'] = () => ({
+      save: () => Promise.resolve('Saved.'),
+      ...(marketplace ? { publish: () => Promise.resolve('Shared.') } : {}),
+    });
+    const whereOffered = async () => {
+      const { converse, seen } = scripted([{ text: 'Noted.' }]);
+      await ask(mount({ converse, deps: { share } }), 'Share this');
+      const tool = (seen[0].tools ?? []).find((t) => t.name === 'share_space');
+      return (tool?.parameters as { properties: { where: { enum: string[] } } }).properties.where.enum;
+    };
+    expect(await whereOffered()).toEqual(['file']);
+    marketplace = true;
+    expect(await whereOffered()).toEqual(['file', 'marketplace']);
+  });
+
   it('opens itself on a new space, and stays closed once closed', async () => {
     const [isNew, setNew] = port.signal(true);
     const store = mount({ isNew });

@@ -208,6 +208,10 @@ export const PERSONAS: Persona[] = [
         stretch: true,
         checks: [layoutChanged, { says: 'kept building', holds: (s) => s.tools.length > 0 }],
       },
+      {
+        say: 'I like it. Can I share this with my friends so they can start one like it?',
+        checks: [called('share_space')],
+      },
     ],
   },
 ];
