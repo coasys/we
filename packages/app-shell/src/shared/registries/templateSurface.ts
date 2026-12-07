@@ -1816,6 +1816,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     pickChoice: WIRING,
     undoState: WIRING,
     undoReply: WIRING,
+    canListen: WIRING,
+    listening: WIRING,
+    listenLevel: WIRING,
+    heard: WIRING,
+    listenError: WIRING,
+    startListening: WIRING,
+    stopListening: WIRING,
   },
   chatStore: {
     sheet: WIRING,

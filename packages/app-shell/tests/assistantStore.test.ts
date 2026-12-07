@@ -327,4 +327,57 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     await store.undoReply(lastReply(messages).id);
     expect(spaceTheme).toBe('dark');
   });
+  it('sends what the mic heard after a quiet spell, marked as spoken, and goes on listening', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let say: ((text: string) => void) | undefined;
+      const stop = vi.fn(() => Promise.resolve());
+      const { converse, seen } = scripted([{ text: 'Got it.' }]);
+      const store = mount({
+        converse,
+        deps: {
+          listen: (handlers) => {
+            say = handlers.onText;
+            return Promise.resolve({ stop });
+          },
+        },
+      });
+      expect(store.canListen()).toBe(true);
+      await store.startListening();
+      expect(store.listening()).toBe('on');
+
+      say!('we grow');
+      say!('vegetables together');
+      expect(store.heard()).toBe('we grow vegetables together');
+      await vi.advanceTimersByTimeAsync(3000);
+      await vi.waitFor(() => expect(seen).toHaveLength(1));
+      expect(seen[0].turns.at(-1)).toMatchObject({ role: 'user', text: '(spoken) we grow vegetables together' });
+      expect(store.heard()).toBe('');
+      expect(store.listening()).toBe('on');
+
+      const [line] = (await model('TextBlock').findAll(dataset)).filter(
+        (b) => b.text === 'we grow vegetables together',
+      );
+      expect(line.source).toBe('spoken');
+
+      store.closeAssistant();
+      await vi.waitFor(() => expect(stop).toHaveBeenCalled());
+      expect(store.listening()).toBe('off');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says why the mic could not listen', async () => {
+    const store = mount({
+      deps: { listen: () => Promise.reject(new Error('There is no speech model yet.')) },
+    });
+    await store.startListening();
+    expect(store.listening()).toBe('off');
+    expect(store.listenError()).toBe('There is no speech model yet.');
+  });
+
+  it('offers no mic where the host cannot listen', () => {
+    expect(mount({}).canListen()).toBe(false);
+  });
 });

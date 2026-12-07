@@ -3290,6 +3290,27 @@
     "assistantStore.undoReply": {
       "wiring": true
     },
+    "assistantStore.canListen": {
+      "wiring": true
+    },
+    "assistantStore.listening": {
+      "wiring": true
+    },
+    "assistantStore.listenLevel": {
+      "wiring": true
+    },
+    "assistantStore.heard": {
+      "wiring": true
+    },
+    "assistantStore.listenError": {
+      "wiring": true
+    },
+    "assistantStore.startListening": {
+      "wiring": true
+    },
+    "assistantStore.stopListening": {
+      "wiring": true
+    },
     "chatStore.sheet": {
       "wiring": true
     },

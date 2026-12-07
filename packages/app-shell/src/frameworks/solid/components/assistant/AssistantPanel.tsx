@@ -9,6 +9,7 @@
  * node's conversations through, and draws a reply the way the chat does: its steps as they happen,
  * then its words. Beneath a reply, the ways to what it made ("Show me") and its Undo; above the
  * field, a question the reply is waiting on, or the options it has put in front of the person.
+ * Beside the field, a mic: what is said shows above it as it is heard, and goes after a pause.
  */
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
 import { AgentSteps, Column, Row } from '@we/components/solid';
@@ -280,6 +281,33 @@ export function AssistantPanel(props: { centred?: boolean }) {
         )}
       </Show>
 
+      {/* What the mic has heard and not yet sent, with how loud it is hearing. */}
+      <Show when={assistant.listening() !== 'off' || assistant.heard()}>
+        <Row px="300" pt="200" gap="200" ay="center" flexShrink="0" data-testid="assistant-heard">
+          <div
+            aria-hidden="true"
+            style={{
+              width: '8px',
+              height: '8px',
+              'border-radius': '50%',
+              'flex-shrink': '0',
+              background: 'var(--we-role-focus)',
+              opacity: String(0.35 + 0.65 * assistant.listenLevel()),
+              transform: `scale(${1 + assistant.listenLevel()})`,
+              transition: 'transform 80ms linear, opacity 80ms linear',
+            }}
+          />
+          <we-text fontSize="200" color={assistant.heard() ? 'text' : 'text-muted'}>
+            {assistant.heard() || (assistant.listening() === 'starting' ? 'Starting the mic…' : 'Listening…')}
+          </we-text>
+        </Row>
+      </Show>
+      <Show when={assistant.listenError()}>
+        <we-text fontSize="200" color="danger-text" px="300" pt="200" flexShrink="0">
+          {assistant.listenError()}
+        </we-text>
+      </Show>
+
       <Show when={failed()}>
         <we-text fontSize="200" color="danger-text" px="300" pb="200" flexShrink="0">
           {failed()}
@@ -298,6 +326,26 @@ export function AssistantPanel(props: { centred?: boolean }) {
               if (e.detail?.key === 'Enter' && !e.detail.isComposing && !running()) void send();
             }}
           />
+          <Show when={assistant.canListen()}>
+            <we-tooltip
+              content={assistant.listening() === 'off' ? 'Talk instead of typing' : 'Stop listening'}
+              placement="top"
+            >
+              <we-button
+                size="sm"
+                variant={assistant.listening() === 'off' ? 'ghost' : 'soft'}
+                aria-label={assistant.listening() === 'off' ? 'Talk' : 'Stop listening'}
+                aria-pressed={assistant.listening() !== 'off'}
+                data-testid="assistant-mic"
+                disabled={assistant.listening() === 'starting'}
+                onClick={() =>
+                  void (assistant.listening() === 'off' ? assistant.startListening() : assistant.stopListening())
+                }
+              >
+                <we-icon name={assistant.listening() === 'off' ? 'microphone' : 'microphone-slash'} size="sm" />
+              </we-button>
+            </we-tooltip>
+          </Show>
           <Show
             when={running()}
             fallback={

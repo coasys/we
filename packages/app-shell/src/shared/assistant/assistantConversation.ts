@@ -110,9 +110,15 @@ const child = (conversationId: string) => ({
   parent: { id: conversationId, relation: 'children', entity: 'CollectionBlock' },
 });
 
-/** The person's message, as they said it. */
-export async function appendRequest(dataset: DatasetProxy, conversationId: string, text: string): Promise<string> {
-  const block = (await TextBlock.create(dataset, { text }, child(conversationId))) as unknown as Row;
+/** The person's message, as they said it — `spoken` when it came from their microphone. */
+export async function appendRequest(
+  dataset: DatasetProxy,
+  conversationId: string,
+  text: string,
+  spoken = false,
+): Promise<string> {
+  const fields = spoken ? { text, source: 'spoken' } : { text };
+  const block = (await TextBlock.create(dataset, fields, child(conversationId))) as unknown as Row;
   return block.id;
 }
 
