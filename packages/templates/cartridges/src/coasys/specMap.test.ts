@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CARD_EXAMPLES, EXAMPLE_WIDTH, SPEC_EXAMPLES } from './specExamples.ts';
 import { SPEC_FAMILIES } from './specFamilies.ts';
-import { MAP, specMapPage } from './specMap.ts';
+import { keptLines, MAP, specMapPage } from './specMap.ts';
 import { PROPOSED_ARRANGEMENT, PROPOSED_CARDS, PROPOSED_LINES } from './specProposal.ts';
 import { readTopic, TOPICS } from './specTopics.ts';
 
@@ -93,6 +93,21 @@ describe('the spec map', () => {
     expect(to('08')).toEqual(['02', '04', '05']);
     // Agent Keys: 04 and 05 are in the cycle; 01 is reached through both of them.
     expect(to('03')).toEqual(['04', '05']);
+    // 05 and 04 are in the cycle and both build on 01. 05's line to it goes through 02 → 04 → 01, and
+    // 04's stays: its only other way to 01 was back round through 05's.
+    expect(to('05')).toEqual(['02']);
+    expect(to('04')).toEqual(['01', '05']);
+  });
+
+  it('keeps a line out of a cycle whose only other way round comes back to the spec', () => {
+    const family = {
+      specs: [
+        { id: 'a', buildsOn: ['b', 'c'] },
+        { id: 'b', buildsOn: ['a'] },
+        { id: 'c', buildsOn: [] },
+      ],
+    } as never;
+    expect(Object.fromEntries(keptLines(family))).toEqual({ a: ['b', 'c'], b: ['a'], c: [] });
   });
 
   it('draws every line between two cards it has', () => {

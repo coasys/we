@@ -165,12 +165,44 @@ function reach(family: SpecFamily): Map<string, Set<string>> {
 }
 
 /**
- * Whether `spec`'s line to `id` says nothing another of its lines does not: another spec it builds on
- * reaches `id`, and is not itself reached from `id`. Two specs in one cycle each reach the other, and
- * dropping on reach alone would drop the line to both, so a spec built on the cycle showed none.
+ * The lines a family's specs keep: each `buildsOn` but those another path already says.
+ *
+ * Tested one at a time against the lines still kept, not the family as written. Two lines can each
+ * be implied only by a path through the other (a cycle whose members both build on `01`), and judged
+ * against the whole family both would go, leaving the cycle no line to `01` at all.
+ *
+ * A path through another member of the same cycle as the line's end does not count. Every member of
+ * a cycle reaches every other, so a spec built on the cycle would keep a line to only one of them.
  */
-function implied(spec: FamilySpec, id: string, reached: Map<string, Set<string>>): boolean {
-  return spec.buildsOn.some((other) => other !== id && !!reached.get(other)?.has(id) && !reached.get(id)?.has(other));
+export function keptLines(family: Pick<SpecFamily, 'specs'>): Map<string, string[]> {
+  const reached = reach(family as SpecFamily);
+  const cyclic = (a: string, b: string) => !!reached.get(a)?.has(b) && !!reached.get(b)?.has(a);
+  const kept = new Map(family.specs.map((spec) => [spec.id, [...spec.buildsOn]]));
+  // Whether `to` is reached from `from` over the kept lines, leaving out `from`'s own line to `to`'s
+  // owner being tested (`skip`).
+  const reaches = (from: string, to: string, skip: [string, string]) => {
+    const seen = new Set<string>();
+    const next = [from];
+    while (next.length) {
+      const at = next.pop()!;
+      if (at === to) return true;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      for (const id of kept.get(at) ?? []) if (!(at === skip[0] && id === skip[1])) next.push(id);
+    }
+    return false;
+  };
+  for (const spec of family.specs)
+    for (const id of spec.buildsOn) {
+      const own = kept.get(spec.id)!;
+      const others = own.filter((other) => other !== id && !cyclic(other, id));
+      if (others.some((other) => reaches(other, id, [spec.id, id])))
+        kept.set(
+          spec.id,
+          own.filter((other) => other !== id),
+        );
+    }
+  return kept;
 }
 
 /** An entry with nothing in it yet. */
@@ -271,7 +303,7 @@ function build(families: SpecFamily[]) {
   for (const group of PROPOSED_ARRANGEMENT.flat()) {
     const family = familyById.get(group.family ?? '');
     if (!family) continue;
-    const reached = reach(family);
+    const kept = keptLines(family);
     for (const spec of family.specs) {
       const key = `p:${specKey(family.id, spec.id)}`;
       if (!cards.has(key))
@@ -283,7 +315,7 @@ function build(families: SpecFamily[]) {
           role: spec.summary,
         });
       for (const id of spec.buildsOn) {
-        if (implied(spec, id, reached)) continue;
+        if (!kept.get(spec.id)?.includes(id)) continue;
         lines.push({
           from: key,
           to: `p:${specKey(family.id, id)}`,
