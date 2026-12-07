@@ -309,7 +309,7 @@ describe('a template made from the feed', () => {
     const [mine] = await model('Template').findAll(library);
     expect(mine.name).toBe('Seed library');
     expect(decodeTemplateFile<{ meta: { role?: string } }>(mine.schema)?.meta.role).toBe('view');
-    expect(result.wrote).toEqual([{ entity: 'Template', id: mine.id, change: 'created' }]);
+    expect(result.wrote).toEqual([{ entity: 'Template', id: mine.id, change: 'created', place: 'library' }]);
     expect(asked).toEqual(['Put a new template in this space, where everyone in it will see it?']);
     expect(await model('Template').findAll(dataset)).toHaveLength(0);
   });
