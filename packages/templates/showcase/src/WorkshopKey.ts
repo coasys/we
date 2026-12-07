@@ -221,7 +221,7 @@ export function placementsQuery(call: Record<string, unknown>) {
 
 /*
  * What a kind is drawn in before the community says otherwise is the kind's own palette hue —
- * `recordStore.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
+ * `entities.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
  * table of hexes here, which the canvas shared with nothing and no theme could reach: a pastel chosen
  * against one theme sat pasted onto the next. The Coasys canvas draws kinds by the same rule.
  */
@@ -257,7 +257,7 @@ export const LINK_DEFAULT = 'var(--we-color-accent-300)';
  * Held as `TypeStyle` rows on the space like every other colour here, under a name no entity can
  * have. A `TypeStyle` is already "a colour the community keeps on its space under a name", which is
  * exactly what these are — and storing them the same way means they arrive in the same
- * subscription, clear the same way (`setSpaceTypeColor` with an empty colour deletes the row), and
+ * subscription, clear the same way (`colorSpaceType` with an empty colour takes the colour away), and
  * need no field on `Space`, no store action and no migration for three more colours.
  *
  * The `@` is what keeps them out of everything that reads the key *as* a key. A model name is a bare
@@ -401,7 +401,7 @@ export function lensNodeRules(): SchemaProp[] {
     { $: `${BY_KIND} ? ${(KIND_CARD_RULES as ExpressionToken).$} : []` },
     // By state: one rule per state the community has, matched on the record's own field.
     {
-      $: `${BY_STATE} ? spaceStore.taskStates.map(s, { when: { 'data.status': s.slug }, style: { color: ${stateFill('s')} } }) : []`,
+      $: `${BY_STATE} ? vocabulary.taskStates.map(s, { when: { 'data.status': s.slug }, style: { color: ${stateFill('s')} } }) : []`,
     },
     // Freeform: the card's own colour, and only when nothing else claims the card.
     { $: `${NO_LENS} ? [{ style: { color: { from: 'data.canvasColor' } } }] : []` },
@@ -644,15 +644,17 @@ function canvasRow(opts: {
   icon: string;
   label: string | ExpressionToken;
 }): SchemaNode {
-  const write = (color: SchemaProp): SchemaProp => ({
-    $invoke: 'recordStore.setSpaceTypeColor',
-    args: [{ $: 'spaceSettings.currentSpace.id' }, opts.key, color],
+  // `color` is an expression: the op takes one object, and an event read nested in a literal one would
+  // be read when the row is drawn rather than when the colour is picked.
+  const write = (color: string): SchemaProp => ({
+    $invoke: 'ops.core.colorSpaceType',
+    args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: '${opts.key}', color: ${color} }` }],
   });
   return keyRow({
-    mark: picker({ $: opts.fill }, write({ $: 'event.detail' })),
+    mark: picker({ $: opts.fill }, write('event.detail')),
     icon: opts.icon,
     label: opts.label,
-    trailing: resetButton({ $: opts.chosen }, write('')),
+    trailing: resetButton({ $: opts.chosen }, write("''")),
   });
 }
 
@@ -789,8 +791,8 @@ function kindRow(kind: string): SchemaNode {
     mark: picker(
       { $: kindColour(kind) },
       {
-        $invoke: 'recordStore.setSpaceTypeColor',
-        args: [{ $: 'spaceSettings.currentSpace.id' }, { $: kind }, { $: 'event.detail' }],
+        $invoke: 'ops.core.colorSpaceType',
+        args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: ${kind}, color: event.detail }` }],
       },
     ),
     icon: { $: kindIcon(kind) },
@@ -804,8 +806,8 @@ function kindRow(kind: string): SchemaNode {
           // Only once the community has chosen one: every kind has a hue of its own to go back to.
           { $: kindChosen(kind) },
           {
-            $invoke: 'recordStore.setSpaceTypeColor',
-            args: [{ $: 'spaceSettings.currentSpace.id' }, { $: kind }, ''],
+            $invoke: 'ops.core.colorSpaceType',
+            args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: ${kind}, color: '' }` }],
           },
         ),
         shownToggle(kind),
@@ -910,16 +912,14 @@ const kindRows: SchemaNode = {
 };
 
 /**
- * What a pick and a reset on a state row write.
- *
- * By slug, because that is how `updateTaskState` addresses a state: the three a space starts with
- * are *virtual* until somebody acts on one, and colouring "To do" is one of the acts that writes it
- * down. An empty colour clears the field rather than storing an empty one, which is what takes the
- * state back to the template's default without deleting anything.
+ * What a pick and a reset on a state row write: `core.updateTaskState`, by slug, which is how a state
+ * is named everywhere a task holds one. `color` is an expression for the colour; an empty one clears
+ * the field rather than storing an empty one, which takes the state back to the template's default
+ * without deleting anything.
  */
-const setStateColor = (color: SchemaProp): SchemaProp => ({
-  $invoke: 'spaceStore.updateTaskState',
-  args: [{ $: 'state.slug' }, { color }],
+const setStateColor = (color: string): SchemaProp => ({
+  $invoke: 'ops.core.updateTaskState',
+  args: [{ $: `{ slug: state.slug, color: ${color} }` }],
 });
 
 /**
@@ -941,12 +941,12 @@ const setStateColor = (color: SchemaProp): SchemaProp => ({
  * says so out loud.
  */
 const stateRow: SchemaNode = keyRow({
-  mark: picker({ $: stateFill('state') }, setStateColor({ $: 'event.detail' })),
+  mark: picker({ $: stateFill('state') }, setStateColor('event.detail')),
   icon: { $: stateIcon('state') },
   label: { $: 'state.name' },
   // A state nobody has coloured has nothing to reset: its fill is the template's, and the row would
   // otherwise offer to undo a choice that was never made. Same rule as a kind's.
-  trailing: resetButton({ $: 'state.color' }, setStateColor('')),
+  trailing: resetButton({ $: 'state.color' }, setStateColor("''")),
 });
 
 /**
@@ -1210,13 +1210,13 @@ export function keyPanel(opts: {
                     aside: {
                       type: '$if',
                       props: {
-                        condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
+                        condition: { $: 'spaceSettings.canAdministerCurrentSpace && shell' },
                         then: {
                           type: 'we-button',
                           props: {
                             size: 'xs',
                             variant: 'ghost',
-                            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                            onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                           },
                           children: ['Edit'],
                         },
@@ -1227,7 +1227,7 @@ export function keyPanel(opts: {
                     // sentence explained one part of the key using another part two inches above it.
                     body: {
                       type: '$each',
-                      props: { items: { $: 'spaceStore.offeredTaskStates' }, as: 'state' },
+                      props: { items: { $: 'vocabulary.offeredTaskStates' }, as: 'state' },
                       children: [stateRow],
                     },
                   }),

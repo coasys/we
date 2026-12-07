@@ -18,7 +18,7 @@ import { chromeRail, sidebar } from '@we/template-shell';
 import { zIndex } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
-import { PANEL_LAYER_BASE } from '../src/shared/dockGeometry';
+import { PANEL_LAYER_BASE } from '../src/shared/kernels/dockLayout';
 import { dockFrame } from '../src/shared/registries/dockRegistry';
 
 /** The `props` of the first node in a tree carrying every named prop. */
@@ -62,7 +62,7 @@ describe('the shell sidebar and a docked panel', () => {
     // next test for the band, and `layerOrder` for the step. In a lane it has none: an edge's lane is
     // layered, just under the panel band (see `EdgeLanes`), and a template's is the page.
     expect(propsWithAll(dock, 'zIndex', 'shadow')?.zIndex).toEqual({
-      $: "shellStore.dockGeometry['call:0'].inLane || shellStore.dockGeometry['call:0'].home ? null : shellStore.dockGeometry['call:0'].layer",
+      $: "layoutStore.dockGeometry['call:0'].inLane || layoutStore.dockGeometry['call:0'].home ? null : layoutStore.dockGeometry['call:0'].layer",
     });
     expect(propsWithAll(sidebar, 'zIndex')?.zIndex).toBe('chrome');
   });

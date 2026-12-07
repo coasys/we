@@ -18,8 +18,8 @@ pnpm-lock.yaml
 
 # Auto-generated AI context files (packages/ai-context)
 .github/copilot-instructions.md
-CLAUDE.md
 AGENTS.md
+docs/reference/*.md
 .cursor/rules/we-schema.mdc
 packages/ai-context/src/schemaContext.ts
 
@@ -30,6 +30,10 @@ packages/module-system/globe/layers/assets/*.geojson
 # the file is four times the size. Written by `pnpm --filter @we/app-shell record:kernels`.
 packages/app-shell/src/shared/kernels/vectors/dockLayout.json
 
-# The capability profiles' listing, printed by @we/schema-shared's build from the definitions.
-docs/spec/profiles/members.md
-docs/spec/profiles/profiles.json
+# The host contracts' listing, printed by @we/schema-shared's build from the definitions.
+docs/spec/host-contracts/members.md
+docs/spec/host-contracts/contracts.json
+
+# The function catalogs' listing, printed by @we/schema-shared's build from the definitions.
+docs/spec/host-functions/catalogs.md
+docs/spec/host-functions/functions.json

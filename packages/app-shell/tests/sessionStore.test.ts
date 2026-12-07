@@ -6,7 +6,8 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
 import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
-import { NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLiveView } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -53,26 +54,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let credential: Credential;
   const disposers: (() => void)[] = [];
 
-  function mount(session: AgentSessionPort, options: { onUnlock?: (store: SessionStore) => Promise<void> } = {}) {
+  function mount(
+    session: AgentSessionPort,
+    options: { onUnlock?: (store: SessionStore) => Promise<void>; identity?: Record<string, unknown> } = {},
+  ) {
     let store!: SessionStore;
-    const agentDids: (() => string | undefined)[] = [];
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
+    const platform = { ...createTestPlatform(), isDesktop: false, isDevelopment: true };
     const ports = {
       agentSession: session,
       lifecycle: {},
-      identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }) },
+      identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }), ...options.identity },
       ephemeral: () => null,
+      livePool: createLivePool({
+        releaseGraceMs: 0,
+        datasetKey: (handle) => handle as object,
+        timers: platform.timers,
+      }),
     };
     disposers.push(
       reactivity.root(() => {
         store = createSessionStore({
           reactivity,
-          platform: { ...createTestPlatform(), isDesktop: false, isDevelopment: true } as never,
+          platform: platform as never,
           backend: { initialize: () => Promise.resolve({ client: {}, ports }) } as never,
           credential,
           firstScreen,
-          shellStore: { provideAgentDid: (did) => agentDids.push(did) },
-          chatStore: { provideAgentDid: (did) => agentDids.push(did) },
           accountStore: { switchingTo: () => null, creating: () => false },
         });
         // As the boot controller does: the load after unlocking, which reports back with markReady.
@@ -83,7 +90,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
-    return { store, agentDids, firstScreen };
+    return { store, firstScreen };
   }
 
   beforeEach(() => {
@@ -110,13 +117,37 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('runs the post-unlock load at once when the agent is already unlocked, and reads who it is', async () => {
-    const { store, agentDids } = mount(agentSession({ hasAgent: true, unlocked: true }).port);
+    const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port);
     await flush();
     expect(store.bootState()).toBe('ready');
     expect(store.me()?.did).toBe(DID);
-    // The shell and the chat both follow the signed-in agent.
-    expect(agentDids.map((did) => did())).toEqual([DID, DID]);
     expect(store.identityCapabilities().keyLog).toBe(true);
+  });
+
+  it('answers "is this me" with this device alone, without a key log', async () => {
+    const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port);
+    await flush();
+    expect(store.ownDids()).toEqual([DID]);
+  });
+
+  it('answers "is this me" with every device of the person and the person, this device first', async () => {
+    const PERSON = 'did:example:person';
+    const OTHER = 'did:example:other-device';
+    const identity = {
+      status: async () => ({ did: PERSON }),
+      devices: async () => [
+        { keyId: 'k1', author: DID, thisDevice: true },
+        { keyId: 'k2', author: OTHER, thisDevice: false },
+      ],
+    };
+    const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, { identity });
+    await flush();
+    expect(store.ownDids()).toEqual([DID, OTHER, PERSON]);
+    // Read again with nothing new, the list is the same one.
+    const before = store.ownDids();
+    await store.refreshMe();
+    await flush();
+    expect(store.ownDids()).toBe(before);
   });
 
   it('signs in with what was typed into the host field, then forgets it', async () => {
@@ -196,8 +227,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const session = agentSession({ hasAgent: true, unlocked: true });
     const { store } = mount(session.port);
     await flush();
+    const pool = store.backendPorts()!.livePool;
+    pool.query({ query: () => createLiveView(() => undefined).live } as never, ['Task'], {}, {});
+    expect(pool.size()).toBe(1);
     await store.logout();
     expect(session.asked).toContain('signOut');
+    // Nothing of this session's reads is left for the next sign-in to join.
+    expect(pool.size()).toBe(0);
     expect(store.bootState()).toBe('login');
     expect(store.me()).toBeUndefined();
     expect(store.identityCapabilities()).toEqual(NO_IDENTITY_CAPABILITIES);
@@ -213,8 +249,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           backend: { initialize: () => Promise.reject(new Error('No backend here')) } as never,
           credential,
           firstScreen: createFirstScreen({ signal: reactivity.signal }),
-          shellStore: { provideAgentDid: () => {} },
-          chatStore: { provideAgentDid: () => {} },
           accountStore: { switchingTo: () => null, creating: () => false },
         });
       }),
@@ -241,8 +275,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           } as never,
           credential,
           firstScreen: createFirstScreen({ signal: reactivity.signal }),
-          shellStore: { provideAgentDid: () => {} },
-          chatStore: { provideAgentDid: () => {} },
           accountStore: { switchingTo: () => null, creating: () => false },
         });
       }),

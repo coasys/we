@@ -6,10 +6,11 @@
  * one record per space in the root dataset. Part of `SpaceStore` — see `../SpaceStore.ts`.
  */
 import { FOLLOW_SPACE, SpacePreference } from '@we/entities';
-import type { ResolvedView, TemplateSchema } from '@we/schema-shared';
-import { hasViewsMarker } from '@we/schema-shared';
+import type { ResolvedView, SlotView, TemplateSchema } from '@we/schema-shared';
+import { collectViewSlots, drawsOf, hasViewsMarker, slotCandidates } from '@we/schema-shared';
 
-import { updatingSignal } from '../../distinctSignal';
+import { followLive } from '../../followLive';
+import type { HostSteps } from '../../invokeOperation';
 import {
   clearSetting,
   type LevelValues,
@@ -24,31 +25,40 @@ import { isCommunityDecided, moduleRegistry, moduleStores, moduleSurface } from 
 import { defaultViewOrder, viewRegistry } from '../../registries/viewRegistry';
 import { getSeed } from '../../seedRegistry';
 import { overrideTemplateId } from '../../spaceAppearance';
+import { stableList } from '../../stableList';
 import {
-  activeSections,
   idListOf,
   preserveUnknownViews,
   resolveEnabledViews,
-  routableSections,
+  resolveRoutableViews,
+  resolveSpaceViews,
   type ViewSetting,
   viewSettings,
 } from '../../viewResolution';
-import type { ShellStore } from '../ShellStore';
+import type { LayoutStore } from '../LayoutStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { TemplateStore } from '../TemplateStore';
-import { type SpaceContext, withRow } from './context';
+import type { SpaceContext } from './context';
 import { moduleSettingsFrom, registeredModules, resolveEnabledModules } from './enabledModules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
-import type { LauncherRow } from './types';
+import type { LauncherRow, ViewSlotRow } from './types';
 import type { SpaceWrites } from './writes';
+
+const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
+  a.id === b.id &&
+  a.icon === b.icon &&
+  a.label === b.label &&
+  a.active === b.active &&
+  a.busy === b.busy &&
+  a.concealed === b.concealed;
 
 export interface SpaceModulesDeps extends SpaceContext {
   templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
-  shellStore: Pick<ShellStore, 'provideModuleGate' | 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
+  layoutStore: Pick<LayoutStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
   spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
-  writes: Pick<SpaceWrites, 'writeSpaceSetting'>;
+  writes: Pick<SpaceWrites, 'reportSpaceSave'>;
 }
 
 export function createSpaceModules(deps: SpaceModulesDeps) {
@@ -57,17 +67,18 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     toasts,
     datasetStore,
     templateStore,
-    shellStore,
+    layoutStore,
     spaces,
     onScreen,
     writes,
     runCore,
     targetDataset,
+    heldDataset,
   } = deps;
-  const { memo, effect, onCleanup } = reactivity;
+  const { memo, effect } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
-  const { writeSpaceSetting } = writes;
+  const { reportSpaceSave } = writes;
 
   /**
    * The middle layer: which modules this agent wants available to them at all, anywhere.
@@ -86,10 +97,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   );
 
   /** This agent's personal choices per space, from the root dataset. See `SpacePreference`. */
-  const [spacePreferences, setSpacePreferences, updateSpacePreferences] = updatingSignal<SpacePreference[]>(
-    reactivity,
-    [],
-  );
+  const [spacePreferences, setSpacePreferences] = reactivity.signal<SpacePreference[]>([]);
 
   const preferenceFor = (spaceUuid: string | undefined): SpacePreference | undefined =>
     spaceUuid ? spacePreferences().find((p) => p.spaceUuid === spaceUuid) : undefined;
@@ -144,7 +152,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     for (const template of templateStore.allTemplates()) {
       if (template.meta?.role !== 'view' || !template.id) continue;
       /*
-        A saved view sharing a built-in's id is refused *audibly*.
+        A stored view sharing a built-in's id is refused *audibly*.
 
         The registry wins, and that is right — a stranger's template must not be able to replace
         "About" by naming itself `about`. What was wrong is that it won in silence: the view was
@@ -235,7 +243,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * switches would write a setting nothing reads. A control that does nothing is worse than an
    * absent one: it teaches the reader something false about the space.
    */
-  const usesSectionsFor = (uuid: string): boolean => {
+  const usesViewsFor = (uuid: string): boolean => {
     const schema = templateStore.allTemplates().find((t) => t.id === resolveTemplateFor(uuid));
     return hasViewsMarker(schema?.routes);
   };
@@ -280,17 +288,15 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     Hand each module its own answers.
 
     Read at call time inside the module's store, so a module built once at boot follows the space it
-    is in — which is the whole point of a per-space level. Registered here because this is the store
-    that can see all four levels; `moduleRegistry` sits below it and knows about none of them.
+    is in — which is the whole point of a per-space level. Lent from here because this is the store
+    that can see all four levels; `moduleRegistry` sits below it and knows about none of them. The
+    composition registers it there (`wireHost`).
   */
-  onCleanup(
-    moduleRegistry.provideSettings((group) =>
-      resolveGroup(
-        settingGroups().find((entry) => entry.id === group) ?? { id: group, label: group, settings: [] },
-        settingLevels(),
-      ),
-    ),
-  );
+  const moduleSettings = (group: string): Record<string, SettingValue> =>
+    resolveGroup(
+      settingGroups().find((entry) => entry.id === group) ?? { id: group, label: group, settings: [] },
+      settingLevels(),
+    );
 
   /*
     The groups that apply here: a community-decided module this space has off asks nothing of it.
@@ -310,25 +316,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   const spaceModuleSettings = memo(() => settingRows(groupsHere(), 'space', settingLevels()));
   const myModuleSettings = memo(() => settingRows(groupsHere(), 'agent-in-space', settingLevels()));
   const agentModuleSettings = memo(() => settingRows(settingGroups(), 'agent', settingLevels()));
-
-  /**
-   * Write, or withdraw, the community's opinion about one setting.
-   *
-   * `undefined` clears rather than writing a value, because a level that has been reset must go back
-   * to **silence** — a stored `false` that happens to equal the default goes on deciding, and the
-   * control that wrote it then reads as untouched while still overruling everything less specific.
-   */
-  async function setSpaceModuleSetting(
-    group: string,
-    key: string,
-    value?: SettingValue,
-    spaceUuid?: string,
-  ): Promise<void> {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !group || !key) return;
-    await writeSpaceSetting(ds, space, 'setSpaceModuleSetting', 'moduleSettings', { group, key, value });
-  }
 
   /** The same, for this agent in this one space. Private — written to the root dataset. */
   async function setMyModuleSetting(
@@ -398,11 +385,11 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   /**
    * Every view that could render here, each at the segment it will always be at.
    *
-   * What the route table is built from — see `routableSections` for why that is deliberately *not*
+   * What the route table is built from — see `resolveRoutableViews` for why that is deliberately *not*
    * the enabled list. It changes when a view is installed or uninstalled and at no other time, so
    * flicking a section on or off no longer rebuilds the Router and everything mounted under it.
    */
-  const routableViews = memo<ResolvedView[]>(() => routableSections(availableViews(), defaultViewOrder()));
+  const routableViews = memo<ResolvedView[]>(() => resolveRoutableViews(availableViews(), defaultViewOrder()));
 
   /**
    * The routable views this space may show — less any whose module the community has off.
@@ -416,7 +403,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   });
 
   const spaceViews = memo<ResolvedView[]>(() =>
-    activeSections({
+    resolveSpaceViews({
       routable: routableHere(),
       enabled: currentSpace()?.enabledViews,
       hidden: hiddenViewsFor(datasetStore.currentDataset()?.id),
@@ -437,7 +424,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * pluck a field out of each entry to compare against.
    */
   const enabledViewIds = memo<string[]>(() =>
-    activeSections({
+    resolveSpaceViews({
       routable: routableHere(),
       enabled: currentSpace()?.enabledViews,
       hidden: [],
@@ -462,6 +449,61 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       path: `./${view.segment}`,
     })),
   );
+
+  /**
+   * Every view a view slot could show here, as the expansion takes them — see `viewSlots.ts`.
+   *
+   * The available views, less those whose module the community has off: a slot offering a view whose
+   * module is not running would draw nothing. Only views that say what they draw can fit a slot, so
+   * the rest are left out here rather than filtered on every expansion.
+   */
+  const slotViewPool = memo<SlotView[]>(() => {
+    const off = viewsOffFor(enabledModules());
+    return [...availableViews()]
+      .filter(([id, schema]) => !off.has(id) && drawsOf(schema).length > 0)
+      .map(([id, schema]) => ({ id, schema }));
+  });
+
+  /**
+   * The view slots of the space template on screen, each with the views that fit it and the
+   * community's choice — what a switcher and the space's settings list.
+   *
+   * A slot that takes any record (the record page, an inspector) lists only views for any record: a
+   * view for one kind answers there through the address or the community's per-type choice, when
+   * that kind is shown, but is not listed as the slot's.
+   */
+  const viewSlots = memo<ViewSlotRow[]>(() => {
+    const chosen = (currentSpace()?.slotViews ?? {}) as Record<string, unknown>;
+    return collectViewSlots(templateStore.currentTemplate).map((slot) => ({
+      ...slot,
+      /*
+        Only views that fit whatever the slot shows. One that fits only some of it — a view for a
+        channel, in a slot for any record — answers there when a channel is shown, but listed it read
+        as a view for the slot itself, and every view for any record was listed under the inspector.
+      */
+      options: slotCandidates(slot.accepts, slotViewPool())
+        .filter(({ when }) => when === '')
+        .map(({ view }) => {
+          const stored = templateStore.allTemplates().find((t) => t.id === view.id);
+          const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
+          return {
+            id: view.id,
+            name: view.schema.meta?.name ?? view.id,
+            icon: view.schema.meta?.icon || 'square',
+            ...(draws?.entity ? { entity: draws.entity } : {}),
+            ...(draws?.kind ? { kind: draws.kind } : {}),
+            /*
+              Whether it can be edited where it is drawn: a stored copy, not a built-in, a module's or
+              one an installed app brought. One of the space's own also needs whoever runs the space,
+              which a template asks of the space's settings beside this.
+            */
+            editable: !!stored && !(view.id in viewRegistry) && !(view.id in moduleRegistry.views()) && !stored.source,
+            fromSpace: !!stored?._fromSpace,
+          };
+        }),
+      chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',
+    }));
+  });
 
   /**
    * The agent layer as a settings list — every registered module and whether this agent wants it.
@@ -507,17 +549,23 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     return typeof value === 'function' ? Boolean((value as () => unknown)()) : Boolean(value);
   };
 
-  // Personal per-space choices live in the root dataset, so they load with it rather than with any
-  // space — and stay readable for every space at once, which the settings list needs.
+  /*
+    Personal per-space choices live in the root dataset, so they are followed with it rather than with
+    any space — and stay readable for every space at once, which the settings list needs. One live read
+    of them all, the same question any other reader of them asks, so it is one subscription however
+    many ask. This agent's own choice is drawn from the moment it is made, by the prediction of the
+    operation that makes it (`writeSpacePreference`); one made on another device arrives with the read.
+  */
   effect(() => {
     const root = datasetStore.rootDataset();
-    if (!root) {
-      setSpacePreferences([]);
-      return;
-    }
-    void SpacePreference.findAll(root.handle)
-      .then(setSpacePreferences)
-      .catch(() => setSpacePreferences([]));
+    setSpacePreferences([]);
+    if (!root) return;
+    followLive(reactivity, SpacePreference.query(root.handle, {}), {
+      store: 'SpaceStore',
+      what: 'this agent’s space preferences',
+      apply: (rows: SpacePreference[]) => setSpacePreferences(rows),
+      stored: { read: () => SpacePreference.findAll(root.handle) },
+    });
   });
 
   /**
@@ -530,8 +578,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * Modules the interface on screen mounts components from — the shell *and* its sections.
    *
    * The sections have to be walked separately now that they are not part of the shell's own schema.
-   * Missing them would break two things quietly: `missingModules` would stop reporting a real gap,
-   * and — worse — the guard in `setModuleInstalled` would stop refusing. Uninstalling the globe
+   * Missing them, the guard in `setModuleInstalled` would stop refusing. Uninstalling the globe
    * module while a space has the globe section enabled would then succeed, and that section would
    * render nothing with nothing to say why, which is exactly the failure the guard exists for.
    */
@@ -541,18 +588,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       for (const id of moduleRegistry.requiredBy(view.schema)) required.add(id);
     }
     return [...required];
-  });
-
-  /**
-   * Modules this template needs that the agent has not installed.
-   *
-   * The state that had no name before: a template mounting a component no installed module provides
-   * renders nothing where that component should be, with nothing to say why. Naming it is what makes
-   * a "you need this module" prompt possible.
-   */
-  const missingModules = memo<string[]>(() => {
-    const installed = installedSet();
-    return requiredModules().filter((id) => !installed.has(id));
   });
 
   /** Turn a module on or off for this agent everywhere. See `AgentSettings.installedModules`. */
@@ -570,15 +605,15 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     if (installed) next.add(moduleId);
     else next.delete(moduleId);
     // Writes the resolved list, so the first toggle pins whatever was on by fallback — the same
-    // reason `setModuleEnabled` does, and the same consequence: a module added to the seed later
+    // reason `core.setModuleEnabled` does, and the same consequence: a module added to the seed later
     // will not silently appear for an agent who has already decided.
     await datasetStore.updateAgentSettings({ installedModules: [...next] });
   }
 
   /**
    * Write one agent-private choice about one space — the operation finds this agent's preference for
-   * it or makes the first — and hold the record it answers with, so the choice is what the next read
-   * of it sees.
+   * it or makes the first. Nothing is held by hand: the operation's prediction draws the choice in the
+   * live read of the preferences from the moment it is invoked, until the write lands there.
    *
    * Always the root dataset, never the space — these are mine, and putting them in the shared
    * dataset would tell every other member which modules I muted and which theme I use.
@@ -587,8 +622,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     const root = datasetStore.rootDataset();
     if (!root) return;
     try {
-      const preference = await runCore<Partial<SpacePreference>>(operation, { space: uuid, ...args }, root.handle);
-      updateSpacePreferences((rows) => withRow(rows, preference));
+      await runCore(operation, { space: uuid, ...args }, root.handle);
     } catch (error) {
       console.error('SpaceStore: could not persist space preference', error);
     }
@@ -608,44 +642,40 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   }
 
   /*
-    Tell the shell which modules' chrome is live here.
+    Which modules' chrome is live here, for the shell.
 
     The same predicate `gateOnSpace` wraps every module slot in — enabled here, *or* the module says
     it is holding on regardless (`holds`, which is how a call keeps its bar in a space that
-    never enabled calls). Only this store can answer it, and `ShellStore` mounts above this one, so
-    it is injected rather than read.
+    never enabled calls). Only this store can answer it, and `LayoutStore` is composed before this
+    one, so it is lent, and handed to the shell by the composition, rather than read.
 
     Without it, a dock's frame unmounted on a space switch and its *request* did not, so
     `contentInset` went on reserving room for a panel that was no longer there — with the close
-    button inside the frame that had gone. See `ShellStore.moduleGate`.
+    button inside the frame that had gone. See `LayoutStore.moduleGate`.
   */
-  effect(() => {
-    const on = new Set(activeModules());
-    shellStore.provideModuleGate((moduleId: string) => {
-      if (on.has(moduleId)) return true;
-      // `holds` is a bare key on the module's own store. See `ModuleContributions.holds`.
-      return read(moduleId, moduleRegistry.get(moduleId)?.definition.contributes?.holds, false);
-    });
-  });
+  const activeHere = memo(() => new Set(activeModules()));
+  const moduleGate = (moduleId: string): boolean => {
+    if (activeHere().has(moduleId)) return true;
+    // `holds` is a bare key on the module's own store. See `ModuleContributions.holds`.
+    return read(moduleId, moduleRegistry.get(moduleId)?.definition.contributes?.holds, false);
+  };
 
-  /**
-   * The rows the rail was last handed, so a recompute that changes nothing about a button hands back
-   * the same object.
-   *
-   * The rail draws these through `$each`, which keys rows by reference, and this memo now reads the
-   * shell's dock geometry to answer `concealed` — geometry that changes on every frame of a drag and on
-   * every tab flash. Fresh objects each time rebuilt every rail button under the pointer, so a hovered
-   * button lost its hover fill and got it back: a flicker for as long as anything on screen moved.
-   */
-  let lastLaunchers: LauncherRow[] = [];
   /**
    * What the module rail renders: one entry per enabled module that declares a launcher.
    *
    * Reads `moduleStores` so `active` tracks the module's own state — the notes tab highlights while
    * its panel is open, the call tab while you are in a call. A module with no `activeWhen` is simply
    * never highlighted.
+   *
+   * A button that has not changed keeps its row object. The rail draws these through `$each`, which
+   * keys rows by reference, and the rows read the shell's dock geometry to answer `concealed` —
+   * geometry that changes on every frame of a drag and on every tab flash. Fresh objects each time
+   * rebuilt every rail button under the pointer, so a hovered button lost its hover fill and got it
+   * back: a flicker for as long as anything on screen moved.
    */
-  const moduleLaunchers = memo(() => {
+  const moduleLaunchers = stableList(reactivity, launcherRows, (row) => row.id, sameLauncher);
+
+  function launcherRows(): LauncherRow[] {
     const on = new Set(activeModules());
     const rows: LauncherRow[] = moduleRegistry
       .all()
@@ -694,18 +724,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
           });
         return [...panels, ...launchers];
       });
-    const same = (a: LauncherRow, b: LauncherRow) =>
-      a.id === b.id &&
-      a.icon === b.icon &&
-      a.label === b.label &&
-      a.active === b.active &&
-      a.busy === b.busy &&
-      a.concealed === b.concealed;
-    const stable = rows.map((row) => lastLaunchers.find((previous) => same(previous, row)) ?? row);
-    if (stable.length !== lastLaunchers.length || stable.some((row, i) => row !== lastLaunchers[i]))
-      lastLaunchers = stable;
-    return lastLaunchers;
-  });
+    return rows;
+  }
 
   /**
    * Whether a panel is open and nobody can see it — behind another tab of its stack, folded to its
@@ -717,7 +737,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    */
   function dockConcealed(dockId: string | null): boolean {
     if (!dockId) return false;
-    const geometry = shellStore.dockGeometry()[dockId];
+    const geometry = layoutStore.dockGeometry()[dockId];
     if (!geometry?.edge || geometry.home) return false;
     return Boolean(geometry.hidden || geometry.collapsed || geometry.stowed);
   }
@@ -745,13 +765,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
         Only the shell knows where the panel is, so the shell answers.
       */
       if (dockConcealed(panel.dockId)) {
-        shellStore.revealDock(panel.dockId);
+        layoutStore.revealDock(panel.dockId);
         return;
       }
-      shellStore.toggleModulePanel(panel.dockId);
+      layoutStore.toggleModulePanel(panel.dockId);
       // A panel the press just opened comes to the front of wherever it opened. `revealDock` leaves a
       // panel that is still closed alone.
-      shellStore.revealDock(panel.dockId);
+      layoutStore.revealDock(panel.dockId);
       return;
     }
 
@@ -769,48 +789,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     (fn as () => void)();
   }
 
-  async function setModuleEnabled(moduleId: string, enabled: boolean, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    // Read the space from the cache rather than `currentSpace`, so this answers for a space being
-    // configured from the spaces list as readily as for the one on screen.
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space) return;
-    // The first toggle writes the fallback whole, so it pins everything that was on by default, and a
-    // module added to the seed later doesn't silently appear in a space that had already decided.
-    await writeSpaceSetting(ds, space, 'setModuleEnabled', 'enabledModules', {
-      module: moduleId,
-      on: enabled,
-      fallback: resolveEnabledModules(undefined),
-    });
-  }
-
-  /**
-   * Add or remove a section from a space — the community's decision, shared with every member.
-   *
-   * The same shape as `setModuleEnabled`, including writing the *resolved* list rather than a diff,
-   * so the first toggle also pins whatever was on by fallback and a view added to a later build does
-   * not silently appear in a space that had already decided.
-   *
-   * Enabling appends. A section arriving at the end is the only placement that is obviously not a
-   * claim about importance — inserting it at a remembered index would be one, and there is nothing
-   * to remember for a view being turned on for the first time. Reordering is `reorderViews`.
-   */
-  async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !viewId) return;
-    /*
-      Worked out from the stored list, where a section this build has never heard of is kept where
-      it is: one member on an older build flicking one switch must not remove, for the whole
-      community, every section their build lacks.
-    */
-    await writeSpaceSetting(ds, space, 'setViewEnabled', 'enabledViews', {
-      view: viewId,
-      on: enabled,
-      fallback: defaultViews(),
-    });
-  }
-
   /** The sections a space has before its community decides: the bundled set this build has, in seed order. */
   const defaultViews = (): string[] => {
     const available = availableViews();
@@ -818,21 +796,74 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   };
 
   /**
-   * Set the whole section list at once — what a drag-reorder writes.
-   *
-   * Takes the order rather than a moved id, because `we-sortable` reports the resulting arrangement
-   * and re-deriving it from a move would be a second implementation of the same decision. A reorder
-   * may only reorder, which `core.reorderViews` holds: a section the drag handed back that is not on
-   * stays off. Sections this build does not know go back where they were first (`preserveUnknownViews`).
+   * Add or remove a section from a space by its dataset id — `core.setViewEnabled`, with the host's
+   * work around it (below). For host code that names a space the way the spaces list does: a new
+   * space's sections, an installed app's, the owners' port. A template invokes the operation.
    */
+  async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? heldSpace(ds) : undefined;
+    if (!ds || !space || !viewId) return;
+    try {
+      await runCore('setViewEnabled', { space: space.id, view: viewId, on: enabled }, ds.handle);
+    } catch (error) {
+      reportSpaceSave('enabledViews', error);
+      throw error;
+    }
+  }
+
+  /** Set the whole section list at once, by dataset id — `core.reorderViews`, for host code as above. */
   async function reorderViews(viewIds: string[], spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
     const space = ds ? heldSpace(ds) : undefined;
     if (!ds || !space || !Array.isArray(viewIds)) return;
-    const available = availableViews();
-    const order = preserveUnknownViews(viewIds, idListOf(space.enabledViews), (id) => available.has(id));
-    await writeSpaceSetting(ds, space, 'reorderViews', 'enabledViews', { order, fallback: defaultViews() });
+    try {
+      await runCore('reorderViews', { space: space.id, order: viewIds }, ds.handle);
+    } catch (error) {
+      reportSpaceSave('enabledViews', error);
+      throw error;
+    }
   }
+
+  /*
+    The host's work around the operations that change what a space runs and shows, for every caller —
+    Settings, a template, an agent, the host itself.
+
+    **Before:** what the space has while its community has not decided. A space that never touched a
+    switch holds no list, and the operation writes the first one whole from this fallback, so the
+    first toggle pins everything that was on by default, and a module or a section added to a later
+    build does not silently appear in a space that had already decided. Only this build knows its
+    bundled set. A reorder also gets back the sections this build does not know, where they were
+    (`preserveUnknownViews`): `we-sortable` hands back only what it drew, and one member on an older
+    build reordering must not remove, for the whole community, every section their build lacks.
+
+    What the operation writes is drawn on the space's record wherever it is read — the space on
+    screen, and the spaces list's row Settings configures spaces from — from the moment it is invoked.
+  */
+  const heldSpaceIn = (dataset: unknown) => {
+    const ds = heldDataset(dataset);
+    return ds ? heldSpace(ds) : undefined;
+  };
+  const withFallback =
+    (fallback: () => string[]): NonNullable<HostSteps['prepare']> =>
+    (args) =>
+      args && args.fallback === undefined ? { ...args, fallback: fallback() } : args;
+  const hostSteps: Record<string, HostSteps> = {
+    'core.setModuleEnabled': { prepare: withFallback(() => resolveEnabledModules(undefined)) },
+    'core.setViewEnabled': { prepare: withFallback(defaultViews) },
+    'core.reorderViews': {
+      prepare: (args, { dataset }) => {
+        if (!args || !Array.isArray(args.order)) return args;
+        const available = availableViews();
+        const stored = idListOf(heldSpaceIn(dataset)?.enabledViews);
+        return {
+          ...args,
+          order: preserveUnknownViews(args.order as string[], stored, (id) => available.has(id)),
+          ...(args.fallback === undefined ? { fallback: defaultViews() } : {}),
+        };
+      },
+    },
+  };
 
   /**
    * Show or hide a section for **this agent only**, in one space.
@@ -860,7 +891,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       // Per row rather than a "current space" memo, for the reason the page exists: it configures
       // whichever space you clicked, which is usually not the one you are standing in.
       views: space ? viewSettingsFor(dsId, space.enabledViews, resolveEnabledModules(space.enabledModules)) : [],
-      usesSections: usesSectionsFor(dsId),
+      usesViews: usesViewsFor(dsId),
       templateOverride: templateOverrideFor(dsId),
       themeOverride: themeOverrideFor(dsId),
     };
@@ -871,7 +902,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'enabledModules'
     | 'installedModules'
     | 'requiredModules'
-    | 'missingModules'
     | 'activeModules'
     | 'moduleInstallSettings'
     | 'moduleLaunchers'
@@ -879,13 +909,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'routableViews'
     | 'enabledViewIds'
     | 'viewNav'
+    | 'viewSlots'
+    | 'slotViewPool'
     | 'spaceModuleSettings'
     | 'myModuleSettings'
     | 'agentModuleSettings'
-    | 'setSpaceModuleSetting'
     | 'setMyModuleSetting'
     | 'setAgentModuleSetting'
-    | 'setModuleEnabled'
     | 'setModuleInstalled'
     | 'setModuleVisible'
     | 'setViewEnabled'
@@ -896,7 +926,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     enabledModules,
     installedModules,
     requiredModules,
-    missingModules,
     activeModules,
     moduleInstallSettings,
     moduleLaunchers,
@@ -904,13 +933,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     routableViews,
     enabledViewIds,
     viewNav,
+    viewSlots,
+    slotViewPool,
     spaceModuleSettings,
     myModuleSettings,
     agentModuleSettings,
-    setSpaceModuleSetting,
     setMyModuleSetting,
     setAgentModuleSetting,
-    setModuleEnabled,
     setModuleInstalled,
     setModuleVisible,
     setViewEnabled,
@@ -924,7 +953,17 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     rather than reached for. The *installed* set, not the active one: an app switcher renders in the
     shell, so it is gated at the agent layer. See `moduleSurface`.
   */
-  return { members, usesSectionsFor, overrideFor, writeSpacePreference, listColumns, installedModules };
+  return {
+    members,
+    usesViewsFor,
+    overrideFor,
+    writeSpacePreference,
+    listColumns,
+    installedModules,
+    moduleSettings,
+    moduleGate,
+    hostSteps,
+  };
 }
 
 export type SpaceModules = ReturnType<typeof createSpaceModules>;

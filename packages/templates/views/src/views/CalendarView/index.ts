@@ -546,6 +546,7 @@ export const calendarView: TemplateSchema = {
     icon: 'calendar',
     role: 'view',
     segment: 'calendar',
+    requires: { contracts: ['identity'], functions: ['calendar'] },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center', p: '500' },

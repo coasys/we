@@ -275,16 +275,30 @@ function movesColour(theme: ThemeOverrides): boolean {
  * the renderer's effect, so a lookup that reads reactive state re-applies the theme when it arrives.
  */
 type NamedThemeLookup = (name: string) => ThemeOverrides | undefined;
-let lookupNamedTheme: NamedThemeLookup | undefined;
+/*
+  Every lookup registered and not yet taken away, oldest first; the newest is the one asked. A stack
+  rather than one slot because more than one app composition can be alive in a process, and they do
+  not end in the order they began: one ending takes away its own lookup and leaves a newer one's.
+*/
+const namedThemeLookups: NamedThemeLookup[] = [];
 
-export function registerNamedThemes(lookup: NamedThemeLookup | undefined): void {
-  lookupNamedTheme = lookup;
+/** Register how a theme named on a node is found. Returns the taking away, which removes this lookup and no other. */
+export function registerNamedThemes(lookup: NamedThemeLookup): () => void {
+  namedThemeLookups.push(lookup);
+  let registered = true;
+  return () => {
+    // Once: a second call must not take away another registration of the same lookup.
+    if (!registered) return;
+    registered = false;
+    const at = namedThemeLookups.lastIndexOf(lookup);
+    if (at >= 0) namedThemeLookups.splice(at, 1);
+  };
 }
 
 /** A named theme's settings: a built-in preset's, else whatever the app registered. */
 function namedThemeParameters(name: string): ThemeOverrides | undefined {
   if (isThemeName(name)) return THEME_PRESETS[name].parameters;
-  return lookupNamedTheme?.(name);
+  return namedThemeLookups[namedThemeLookups.length - 1]?.(name);
 }
 
 /**

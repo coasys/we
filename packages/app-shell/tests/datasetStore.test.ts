@@ -9,6 +9,7 @@ import { registerEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
 import type { BootState } from '../src/shared/stores/SessionStore';
@@ -30,7 +31,7 @@ const ref = (id: string, name = id, sharedUri?: string): DatasetRef => ({
 /** A backend's dataset lifecycle and schema ports over a list the test holds. */
 function backend(list: DatasetRef[]) {
   const state = { list, failGet: false, gates: new Map<string, Promise<void>>() };
-  let handlers: DatasetChangeHandlers | null = null;
+  const subscribers = new Set<DatasetChangeHandlers>();
   const lifecycle = {
     // This backend's own spelling of a shared dataset's address.
     sharedIdOf: (uri: string) => uri.replace('test://', ''),
@@ -51,8 +52,8 @@ function backend(list: DatasetRef[]) {
       state.list = state.list.filter((d) => d.id !== id);
     },
     subscribe(h: DatasetChangeHandlers) {
-      handlers = h;
-      return () => {};
+      subscribers.add(h);
+      return () => void subscribers.delete(h);
     },
   };
   const schemas = {
@@ -63,7 +64,13 @@ function backend(list: DatasetRef[]) {
     refreshSpace: async () => [] as string[],
     foreignSchemas: async () => [{ name: 'Message', properties: [] }],
   };
-  return { lifecycle, schemas, state, emit: () => handlers! };
+  /** Says a change to everybody listening. */
+  const emit = (): Required<DatasetChangeHandlers> => ({
+    onAdded: (added) => subscribers.forEach((h) => h.onAdded?.(added)),
+    onUpdated: (updated) => subscribers.forEach((h) => h.onUpdated?.(updated)),
+    onRemoved: (id) => subscribers.forEach((h) => h.onRemoved?.(id)),
+  });
+  return { lifecycle, schemas, state, subscribers, emit };
 }
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -76,8 +83,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const [bootState] = reactivity.signal<BootState>('ready');
     disposers.push(
       reactivity.root(() => {
-        store = createDatasetStore({
+        ({ store } = createDatasetStore({
           reactivity,
+          platform: createTestPlatform(),
           firstScreen: { whenOpen: () => Promise.resolve() },
           toasts: { error: (message) => toasts.push(message) },
           sessionStore: {
@@ -85,9 +93,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             lifecycle: () => b.lifecycle as never,
             backendPorts: () => ({ schemas: b.schemas }) as never,
             me: () => undefined,
+            ownDids: () => [],
             ephemeralPort: () => null,
           },
-        });
+        }));
       }),
     );
     return store;
@@ -134,11 +143,35 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const store = mount(b);
     await store.switchDataset('a');
     expect(store.currentDataset()?.id).toBe('a');
-    expect(store.currentDatasetCid()).toBe('QmA');
+    expect(store.currentDataset()?.sharedId).toBe('QmA');
     expect(store.isWeSpace()).toBe(true);
     await flush();
     expect(store.currentDatasetEntitiesLoaded()).toBe(true);
     expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
+  });
+
+  it("never offers the last space's classes as the next one's while its own are read", async () => {
+    const b = backend([ref('a', 'Coasys space'), ref('b', 'Workshop space')]);
+    let land!: () => void;
+    const held = new Promise<void>((resolve) => (land = resolve));
+    b.schemas.foreignSchemas = async (handle?: unknown) => {
+      if ((handle as { id?: string } | undefined)?.id === 'b') {
+        await held;
+        return [];
+      }
+      return [{ name: 'AgendaItem', properties: [] }];
+    };
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['AgendaItem']);
+
+    await store.switchDataset('b');
+    expect(store.currentDatasetEntitiesLoaded()).toBe(false);
+    expect(store.currentDatasetEntities()).toEqual([]);
+    land();
+    await flush();
+    expect(store.currentDatasetEntitiesLoaded()).toBe(true);
   });
 
   it('publishing the space on screen again wakes nothing that reads it', async () => {
@@ -192,11 +225,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('follows the backend: added, published and removed datasets, telling who asked', async () => {
     const b = backend([ref('a')]);
     const store = mount(b);
+    store.subscribeToChanges();
     await store.loadDatasets([ref('a')] as never);
     await store.switchDataset('a');
     const removed: string[] = [];
     store.onDatasetRemoved((id) => removed.push(id));
-    store.subscribeToChanges();
     b.emit().onAdded!(ref('c'));
     b.emit().onAdded!(ref('c'));
     expect(store.datasets().map((d) => d.id)).toEqual(['a', 'c']);
@@ -208,13 +241,44 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(removed).toEqual(['c']);
   });
 
+  it('listens once however often it subscribes, and not at all once torn down', async () => {
+    const b = backend([ref('a')]);
+    const store = mount(b);
+    // Once per unlock.
+    store.subscribeToChanges();
+    store.subscribeToChanges();
+    await store.loadDatasets([ref('a')] as never);
+    const removed: string[] = [];
+    store.onDatasetRemoved((id) => removed.push(id));
+    b.emit().onRemoved('a');
+    expect(removed).toEqual(['a']);
+    for (const dispose of disposers.splice(0)) dispose();
+    expect(b.subscribers.size).toBe(0);
+  });
+
+  it('applies what it heard before a list was published on top of that list, at every load', async () => {
+    const b = backend([]);
+    const store = mount(b);
+    const read = [ref('a'), ref('b')] as never;
+    // Twice, as signing out and in again loads twice, the second time over a list already published.
+    for (let load = 0; load < 2; load++) {
+      store.subscribeToChanges();
+      b.emit().onAdded!(ref('c'));
+      b.emit().onUpdated!(ref('a', 'a', 'neighbourhood://QmA'));
+      b.emit().onRemoved!('b');
+      await store.loadDatasets(read);
+      expect(store.datasets().map((d) => d.id)).toEqual(['a', 'c']);
+      expect(store.datasets().flatMap((d) => (d.sharedId ? [d.sharedId] : []))).toEqual(['QmA']);
+    }
+  });
+
   it('tracks a dataset the app made, replacing an entry the backend listed first', async () => {
     const b = backend([]);
     const store = mount(b);
     await store.trackDataset(ref('s', 'Space'));
     await store.trackDataset(ref('s', 'Space', 'neighbourhood://QmS'));
     expect(store.datasets()).toHaveLength(1);
-    expect(store.joinedSpaceCids()).toEqual(['QmS']);
+    expect(store.datasets().map((d) => d.sharedId)).toEqual(['QmS']);
   });
 
   it('brings the system datasets up, and every settings write wakes its readers though the record is the same', async () => {

@@ -207,8 +207,6 @@ class FakePeerConnection {
 }
 
 interface MeshOptions {
-  /** ICE servers to hand the mesh, so what reaches the connection can be asserted on. */
-  iceServers?: RTCIceServer[];
   /**
    * Swallow an outgoing message instead of publishing it — a lossy transport, which is what the
    * real one is. Mutable so a test can lose the opening handshake and then let the repair through.
@@ -278,7 +276,6 @@ function makeMesh(
     callId,
     selfId,
     channel,
-    iceServers: options.iceServers,
     now: options.now,
     // No timer: every test drives `tick()` itself, so a sweep never fires between an act and its
     // assertion. The interval is exercised by its own test below.
@@ -1447,18 +1444,15 @@ describe('what a call is told about its own connections', () => {
     bus = new InMemoryBus();
   });
 
-  it('uses the ICE servers it is given, and its own when given none', async () => {
-    const mine = [{ urls: 'turn:relay.example.org:3478', username: 'u', credential: 'p' }];
-    const configured = makeMesh(bus, dataset, 'did:alice', callId, { iceServers: mine });
-    configured.mesh.setRoster(['did:alice', 'did:bob']);
+  it('gathers through public STUN, with a candidate pool ready before anybody asks', async () => {
+    // ICE otherwise starts gathering at `setLocalDescription`, so the STUN round trip is spent
+    // inside the handshake rather than while the permission prompt is still on screen.
+    const { mesh, configs } = makeMesh(bus, dataset, 'did:alice', callId);
+    mesh.setRoster(['did:alice', 'did:bob']);
     await settle();
-    expect(configured.configs[0].iceServers).toEqual(mine);
-
-    const bare = makeMesh(bus, dataset, 'did:zoe', callId);
-    bare.mesh.setRoster(['did:zoe', 'did:bob']);
-    await settle();
-    expect(bare.configs[0].iceServers?.[0]).toMatchObject({
-      urls: expect.arrayContaining(['stun:stun.l.google.com:19302']),
+    expect(configs[0]).toEqual({
+      iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
+      iceCandidatePoolSize: 1,
     });
   });
 

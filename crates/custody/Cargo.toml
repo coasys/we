@@ -6,7 +6,7 @@
 #
 # Its own crate, and on purpose not a module of the `we` app: the app links `ad4m-executor` into its
 # process, and this crate must not (the master key never rests where language code
-# runs). It reaches the executor only over its RPC, with the admin credential. `tests/boundary.rs`
+# runs). It reaches the executor only over its RPC, with a credential. `tests/boundary.rs`
 # fails if that changes.
 [package]
 name = "we-custody"
@@ -27,9 +27,9 @@ cheap-kdf = []
 # the two agree. For a local ad4m checkout, override with
 #   cargo test --config 'patch."https://github.com/coasys/ad4m".ad4m-identity-client.path="<ad4m>/ad4m-identity-client"' …
 # (and the same for ad4m-identity-core and ad4m-client), as `crates/custody/README.md` says.
-ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "eb8bc8287a4782f315074960c9f3f98861cb24d3", features = ["ws"] }
-ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "eb8bc8287a4782f315074960c9f3f98861cb24d3", features = ["build", "words"] }
-ad4m-client = { git = "https://github.com/coasys/ad4m", rev = "eb8bc8287a4782f315074960c9f3f98861cb24d3" }
+ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "1126609b03e1d2fb7a391082a6b48cbc3cc3ddf1", features = ["ws"] }
+ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "1126609b03e1d2fb7a391082a6b48cbc3cc3ddf1", features = ["build", "words"] }
+ad4m-client = { git = "https://github.com/coasys/ad4m", rev = "1126609b03e1d2fb7a391082a6b48cbc3cc3ddf1" }
 # `io-std` and `io-util`: the sidecar's lines on stdin and stdout.
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "io-std", "io-util"] }
 serde = { version = "1", features = ["derive"] }

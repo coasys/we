@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode } from '@we/schema-shared';
-import { chooseTemplate, emptyNote, SPACE_TEMPLATE_CHOICES } from '@we/template-kit';
+import { chooseTemplate, emptyNote, SPACE_TEMPLATE_CHOICES, viewSwitcher } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import {
@@ -25,7 +25,7 @@ import {
   POLICY_RULES,
 } from './dna.ts';
 import { detail, glyph, grid, tile } from './groups.ts';
-import { dnaPage, groupPath, inspect } from './paths.ts';
+import { dnaPage, groupPath, inspect, SPACE_SUBJECT, viewSlot } from './paths.ts';
 
 /**
  * Social DNA as a page — what the tree's Social DNA rows open in Page mode, as every other group row
@@ -157,10 +157,10 @@ const flowsSection: SchemaNode = onAll([
                   lead: glyph('flow-arrow'),
                   title: { $: 'workflow.label' },
                   detail: detail({ $: "`${workflow.records} ${plural(workflow.records, 'record', 'records')}`" }),
-                  onClick: [
-                    { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'workflow.name' }] },
-                    { $invoke: 'navigation.navigate', args: [{ $: groupPath('workflows') }] },
-                  ],
+                  onClick: {
+                    $invoke: 'navigation.navigate',
+                    args: [{ $: groupPath('workflows') }, { $: '{ query: { flow: workflow.name } }' }],
+                  },
                 }),
               ],
             },
@@ -181,7 +181,7 @@ const templatesSection: SchemaNode = onAll([
     type: 'Column',
     props: { gap: '300' },
     children: [
-      heading(['Templates'], 'layout', `count(${SPACE_TEMPLATE_CHOICES})`),
+      heading(['Space templates'], 'layout', `count(${SPACE_TEMPLATE_CHOICES})`),
       grid([
         {
           type: '$each',
@@ -295,8 +295,8 @@ export const dnaRoute: RouteSchema = {
   // At the route, so the bar's crumbs can name the record chosen.
   $queries: CLASS_QUERIES,
   children: [
-    viewBar(dnaCrumbs(), 'dna', [editDna]),
-    {
+    viewBar(dnaCrumbs(), 'dna', [editDna, viewSwitcher('dna')]),
+    viewSlot('dna', 'Social DNA', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '600' },
       children: [
@@ -316,6 +316,6 @@ export const dnaRoute: RouteSchema = {
         classPage,
         policySection,
       ],
-    },
+    }),
   ],
 };

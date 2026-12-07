@@ -25,7 +25,7 @@
  * this file once a pinned executor answers the record-author half without the nested filters.
  */
 import type { Ad4mModel } from '@coasys/ad4m';
-import { type LivePage, type LiveQuery, mapLiveQuery } from '@we/backend-shared';
+import { type LivePage, type LiveQuery, mapLiveQuery } from '@we/query';
 
 type Where = Record<string, unknown>;
 type Row = { author?: unknown };

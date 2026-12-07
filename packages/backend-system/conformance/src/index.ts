@@ -17,7 +17,9 @@
  *
  * A gap that is only about the order something reads back in goes in `knownOrderGaps` (declared
  * operations only): the case runs once with its lists compared as sets, which must pass, and once
- * whole, inverted.
+ * whole, inverted. One that is wrong only some of the time is listed in `knownIntermittent` as
+ * well: it still runs compared as sets, which must pass, and its run in order is skipped with the
+ * reason, since inverted it would flake the other way.
  *
  * A case a backend fails only some of the time cannot run inverted — it would flake the other way —
  * so it goes in `knownIntermittent` instead, and is retried on a fresh subject. That still catches a
@@ -30,17 +32,14 @@ import {
   type DatasetHandle,
   type EntityManifest,
   itemFor,
-  type LivePage as Page,
-  type LiveQuery,
-  RECORD_TYPE_KEY,
   type RendererDataBindings,
-  type Snapshot,
   unionByFanOut,
   type WorkflowDefinition,
   type WorkflowView,
 } from '@we/backend-shared';
 import { type EntityWrite, getEntity, registerEntityWriteCheck } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { type LivePage as Page, type LiveQuery, RECORD_TYPE_KEY, type Snapshot } from '@we/query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { describeEmptyValues, EMPTY_VALUE_CASES, type EmptyValueCase } from './emptyValues';
@@ -50,6 +49,7 @@ import {
   CORE_VECTOR_SUITE,
   describeOperations,
   FORMAT_VECTOR_SUITE,
+  isRetired,
   OPERATION_CASES,
   OPERATION_CONFORMANCE_CASES,
   OPERATION_VECTOR_SUITES,
@@ -68,6 +68,7 @@ import {
   QUERY_VECTORS_FILE,
   type QueryLevel,
   type QueryVector,
+  type QueryVectorAnswer,
   type QueryVectorEnv,
   type QueryVectorFile,
   queryVectorManifest,
@@ -102,10 +103,12 @@ export {
   QUERY_VECTORS_FILE,
   type QueryLevel,
   type QueryVector,
+  type QueryVectorAnswer,
   type QueryVectorEnv,
   type QueryVectorFile,
   queryVectorManifest,
   queryVectorTitle,
+  isRetired,
   readOperationVectors,
   readQueryVectors,
   runQueryVector,
@@ -152,9 +155,17 @@ export interface ConformanceHarness {
    * Operation cases whose only known gap is the ORDER something reads back in, each with what is
    * wrong. Such a case runs twice: once with every list compared as a set of entries, which must
    * pass, and once whole, inverted. Listing it in `knownGaps` instead would invert the whole case,
-   * and any other way the backend got it wrong would be hidden behind the order.
+   * and any other way the backend got it wrong would be hidden behind the order. Listed in
+   * `knownIntermittent` too, the order is wrong only in some runs, and the run in order is skipped.
    */
   knownOrderGaps?: Partial<Record<OperationConformanceCase, string>>;
+  /**
+   * The levels of the query semantics this backend implements (`core`, `traversal`, `aggregates`,
+   * `live`, `provenance`). A query vector of a level not listed is skipped and says why, rather than
+   * run and failed: a backend that does not walk relations has no walk to get wrong. Omitted, every
+   * level — so a backend claims less by saying so, never by leaving it out.
+   */
+  queryLevels?: readonly QueryLevel[];
 }
 
 /**
@@ -529,7 +540,8 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           // is refused, with nothing written, since the record would no longer be what it was declared.
           const Task = model('TaskBlock');
           const task = await Task.create(subject.dataset, { title: 'Keep me' });
-          const refused = 'Property "title" is required and cannot be cleared';
+          // In-memory: 'Property "title" is required and cannot be cleared'. AD4M: "title (missingRequired)".
+          const refused = /title\W+.*required/i;
 
           await expect(Task.update(subject.dataset, task.id, { title: '' })).rejects.toThrow(refused);
           await expect(Task.update(subject.dataset, task.id, { title: null })).rejects.toThrow(refused);
@@ -839,7 +851,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           const Collection = model('CollectionBlock');
           const asked: EntityWrite[] = [];
           let refuse: (write: EntityWrite) => boolean = () => false;
-          registerEntityWriteCheck((write) => {
+          const releaseWriteCheck = registerEntityWriteCheck((write) => {
             if (write.entity !== 'CollectionBlock') return;
             asked.push(write);
             if (refuse(write)) throw new Error(`refused ${write.kind}`);
@@ -869,7 +881,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
             expect(rows.map((r) => r.kind).sort()).toEqual(['post', 'text']);
             expect(rows.find((r) => r.id === post.id)?.children).toEqual([]);
           } finally {
-            registerEntityWriteCheck(null);
+            releaseWriteCheck();
           }
         },
       );

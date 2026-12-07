@@ -39,8 +39,8 @@ import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
  *
  * ## What it does not decide
  *
- * A canvas is the container today. It should not be the container forever: the general thing is a
- * *saved view*, and a canvas is its degenerate case — one where every node happens to be placed and
+ * A canvas is the container today. It should not be the container forever: the general thing is an
+ * *arrangement* (a pool of records and how they are laid out), and a canvas is its degenerate case — one where every node happens to be placed and
  * the layout is `manual`. The evidence is already in the engine, where pinning a node on a knowledge
  * map holds it exactly until the page reloads. When that becomes durable it wants this record and a
  * different thing on the other end of the parent link, which costs a query rather than a model.
@@ -61,26 +61,26 @@ export class Placement extends Ad4mModel {
   @Property({ through: 'we://node_type' })
   nodeType: string = '';
 
-  @Property({ through: 'we://x' })
+  @Property({ through: 'we://x', datatype: 'xsd://decimal' })
   x: number = 0;
 
-  @Property({ through: 'we://y' })
+  @Property({ through: 'we://y', datatype: 'xsd://decimal' })
   y: number = 0;
 
-  @Property({ through: 'we://width' })
+  @Property({ through: 'we://width', datatype: 'xsd://decimal' })
   width: number = 0;
 
-  @Property({ through: 'we://height' })
+  @Property({ through: 'we://height', datatype: 'xsd://decimal' })
   height: number = 0;
 
   /** Multiplier on the content drawn inside the card. 0 is unset; see `NodeStyle.contentScale`. */
-  @Property({ through: 'we://content_scale' })
+  @Property({ through: 'we://content_scale', datatype: 'xsd://decimal' })
   contentScale: number = 0;
 
-  @Property({ through: 'we://rotation' })
+  @Property({ through: 'we://rotation', datatype: 'xsd://decimal' })
   rotation: number = 0;
 
-  @Property({ through: 'we://z' })
+  @Property({ through: 'we://z', datatype: 'xsd://decimal' })
   z: number = 0;
 
   /** Design token or CSS colour. Empty is unset, so the canvas's own rules decide. */
@@ -91,7 +91,7 @@ export class Placement extends Ad4mModel {
   @Property({ through: 'we://card_shape' })
   cardShape: string = '';
 
-  @Property({ through: 'we://rank' })
+  @Property({ through: 'we://rank', datatype: 'xsd://decimal' })
   rank: number = 0;
 
   /**

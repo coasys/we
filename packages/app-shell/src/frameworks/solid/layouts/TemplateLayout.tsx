@@ -21,11 +21,18 @@
  */
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { firstScreenDrawn } from '@shared/firstScreen';
+import { createLeaveGuards } from '@shared/leaveGuards';
 import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, PROFILE_HOMES } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  type CapabilityGroup,
+  CHROME_TIER,
+  CONTRACT_HOMES,
+  dropPreviews,
+} from '@shared/registries/templateSurface';
 import { isValidThemeKey } from '@shared/registries/themeRegistry';
 import { createShellRouteStore } from '@shared/stores/ShellRouteStore';
 import type { Stores } from '@shared/stores/storeBag';
@@ -39,11 +46,12 @@ import { MemoryRouter, Route, useLocation, useNavigate } from '@solidjs/router';
 import { Column } from '@we/components/solid';
 import { panelResizing } from '@we/editor/runtime';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   applyThemeVars,
   clearThemeVars,
   EDIT_SURFACE_ATTR,
+  expandViewSlots,
   parseOverrides,
   SPACE_ROUTE_DEPTH,
   surfaceStyles,
@@ -55,9 +63,10 @@ import { createSurface, RenderSchema } from '@we/schema-solid';
 import type { ParentProps } from 'solid-js';
 import { createEffect, createMemo, onCleanup, Show, untrack } from 'solid-js';
 
-import { appFrame } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 import { buildRoutes, RouteSurface } from '../utils/buildRoutes';
 import { createLiveSchema } from '../utils/liveSchema';
+import { askBeforeLeaving } from './askBeforeLeaving';
 import { resolveShellView, type ShellViewEntry } from './shellViews';
 
 // Width of the collapsed shell sidebar — also set as --we-sidebar-width on :root.
@@ -75,7 +84,7 @@ export function computeRightOffset(stores: Stores): string {
     shell had to be told how much of the edge they had taken. They are docks themselves now, so they
     are already in this sum — and the second term would have counted them twice.
   */
-  const offset = stores.shellStore.contentInset().right;
+  const offset = stores.layoutStore.contentInset().right;
   return offset ? `${offset}px` : '0px';
 }
 
@@ -90,18 +99,18 @@ export function computeRightOffset(stores: Stores): string {
  * *beside* the sidebar, not over it, so its width adds to the sidebar's.
  */
 export function computeLeftOffset(stores: Stores): string {
-  const dock = stores.shellStore.contentInset().left;
+  const dock = stores.layoutStore.contentInset().left;
   const sidebar = `var(--we-sidebar-width, ${SHELL_SIDEBAR_WIDTH})`;
   return dock ? `calc(${sidebar} + ${dock}px)` : sidebar;
 }
 
 // The app's own top and bottom bands (`meta.frame`) are held before any panel's — a top bar is chrome.
 export function computeTopOffset(stores: Stores): string {
-  return `${appFrame().top + stores.shellStore.contentInset().top}px`;
+  return `${stores.layoutStore.appFrame().top + stores.layoutStore.contentInset().top}px`;
 }
 
 export function computeBottomOffset(stores: Stores): string {
-  return `${appFrame().bottom + stores.shellStore.contentInset().bottom}px`;
+  return `${stores.layoutStore.appFrame().bottom + stores.layoutStore.contentInset().bottom}px`;
 }
 
 // ---------------------------------------------------------------------------
@@ -111,8 +120,13 @@ export function computeBottomOffset(stores: Stores): string {
 function ShellOverlayInner(props: {
   /** The host's own handle. A view's store factory is host code and reads wiring through it. */
   stores: Stores;
-  /** What the overlay's schema renders against — chrome tier, because these views are chrome. */
+  /**
+   * What the overlay's schema renders against — the chrome bag for WE's own views, and for a bundle's
+   * page the bag its bundle was granted, since a page is the app's and the app may be a stranger's.
+   */
   chromeStores: Stores;
+  /** The groups that bag holds, for the overlay's own navigation namespace. */
+  grants: readonly CapabilityGroup[];
   view: ShellViewEntry;
 }) {
   // The overlay's own router state, for this overlay's life: another view is another overlay.
@@ -140,18 +154,30 @@ function ShellOverlayInner(props: {
     all. The bag also drops `setCurrentPath`/`setNavigateFunction`, which are ShellRouterRoot's to
     call and no schema's.
 
-    The address is the navigation profile's, which also holds the spaces, so the namespace is built
+    The address is the navigation contract's, which also holds the spaces, so the namespace is built
     again over the host's stores with this router in the route store's place: the overlay's
-    `navigation.params` is its own address, and `navigation.mySpaces` the same list as anywhere.
+    `navigation.params` is its own address, and `shell.spaces` the same list as anywhere.
   */
   const navigationStores = untrack(() =>
-    Object.fromEntries(Object.keys(PROFILE_HOMES.navigation).map((store) => [store, props.stores[store]])),
+    Object.fromEntries(Object.keys(CONTRACT_HOMES.navigation).map((store) => [store, props.stores[store]])),
   );
-  const shellBag = buildTemplateBag({ ...navigationStores, routeStore: shellRouteStore }, { grants: CHROME_TIER });
+  // A bundle's page is a stranger's work, so its address is gated on gestures as the rest of its bag is.
+  const grants = untrack(() => props.grants);
+  const shellBag = buildTemplateBag(
+    { ...navigationStores, routeStore: shellRouteStore },
+    grants === CHROME_TIER ? { grants } : { grants, gesture: 'enforce' },
+  );
+  /*
+    The overlay's own leave guards, asked by its own router: a page drawn here (a bundle's page is a
+    stranger's, and may guard a form) holds this router, not the one under the overlay, and a guard
+    on the space behind it does not hold a move between settings pages.
+  */
+  const overlayLeaveGuards = createLeaveGuards();
   const shellStores: Stores = {
     ...untrack(() => props.chromeStores),
     navigation: shellBag.navigation,
     routeStore: shellBag.routeStore,
+    $leaveGuards: { hold: overlayLeaveGuards.hold },
     ...(storeEntries as Partial<Stores>),
   };
   /*
@@ -178,7 +204,7 @@ function ShellOverlayInner(props: {
   return (
     <MemoryRouter
       root={(props) => (
-        <ShellRouterRoot store={shellRouteStore}>
+        <ShellRouterRoot store={shellRouteStore} leaveGuards={overlayLeaveGuards}>
           {/*
             `height: 100%`, because this surface is the one host site that adds a box.
 
@@ -234,8 +260,17 @@ export function TemplateLayout(
     stores: Stores;
     /** The chrome bag, for the shell overlays this layout also mounts. */
     chromeStores: Stores;
+    /** The bag and grants a bundle's page is drawn with — its bundle's, never chrome's unless it is WE's. */
+    pageTier: (page: TemplateSchema) => { bag: Stores; grants: readonly CapabilityGroup[] };
     /** The host's own handle, for this layout's own wiring and layout arithmetic. */
     hostStores: Stores;
+    /**
+     * What stands in place of the space's template while the space at the address cannot be drawn —
+     * the host's space gate, with the bag it is drawn with, or nothing while that is not settled.
+     * Given, the template is not mounted at all: not its root, not its routes and not its panels, so
+     * nothing of it reads a dataset that is not there or not a WE space. See `spaceGateFor`.
+     */
+    gate?: () => { node: SchemaNode; stores: Stores } | null;
   },
 ) {
   // `stores` is the *template* bag and is used for exactly one thing: rendering the template.
@@ -259,12 +294,15 @@ export function TemplateLayout(
     reserving the band, or every panel keeps dodging chrome that is not there any more.
   */
   createEffect(() => {
-    registerHostChromeReserve('template', stores.templateStore.currentTemplate?.meta?.chromeReserve);
+    registerHostChromeReserve(
+      'template',
+      props.gate ? undefined : stores.templateStore.currentTemplate?.meta?.chromeReserve,
+    );
   });
 
   /*
     The first screen is drawn once a template is on it and the space the address names is on screen
-    with its collection known (`firstScreenDrawn`) — the moment the Feed, when it is the opening view,
+    with its record there (`firstScreenDrawn`) — the moment the Feed, when it is the opening view,
     has mounted and said it is reading. With nothing waiting, the work held since boot starts now;
     see `shared/firstScreen.ts`.
   */
@@ -272,7 +310,7 @@ export function TemplateLayout(
     const space = stores.datasetStore.currentDataset();
     const drawn = firstScreenDrawn({
       templateId: stores.templateStore.currentTemplate?.id,
-      rootLoaded: stores.spaceStore.rootLoaded(),
+      spaceShown: !stores.datasetStore.isWeSpace() || !!stores.spaceStore.currentSpace(),
       // The router's own address: `routeStore` hears it from an effect below this one, so on the first
       // run it still names no space — which read as "drawn" before any space was on screen.
       segments: location.pathname.split('/').filter(Boolean),
@@ -315,7 +353,10 @@ export function TemplateLayout(
     return panelsFor(shell, view, segments, app);
   });
 
-  createEffect(() => setTemplatePanels(activePanels(), stores.templateStore.currentTemplate?.id ?? ''));
+  // None while the gate stands in for the template: a panel's body is the template's too.
+  createEffect(() =>
+    setTemplatePanels(props.gate ? [] : activePanels(), stores.templateStore.currentTemplate?.id ?? ''),
+  );
   // Withdrawn when this layout leaves — unless the layout replacing it declares in the same breath.
   onCleanup(holdTemplatePanels());
 
@@ -332,13 +373,20 @@ export function TemplateLayout(
    * handed the copy, the chrome around a part stopped following edits.
    */
   const templateWithParts = (): SchemaNode => {
-    const expanded = resolveParts(stores.templateStore.currentTemplate);
-    return (Array.isArray(expanded) ? expanded[0] : expanded) ?? stores.templateStore.currentTemplate;
+    // View slots first, so a view a slot draws gets its parts too — see `viewSlots.ts`.
+    const slotted = expandViewSlots(stores.templateStore.currentTemplate, stores.spaceStore.slotViewPool());
+    const expanded = resolveParts(slotted);
+    return (Array.isArray(expanded) ? expanded[0] : expanded) ?? slotted;
   };
 
   // Taken back on unmount. A template switch unmounts this layout, and without the cleanup the
   // store kept navigating through the dead router — a link that silently did nothing.
   onCleanup(stores.routeStore.setNavigateFunction(navigate));
+  /*
+    Ask before leaving work a template's guard holds: every navigation this router makes, Back and
+    Forward included, waits on the host's prompt while one is active. See `askBeforeLeaving`.
+  */
+  askBeforeLeaving(useStore('leaveGuards'), (message) => stores.shellStore.requestLeave(message));
   // Both halves, and `search` is not incidental: it is a separate signal on the router's location,
   // so reading it here is what makes this effect re-run when a link changes only the query — one
   // record page to the next. See `setCurrentPath`.
@@ -350,7 +398,7 @@ export function TemplateLayout(
     way of keeping the editor out of the way of the page on top, and each part now keeps out of the
     way by itself: the editing bar and every panel hide while a shell view is up, the selection ring
     draws only where its node can be seen, and the editor answers presses only inside the template.
-    Switching template still ends the session — EditorStore does that whenever the template changes.
+    Switching template still ends the session — the editing session does that whenever the template changes.
   */
 
   // Scoped space theme — applied to the template content area only.
@@ -473,7 +521,7 @@ export function TemplateLayout(
         // Suspended during either kind of drag, so the viewport edge tracks the cursor exactly rather
         // than lagging a third of a second behind it.
         transition={
-          panelResizing() || stores.shellStore.dockResizing()
+          panelResizing() || stores.layoutStore.dockResizing()
             ? 'none'
             : 'top 300ms ease, right 300ms ease, bottom 300ms ease, left 300ms ease'
         }
@@ -545,12 +593,33 @@ export function TemplateLayout(
           <TemplateBoundary
             what="this space's template"
             action={
-              <we-button variant="ghost" onClick={() => props.hostStores.shellStore.openShellView('settings', '/apps')}>
+              <we-button variant="ghost" onClick={() => props.hostStores.shellStore.openView('settings', '/apps')}>
                 Choose another template
               </we-button>
             }
           >
-            <Show when={stores.templateStore.currentTemplate.id || 'empty'} keyed>
+            <Show
+              when={!props.gate && (stores.templateStore.currentTemplate.id || 'empty')}
+              keyed
+              fallback={
+                /*
+                  The space gate, in the template's place and on its surface: the same box, theme and
+                  measure, with WE's registry, since what it places are WE's own parts.
+                */
+                <Show when={props.gate?.()} keyed>
+                  {(gate) => (
+                    <RouteSurface.Provider value={templateSurface.surface}>
+                      <RenderSchema
+                        node={gate.node}
+                        stores={gate.stores}
+                        registry={chromeComponentRegistry}
+                        context={{ surface: templateSurface.surface }}
+                      />
+                    </RouteSurface.Provider>
+                  )}
+                </Show>
+              }
+            >
               {(_template) => (
                 /*
                   The template's routes are rendered into `props.children` below, each through a pass
@@ -594,7 +663,7 @@ export function TemplateLayout(
         <EditorOverlay />
 
         {/* Shell overlay rendered above the template */}
-        <Show when={stores.shellStore.activeShellView()} keyed>
+        <Show when={stores.shellStore.activeView()} keyed>
           {(shellViewId) => {
             // `null` means this build has no such view — an unknown id, or the schema-test harness
             // in a production build. Otherwise an accessor: already filled for the ordinary views,
@@ -625,7 +694,7 @@ export function TemplateLayout(
                 <TemplateBoundary
                   what={shellViewId}
                   action={
-                    <we-button variant="ghost" onClick={() => stores.shellStore.closeShellView()}>
+                    <we-button variant="ghost" onClick={() => stores.shellStore.closeView()}>
                       Close
                     </we-button>
                   }
@@ -635,7 +704,42 @@ export function TemplateLayout(
                   {/* Keyed: the overlay is built for one view, so another view is a new overlay rather than
                       the last one's schema and stores under a new name. */}
                   <Show when={view()} keyed>
-                    {(entry) => <ShellOverlayInner stores={stores} chromeStores={props.chromeStores} view={entry} />}
+                    {(entry) => {
+                      if (!entry.page)
+                        return (
+                          <ShellOverlayInner
+                            stores={stores}
+                            chromeStores={props.chromeStores}
+                            grants={CHROME_TIER}
+                            view={entry}
+                          />
+                        );
+                      /*
+                        A page is drawn with its bundle's grants as they are now: narrowed or taken
+                        away while it is open, it is drawn again with what is agreed, rather than
+                        keeping what it was opened with. Compared as the groups, so a settings write
+                        that leaves them as they were draws nothing again.
+                      */
+                      const tier = createMemo(() => props.pageTier(entry.schema), undefined, {
+                        equals: (a, b) => a.grants.join() === b.grants.join(),
+                      });
+                      return (
+                        <Show when={tier()} keyed>
+                          {(drawn) => {
+                            // What the page previewed goes with it, closed or drawn again.
+                            onCleanup(() => dropPreviews(drawn.bag));
+                            return (
+                              <ShellOverlayInner
+                                stores={stores}
+                                chromeStores={drawn.bag}
+                                grants={drawn.grants}
+                                view={entry}
+                              />
+                            );
+                          }}
+                        </Show>
+                      );
+                    }}
                   </Show>
                 </TemplateBoundary>
               </Column>

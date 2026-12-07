@@ -48,14 +48,13 @@ import type {
 } from '@we/backend-shared';
 import { allowedMoves, itemFor, trace, tracing } from '@we/backend-shared';
 
-import { toDefinition } from './workflowLanes';
+import { approvalCount, evidenceOf } from './kernels/vocabularyOrder';
+import { toDefinition } from './kernels/workflowLanes';
+import { selfDids } from './personProfile';
 import { involvementRole } from './workflowViews';
 
 /** The workflow's name in the dataset. One per space: the space's own task states. */
 export const TASK_WORKFLOW = 'TaskStates';
-
-/** How many approvals a state may ask for. Past this a number is a typo, not a policy. */
-export const MAX_APPROVALS = 20;
 
 /** What the workflow needs to know about one task state. */
 export interface TaskStateRule {
@@ -73,34 +72,16 @@ export type TaskWorkflowRule = '' | 'next' | 'next-and-back';
 /**
  * `TaskState.evidence` as stored — a list of `{ entity, where?, via?, min? }` — read into evidence
  * requirements. Anything unreadable is no evidence requirement at all rather than an error: a state a
- * peer wrote badly still has to load.
+ * peer wrote badly still has to load. The reading is the vocabulary kernel's (`evidenceOf`).
  */
 export function readTaskStateEvidence(stored: unknown): EvidenceRequirement[] {
-  if (!Array.isArray(stored)) return [];
-  return stored.flatMap((raw): EvidenceRequirement[] => {
-    if (!raw || typeof raw !== 'object') return [];
-    const entry = raw as { entity?: unknown; via?: unknown; min?: unknown; where?: unknown };
-    if (typeof entry.entity !== 'string' || !entry.entity) return [];
-    const min = typeof entry.min === 'number' && entry.min >= 1 ? Math.floor(entry.min) : undefined;
-    return [
-      {
-        kind: 'evidence',
-        entity: entry.entity,
-        ...(whereOf(entry.where) ? { where: whereOf(entry.where) } : {}),
-        ...(typeof entry.via === 'string' && entry.via ? { via: { relation: entry.via } } : {}),
-        ...(min && min !== 1 ? { min } : {}),
-      },
-    ];
-  });
-}
-
-/** Conditions a stored evidence requirement carries, when they are plain values — anything else reads as none. */
-function whereOf(raw: unknown): Record<string, string | number | boolean> | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const kept = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string | number | boolean] =>
-    ['string', 'number', 'boolean'].includes(typeof e[1]),
-  );
-  return kept.length ? Object.fromEntries(kept) : undefined;
+  return evidenceOf(stored).map((row) => ({
+    kind: 'evidence',
+    entity: row.entity,
+    ...(row.where ? { where: row.where } : {}),
+    ...(row.via ? { via: { relation: row.via } } : {}),
+    ...(row.min !== 1 ? { min: row.min } : {}),
+  }));
 }
 
 /** Evidence requirements as `TaskState.evidence` stores them. `null` for none, so a state without any stores nothing. */
@@ -131,10 +112,9 @@ interface StoredEvidence {
   min?: number;
 }
 
-/** A state's approvals, normalised: a whole number from 1 to {@link MAX_APPROVALS}. */
+/** A state's approvals, normalised: a whole number from 1 to the most a state may ask for (`approvalCount`). */
 export function approvalsOf(state: TaskStateRule | undefined): number {
-  const n = Math.floor(Number(state?.approvals ?? 1));
-  return Number.isFinite(n) ? Math.min(MAX_APPROVALS, Math.max(1, n)) : 1;
+  return approvalCount(state?.approvals);
 }
 
 /**
@@ -242,26 +222,32 @@ export interface TaskMoveCard {
  * judges each vote as of when it was cast — so for a moment after somebody is taken off a task the
  * count on the card can differ from the backend's. Where the card sits is always the backend's
  * answer; this only says how close a move is.
+ *
+ * `me` is `identity.ownDids` (this device first) or one DID. An approval given from any of the viewer's
+ * computers is theirs (`mine`); whether one more would count is asked of this device, since this
+ * device is what would sign it and the backend judges the signer.
  */
 export function taskMoveCard(
   view: TaskWorkflowView | null | undefined,
   taskId: string,
   holders: (kind: string) => readonly string[],
-  me: string | null | undefined,
+  me: string | readonly string[] | null | undefined,
 ): TaskMoveCard | undefined {
   const move = openMoveOf(view, taskId);
   if (!move || !view) return undefined;
+  const self = selfDids(me);
+  const signer = [...self][0];
   const rule = view.rules[move.to] ?? { approvals: 1, approverKind: '' };
   const eligible = rule.approverKind ? new Set(holders(rule.approverKind)) : null;
   const counts = (did: string) => !eligible || eligible.has(did);
-  const mine = Boolean(me && move.approvers.includes(me));
+  const mine = move.approvers.some((did) => self.has(did));
   return {
     to: move.to,
     approvers: move.approvers,
     counted: move.approvers.filter(counts).length,
     needs: rule.approvals,
     mine,
-    canApprove: Boolean(me && !mine && counts(me)),
+    canApprove: Boolean(signer && !mine && counts(signer)),
     approverKind: rule.approverKind,
   };
 }
@@ -282,11 +268,27 @@ export function taskMoveCard(
  * - `slow` — the backend had not answered in time. Not a failure: it usually carries on, and the board
  *   catches up when it does.
  */
-export type TaskMoveOutcome =
-  'moved' | 'already-there' | 'waiting' | 'already-approved' | 'not-allowed' | 'unmet' | 'stalled' | 'slow' | null;
+export type TaskMoveOutcome = MoveOutcome | null;
+
+/** What asking for a move through any workflow came to — see {@link TaskMoveOutcome}. */
+export type MoveOutcome =
+  'moved' | 'already-there' | 'waiting' | 'already-approved' | 'not-allowed' | 'unmet' | 'stalled' | 'slow';
+
+/**
+ * A move asked for: where to, and where the record stands.
+ *
+ * - `from`: where the record stands, for a workflow that has not seen it yet. Absent: where the
+ *   workflow has it, else what the record's state field holds.
+ * - `note`: a word with the ask, where the backend keeps one.
+ */
+export interface RecordMove {
+  to: string;
+  from?: string;
+  note?: string;
+}
 
 /** A move's result in the board's words. */
-export function readMoveResult(result: MoveResult): Exclude<TaskMoveOutcome, null> {
+export function readMoveResult(result: MoveResult): MoveOutcome {
   switch (result.outcome) {
     case 'moved':
       return result.moves.length ? 'moved' : 'already-there';
@@ -301,6 +303,15 @@ export function readMoveResult(result: MoveResult): Exclude<TaskMoveOutcome, nul
   }
 }
 
+/**
+ * The state a task made into a state that asks for agreement starts in instead: the first that asks
+ * for nothing, else the first that is not the one asked for. A task cannot be born where it would have
+ * had to ask to go, so it starts there and asks.
+ */
+export function entryStateFor(states: readonly TaskStateRule[], to: string): string {
+  return (states.find((s) => !needsAgreement(s)) ?? states.find((s) => s.slug !== to) ?? states[0])?.slug ?? to;
+}
+
 export interface TaskWorkflowDeps {
   /** The space's dataset, when one is on screen. */
   dataset: () => DatasetHandle | undefined;
@@ -309,6 +320,8 @@ export interface TaskWorkflowDeps {
   states: () => readonly TaskStateRule[];
   /** How a task may move between them — see `Space.taskWorkflowRule`. */
   rule?: () => TaskWorkflowRule;
+  /** The forward-only clock a traced move is timed on — the platform's. */
+  elapsed: () => number;
 }
 
 export interface TaskWorkflowActions {
@@ -323,15 +336,19 @@ export interface TaskWorkflowActions {
   withdraw: (taskId: string) => Promise<number>;
   /** The state a task made into a column that asks for agreement starts in instead. */
   entryFor: (to: string) => string;
+  /** Whether the space's rule lets a task move from one state to another, as far as anybody can tell before asking. */
+  allows: (from: string, to: string) => boolean;
 }
 
 export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowActions {
   const definition = () => compileTaskWorkflow(deps.states(), deps.rule?.() ?? '');
   const enabled = () => Boolean(deps.port() && definition());
 
-  function entryFor(to: string): string {
-    const states = deps.states();
-    return (states.find((s) => !needsAgreement(s)) ?? states.find((s) => s.slug !== to) ?? states[0])?.slug ?? to;
+  const entryFor = (to: string): string => entryStateFor(deps.states(), to);
+
+  function allows(from: string, to: string): boolean {
+    const workflow = definition();
+    return !workflow || from === to || allowedMoves(workflow, from).includes(to);
   }
 
   /**
@@ -340,12 +357,12 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
    */
   async function move(taskId: string, from: string, to: string): Promise<TaskMoveOutcome> {
     if (!tracing()) return moveOnce(taskId, from, to);
-    const started = performance.now();
+    const started = deps.elapsed();
     const outcome = await moveOnce(taskId, from, to).catch((error: unknown) => {
-      trace('workflows', 'move:error', { taskId, to, ms: Math.round(performance.now() - started) });
+      trace('workflows', 'move:error', { taskId, to, ms: Math.round(deps.elapsed() - started) });
       throw error;
     });
-    trace('workflows', 'move', { taskId, to, outcome, ms: Math.round(performance.now() - started) });
+    trace('workflows', 'move', { taskId, to, outcome, ms: Math.round(deps.elapsed() - started) });
     return outcome;
   }
 
@@ -360,8 +377,7 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
       space's, every member holds it, and the answer would be the same after a round trip — which a
       board would spend drawing the card in a column it is about to leave again.
     */
-    const workflow = definition();
-    if (workflow && known.has(from) && from !== to && !allowedMoves(workflow, from).includes(to)) return 'not-allowed';
+    if (known.has(from) && !allows(from, to)) return 'not-allowed';
     const result = await port.move(dataset, TASK_WORKFLOW, taskId, to, { from: known.has(from) ? from : entryFor(to) });
     return readMoveResult(result);
   }
@@ -373,5 +389,5 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
     return port.withdraw(dataset, TASK_WORKFLOW, taskId);
   }
 
-  return { enabled, move, withdraw, entryFor };
+  return { enabled, move, withdraw, entryFor, allows };
 }

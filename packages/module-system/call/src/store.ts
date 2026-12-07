@@ -45,9 +45,8 @@ import { planEphemeral } from '@we/module-shared';
 
 import { type DeviceKind, readChosenDevice, writeChosenDevice } from './devices';
 import { devPeers, devPeersAvailable, readDevPeerCount, stopDevPeers, writeDevPeerCount } from './devPeers';
-import { parseIceServers } from './iceServers';
 import { createMediaController, type MediaController } from './media';
-import { type CallMesh, createCallMesh, DEFAULT_ICE_SERVERS, type RecoveryRung } from './mesh';
+import { type CallMesh, createCallMesh, type RecoveryRung } from './mesh';
 import { CALL_KIND, CALL_PROTOCOL_VERSION, recordCallId } from './protocol';
 import { solveStrip } from './strip';
 
@@ -296,7 +295,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
     onDispose,
     callOnScreen,
     showCallOnScreen,
-    settings,
     state,
     action,
   } = deps;
@@ -335,7 +333,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     const profile = identities?.get(agentId);
     // Asking is idempotent and the host deduplicates in-flight requests, so this is safe on a hot
     // path — and it is the only thing that ever triggers a fetch for a peer nobody has looked up.
-    if (!profile) identities?.fetch(agentId);
+    if (!profile) void identities?.fetch(agentId);
     return { image: profile?.avatar, hash: agentId, name: profile?.name };
   }
 
@@ -670,14 +668,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const recovering = new Map<string, { rung: RecoveryRung; attempts: number }>();
   const transports = new Map<string, string>();
   const warmed = new WeakSet<object>();
-
-  function iceServers(): RTCIceServer[] {
-    const { servers, problems } = parseIceServers(settings?.().iceServers);
-    if (problems.length) {
-      console.warn(`call: ignoring ICE server settings that could not be read — ${problems.join(', ')}`);
-    }
-    return servers.length ? servers : DEFAULT_ICE_SERVERS;
-  }
 
   /**
    * The previous tile object per participant, reused when nothing about them changed.
@@ -1254,8 +1244,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
   }
 
   /**
-   * What a session for this call is built with: the ICE servers the mesh would use, the topology
-   * when one is decided, and the space the call is in.
+   * What a session for this call is built with: the topology when one is decided, and the space the
+   * call is in.
    *
    * The space travels because the host's factory otherwise reads whichever space is on screen. That
    * is the call's own at the moment of joining, but a switch is followed wherever the agent is —
@@ -1264,7 +1254,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   function sessionOptions(mode?: CallTopology) {
     const uri = anchor?.datasetUri;
-    return { iceServers: iceServers(), ...(mode ? { topology: mode } : {}), ...(uri ? { datasetUri: uri } : {}) };
+    return { ...(mode ? { topology: mode } : {}), ...(uri ? { datasetUri: uri } : {}) };
   }
 
   /** The words for a topology in a sentence about reconnecting: "…the call as a mesh". */
@@ -1918,10 +1908,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         callId: id,
         selfId: me,
         channel,
-        // The deployment's, a community's, or this agent's — and the module's own where nobody said.
-        // See the `iceServers` setting in `index.ts` for why this is reachable at all.
-        iceServers: iceServers(),
-        // The host lends the constructor; the ICE opinion stays the mesh's — see `DEFAULT_ICE_SERVERS`.
+        // The host lends the constructor; the ICE opinion stays the mesh's.
         createPeerConnection: (configuration) => connections.create(configuration),
         onRemoteStreamsChanged: (streams) => {
           // The mesh is one session per agent, so its participant id is the DID.

@@ -36,21 +36,24 @@
  */
 import { Ad4mModel, type PerspectiveProxy, type Query } from '@coasys/ad4m';
 import type {
-  AdapterCapabilities,
-  CapabilityGap,
   DatasetHandle,
   EntityClass as RendererEntityClass,
   EphemeralPort,
+  RendererDataBindings,
+} from '@we/backend-shared';
+import { DEVELOPMENT_BUILD, frozenInDev, type LivePool, type LiveSource } from '@we/backend-shared';
+import { type EntityClass as Ad4mEntityClass, getEntity, getEntityForDataset } from '@we/entities';
+import type {
+  AdapterCapabilities,
+  CapabilityGap,
   Filter,
   QueryAdapter,
   QueryIR,
   QueryOptions,
   QueryPlan,
-  RendererDataBindings,
   Scope,
-} from '@we/backend-shared';
-import { irToFlatQuery, planQuery } from '@we/backend-shared';
-import { type EntityClass as Ad4mEntityClass, getEntity, getEntityForDataset } from '@we/entities';
+} from '@we/query';
+import { irToFlatQuery, planQuery } from '@we/query';
 
 import { toAd4mPredicate } from './containment';
 import type { EntityManifestEntry } from './manifestTypes';
@@ -58,35 +61,6 @@ import { nameRecordTypes, namingLive } from './recordTypes';
 import { linksEndingAt, withUndeclaredReverse } from './undeclaredReverse';
 import { type MemberReader, withUntypedProjectionWheres } from './untypedProjectionWheres';
 
-/**
- * Where a record's reverse relations are read from when its own class does not declare them — see
- * `undeclaredReverse.ts`. The holders are WE's own classes, read through the same adapter.
- */
-const reverseHolders = {
-  holder: (entity: string) => {
-    try {
-      return toRendererEntity(getEntity(entity));
-    } catch {
-      return undefined;
-    }
-  },
-  links: (dataset: DatasetHandle, predicate: string, ids: readonly string[]) =>
-    linksEndingAt(asPerspective(dataset), predicate, ids),
-};
-
-/**
- * Adapt an AD4M model class to the renderer's neutral {@link RendererEntityClass}.
- *
- * `Ad4mModel`'s statics are `query(perspective: PerspectiveProxy, query?: TypedQuery<T>)` — the same
- * two operations the renderer needs, under a backend-specific signature. This is the mapping every
- * host owes the contract: the renderer depends on the *shape* (`query`/`findAll` over a dataset and
- * options), so each backend maps its own onto it.
- *
- * It is a pure signature map with no data conversion, because a dataset handle is opaque to the
- * renderer and round-trips untouched — the `PerspectiveProxy` handed out by `$currentDataset` is the
- * very object arriving back here. (Had the contract insisted on a structural `{ id }` handle, this
- * would instead have to flatten the proxy and re-resolve it on every query.)
- */
 /**
  * Guard against a host passing a *described* dataset (a `DatasetRef`, which wraps the handle)
  * where the backend's own handle is required. `DatasetHandle` is `unknown` by contract, so the
@@ -103,53 +77,177 @@ function asPerspective(dataset: DatasetHandle): PerspectiveProxy {
 }
 
 /**
- * One adapter per model class, so a lookup answers with the same object every time. A new wrapper per
- * `$getEntity` call made every query look like a different model to anything comparing them — the
- * renderer's subscription pool shared nothing because of it.
+ * The renderer's model handles over AD4M's classes, for one backend: what `$getEntity` and the graph
+ * engine read through.
  */
-const rendererEntities = new WeakMap<Ad4mEntityClass, RendererEntityClass>();
+export interface Ad4mRendererEntities {
+  /** One class, as the renderer's {@link RendererEntityClass}. The same object for every lookup. */
+  entity(Model: Ad4mEntityClass): RendererEntityClass;
+  /** Several classes as one handle, which the executor answers as one query. */
+  union(Models: Ad4mEntityClass[]): RendererEntityClass;
+}
 
-export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
-  const known = rendererEntities.get(Model);
+/** One set of handles per pool, so a lookup answers with the same object every time. */
+const byPool = new WeakMap<LivePool, Ad4mRendererEntities>();
+
+/** The name a class is registered and pooled under: `className`, which the bundler leaves alone. */
+const classNameOf = (Model: unknown): string =>
+  (Model as { className?: string }).className ?? (Model as { name: string }).name;
+
+/**
+ * Adapt AD4M's model classes to the renderer's neutral {@link RendererEntityClass}, every live read
+ * through `pool`.
+ *
+ * `Ad4mModel`'s statics are `query(perspective: PerspectiveProxy, query?: TypedQuery<T>)` — the same
+ * two operations the renderer needs, under a backend-specific signature. This is the mapping every
+ * host owes the contract: the renderer depends on the *shape* (`query`/`findAll` over a dataset and
+ * options), so each backend maps its own onto it. A dataset handle is opaque to the renderer and
+ * round-trips untouched — the `PerspectiveProxy` handed out by `$currentDataset` is the very object
+ * arriving back here.
+ *
+ * A live read is asked of the class's own `query` through the backend's pool, below everything this
+ * adds to the rows: naming their record types, the reverse relations a class does not declare, and a
+ * projection's `where` over an untyped relation. Those are applied to this reader's view alone, so a
+ * store reading the same question through `@we/entities` shares the one subscription and sees the
+ * rows as the executor sent them. Nothing here changes a row it was given; each view's rows are
+ * frozen as they leave, in a development build (`frozenInDev`).
+ *
+ * Options arrive in the model's own names (`properties`, not `select`): every caller reaches a handle
+ * through the query adapter's `lower`, which `$query` and the graph engine's reads both route through
+ * (`routeQuery`, `resolveRead`). A handle asked otherwise is a caller that skipped it, and is told so
+ * (`inModelNames`).
+ */
+export function ad4mRendererEntities(pool: LivePool): Ad4mRendererEntities {
+  const known = byPool.get(pool);
   if (known) return known;
-  const adapted: RendererEntityClass = withUndeclaredReverse(
-    {
-      // The registry types its classes loosely; every AD4M-registered one is an Ad4mModel subclass,
-      // as toRendererUnion below also relies on. Rows are named as `toRendererUnion` names them: a
-      // polymorphic member says its class by IRI too.
-      query: (dataset, opts) =>
-        namingLive(
-          (Model as unknown as typeof Ad4mModel).query(
-            asPerspective(dataset),
-            opts as Parameters<typeof Ad4mModel.query>[1],
-          ),
-          dataset,
-        ),
-      findAll: async (dataset, opts, ctl) =>
-        nameRecordTypes(
-          // Called through a widened signature on purpose: `@coasys/ad4m` types `findAll` as
-          // `(perspective, query?)`, with no third argument — yet the renderer passes an abort-signal
-          // options object, and both the renderer and WE's own docs describe it as forwarded to the
-          // executor's cancel machinery. The published `.d.ts` and the documented runtime disagree.
-          // Cast rather than drop it: silently removing the signal would disable cancellation of
-          // in-flight queries. Worth confirming against the executor — if it is genuinely unsupported,
-          // the abort is already a no-op and the renderer's AbortController buys nothing.
-          await ((Model.findAll as unknown as (p: unknown, q: unknown, c?: unknown) => unknown)(
-            dataset,
-            opts,
-            ctl,
-          ) as ReturnType<RendererEntityClass['findAll']>),
-          dataset,
-        ),
+  const handles = new WeakMap<Ad4mEntityClass, RendererEntityClass>();
+
+  /**
+   * Where a record's reverse relations are read from when its own class does not declare them — see
+   * `undeclaredReverse.ts`. The holders are WE's own classes, read through these same handles.
+   */
+  const reverseHolders = {
+    holder: (entity: string) => {
+      try {
+        return entities.entity(getEntity(entity));
+      } catch {
+        return undefined;
+      }
     },
-    reverseHolders,
-  );
-  // A projection's `where` over an untyped relation, which the executor drops, answered here. See
-  // `untypedProjectionWheres.ts`.
-  const name = (Model as unknown as { className?: string }).className;
-  const answered = name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted;
-  rendererEntities.set(Model, answered);
-  return answered;
+    links: (dataset: DatasetHandle, predicate: string, ids: readonly string[]) =>
+      linksEndingAt(asPerspective(dataset), predicate, ids),
+  };
+
+  const entities: Ad4mRendererEntities = {
+    entity(Model) {
+      const held = handles.get(Model);
+      if (held) return held;
+      // The registry types its classes loosely; every AD4M-registered one is an Ad4mModel subclass,
+      // as `union` below also relies on.
+      const raw = Model as unknown as LiveSource<unknown>;
+      const name = classNameOf(Model);
+      const adapted: RendererEntityClass = withUndeclaredReverse(
+        {
+          // Rows are named as `union` names them: a polymorphic member says its class by IRI too.
+          query: (dataset, opts) => namingLive(pool.query(raw, [name], asPerspective(dataset), opts), dataset),
+          findAll: async (dataset, opts, ctl) =>
+            nameRecordTypes(
+              // Called through a widened signature on purpose: `@coasys/ad4m` types `findAll` as
+              // `(perspective, query?)`, with no third argument — yet the renderer passes an
+              // abort-signal options object, which the executor's cancel machinery reads. Cast rather
+              // than drop it: silently removing the signal would disable cancellation of in-flight
+              // queries.
+              await ((Model.findAll as unknown as (p: unknown, q: unknown, c?: unknown) => unknown)(
+                dataset,
+                opts,
+                ctl,
+              ) as ReturnType<RendererEntityClass['findAll']>),
+              dataset,
+            ),
+        },
+        reverseHolders,
+      );
+      // A projection's `where` over an untyped relation, which the executor drops, answered here. See
+      // `untypedProjectionWheres.ts`.
+      const handle = asHandedOut(inModelNames(withUntypedProjectionWheres(adapted, name, untypedWhereDeps)));
+      handles.set(Model, handle);
+      return handle;
+    },
+
+    union(Models) {
+      const classes = Models as unknown as (typeof Ad4mModel)[];
+      const names = Models.map(classNameOf);
+      const raw: LiveSource<unknown> = {
+        query: (dataset, opts) => Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query),
+      };
+      return asHandedOut(
+        inModelNames(
+          withUndeclaredReverse(
+            {
+              query: (dataset, opts) => namingLive(pool.query(raw, names, asPerspective(dataset), opts), dataset),
+              findAll: async (dataset, opts, ctl) =>
+                nameRecordTypes(
+                  await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl),
+                  dataset,
+                ),
+            },
+            reverseHolders,
+          ),
+        ),
+      );
+    },
+  };
+  byPool.set(pool, entities);
+  return entities;
+}
+
+/** A handle whose live views are frozen as they are handed out, in a development build. */
+function asHandedOut(handle: RendererEntityClass): RendererEntityClass {
+  return {
+    query: (dataset, opts) => frozenInDev(handle.query(dataset, opts)),
+    findAll: (dataset, opts, ctl) => handle.findAll(dataset, opts, ctl),
+  };
+}
+
+/**
+ * A handle that refuses options in the renderer's names.
+ *
+ * The renderer's field list is `select`; `Ad4mModel` and the reverse fill read `properties`, and the
+ * model ignores `select` without a word, answering with every field — on a canvas, every card's
+ * source record, its relation lists included. The query adapter's `lower` renames it, and every
+ * caller reaches a handle through it (`routeQuery`). A caller that does not is a mistake to be told
+ * about where it is made, not renamed after it: in a development build the read throws, and in
+ * production it is reported and asked as it came.
+ */
+function inModelNames(handle: RendererEntityClass): RendererEntityClass {
+  return {
+    query: (dataset, opts) => handle.query(dataset, lowered(opts)),
+    findAll: async (dataset, opts, ctl) => handle.findAll(dataset, lowered(opts), ctl),
+  };
+}
+
+/** Where `select` is in options, at the root or in a relation's sub-query; undefined when nowhere. */
+function selectAt(query: Record<string, unknown>, path: string): string | undefined {
+  if ('select' in query) return path || 'the root';
+  for (const [key, spec] of Object.entries((query.include as Record<string, unknown> | undefined) ?? {})) {
+    if (!spec || typeof spec !== 'object' || 'from' in spec) continue;
+    const found = selectAt(spec as Record<string, unknown>, path ? `${path}.${key}` : `include.${key}`);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function lowered(opts: QueryOptions): QueryOptions {
+  const at = selectAt(opts, '');
+  if (!at) return opts;
+  const message =
+    `An AD4M model handle was asked with \`select\` (at ${at}), which the model ignores, answering every ` +
+    "field. Options reach a handle lowered into the model's own names (`properties`) by the query " +
+    "adapter's `lower`: route the read through `routeQuery` or `resolveRead` rather than calling the handle " +
+    'with the query as written.';
+  if (DEVELOPMENT_BUILD) throw new Error(message);
+  console.error(message);
+  return opts;
 }
 
 /** Where a projection's members are asked again — see `untypedProjectionWheres.ts`. */
@@ -158,31 +256,6 @@ const untypedWhereDeps = {
   entity: (name: string, dataset: DatasetHandle) =>
     getEntityForDataset(name, dataset) as unknown as MemberReader | undefined,
 };
-
-/**
- * Several model classes as one handle, which the executor answers as one query: `findAllOf` for a
- * read and `queryOf` for a live one, whose single subscription re-runs on a change to any of them.
- *
- * Each row comes back as the class the executor read it as, under `__subjectClass`. The executor
- * names that class by its target class IRI; the contract names it by entity. So each row's
- * `__subjectClass` is turned back into the entity name here (see `nameRecordTypes`), and a template
- * that compares it with `'TaskBlock'` reads the same answer from either executor.
- *
- * A union is where an undeclared reverse relation goes missing most often: one read over WE's
- * classes and a bot's, where the executor answers `extractedFrom` for the first and leaves it off
- * the second. `withUndeclaredReverse` fills only the rows that came back without it.
- */
-export function toRendererUnion(Models: Ad4mEntityClass[]): RendererEntityClass {
-  const classes = Models as unknown as (typeof Ad4mModel)[];
-  return withUndeclaredReverse(
-    {
-      query: (dataset, opts) => namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
-      findAll: async (dataset, opts, ctl) =>
-        nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
-    },
-    reverseHolders,
-  );
-}
 
 /**
  * What the AD4M adapter needs from the host to satisfy the data contract.
@@ -231,10 +304,11 @@ export interface Ad4mAdapterDeps {
  * AD4M-specific.
  *
  * Note what is *not* here: no query lowering, no capability quirks, no model-shape mapping. Those are
- * `createAd4mQueryAdapter` and `toRendererEntity` above — this only composes them.
+ * `createAd4mQueryAdapter` and `ad4mRendererEntities` above — this only composes them.
  */
 export function createAd4mDataBindings(
   deps: Ad4mAdapterDeps,
+  pool: LivePool,
 ): Pick<
   RendererDataBindings,
   | '$getEntity'
@@ -245,19 +319,20 @@ export function createAd4mDataBindings(
   | '$queryAdapter'
   | '$ephemeral'
 > {
+  const handles = ad4mRendererEntities(pool);
   return {
     // Adapted, not raw: AD4M's model statics take a `PerspectiveProxy` and AD4M's own query shape,
-    // so `toRendererEntity` maps them onto the neutral `query`/`findAll` the renderer depends on.
-    $getEntity: (name) => toRendererEntity(getEntity(name)),
+    // so `ad4mRendererEntities` maps them onto the neutral `query`/`findAll` the renderer depends on.
+    $getEntity: (name) => handles.entity(getEntity(name)),
     $getEntityForDataset: (name, dataset) => {
       const model = getEntityForDataset(name, dataset);
-      return model ? toRendererEntity(model) : undefined;
+      return model ? handles.entity(model) : undefined;
     },
     $getEntitiesForDataset: (names, dataset) => {
       const models = names
         .map((name) => getEntityForDataset(name, dataset))
         .filter((model): model is Ad4mEntityClass => Boolean(model));
-      return models.length ? toRendererUnion(models) : undefined;
+      return models.length ? handles.union(models) : undefined;
     },
     // The renderer treats this as opaque and hands it straight back, so the proxy passes through
     // untouched — no flattening to an id, no re-resolution on the way in.
@@ -509,6 +584,32 @@ function projectionWheres(ir: Pick<QueryIR, 'include' | 'aggregate'>, path: stri
  * the neutral `irToFlatQuery`, plus resolving `scope` → `parent` here (AD4M-specific;
  * `irToFlatQuery` throws on `scope` by design).
  */
+/**
+ * An inbound scope through a to-one the result itself declares, as the filter it is.
+ *
+ * `direction: 'in'` asks for the records whose `via` holds an anchor. When `via` is a to-one on the
+ * result's own class, holding the anchor's id, that is a condition on the record's own field —
+ * `where: { writtenBy: [ids] }` — which the executor answers from the record's own links and a live
+ * query follows like any other read. Left as a scope, it is a traversal from the anchors back to
+ * the records. The graph's host made this rewrite for its own reads; here it applies to every read.
+ *
+ * ANDed with whatever filter the read already has, so a `where` on the same field narrows the anchors
+ * rather than replacing them. Left as a scope where it is anything more than one step: a walk
+ * (`transitive`, `levels`) or a per-anchor bound has no filter form.
+ */
+function withInboundAsFilter(ir: QueryIR, entities: EntityManifestEntry[]): QueryIR {
+  const scope = ir.scope;
+  if (!scope || scope.direction !== 'in' || scope.transitive || scope.levels || scope.limitPerAnchor !== undefined) {
+    return ir;
+  }
+  const property = entities.find((entry) => entry.name === ir.entity)?.properties.find((p) => p.name === scope.via);
+  if (!property || property.type !== 'uri' || property.isCollection || property.reverse) return ir;
+  const anchors = Array.isArray(scope.anchorId) ? scope.anchorId : [scope.anchorId];
+  const inbound: Filter = { field: scope.via, op: 'in', value: anchors.map(String) };
+  const { scope: _scope, ...rest } = ir;
+  return { ...rest, filter: ir.filter ? { and: [ir.filter, inbound] } : inbound };
+}
+
 export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[]): QueryAdapter {
   return {
     capabilities: ad4mCapabilities,
@@ -559,7 +660,7 @@ export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[])
     lower(ir: QueryIR): QueryOptions {
       // `scope` is AD4M-resolved here (irToFlatQuery throws on it); everything else lowers neutrally.
       // `entity` is selected via getEntity(entity) separately, so the options carry only the query.
-      const { scope, ...rest } = ir;
+      const { scope, ...rest } = withInboundAsFilter(ir, getEntities());
       const { entity: _entity, ...opts } = irToFlatQuery(rest);
       void _entity;
       if (scope) {

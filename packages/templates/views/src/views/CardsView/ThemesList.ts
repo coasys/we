@@ -13,5 +13,4 @@ export const themesList: SchemaNode = installedList({
   // this space rather than setting a signal that the next resolution overwrites.
   applyAction: 'appearance.applyTheme',
   defaultField: 'defaultThemeId',
-  refreshAction: 'themeStore.refreshSpaceThemes',
 });

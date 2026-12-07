@@ -14,6 +14,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFirstScreen, type FirstScreen } from '../src/shared/firstScreen';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createPresenceStore, type PresenceStore } from '../src/shared/stores/PresenceStore';
 import { reactivityPorts } from './support/engines';
 
@@ -66,8 +67,9 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
     let store!: PresenceStore;
     disposers.push(
       port.root(() => {
-        store = createPresenceStore({
+        ({ store } = createPresenceStore({
           reactivity: port,
+          platform: createTestPlatform(),
           firstScreen,
           sessionStore: { me: () => ({ did: ME }), ephemeralPort },
           datasetStore: {
@@ -75,9 +77,9 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
             currentDataset: current,
             currentDatasetUri: () => current()?.sharedUri,
           },
-          profileStore: { profiles, fetchProfile },
+          profileStore: { profileFor: (did: string) => profiles().find((p) => p.did === did), fetchProfile },
           routeStore: { page },
-        });
+        }));
       }),
     );
     return { store, datasets, setCurrent, setProfiles, setPage, fetchProfile, firstScreen, opened, closed };

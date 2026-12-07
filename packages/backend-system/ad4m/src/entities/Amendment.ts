@@ -46,7 +46,7 @@ export class Amendment extends Ad4mModel {
    * The property that changed, by its name on the model — `status`, `dueDate`.
    *
    * The name rather than the predicate, because every surface that would read this speaks
-   * property names: `recordStore.displays` is keyed by them, and the proposal it came from
+   * property names: `entities.displays` is keyed by them, and the proposal it came from
    * carried them. A predicate would have to be translated back through the dataset's shapes at
    * every read, and one-to-many at that — see `NameTables` in `interpretationAdapter.ts`.
    */

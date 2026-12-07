@@ -59,6 +59,7 @@ import {
   resetTopLimit,
 } from '../lists/commentThread.ts';
 import { agentByline } from './agentByline.ts';
+import { deletePost, postParts } from './posts.ts';
 import { signalDisplay } from './signalDisplay.ts';
 
 /** The reply the MODAL composer is open on, or empty. Holds the answer rather than a flag. */
@@ -368,7 +369,7 @@ function replyBody(
             {
               type: '$if',
               props: {
-                condition: { $: `${as}.author == me.did` },
+                condition: { $: `${as}.author in identity.ownDids` },
                 then: {
                   type: 'Row',
                   props: {
@@ -434,7 +435,7 @@ function replyBody(
                             */
                             onClick: [
                               { $setLocal: 'pressedControl', value: true },
-                              { $invoke: 'spaceStore.deleteCollection', args: [{ $: `${as}.id` }] },
+                              deletePost({ post: `${as}.id`, parts: postParts(as) }),
                             ],
                           },
                           children: [{ type: 'we-icon', props: { name: 'trash' } }],
@@ -909,24 +910,19 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                       autoFocus: false,
                       onDirtyChange: { $setLocal: COMPOSER_DIRTY, value: { $: 'event' } },
                       onReady: { $setLocal: COMPOSER_SAVE, value: { $: 'event.save' } },
-                      onSave: [
-                        { $setLocal: COMPOSER_BUSY, value: true },
-                        {
-                          $invoke: 'spaceStore.createPost',
-                          // The tree first: `createPost(json, options)`. `we://response` rather than
-                          // `we://child` — a reply answers the thing rather than becoming part
-                          // of it, which is what lets a reply be a composition with children.
-                          args: [
-                            { $: 'arg' },
-                            { kind: 'reply', parentId: { $: anchor }, relation: 'responses' } as SchemaProp,
-                          ],
-                          onSuccess: [
-                            { $setLocal: COMPOSER_KEY, value: { $: `local.${COMPOSER_KEY} + 1` } },
-                            { $setLocal: COMPOSER_DIRTY, value: false },
-                          ],
-                          onFinally: [{ $setLocal: COMPOSER_BUSY, value: false }],
-                        },
+                      /*
+                        The composer writes the reply itself. A response rather than a child — a
+                        reply answers the thing rather than becoming part of it, which is what lets a
+                        reply be a composition with children.
+                      */
+                      kind: 'reply',
+                      respondsTo: { $: anchor },
+                      onSaved: [
+                        { $setLocal: COMPOSER_BUSY, value: false },
+                        { $setLocal: COMPOSER_KEY, value: { $: `local.${COMPOSER_KEY} + 1` } },
+                        { $setLocal: COMPOSER_DIRTY, value: false },
                       ],
+                      onSaveFailed: { $setLocal: COMPOSER_BUSY, value: false },
                     },
                   },
                 ],
@@ -956,7 +952,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                   label: 'Post this reply',
                   disabled: { $: `!local.${COMPOSER_DIRTY} || local.${COMPOSER_BUSY}` },
                   loading: { $: `local.${COMPOSER_BUSY}` },
-                  onClick: { $callLocal: COMPOSER_SAVE },
+                  onClick: [{ $setLocal: COMPOSER_BUSY, value: true }, { $callLocal: COMPOSER_SAVE }],
                 },
                 children: [{ type: 'we-icon', props: { name: 'paper-plane-tilt' } }],
               },
@@ -982,12 +978,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
             title: 'Edit reply',
             saveLabel: 'Save',
             editorState: { $: 'first(local.discussionEdit).editorState' },
-            saveAction: {
-              $invoke: 'spaceStore.updatePost',
-              // The id first: `updatePost(postId, json)` takes the tree second, which is why the
-              // fragment asks a caller to place `arg` rather than appending it.
-              args: [{ $: `local.${EDITING}` }, { $: 'arg' }],
-            },
+            writes: { post: { $: `local.${EDITING}` } },
           }),
         },
       },
@@ -998,13 +989,9 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
         clearTo: '',
         title: opts.title ?? 'Reply',
         saveLabel: 'Reply',
-        saveAction: {
-          $invoke: 'spaceStore.createPost',
-          // The tree first: `createPost(json, options)`. `we://response` rather than `we://child`
-          // — a reply answers the thing rather than becoming part of it, which is what lets a reply
-          // be a full composition with children of its own.
-          args: [{ $: 'arg' }, { kind: 'reply', parentId: { $: `local.${REPLY_TO}` }, relation: 'responses' }],
-        },
+        // A response rather than a child — a reply answers the thing rather than becoming part of
+        // it, which is what lets a reply be a full composition with children of its own.
+        writes: { kind: 'reply', respondsTo: { $: `local.${REPLY_TO}` } },
       }),
     ],
   };

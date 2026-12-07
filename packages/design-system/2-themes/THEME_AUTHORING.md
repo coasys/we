@@ -23,7 +23,7 @@ one before, and each step you skip is one fewer thing that can go wrong in a tem
 - **How the system works** — tiers, registries, scoping, trust — is
   [`docs/architecture/theming.md`](../../../docs/architecture/theming.md).
 - **Every setting, with one line on what it does,** is the generated theming reference
-  (`themingReference()` in `src/reference.ts`, printed in the repo's `CLAUDE.md`). This page does not
+  (`themingReference()` in `src/reference.ts`, printed in [AGENTS.md](./AGENTS.md)). This page does not
   repeat that list.
 
 ## 1. Start from a preset

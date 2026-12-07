@@ -1,18 +1,27 @@
 /**
  * The space store composed whole, as `BootController` builds it, under each reactivity port: no part
  * reads a later one while the store is being built, the spaces list is answered by the parts that own
- * its columns, it returns what it lends the template, theme and app stores rather than reaching into
- * them, and disposing the root takes back what it lent.
+ * its columns, and it returns what it lends — to the template, theme, app, shell, record and shape
+ * stores, and to the registries below them — rather than reaching into them; the composition makes
+ * every hand-over (see `wireHost`).
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
+import { HOST_CONTRACTS } from '@we/schema-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
-import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/shared/stores/SpaceStore';
-import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
+import type { PolicyStore } from '../src/shared/stores/PolicyStore';
+import {
+  createSpaceStore,
+  type SpaceStore,
+  type SpaceStoreLends,
+  type SpaceStoreParts,
+} from '../src/shared/stores/SpaceStore';
+import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
+import { administrationSlot, policyBeside } from './support/policy';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -24,8 +33,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   interface Built {
     h: SpaceHarness;
     store: SpaceStore;
-    lent: { appearance: SpaceAppearance[]; vocabularies: number; homes: number };
+    lent: { appearance: SpaceAppearance[] };
     lends: SpaceStoreLends;
+    parts: SpaceStoreParts;
+    policy: PolicyStore;
     go: Setter<string>;
     dispose: () => void;
   }
@@ -38,33 +49,36 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await Space.create((await h.datasets.get('ds-a')).handle, { uuid: 'ds-a', name: 'The Allotment' });
     h.datasets.setRoot('ds-root');
     const { reactivity, ctx } = h;
-    const lent = { appearance: [] as SpaceAppearance[], vocabularies: 0, homes: 0 };
+    const lent = { appearance: [] as SpaceAppearance[] };
     let store!: SpaceStore;
     let lends!: SpaceStoreLends;
+    let parts!: SpaceStoreParts;
+    let policy!: PolicyStore;
     let go!: Setter<string>;
     const dispose = reactivity.root(() => {
+      const slot = administrationSlot(reactivity);
       const [path, setPath] = reactivity.signal('/');
       go = setPath;
       const segments = () => path().split('/').filter(Boolean);
-      ({ store, lends } = createSpaceStore({
+      ({ store, lends, parts } = createSpaceStore({
         operations: testOperations,
+        workflowWatches: createWorkflowWatches({
+          reactivity,
+          sessionStore: ctx.sessionStore,
+          datasetStore: ctx.datasetStore,
+        }),
         reactivity,
         platform: h.platform,
         toasts: ctx.toasts,
         firstScreen: ctx.firstScreen,
         sessionStore: ctx.sessionStore,
         datasetStore: ctx.datasetStore,
-        profileStore: { profiles: () => [], fetchProfile: () => Promise.resolve(undefined) } as never,
-        recordStore: {
-          provideVocabularies: () => {
-            lent.vocabularies += 1;
-            return () => (lent.vocabularies -= 1);
-          },
-          provideContentHomes: () => {
-            lent.homes += 1;
-            return () => (lent.homes -= 1);
-          },
-        },
+        profileStore: {
+          profileFor: () => undefined,
+          fetchProfile: () => Promise.resolve(undefined),
+          personOf: (did: string) => did,
+          didsOf: (did: string) => [did],
+        } as never,
         routeStore: {
           segments,
           currentPath: path,
@@ -74,20 +88,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
         shapeStore: {
           addRecordTypes: () => Promise.resolve([]),
-          interpretationCandidates: () => [],
-          interpretationCandidatesLoaded: () => true,
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
-          provideInterpretationEnroller: () => () => {},
         } as never,
+        recordStore: { interpretable: () => [], entitiesLoaded: () => true },
         shellStore: {
-          activeShellView: () => null,
-          closeShellView: () => {},
-          provideSpaceGate: () => {},
-          provideModuleGate: () => {},
+          activeView: () => '',
+          closeView: () => {},
           dockGeometry: () => ({}),
           revealDock: () => {},
           toggleModulePanel: () => {},
         } as never,
+        layoutStore: {
+          dockGeometry: () => ({}),
+          revealDock: () => {},
+          toggleModulePanel: () => {},
+        },
         templateStore: {
           appTemplate: () => null,
           preloadSpaceTemplates: () => Promise.resolve(),
@@ -97,72 +112,98 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           defaultTemplateId: () => '',
         } as never,
         host: {
-          signalOrder: { reset: () => {} },
-          taskWorkflowLive: createTaskWorkflowLive(reactivity.signal),
+          signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} },
         },
+        administration: slot.administration,
       }));
+      ({ policyStore: policy } = policyBeside(
+        {
+          reactivity,
+          platform: h.platform,
+          toasts: ctx.toasts,
+          sessionStore: ctx.sessionStore,
+          datasetStore: ctx.datasetStore,
+        },
+        store,
+        slot,
+      ));
       // As `composeStores` hands it over.
       lent.appearance.push(lends.appearance);
     });
     disposers.push(dispose);
-    return { h, store, lent, lends, go, dispose };
+    return { h, store, lent, lends, parts, policy, go, dispose };
   }
 
   it('builds whole, with every part’s members on the one store', async () => {
-    const { store, lent } = await build();
+    const { store } = await build();
     for (const member of [
       'mySpaces',
       'currentSpace',
       'viewNav',
       'autoInterpret',
-      'roles',
       'taskStates',
-      'involvementTypes',
-      'unreadNodeIds',
-      'createPost',
-      'moveCardToColumn',
+      'involvementKinds',
       'members',
-      'spaceList',
-      'exportCallTranscript',
+      'spaces',
+      'spaceInvites',
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
     }
-    expect(lent).toMatchObject({ vocabularies: 1, homes: 1 });
   });
 
-  it('returns what it lends the template, theme and app stores, rather than reaching into them', async () => {
+  it('returns what it lends, rather than reaching into the stores and registries it lends to', async () => {
     const { store, lends } = await build();
     await store.loadSpaces();
     await flush();
     expect(lends.appearance.spaces().map((space) => space.uuid)).toEqual(['ds-a']);
     expect(Array.isArray(lends.installedModules())).toBe(true);
+    for (const lent of [
+      lends.datasetOnScreen,
+      lends.moduleGate,
+      lends.vocabularies,
+      lends.moduleSettings,
+      lends.agreementCheck,
+      lends.identityDomain,
+      lends.contentHomes.forCanvas,
+      lends.moduleHostServices.spaceRoot,
+      lends.moduleHostServices.ensureBoardFor,
+    ]) {
+      expect(lent).toBeTypeOf('function');
+    }
   });
 
-  it('answers the spaces list from the parts that own its columns', async () => {
+  it('returns the parts it builds for the stores after it, whose members it fronts', async () => {
+    const { store, parts } = await build();
+    // The extraction runtime and the wizard's enrolment are the interpretation store's to lend.
+    expect(parts.extraction.moduleHostServices.interpretationTargets).toBeTypeOf('function');
+    expect(parts.extraction.interpretationEnroller).toBeTypeOf('function');
+    expect(store.autoInterpret).toBe(parts.extraction.members.autoInterpret);
+    expect(parts.taskWorkflow.archivedWorkflows).toBe(store.archivedWorkflows);
+  });
+
+  it('answers the list of spaces from the parts that own its columns', async () => {
     const { store, lent } = await build();
     await store.loadSpaces();
     await flush();
-    const row = store.spaceList().find((entry) => entry.id === 'ds-a');
+    const row = store.spaces().find((entry) => entry.id === 'ds-a');
     expect(row).toMatchObject({ name: 'The Allotment', canAdminister: true });
+    // Exactly the contract's fields: what WE's settings page draws beyond them is keyed apart.
+    const shape = HOST_CONTRACTS.find((c) => c.id === 'shell')!.members.find((m) => m.path === 'shell.spaces')!.shape!;
+    const fields = [...shape.slice(shape.indexOf('{') + 1).matchAll(/(?:^\s*|, )(\w+):/g)].map((m) => m[1]);
+    expect(Object.keys(row!).sort()).toEqual([...new Set(fields)].sort());
+    expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesViews: expect.any(Boolean) });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
   });
 
   it('goes to a space and reads its jobs there', async () => {
-    const { h, store, go } = await build();
+    const { h, store, policy, go } = await build();
     await store.loadSpaces();
     h.datasets.show('ds-a');
     go('/space/ds-a');
     await flush();
     expect(store.currentSpace()?.uuid).toBe('ds-a');
-    expect(store.rolesLoaded()).toBe(true);
-    expect(store.taskStatesLoaded()).toBe(true);
-    expect(store.involvementTypesLoaded()).toBe(true);
-    expect(store.policy().loaded).toBe(true);
-  });
-
-  it('takes back what it lent when its root is disposed', async () => {
-    const { lent, dispose } = await build();
-    dispose();
-    expect(lent).toMatchObject({ vocabularies: 0, homes: 0 });
+    expect(policy.rolesLoaded()).toBe(true);
+    expect(store.vocabularyLoaded()).toBe(true);
+    expect(policy.policy().loaded).toBe(true);
   });
 });

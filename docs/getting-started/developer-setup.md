@@ -122,7 +122,7 @@ pnpm build:all
 | `pnpm lint` / `pnpm lint:css`                   | ESLint (zero-warning) / Stylelint over authored CSS        |
 | `pnpm typecheck`                                | Typecheck packages that define a `typecheck` script        |
 | `pnpm validate:schemas`                         | Validate all template schemas                              |
-| `pnpm --filter @we/ai-context generate-context` | Regenerate CLAUDE.md and the other AI references           |
+| `pnpm --filter @we/ai-context generate-context` | Regenerate the AGENTS.md files and other AI references     |
 | `pnpm validate:seed`                            | Validate seed file configuration                           |
 | `pnpm dev`                                      | Start web dev (same as `dev:web`)                          |
 | `pnpm dev:web`                                  | Start web development server                               |

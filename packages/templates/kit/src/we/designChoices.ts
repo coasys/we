@@ -73,17 +73,13 @@ export function templateChoice(after: SchemaProp[] = []): Choice {
         */
         when: { $: 'template.editable' },
         // Switch first: an editing session is opened over whatever is current.
-        onClick: [
-          chooseTemplate('template.id'),
-          { $invoke: 'editorStore.enterTemplateEditing', args: ['edit'] },
-          ...after,
-        ],
+        onClick: [chooseTemplate('template.id'), { $invoke: 'shell.enterTemplateEditing', args: ['edit'] }, ...after],
       },
       {
         icon: 'git-fork',
         tooltip: 'Fork this template',
         // Switch first: a fork is seeded from whatever is current.
-        onClick: [chooseTemplate('template.id'), { $invoke: 'editorStore.startFork' }, ...after],
+        onClick: [chooseTemplate('template.id'), { $invoke: 'shell.startFork' }, ...after],
       },
     ] satisfies RowAction[],
   };
@@ -107,7 +103,7 @@ export const chooseTheme = (id: string): SchemaProp => ({ $invoke: 'appearance.a
 
 /**
  * A theme row: the theme bound as `theme`. Choosing one does not take `after` — see `select`. Forking
- * opens the host's naming dialog (`themeStore.startThemeFork`), so a list needs nothing of its own for it.
+ * opens the host's naming dialog (`shell.startThemeFork`), so a list needs nothing of its own for it.
  */
 export function themeChoice(after: SchemaProp[] = []): Choice {
   return {
@@ -144,15 +140,14 @@ export function themeChoice(after: SchemaProp[] = []): Choice {
         when: { $: "theme.origin != 'built-in'" },
         onClick: [
           { $invoke: 'themeStore.setCurrentTheme', args: [{ $: 'theme.id' }] },
-          { $invoke: 'themeStore.startEditing', args: [{ $: 'theme.id' }] },
-          { $invoke: 'editorStore.enterThemeEditing' },
+          { $invoke: 'shell.enterThemeEditing', args: [{ $: 'theme.id' }] },
           ...after,
         ],
       },
       {
         icon: 'git-fork',
         tooltip: 'Fork this theme',
-        onClick: [{ $invoke: 'themeStore.startThemeFork', args: [{ $: 'theme.id' }] }, ...after],
+        onClick: [{ $invoke: 'shell.startThemeFork', args: [{ $: 'theme.id' }] }, ...after],
       },
     ] satisfies RowAction[],
   };

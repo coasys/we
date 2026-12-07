@@ -75,8 +75,6 @@ export interface CallSession {
 
 /** What a session is asked for beyond its call id. */
 export interface CallSessionRequest {
-  /** The ICE servers to use. */
-  iceServers?: RTCIceServer[];
   /** The topology a running call is on, which wins over the space's policy. */
   topology?: 'mesh' | 'sfu';
   /**

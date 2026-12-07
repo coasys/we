@@ -107,10 +107,81 @@ export interface IdentityPort {
    * own confirmation. Rejects only when the change could not be started at all.
    */
   change?(change: IdentityChange): Promise<IdentityChangeOutcome>;
+
+  /*
+    Which device serves this session: this computer, or a server the person reached by its address.
+    A server lets this computer in with its device key, so a device the person revokes is let in
+    nowhere any more. Present where the backend can sign that login (`switchDevice`).
+  */
+  /** The devices this account can be served by, and which one serves it now. */
+  serving?(): Promise<ServingView>;
+  /**
+   * Logs in to the server at `address` with this computer's device key, and keeps it in the list
+   * once it lets this computer in. Resolves with why not when it does not; never rejects.
+   */
+  addServer?(address: string): Promise<AddServerOutcome>;
+  /** Forgets a server. Not the one serving this session. */
+  removeServer?(id: string): Promise<void>;
+  /**
+   * Serves this account from the device `id` ({@link THIS_COMPUTER_ID}, or a server's id) from now
+   * on, and starts the app over against it. Ends this session's login on a server it leaves.
+   */
+  serveFrom?(id: string): Promise<void>;
+  /** Called when the server serving this session ends it. Returns its unsubscribe. */
+  onSessionEnded?(listener: (ended: ServingSessionEnded) => void): () => void;
 }
 
-/** A change to the identity, signed by the master key. */
-export type IdentityChange = { kind: 'create' } | { kind: 'add-device' } | { kind: 'revoke'; keyId: string };
+/** The id of this computer among the devices that can serve the account. */
+export const THIS_COMPUTER_ID = 'this-computer';
+
+/** A device that can serve this account. */
+export interface ServingDeviceView {
+  /** {@link THIS_COMPUTER_ID}, or the server's address. */
+  id: string;
+  /** "This computer", or the name the server was saved under (its host). */
+  name: string;
+  /** The server's address; `null` for this computer. */
+  address: string | null;
+  /** It serves this session now. */
+  current: boolean;
+}
+
+export interface ServingView {
+  devices: ServingDeviceView[];
+  /**
+   * What this session is on the server serving it: `operator` runs the server, `agent` is served by
+   * it as one of its agents. `null` on this computer.
+   */
+  role: 'operator' | 'agent' | null;
+  /**
+   * Why the chosen server does not serve this session, in words a person reads: it was chosen, and
+   * this start could not log in there, so this computer serves instead. `null` otherwise.
+   */
+  problem: string | null;
+}
+
+/** How adding a server ended. `reason` is the backend's word for a refusal; `message` says it. */
+export type AddServerOutcome = { ok: true; id: string } | { ok: false; reason: string; message: string };
+
+/**
+ * How a server ended this session: `revoked` when this computer's device key is no longer one of the
+ * person's (the person removed this device), `ended` for anything else (logged out from elsewhere,
+ * expired while the app could not renew it).
+ */
+export interface ServingSessionEnded {
+  reason: 'revoked' | 'ended';
+  /** The server's id. */
+  id: string;
+  name: string;
+}
+
+/**
+ * A change to the identity, signed by the master key. `unlink` retires a device key: it signs nothing
+ * new, and what it signed before stays valid. `revoke` is for a key that was lost or stolen; the time
+ * it stops being trusted from is asked where the master key is kept.
+ */
+export type IdentityChange =
+  { kind: 'create' } | { kind: 'add-device' } | { kind: 'unlink'; keyId: string } | { kind: 'revoke'; keyId: string };
 
 /** How a change ended: made, abandoned by the person, or refused along the way. */
 export type IdentityChangeOutcome = 'done' | 'cancelled' | 'failed';
@@ -181,12 +252,14 @@ export interface KeyLogDevice {
 /** One event of a key log, in the words a screen needs. */
 export interface KeyLogEvent {
   seq: number;
-  /** `incept`, `add`, `revoke`, `rotate`, or whatever a later format adds. */
+  /** `incept`, `add`, `unlink`, `revoke`, `rotate`, or whatever a later format adds. */
   op: string;
   /** The event's hash in the log, the next event's `prev`, where the backend reports one. */
   hash: string | null;
   /** The device keys this event adds. */
   added: KeyLogDevice[];
+  /** The device key ids this event unlinks. */
+  unlinked: string[];
   /** The device key ids this event revokes. */
   revoked: string[];
 }
@@ -203,10 +276,17 @@ export interface DeviceKeyView {
   keyId: string;
   /** The key, a multikey. */
   sign: string;
+  /**
+   * The id a record this device signs carries as its `author` — what `identity.ownDids` lists and an author
+   * filter matches. The backend derives it from the key; neutral code never builds one.
+   */
+  author: string;
   /** Whether it is this session's own device key. */
   thisDevice: boolean;
   /** The seq of the event that added it. */
   addedSeq: number;
+  /** The seq of the event that unlinked it, or `null` while it is not. */
+  unlinkedSeq: number | null;
   /** The seq of the event that revoked it, or `null` while it is valid. */
   revokedSeq: number | null;
 }

@@ -86,13 +86,13 @@ export class AgentSettings extends Ad4mModel {
   @Property({ through: 'we://dataset_order' })
   datasetOrder?: unknown;
 
-  @Property({ through: 'we://global_space_joined' })
+  @Property({ through: 'we://global_space_joined', datatype: 'xsd://boolean' })
   globalSpaceJoined: boolean = false;
 
   @Property({ through: 'we://global_space_url' })
   globalSpaceUrl: string = '';
 
-  @Property({ through: 'we://use_space_template' })
+  @Property({ through: 'we://use_space_template', datatype: 'xsd://boolean' })
   useSpaceTemplate: boolean = true;
 
   /**
@@ -108,7 +108,7 @@ export class AgentSettings extends Ad4mModel {
    * deliberately settled on a look turns it off once, or pins a theme per space, and template
    * switching stops touching it.
    */
-  @Property({ through: 'we://use_template_theme' })
+  @Property({ through: 'we://use_template_theme', datatype: 'xsd://boolean' })
   useTemplateTheme: boolean = true;
 
   /**
@@ -120,7 +120,7 @@ export class AgentSettings extends Ad4mModel {
    * device or asked of an agent, always apply, and so does anything they are editing — a stale
    * copy there is one save away from overwriting the newer one.
    */
-  @Property({ through: 'we://follow_template_updates' })
+  @Property({ through: 'we://follow_template_updates', datatype: 'xsd://boolean' })
   followTemplateUpdates: boolean = false;
 
   /**

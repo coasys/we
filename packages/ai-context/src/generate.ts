@@ -5,7 +5,7 @@
  * 2. Calls the appropriate extractor for each discovered package
  * 3. Aggregates fragments into unified ContextData
  * 4. Assembles the full context reference
- * 5. Writes instruction files (for local AI agents)
+ * 5. Writes the AGENTS.md files and reference docs (for local AI agents; see `layout.ts`)
  * 6. Generates schemaContext.ts (for in-app AI)
  *
  * Run via: node --import tsx packages/ai-context/src/generate.ts
@@ -18,16 +18,16 @@ import { fileURLToPath } from 'node:url';
 
 import { operationCatalog, registerOperations } from '@we/entities';
 import type { ContextData, ContextFragment, StoreEntry } from '@we/schema-shared';
-import { listFunctions } from '@we/schema-shared';
+import { FUNCTION_CATALOGS, listFunctions } from '@we/schema-shared';
 import { format, resolveConfig } from 'prettier';
 
 import { aggregateFragments } from './aggregate.js';
-import { assembleReference } from './assembler.js';
+import { assembleReference, referenceSections } from './assembler.js';
+import { contractNamespaces } from './contractNamespaces.js';
 import {
   extractAmbientMembers,
   extractDestructiveMembers,
   type ExtractedStore,
-  extractHostSources,
   extractMemberGroups,
   extractProfileHomes,
   extractRegisteredComponents,
@@ -41,10 +41,7 @@ import { extractModules } from './extractors/modules.js';
 import { extractPluginCatalog } from './extractors/plugins.js';
 import { extractTokens } from './extractors/tokens.js';
 import { extractComponentProps } from './extractors/typescript.js';
-import { architecture } from './fragments/architecture.js';
-import { contributionSurfaces } from './fragments/contribution-surfaces.js';
 import { designSystemProps } from './fragments/design-system-props.js';
-import { devPatterns } from './fragments/dev-patterns.js';
 import { panels } from './fragments/panels.js';
 import { patterns } from './fragments/patterns.js';
 import { routing } from './fragments/routing.js';
@@ -52,8 +49,7 @@ import { rules } from './fragments/rules.js';
 import { schemaOperators } from './fragments/schema-operators.js';
 import { storePatterns } from './fragments/store-patterns.js';
 import { actionsNeedingArgs, generateStoresText, storeEntries } from './fragments/stores.js';
-import { theming } from './fragments/theming.js';
-import { profileNamespaces } from './profileNamespaces.js';
+import { layoutFiles } from './layout.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // From src/generate.ts: up to ai-context/, up to packages/, up to repo root
@@ -280,9 +276,9 @@ async function main() {
   const undescribedMembers: string[] = [];
 
   // Names come from the source, meaning comes from the fragment. See `extractors/appShell.ts`.
-  // Then the profile members move to their namespaces, which is the only place the bag puts them.
+  // Then the contract members move to their namespaces, which is the only place the bag puts them.
   const surfaceFile = resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts');
-  contextData.storeEntries = profileNamespaces(
+  contextData.storeEntries = contractNamespaces(
     mergeStoreEntries(
       extractStores([resolve(repoRoot, 'packages/app-shell/src/shared/stores')]),
       storeEntries,
@@ -339,13 +335,6 @@ async function main() {
       ...extractRegisteredComponents(registryFile, 'chromeComponentRegistry'),
     ]),
   ].sort();
-
-  /*
-    The functions the host lends to expressions, read from its registry. Listed beside the built-in
-    library in the reference and handed to the validator, which is what makes a call to one accepted
-    and a typo in one reported — the same catalogue argument as the graph plugins.
-  */
-  contextData.sources = extractHostSources(resolve(repoRoot, 'packages/app-shell/src/shared/sources/index.ts'));
 
   /*
     The modules this deployment ships, read off the definitions the seed names. Everything a schema
@@ -409,9 +398,11 @@ async function main() {
     fragments: {
       // The library is generated from the registry, so the documented set and the callable set are
       // one list.
+      // The function catalogs come from their definitions in @we/schema-shared, which the validator
+      // reads too, so a call to one is accepted and a typo in one reported.
       schemaOperators: schemaOperators(
         listFunctions().map(({ name, category, params, doc, example }) => ({ name, category, params, doc, example })),
-        contextData.sources,
+        FUNCTION_CATALOGS,
       ),
       designSystemProps,
       routing,
@@ -428,60 +419,17 @@ async function main() {
   // Schema-only reference — used for in-app AI (schemaContext.ts)
   const reference = assembleReference(context);
 
-  // IDE reference — orientation-first for codebase agents: architecture (the map) → contribution
-  // surfaces (where a change belongs) → schema authoring reference (the bulk/lookup) → developer
-  // patterns (gotchas appendix). Architecture, surfaces and dev-patterns are all excluded from the
-  // in-app AI (schemaContext.ts); the `reference` block in the middle stays contiguous because it IS
-  // the in-app context.
-  //
-  // Surfaces sits second because it answers the question that comes after "what is this codebase"
-  // and before any of the lookup below: which of nineteen slots does the thing I am about to write
-  // belong in. Read later it is useless — by then the file has already been created in the wrong one.
-  const ideReference = [
-    architecture.trim(),
-    contributionSurfaces.trim(),
-    reference,
-    theming.trim(),
-    devPatterns.trim(),
-  ].join('\n\n---\n\n');
+  // The files local agents read: a short root AGENTS.md and the reference split by the folder each
+  // part describes. Codebase-only fragments join there, and never the in-app context below.
+  for (const file of layoutFiles(referenceSections(context))) {
+    const path = resolve(repoRoot, file.path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.content, 'utf-8');
+    console.log(`  Written: ${path}`);
+  }
 
-  // 1. Write instruction file for GitHub Copilot
-  const instructionContent = wrapWithFraming(ideReference);
-  const copilotPath = resolve(repoRoot, '.github/copilot-instructions.md');
-  mkdirSync(dirname(copilotPath), { recursive: true });
-  writeFileSync(copilotPath, instructionContent, 'utf-8');
-  console.log(`  Written: ${copilotPath}`);
-
-  // 2. Write CLAUDE.md for Claude Code (terminal agent)
-  const claudePath = resolve(repoRoot, 'CLAUDE.md');
-  writeFileSync(claudePath, instructionContent, 'utf-8');
-  console.log(`  Written: ${claudePath}`);
-
-  // 3. Write Cursor rules file
-  const cursorDir = resolve(repoRoot, '.cursor/rules');
-  mkdirSync(cursorDir, { recursive: true });
-  writeFileSync(resolve(cursorDir, 'we-schema.mdc'), instructionContent, 'utf-8');
-  console.log(`  Written: ${resolve(cursorDir, 'we-schema.mdc')}`);
-
-  /*
-    4. Write AGENTS.md — the same content again, under the name the rest of the field reads.
-
-    The three files above are one per vendor, and the list only grows: an outside contributor
-    arriving with a coding agent WE has never heard of gets nothing, and the surfaces guide this
-    reference now carries is aimed squarely at that person. AGENTS.md is the cross-tool convention,
-    so it costs one more write and stops the answer to "will my agent understand this repo" from
-    depending on which agent it is.
-
-    Identical bytes rather than a subset, deliberately. A trimmed variant would be a fourth thing to
-    keep in agreement with the fragments, and the ways it would drift are exactly the ways the
-    vendor files did before they were generated.
-  */
-  const agentsPath = resolve(repoRoot, 'AGENTS.md');
-  writeFileSync(agentsPath, instructionContent, 'utf-8');
-  console.log(`  Written: ${agentsPath}`);
-
-  // 5. Generate schemaContext.ts (runtime constant for in-app AI)
-  // Uses the schema-only `reference` — devPatterns are intentionally excluded here
+  // Generate schemaContext.ts (runtime constant for in-app AI)
+  // Uses the schema-only `reference` — developer patterns are intentionally excluded here
   // because an AI editing JSON templates inside the app doesn't need codebase patterns.
   const schemaContextPath = resolve(packageRoot, 'src/schemaContext.ts');
   const schemaContextContent = [
@@ -494,7 +442,7 @@ async function main() {
   writeFileSync(schemaContextPath, schemaContextContent, 'utf-8');
   console.log(`  Written: ${schemaContextPath}`);
 
-  // 6. Write assembled context JSON (structured data for schema validation CLI)
+  // Write assembled context JSON (structured data for schema validation CLI)
   // Only the ContextData fields — excludes fragments (AI prompt text, ~50KB)
   const contextJsonPath = resolve(packageRoot, 'context.json');
   const contextJson: ContextData = {
@@ -504,7 +452,6 @@ async function main() {
     tokens: context.tokens,
     storeEntries: context.storeEntries,
     shellComponents: context.shellComponents,
-    sources: context.sources,
     modules: context.modules,
     foreignElements: context.foreignElements,
     operations: context.operations,
@@ -526,12 +473,12 @@ async function main() {
   await writeFormatted(contextJsonPath, JSON.stringify(contextJson, null, 2));
   console.log(`  Written: ${contextJsonPath}`);
 
-  // 7. Generate contextData.ts — the runtime component-metadata constant.
+  // Generate contextData.ts — the runtime component-metadata constant.
   //
   // Written into @we/schema-shared rather than this package, because it is runtime data consumed
   // beside `getComponentMeta` (schema validation, the editor's inspector) — this package's job is
   // generation, and nothing that runs in an app should need the doc generator in its dependency
-  // graph. Same arrangement as CLAUDE.md at the repo root: this tool writes files other places own.
+  // graph. Same arrangement as the folder AGENTS.md files: this tool writes files other places own.
   const contextDataPath = resolve(packageRoot, '../schema-system/shared/src/generated/contextData.ts');
   const contextDataContent = [
     '// AUTO-GENERATED by packages/ai-context/src/generate.ts',
@@ -621,10 +568,10 @@ async function main() {
 
     ## Why this is a check and not a review note
 
-    Four audits have found this class. `CLAUDE.md`'s own rule says "a reference is always written
+    Four audits have found this class. The reference's own rule says "a reference is always written
     `{ \"$\": \"item.name\" }`; the validator rejects the old string spelling", and the sections
     beneath it shipped `\"image\": \"$space.avatar\"`, `[\"$channel.name\"]` and a dozen more —
-    documentation contradicting its own rule, in the file every AI-authored template copies from.
+    documentation contradicting its own rule, in the text every AI-authored template copies from.
     An assistant following it is rejected and retries, burning continuations on the docs' own
     pattern.
 
@@ -673,27 +620,6 @@ async function main() {
   }
 
   console.log('Done.');
-}
-
-function wrapWithFraming(reference: string): string {
-  return `# WE — Codebase & Schema Reference
-
-This file is auto-generated by \`@we/ai-context\`. Do not edit manually.
-Regenerate with: \`pnpm --filter @we/ai-context generate-context\`
-
-This reference serves two modes:
-- **Working in the codebase?** Start with **Architecture Orientation** below — what WE is, its
-  AD4M runtime, the core concepts, the package layering, and the render pipeline. Then
-  **Contribution Surfaces**, which routes what you are about to build to the slot it belongs in,
-  and names the file that registers it — the step whose omission fails silently.
-- **Authoring a WE UI schema (JSON)?** Skip to the **Schema Structure**, **Component Registry**,
-  and **Design Tokens** sections. All schemas must be valid JSON using only the components, props,
-  tokens, and patterns documented there.
-
----
-
-${reference}
-`;
 }
 
 await main();

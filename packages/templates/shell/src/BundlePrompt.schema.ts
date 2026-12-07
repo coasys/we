@@ -157,7 +157,7 @@ const spaces: SchemaNode = {
     condition: { $: `${pending}.needsSpace` },
     then: spaceChecklist([
       {
-        $: `count(${pending}.recordTypes) ? \`It adds \${join(${pending}.recordTypes, ', ')} and its sections to each space you tick, for everyone in it. They stay if you remove the app, because they hold what people make with it.\` : 'It adds its sections to each space you tick, for everyone in it.'`,
+        $: `count(${pending}.recordTypes) ? \`It adds \${join(${pending}.recordTypes, ', ')} and its views to each space you tick, for everyone in it. They stay if you remove the app, because they hold what people make with it.\` : 'It adds its sections to each space you tick, for everyone in it.'`,
       },
     ]),
   },
@@ -239,6 +239,19 @@ const missingModules: SchemaNode = {
           ],
         },
       ],
+    },
+  },
+};
+
+/** That it leans on WE: it installs and works here, and would not on another host. */
+const weOnly: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${pending}.weOnly` },
+    then: {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-muted' },
+      children: [{ $: `${pending}.weOnly` }],
     },
   },
 };
@@ -329,6 +342,7 @@ const changes: SchemaNode = {
     },
     listSection('It turns on', `${pending}.modulesToTurnOn`, 'toggle-right', 'text-muted'),
     missingModules,
+    weOnly,
     spaces,
     {
       type: '$if',

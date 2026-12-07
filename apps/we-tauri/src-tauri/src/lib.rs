@@ -276,7 +276,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         ),
         we_custody::ExecutorAddress {
             url: format!("http://127.0.0.1:{executor_port}"),
-            admin_credential: std::sync::Arc::from(req_credential.as_str()),
+            credential: std::sync::Arc::from(req_credential.as_str()),
         },
     );
 

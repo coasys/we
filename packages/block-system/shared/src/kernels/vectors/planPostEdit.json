@@ -1,0 +1,1420 @@
+[
+  {
+    "name": "nothing changed writes nothing",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [2, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a changed paragraph is an upsert of the field that changed",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a, edited"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a, edited"
+          }
+        }
+      ],
+      "orders": [],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [2, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a new paragraph is made by its key, and the post is ordered",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "fields": {
+            "text": "new"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [
+        {
+          "key": "1",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "new"
+          }
+        }
+      ],
+      "orders": [
+        {
+          "id": "p",
+          "children": [
+            {
+              "id": "a"
+            },
+            {
+              "key": "1"
+            },
+            {
+              "id": "b"
+            },
+            {
+              "id": "g"
+            }
+          ]
+        }
+      ],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "key": "1"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [3],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [3, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a paragraph the author took out is removed",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [],
+      "removes": [
+        {
+          "entity": "TextBlock",
+          "id": "b"
+        }
+      ],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [1, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a group taken out takes what is in it, the deepest first",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [],
+      "removes": [
+        {
+          "entity": "TextBlock",
+          "id": "c"
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "g"
+        }
+      ],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "b"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "two paragraphs swapped are an order, and no field changes",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [
+        {
+          "id": "p",
+          "children": [
+            {
+              "id": "b"
+            },
+            {
+              "id": "a"
+            },
+            {
+              "id": "g"
+            }
+          ]
+        }
+      ],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [2, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a paragraph moved into the group leaves the post for it",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            },
+            {
+              "id": "b",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "b"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {},
+          "parent": "g",
+          "from": "p"
+        }
+      ],
+      "orders": [
+        {
+          "id": "g",
+          "children": [
+            {
+              "id": "c"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      ],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [1, 0],
+          "ref": {
+            "id": "c"
+          }
+        },
+        {
+          "path": [1, 1],
+          "ref": {
+            "id": "b"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a new group is made with what is new in it, under its key",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        },
+        {
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "entity": "TextBlock",
+              "fields": {
+                "text": "in"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [
+        {
+          "key": "3",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "key": "3.0",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "in"
+          },
+          "parentKey": "3"
+        }
+      ],
+      "orders": [
+        {
+          "id": "p",
+          "children": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            },
+            {
+              "id": "g"
+            },
+            {
+              "key": "3"
+            }
+          ]
+        }
+      ],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [2, 0],
+          "ref": {
+            "id": "c"
+          }
+        },
+        {
+          "path": [3],
+          "ref": {
+            "key": "3"
+          }
+        },
+        {
+          "path": [3, 0],
+          "ref": {
+            "key": "3.0"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a block somebody else added while the author was editing is left where it is",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        },
+        {
+          "id": "theirs",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "theirs"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [2, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "an edit and a removal of blocks the person may not edit are withheld, and the rest is written",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          },
+          "editable": false
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          },
+          "editable": false
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a, edited"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c, edited"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "c, edited"
+          },
+          "parent": "g"
+        }
+      ],
+      "orders": [],
+      "removes": [],
+      "withheld": {
+        "edits": ["a"],
+        "removes": ["b"]
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [1, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a block nothing can write stays where it was stored, and is dropped where it was not",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a"
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "fields": {}
+        },
+        {
+          "fields": {}
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [3],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [3, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a cleared field is the same as one never written",
+    "input": {
+      "post": "p",
+      "stored": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "a",
+            "note": null
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "parent": "p",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "parent": "p",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "id": "c",
+          "entity": "TextBlock",
+          "parent": "g",
+          "fields": {
+            "text": "c"
+          }
+        }
+      ],
+      "base": ["a", "b", "g", "c"],
+      "document": [
+        {
+          "id": "a",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "a",
+            "note": ""
+          }
+        },
+        {
+          "id": "b",
+          "entity": "TextBlock",
+          "fields": {
+            "text": "b"
+          }
+        },
+        {
+          "id": "g",
+          "entity": "CollectionBlock",
+          "fields": {
+            "kind": "group"
+          },
+          "content": [
+            {
+              "id": "c",
+              "entity": "TextBlock",
+              "fields": {
+                "text": "c"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "upserts": [],
+      "orders": [],
+      "removes": [],
+      "withheld": {
+        "edits": [],
+        "removes": []
+      },
+      "placed": [
+        {
+          "path": [0],
+          "ref": {
+            "id": "a"
+          }
+        },
+        {
+          "path": [1],
+          "ref": {
+            "id": "b"
+          }
+        },
+        {
+          "path": [2],
+          "ref": {
+            "id": "g"
+          }
+        },
+        {
+          "path": [2, 0],
+          "ref": {
+            "id": "c"
+          }
+        }
+      ]
+    }
+  }
+]

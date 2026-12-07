@@ -18,29 +18,30 @@ import type {
   EntityStatic,
   IncludeExtras,
   IncludeOf,
-  LivePage as Page,
-  LiveQuery,
   ParentRef,
   ParentScope,
   RecordInstance,
   TypedEntityQuery,
 } from '@we/backend-shared';
 import {
-  compileQuery,
-  createLiveQuery,
   type CreateOptions,
   type EntityManifest,
   type EntitySchema,
-  executeQueryIR,
-  type InMemoryDataset,
-  type InMemoryRelation,
   readJsonValue,
   RecordExistsError,
-  type Row,
   writtenJsonValue,
 } from '@we/backend-shared';
 import { checkEntityWrite, getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import type { LivePage as Page, LiveQuery } from '@we/query';
+import {
+  compileQuery,
+  createLiveQuery,
+  executeQueryIR,
+  type InMemoryDataset,
+  type InMemoryRelation,
+  type Row,
+} from '@we/query';
 
 /** The dataset handle the in-memory lifecycle mints — its `tables` are the store. */
 interface DatasetEntry {
@@ -51,6 +52,12 @@ interface DatasetEntry {
 export interface EntityRuntime {
   /** The acting agent, recorded as each row's author — the ownership checks templates rely on. */
   selfId(): string | undefined;
+  /**
+   * What a read of records waits on before it answers, while a test holds them (`holdReads` on the
+   * ports): a `findAll`, a `findOne`, a count and every read a live query makes. Absent, or answering
+   * undefined, a read answers at once. Writes are never held.
+   */
+  readGate?(): Promise<void> | undefined;
 }
 
 type AnyRow = Row & Record<string, unknown>;
@@ -271,6 +278,117 @@ function normalizeOrder(order: unknown): Record<string, 'asc' | 'desc'> | undefi
     out[key] = String(dir).toLowerCase() === 'desc' ? 'desc' : 'asc';
   }
   return out;
+}
+
+/*
+  What a read may say to this backend, at each depth. A read reaches a handle in one of two spellings:
+  the neutral one (`select`, `scope`), as the query adapter lowers it, or the record contract's
+  (`properties`, `parent`, `DESC`), as stores and declared operations write it. Both are read here.
+  Anything else used to be dropped without a word, so a read meant for another backend answered a
+  different question; it is refused instead.
+*/
+const READ_KEYS = new Set([
+  'where',
+  'order',
+  'limit',
+  'offset',
+  'include',
+  'select',
+  'properties',
+  'scope',
+  'parent',
+  // What every adapter's `lower` emits. Whether a read follows the data is the method called
+  // (`query` or `findAll`), so it means nothing here.
+  'subscribe',
+]);
+const RELATION_KEYS = new Set([
+  'where',
+  'order',
+  'limit',
+  'offset',
+  'select',
+  'properties',
+  'include',
+  // The record contract's flag for reading an untyped relation's members each as its own class,
+  // which is how this engine always reads them.
+  'polymorphic',
+]);
+const PROJECTION_KEYS = new Set(['from', 'count', 'transitive', 'where', 'order', 'select', 'limit']);
+
+/** The keys a read says that this backend does not read, as paths: `include.author.deepQuery`. */
+function unreadKeys(query: Record<string, unknown>): string[] {
+  const unread = Object.keys(query).filter((key) => !READ_KEYS.has(key));
+  const include = query.include;
+  return include && typeof include === 'object' ? [...unread, ...unreadInInclude(include, 'include')] : unread;
+}
+
+function unreadInInclude(include: object, path: string): string[] {
+  const unread: string[] = [];
+  for (const [key, spec] of Object.entries(include as Record<string, unknown>)) {
+    if (!spec || typeof spec !== 'object') continue;
+    const allowed = key.startsWith('$') ? PROJECTION_KEYS : RELATION_KEYS;
+    for (const inner of Object.keys(spec)) if (!allowed.has(inner)) unread.push(`${path}.${key}.${inner}`);
+    const nested = (spec as Record<string, unknown>).include;
+    if (nested && typeof nested === 'object') unread.push(...unreadInInclude(nested, `${path}.${key}.include`));
+  }
+  return unread;
+}
+
+/** An instance carrying only what its row did: the class's field defaults stand in for nothing asked. */
+function keepOnly(instance: Record<string, unknown>, row: Record<string, unknown>): void {
+  for (const key of Object.keys(instance)) if (!(key in row)) delete instance[key];
+}
+
+/**
+ * The records an include hydrated, each narrowed to its row where that include named a field list,
+ * at every depth. Hydration builds an included record as an instance of its class, whose defaults
+ * filled every field the include had left out: a card asking for a record's `src` alone got an empty
+ * `altText` that reads as a real one.
+ */
+function narrowIncluded(instance: Record<string, unknown>, row: Record<string, unknown>, include: object): void {
+  for (const [key, spec] of Object.entries(include)) {
+    if (key.startsWith('$') || !spec || typeof spec !== 'object') continue;
+    const { select, properties, include: nested } = spec as Record<string, unknown>;
+    const narrow = Array.isArray(select ?? properties);
+    const rows = row[key];
+    const records = instance[key];
+    const pairs: [unknown, unknown][] =
+      Array.isArray(rows) && Array.isArray(records)
+        ? rows.map((r, i) => [records[i], r])
+        : rows && typeof rows === 'object'
+          ? [[records, rows]]
+          : [];
+    for (const [record, from] of pairs) {
+      if (!record || typeof record !== 'object' || !from || typeof from !== 'object') continue;
+      if (narrow) keepOnly(record as Record<string, unknown>, from as Record<string, unknown>);
+      if (nested && typeof nested === 'object') {
+        narrowIncluded(record as Record<string, unknown>, from as Record<string, unknown>, nested);
+      }
+    }
+  }
+}
+
+/**
+ * An include with each relation's `properties` read as `select`, at every depth — the record
+ * contract's name for a field list, which this engine read at the top of a read and ignored below it.
+ */
+function selectInIncludes(include: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(include).map(([key, spec]) => {
+      if (!spec || typeof spec !== 'object' || key.startsWith('$')) return [key, spec];
+      const { properties, include: nested, ...rest } = spec as Record<string, unknown>;
+      return [
+        key,
+        {
+          ...rest,
+          ...(rest.select === undefined && Array.isArray(properties) ? { select: properties } : {}),
+          ...(nested && typeof nested === 'object'
+            ? { include: selectInIncludes(nested as Record<string, unknown>) }
+            : {}),
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -731,10 +849,17 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       }
 
       static rowsFor(dataset: DatasetEntry, query: Record<string, unknown> = {}): AnyRow[] {
+        const unread = unreadKeys(query);
+        if (unread.length) {
+          throw new Error(
+            `${name}: the in-memory backend does not read ${unread.join(', ')}. Refused rather than ` +
+              'answered as if it were not there, which is how a field list sent under the wrong name ' +
+              'went unnoticed: a read the query adapter lowered carries only names its backend reads.',
+          );
+        }
         // `select` is the template dialect; `properties` is the record contract's name for the same list.
-        const { where, order, limit, offset, include, select = query.properties, properties, parent, ...rest } = query;
-        void properties;
-        void rest;
+        const { where, order, limit, offset, include: asked, select = query.properties, parent } = query;
+        const include = asked ? selectInIncludes(asked as Record<string, unknown>) : undefined;
         /*
           A parent named by id and relation — the ORM's `parent` — read as the drill-down it is. It
           used to fall into `rest` and be dropped, so "this call's lines" answered with every line in
@@ -760,7 +885,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           ...(normalizeOrder(order) ? { order: normalizeOrder(order) } : {}),
           ...(typeof limit === 'number' ? { limit } : {}),
           ...(typeof offset === 'number' ? { offset } : {}),
-          ...(include ? { include: include as Record<string, unknown> } : {}),
+          ...(include ? { include } : {}),
           ...(Array.isArray(select) ? { select: select as string[] } : {}),
           // A drill-down the engine has always been able to execute (`scopeRows`) and this layer
           // silently dropped into `rest` — so a scoped query answered as if it were unscoped,
@@ -784,16 +909,18 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
        */
       static read(dataset: DatasetEntry, query: Record<string, unknown>): Entity[] {
         const narrowed = Array.isArray(query.select ?? query.properties);
+        const include = query.include as Record<string, unknown> | undefined;
         return Entity.rowsFor(dataset, query).map((row) => {
           const instance = Entity.hydrate(dataset, row) as Entity & Record<string, unknown>;
-          if (narrowed) for (const key of Object.keys(instance)) if (!(key in row)) delete instance[key];
+          if (narrowed) keepOnly(instance, row);
+          if (include) narrowIncluded(instance, row, include);
           return instance;
         });
       }
 
-      // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so a handle the lifecycle port did not mint reaches the caller as a rejection, not a synchronous throw.
       static async findAll(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity[]> {
         const dataset = datasetOf(handle);
+        await runtime.readGate?.();
         return Entity.read(dataset, query);
       }
 
@@ -995,7 +1122,12 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       static query(handle: unknown, q: Record<string, unknown> = {}) {
         const dataset = datasetOf(handle);
         return createLiveQuery({
-          read: () => ({ results: Entity.read(dataset, q) }),
+          read: () => {
+            const held = runtime.readGate?.();
+            return held
+              ? held.then(() => ({ results: Entity.read(dataset, q) }))
+              : { results: Entity.read(dataset, q) };
+          },
           watch: (onChange) => watch(dataset, onChange),
         });
       }

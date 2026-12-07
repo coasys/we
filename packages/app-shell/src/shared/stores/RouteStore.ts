@@ -6,15 +6,17 @@
  * `setCurrentPath`. The address and its history are the platform's.
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import { resolvePath, SPACE_ROUTE_DEPTH } from '@we/schema-shared';
+import { SPACE_ROUTE_DEPTH } from '@we/schema-shared';
 
 import type { PlatformPort } from '../platform/port';
-
-/**
- * The host router's own navigation: a path (or, for a router that keeps history, a delta) and the
- * router's options. Typed here rather than taken from a router, so the store names none.
- */
-export type NavigateFunction = (to: string | number, options?: Record<string, unknown>) => void;
+import {
+  createRouterState,
+  type NavigateFunction,
+  type NavigateOptions,
+  navigationTarget,
+  queryString,
+  withKeptParams,
+} from './routerState';
 
 export interface RouteStore {
   // State
@@ -63,6 +65,11 @@ export interface RouteStore {
    */
   setNavigateFunction: (navigate: NavigateFunction) => () => void;
   setCurrentPath: (path: string, search?: string) => void;
+  /**
+   * The parameters the space template on screen keeps across navigation inside the space
+   * (`meta.keepParams`) — set by the host whenever the template changes. See `withKeptParams`.
+   */
+  setKeptParams: (names: readonly string[]) => void;
 
   // Actions
   /**
@@ -98,63 +105,12 @@ export interface RouteStore {
   back: () => void;
 }
 
-/** What `navigate` takes beside the path. */
-export type NavigateOptions = {
-  query?: Record<string, unknown>;
-  /** The route a relative path is from, as its depth in segments. The renderer supplies it. */
-  base?: { depth: number };
-  /**
-   * The address exactly as written: no remembered query string is put back, and the same path under
-   * a different query is a different place. For going to what a page draws with nothing in its query.
-   */
-  fresh?: boolean;
-} & Record<string, unknown>;
-
 /**
  * How many segments of an address are the template's root: the space it is mounted under, or
  * nothing outside one.
  */
 export function templateRootDepth(path: string): number {
   return path.split('/').filter(Boolean)[0] === 'space' ? SPACE_ROUTE_DEPTH : 0;
-}
-
-/** `to` resolved from `here`, for a router whose template root is `root` segments deep. */
-export function resolveNavigation(to: string, here: string, root: number, base?: unknown): string {
-  const depth = (base as { depth?: unknown } | undefined)?.depth;
-  return resolvePath(to, here, { depth: typeof depth === 'number' ? depth : root, root });
-}
-
-/**
- * A query value as the text the address carries. A list is comma-joined, which is what `split()`
- * reads back; an object is written as JSON rather than as "[object Object]".
- */
-function paramText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
-  if (Array.isArray(value)) return value.map(paramText).join(',');
-  return JSON.stringify(value) ?? '';
-}
-
-/**
- * Query values as a query string, without its `?`. Empty values are left out.
- *
- * `:` and `/` left as they are. Both are legal in a query, and a record id is a URI, so encoding
- * them turned `?call=scheme://obj/x` into `?call=scheme%3A%2F%2Fobj%2Fx` — the same call written two
- * ways, depending on whether a link or `setParam` wrote it. Every reader decodes either form alike.
- */
-export function queryString(values: URLSearchParams | Record<string, unknown>): string {
-  const search = new URLSearchParams();
-  const entries = values instanceof URLSearchParams ? [...values] : Object.entries(values);
-  for (const [name, value] of entries) {
-    if (value !== null && value !== undefined && value !== '') search.set(name, paramText(value));
-  }
-  return search.toString().replace(/%3A/gi, ':').replace(/%2F/gi, '/');
-}
-
-/** Two query records with the same parameters, each holding the same value. */
-function sameParams(a: Record<string, string>, b: Record<string, string>): boolean {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
 }
 
 /**
@@ -170,35 +126,15 @@ export function createRouteStore({
   reactivity: ReactivityPort;
   platform: Pick<PlatformPort, 'location' | 'history' | 'listen'>;
 }): RouteStore {
-  const { signal, memo, untrack, onCleanup } = reactivity;
+  const { memo, untrack, onCleanup } = reactivity;
   const readParams = (search?: string): Record<string, string> =>
     Object.fromEntries(new URLSearchParams(search ?? platform.location().search));
-  const [currentPath, setCurrentPathSignal] = signal('');
-  const [navigateFunction, setNavigateFunction] = signal<NavigateFunction | null>(null);
-
-  /** Lend a `navigate`, and take it back again — but only if it is still the one that was lent. */
-  function provideNavigate(navigate: NavigateFunction): () => void {
-    setNavigateFunction(navigate);
-    return () => {
-      if (untrack(navigateFunction) === navigate) setNavigateFunction(null);
-    };
-  }
-  const [params, writeParams] = signal<Record<string, string>>(readParams());
-  /*
-    Written only when a parameter differs, so a write that changes nothing wakes nothing. Pressing a
-    card that is already selected writes the same two parameters again, and every reader of `params`
-    — each query naming the selection among them — re-ran and resubscribed for it. Compared here
-    rather than left to the signal, because whether an equal write wakes anything is not something
-    the port promises.
-  */
-  function setParamsSignal(next: Record<string, string>) {
-    if (!sameParams(untrack(params), next)) writeParams(next);
-  }
-  const segments = memo(() => currentPath().split('/').filter(Boolean));
-  const page = memo(() => {
-    const id = params().id;
-    return id ? `${currentPath()}?${queryString({ id })}` : currentPath();
+  const router = createRouterState(reactivity, {
+    path: '',
+    params: readParams(),
+    notReady: 'Navigate function not available yet',
   });
+  const { currentPath, params, segments, page } = router;
   const templateSegments = memo(() => {
     const all = segments();
     return all[0] === 'space' ? all.slice(SPACE_ROUTE_DEPTH) : all;
@@ -235,22 +171,19 @@ export function createRouteStore({
    * record's URL.
    */
   function setCurrentPath(path: string, search?: string) {
-    setCurrentPathSignal(path);
-    setParamsSignal(readParams(search));
+    router.setCurrentPath(path);
+    router.setParams(readParams(search));
     // What the router reported rather than the address bar, for `setParam`'s reason below.
     if (search !== undefined) rememberCurrentSearch({ pathname: path, search });
     else rememberCurrentSearch();
   }
 
-  onCleanup(platform.listen('popstate', () => setParamsSignal(readParams())));
+  onCleanup(platform.listen('popstate', () => router.setParams(readParams())));
 
   function navigate(to: string, options?: NavigateOptions) {
-    const { query, base, fresh, ...routerOptions } = options ?? {};
     // The router's address, not the bar's, for `setParam`'s reason below.
     const here = untrack(currentPath) || platform.location().pathname;
-    const resolved = resolveNavigation(to, here, templateRootDepth(here), base);
-    const written = query && typeof query === 'object' ? queryString(query) : '';
-    const path = written ? `${resolved}${resolved.includes('?') ? '&' : '?'}${written}` : resolved;
+    const { path, fresh, routerOptions } = navigationTarget(to, options, here, templateRootDepth(here));
 
     // Skip if already on the exact target path (no-op router push). The router's path, not the
     // address bar's, for `setParam`'s reason below: against a stale bar this refused to go to the
@@ -262,13 +195,15 @@ export function createRouteStore({
     // A bare path restores that route's remembered query string, so a
     // kept-alive route's URL params survive leaving and returning. An explicit
     // query, in `to` or in `query`, always wins, and a fresh navigation restores nothing.
-    const target =
+    const remembered =
       !fresh && !path.includes('?') && rememberedSearch.has(path) ? `${path}${rememberedSearch.get(path)}` : path;
+    // How the reader is looking at the space comes along, wherever in it they go.
+    const target = options?.keep === false ? remembered : withKeptParams(remembered, here, untrack(params), keptParams);
 
-    const nav = navigateFunction();
-    if (nav) nav(target, Object.keys(routerOptions).length ? routerOptions : undefined);
-    else console.warn('Navigate function not available yet');
+    router.go(target, routerOptions);
   }
+
+  let keptParams: readonly string[] = [];
 
   function setParam(name: string, value: string | null, options?: { push?: boolean }) {
     /*
@@ -296,7 +231,7 @@ export function createRouteStore({
     // moves, and only its readers re-run.
     if (options?.push) platform.history.push(url);
     else platform.history.replace(url);
-    setParamsSignal(readParams());
+    router.setParams(readParams());
     rememberCurrentSearch();
   }
 
@@ -309,8 +244,11 @@ export function createRouteStore({
     page,
 
     // Setters
-    setNavigateFunction: provideNavigate,
+    setNavigateFunction: router.provideNavigate,
     setCurrentPath,
+    setKeptParams: (names) => {
+      keptParams = [...names];
+    },
 
     // Actions
     navigate,

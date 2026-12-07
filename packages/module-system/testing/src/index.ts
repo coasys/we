@@ -18,7 +18,7 @@
  * ```
  */
 import type { Activity, EphemeralPort, Peer, PublishResult } from '@we/backend-shared';
-import { createInMemoryEphemeralPort, InMemoryBus, matchesWhere } from '@we/backend-shared';
+import { createInMemoryEphemeralPort, InMemoryBus } from '@we/backend-shared';
 import type {
   AgentDataKernel,
   ComposedDocument,
@@ -37,6 +37,7 @@ import type {
   ViewKernel,
 } from '@we/module-shared';
 import { lintModule, markAction, markState, storeSurface } from '@we/module-shared';
+import { matchesWhere } from '@we/query';
 
 export { lintModule, markAction, markState, storeSurface };
 export type { ModuleLint } from '@we/module-shared';
@@ -66,6 +67,7 @@ export function fakeDeps(overrides: Partial<ModuleStoreDeps> = {}): ModuleStoreD
     state: markState,
     action: markAction,
     settings: () => ({}),
+    selfIds: () => [],
     kernels: {},
     ...overrides,
   };

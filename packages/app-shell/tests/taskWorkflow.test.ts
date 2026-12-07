@@ -89,7 +89,12 @@ describe('asking for a move', () => {
   beforeEach(async () => {
     signedIn = ANA;
     states = [{ slug: 'todo' }, { slug: 'doing' }, { slug: 'done', approvals: 2 }];
-    actions = createTaskWorkflowActions({ dataset: () => dataset, port: () => port, states: () => states });
+    actions = createTaskWorkflowActions({
+      dataset: () => dataset,
+      port: () => port,
+      states: () => states,
+      elapsed: () => 0,
+    });
     await port.install(dataset, compileTaskWorkflow(states)!);
   });
 
@@ -149,6 +154,23 @@ describe('taskMoveCard', () => {
     expect(taskMoveCard(view, 'task', holders, 'did:key:cat')).toMatchObject({ counted: 1, canApprove: true });
     expect(taskMoveCard(view, 'task', holders, 'did:key:dan')).toMatchObject({ canApprove: false });
     expect(taskMoveCard(view, 'task', holders, ANA)).toMatchObject({ mine: true, canApprove: false });
+  });
+
+  it('counts an approval from my other computer as mine, and asks whether this computer would count', () => {
+    const holders = (kind: string) => (kind === 'reviewer' ? [BEN, 'did:key:cat'] : []);
+    // Ana approved from her laptop; on her desktop it is still hers.
+    expect(taskMoveCard(view, 'task', holders, ['did:key:ana-desk', ANA, 'did:scid:test:ana'])).toMatchObject({
+      mine: true,
+      canApprove: false,
+    });
+    // Cat's desktop holds the reviewer part; her laptop does not, so the laptop cannot add one that counts.
+    expect(taskMoveCard(view, 'task', holders, ['did:key:cat', 'did:key:cat-laptop'])).toMatchObject({
+      mine: false,
+      canApprove: true,
+    });
+    expect(taskMoveCard(view, 'task', holders, ['did:key:cat-laptop', 'did:key:cat'])).toMatchObject({
+      canApprove: false,
+    });
   });
 
   it('reads nothing where the workflow cannot say — the board goes on reading `status` there', () => {
@@ -241,6 +263,7 @@ describe('a rule over the states, and what must be there', () => {
       port: () => counting,
       states: () => DEFAULTS,
       rule: () => 'next',
+      elapsed: () => 0,
     });
     await port.install(dataset, compileTaskWorkflow(DEFAULTS, 'next')!);
     expect(await actions.move('task', 'todo', 'done')).toBe('not-allowed');

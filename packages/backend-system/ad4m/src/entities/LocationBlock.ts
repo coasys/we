@@ -59,10 +59,10 @@ export class LocationBlock extends WeNode {
    * burden: it was already plotting Null Island for every one of them, and this makes the
    * problem visible rather than creating it.
    */
-  @Property({ through: 'we://latitude' })
+  @Property({ through: 'we://latitude', datatype: 'xsd://decimal' })
   latitude?: number;
 
-  @Property({ through: 'we://longitude' })
+  @Property({ through: 'we://longitude', datatype: 'xsd://decimal' })
   longitude?: number;
 
   @Property({ through: 'we://address' })
@@ -78,6 +78,6 @@ export class LocationBlock extends WeNode {
   @Property({ through: 'we://country' })
   country?: string;
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 }

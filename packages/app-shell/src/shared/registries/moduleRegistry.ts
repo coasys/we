@@ -168,7 +168,14 @@ const modules = new Map<string, RegisteredModule>();
  * has not wired it hands every module its declared defaults. Read at *call* time, not at
  * registration: a module store is built once at boot and the space it is in changes all day.
  */
-let readSettings: (group: string) => Record<string, SettingValue> = () => ({});
+type SettingsReader = (group: string) => Record<string, SettingValue>;
+/*
+  Every reader provided and not yet taken back, oldest first; the newest is the one asked. A stack
+  because more than one composition can be alive in a process and they do not end in the order they
+  began: one ending takes back its own reader and leaves a newer one's in place.
+*/
+const settingsReaders: SettingsReader[] = [];
+const readSettings: SettingsReader = (group) => settingsReaders[settingsReaders.length - 1]?.(group) ?? {};
 
 /**
  * Wrap a module's chrome so it only renders where the community has the module turned on.
@@ -292,7 +299,7 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
   return {
     type: '$if',
     props: {
-      condition: { $: `shellStore.panelSupplied['${dockId}']` },
+      condition: { $: `layoutStore.panelSupplied['${dockId}']` },
       then: { type: 'TemplatePanelBody', props: { moduleId, dock } },
       /*
         The module's own composition, marked as the module's.
@@ -314,6 +321,19 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
       },
     },
   };
+}
+
+/**
+ * The chrome a module's panel is drawn in: its frame, the interface's composition or the module's
+ * own inside it, and the gate that keeps it to spaces running the module. Exported so what the host
+ * builds here can be measured with the rest of WE's chrome (`schemas/hostBuilt.schema.ts`).
+ */
+export function moduleDockNode(entry: DockEntry, dock: string, holds?: string): SchemaNode {
+  return gateOnSpace(
+    entry.moduleId,
+    dockFrame(entry, suppliedOrOwn(entry.moduleId, entry.id, dock, entry.node, dockTitle(entry))),
+    holds,
+  );
 }
 
 /** A signal for a host that lent none — tests, and a module registered before any framework exists. */
@@ -640,7 +660,7 @@ export const moduleRegistry = {
         // The module's own close where it owns the flag; the host's where it does not. A panel that
         // owns its flag and names no close gets no button, as before.
         ...(controls.hostOwned
-          ? { closeAction: { $invoke: 'shellStore.closeModulePanel', args: [dockId] } }
+          ? { closeAction: { $invoke: 'layoutStore.closeModulePanel', args: [dockId] } }
           : panel.close
             ? { close: panel.close }
             : {}),
@@ -650,11 +670,7 @@ export const moduleRegistry = {
         anchor: 'dock-right',
         order: panel.order,
         id: `dock:${dockId}`,
-        node: gateOnSpace(
-          id,
-          dockFrame(entry, suppliedOrOwn(id, dockId, panel.name, panel.node, dockTitle(entry))),
-          holds,
-        ),
+        node: moduleDockNode(entry, panel.name, holds),
       });
     }
 
@@ -662,12 +678,18 @@ export const moduleRegistry = {
   },
 
   /**
-   * Say what each module's settings resolve to. Returns a function that takes it back.
+   * Say what each module's settings resolve to. Returns a function that takes it back — this reader
+   * and no other, so a newer one provided meanwhile stays the one asked.
    */
-  provideSettings(reader: (group: string) => Record<string, SettingValue>): () => void {
-    readSettings = reader;
+  provideSettings(reader: SettingsReader): () => void {
+    settingsReaders.push(reader);
+    let provided = true;
     return () => {
-      if (readSettings === reader) readSettings = () => ({});
+      // Once: a second call must not take back another provision of the same reader.
+      if (!provided) return;
+      provided = false;
+      const at = settingsReaders.lastIndexOf(reader);
+      if (at >= 0) settingsReaders.splice(at, 1);
     };
   },
 
