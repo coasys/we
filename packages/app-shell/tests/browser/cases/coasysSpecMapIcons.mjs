@@ -62,7 +62,10 @@ export async function check({ evaluate, screenshot }) {
   const problems = [];
   if (!cards.length) problems.push('no spec card label found');
   for (const card of cards) {
-    if (Math.abs(card.inkMiddle - card.capsMiddle) > 0.5)
+    // An icon with no ink measures `NaN`, and `NaN > 0.5` is false: refuse it rather than pass it.
+    if (!Number.isFinite(card.inkMiddle) || !Number.isFinite(card.capsMiddle))
+      problems.push(`"${card.text}": no ink to measure (icon ${card.inkMiddle}, capitals ${card.capsMiddle})`);
+    else if (Math.abs(card.inkMiddle - card.capsMiddle) > 0.5)
       problems.push(
         `"${card.text}": icon middle ${card.inkMiddle.toFixed(1)}, capitals' middle ${card.capsMiddle.toFixed(1)}`,
       );

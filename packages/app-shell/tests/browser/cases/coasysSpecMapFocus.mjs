@@ -43,8 +43,9 @@ export async function check({ evaluate, pressAt, screenshot }) {
   // Query builds on Records; Workflows and Bridges build on it; Query IR and Model query
   // implement it. The Agent Graph Store reaches it only through Model query.
   for (const near of ['Query', 'Records', 'Workflows', 'Bridges', 'Query IR', 'Model query'])
-    if (after[near]?.opacity < 0.99)
-      problems.push(`${near} faded, though Query's line reaches it: ${after[near].opacity}`);
+    // Negated, so a card that is not drawn at all fails too: `undefined < 0.99` is false.
+    if (!(after[near]?.opacity >= 0.99))
+      problems.push(`${near} faded or missing, though Query's line reaches it: ${after[near]?.opacity}`);
   for (const far of ['Policy', 'Host contracts', '7. Subject Classes', '6. Agent Graph Store'])
     if (!(after[far]?.opacity < 0.5))
       problems.push(`${far} not faded, though no line of Query's reaches it: ${after[far]?.opacity}`);
