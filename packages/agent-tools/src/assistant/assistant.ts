@@ -27,6 +27,8 @@ import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
 import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
 import { createDataToolset, type DataToolsetOptions } from '../space/dataToolset';
+import { createFlowToolset, FLOW_SAVE, type FlowToolsetOptions } from '../space/flowToolset';
+import { createPolicyToolset, type PolicyToolsetOptions } from '../space/policyToolset';
 import { createThemeCreateToolset, THEME_CREATE, type ThemeCreateOptions } from '../space/themeCreate';
 
 /**
@@ -60,6 +62,10 @@ export interface AssistantPermissions {
   theme: boolean;
   /** Add kinds of record to the space. */
   models: boolean;
+  /** Make and change the space's flows. */
+  flows: boolean;
+  /** Change the space's rules: who may do what. */
+  policy: boolean;
 }
 
 export interface AssistantToolsetOptions {
@@ -69,6 +75,10 @@ export interface AssistantToolsetOptions {
   records?: RecordHost;
   /** Who writes go out as, recorded in what the record toolsets write. */
   author?: string;
+  /** The space's flows, through the host. Absent, or not `may.flows`: not offered. */
+  flows?: FlowToolsetOptions;
+  /** The space's rules, through the host. Absent, or not `may.policy`: not offered. */
+  policy?: PolicyToolsetOptions;
   /** Making a theme for the space — the host's work. Absent, or not `may.theme`: not offered. */
   themes?: ThemeCreateOptions;
   /** What the assistant may do on the person's screen (`ui_invoke`). Absent: not offered. */
@@ -95,7 +105,7 @@ export interface AssistantToolsetOptions {
 }
 
 /** The tools that build, whose question is skipped while a space is being set up. */
-const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', THEME_CREATE]);
+const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', THEME_CREATE, FLOW_SAVE]);
 
 /** A toolset with the building tools' questions taken away. */
 function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
@@ -115,6 +125,8 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
     if (may.theme) toolsets.push(bindRecordToolset(themeToolset, options.records, { author: options.author }));
   }
   if (may.theme && options.themes) toolsets.push(createThemeCreateToolset(options.themes));
+  if (may.flows && options.flows) toolsets.push(createFlowToolset(options.flows));
+  if (may.policy && options.policy) toolsets.push(createPolicyToolset(options.policy));
   if (options.ui) toolsets.push(createUiToolset(options.ui));
   if (options.point) toolsets.push(createPointToolset(options.point));
   if (options.choices)
@@ -132,6 +144,8 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
     !space.may.template && 'change its layout or views',
     !space.may.theme && 'change its look',
     !space.may.models && 'add kinds of record to it',
+    !space.may.flows && 'change how records move through it',
+    !space.may.policy && 'change who may do what in it',
   ].filter(Boolean);
 
   return [
@@ -165,7 +179,17 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
         ? `- Its look is the Theme record \`${space.themeRecordId}\` (\`theme_read\`, \`theme_update\`).`
         : '- Its look comes from a built-in theme. For a look of its own, make one with `theme_create`, then change it.',
       '- Its records: `describe_space` says what kinds there are; `find_records` and `read_record` read them; ' +
-        '`create_record` adds one; `define_model` adds a new kind.',
+        '`create_record` adds one; `define_model` adds a new kind. A kind can link to other kinds: to ' +
+        '`LocationBlock` for where a record is (the globe places it there), to `ImageBlock` for a picture, or to ' +
+        'one of its own kinds.',
+      space.may.flows
+        ? '- Its flows say how a kind of record moves from state to state, and what a move needs — two people ' +
+          'agreeing, say (`flow_list`, `flow_read`, `flow_save`).'
+        : '',
+      space.may.policy
+        ? '- Its rules say who may make, change and delete what (`policy_read`, `policy_update`). Before a change, ' +
+          'say in a sentence what it will mean.'
+        : '',
       space.isNew
         ? '- The space is brand new and nearly empty. The first thing said is likely what it is for: build a first ' +
           'version of it straight away, small and working, then improve it as they react.'
