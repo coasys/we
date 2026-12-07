@@ -194,6 +194,11 @@ for (const model of models) {
                 }),
               update: (next) => Promise.resolve(void (rules = next)),
             },
+            // Shared as it would be from the settings: answered, not written anywhere.
+            share: {
+              save: () => Promise.resolve('Saved the space as an app file; the person has it now to pass on.'),
+              publish: () => Promise.resolve('Shared the space in the marketplace as an app.'),
+            },
             ui: {
               actions: [{ name: 'open_space_settings', description: 'Opens the space’s settings.' }],
               invoke: () => Promise.resolve('The settings are open.'),

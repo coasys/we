@@ -29,6 +29,7 @@ import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
 import { createDataToolset, type DataToolsetOptions } from '../space/dataToolset';
 import { createFlowToolset, FLOW_SAVE, type FlowToolsetOptions } from '../space/flowToolset';
 import { createPolicyToolset, type PolicyToolsetOptions } from '../space/policyToolset';
+import { createShareToolset, type ShareToolsetOptions } from '../space/shareToolset';
 import { createThemeCreateToolset, THEME_CREATE, type ThemeCreateOptions } from '../space/themeCreate';
 
 /**
@@ -79,6 +80,8 @@ export interface AssistantToolsetOptions {
   flows?: FlowToolsetOptions;
   /** The space's rules, through the host. Absent, or not `may.policy`: not offered. */
   policy?: PolicyToolsetOptions;
+  /** Sharing the space as an app, as a file or in the marketplace. Absent: not offered. */
+  share?: ShareToolsetOptions;
   /** Making a theme for the space — the host's work. Absent, or not `may.theme`: not offered. */
   themes?: ThemeCreateOptions;
   /** What the assistant may do on the person's screen (`ui_invoke`). Absent: not offered. */
@@ -127,6 +130,7 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   if (may.theme && options.themes) toolsets.push(createThemeCreateToolset(options.themes));
   if (may.flows && options.flows) toolsets.push(createFlowToolset(options.flows));
   if (may.policy && options.policy) toolsets.push(createPolicyToolset(options.policy));
+  if (options.share) toolsets.push(createShareToolset(options.share));
   if (options.ui) toolsets.push(createUiToolset(options.ui));
   if (options.point) toolsets.push(createPointToolset(options.point));
   if (options.choices)

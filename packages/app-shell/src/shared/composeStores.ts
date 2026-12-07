@@ -460,6 +460,21 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       },
       set: (policy) => policyStore.setPolicy(policy),
     },
+    // Through the settings' own buttons; the bundle store is composed below, and read only once a reply runs.
+    share: () => ({
+      save: async () =>
+        (await bundleStore.exportSpace())
+          ? 'Saved the space as an app file; the person has it now to pass on.'
+          : 'Nothing was saved: the person closed the save, or the space could not be read as an app.',
+      ...(datasetStore.marketplaceJoined()
+        ? {
+            publish: async (details: { name?: string; description?: string }) =>
+              (await bundleStore.publishSpace(details))
+                ? 'Shared the space in the marketplace as an app; anybody can install it from the Apps tab there.'
+                : 'Nothing was shared: the app could not be listed (the screen says why).',
+          }
+        : {}),
+    }),
     listen: async ({ onText, onLevel, onError }) => {
       const transcription = sessionStore.backendPorts()?.transcription;
       const devices = globalThis.navigator?.mediaDevices;
