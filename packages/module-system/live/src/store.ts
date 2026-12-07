@@ -62,6 +62,8 @@ import {
  */
 const CURSOR_CHANNEL = 'live';
 const VIEW_CHANNEL = 'live-view';
+/** The id of the mark for this agent's own pointer, which no peer's did can be. */
+export const OWN_MARK_ID = 'own-pointer';
 
 /** A face on a cursor, looked up by did rather than baked into the mark — see `cursorMark`. */
 export interface LiveFace {
@@ -85,6 +87,12 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * can supply, so there is no `set(n => n + 1)` to reach for. Read-then-write, in one helper.
    */
   const [cursorVersion, setCursorVersion] = signal(0);
+  /**
+   * Where this agent's own pointer is, while it is being shared: the trail behind it is drawn here,
+   * so the person sees the line their peers see. Only written while sharing, so a session that never
+   * switches cursors on re-reads nothing as the pointer moves.
+   */
+  const [ownAt, setOwnAt] = signal<LiveAnchor | null>(null);
   /**
    * A counter kept outside the signal, so bumping never *reads* it.
    *
@@ -533,6 +541,14 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     };
   }
 
+  /**
+   * The trail behind this agent's own pointer, while it is shared: only the trail, since the pointer
+   * itself is drawn by the system. Not eased: the pointer is where it is, with no gap to cover.
+   */
+  function ownMark(at: LiveAnchor): LiveDecoration {
+    return { id: OWN_MARK_ID, at, ease: true, easeMs: 0, trailOnly: true, node: { type: 'Box' } };
+  }
+
   const marks = (): LiveDecoration[] => {
     cursorVersion();
     /*
@@ -545,7 +561,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     */
     const fakes = fakeMarks();
     if (!cursorsOn() || !cursorsAllowed()) return fakes;
-    return [...[...held].map(([did, cursor]) => cursorMark(did, cursor)), ...fakes];
+    const own = ownAt();
+    return [...[...held].map(([did, cursor]) => cursorMark(did, cursor)), ...(own ? [ownMark(own)] : []), ...fakes];
   };
 
   /**
@@ -778,6 +795,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
 
   const stopPointer = view?.onPointer((at) => {
     pendingAt = at ? trimAnchor(at) : null;
+    if (cursorsOn() && cursorsAllowed()) setOwnAt(at);
+    else if (ownAt()) setOwnAt(null);
     // Published from the move rather than from a clock — see `schedulePublish`.
     schedulePublish();
   });

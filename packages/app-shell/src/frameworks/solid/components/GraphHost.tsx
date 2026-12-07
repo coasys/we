@@ -461,16 +461,19 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       const surface = live();
       const bag = chromeBag();
       if (!surface || !bag) return [];
-      return liveSurfaceMarks(surface.key).map((mark) => ({
-        id: mark.id,
-        x: mark.at.x,
-        y: mark.at.y,
-        ease: mark.ease,
-        // Passed through rather than defaulted here: only the producer knows the gap it is covering,
-        // and the graph's own stylesheet owns what a mark that does not say gets.
-        easeMs: mark.easeMs,
-        render: () => RenderSchema({ node: mark.node, stores: bag, registry: chromeComponentRegistry }),
-      }));
+      // A trail-only mark (this agent's own pointer) has no shape, and the graph draws no trails yet.
+      return liveSurfaceMarks(surface.key)
+        .filter((mark) => !mark.trailOnly)
+        .map((mark) => ({
+          id: mark.id,
+          x: mark.at.x,
+          y: mark.at.y,
+          ease: mark.ease,
+          // Passed through rather than defaulted here: only the producer knows the gap it is covering,
+          // and the graph's own stylesheet owns what a mark that does not say gets.
+          easeMs: mark.easeMs,
+          render: () => RenderSchema({ node: mark.node, stores: bag, registry: chromeComponentRegistry }),
+        }));
     },
 
     /**

@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeDevCursorCount } from './devCursors';
 import { liveModule } from './index';
 import { LIVE_PROTOCOL_VERSION } from './protocol';
-import type { LiveStore } from './store';
+import { type LiveStore, OWN_MARK_ID } from './store';
 
 const ME = 'did:test:me';
 const ANA = 'did:test:ana';
@@ -455,6 +455,26 @@ describe('receiving a peer’s cursor', () => {
     // there is an element for the transition to run on.
     expect(mark.ease).toBe(true);
     expect(mark.node.type).toBe('we-live-cursor');
+  });
+});
+
+describe('this agent’s own pointer', () => {
+  it('draws only its trail, and only while the pointer is shared', () => {
+    const { store, view } = setup();
+    view.move(WORLD);
+    // Not shared: nothing of this agent's own is drawn.
+    expect(view.decorations()).toEqual([]);
+
+    store.toggleCursors();
+    view.move({ ...WORLD, x: 30 });
+    const [own] = view.decorations();
+    expect(own).toMatchObject({ id: OWN_MARK_ID, trailOnly: true, at: { x: 30 } });
+
+    view.move(null);
+    expect(view.decorations()).toEqual([]);
+    view.move(WORLD);
+    store.toggleCursors();
+    expect(view.decorations()).toEqual([]);
   });
 });
 

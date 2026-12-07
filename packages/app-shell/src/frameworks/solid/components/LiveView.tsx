@@ -50,6 +50,7 @@ import { RenderSchema } from '@we/schema-solid';
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { useStore } from '../stores/useStore';
+import { CursorTrails } from './CursorTrails';
 
 /**
  * Bumped whenever the set of registered things changes — a module calling `decorate`, a canvas mounting
@@ -384,6 +385,22 @@ export function LiveViewHost() {
         }}
       >
         {/*
+          Behind the cursors: where each has just been. Only an eased mark — a cursor — has a trail,
+          and a trail-only one (this agent's own pointer) has nothing else.
+        */}
+        <CursorTrails
+          marks={() =>
+            placed()
+              .filter((entry) => entry.mark.ease || entry.mark.trailOnly)
+              .map((entry) => ({
+                id: entry.mark.id,
+                left: entry.at.left,
+                top: entry.at.top,
+                easeMs: entry.mark.easeMs ?? DEFAULT_EASE_MS,
+              }))
+          }
+        />
+        {/*
           Keyed by id, which is why this iterates ids rather than the entries.
 
           `<For>` keys by reference and the memo above rebuilds its objects on every scroll — so
@@ -391,7 +408,11 @@ export function LiveViewHost() {
           transform to transition from. Exactly the trap the canvas layer has, and the same fix: two
           equal strings are the same value.
         */}
-        <For each={placed().map((entry) => entry.mark.id)}>
+        <For
+          each={placed()
+            .filter((entry) => !entry.mark.trailOnly)
+            .map((entry) => entry.mark.id)}
+        >
           {(id) => {
             const entry = () => placed().find((candidate) => candidate.mark.id === id);
             // Drawn once while this id is present — see `LiveDecoration.node`. Anything inside it that

@@ -433,6 +433,14 @@ export interface LiveDecoration {
    * gap gliding and the rest frozen, which is the stutter it was meant to remove.
    */
   easeMs?: number;
+  /**
+   * Draw only the trail behind this mark, not its `node`. Default false.
+   *
+   * For this agent's own pointer: the system already draws the pointer itself, so a mark there would
+   * be a second cursor under the first, and only the fading line where it has just been is new. A
+   * surface that draws no trails (a canvas, for now) draws nothing for it.
+   */
+  trailOnly?: boolean;
 }
 
 /**
