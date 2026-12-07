@@ -785,6 +785,7 @@ mod keychain_store {
     use core_foundation::dictionary::CFDictionary;
     use core_foundation::number::CFNumber;
     use core_foundation::string::{CFString, CFStringRef};
+    use security_framework::access_control::{ProtectionMode, SecAccessControl};
     use security_framework::base::Error;
     use security_framework::passwords::{
         delete_generic_password_options, generic_password, set_generic_password_options,
@@ -836,6 +837,19 @@ mod keychain_store {
         }
     }
 
+    /// The access an item is added with: the person's presence to read it, and only on this Mac
+    /// while it is unlocked. `AccessControlOptions` alone leaves the protection at
+    /// `kSecAttrAccessibleWhenUnlocked`, which a backup or Migration Assistant carries to another
+    /// Mac: an uncounted copy of a master key. An item added before this keeps its class until
+    /// it is written again.
+    fn this_device_with_presence() -> Result<SecAccessControl, VaultError> {
+        SecAccessControl::create_with_protection(
+            Some(ProtectionMode::AccessibleWhenUnlockedThisDeviceOnly),
+            AccessControlOptions::USER_PRESENCE.bits(),
+        )
+        .map_err(unavailable)
+    }
+
     /// The one item `name` names: this service, that account, in the data-protection keychain. Every
     /// operation goes through it, because a query without `use_protected_keychain` searches the
     /// legacy file keychain and never finds an item written to the data-protection one.
@@ -859,7 +873,7 @@ mod keychain_store {
             // change an item's access control, and the new item must carry it.
             remove(name)?;
             let mut options = item(name);
-            options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
+            options.set_access_control(this_device_with_presence()?);
             set_generic_password_options(bytes, options).map_err(unavailable)
         }
 
@@ -869,7 +883,7 @@ mod keychain_store {
         fn put_tagged(&self, name: &str, bytes: &[u8], tag: &ItemTag) -> Result<(), VaultError> {
             remove(name)?;
             let mut options = item(name);
-            options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
+            options.set_access_control(this_device_with_presence()?);
             options.set_comment(&tag_comment(tag));
             set_generic_password_options(bytes, options).map_err(unavailable)
         }

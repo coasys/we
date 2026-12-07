@@ -20,7 +20,10 @@ when this build can use one. Nothing moves on its own; a key kept on both sides,
 cannot say whether it holds one, is refused rather than guessed at.
 
 The folder is shared; the macOS keychain is not, in practice. A key in the data-protection keychain
-is readable only by a build signed with the same `keychain-access-groups` entitlement. The Electron
+is readable only by a build signed with the same `keychain-access-groups` entitlement, and only on this
+Mac: a master key is added as `AccessibleWhenUnlockedThisDeviceOnly`, so a backup or Migration
+Assistant does not carry it to another Mac, where it would be a copy of the master key that no count
+of copies sees (a key added before this keeps its class until it is written again). The Electron
 sidecar carries none, so it reads only the sealed files: a key a signed Tauri build put in the
 keychain is not usable from the Electron app, and the identity it belongs to cannot be changed
 there. A key in a sealed file opens from either app with its passphrase. On Linux both apps reach
