@@ -45,7 +45,7 @@ export interface SpaceNavigationDeps extends SpaceContext {
   /** The space on screen, which this part fills: from the list's row, then from the live read. */
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
-  modules: Pick<SpaceModules, 'usesSectionsFor' | 'installedModules'> & {
+  modules: Pick<SpaceModules, 'usesViewsFor' | 'installedModules'> & {
     members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
   };
 }
@@ -69,7 +69,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   const sections = {
     routableViews: modules.members.routableViews,
     spaceViews: modules.members.spaceViews,
-    usesSectionsFor: modules.usesSectionsFor,
+    usesViewsFor: modules.usesViewsFor,
   };
 
   /*
@@ -261,7 +261,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       A named `view` is always taken: a caller that asked for one knows what it is asking for, and
       `openRecordRef`'s is a host route rather than a section.
     */
-    const section = view ?? (ds && !sections.usesSectionsFor(ds.id) ? '' : carried);
+    const section = view ?? (ds && !sections.usesViewsFor(ds.id) ? '' : carried);
     shellStore.closeView();
     /*
       Back where you were in it, when you have been in it this session and are arriving from somewhere

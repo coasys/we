@@ -6,7 +6,7 @@
 //! of it: only how the step ended, and [`CustodyPublic`].
 //!
 //! The flows are the identity client's (`create`, `link`, `master`, `requests`, `unlink`, `revoke`, and the
-//! private record); the executor is reached over its WebSocket RPC with the admin credential
+//! private record); the executor is reached over its WebSocket RPC with the custody credential
 //! ([`ExecutorAddress`]), never in process, so moving the executor into a child process later
 //! changes nothing here.
 //!
@@ -506,7 +506,7 @@ pub struct RequestView {
     pub expires: u64,
 }
 
-/// Where the executor's RPC is, and the admin credential for it. Nothing else of the executor: the
+/// Where the executor's RPC is, and the custody credential for it. Nothing else of the executor: the
 /// identity store it uses, and whether it trusts it, are asked of it (`identity.status`).
 #[derive(Clone)]
 pub struct ExecutorAddress {

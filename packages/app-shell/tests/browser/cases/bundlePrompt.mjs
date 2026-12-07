@@ -24,7 +24,7 @@ export async function check({ count, measurePart, click }) {
   await says('Read and write the content of this space', 'what it will be able to do');
   await says('It turns on', 'which modules it turns on');
   await says('This deployment does not have globe', 'which modules this deployment lacks');
-  await says('It adds Species, Sighting and its sections to each space you tick', 'what it adds to a space');
+  await says('It adds Species, Sighting and its views to each space you tick', 'what it adds to a space');
   await says('Somerset Levels', 'the spaces this agent runs');
   await says('This space', 'which space is on screen');
   await says('Already set up', 'which spaces are set up already');

@@ -670,6 +670,25 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     },
     ...spaceList('enabledViews', `order.filter(v, v in (${decided('enabledViews')}))`),
   },
+  setSlotView: {
+    description:
+      'Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.',
+    params: {
+      space: spaceParam,
+      slot: {
+        type: 'string',
+        required: true,
+        description: 'The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record.',
+      },
+      view: { type: 'string', required: true, description: 'The view’s id; empty clears the choice.' },
+    },
+    // Two choices before the first has landed: the second is what the space keeps.
+    serial: { $: "'slot view ' + space + ' ' + slot" },
+    ...spaceList(
+      'slotViews',
+      'view ? put(record.slotViews ?? {}, slot, view) : pick(record.slotViews ?? {}, without(keys(record.slotViews ?? {}), slot))',
+    ),
+  },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',
     params: {

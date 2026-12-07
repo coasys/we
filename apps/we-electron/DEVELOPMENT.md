@@ -91,7 +91,9 @@ The arguments are `executorArgs` in `electron/executorProcess.js`:
   admin credential could read an environment back through the executor (`/proc/<pid>/environ`), and
   the custody guard exists to keep the window away from `identity.inboxSealed`. The executor refuses
   to start (78, not restarted) with `AD4M_CUSTODY_CREDENTIAL` or `AD4M_CUSTODY_CREDENTIAL_FILE` set,
-  so the app strips both from every child's environment (`withoutCustodyCredential`).
+  so the app strips both from every child's environment (`withoutCustodyCredential`). Against an
+  executor the app did not start (`WE_EXTERNAL_AD4M_PORT`), pass the credential that executor was given
+  in `WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL`; without it the app runs with identity off.
 
 What the app does when the executor exits (`afterExecutorExit`):
 
