@@ -2847,6 +2847,18 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.canReplaceMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canRestore": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canRemoveMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.masterWaiting": {
       "group": "devices",
       "kind": "state"
@@ -2940,6 +2952,18 @@
       "kind": "action"
     },
     "deviceStore.revoke": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.replaceMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.restore": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.removeMaster": {
       "group": "devices",
       "kind": "action"
     },

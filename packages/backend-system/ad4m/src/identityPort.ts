@@ -85,8 +85,11 @@ export interface Ad4mCustodyHost {
 /** The custody service's public state, as it answers `publicState`. */
 export interface Ad4mCustodyState {
   did: string | null;
-  /** The index of the master key held here, if one is. */
-  holdsMaster: { index: number } | null;
+  /**
+   * A master key is held here, with the index its item carries (`null` when the item does not say:
+   * one kept before the index was kept with it).
+   */
+  holdsMaster: { index: number | null } | null;
   unlock: 'os' | 'passphrase' | null;
   /**
    * Why no change can run here: the executor reports no identity store (its network names none),
@@ -99,6 +102,8 @@ export interface Ad4mCustodyState {
   /** The revoked keys the key log says may still hold a valid master key. */
   endedHolders?: string[];
   masterWaiting?: boolean;
+  /** Another device proves it holds the current master key. Absent from a custody service that predates it. */
+  anotherCopy?: boolean;
   /**
    * The key log lists an enc key for this computer other than the one the custody service keeps.
    * Absent from a custody service that predates it.
@@ -224,6 +229,7 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     endedHolders: Array.isArray(value.endedHolders) ? value.endedHolders.map(String) : [],
     requests,
     masterWaiting: value.masterWaiting === true,
+    anotherCopy: value.anotherCopy === true,
     encMismatch: value.encMismatch === true,
     pending: text(value.pending),
     unsent: value.unsent === true,
@@ -331,11 +337,13 @@ export function createAd4mIdentityPort(
       }
       // The log and the device list come from the executor. Changing either needs the master key,
       // which only the custody service holds: without one, this computer reads and changes nothing.
+      // The custody service also takes the 12 words back, to replace the master key or restore.
       return {
         ...NO_IDENTITY_CAPABILITIES,
         keyLog: true,
         devices: true,
         masterKey: !!custody,
+        recoveryWords: !!custody,
         linkDevice: !!custody,
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.

@@ -320,12 +320,12 @@ const deviceRow: SchemaNode = listRow(
   },
   [
     { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'device.subtitle' }] },
-    // A revoked device's copy of the master key is a sentence and a warning, so it is a line that
-    // wraps rather than a badge (which never does).
+    // A revoked or unlinked device's copy of the master key is a sentence and a warning, so it is a
+    // line that wraps rather than a badge (which never does).
     {
       type: '$if',
       props: {
-        condition: { $: "device.revoked && device.master != ''" },
+        condition: { $: "(device.revoked || device.unlinked) && device.master != ''" },
         then: {
           type: 'we-text',
           props: { variant: 'footnote', color: 'warning-text', overflowWrap: 'normal' },
@@ -338,7 +338,7 @@ const deviceRow: SchemaNode = listRow(
     {
       type: '$if',
       props: {
-        condition: { $: "!device.revoked && device.master != ''" },
+        condition: { $: "!device.revoked && !device.unlinked && device.master != ''" },
         then: {
           type: 'we-badge',
           props: { tone: { $: "device.holdsMaster == 'yes' ? 'accent' : 'warning'" }, size: 'sm' },
@@ -406,6 +406,23 @@ const deviceRow: SchemaNode = listRow(
             onClick: { $invoke: 'deviceStore.revoke', args: [{ $: 'device.keyId' }] },
           },
           children: ['Lost or stolen…'],
+        },
+      },
+    },
+    {
+      // A revoked device whose copy of the master key still counts: replacing it is the way out.
+      type: '$if',
+      props: {
+        condition: { $: 'device.replaceMaster && deviceStore.canReplaceMaster' },
+        then: {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
+            onClick: { $invoke: 'deviceStore.replaceMaster' },
+          },
+          children: ['Replace master key'],
         },
       },
     },
@@ -496,6 +513,24 @@ export const addDeviceButton: SchemaNode = {
   },
 };
 
+/** "Replace master key": from the 12 words, on any device of the identity that takes them. */
+export const replaceMasterButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'deviceStore.canReplaceMaster' },
+    then: stepButton('Replace master key', 'deviceStore.replaceMaster', 'soft'),
+  },
+};
+
+/** "Restore with recovery phrase": brings the identity back on a computer of none. */
+export const restoreButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'deviceStore.canRestore' },
+    then: stepButton('Restore with recovery phrase', 'deviceStore.restore', 'soft'),
+  },
+};
+
 /** A card with an icon, a title, a sentence and its buttons. */
 const stepCard = (icon: string, title: string, text: string, buttons: SchemaNode[]): SchemaNode => ({
   type: 'Card',
@@ -521,17 +556,18 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
 
 /**
  * What this computer can do about the master key and joining an identity: show its code to join
- * one, take the master key sent here, send one that did not go, ask a device that keeps it, or
- * delete one left behind by an unlink. Each waits for the person to press it.
+ * one, or bring it back from the 12 words; take the master key sent here, send one that did not go,
+ * ask a device that keeps it, or delete one left behind by an unlink; replace it from the words.
+ * Each waits for the person to press it.
  */
 export const masterKeyCards: SchemaNode[] = [
   when(
-    'deviceStore.canShowCode',
+    'deviceStore.canShowCode || deviceStore.canRestore',
     stepCard(
       'qr-code',
       'Link to another device',
-      'Show this computer’s code, then enter it on a device you already use.',
-      [stepButton('Show code', 'deviceStore.showCode')],
+      'Show this computer’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.',
+      [when('deviceStore.canShowCode', stepButton('Show code', 'deviceStore.showCode')), restoreButton],
     ),
   ),
   when(
@@ -570,6 +606,15 @@ export const masterKeyCards: SchemaNode[] = [
       'No master key on this computer',
       'Ask for it, then send it from a device that has it, in Settings > Devices.',
       [stepButton('Ask for master key', 'deviceStore.askMaster', 'soft')],
+    ),
+  ),
+  when(
+    'deviceStore.canReplaceMaster',
+    stepCard(
+      'key',
+      'Lost a device with the master key?',
+      'Replace it with your recovery phrase. This computer gets the new master key, and the old one stops working on every device.',
+      [replaceMasterButton],
     ),
   ),
 ];

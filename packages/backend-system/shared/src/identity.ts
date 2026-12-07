@@ -211,7 +211,11 @@ export interface ServingSessionEnded {
  * - `rename`: name a device, in the private record only its devices read.
  * - `unlink`: retire a device key: it signs nothing new, and what it signed before stays valid.
  * - `revoke`: revoke a device that was lost or stolen; the time it stops being trusted from is asked
- *   where the master key is kept.
+ *   where the master key is kept. The person may replace the master key in the same step.
+ * - `replace-master`: replace the master key from the 12 words, so every copy kept until now stops.
+ * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
+ *   out the devices the person picks.
+ * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
  */
 export type IdentityChange =
   | { kind: 'create' }
@@ -224,7 +228,10 @@ export type IdentityChange =
   | { kind: 'answer-request'; id: string }
   | { kind: 'rename'; keyId: string }
   | { kind: 'unlink'; keyId: string }
-  | { kind: 'revoke'; keyId: string };
+  | { kind: 'revoke'; keyId: string }
+  | { kind: 'replace-master' }
+  | { kind: 'restore' }
+  | { kind: 'remove-master' };
 
 /** `IdentityPort.unlinkSelf` could not tell whether the unlink happened: ask the status again. */
 export class UnlinkUncertainError extends Error {
@@ -271,6 +278,13 @@ export interface IdentityCustodyView {
   requests: DeviceRequestView[];
   /** A master key another device sent waits for this computer to take it. */
   masterWaiting: boolean;
+  /**
+   * Another active device provably holds the current master key: the private record says so, that
+   * device's own signed holder fact says so, and the key log let it keep the key. The record's
+   * `holdsMaster` alone is any linked device's to write, so a warning that this computer keeps the
+   * only copy reads this, not the rows. `false` when the record or the log cannot be read now.
+   */
+  anotherCopy: boolean;
   /**
    * The key log lets this computer keep the master key but lists an encryption key for it that this
    * computer no longer has. Nothing sent to it opens any more — no master key, no device list (so

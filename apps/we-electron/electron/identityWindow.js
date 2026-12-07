@@ -2,7 +2,7 @@
  * The identity window's life, as the Tauri app's `identity_open` runs it (`apps/we-tauri/src-tauri/src/
  * commands/identity.rs`).
  *
- * The main window may open the window on a step, read public custody state (which changes nothing),
+ * The main window may open the window on a step, read public custody state (which takes no step),
  * and, around its own unlink of this computer, ask custody to delete the master key left behind.
  * Nothing else.
  * The identity window runs that step and no other, against the custody sidecar. One window at a
@@ -68,6 +68,9 @@ const PLAIN_STEPS = new Set([
   'take-master',
   'ask-master',
   'retry-send',
+  'replace-master',
+  'restore',
+  'remove-master',
 ]);
 
 /**
