@@ -91,7 +91,7 @@ A syntax that people and models produce reliably matters more for a spec meant t
 **3. A small, closed language can be tested.**
 
 - Test vectors can say exactly what conforms: this document, this query, this answer.
-- RDF assumes an open world, so a shape never tells you what is missing. That is right for merging data from many sources, and wrong for a contract between two implementations.
+- RDF's own reading is open-world: inference never concludes that a value is missing, only that it is not known. That is right for merging data from many sources. SHACL adds the closed checks a contract needs (the `sh:minCount 1` above reports a task with no title), but it checks a graph, and many graphs mean the same thing. Two implementations agree most simply on one written form that a test vector can be compared against, and a closed JSON syntax is that form.
 
 **4. JSON-LD keeps what RDF is for.**
 
