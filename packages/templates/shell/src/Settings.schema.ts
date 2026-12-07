@@ -313,6 +313,32 @@ const appsSection: SchemaNode = {
         },
       ],
     },
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center', wrap: true },
+      children: [
+        {
+          type: 'we-text',
+          props: { variant: 'label', color: 'text-muted', flex: '1' },
+          children: [
+            'Or make one from the space you are in: its layout, look, kinds of record and flows, for somebody else to start a space like it.',
+          ],
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            disabled: { $: 'bundleStore.busy' },
+            onClick: { $invoke: 'bundleStore.exportSpace' },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'export' } },
+            { type: 'we-text', children: ['Save this space as an app'] },
+          ],
+        },
+      ],
+    },
     setUpPicker,
   ],
 };

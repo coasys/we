@@ -108,6 +108,17 @@ describe('the pieces a bundle lands as', () => {
     ]);
     expect(pieces.starters).toEqual([]);
   });
+
+  it('forks a starter’s template from the landed piece, and a built-in’s by its own name', () => {
+    const started = bundlePieces({
+      ...bundle,
+      starters: [
+        { id: 'own', template: 'shell' },
+        { id: 'builtIn', template: 'workshop' },
+      ],
+    } as unknown as Bundle);
+    expect(started.starters.map((s) => s.template)).toEqual(['field-guide--shell', 'workshop']);
+  });
 });
 
 describe('the app’s display policy', () => {
