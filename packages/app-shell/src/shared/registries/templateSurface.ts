@@ -1566,6 +1566,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     confirmSetUp: action('library'),
     removeBundle: destructive('library'),
     exportSpace: action('library'),
+    publishSpace: action('library'),
+    installFromMarketplace: action('library'),
+    marketplaceLoading: state('library'),
   },
 
   interpretationStore: {
