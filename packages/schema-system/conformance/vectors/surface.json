@@ -2677,6 +2677,18 @@
       "group": "library",
       "kind": "action"
     },
+    "bundleStore.publishSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.installFromMarketplace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.marketplaceLoading": {
+      "group": "library",
+      "kind": "state"
+    },
     "interpretationStore.capable": {
       "wiring": true
     },

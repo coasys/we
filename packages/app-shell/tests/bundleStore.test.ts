@@ -5,10 +5,13 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue). The stores it writes
  * through are stand-ins that record.
  */
+import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import { BundleListing, type DatasetProxy } from '@we/entities';
 import type { ReactivityPort, Setter } from '@we/reactivity';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { SpaceFacts } from '../src/shared/bundles/exportSpace';
 import { createFileTable, type FileTable } from '../src/shared/fileTable';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
@@ -54,7 +57,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setLoading: Setter<boolean>;
   let setLibrary: Setter<TemplateSchema[]>;
 
-  function mount(): BundleStore {
+  function mount(options: { marketplace?: DatasetProxy; space?: SpaceFacts } = {}): BundleStore {
     let store!: BundleStore;
     const [loading, writeLoading] = reactivity.signal(true);
     const [library, writeLibrary] = reactivity.signal<TemplateSchema[]>([]);
@@ -75,8 +78,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
           policyStore: { governance: () => Promise.resolve(null) },
-          sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
+          sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null, ownDids: () => [DID] },
+          spaceFacts: () => options.space ?? null,
           datasetStore: {
+            marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
             currentDataset: () => null,
             datasets: () => [],
@@ -183,6 +188,48 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(written).toContain('delete:garden--garden-shell');
     expect(fromFiles()).toEqual([]);
     expect(toasts.at(-1)).toBe('“Garden” removed');
+  });
+
+  it('publishes the space on screen to the marketplace, and installs it from there through the same prompt', async () => {
+    const ports = createInMemoryBackendPorts(
+      { selfId: () => DID },
+      { agent: { id: DID, unlocked: true }, datasets: [{ id: 'market', name: 'Marketplace' }] },
+    );
+    const marketplace = (await ports.lifecycle.get('market'))!.handle as DatasetProxy;
+    const space: SpaceFacts = {
+      name: 'Elm Road',
+      template: shell('elm-1', 'Elm Road') as never,
+      sections: [],
+      recordTypes: [],
+      workflows: [],
+      policy: 'community',
+    };
+    const store = mount({ marketplace, space });
+
+    expect(await store.publishSpace()).toBe(true);
+    const [listing] = await BundleListing.findAll(marketplace);
+    expect(listing).toMatchObject({ name: 'Elm Road', slug: 'elm-road', bundleId: 'elm-road', origin: 'marketplace' });
+
+    // Published again, it is the same listing, a version on.
+    expect(await store.publishSpace({ description: 'Tools on our street.' })).toBe(true);
+    const listings = await BundleListing.findAll(marketplace);
+    expect(listings).toHaveLength(1);
+    expect(listings[0]).toMatchObject({ version: 2, description: 'Tools on our street.' });
+
+    await store.installFromMarketplace(listing.id);
+    expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road', fileName: 'Elm Road, from the marketplace' });
+    expect(store.pendingInstall()?.adds.join(' ')).toContain('Elm Road');
+    await store.confirmInstall();
+    expect(written).toEqual(['template:elm-road--space']);
+    // The bundle carries the listing's version, so the marketplace can tell this publish is installed.
+    expect(store.installed().find((app) => app.id === 'elm-road')?.version).toBe('2');
+  });
+
+  it('says why nothing was shared without a space or a marketplace', async () => {
+    expect(await mount().publishSpace()).toBe(false);
+    expect(toasts).toEqual(['Open a space to share it as an app']);
+    await mount().installFromMarketplace('x');
+    expect(toasts.at(-1)).toBe('Marketplace not connected');
   });
 
   it('keeps the app for the next reload once the library has answered, and only when it changes', async () => {

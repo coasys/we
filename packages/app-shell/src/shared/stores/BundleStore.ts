@@ -22,6 +22,7 @@
  */
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { saveFile } from '@we/design-utils';
+import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type Bundle, type BundleRecordType, readBundle, type TemplateSchema } from '@we/schema-shared';
@@ -31,7 +32,7 @@ import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
 import { bundleDigest, type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
-import { type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
+import { bundleIdOf, type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
 import {
   installedEntry,
   installedThemes,
@@ -50,6 +51,7 @@ import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
 import type { DatasetStore } from './DatasetStore';
+import { createLibraryFlow, type LibraryEntity } from './libraryFlow';
 import type { PolicyStore } from './PolicyStore';
 import type { HostPrompts } from './prompts';
 import type { SessionStore } from './SessionStore';
@@ -149,6 +151,15 @@ export interface BundleStore {
    * record, flows, and a starter for a space like it. See `bundles/exportSpace.ts`.
    */
   exportSpace: () => Promise<boolean>;
+  /**
+   * Publish the space on screen to the marketplace as an app, under the id its name gives it —
+   * updating this agent's own listing there. Answers whether it was published.
+   */
+  publishSpace: (options?: { name?: string; description?: string }) => Promise<boolean>;
+  /** Raise the install prompt for an app listed in the marketplace, as for one from a file. */
+  installFromMarketplace: (listingId: string) => Promise<void>;
+  /** What a long marketplace action is doing — `publish-marketplace`, `marketplace-install:<id>` — or null. */
+  marketplaceLoading: Accessor<string | null>;
 }
 
 /** What setting a space up needs to know of a bundle, wherever it came from. */
@@ -213,8 +224,11 @@ export interface BundleSpaces {
 export interface BundleStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
-  sessionStore: Pick<SessionStore, 'me' | 'backendPorts'>;
-  datasetStore: Pick<DatasetStore, 'agentSettings' | 'currentDataset' | 'datasets' | 'updateAgentSettings'>;
+  sessionStore: Pick<SessionStore, 'me' | 'backendPorts' | 'ownDids'>;
+  datasetStore: Pick<
+    DatasetStore,
+    'agentSettings' | 'currentDataset' | 'datasets' | 'updateAgentSettings' | 'marketplaceDataset'
+  >;
   templateStore: BundleTemplates;
   themeStore: BundleThemes;
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
@@ -223,7 +237,7 @@ export interface BundleStoreDeps {
   /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
   policyStore: Pick<PolicyStore, 'governance'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
-  platform: Pick<PlatformPort, 'storage' | 'now'>;
+  platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
   prompts: Pick<HostPrompts, 'cell'>;
   /** The composition's held files, where the file an app is installed from is taken from. */
@@ -434,11 +448,20 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       toasts.error('That file is not an app: it is not JSON');
       return;
     }
+    await holdBundle(decoded, file.name, 'That file');
+  }
+
+  /**
+   * Read an app, judge it, and raise the install prompt for it — from a file or a marketplace
+   * listing alike, so a listing grants nothing a file would not. `source` is what the prompt names
+   * it by; `what` is how a refusal refers to it.
+   */
+  async function holdBundle(decoded: unknown, source: string, what: string): Promise<void> {
     const read = readBundle(decoded);
     if (!read.bundle) {
       const first = read.problems[0];
       console.warn('Not a bundle:', read.problems);
-      toasts.error(`That file is not an app this version of ${currentProductName()} can read — ${first.message}`);
+      toasts.error(`${what} is not an app this version of ${currentProductName()} can read — ${first.message}`);
       return;
     }
     const bundle = read.bundle;
@@ -503,7 +526,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         icon: bundle.icon || 'app-window',
         version: bundle.version,
         author: bundle.author?.name ?? '',
-        fileName: file.name,
+        fileName: source,
         updates: previous?.version ?? '',
         unchanged: !!previous?.digest && previous.digest === digest,
         newInVersion: news && {
@@ -753,6 +776,91 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     return true;
   }
 
+  /*
+    The marketplace's listings of apps, through the flow templates and themes are published with: one
+    listing per slug, only its author may update it, and its pictures are uploaded before it changes.
+    Installing does not go through the flow's own prompt: a listing is read out and held in the app
+    install prompt, the one an app from a file waits in.
+  */
+  const flow = createLibraryFlow<BundleListing, never>({
+    reactivity,
+    toasts: toasts as Toasts,
+    images: platform.images,
+    now: () => platform.now(),
+    entity: BundleListing as unknown as LibraryEntity<BundleListing>,
+    noun: 'app',
+    marketplace: () => deps.datasetStore.marketplaceDataset()?.handle,
+    space: () => deps.datasetStore.currentDataset()?.handle,
+    datasetOf: (id) => deps.datasetStore.datasets().find((d) => d.id === id)?.handle,
+    me: () => deps.sessionStore.ownDids(),
+    judge: () => ({ refused: 'An app from the marketplace is installed through the app install prompt.' }),
+    apply: () => Promise.resolve(),
+  });
+
+  async function publishSpace(options: { name?: string; description?: string } = {}): Promise<boolean> {
+    const facts = untrack(() => deps.spaceFacts?.() ?? null);
+    if (!facts) {
+      toasts.error('Open a space to share it as an app');
+      return false;
+    }
+    /*
+      The bundle carries the listing's version, as the publish below will number it, so the marketplace
+      can tell an install of this publish from one of an earlier publish (and offer the update).
+    */
+    const marketplace = untrack(() => deps.datasetStore.marketplaceDataset()?.handle);
+    const listed = marketplace
+      ? await BundleListing.findOne(marketplace, { where: { slug: bundleIdOf(options.name?.trim() || facts.name) } })
+      : null;
+    const exported = spaceToBundle({
+      ...facts,
+      version: String(listed ? (listed.version || 1) + 1 : 1),
+      ...(options.name?.trim() ? { name: options.name.trim() } : {}),
+      ...(options.description?.trim() ? { description: options.description.trim() } : {}),
+    });
+    if (!exported.bundle) {
+      console.warn('The space could not be exported:', exported.problems);
+      toasts.error(`“${facts.name}” could not be shared as an app — ${exported.problems[0]}`);
+      return false;
+    }
+    const { bundle } = exported;
+    return flow.publish({
+      name: bundle.name,
+      description: bundle.description,
+      icon: bundle.icon,
+      slug: bundle.id,
+      /*
+        The file is the bundle and when it was published: the time makes each publish a new file, which
+        a store keeping files by their content needs to accept a republish of the same app. The bundle
+        itself is left as it is, so its digest is what an install compares.
+      */
+      content: {
+        bundleId: bundle.id,
+        bundle: asFileField(encodeJsonFileData({ bundle, publishedAt: platform.now() }, `${bundle.id}.bundle.json`)),
+      },
+      screenshots: [],
+    });
+  }
+
+  async function installFromMarketplace(listingId: string): Promise<void> {
+    const marketplace = untrack(() => deps.datasetStore.marketplaceDataset()?.handle);
+    if (!marketplace) {
+      toasts.error('Marketplace not connected');
+      return;
+    }
+    flow.setOperationLoading(`marketplace-install:${listingId}`);
+    try {
+      const listing = await BundleListing.findOne(marketplace, { where: { id: listingId } });
+      if (!listing) {
+        toasts.error('That app is no longer in the marketplace');
+        return;
+      }
+      const file = decodeJsonFile(listing.bundle) as { bundle?: unknown } | undefined;
+      await holdBundle(file?.bundle, `${listing.name}, from the marketplace`, `“${listing.name}”`);
+    } finally {
+      flow.setOperationLoading(null);
+    }
+  }
+
   const store: BundleStore = {
     pendingInstall: () => pending()?.view ?? null,
     installed,
@@ -775,6 +883,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     confirmSetUp,
     removeBundle,
     exportSpace,
+    publishSpace,
+    installFromMarketplace,
+    marketplaceLoading: flow.operationLoading,
   };
 
   return store;

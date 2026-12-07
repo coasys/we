@@ -337,6 +337,20 @@ const appsSection: SchemaNode = {
             { type: 'we-text', children: ['Save this space as an app'] },
           ],
         },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            disabled: { $: 'bundleStore.busy || !datasetStore.marketplaceJoined' },
+            loading: { $: "bundleStore.marketplaceLoading == 'publish-marketplace'" },
+            onClick: { $invoke: 'bundleStore.publishSpace' },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'storefront' } },
+            { type: 'we-text', children: ['Share it in the marketplace'] },
+          ],
+        },
       ],
     },
     setUpPicker,
