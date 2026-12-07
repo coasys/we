@@ -60,23 +60,27 @@ Running in the browser removes what used to be the main cost of AD4M: having to 
 
 ## When a community would not want it
 
-AD4M's layer is the right default for a community with no system of its own. It is a poor fit for one that already has the same things in another form, because the layer is then added on top of them rather than instead of them:
+AD4M's layer is the right default for a community with no system of its own, and the common ground for one spread across several. It is a poor fit for one that already has the same things in another form, because the layer is then added on top of them rather than instead of them:
 
 - **a second identity,** beside the one the system already has;
 - **a second layer of signatures,** where the system already signs what is written;
 - **a second copy of the data,** in AD4M's store, beside the system's own;
 - **AD4M's model over the system's own,** with its structures turned into links and its sync into link diffs.
 
-Four cases:
+The second identity and the second copy are what the people in a community feel: another login and set of words to keep, and the question of which copy is true. The extra signatures and the change of model fall on its developers. Linking identities, which AD4M plans, would take away much of the first.
+
+Five cases:
 
 | Community                            | AD4M's layer?                                                                         |
 | ------------------------------------ | ------------------------------------------------------------------------------------- |
 | A new community with no system yet   | **Yes**                                                                               |
+| A community across several systems   | **Yes**: the common ground no single system gives                                     |
 | A NextGraph group                    | **Mostly no**                                                                         |
 | A Bluesky (ATProto) community        | **No**: a bridge, or with Spaces a backend; AD4M beside it for encrypted private work |
 | An institution with its own database | **Usually no**                                                                        |
 
 - **A new community with no system yet** gets identity, provenance, sync and a local copy all at once, and in the browser with nothing to install.
+- **A community across several systems,** with some members on Bluesky, its shared files on NextGraph and a partner's database, has no one identity or record of who wrote what that covers all of them. AD4M's layer is that common ground: one identity for each person across every system, and the same signed provenance whichever system the data came from. Here the second identity and copy are not duplicates of something the community has, but the one thing it lacks.
 - **A NextGraph group** already has a local-first RDF store with SPARQL, signed commits, end-to-end encryption, capability-based permissions and its own identity. NextGraph is a peer of AD4M: a different answer to the same problem. Through AD4M its data would sit in two stores, under two identities and two layers of signatures, with its CRDT documents flattened into link diffs. Directly under WE, records become NextGraph documents and queries run as SPARQL on NextGraph's own store.
 - **A Bluesky (ATProto) community** already has `did:plc` identities, signed repositories, Lexicon-typed records, and index services (AppViews) for queries, at a scale no local copy could hold. Its public data fits a bridge, which reads posts and follows in as records and writes the person's own records back to their repository. With ATProto Spaces (in beta), a group can also keep its own records, and that makes it a backend candidate too. Each record still has one writer, so shared records such as a task anyone can move are built from each member's writes, as AD4M builds them from links. AD4M's layer would duplicate what it has, except where ATProto stops: Spaces are access control only, so a group whose private work must stay unreadable to its hosts could keep that work in an AD4M neighbourhood beside its ATProto data.
 - **An institution with its own database** has a system of record it must keep, often in one place for legal reasons. A copy in AD4M would be a second source of truth. Directly under WE, queries run on its database.
