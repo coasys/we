@@ -30,6 +30,13 @@
  * A reply can light up part of the screen (`pointing`, drawn by the spotlight), put options in front
  * of the person and wait for their pick (`pendingChoice`), and be taken back (`undoReply`). What each
  * reply changed is kept here, in memory, with the values it replaced (`undo.ts`), for the session.
+ *
+ * ## Talking to it
+ *
+ * The mic beside the field listens until it is pressed again (`listening`). What is said gathers in
+ * `heard`, and after a quiet spell it is sent as the person's request, marked as spoken so the
+ * assistant reads it for what was meant rather than what the transcript says. It goes on listening,
+ * so a conversation can be had without touching the keyboard.
  */
 import {
   type AgentAction,
@@ -97,6 +104,22 @@ export type UndoState = 'available' | 'undone';
 /** How long a reply's `point_at` waits for the spotlight to say whether it found the part. */
 const POINT_WAIT_MS = 2500;
 
+/**
+ * How long a quiet spell is, after which what was said is sent. Longer than a breath between
+ * sentences, short enough that the person is not left wondering whether they were heard.
+ */
+const QUIET_MS = 2500;
+
+/** Whether the mic is listening. */
+export type ListenState = 'off' | 'starting' | 'on';
+
+/** Listening, as the host does it: the microphone, and speech to text. */
+export type AssistantListen = (handlers: {
+  onText: (text: string) => void;
+  onLevel: (level: number, speaking: boolean) => void;
+  onError: (error: unknown) => void;
+}) => Promise<{ stop(): Promise<void> }>;
+
 export interface AssistantStore {
   /** Whether the panel is open. */
   assistantOpen: Accessor<boolean>;
@@ -138,6 +161,19 @@ export interface AssistantStore {
   undoState: (messageId: string) => UndoState | undefined;
   /** Put back what a reply changed. Answers what was put back, in a sentence. */
   undoReply: (messageId: string) => Promise<string>;
+  /** Whether the host can listen at all: a microphone, and a node that turns speech into text. */
+  canListen: () => boolean;
+  /** Whether the mic is listening. */
+  listening: Accessor<ListenState>;
+  /** How loud the microphone is, 0 to 1, while listening — for a meter. */
+  listenLevel: Accessor<number>;
+  /** What has been said and not yet sent. */
+  heard: Accessor<string>;
+  /** Why the mic could not listen, or stopped, in words for the person. */
+  listenError: Accessor<string | null>;
+  startListening: () => Promise<void>;
+  /** Stop listening, and send what was heard. */
+  stopListening: () => Promise<void>;
 }
 
 /** What the assistant needs of the space on screen. */
@@ -186,6 +222,8 @@ export interface AssistantStoreDeps {
   previewTheme?: (themeId: string | null) => void;
   /** The space's look: the theme it names, and setting it — `''` for none, each member's own. */
   spaceTheme?: { current: () => string | undefined; set: (themeId: string) => Promise<void> };
+  /** Listening to the person. Absent: no mic is offered. */
+  listen?: AssistantListen;
 }
 
 type Row = Record<string, unknown> & { id: string };
@@ -374,7 +412,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     });
   }
 
-  async function reply(ref: AgentConversationRef, request: string): Promise<void> {
+  async function reply(ref: AgentConversationRef, request: string, spoken = false): Promise<void> {
     const ds = untrack(space.dataset);
     const converse = untrack(deps.converse);
     const me = untrack(deps.me);
@@ -382,7 +420,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     const dataset = ds.handle;
 
     const earlier = (await conversationMessages(dataset, ref.id)).filter((m) => m.text).slice(-HISTORY);
-    await appendRequest(dataset, ref.id, request);
+    await appendRequest(dataset, ref.id, request, spoken);
     const started = await startReply(dataset, ref.id, '');
     const live: Running = {
       conversation: ref.id,
@@ -396,7 +434,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
 
     const turns: ConversationTurn[] = [
       ...earlier.map((m): ConversationTurn => ({ role: m.role, text: m.text })),
-      { role: 'user', text: request },
+      // Marked as the prompt says spoken lines are, so a mis-heard word is read for what was meant.
+      { role: 'user', text: spoken ? `(spoken) ${request}` : request },
     ];
     const may = await permissions(ds.id, dataset);
     // The space's look as it was, kept when a reply gives the space one of its own.
@@ -505,6 +544,76 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     notify(ref.id);
   }
 
+  function sendNow(ref: AgentConversationRef, text: string, spoken: boolean): void {
+    if (running.has(ref.id)) throw new Error('The assistant is still answering.');
+    // The reply runs on its own; `follow` reports it.
+    void reply(ref, text, spoken).catch((err: unknown) => {
+      console.error('AssistantStore: the reply failed', err);
+      running.delete(ref.id);
+      notify(ref.id);
+    });
+  }
+
+  // ── Listening ──────────────────────────────────────────────────────────────
+
+  const [listening, setListening] = signal<ListenState>('off');
+  const [listenLevel, setListenLevel] = signal(0);
+  const [heard, setHeard] = signal('');
+  const [listenError, setListenError] = signal<string | null>(null);
+  let listener: { stop(): Promise<void> } | null = null;
+  let quiet: unknown;
+
+  /** Send what was heard, once nothing is being answered; otherwise try again after another spell. */
+  async function sendHeard(): Promise<void> {
+    timers.clearTimeout(quiet);
+    const text = untrack(heard).trim();
+    if (!text) return;
+    const ds = untrack(space.dataset);
+    if (!ds) return;
+    const id = await ensureConversation(ds.handle, 'Assistant');
+    if (running.has(id)) {
+      quiet = timers.setTimeout(() => void sendHeard(), QUIET_MS);
+      return;
+    }
+    setHeard('');
+    sendNow({ dataset: ds.handle, id }, text, true);
+  }
+
+  async function startListening(): Promise<void> {
+    if (!deps.listen || untrack(listening) !== 'off') return;
+    setListening('starting');
+    setListenError(null);
+    setOpen(true);
+    try {
+      listener = await deps.listen({
+        onText: (text) => {
+          const said = text.trim();
+          if (!said) return;
+          setHeard([untrack(heard), said].filter(Boolean).join(' '));
+          timers.clearTimeout(quiet);
+          quiet = timers.setTimeout(() => void sendHeard(), QUIET_MS);
+        },
+        onLevel: (level) => setListenLevel(Math.min(1, level * 8)),
+        onError: (error) => console.warn('AssistantStore: a sentence could not be heard', error),
+      });
+      setListening('on');
+    } catch (error) {
+      listener = null;
+      setListening('off');
+      setListenError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async function stopListening(): Promise<void> {
+    const was = listener;
+    listener = null;
+    setListening('off');
+    setListenLevel(0);
+    // What was half-said when the mic went off is still on its way: the stop waits for it.
+    await was?.stop().catch((error: unknown) => console.warn('AssistantStore: stopping the mic failed', error));
+    await sendHeard();
+  }
+
   const conversations: AgentConversationsPort = {
     async create(input) {
       const ds = untrack(space.dataset);
@@ -529,13 +638,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       notify(ref.id);
     },
     async send(ref, text) {
-      if (running.has(ref.id)) throw new Error('The assistant is still answering.');
-      // The reply runs on its own; `follow` reports it.
-      void reply(ref, text).catch((err: unknown) => {
-        console.error('AssistantStore: the reply failed', err);
-        running.delete(ref.id);
-        notify(ref.id);
-      });
+      sendNow(ref, text, false);
       await Promise.resolve();
     },
     cancel(ref) {
@@ -573,8 +676,16 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     assistantCentred: centred,
     assistantEdge: () => (open() && !centred() ? 'right' : null),
     openAssistant: () => choose(true),
-    closeAssistant: () => choose(false),
-    toggleAssistant: () => choose(!untrack(open)),
+    // Closing the panel puts the mic down too: nobody should be heard by something they cannot see.
+    closeAssistant: () => {
+      choose(false);
+      if (untrack(listening) !== 'off') void stopListening();
+    },
+    toggleAssistant: () => {
+      const opening = !untrack(open);
+      choose(opening);
+      if (!opening && untrack(listening) !== 'off') void stopListening();
+    },
     assistantAvailable: () => !!deps.converse(),
     conversations,
     pendingConfirm,
@@ -600,5 +711,12 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     pickChoice: (index) => picked?.(index),
     undoState: (messageId) => undoStates()[messageId],
     undoReply,
+    canListen: () => !!deps.listen,
+    listening,
+    listenLevel,
+    heard,
+    listenError,
+    startListening,
+    stopListening,
   };
 }

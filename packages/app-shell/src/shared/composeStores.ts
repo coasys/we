@@ -24,6 +24,7 @@
 import { trace } from '@we/backend-shared';
 import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
+import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
 
 import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
@@ -429,6 +430,29 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       };
     })(),
     spaceTheme: { current: () => spaceStore.spaceDefaultThemeId() || undefined, set: setSpaceTheme },
+    /*
+      The mic beside the field: the person's microphone, never published, so a call this person is in
+      does not hear it a second time, and the node's speech model through the transcription port.
+    */
+    listen: async ({ onText, onLevel, onError }) => {
+      const transcription = sessionStore.backendPorts()?.transcription;
+      const devices = globalThis.navigator?.mediaDevices;
+      if (!transcription) throw new DictationUnavailable('This node cannot turn speech into text.');
+      if (!devices) throw new DictationUnavailable('This app cannot reach a microphone.');
+      const audio = await devices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      try {
+        const dictation = await startDictation({ transcription, audio, onText, onLevel, onError });
+        return {
+          stop: async () => {
+            audio.getTracks().forEach((track) => track.stop());
+            await dictation.stop();
+          },
+        };
+      } catch (error) {
+        audio.getTracks().forEach((track) => track.stop());
+        throw error;
+      }
+    },
   });
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
