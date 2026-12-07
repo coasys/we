@@ -198,3 +198,25 @@ Raising it needs a dispatcher with `headersTimeout` disabled, which means adding
   cost. A provider caches a repeated system prompt, so `full` is far cheaper on Claude than this
   column suggests. Sections loaded through tools sit in the conversation, not the system prompt, so
   they are not cached.
+
+# Persona eval
+
+Measures the space's assistant: five people come to a Blank slate space and say what it is for, and
+after each turn a few checks read the space itself — its kinds of record, its records, its layout,
+its look. The checks never read the reply's wording, so a persona passes when the space became what
+was asked for, however the assistant put it.
+
+It runs `runAssistant` from `@we/agent-tools`, the agent the app's panel runs, in an in-memory space,
+with the model reached through a live node. The personas are in `assistant/personas.ts`, each with
+core turns and one stretch turn (a globe, a canvas, a graph, something unusual), scored apart. A turn
+whose `needs` names a tool not built yet is skipped and the report says so; when the tool lands, add
+it to `AVAILABLE` in `assistant/assistant.eval.ts`.
+
+`tests/assistantPersonas.test.ts` runs in CI and proves every check fails on an untouched space.
+
+```sh
+WE_EVAL_URL=http://localhost:12000 WE_EVAL_TOKEN=… pnpm --filter @we/app-shell eval:assistant
+# WE_EVAL_MODELS=a,b to compare models; WE_EVAL_PERSONAS=book-club to run one
+```
+
+A report and the raw results are written under `eval/results/assistant-<time>/`.
