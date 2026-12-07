@@ -21,9 +21,11 @@ fn main() {
             "set_executor_settings",
             "restart_executor",
             "choose_file",
-            // The main window may only open the identity window and read public custody state.
+            // The main window may only open the identity window, read public custody state, and
+            // have the master key of an identity this computer left deleted.
             "identity_open",
             "identity_public_state",
+            "identity_forget_unlinked",
             // The identity window only.
             "identity_flow_start",
             "identity_flow_step",

@@ -1134,6 +1134,13 @@
       "group": "navigation",
       "kind": "state"
     },
+    "spaceStore.viewSlots": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "spaceStore.slotViewPool": {
+      "wiring": true
+    },
     "spaceStore.requiredModules": {
       "wiring": true
     },
@@ -2100,6 +2107,9 @@
     "routeStore.setCurrentPath": {
       "wiring": true
     },
+    "routeStore.setKeptParams": {
+      "wiring": true
+    },
     "shellStore.activeView": {
       "group": "navigation",
       "kind": "state"
@@ -2788,6 +2798,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.pending": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.needsFirstRun": {
       "group": "keys",
       "kind": "state"
@@ -2858,6 +2872,18 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.masterUnsent": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.masterLeft": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.deletingMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.requests": {
       "group": "devices",
       "kind": "state"
@@ -2886,6 +2912,14 @@
       "kind": "action"
     },
     "deviceStore.askMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.sendMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.deleteMasterKey": {
       "group": "devices",
       "kind": "action"
     },
@@ -3252,6 +3286,16 @@
       "kind": "action",
       "ambient": true
     },
+    "editorStore.startView": {
+      "group": "appearance",
+      "kind": "action",
+      "ambient": true
+    },
+    "editorStore.editView": {
+      "group": "appearance",
+      "kind": "action",
+      "ambient": true
+    },
     "editorStore.confirmPicker": {
       "group": "editor",
       "kind": "action"
@@ -3296,16 +3340,24 @@
       "wiring": true
     },
     "editorStore.close": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "editorStore.closeCodePanel": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "editorStore.closeThemePanel": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "editorStore.toggleVisualPanel": {
-      "wiring": true
+      "group": "editor",
+      "kind": "action",
+      "ambient": true
     },
     "chatStore.sheet": {
       "wiring": true
@@ -3461,7 +3513,7 @@
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
       "chatStore": ["openChat"],
-      "editorStore": ["startFork", "startFresh", "enterTemplateEditing", "enterThemeEditing"],
+      "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }
   },
@@ -3675,6 +3727,10 @@
     },
     "core.setSignalTypeRetired": {
       "group": "signals",
+      "chosen": []
+    },
+    "core.setSlotView": {
+      "group": "space-settings",
       "chosen": []
     },
     "core.setSpaceDefaultTemplate": {

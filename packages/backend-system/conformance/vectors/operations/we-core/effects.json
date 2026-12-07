@@ -2741,6 +2741,42 @@
       "permission": { "group": "signals", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-setSlotView",
+      "note": "WE’s core.setSlotView",
+      "operation": {
+        "description": "Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "slot": {
+            "type": "string",
+            "required": true,
+            "description": "The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record."
+          },
+          "view": { "type": "string", "required": true, "description": "The view’s id; empty clears the choice." }
+        },
+        "serial": { "$": "'slot view ' + space + ' ' + slot" },
+        "steps": [
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": {
+                "slotViews": {
+                  "$": "view ? put(record.slotViews ?? {}, slot, view) : pick(record.slotViews ?? {}, without(keys(record.slotViews ?? {}), slot))"
+                }
+              }
+            }
+          }
+        ],
+        "returns": {
+          "$": "view ? put(record.slotViews ?? {}, slot, view) : pick(record.slotViews ?? {}, without(keys(record.slotViews ?? {}), slot))"
+        }
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setSpaceDefaultTemplate",
       "note": "WE’s core.setSpaceDefaultTemplate",
       "operation": {

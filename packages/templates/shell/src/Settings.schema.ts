@@ -169,7 +169,7 @@ const setUpPicker: SchemaNode = {
           children: [{ $: '`Set up spaces for ${bundleStore.setUpPicker.name}`' }],
         },
         spaceChecklist([
-          'Each space you tick gets the kinds of record and the sections the app works with, for everyone in it.',
+          'Each space you tick gets the kinds of record and the views the app works with, for everyone in it.',
         ]),
         {
           type: 'Row',

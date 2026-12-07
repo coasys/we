@@ -121,8 +121,20 @@ export interface IdentityPort {
    * person can read (no identity, not listed, already unlinked, not allowed). A backend that cannot
    * do this rejects the same way. When the answer was lost or the backend cannot say whether it
    * happened, it rejects with an `UnlinkUncertainError`: the unlink may have been done.
+   *
+   * A master key kept on this computer is deleted once the unlink lands: an unlinked computer keeps
+   * nothing that can act as the person. When the unlink was done and only that delete failed, it
+   * rejects with a `MasterKeptError`; {@link forgetUnlinked} tries the delete again. Where the key's
+   * keeper cannot be asked first, nothing is unlinked.
    */
   unlinkSelf(): Promise<void>;
+  /**
+   * Deletes the master key of an identity this computer has left, wherever
+   * {@link IdentityCustodyView.masterLeft} says one is still here. Takes nothing from an identity
+   * this computer still speaks for. Rejects with a plain sentence when it cannot. Present with
+   * {@link custody}.
+   */
+  forgetUnlinked?(): Promise<void>;
 
   /*
     Which device serves this session: this computer, or a server the person reached by its address.
@@ -194,11 +206,13 @@ export interface ServingSessionEnded {
 /**
  * A change to the identity, or a step toward one, run where the master key is kept.
  *
- * - `create`: make the identity.
+ * - `create`: make the identity, or finish publishing one made here
+ *   ({@link IdentityCustodyView.pending}).
  * - `add-device`: give a server an offer link.
  * - `scan-device`: add a device by the code it shows.
  * - `show-code`: on a computer of no identity yet, show its code for a device of the identity to add.
  * - `take-master`: keep the master key another device sent here.
+ * - `retry-send`: send again a master key that did not go ({@link IdentityCustodyView.unsent}).
  * - `ask-master`: ask a device that keeps the master key to send it here.
  * - `answer-request`: answer what another device asked (send the master key, revoke devices).
  * - `rename`: name a device, in the private record only its devices read.
@@ -218,6 +232,7 @@ export type IdentityChange =
   | { kind: 'scan-device' }
   | { kind: 'show-code' }
   | { kind: 'take-master' }
+  | { kind: 'retry-send' }
   | { kind: 'ask-master' }
   | { kind: 'answer-request'; id: string }
   | { kind: 'rename'; keyId: string }
@@ -233,6 +248,14 @@ export class UnlinkUncertainError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'UnlinkUncertainError';
+  }
+}
+
+/** `IdentityPort.unlinkSelf` unlinked this computer, and its master key is still here. */
+export class MasterKeptError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MasterKeptError';
   }
 }
 
@@ -272,6 +295,18 @@ export interface IdentityCustodyView {
    * again.
    */
   encMismatch: boolean;
+  /**
+   * An identity made here and not published yet, or `null`. Nothing publishes it on its own: the
+   * `create` change does.
+   */
+  pending: string | null;
+  /** A master key meant for another device has not been sent: the `retry-send` change sends it. */
+  unsent: boolean;
+  /**
+   * This computer was unlinked and still keeps that identity's master key:
+   * {@link IdentityPort.forgetUnlinked} deletes it.
+   */
+  masterLeft: boolean;
 }
 
 /** A device as the private record names it. */

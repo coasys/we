@@ -16,7 +16,7 @@ const page = { width: '100%', maxWidth: 'var(--we-layout-lg)', px: '600', py: '5
 
 const filteredSpecies = "local.species.filter(s, local.group == '' || s.group == local.group)";
 
-export const speciesSection: TemplateSchema & { id: string } = {
+export const speciesView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'field-guide-species',
   meta: {
@@ -168,7 +168,7 @@ export const speciesSection: TemplateSchema & { id: string } = {
   ],
 };
 
-export const sightingsSection: TemplateSchema & { id: string } = {
+export const sightingsView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'field-guide-sightings',
   meta: {
@@ -289,7 +289,7 @@ export const sightingsSection: TemplateSchema & { id: string } = {
   ],
 };
 
-export const mapSection: TemplateSchema & { id: string } = {
+export const mapView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'field-guide-map',
   meta: {

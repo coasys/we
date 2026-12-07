@@ -272,6 +272,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       datasetStore,
       shapeStore,
       templateStore,
+      routeStore,
       themes: themeEditing,
       editTarget,
     }),

@@ -63,7 +63,7 @@ export interface BundleJudgement {
   adds: {
     app?: string;
     spaceTemplates: string[];
-    sections: string[];
+    views: string[];
     /** Its own pages — an About page, a guide. */
     pages: string[];
     themes: string[];
@@ -169,8 +169,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     for (const use of hostOnlyUses(accepted.schema, WE_HOST_ONLY_MEMBERS)) hostOnly.add(use.member);
   };
 
-  const shells = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
-  const sections = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
+  const spaceTemplatesIn = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
+  const viewsIn = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
   if (bundle.app) judge(bundle.app, APP_TIER, `Its app "${bundle.app.meta?.name ?? bundle.app.id}"`);
   /*
     A sign-in screen is drawn before anybody has signed in, at the fixed pre-sign-in tier — judged as
@@ -191,7 +191,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     around them.
   */
   if (bundle.spaceGate) judge(spaceGateTemplate(bundle), APP_TIER, 'Its space gate');
-  for (const template of [...shells, ...sections])
+  for (const template of [...spaceTemplatesIn, ...viewsIn])
     judge(template, SPACE_TIER, `"${template.meta?.name ?? template.id}"`);
   // A page is the app's own, drawn above everything as the app is: the same tier.
   for (const page of bundle.pages ?? []) judge(page, APP_TIER, `Its page "${page.meta?.name ?? page.id}"`);
@@ -244,8 +244,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     refusals,
     adds: {
       ...(bundle.app ? { app: bundle.app.meta?.name ?? bundle.name } : {}),
-      spaceTemplates: shells.map((t) => t.meta?.name ?? t.id),
-      sections: sections.map((t) => t.meta?.name ?? t.id),
+      spaceTemplates: spaceTemplatesIn.map((t) => t.meta?.name ?? t.id),
+      views: viewsIn.map((t) => t.meta?.name ?? t.id),
       pages: (bundle.pages ?? []).map((t) => t.meta?.name ?? t.id),
       themes: bundleThemes(bundle).map((theme) => theme.name),
       recordTypes: recordNames,

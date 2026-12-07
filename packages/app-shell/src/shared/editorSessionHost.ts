@@ -9,12 +9,13 @@
 import type { EditorSessionHost, EditTargetPort, ThemeLibraryPort } from '@we/editor/session';
 import { operationCatalog } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { buildValidationContext, contextData, withEntities, withOperations } from '@we/schema-shared';
+import { buildValidationContext, contextData, slotParam, withEntities, withOperations } from '@we/schema-shared';
 
 import { appendMessage, chatMessages, chatsAbout, clearChat, deleteChat, startChat } from './editorChats';
 import type { FirstScreen } from './firstScreen';
 import type { PlatformPort } from './platform/port';
 import type { DatasetStore } from './stores/DatasetStore';
+import type { RouteStore } from './stores/RouteStore';
 import type { SessionStore } from './stores/SessionStore';
 import type { ShapeStore } from './stores/ShapeStore';
 import type { TemplateStore } from './stores/TemplateStore';
@@ -60,6 +61,8 @@ export interface EditorSessionHostDeps {
   datasetStore: Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'rootDataset'>;
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   templateStore: SessionTemplates;
+  /** Where a view made for a slot is shown, for the reader who made it. */
+  routeStore?: Pick<RouteStore, 'setParam'>;
   /** What an editing session asks of the themes — the theme store's (`createThemeStore`). */
   themes: ThemeLibraryPort;
   /** What the session edits. Composed beside it rather than inside it, because the editor's host adapter reads it too. */
@@ -67,7 +70,17 @@ export interface EditorSessionHostDeps {
 }
 
 export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHost {
-  const { reactivity, platform, toasts, firstScreen, sessionStore, datasetStore, shapeStore, templateStore } = deps;
+  const {
+    reactivity,
+    platform,
+    toasts,
+    firstScreen,
+    sessionStore,
+    datasetStore,
+    shapeStore,
+    templateStore,
+    routeStore,
+  } = deps;
 
   /*
     The models a template edited here may query: WE's own and the modules', plus what the space on
@@ -139,6 +152,10 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     validation,
     models: () => datasetStore.currentDatasetEntities(),
     currentSpace: () => datasetStore.currentDataset(),
+    // A reader's choice for a view slot is the address's `view-<slot>` — see `viewSlots.ts`.
+    ...(routeStore
+      ? { showInSlot: (slot: string, viewId: string) => routeStore.setParam(slotParam(slot), viewId) }
+      : {}),
     platform: {
       listen: (type, listener, options) => platform.listen(type, listener, options),
       now: () => platform.now(),

@@ -61,15 +61,15 @@ export function EditorHostAdapter(props: ParentProps) {
 
   const host: EditorHost = {
     targets: {
-      section: () => {
+      view: () => {
         const now = edit.target();
-        return now.kind === 'section' ? { id: now.id, name: now.name } : null;
+        return now.kind === 'view' ? { id: now.id, name: now.name } : null;
       },
-      canEditSection: (id) => !!editableSection(id),
-      enterSection: (id) => {
+      canEditView: (id) => !!editableSection(id),
+      enterView: (id) => {
         const saved = editableSection(id);
         if (!saved) return false;
-        edit.enterSection(id, saved);
+        edit.enterView(id, saved);
         return true;
       },
       app: () => {

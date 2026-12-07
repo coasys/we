@@ -22,6 +22,7 @@ describe('custodySpawn', () => {
       baseEnv: {
         HOME: '/home/someone',
         AD4M_ADMIN_CREDENTIAL: 'the-admin-credential',
+        WE_EXTERNAL_AD4M_TOKEN: 'an-external-executor-admin-credential',
         AD4M_CUSTODY_CREDENTIAL: 'inherited',
         AD4M_CUSTODY_CREDENTIAL_FILE: '/tmp/custody',
         WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL: 'external',
@@ -118,6 +119,17 @@ describe('superviseCustody', () => {
     };
     return { started, start, crash: (i) => started[i].onExit({ code: 101, signal: null }) };
   }
+
+  it('leaves identity off, without throwing, when a start throws', () => {
+    const logged = [];
+    const start = () => {
+      throw new Error('[we] the custody sidecar needs the custody credential, one non-blank line');
+    };
+    let supervisor;
+    expect(() => (supervisor = superviseCustody({ start, log: (line) => logged.push(line) }))).not.toThrow();
+    expect(supervisor.current()).toBeNull();
+    expect(logged.join('\n')).toMatch(/could not start .*identity is off/);
+  });
 
   it('starts a sidecar that stopped on its own again', () => {
     const s = sidecars();

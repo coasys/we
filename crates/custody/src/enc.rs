@@ -2,12 +2,13 @@
 //! key. The holder seals the master key to it and wraps the record key to it; the custody service
 //! opens both, and the executor only passes the sealed text on (`identity.inboxSealed`).
 //!
-//! One key per executor device key, made at random the first time the custody service connects to
+//! One key per executor device key, made at random by the first identity step the person starts on
 //! that executor and kept in the same store as the master key (`coasys.custody.enc/<device key>`,
 //! [`crate::store::enc_item_name`]). Never derived from the words, the master key or the device key.
-//! It asks for no unlock: the main window's state reads the record on every call, which a prompt
-//! per read would make unusable. A key that is lost cannot be made again; the log then lists one
-//! this computer does not have, which `CustodyPublic::enc_mismatch` tells the person.
+//! A state read only looks it up ([`CustodyEncKey::kept`]). It asks for no unlock: the main
+//! window's state reads the record on every call, which a prompt per read would make unusable. A key
+//! that is lost cannot be recovered; the log then lists one this computer does not have, which
+//! `CustodyPublic::enc_mismatch` tells the person.
 
 use std::sync::Arc;
 
@@ -38,13 +39,27 @@ fn secret_of(bytes: &[u8]) -> Result<X25519Secret, VaultError> {
 impl CustodyEncKey {
     /// The key for `device_key` (the executor's signing multikey); makes and keeps a new one when
     /// none is kept. Create if absent, never replace ([`SecretStore::claim_secret`]): two callers
-    /// at once get the same key.
+    /// at once get the same key. For a step the person started; a read looks the key up with
+    /// [`kept`](Self::kept).
     pub fn for_device(store: Arc<dyn SecretStore>, device_key: &str) -> Result<Self, VaultError> {
         let name = enc_item_name(device_key)?;
         let mut fresh = Zeroizing::new([0u8; 32]);
         rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, fresh.as_mut());
         let kept = store.claim_secret(&name, fresh.as_ref())?;
-        let enc = x25519_multikey_of(&secret_of(&kept)?);
+        Self::of(store, name, &kept)
+    }
+
+    /// The key kept for `device_key`; `None` when none is. Writes nothing.
+    pub fn kept(store: Arc<dyn SecretStore>, device_key: &str) -> Result<Option<Self>, VaultError> {
+        let name = enc_item_name(device_key)?;
+        match store.get(&name)?.map(Zeroizing::new) {
+            Some(kept) => Self::of(store, name, &kept).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    fn of(store: Arc<dyn SecretStore>, name: String, kept: &[u8]) -> Result<Self, VaultError> {
+        let enc = x25519_multikey_of(&secret_of(kept)?);
         Ok(CustodyEncKey { store, name, enc })
     }
 

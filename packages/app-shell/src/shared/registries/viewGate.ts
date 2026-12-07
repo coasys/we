@@ -11,7 +11,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 
 /** The ids of the sections this space has, as the gate on each section's route reads them. */
-export const ENABLED_SECTIONS = 'spaceStore.enabledViewIds';
+export const ENABLED_VIEWS = 'spaceStore.enabledViewIds';
 
 /**
  * What a section's route renders when the space does not have that section.
@@ -31,10 +31,10 @@ export const ENABLED_SECTIONS = 'spaceStore.enabledViewIds';
  * Host-supplied rather than written inside `expandViewRoutes`, which has no business inventing UI
  * text no template could restyle.
  */
-export const noSectionsNode: SchemaNode = {
+export const noViewsNode: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `count(${ENABLED_SECTIONS})` },
+    condition: { $: `count(${ENABLED_VIEWS})` },
     // Other sections exist and the redirect is already on its way — say nothing.
     else: {
       type: 'Column',
@@ -44,13 +44,13 @@ export const noSectionsNode: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-          children: ["This space doesn't have any sections"],
+          children: ["This space doesn't have any views"],
         },
         {
           type: 'we-text',
           props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
           children: [
-            'Sections are the pages a space is made of — posts, a calendar, a map. Turn some on to give this space something to show.',
+            'Views are the pages a space is made of — posts, a calendar, a map. Turn some on to give this space something to show.',
           ],
         },
         {
@@ -66,7 +66,7 @@ export const noSectionsNode: SchemaNode = {
           },
           children: [
             { type: 'we-icon', props: { name: 'gear' } },
-            { type: 'we-text', children: ['Choose sections'] },
+            { type: 'we-text', children: ['Choose views'] },
           ],
         },
       ],
@@ -109,6 +109,6 @@ export const notHereNode: SchemaNode = {
         },
       ],
     },
-    else: noSectionsNode,
+    else: noViewsNode,
   },
 };

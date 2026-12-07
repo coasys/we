@@ -194,7 +194,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
       settings: {
         appTemplateId: 'lure',
         installedBundles: [
-          { id: 'theirs', templates: [], sections: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
+          { id: 'theirs', templates: [], views: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
         ],
       },
     });
@@ -306,6 +306,24 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     await store.confirmInstall();
     expect(store.spaceTemplates().map((t) => t.meta.name)).toEqual(['Shared']);
     expect(told).toContain('"Shared" installed to space');
+  });
+
+  it('leaves a view out of the templates a space can wear, and keeps it among the space’s own', async () => {
+    await stored(handles.space, shell('shared', 'Shared'));
+    const view = shell('flowchart', 'Flowchart');
+    await stored(handles.space, { ...view, meta: { ...view.meta, role: 'view', draws: [{ subject: 'space' }] } });
+    const { store } = await mount({ space: true });
+    expect(
+      store
+        .spaceTemplates()
+        .map((t) => t.meta.name)
+        .sort(),
+    ).toEqual(['Flowchart', 'Shared']);
+    const worn = store
+      .switcherGroups()
+      .find((g) => g.label === 'Space templates')!
+      .items.map((i) => i.name);
+    expect(worn).toEqual(['Shared']);
   });
 
   it('shares the template on screen into a space once', async () => {
