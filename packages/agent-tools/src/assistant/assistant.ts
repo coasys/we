@@ -22,7 +22,10 @@ import {
 import { templateToolset } from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
+import { type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
+import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
+import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
 import { createDataToolset, type DataToolsetOptions } from '../space/dataToolset';
 import { createThemeCreateToolset, THEME_CREATE, type ThemeCreateOptions } from '../space/themeCreate';
 
@@ -70,6 +73,15 @@ export interface AssistantToolsetOptions {
   themes?: ThemeCreateOptions;
   /** What the assistant may do on the person's screen (`ui_invoke`). Absent: not offered. */
   ui?: UiToolsetOptions;
+  /** Lighting up part of the screen (`point_at`). Absent: not offered. */
+  point?: PointToolsetOptions;
+  /**
+   * Putting options in front of the person (`offer_choices`). A theme card is offered only to somebody
+   * who may change the space's look.
+   */
+  choices?: ChoicesToolsetOptions;
+  /** Taking back the last reply (`undo_last_change`). Absent: not offered. */
+  undo?: UndoToolsetOptions;
   /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
@@ -104,6 +116,12 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   }
   if (may.theme && options.themes) toolsets.push(createThemeCreateToolset(options.themes));
   if (options.ui) toolsets.push(createUiToolset(options.ui));
+  if (options.point) toolsets.push(createPointToolset(options.point));
+  if (options.choices)
+    toolsets.push(
+      createChoicesToolset(may.theme ? options.choices : { ...options.choices, themes: [], applyTheme: undefined }),
+    );
+  if (options.undo) toolsets.push(createUndoToolset(options.undo));
   toolsets.push(...(options.session ?? []));
   return options.setup ? toolsets.map(withoutBuildingQuestions) : toolsets;
 }
@@ -131,7 +149,11 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
       '- After building something, offer the person a way to it with `show`, and say in a sentence what is there.',
       '- Lines marked as spoken were transcribed from speech and may hold mistakes: read them for what was meant.',
       '- When somebody asks how to do something in the app, show them where it is rather than describing the screen, ' +
-        'where you have a tool for it.',
+        'where you have a tool for it: light it up with `point_at`, or open it with `ui_invoke`.',
+      '- After adding a view or a part of the layout, point at it so they see where it went.',
+      '- When the choice is theirs and easier to see than describe — a look, one of a few layouts — put two to four ' +
+        'options in front of them with `offer_choices` rather than listing them in words.',
+      '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
     ].join('\n'),
 
     '## The space',

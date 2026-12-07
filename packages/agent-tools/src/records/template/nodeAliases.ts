@@ -35,6 +35,8 @@ export interface ModelTree {
   mint: () => string;
   /** What the session accepted, as a template with permanent ids and no `$defs`. */
   restore: (accepted: SchemaNode) => SchemaNode;
+  /** The permanent id an alias stands for, or undefined for one this preparation did not hand out. */
+  realId: (alias: string) => string | undefined;
 }
 
 /**
@@ -97,5 +99,10 @@ export function prepareForModel(template: SchemaNode): ModelTree {
     return ensureNodeIds(expanded, undefined, whole);
   };
 
-  return { schema, uses, mint, restore };
+  const realId = (alias: string) => {
+    const real = toReal.get(alias);
+    return real && !real.startsWith('~') ? real : undefined;
+  };
+
+  return { schema, uses, mint, restore, realId };
 }

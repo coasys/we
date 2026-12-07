@@ -88,6 +88,14 @@ function readRecord(record: RecordInput | undefined): { template: SchemaNode; ve
   return { template: template, version: Number(record.properties.version) || 1 };
 }
 
+/**
+ * The permanent id of the node `alias` names in a stored template, as `template_read` numbered it —
+ * for a tool that points at what the model has read. Undefined for an alias the template does not have.
+ */
+export function templateNodeId(record: RecordInput, alias: string): string | undefined {
+  return prepareForModel(readRecord(record).template).realId(alias);
+}
+
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 const readTool: AgentTool = {

@@ -23,7 +23,7 @@
 import type { AgentStep, ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
 
 import { showToolset } from '../session/show';
-import { readArguments, type RecordInput, type RecordToolset } from './toolset';
+import { type Place, readArguments, type RecordInput, type RecordToolset } from './toolset';
 
 /**
  * Something the app can do for the person once the agent has answered — "Show me". It rides on the
@@ -41,11 +41,18 @@ export interface AgentAction {
   label: string;
 }
 
-/** A record a call wrote, so whoever ran the conversation can say what changed. */
+/** A record a call wrote, so whoever ran the conversation can say what changed — and undo it. */
 export interface RecordChange {
   entity: string;
   id: string;
   change: 'created' | 'updated' | 'deleted';
+  /**
+   * For a record that already existed: the values the change replaced, of the fields it wrote, as
+   * they were stored — what an undo writes back. Absent where they were not read.
+   */
+  before?: Record<string, unknown>;
+  /** Where a record was made, when it was not the space: `library`, the person's own. */
+  place?: Place;
 }
 
 export interface SessionTool {
@@ -143,14 +150,19 @@ export function bindRecordToolset(
       const answer = await toolset.call(name, { record, args: rest, author: options.author });
       if (!answer.properties || answer.text.startsWith('Error:')) return { text: answer.text };
       if (answer.create) {
-        const created = await host.create(answer.create.entity, answer.create.place, answer.properties);
+        const { place } = answer.create;
+        const created = await host.create(answer.create.entity, place, answer.properties);
         return {
           text: `${answer.text} Its id is ${created}.`,
-          wrote: [{ entity: answer.create.entity, id: created, change: 'created' }],
+          wrote: [
+            { entity: answer.create.entity, id: created, change: 'created', ...(place === 'library' ? { place } : {}) },
+          ],
         };
       }
+      // What the write replaces, kept so the change can be undone: the fields it writes, as stored.
+      const before = Object.fromEntries(Object.keys(answer.properties).map((key) => [key, record!.properties[key]]));
       await host.write(entity, named!, answer.properties);
-      return { text: answer.text, wrote: [{ entity, id: named!, change: 'updated' }] };
+      return { text: answer.text, wrote: [{ entity, id: named!, change: 'updated', before }] };
     },
   };
 }
