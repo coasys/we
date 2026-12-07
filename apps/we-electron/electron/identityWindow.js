@@ -2,7 +2,9 @@
  * The identity window's life, as the Tauri app's `identity_open` runs it (`apps/we-tauri/src-tauri/src/
  * commands/identity.rs`).
  *
- * The main window may open the window on a step and read public custody state, and nothing else.
+ * The main window may open the window on a step, read public custody state (which takes no step),
+ * and, around its own unlink of this computer, ask custody to delete the master key left behind.
+ * Nothing else.
  * The identity window runs that step and no other, against the custody sidecar. One window at a
  * time: asking again focuses the one open and starts nothing. Closing the window ends the step: an
  * unfinished one is cancelled in custody, and the main window hears how it ended — never a screen.
@@ -50,9 +52,26 @@ export function identityFile(url, dir) {
 
 /** The steps the main window may ask for, as `we_custody::IdentityStep` reads them. */
 function isIdentityStep(step) {
-  if (step?.kind === 'create' || step?.kind === 'add-device') return true;
-  return (step?.kind === 'unlink' || step?.kind === 'revoke') && typeof step.keyId === 'string';
+  if (PLAIN_STEPS.has(step?.kind)) return true;
+  if (step?.kind === 'answer-request') return typeof step.id === 'string';
+  return (
+    (step?.kind === 'unlink' || step?.kind === 'revoke' || step?.kind === 'rename') && typeof step.keyId === 'string'
+  );
 }
+
+/** The steps that name nothing but their kind. */
+const PLAIN_STEPS = new Set([
+  'create',
+  'add-device',
+  'scan-device',
+  'show-code',
+  'take-master',
+  'ask-master',
+  'retry-send',
+  'replace-master',
+  'restore',
+  'remove-master',
+]);
 
 /**
  * `custody()` is the running sidecar's client, or null; it changes when the executor restarts.
@@ -132,6 +151,8 @@ export function createIdentity({ custody, openWindow }) {
 
     publicState: async () => service().call('publicState'),
 
+    forgetUnlinked: async () => service().call('forgetUnlinked'),
+
     /** Starts the step the main window opened this window for. The window cannot choose another. */
     async start() {
       const of = run;
@@ -144,11 +165,17 @@ export function createIdentity({ custody, openWindow }) {
       return shown(of, await ask(of, 'step', { input }));
     },
 
-    /** Cancels the step and closes the window. */
+    /**
+     * Cancels the step and closes the window, once custody says the step ended (`null`). A step that
+     * could not be ended (a new device that had already joined, a cancel the executor did not
+     * confirm) answers the screen to show instead, and the window stays.
+     */
     async cancel() {
       const of = run;
-      await cancelStep(service());
+      const instead = await cancelStep(service());
+      if (instead) return shown(of, instead);
       close(of);
+      return null;
     },
 
     /** Closes the window after the step's last screen. */

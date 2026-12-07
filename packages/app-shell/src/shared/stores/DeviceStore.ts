@@ -1,9 +1,13 @@
 /**
- * DeviceStore — the device keys that speak for the person, and adding, unlinking or revoking one.
+ * DeviceStore — the devices that speak for the person: linking one, naming one, unlinking one,
+ * revoking one, and who keeps the master key; and the 12 words typed back in, to replace the master
+ * key or restore the identity on a computer of none.
  *
- * Reads `IdentityPort.devices` (the device keys the key log lists). Adding and revoking are changes
- * like any other (`IdentityPort.change`): the backend asks the person wherever it keeps the master
- * key, and signs the change there. The device list is read again when one ends.
+ * Reads `IdentityPort.devices` (the device keys the key log lists) and names them from the private
+ * record the custody view carries (`IdentityCustodyView.devices`), with who keeps the master key and
+ * what other devices asked. Everything else is a change like any other (`IdentityPort.change`): the
+ * backend asks the person wherever it keeps the master key, and signs there. The device list is read
+ * again when one ends.
  *
  * And which device serves this session (`IdentityPort.serving`): this computer, or a server the
  * person added by its address and logs in to with this computer's device key. Choosing one starts
@@ -17,16 +21,21 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type IdentityChangeOutcome,
+  MasterKeptError,
   type ServingSessionEnded,
   type ServingView,
   THIS_COMPUTER_ID,
+  UnlinkUncertainError,
 } from '@we/backend-shared';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type DeviceRow, deviceRows } from '../identityRows';
+import { type DeviceRow, deviceRows, lastRotation, type RequestRow, requestRows } from '../identityRows';
 import type { Toasts } from '../toasts';
 import type { IdentitySession, IdentityStore } from './IdentityStore';
+
+/** How unlinking this computer ended: `'uncertain'` when it may have happened though no answer said so. */
+export type UnlinkOutcome = IdentityChangeOutcome | 'uncertain';
 
 /** A device that can serve this session, worded for its row. */
 export interface ServingRow {
@@ -68,18 +77,120 @@ export interface DeviceStore {
   /** The device keys, valid first, this computer at the top. */
   devices: Accessor<DeviceRow[]>;
   devicesLoaded: Accessor<boolean>;
-  /** Add, unlink and revoke can be offered: this computer keeps the master key of the identity. */
+  /**
+   * Linking, naming, unlinking, revoking and answering requests can be offered: this computer keeps the master
+   * key of the identity.
+   */
   canManage: Accessor<boolean>;
+  /** "Show code" can be offered: this computer can join an identity, and speaks for none yet. */
+  canShowCode: Accessor<boolean>;
+  /**
+   * "Ask for master key": a device of the identity that does not keep it, nor has it waiting, and
+   * could open it if it came (not `encMismatch`).
+   */
+  canAskMaster: Accessor<boolean>;
+  /**
+   * "Replace master key" can be offered: a device of the identity, where the custody service takes
+   * the 12 words. It need not keep the master key: replacing it is how a lost holder is shut out.
+   * Offered under `encMismatch` too: the words sign the rotation and the new key is kept here, so
+   * nothing sent to this computer is needed.
+   */
+  canReplaceMaster: Accessor<boolean>;
+  /**
+   * "Restore with recovery phrase" can be offered: this computer can take the words, and speaks for
+   * no identity.
+   */
+  canRestore: Accessor<boolean>;
+  /**
+   * "Remove master key from this computer?" can be asked on sign out: it keeps one, and another
+   * active device is recorded as keeping it too. The custody service refuses to remove the only
+   * copy, so where no other device keeps it, sign out does not ask.
+   */
+  canRemoveMaster: Accessor<boolean>;
+  /**
+   * A master key another device sent waits here: "Accept master key". False while `encMismatch`
+   * holds, since this computer cannot open it then.
+   */
+  masterWaiting: Accessor<boolean>;
+  /**
+   * This computer lost the key that opens what is sent to it: no master key and no device names reach
+   * it until it is revoked from a device that holds the master key and linked again.
+   */
+  encMismatch: Accessor<boolean>;
+  /** A master key meant for another device has not been sent: "Send master key". */
+  masterUnsent: Accessor<boolean>;
+  /** This computer was unlinked and still keeps that identity's master key: "Delete master key". */
+  masterLeft: Accessor<boolean>;
+  /** That delete is running. */
+  deletingMaster: Accessor<boolean>;
+  /** What other devices asked, waiting for an answer from a device that keeps the master key. */
+  requests: Accessor<RequestRow[]>;
   /** Why the last read failed, or empty. */
   error: Accessor<string>;
 
   refresh: () => Promise<void>;
-  /** Adds a device to the identity. */
+  /** Adds a server to the identity, by an offer link it is given. */
   addDevice: () => Promise<IdentityChangeOutcome>;
-  /** Unlinks the device key `keyId`: it signs nothing new, and what it signed before stays valid. */
+  /** Adds a device by the code it shows ("Enter code"). */
+  scanDevice: () => Promise<IdentityChangeOutcome>;
+  /** Shows this computer's code, for a device of the identity to add it. */
+  showCode: () => Promise<IdentityChangeOutcome>;
+  /** Keeps the master key waiting here. */
+  takeMaster: () => Promise<IdentityChangeOutcome>;
+  /** Asks a device that keeps the master key to send it here. */
+  askMaster: () => Promise<IdentityChangeOutcome>;
+  /** Sends again the master key that did not go. */
+  sendMaster: () => Promise<IdentityChangeOutcome>;
+  /**
+   * Deletes the master key left on this unlinked computer. A failure is said in `error` and answers
+   * `'failed'`; a second call while one runs does nothing and answers `'cancelled'`.
+   */
+  deleteMasterKey: () => Promise<IdentityChangeOutcome>;
+  /** Answers the request `id` of another device. */
+  answerRequest: (id: string) => Promise<IdentityChangeOutcome>;
+  /** Names the device `keyId`. */
+  rename: (keyId: string) => Promise<IdentityChangeOutcome>;
+  /**
+   * Unlinks the device key `keyId`: it signs nothing new, and what it signed before stays valid.
+   * Another device's key opens the custody window, where the master key signs it. This computer's own
+   * key needs no master key: this only raises the confirm (`confirmingUnlink`) and answers
+   * `'cancelled'`; `unlinkThisComputer` does it.
+   */
   unlink: (keyId: string) => Promise<IdentityChangeOutcome>;
-  /** Revokes the device key `keyId`, lost or stolen; the person says since when, where they unlock. */
+  /** The confirm for unlinking this computer is up. */
+  confirmingUnlink: Accessor<boolean>;
+  /**
+   * That confirm also warns that the identity's other devices would have no master key to use: this
+   * computer keeps it, and no other active device proves it keeps it (`IdentityCustodyView.anotherCopy`).
+   * One that was only sent it, or whose record entry alone says it keeps it, does not count.
+   */
+  unlinkLeavesNoMaster: Accessor<boolean>;
+  /** Unlinking this computer is running: the confirm stays up, and nothing else on the page should be pressed. */
+  unlinking: Accessor<boolean>;
+  /** Dismisses the confirm; nothing is unlinked. Does nothing once the unlink has been sent. */
+  cancelUnlink: () => void;
+  /**
+   * Unlinks this computer: its key leaves the identity, signed by itself, and this computer is signed
+   * out. A master key kept here is deleted; if only that fails this still answers `'done'`, says so
+   * in `error`, and `masterLeft` offers it again. The session's own identity and the identity are
+   * read again after, so they show the new state. A refusal is said in `error` and answers
+   * `'failed'`; an answer that never came, or a failure that may have come after the unlink was
+   * recorded, is said in `error` as one that may have happened, answers `'uncertain'`, and the
+   * status is read again to show which. A second call while one runs does nothing and answers
+   * `'cancelled'`.
+   */
+  unlinkThisComputer: () => Promise<UnlinkOutcome>;
+  /**
+   * Revokes the device key `keyId`, lost or stolen; the person says since when, where they unlock.
+   * The window offers to replace the master key too.
+   */
   revoke: (keyId: string) => Promise<IdentityChangeOutcome>;
+  /** Replaces the master key from the 12 words; this computer keeps the new one. */
+  replaceMaster: () => Promise<IdentityChangeOutcome>;
+  /** Restores the identity of the 12 words on this computer, locking out the devices picked. */
+  restore: () => Promise<IdentityChangeOutcome>;
+  /** Stops keeping the master key on this computer; refused when it is the only copy. */
+  removeMaster: () => Promise<IdentityChangeOutcome>;
 
   // ── Which device serves this session ──
   /** A server can be added and chosen: the backend logs in to one with this computer's device key. */
@@ -127,6 +238,9 @@ export function createDeviceStore({
   const [raw, setRaw] = signal<DeviceKeyView[]>([]);
   const [devicesLoaded, setDevicesLoaded] = signal(false);
   const [error, setError] = signal('');
+  const [confirmingUnlink, setConfirmingUnlink] = signal(false);
+  const [unlinking, setUnlinking] = signal(false);
+  const [deletingMaster, setDeletingMaster] = signal(false);
 
   // As in the identity store: a reply belongs to the port it was asked of and to the latest read.
   const reads = latest();
@@ -136,6 +250,7 @@ export function createDeviceStore({
       setRaw([]);
       setDevicesLoaded(false);
       setError('');
+      setConfirmingUnlink(false);
     });
   }
 
@@ -178,9 +293,95 @@ export function createDeviceStore({
   });
 
   async function step(run: () => Promise<IdentityChangeOutcome>): Promise<IdentityChangeOutcome> {
+    // One change at a time: while this computer is being unlinked, the key log is moving under every other step.
+    if (unlinking()) return 'cancelled';
     const outcome = await run();
     await refresh();
     return outcome;
+  }
+
+  const encMismatch = () => !!identity.custody()?.encMismatch;
+  // The record's names cannot have been read here then: whatever came is not this computer's to show.
+  const names = () => (encMismatch() ? [] : (identity.custody()?.devices ?? []));
+  const rows = memo(() =>
+    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog())),
+  );
+  // The words go to the custody service, which the `recoveryWords` capability says is here.
+  const words = () => session.identityCapabilities().recoveryWords && identity.canChange();
+  const linking = () => session.identityCapabilities().linkDevice && identity.canChange();
+  const canManage = () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster;
+  const masterWaiting = () => !!identity.custody()?.masterWaiting && !encMismatch();
+  // This computer keeps the master key and no other active device does, so once it leaves, nothing
+  // that is still linked could use that key. Not read from the rows: their `holdsMaster` is any linked
+  // device's to write, so a device in the wrong hands could say it keeps the key and hide that this
+  // computer has the only copy. The custody service counts another copy as "Remove master key" does:
+  // the record, that device's own holder fact and the key log must all say so. A device only sent
+  // the key (`offered`) never counts.
+  const unlinkLeavesNoMaster = () => !!identity.custody()?.holdsMaster && !identity.custody()?.anotherCopy;
+
+  // Another active device is recorded as keeping the master key, not only being sent it: the custody
+  // service removes this computer's copy only then.
+  const anotherKeepsMaster = () =>
+    rows().some((d) => !d.thisDevice && !d.revoked && !d.unlinked && d.holdsMaster === 'yes');
+
+  async function unlinkThisComputer(): Promise<UnlinkOutcome> {
+    const p = port();
+    if (!p) {
+      setConfirmingUnlink(false);
+      return 'failed';
+    }
+    if (unlinking()) return 'cancelled';
+    setUnlinking(true);
+    setError('');
+    let outcome: UnlinkOutcome = 'done';
+    let reason = '';
+    try {
+      await p.unlinkSelf();
+    } catch (e) {
+      // A `MasterKeptError` is an unlink that happened: only the delete after it did not.
+      outcome = e instanceof MasterKeptError ? 'done' : e instanceof UnlinkUncertainError ? 'uncertain' : 'failed';
+      reason = e instanceof Error ? e.message : String(e);
+    }
+    // The reads are the truth about what this computer is now; nothing is guessed here. The identity
+    // store's refresh has the session read its own agent again too: the agent has a new DID, and the
+    // shell compares against it.
+    // An unlink that may have happened is read again for the same reason, and the person tries again
+    // from the row, which stays while the status still lists this computer.
+    // A read that throws must not leave the flag set, or every device button stays disabled.
+    try {
+      if (outcome !== 'failed') {
+        await identity.refresh();
+        await refresh();
+      }
+    } finally {
+      // After the reads, which clear `error` when they succeed: why it failed outlives them.
+      if (reason) setError(reason);
+      setUnlinking(false);
+      setConfirmingUnlink(false);
+    }
+    return outcome;
+  }
+
+  async function deleteMasterKey(): Promise<IdentityChangeOutcome> {
+    const p = port();
+    if (!p?.forgetUnlinked) return 'failed';
+    if (deletingMaster()) return 'cancelled';
+    setDeletingMaster(true);
+    setError('');
+    let reason = '';
+    try {
+      await p.forgetUnlinked();
+    } catch (e) {
+      reason = e instanceof Error ? e.message : String(e);
+    }
+    try {
+      await identity.refresh();
+      await refresh();
+    } finally {
+      if (reason) setError(reason);
+      setDeletingMaster(false);
+    }
+    return reason ? 'failed' : 'done';
   }
 
   // ── Which device serves this session ──
@@ -288,21 +489,61 @@ export function createDeviceStore({
   }
 
   const servers = memo(() => servingRows(serving()));
-
-  const rows = memo(() => deviceRows(raw()));
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
-    canManage: () =>
-      session.identityCapabilities().linkDevice &&
-      identity.canChange() &&
+    canManage,
+    canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
+    canAskMaster: () =>
+      linking() &&
       !!identity.did() &&
-      !!identity.custody()?.holdsMaster,
+      !!identity.keyId() &&
+      !identity.thisDeviceRevoked() &&
+      !identity.thisDeviceUnlinked() &&
+      !identity.custody()?.holdsMaster &&
+      !masterWaiting() &&
+      !encMismatch(),
+    canReplaceMaster: () => words() && !!identity.did() && !!identity.keyId() && !identity.thisDeviceRevoked(),
+    canRestore: () => words() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
+    canRemoveMaster: () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster && anotherKeepsMaster(),
+    masterWaiting,
+    encMismatch,
+    requests: memo(() =>
+      canManage() ? requestRows(identity.custody()?.requests ?? [], names(), identity.keyId() || null) : [],
+    ),
     error,
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
-    unlink: (keyId: string) => step(() => identity.open({ kind: 'unlink', keyId })),
+    scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
+    showCode: () => step(() => identity.open({ kind: 'show-code' })),
+    takeMaster: () => step(() => identity.open({ kind: 'take-master' })),
+    sendMaster: () => step(() => identity.open({ kind: 'retry-send' })),
+    masterUnsent: () => !!identity.custody()?.unsent,
+    masterLeft: () => !!identity.custody()?.masterLeft,
+    deletingMaster,
+    deleteMasterKey,
+    askMaster: () => step(() => identity.open({ kind: 'ask-master' })),
+    answerRequest: (id: string) => step(() => identity.open({ kind: 'answer-request', id })),
+    rename: (keyId: string) => step(() => identity.open({ kind: 'rename', keyId })),
+    unlink: async (keyId: string) => {
+      if (rows().some((d) => d.keyId === keyId && d.thisDevice)) {
+        // Not again while it runs: the confirm is already up, and one unlink is all there is.
+        if (!unlinking()) setConfirmingUnlink(true);
+        return 'cancelled';
+      }
+      return step(() => identity.open({ kind: 'unlink', keyId }));
+    },
+    confirmingUnlink,
+    unlinkLeavesNoMaster,
+    unlinking,
+    cancelUnlink: () => {
+      if (!unlinking()) setConfirmingUnlink(false);
+    },
+    unlinkThisComputer,
     revoke: (keyId: string) => step(() => identity.open({ kind: 'revoke', keyId })),
+    replaceMaster: () => step(() => identity.open({ kind: 'replace-master' })),
+    restore: () => step(() => identity.open({ kind: 'restore' })),
+    removeMaster: () => step(() => identity.open({ kind: 'remove-master' })),
     canSwitch,
     servers,
     servingRole: () => serving()?.role ?? '',

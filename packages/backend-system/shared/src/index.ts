@@ -296,7 +296,7 @@ export type {
   Proposal,
 } from './workflows';
 export type { CallPort, CallSessionOptions } from './call';
-export { NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID } from './identity';
+export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
@@ -328,6 +328,8 @@ export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
 export type { PersonPort } from './persons';
 export type {
   DeviceKeyView,
+  DeviceNameView,
+  DeviceRequestView,
   IdentityCapabilities,
   IdentityChange,
   IdentityChangeOutcome,

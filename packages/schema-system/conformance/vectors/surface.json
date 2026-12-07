@@ -2768,6 +2768,12 @@
     "identityStore.keyId": {
       "wiring": true
     },
+    "identityStore.thisDeviceRevoked": {
+      "wiring": true
+    },
+    "identityStore.thisDeviceUnlinked": {
+      "wiring": true
+    },
     "identityStore.keyLog": {
       "group": "keys",
       "kind": "state"
@@ -2784,6 +2790,10 @@
       "wiring": true
     },
     "identityStore.custody": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "identityStore.pending": {
       "group": "keys",
       "kind": "state"
     },
@@ -2829,6 +2839,50 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.canShowCode": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canAskMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canReplaceMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canRestore": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canRemoveMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.masterWaiting": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.encMismatch": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.masterUnsent": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.masterLeft": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.deletingMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.requests": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.error": {
       "group": "devices",
       "kind": "state"
@@ -2840,11 +2894,76 @@
       "group": "devices",
       "kind": "action"
     },
+    "deviceStore.scanDevice": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.showCode": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.takeMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.askMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.sendMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.deleteMasterKey": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.answerRequest": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.rename": {
+      "group": "devices",
+      "kind": "action"
+    },
     "deviceStore.unlink": {
       "group": "devices",
       "kind": "action"
     },
+    "deviceStore.confirmingUnlink": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.unlinkLeavesNoMaster": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.unlinking": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.cancelUnlink": {
+      "group": "devices",
+      "kind": "action",
+      "ambient": true
+    },
+    "deviceStore.unlinkThisComputer": {
+      "group": "devices",
+      "kind": "action"
+    },
     "deviceStore.revoke": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.replaceMaster": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.restore": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.removeMaster": {
       "group": "devices",
       "kind": "action"
     },
