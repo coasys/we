@@ -20,12 +20,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { type AgentConversationResult, runAssistant } from '@we/agent-tools';
+import { type AgentConversationResult, type RecordChange, runAssistant } from '@we/agent-tools';
 import { createAd4mLanguageModelPort } from '@we/backend-ad4m';
 import type { ConversationTurn } from '@we/backend-shared';
 import { runOperation } from '@we/entities';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
+import { describeUndo, undoChanges } from '../../src/shared/assistant/undo';
 import { PERSONAS } from './personas';
 import { blankSlateSpace, ME } from './space';
 
@@ -122,6 +123,8 @@ for (const model of models) {
       it(persona.id, async () => {
         const space = await blankSlateSpace(persona.who);
         const history: ConversationTurn[] = [];
+        // What each turn changed, newest last, for "undo that" — as the app keeps it per reply.
+        const changed: RecordChange[][] = [];
 
         for (const [index, turn] of persona.turns.entries()) {
           const base = { model, persona: persona.id, turn: index, say: turn.say, stretch: !!turn.stretch };
@@ -169,10 +172,31 @@ for (const model of models) {
               actions: [{ name: 'open_space_settings', description: 'Opens the space’s settings.' }],
               invoke: () => Promise.resolve('The settings are open.'),
             },
+            // No screen: whatever is pointed at counts as found, and the first card is picked.
+            point: {
+              targets: [{ name: 'space_settings_button', description: 'The button that opens the space’s settings.' }],
+              template: { recordId: space.templateRecordId, records: space.records },
+              point: () => Promise.resolve('It is lit up on their screen.'),
+            },
+            choices: { choose: () => Promise.resolve(0) },
+            undo: {
+              undoLast: async () => {
+                const last = changed.pop();
+                if (!last) return 'No earlier reply changed anything that can be undone.';
+                const undone = await undoChanges(last, {
+                  space: space.dataset,
+                  library: null,
+                  invoker: ME,
+                  operations: { invoke: (name, args, options) => runOperation(name, args ?? {}, options as never) },
+                });
+                return describeUndo(undone);
+              },
+            },
             may: { template: true, theme: true, models: true },
             confirm: () => Promise.resolve(true),
           });
           history.push({ role: 'user', text: request }, { role: 'assistant', text: result.text });
+          if (result.wrote.length) changed.push(result.wrote);
 
           const after = await space.snapshot({ tools: result.toolCalls.map((c) => c.name), reply: result.text });
           const failed = turn.checks.filter((check) => !check.holds(after)).map((check) => check.says);

@@ -1792,7 +1792,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     read and press (a rail button, an "Ask the assistant" link) — the same as the chat's. Everything
     about the conversation itself is the panel's: a template that could send to it could make the
     assistant act as whoever is looking, and one that could answer its questions could say yes for
-    them.
+    them. The same goes for its spotlight, its choices and its undo: a pick or an undo is the
+    person's answer, and a template that could give it could choose for them.
   */
   assistantStore: {
     assistantOpen: state('navigation'),
@@ -1807,6 +1808,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     answerConfirm: WIRING,
     actionsOf: WIRING,
     runAction: WIRING,
+    pointing: WIRING,
+    pointingFound: WIRING,
+    dismissPointing: WIRING,
+    pendingChoice: WIRING,
+    previewChoice: WIRING,
+    pickChoice: WIRING,
+    undoState: WIRING,
+    undoReply: WIRING,
   },
   chatStore: {
     sheet: WIRING,

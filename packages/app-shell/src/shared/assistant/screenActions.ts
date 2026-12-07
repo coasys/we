@@ -6,12 +6,26 @@
  * gains no reach a template lacks; it can take somebody to the place it is talking about. Nothing
  * here writes: a change to the space goes through the assistant's own tools, under the space's rules.
  */
-import type { UiToolsetOptions } from '@we/agent-tools';
+import type { PointTarget, UiToolsetOptions } from '@we/agent-tools';
 
 import type { EditorStore } from '../stores/EditorStore';
 import { SPACE_SETTINGS_SECTIONS } from '../stores/shell/views';
 import type { ShellStore } from '../stores/ShellStore';
 import type { SpaceStore } from '../stores/SpaceStore';
+
+/**
+ * The parts of the host's screen the assistant may point at by name (`point_at`). Each is a node a
+ * rail names with its `key`, which the renderer stamps on the page; the spotlight finds it by that
+ * (`AssistantSpotlight.tsx`). A layout's own nodes need no entry: they are pointed at by id.
+ */
+export const ASSISTANT_POINT_TARGETS: PointTarget[] = [
+  {
+    name: 'space_settings_button',
+    description:
+      'The button in the rail that opens the space’s settings: its name and picture, people and what they may do, its look, features and workflows.',
+  },
+  { name: 'assistant_button', description: 'The button in the rail that opens and closes this conversation.' },
+];
 
 export interface ScreenActionDeps {
   shellStore: Pick<ShellStore, 'openSpaceSettings'>;
