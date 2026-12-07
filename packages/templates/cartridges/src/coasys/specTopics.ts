@@ -70,4 +70,23 @@ export const TOPICS: Topic[] = [
     icon: 'brackets-curly',
     about: ['p:records', 'p:query', 'p:operations', 'p:policy', 'p:authorship', 'p:workflows', 'p:bridges'],
   }),
+  /*
+    The waist and the two ways to it: the core, each side's binding of it, and the contract each side
+    is plugged into through.
+  */
+  topic('both-paths.md', {
+    key: 'topic:both-paths',
+    label: 'Why neutral',
+    icon: 'hourglass',
+    about: [
+      'p:records',
+      'p:query',
+      'p:we:manifest',
+      'p:we:query',
+      'p:we:backend',
+      'p:coasys:07',
+      'p:ad4m:model-query',
+      'p:ad4m:languages',
+    ],
+  }),
 ];

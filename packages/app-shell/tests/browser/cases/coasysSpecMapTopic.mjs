@@ -94,5 +94,23 @@ export async function check({ evaluate, pressAt, screenshot }) {
     if (!(after[near] >= 0.99)) problems.push(`${near} faded, though the topic is about it: ${after[near]}`);
   for (const far of ['Host contracts', 'Model query', 'Query IR', '7. Subject Classes'])
     if (!(after[far] < 0.5)) problems.push(`${far} not faded, though the topic is not about it: ${after[far]}`);
+
+  // The second topic, from its own button: the other document, and the waist with both sides' ways to it.
+  const second = await evaluate(
+    `(${all.toString()})().filter((el) => el.tagName === 'WE-BUTTON' && el.textContent.trim() === 'Why neutral').map((el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })[0] ?? null`,
+  );
+  if (!second) return [...problems, 'no Why neutral button above the map'];
+  await pressAt(second.x, second.y);
+  await wait(800);
+  await screenshot?.('coasys-spec-map-topic-neutral');
+  const opened = await evaluate(
+    `(${all.toString()})().some((el) => el.tagName === 'WE-TEXT' && el.textContent.trim() === 'Many apps, many backends: why WE stays backend-neutral')`,
+  );
+  if (!opened) problems.push('Why neutral does not open its own document');
+  const waist = await evaluate(cards);
+  for (const near of ['Records', 'Query', 'Backend contract', 'Language interface', 'Model query', 'Query IR'])
+    if (!(waist[near] >= 0.99)) problems.push(`${near} faded, though Why neutral is about it: ${waist[near]}`);
+  for (const far of ['Policy', 'Templates', 'Flows'])
+    if (!(waist[far] < 0.5)) problems.push(`${far} not faded, though Why neutral is not about it: ${waist[far]}`);
   return problems;
 }

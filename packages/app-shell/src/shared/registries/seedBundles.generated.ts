@@ -34507,7 +34507,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 840,
                   y: 80,
-                  near: '|p:records|p:query|builds-on:p:query>p:records|p:operations|builds-on:p:operations>p:records|p:policy|builds-on:p:policy>p:records|p:authorship|builds-on:p:authorship>p:records|p:we:manifest|implements:p:we:manifest>p:records|p:coasys:07|implements:p:coasys:07>p:records|topic:json-syntax|',
+                  near: '|p:records|p:query|builds-on:p:query>p:records|p:operations|builds-on:p:operations>p:records|p:policy|builds-on:p:policy>p:records|p:authorship|builds-on:p:authorship>p:records|p:we:manifest|implements:p:we:manifest>p:records|p:coasys:07|implements:p:coasys:07>p:records|topic:json-syntax|topic:both-paths|',
                 },
               },
               {
@@ -34523,7 +34523,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 840,
                   y: 190,
-                  near: '|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|topic:json-syntax|',
+                  near: '|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|topic:json-syntax|topic:both-paths|',
                 },
               },
               {
@@ -34631,7 +34631,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 240,
                   y: 668,
-                  near: '|p:we:manifest|p:we:bundles|builds-on:p:we:bundles>p:we:manifest|p:we:modules|builds-on:p:we:modules>p:we:manifest|p:records|implements:p:we:manifest>p:records|p:we:backend|implements:p:we:backend>p:we:manifest|',
+                  near: '|p:we:manifest|p:we:bundles|builds-on:p:we:bundles>p:we:manifest|p:we:modules|builds-on:p:we:modules>p:we:manifest|p:records|implements:p:we:manifest>p:records|p:we:backend|implements:p:we:backend>p:we:manifest|topic:both-paths|',
                 },
               },
               {
@@ -34647,7 +34647,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 500,
                   y: 668,
-                  near: '|p:we:query|p:template|builds-on:p:template>p:we:query|p:query|implements:p:we:query>p:query|p:we:backend|implements:p:we:backend>p:we:query|',
+                  near: '|p:we:query|p:template|builds-on:p:template>p:we:query|p:query|implements:p:we:query>p:query|p:we:backend|implements:p:we:backend>p:we:query|topic:both-paths|',
                 },
               },
               {
@@ -34807,7 +34807,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 500,
                   y: 1218,
-                  near: '|p:we:backend|p:we:manifest|implements:p:we:backend>p:we:manifest|p:we:query|implements:p:we:backend>p:we:query|p:bridges|implements:p:we:backend>p:bridges|p:we:policy|implements:p:we:backend>p:we:policy|p:we:operations|implements:p:we:backend>p:we:operations|p:we:task-flows|implements:p:we:backend>p:we:task-flows|',
+                  near: '|p:we:backend|p:we:manifest|implements:p:we:backend>p:we:manifest|p:we:query|implements:p:we:backend>p:we:query|p:bridges|implements:p:we:backend>p:bridges|p:we:policy|implements:p:we:backend>p:we:policy|p:we:operations|implements:p:we:backend>p:we:operations|p:we:task-flows|implements:p:we:backend>p:we:task-flows|topic:both-paths|',
                 },
               },
               {
@@ -34973,7 +34973,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 1180,
                   y: 1108,
-                  near: '|p:coasys:07|p:ad4m:sdna|builds-on:p:ad4m:sdna>p:coasys:07|p:operations|implements:p:coasys:07>p:operations|p:records|implements:p:coasys:07>p:records|p:ad4m:model-query|builds-on:p:ad4m:model-query>p:coasys:07|p:ad4m:flows|builds-on:p:ad4m:flows>p:coasys:07|p:coasys:06|builds-on:p:coasys:07>p:coasys:06|',
+                  near: '|p:coasys:07|p:ad4m:sdna|builds-on:p:ad4m:sdna>p:coasys:07|p:operations|implements:p:coasys:07>p:operations|p:records|implements:p:coasys:07>p:records|p:ad4m:model-query|builds-on:p:ad4m:model-query>p:coasys:07|p:ad4m:flows|builds-on:p:ad4m:flows>p:coasys:07|p:coasys:06|builds-on:p:coasys:07>p:coasys:06|topic:both-paths|',
                 },
               },
               {
@@ -35005,7 +35005,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 1180,
                   y: 1218,
-                  near: '|p:ad4m:model-query|p:query|implements:p:ad4m:model-query>p:query|p:coasys:07|builds-on:p:ad4m:model-query>p:coasys:07|p:coasys:06|builds-on:p:ad4m:model-query>p:coasys:06|p:ad4m:flows|builds-on:p:ad4m:flows>p:ad4m:model-query|',
+                  near: '|p:ad4m:model-query|p:query|implements:p:ad4m:model-query>p:query|p:coasys:07|builds-on:p:ad4m:model-query>p:coasys:07|p:coasys:06|builds-on:p:ad4m:model-query>p:coasys:06|p:ad4m:flows|builds-on:p:ad4m:flows>p:ad4m:model-query|topic:both-paths|',
                 },
               },
               {
@@ -35021,7 +35021,7 @@ export const seedBundles: Bundle[] = [
                   new: false,
                   x: 1440,
                   y: 1218,
-                  near: '|p:ad4m:languages|p:bridges|implements:p:ad4m:languages>p:bridges|p:coasys:10|implements:p:ad4m:languages>p:coasys:10|',
+                  near: '|p:ad4m:languages|p:bridges|implements:p:ad4m:languages>p:bridges|p:coasys:10|implements:p:ad4m:languages>p:coasys:10|topic:both-paths|',
                 },
               },
               {
@@ -35091,7 +35091,7 @@ export const seedBundles: Bundle[] = [
                   key: 'builds-on:p:query>p:records',
                   from: 'p:query',
                   to: 'p:records',
-                  topics: '|topic:json-syntax|',
+                  topics: '|topic:json-syntax|topic:both-paths|',
                 },
               },
               {
@@ -35286,13 +35286,23 @@ export const seedBundles: Bundle[] = [
                 source: 'p:we:manifest',
                 target: 'p:records',
                 type: 'implements',
-                data: { key: 'implements:p:we:manifest>p:records', from: 'p:we:manifest', to: 'p:records' },
+                data: {
+                  key: 'implements:p:we:manifest>p:records',
+                  from: 'p:we:manifest',
+                  to: 'p:records',
+                  topics: '|topic:both-paths|',
+                },
               },
               {
                 source: 'p:we:query',
                 target: 'p:query',
                 type: 'implements',
-                data: { key: 'implements:p:we:query>p:query', from: 'p:we:query', to: 'p:query' },
+                data: {
+                  key: 'implements:p:we:query>p:query',
+                  from: 'p:we:query',
+                  to: 'p:query',
+                  topics: '|topic:both-paths|',
+                },
               },
               {
                 source: 'p:we:operations',
@@ -35322,13 +35332,23 @@ export const seedBundles: Bundle[] = [
                 source: 'p:coasys:07',
                 target: 'p:records',
                 type: 'implements',
-                data: { key: 'implements:p:coasys:07>p:records', from: 'p:coasys:07', to: 'p:records' },
+                data: {
+                  key: 'implements:p:coasys:07>p:records',
+                  from: 'p:coasys:07',
+                  to: 'p:records',
+                  topics: '|topic:both-paths|',
+                },
               },
               {
                 source: 'p:ad4m:model-query',
                 target: 'p:query',
                 type: 'implements',
-                data: { key: 'implements:p:ad4m:model-query>p:query', from: 'p:ad4m:model-query', to: 'p:query' },
+                data: {
+                  key: 'implements:p:ad4m:model-query>p:query',
+                  from: 'p:ad4m:model-query',
+                  to: 'p:query',
+                  topics: '|topic:both-paths|',
+                },
               },
               {
                 source: 'p:ad4m:model-query',
@@ -35338,6 +35358,7 @@ export const seedBundles: Bundle[] = [
                   key: 'builds-on:p:ad4m:model-query>p:coasys:07',
                   from: 'p:ad4m:model-query',
                   to: 'p:coasys:07',
+                  topics: '|topic:both-paths|',
                 },
               },
               {
@@ -35370,13 +35391,23 @@ export const seedBundles: Bundle[] = [
                 source: 'p:we:backend',
                 target: 'p:we:manifest',
                 type: 'implements',
-                data: { key: 'implements:p:we:backend>p:we:manifest', from: 'p:we:backend', to: 'p:we:manifest' },
+                data: {
+                  key: 'implements:p:we:backend>p:we:manifest',
+                  from: 'p:we:backend',
+                  to: 'p:we:manifest',
+                  topics: '|topic:both-paths|',
+                },
               },
               {
                 source: 'p:we:backend',
                 target: 'p:we:query',
                 type: 'implements',
-                data: { key: 'implements:p:we:backend>p:we:query', from: 'p:we:backend', to: 'p:we:query' },
+                data: {
+                  key: 'implements:p:we:backend>p:we:query',
+                  from: 'p:we:backend',
+                  to: 'p:we:query',
+                  topics: '|topic:both-paths|',
+                },
               },
               {
                 source: 'p:we:backend',
@@ -38507,6 +38538,42 @@ export const seedBundles: Bundle[] = [
                   },
                 ],
               },
+              {
+                key: 'topic:both-paths',
+                kind: 'topic',
+                title: 'Many apps, many backends: why WE stays backend-neutral',
+                context: 'Topic',
+                status: '',
+                summary: '',
+                url: '',
+                buildsOn: [],
+                usedBy: [],
+                ends: [],
+                examples: [],
+                why: '',
+                backends: '',
+                instances: '',
+                parts: '',
+                implements: [],
+                implementedBy: [],
+                blocks: [
+                  {
+                    kind: 'text',
+                    markdown:
+                      "There is a simpler arrangement than the one on this map: make WE an AD4M app and nothing else, and let AD4M's specs be the specs for everything. One runtime, one data model, one set of specs, and less to keep in step. This page sets out why the map proposes something else, and why it is better for AD4M as well as for WE.\n\nIn short: AD4M is a place many apps can connect to, and WE is a place many backends can connect to. The neutral core specs, Records and Query, are the narrow waist between the two. Data written through one path reads the same through the other, so a project can come in through whichever path suits it, and move later without starting again.\n\n## The shape: an hourglass",
+                  },
+                  {
+                    kind: 'code',
+                    language: '',
+                    code: '   apps      WE   AD4M apps   a semantic browser   …\n               \\       |          |               /\n   waist        Records · Query  (+ shared specs)\n               /       |          |               \\\n   backends  AD4M   a SQL store   Holochain   NextGraph …',
+                  },
+                  {
+                    kind: 'text',
+                    markdown:
+                      "The internet works this way: many applications and many networks, with one small protocol in the middle that both sides speak. So does the web, with many browsers and many servers meeting in HTTP and HTML, and code editors, which meet many programming languages in one protocol (LSP). In each case a small shared middle turns N times M pairs of integrations into N plus M implementations, and lets either side grow without asking the other.\n\nTwo things follow for us:\n\n- **AD4M is a backend under the waist,** and the one that does the most: identity, signed data, peer-to-peer sync, neighbourhoods, social DNA. Apps built for AD4M keep talking to it through its own client, which is richer than the waist and always will be.\n- **WE is an app above the waist,** and the one that does the most there: templates, themes, modules, bundles, spaces and the tools to build them. Backends connect to it through its backend contract, which every backend proves against the same conformance suite.\n\nThe waist is deliberately thin. It holds only what every app and every backend means the same way: what a record and a record type are, and how data is asked for. Everything else stays where it is richest.\n\n## Two valid paths\n\nA project that wants to join this ecosystem has two ways in. Neither is a fallback.\n\n### Through AD4M\n\nThe project builds an AD4M app, or connects its storage or network as an AD4M Language.\n\nWhat it gains:\n\n- agent identity, keys and signed provenance on every write, without building any of it;\n- peer-to-peer neighbourhoods, kept in sync without a server;\n- social DNA: shapes, flows and, once built, governance judged by every peer;\n- every other AD4M app, working on the same data;\n- WE as well, since WE runs on AD4M.\n\nWhat it costs:\n\n- every user needs an AD4M executor, their own or a hosted one: a separate runtime with its own install and upgrades;\n- its data takes AD4M's form: links in perspectives, with AD4M's encoding;\n- a system that already has its own storage, identity or network has to be wrapped as a Language, and its own guarantees sit underneath AD4M's rather than beside them.\n\n### Directly into WE\n\nThe project implements WE's backend contract, which for its data means Records and Query, and passes the conformance suite.\n\nWhat it gains:\n\n- WE's whole app layer on its existing storage: spaces, templates, themes, modules, bundles and AI tools;\n- no new runtime: its database, service or network stays as it is, with its own hosting, identity and operations;\n- a small, testable contract: a SQL backend and a Holochain backend each pass the suite today;\n- data that already means what AD4M's data means, through the same core specs, so it can be bridged or moved later.\n\nWhat it costs:\n\n- AD4M's agent-centric guarantees, unless its own system has them: no signed provenance, no peer-to-peer neighbourhoods, and, once AD4M's governance is built, no policy judged on every replica;\n- WE's rules are only as strong as the backend under them; where a backend cannot enforce a policy, WE checks it in its own client, which holds only while every writer runs WE;\n- other AD4M apps do not see its data unless it is bridged in.\n\n### Who would choose which\n\n| A project that…                                                    | Would likely choose      |\n| ------------------------------------------------------------------ | ------------------------ |\n| wants communities to own their data with no server in the middle   | AD4M                     |\n| wants signed, attributable data and peer-to-peer sync from day one | AD4M                     |\n| wants its data shared with other agent-centric apps                | AD4M                     |\n| already runs a database or a hosted service its users trust        | WE directly              |\n| has a network of its own (Holochain, NextGraph, Solid, ATProto)    | WE directly, or a bridge |\n| must keep data in one place for legal or institutional reasons     | WE directly              |\n| wants a quick local or in-browser start, with no install           | WE directly, then AD4M   |\n\nThe last row matters most. Many communities will not start with a peer-to-peer runtime: they start where they are. A neutral WE lets them start there and still be on the path to AD4M.\n\n## How the two paths help each other\n\n**WE is an on-ramp to AD4M.** A community that starts on a hosted database uses the same record types, queries and templates it would use on AD4M. Moving to AD4M later is a move of data, not a rewrite of its app. If WE only ran on AD4M, the executor would be the price of trying WE at all, and many would never try.\n\n**Two implementations make the specs real.** A spec with one implementation describes that implementation, quirks included. W3C asks for two independent implementations before a specification becomes a standard for exactly this reason. Every backend that passes WE's suite tests the same core AD4M implements, so ambiguities show up as failing tests rather than as surprises years later.\n\n**AD4M gains apps it would not otherwise reach.** Through the waist, any app that speaks Records and Query can use an AD4M node, not only apps written against AD4M's client. A semantic browser, an analytics tool or another project's app could read and write AD4M neighbourhoods without learning AD4M.\n\n**Each side feeds the core what it does best.** AD4M brings provenance, signatures and agent identity, which is what Verifiable authorship is about, and its Signed Expression already meets it. WE brings record types, operations and policy as people author them. The core grows from both, and neither project's quirks become everyone's.\n\n**A connector is written once.** Bridges map another system's data into records. A bridge written for ATProto, a database or a Holochain app runs on both sides, instead of each project connecting the same system its own way.\n\n**Neither blocks the other.** WE can ship a feature without waiting for an AD4M release, and AD4M can change its internals without breaking WE, as long as both still pass the core's tests. Today WE pins AD4M by exact commit, so changes on the two sides have to be paired by hand.\n\n**The living web stays a web.** Partners who will not adopt the AD4M runtime, such as funded European stacks built on NextGraph or communities on ATProto, can still adopt the specs and WE. Every one of them that does is a step towards the ideas AD4M stands for, rather than a competitor to them.\n\n## The case for merging, and the answer to it\n\nThe case for making WE an AD4M app is real:\n\n- **Fewer layers.** One runtime and one data model are simpler to build, explain and maintain, and the team is small.\n- **AD4M already varies what sits underneath.** Languages let AD4M run over Holochain, IPFS and others, so WE gets that variety through AD4M without a second layer.\n- **A neutral layer can sink to the lowest common denominator,** giving up what makes AD4M distinctive.\n\nThe answers:\n\n- **Languages vary the storage and transport, not the node.** Every path still runs through one executor, one perspective model and one rule engine. A web that depends on a single implementation of its runtime is a platform, not a web.\n- **The cost is mostly paid.** WE's backend contract exists, AD4M is one backend behind it, and other backends already pass the suite. Merging would undo a separation that works.\n- **The waist is thin on purpose.** It holds only what both mean the same way. Everything distinctive about AD4M stays in AD4M, and the shared specs are levels a backend says it supports, not a floor everyone sinks to.\n- **AD4M stays first.** It is WE's default and best-supported backend, and the one the core is most closely modelled on. Being neutral is about who can implement the specs, not about WE preferring anyone else.\n\n## What this asks of each project\n\n- **Of the specs:** keep the waist thin, give it test vectors both sides run, and have a home both projects own, rather than one project's repository.\n- **Of AD4M:** make its model query a binding of Query and its subject classes a binding of Records, and run the core's tests. AD4M's own richer client stays as it is.\n- **Of WE:** keep the backend contract the only way WE reaches a backend, say for every feature how strong it is with each backend, and keep AD4M as the backend everything is tried on first.",
+                  },
+                ],
+              },
             ],
           },
         },
@@ -38542,6 +38609,15 @@ export const seedBundles: Bundle[] = [
                       onClick: { $setLocal: 'selected', value: 'topic:json-syntax' },
                     },
                     children: [{ type: 'we-icon', props: { name: 'brackets-curly' } }, 'Why JSON'],
+                  },
+                  {
+                    type: 'we-button',
+                    props: {
+                      variant: { $: "local.selected == 'topic:both-paths' ? 'solid' : 'soft'" },
+                      size: 'sm',
+                      onClick: { $setLocal: 'selected', value: 'topic:both-paths' },
+                    },
+                    children: [{ type: 'we-icon', props: { name: 'hourglass' } }, 'Why neutral'],
                   },
                 ],
               },
