@@ -10648,6 +10648,32 @@ mod tests {
         assert!(!public_state_on(Some(&executor), &vault).await.master_left);
     }
 
+    /// A rotation here staged a key and did not promote it (its promote failed) before the
+    /// unlink: the staged key goes with the kept one.
+    #[tokio::test]
+    async fn a_self_unlink_deletes_a_staged_master_key_too() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        Vault::stage_master(
+            &vault.unlocking(None),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xb; 16]),
+        )
+        .unwrap();
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (false, false, 0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+        assert!(!vault
+            .store()
+            .contains(&crate::store::staged_name(&scid))
+            .unwrap());
+    }
+
     #[tokio::test]
     async fn a_master_key_that_cannot_be_deleted_stays_offered_for_deleting() {
         let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));

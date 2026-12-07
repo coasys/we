@@ -573,7 +573,8 @@ asks custody to delete the master key kept here, with `forgetUnlinked`, twice:
    unlinks nothing.
 2. **After it**: for each noted key whose identity the executor no longer speaks for, custody reads
    that identity's key log, and only if the log shows the key unlinked or revoked deletes the
-   identity's master key, this computer's custody enc key, its retry-list entries and then the note.
+   identity's master key, a key a rotation staged beside it, this computer's custody enc key, its
+   retry-list entries and then the note.
 
 A delete that fails, or an unlink whose publish was not seen yet, leaves the note. `publicState`
 then says `masterLeft` once the log shows the key ended, and Settings offers "Delete master key",

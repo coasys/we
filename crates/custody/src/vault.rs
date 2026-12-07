@@ -90,7 +90,9 @@ impl DesktopVault {
     }
 
     /// Deletes what this computer holds of the identity `left` has left: that key's enc key, the
-    /// master-key pushes waiting to be sent, then the master key itself, and with all gone the note.
+    /// master-key pushes waiting to be sent, then the master key itself and a key a rotation staged
+    /// beside it, and with all gone the note. A staged key left behind would be a current master
+    /// key on a computer that keeps nothing able to promote or discard it.
     /// Needs no unlock. What fails leaves the note, so it can be asked again; what is already gone
     /// is no failure.
     ///
@@ -106,13 +108,14 @@ impl DesktopVault {
                     self.pending.push_done(&push)?;
                 }
             }
-            {
-                let mut folder = self.pending.exclusive()?;
-                // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
-                folder.bump_epoch(&left.scid)?;
-                folder.drop_holder_fact(&left.scid)?;
-            }
+            // Held until both items are gone, as for every other write of a master slot.
+            let mut folder = self.pending.exclusive()?;
+            // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
+            folder.bump_epoch(&left.scid)?;
+            folder.drop_holder_fact(&left.scid)?;
+            self.store.delete(&staged_name(&left.scid))?;
             self.store.delete(&item_name(&left.scid))?;
+            drop(folder);
         } else {
             log::info!("custody: a master key kept since an identity was left stays");
         }
