@@ -898,14 +898,42 @@ export const specMapPage: TemplateSchema & { id: string } = {
   },
   props: { width: '100%', height: '100%', bg: 'page' },
   children: [
-    header,
+    /*
+      The same gate as the rail's entry, here as well: the rail only hides the way in, and a template
+      can still open this page by its id. Checked as it draws, so an open map goes too when developer
+      tools are turned off.
+    */
     {
-      type: 'Row',
-      props: { width: '100%', flex: '1', minHeight: '0' },
-      children: [
-        { type: 'Column', props: { flex: '1', height: '100%', position: 'relative' }, children: [graph] },
-        panel,
-      ],
+      type: '$if',
+      props: {
+        condition: { $: 'sessionStore.devTools' },
+        then: {
+          type: 'Column',
+          props: { width: '100%', height: '100%' },
+          children: [
+            header,
+            {
+              type: 'Row',
+              props: { width: '100%', flex: '1', minHeight: '0' },
+              children: [
+                { type: 'Column', props: { flex: '1', height: '100%', position: 'relative' }, children: [graph] },
+                panel,
+              ],
+            },
+          ],
+        },
+        else: {
+          type: 'Column',
+          props: { width: '100%', height: '100%', ax: 'center', ay: 'center', p: '500' },
+          children: [
+            {
+              type: 'we-text',
+              props: { color: 'text-muted' },
+              children: ['The spec family map shows while developer tools are on, in Settings → Developer.'],
+            },
+          ],
+        },
+      },
     },
   ],
 };

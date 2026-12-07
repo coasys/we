@@ -8,11 +8,20 @@ import { describe, expect, it } from 'vitest';
 
 import { CARD_EXAMPLES, EXAMPLE_WIDTH, SPEC_EXAMPLES } from './specExamples.ts';
 import { SPEC_FAMILIES } from './specFamilies.ts';
-import { MAP } from './specMap.ts';
+import { MAP, specMapPage } from './specMap.ts';
 import { PROPOSED_ARRANGEMENT, PROPOSED_CARDS, PROPOSED_LINES } from './specProposal.ts';
 import { readTopic, TOPICS } from './specTopics.ts';
 
 describe('the spec map', () => {
+  it('draws the map only while developer tools are on, however the page was opened', () => {
+    const [gate, ...rest] = specMapPage.children ?? [];
+    expect(rest).toEqual([]);
+    expect(gate).toMatchObject({ type: '$if', props: { condition: { $: 'sessionStore.devTools' } } });
+    const { then, else: otherwise } = (gate as { props: { then: unknown; else: unknown } }).props;
+    expect(JSON.stringify(then)).toContain('"type":"GraphView"');
+    expect(JSON.stringify(otherwise)).not.toContain('"type":"GraphView"');
+  });
+
   it('resolves every dependency, overlap and standard a family names', () => {
     const keys = new Set(SPEC_FAMILIES.flatMap((f) => f.specs.map((s) => `${f.id}:${s.id}`)));
     const problems: string[] = [];
