@@ -86,9 +86,10 @@ export const SPEC_EXAMPLES: Record<string, SpecExample[]> = {
     {
       label: 'What it means, in SPARQL (the annex, simplified)',
       language: 'sparql',
-      code: `SELECT ?r WHERE {
+      code: `SELECT ?r ?assignee WHERE {
   ?r rdf:type/rdfs:subClassOf* tasks:Task .
   OPTIONAL { ?r dcterms:created ?t }
+  OPTIONAL { ?r tasks:assignee ?assignee }
   FILTER EXISTS {
     ?r tasks:status ?s FILTER(?s != "done")
   }
@@ -102,6 +103,8 @@ LIMIT 20`,
       label: 'A declared write: a board and its columns',
       language: 'json',
       code: `{
+  "description":
+    "A board, with a column for each one given.",
   "params": {
     "title": { "type": "string", "required": true },
     "columns": { "type": "list" }
@@ -110,7 +113,10 @@ LIMIT 20`,
     { "create": {
       "as": "board",
       "entity": "CollectionBlock",
-      "fields": { "title": { "$": "title" } }
+      "fields": {
+        "kind": "board",
+        "title": { "$": "title" }
+      }
     } },
     { "forEach": {
       "in": { "$": "columns" },
@@ -119,7 +125,10 @@ LIMIT 20`,
         { "create": {
           "as": "column",
           "entity": "CollectionBlock",
-          "fields": { "title": { "$": "col.title" } }
+          "fields": {
+            "kind": "column",
+            "title": { "$": "col.title" }
+          }
         } },
         { "link": {
           "entity": "CollectionBlock",
@@ -356,9 +365,10 @@ export const CARD_EXAMPLES: Record<string, SpecExample[]> = {
     {
       label: 'The same query, as SPARQL (the annex, simplified)',
       language: 'sparql',
-      code: `SELECT ?r WHERE {
+      code: `SELECT ?r ?assignee WHERE {
   ?r rdf:type/rdfs:subClassOf* tasks:Task .
   OPTIONAL { ?r dcterms:created ?t }
+  OPTIONAL { ?r tasks:assignee ?assignee }
   FILTER EXISTS {
     ?r tasks:status ?s FILTER(?s != "done")
   }
@@ -1166,20 +1176,21 @@ await perspective.addFlow("Todo", todoFlow);`,
     {
       label: 'What lands in the graph (trimmed)',
       language: 'json',
-      // From the ad4m repository: rust-executor/src/perspectives/model_query/shape.rs:980
+      // The layout from the ad4m repository's rust-executor/src/perspectives/model_query/shape.rs:980,
+      // with the names of the shape registered above.
       code: `[
-  { "source": "todo://Task",
+  { "source": "todo://Todo",
     "predicate": "rdf://type",
     "target": "ad4m://SubjectClass" },
-  { "source": "todo://Task",
+  { "source": "todo://Todo",
     "predicate": "ad4m://shape",
-    "target": "todo://TaskShape" },
-  { "source": "todo://TaskShape",
+    "target": "todo://TodoShape" },
+  { "source": "todo://TodoShape",
     "predicate": "sh://property",
-    "target": "todo://Task.status" },
-  { "source": "todo://Task.status",
+    "target": "todo://Todo.state" },
+  { "source": "todo://Todo.state",
     "predicate": "sh://path",
-    "target": "todo://status" }
+    "target": "todo://state" }
 ]`,
     },
   ],
