@@ -73,7 +73,8 @@ export interface BundlePages {
  * path becomes asynchronous.
  */
 export function resolveShellView(id: string, bundles: BundlePages = {}): Accessor<ShellViewEntry | undefined> | null {
-  const hostView = Object.hasOwn(shellViews, id) || Object.hasOwn(lazyShellViews, id);
+  const own = (map: object) => Object.prototype.hasOwnProperty.call(map, id);
+  const hostView = own(shellViews) || own(lazyShellViews);
   const page =
     id === 'about' && bundles.aboutPage ? bundles.page?.(bundles.aboutPage) : hostView ? undefined : bundles.page?.(id);
   if (page) return () => ({ schema: page, page: true });
