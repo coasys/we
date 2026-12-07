@@ -107,14 +107,14 @@ The case for making WE an AD4M app is real, and running AD4M in the browser make
 - **Fewer layers.** One runtime and one data model are simpler to build, explain and maintain, and the team is small.
 - **AD4M is now as easy to try as anything else.** With the executor in the browser tab, there is nothing to install, so the cost of AD4M no longer keeps anyone away from WE.
 - **AD4M already varies what sits underneath.** Languages let it run over many transports, and now on several targets, so WE gets that variety through AD4M.
-- **Neutrality makes WE redo what AD4M has.** Space policy is checked in WE's client and task flows are translated into AD4M's, where WE could use AD4M's own.
+- **Neutrality puts a translation between WE and AD4M.** WE writes policy and workflows in its own form, and its AD4M adapter turns them into AD4M's, where a WE built only on AD4M would write AD4M's form directly. Each translation has to keep up when either side's format changes.
 
 The answers:
 
 - **The layer, not the install, is the question.** Running in the browser makes AD4M cheap to run. It does not make its identity, signatures and copy of the data right for a community that already has its own.
 - **Languages and targets vary where AD4M runs, not who implements the specs.** The browser executor is the same code built for another target. A web that depends on a single implementation of its runtime is a platform, not a web.
 - **The waist is thin on purpose,** and the shared specs are levels a backend says it supports, not a floor everyone sinks to.
-- **Where AD4M has the stronger feature, WE should use it.** Policy judged on every replica and flows agreed by vote belong in AD4M. WE should reach them through the contract's levels when the backend is AD4M, rather than keep a parallel version for neutrality's sake.
+- **The translation connects; it doesn't duplicate.** Policy written in WE is stored as AD4M's own rules, and AD4M enforces it once its governance lands, as it already runs flows. WE's own check is the enforcement for backends that have none. On AD4M it only greys out what the network would refuse, and the Policy spec's test vectors keep the two in agreement.
 - **AD4M stays first.** It is WE's default and best-supported backend, and the one everything is tried on first.
 
 ## What this asks of each project
