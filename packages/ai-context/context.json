@@ -4055,6 +4055,71 @@
       "relations": []
     },
     {
+      "name": "BundleListing",
+      "className": "BundleListing",
+      "extends": "WeNode",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "predicate": "we://name",
+          "required": false
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "predicate": "we://description",
+          "required": false
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "predicate": "we://icon",
+          "required": false
+        },
+        {
+          "name": "origin",
+          "type": "string",
+          "predicate": "we://origin",
+          "required": false
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "predicate": "we://slug",
+          "required": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "predicate": "we://version",
+          "required": false,
+          "default": "1"
+        },
+        {
+          "name": "bundleId",
+          "type": "string",
+          "predicate": "we://bundle_id",
+          "required": false
+        },
+        {
+          "name": "bundle",
+          "type": "string",
+          "predicate": "we://bundle_file",
+          "required": false,
+          "default": "null"
+        }
+      ],
+      "relations": [
+        {
+          "name": "screenshots",
+          "kind": "HasMany",
+          "predicate": "we://screenshot",
+          "target": "ImageBlock"
+        }
+      ]
+    },
+    {
       "name": "CalloutBlock",
       "className": "CalloutBlock",
       "extends": "WeNode",

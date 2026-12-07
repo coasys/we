@@ -151,6 +151,7 @@ export const WE_PLUMBING_CLASSES: readonly string[] = [
   'SpaceTemplatePreference',
   'Template',
   'Theme',
+  'BundleListing',
   'ReadMarker',
   'MutedAgent',
   // Who may do what

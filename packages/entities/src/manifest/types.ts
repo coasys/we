@@ -62,6 +62,21 @@ export interface AudioBlockRecord extends WeNodeRecord {
   version: number;
 }
 
+export interface BundleListingRecord extends WeNodeRecord {
+  name: string;
+  description: string;
+  icon: string;
+  origin: string;
+  slug: string;
+  version: number;
+  bundleId: string;
+  bundle: string | null;
+  screenshots: string[];
+  addScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
+  removeScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
+  setScreenshots(values: (string | { id: string })[], batch?: string): Promise<unknown>;
+}
+
 export interface CalloutBlockRecord extends WeNodeRecord {
   text: string;
   variant: string;
