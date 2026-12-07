@@ -878,8 +878,13 @@ mod keychain_store {
             let (status, comment) = probe(name);
             match status {
                 0 => Ok(comment.as_deref().and_then(comment_tag)),
-                // Kept, but even its attributes need the person: it cannot tell.
-                ERR_SEC_INTERACTION_NOT_ALLOWED | ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+                ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+                // Kept, but even its attributes need the person (the keychain is locked): it
+                // cannot tell, which is not "kept with no tag", as [`Self::contains`] says too.
+                // `None` here would have a caller tell the person to delete the key by hand.
+                ERR_SEC_INTERACTION_NOT_ALLOWED => Err(VaultError::Unavailable(
+                    "the keychain is locked; unlock it and try again".into(),
+                )),
                 code => Err(unavailable(Error::from_code(code))),
             }
         }
