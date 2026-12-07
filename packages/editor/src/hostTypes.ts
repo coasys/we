@@ -557,6 +557,12 @@ export interface EditorSessionHost {
     ) => Promise<boolean>;
     /** Where a template's record is kept, for an agent on the backend to write it. */
     storedAt: (template: TemplateSchema) => { dataset: unknown; recordId: string } | undefined;
+    /**
+     * Whether the person may change this template where it is kept — a space's template is its
+     * author's and its admins' under the space's rules. Asked before the assistant is given the
+     * request, so it can say so rather than fail on saving. Absent: assumed yes.
+     */
+    mayEdit?: (template: TemplateSchema) => Promise<boolean>;
     /** Run something that writes a template's record from outside, and read the record back. */
     writtenElsewhere: <T>(
       template: TemplateSchema,

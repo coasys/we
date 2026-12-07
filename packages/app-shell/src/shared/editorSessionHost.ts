@@ -7,10 +7,11 @@
  * their own keys and hear only their own template store's live sync.
  */
 import type { EditorSessionHost, EditTargetPort, ThemeLibraryPort } from '@we/editor/session';
-import { operationCatalog } from '@we/entities';
+import { operationCatalog, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { buildValidationContext, contextData, slotParam, withEntities, withOperations } from '@we/schema-shared';
 
+import { datasetOfHandle } from './datasetIdentity';
 import { appendMessage, chatMessages, chatsAbout, clearChat, deleteChat, startChat } from './editorChats';
 import type { FirstScreen } from './firstScreen';
 import type { PlatformPort } from './platform/port';
@@ -58,7 +59,12 @@ export interface EditorSessionHostDeps {
   /** Model reads wait for it: nobody can have opened the chat before the first screen is up. */
   firstScreen: Pick<FirstScreen, 'open'>;
   sessionStore: Pick<SessionStore, 'backendPorts'>;
-  datasetStore: Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'rootDataset'>;
+  datasetStore: Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'rootDataset' | 'datasets'>;
+  /**
+   * What the space's rules allow, asked before a change is offered (`policyStore.may`). Built after
+   * this host, so it is reached through a function rather than held.
+   */
+  policy?: () => { may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> };
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   templateStore: SessionTemplates;
   /** Where a view made for a slot is shown, for the reader who made it. */
@@ -116,9 +122,22 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     templateStore.provideEditingProbe({ isEditing: probe.editing, replaced: probe.replaced });
     return () => templateStore.provideEditingProbe({ isEditing: () => false, replaced: () => {} });
   };
+  /** A template in a space is judged by the space's rules; one in the person's library is theirs. */
+  const mayEdit = async (schema: Parameters<TemplateStore['storedAt']>[0]): Promise<boolean> => {
+    const stored = templateStore.storedAt(schema);
+    const policy = deps.policy?.();
+    if (!stored || !policy) return true;
+    const ds = datasetOfHandle(datasetStore.datasets(), stored.dataset);
+    if (!ds) return true;
+    const record = (await Template.findOne(stored.dataset as never, { where: { id: stored.recordId } }).catch(
+      () => null,
+    )) as Record<string, unknown> | null;
+    return policy.may(ds.id, 'Template.edit', record);
+  };
   const template = new Proxy(templateStore, {
     get(target, key, receiver) {
       if (key === 'onReplacedUnderSession') return onReplacedUnderSession;
+      if (key === 'mayEdit') return mayEdit;
       return Reflect.get(target, key, receiver) as unknown;
     },
   }) as unknown as EditorSessionHost['template'];

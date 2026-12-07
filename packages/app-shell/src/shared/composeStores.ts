@@ -274,6 +274,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       routeStore,
       themes: themeEditing,
       editTarget,
+      // Built below, after the space store it reads; only asked once a person sends a request.
+      policy: () => policyStore,
     }),
     reactivity,
   );

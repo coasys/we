@@ -84,7 +84,12 @@ describe('an edit in the editor, drawn by Solid', () => {
           toasts: { info: quiet, success: quiet, warning: quiet, error: quiet },
           firstScreen: { open: () => false },
           sessionStore: { backendPorts: () => null as never },
-          datasetStore: { currentDataset: () => null, currentDatasetEntities: () => [], rootDataset: () => null },
+          datasetStore: {
+            currentDataset: () => null,
+            currentDatasetEntities: () => [],
+            rootDataset: () => null,
+            datasets: () => [],
+          },
           shapeStore: { spaceShapes: () => [] },
           templateStore: templateStore as unknown as SessionTemplates,
           themes: {
