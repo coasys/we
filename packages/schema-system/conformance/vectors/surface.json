@@ -1308,6 +1308,17 @@
       "group": "space-settings",
       "kind": "action"
     },
+    "policyStore.setPolicy": {
+      "wiring": true
+    },
+    "policyStore.setPolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.removePolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
     "shapeStore.spaceShapes": {
       "group": "space-settings",
       "kind": "state"

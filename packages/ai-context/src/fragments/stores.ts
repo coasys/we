@@ -509,9 +509,12 @@ export const storeEntries: StoreEntry[] = [
     name: 'policyStore',
     state: {
       canAdministerCurrentSpace: { type: 'boolean' },
-      policy: { type: 'object', properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences'] },
+      policy: {
+        type: 'object',
+        properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+      },
     },
-    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset'],
+    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
   },
   {
     name: 'shapeStore',
@@ -1657,7 +1660,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   policyStore: {
     state: {
       policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
+        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
     },
     actions: {
       createRole:
@@ -1668,6 +1671,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(slug: string, agent: string): takes the role from a member. The last admin cannot lose `admin` — somebody else has to be made one first — and is told so in a toast. Only whoever administers the space',
       setPolicyPreset:
         "(preset: 'open' | 'community'): replaces the space's policy with a preset — a new version of it, judged like any change to the rules by the version in force, so it rejects for anybody that version does not let change them. Choosing the preset already in force changes nothing",
+      setPolicyRule:
+        "({ what, verb, who }): sets who alone may take one action, as a new version of the rules. what is an entity name or '*' for anything; verb is 'create', 'edit' or 'delete'; who is 'member', 'author', 'anyone' or a role's slug. Replaces the permission naming exactly that action, or adds one: permissions on one action add up, so 'only admins may delete' takes the members' away. Judged like setPolicyPreset, and refused when the rules would lock everybody out of changing them",
+      removePolicyRule:
+        '(index: number): takes out the permission at that place in policy.rules, as a new version of the rules. Judged like setPolicyPreset',
     },
   },
   recordStore: {

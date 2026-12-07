@@ -874,6 +874,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     grantRole: action('space-settings'),
     revokeRole: action('space-settings'),
     setPolicyPreset: action('space-settings'),
+    // Whole rules, written by the assistant through the host. A template sets one rule at a time.
+    setPolicy: WIRING,
+    setPolicyRule: action('space-settings'),
+    removePolicyRule: action('space-settings'),
   },
 
   shapeStore: {

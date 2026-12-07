@@ -2448,7 +2448,7 @@ export const contextData: ContextData = {
         myModuleSettings: { type: 'array' },
         policy: {
           type: 'object',
-          properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences'],
+          properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
         },
       },
       actions: ['prepareSpaceImage', 'setViewVisible', 'setModuleVisible', 'setMyModuleSetting'],
@@ -3410,14 +3410,16 @@ export const contextData: ContextData = {
     {
       name: 'policyStore',
       state: {},
-      actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset'],
+      actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
       groups: {
         createRole: 'space-settings',
         grantRole: 'space-settings',
+        removePolicyRule: 'space-settings',
         revokeRole: 'space-settings',
         setPolicyPreset: 'space-settings',
+        setPolicyRule: 'space-settings',
       },
-      needsArgs: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset'],
+      needsArgs: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
     },
     { name: 'presenceStore', state: {}, actions: [] },
     {
