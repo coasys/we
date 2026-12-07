@@ -57,6 +57,14 @@ export async function check({ evaluate, pressAt, screenshot }) {
         markdown: md.length,
         prose: md.map((el) => el.shadowRoot?.textContent ?? '').join(' '),
         headings: md.flatMap((el) => [...(el.shadowRoot?.querySelectorAll('h2') ?? [])]).length,
+        // A section heading as it is drawn: how much larger than the prose, and whether a rule sits over it.
+        heading: (() => {
+          const h2 = md.flatMap((el) => [...(el.shadowRoot?.querySelectorAll('h2') ?? [])])[1];
+          const p = md.flatMap((el) => [...(el.shadowRoot?.querySelectorAll('p') ?? [])])[0];
+          if (!h2 || !p) return null;
+          const h = getComputedStyle(h2);
+          return { scale: parseFloat(h.fontSize) / parseFloat(getComputedStyle(p).fontSize), rule: parseFloat(h.borderTopWidth) };
+        })(),
         code: els.filter((el) => el.classList?.contains('cm-content')).map((el) => el.textContent).join(' '),
         // Drawn, not only present: a viewer the scrolling panel shrank to nothing still holds its text.
         heights: els.filter((el) => el.classList?.contains('cm-editor')).map((el) => Math.round(el.getBoundingClientRect().height)),
@@ -67,6 +75,8 @@ export async function check({ evaluate, pressAt, screenshot }) {
   if (panel.markdown < 2) problems.push(`the panel shows ${panel.markdown} runs of prose, not the document's`);
   if (!panel.prose.includes('abstract model')) problems.push('the prose lacks the rule it sets out');
   if (panel.headings < 3) problems.push(`the prose's sections are not headings: ${panel.headings}`);
+  if (!(panel.heading?.scale >= 1.3 && panel.heading?.rule >= 1))
+    problems.push(`a section heading does not stand out from the prose: ${JSON.stringify(panel.heading)}`);
   if (!panel.code.includes('"@context"')) problems.push('the record type example is not in the code viewer');
   if (!panel.code.includes('sh:NodeShape')) problems.push('the SHACL reading is not in the code viewer');
   if (panel.heights.length < 2 || panel.heights.some((h) => h < 100))

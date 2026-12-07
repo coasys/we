@@ -10,11 +10,13 @@ The rest of this page explains what that rule says, why JSON is the syntax rathe
 
 Asking whether a spec is "JSON or RDF" mixes up three things.
 
-| Layer       | What it is                                                                                | Tied to a format?                            |
-| ----------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Model**   | Record types, fields, relations, records, writes and their refusal; what a query asks for | No. It is abstract and belongs to no format. |
-| **Syntax**  | How the model is written down where two implementations meet                              | Yes, one: JSON-LD                            |
-| **Meaning** | What a record or query means alongside anyone else's data                                 | Yes: RDF (triples, SHACL, SPARQL)            |
+| Layer       | What it is                                                                                  | Tied to a format?                 |
+| ----------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| **Model**   | The concepts a spec defines and the rules they follow, apart from how they are written down | No. It belongs to no format.      |
+| **Syntax**  | The written form those concepts take when one implementation sends them to another          | Yes, one: JSON-LD                 |
+| **Meaning** | What that written form says, in terms that line up with anyone else's data                  | Yes: RDF (triples, SHACL, SPARQL) |
+
+For Records and Query, those concepts are record types, records with their fields and relations, writes and why one is refused, and the questions a query can ask.
 
 So the model is format-independent. But "the specs can be written in either JSON or RDF" is not true at the level that matters for interoperability. A spec has to pick **one** form that crosses the boundary, or two implementations cannot talk to each other. RDF is then the _meaning_ of that form, not a second, equal way to send it.
 

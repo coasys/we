@@ -599,8 +599,11 @@ const panel: SchemaNode = {
                         },
                       ],
                     },
-                    // A wider gap than the default between paragraphs, so a long document reads in parts.
-                    else: { type: 'we-markdown', props: { content: { $: 'block.markdown' }, markdownGap: '1em' } },
+                    // Set out as a document: wider gaps than a reply's, and headings that mark each section.
+                    else: {
+                      type: 'we-markdown',
+                      props: { content: { $: 'block.markdown' }, markdownGap: '1em', headings: 'document' },
+                    },
                   },
                 },
               ],
