@@ -86,7 +86,19 @@ describe('the content security policy', () => {
 
   it('lets the app reach its executor wherever it is, and nothing else in cleartext', () => {
     const connect = sources(production, 'connect-src');
-    expect(connect).toEqual(expect.arrayContaining(['https:', 'wss:', 'http://localhost:*', 'ws://localhost:*']));
+    expect(connect).toEqual(
+      expect.arrayContaining([
+        'https:',
+        'wss:',
+        'http://localhost:*',
+        'ws://localhost:*',
+        'http://127.0.0.1:*',
+        'ws://127.0.0.1:*',
+        // A manually entered endpoint may name the IPv6 loopback literally.
+        'http://[::1]:*',
+        'ws://[::1]:*',
+      ]),
+    );
     // Cleartext only to loopback and Bing's tiles, never in general.
     expect(connect).not.toContain('http:');
     expect(connect).not.toContain('ws:');
