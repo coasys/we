@@ -142,25 +142,35 @@ const ICONS: Record<string, string> = {
 
 const specKey = (family: string, id: string) => `${family}:${id}`;
 
-/** Every spec each spec of a family reaches by building on, directly or through others. */
+/**
+ * Every spec each spec of a family reaches by building on, directly or through others. A walk of its
+ * own from each spec: a family's dependencies can form a cycle, and a shared memo would keep the half
+ * answer a spec has while the walk is still inside that cycle. A family has a dozen specs.
+ */
 function reach(family: SpecFamily): Map<string, Set<string>> {
   const byId = new Map(family.specs.map((spec) => [spec.id, spec]));
   const out = new Map<string, Set<string>>();
-  const visit = (id: string, seen: Set<string>): Set<string> => {
-    const known = out.get(id);
-    if (known) return known;
+  for (const spec of family.specs) {
     const all = new Set<string>();
-    if (seen.has(id)) return all;
-    seen.add(id);
-    for (const dep of byId.get(id)?.buildsOn ?? []) {
-      all.add(dep);
-      for (const further of visit(dep, seen)) all.add(further);
+    const next = [...spec.buildsOn];
+    while (next.length) {
+      const id = next.pop()!;
+      if (all.has(id)) continue;
+      all.add(id);
+      next.push(...(byId.get(id)?.buildsOn ?? []));
     }
-    out.set(id, all);
-    return all;
-  };
-  for (const spec of family.specs) visit(spec.id, new Set());
+    out.set(spec.id, all);
+  }
   return out;
+}
+
+/**
+ * Whether `spec`'s line to `id` says nothing another of its lines does not: another spec it builds on
+ * reaches `id`, and is not itself reached from `id`. Two specs in one cycle each reach the other, and
+ * dropping on reach alone would drop the line to both, so a spec built on the cycle showed none.
+ */
+function implied(spec: FamilySpec, id: string, reached: Map<string, Set<string>>): boolean {
+  return spec.buildsOn.some((other) => other !== id && !!reached.get(other)?.has(id) && !reached.get(id)?.has(other));
 }
 
 /** An entry with nothing in it yet. */
@@ -273,7 +283,7 @@ function build(families: SpecFamily[]) {
           role: spec.summary,
         });
       for (const id of spec.buildsOn) {
-        if (spec.buildsOn.some((other) => other !== id && reached.get(other)?.has(id))) continue;
+        if (implied(spec, id, reached)) continue;
         lines.push({
           from: key,
           to: `p:${specKey(family.id, id)}`,

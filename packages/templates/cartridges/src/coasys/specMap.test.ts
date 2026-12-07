@@ -72,6 +72,20 @@ describe('the spec map', () => {
     expect(new Set(places).size).toBe(places.length);
   });
 
+  // The Coasys family has a cycle (02 → 04 → 05 → 02). A spec that builds on it kept no line to it:
+  // each of the three reaches the other two, so each line looked implied by another.
+  it('keeps a line to each spec of a cycle a spec builds on, and drops only the ones another implies', () => {
+    const to = (from: string) =>
+      MAP.edges
+        .filter((e) => e.source === `p:coasys:${from}` && e.type === 'builds-on')
+        .map((e) => (e.target as string).replace('p:coasys:', ''))
+        .sort();
+    // Scheme Resolvers builds on all three members of the cycle.
+    expect(to('08')).toEqual(['02', '04', '05']);
+    // Agent Keys: 04 and 05 are in the cycle; 01 is reached through both of them.
+    expect(to('03')).toEqual(['04', '05']);
+  });
+
   it('draws every line between two cards it has', () => {
     const dangling = MAP.edges.filter((e) => !ids.has(e.source as string) || !ids.has(e.target as string));
     expect(dangling).toEqual([]);

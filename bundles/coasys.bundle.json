@@ -32813,7 +32813,7 @@
                 "new": false,
                 "x": 1050,
                 "y": 778,
-                "near": "|p:coasys:02|p:coasys:05|builds-on:p:coasys:05>p:coasys:02|p:coasys:04|builds-on:p:coasys:02>p:coasys:04|"
+                "near": "|p:coasys:02|p:coasys:05|builds-on:p:coasys:05>p:coasys:02|p:coasys:08|builds-on:p:coasys:08>p:coasys:02|p:coasys:04|builds-on:p:coasys:02>p:coasys:04|"
               }
             },
             {
@@ -32829,7 +32829,7 @@
                 "new": false,
                 "x": 1310,
                 "y": 778,
-                "near": "|p:coasys:04|p:coasys:02|builds-on:p:coasys:02>p:coasys:04|p:coasys:05|builds-on:p:coasys:04>p:coasys:05|"
+                "near": "|p:coasys:04|p:coasys:08|builds-on:p:coasys:08>p:coasys:04|p:coasys:02|builds-on:p:coasys:02>p:coasys:04|p:coasys:03|builds-on:p:coasys:03>p:coasys:04|p:coasys:05|builds-on:p:coasys:04>p:coasys:05|"
               }
             },
             {
@@ -32845,7 +32845,7 @@
                 "new": false,
                 "x": 1570,
                 "y": 778,
-                "near": "|p:coasys:05|p:coasys:02|builds-on:p:coasys:05>p:coasys:02|p:coasys:04|builds-on:p:coasys:04>p:coasys:05|"
+                "near": "|p:coasys:05|p:coasys:02|builds-on:p:coasys:05>p:coasys:02|p:coasys:08|builds-on:p:coasys:08>p:coasys:05|p:coasys:03|builds-on:p:coasys:03>p:coasys:05|p:coasys:04|builds-on:p:coasys:04>p:coasys:05|"
               }
             },
             {
@@ -32865,22 +32865,6 @@
               }
             },
             {
-              "id": "p:coasys:03",
-              "type": "spec",
-              "label": "3. Agent Keys",
-              "data": {
-                "key": "p:coasys:03",
-                "group": "ad4m",
-                "family": "coasys",
-                "icon": "key",
-                "changed": false,
-                "new": false,
-                "x": 1310,
-                "y": 888,
-                "near": "|p:coasys:03|p:coasys:06|builds-on:p:coasys:06>p:coasys:03|p:coasys:09|builds-on:p:coasys:09>p:coasys:03|"
-              }
-            },
-            {
               "id": "p:coasys:08",
               "type": "spec",
               "label": "8. Scheme Resolvers",
@@ -32891,9 +32875,25 @@
                 "icon": "link",
                 "changed": false,
                 "new": false,
+                "x": 1310,
+                "y": 888,
+                "near": "|p:coasys:08|p:coasys:02|builds-on:p:coasys:08>p:coasys:02|p:coasys:04|builds-on:p:coasys:08>p:coasys:04|p:coasys:05|builds-on:p:coasys:08>p:coasys:05|"
+              }
+            },
+            {
+              "id": "p:coasys:03",
+              "type": "spec",
+              "label": "3. Agent Keys",
+              "data": {
+                "key": "p:coasys:03",
+                "group": "ad4m",
+                "family": "coasys",
+                "icon": "key",
+                "changed": false,
+                "new": false,
                 "x": 1570,
                 "y": 888,
-                "near": "|p:coasys:08|"
+                "near": "|p:coasys:03|p:coasys:06|builds-on:p:coasys:06>p:coasys:03|p:coasys:09|builds-on:p:coasys:09>p:coasys:03|p:coasys:04|builds-on:p:coasys:03>p:coasys:04|p:coasys:05|builds-on:p:coasys:03>p:coasys:05|"
               }
             },
             {
@@ -33528,6 +33528,24 @@
               "data": { "key": "builds-on:p:coasys:05>p:coasys:02", "from": "p:coasys:05", "to": "p:coasys:02" }
             },
             {
+              "source": "p:coasys:08",
+              "target": "p:coasys:02",
+              "type": "builds-on",
+              "data": { "key": "builds-on:p:coasys:08>p:coasys:02", "from": "p:coasys:08", "to": "p:coasys:02" }
+            },
+            {
+              "source": "p:coasys:08",
+              "target": "p:coasys:04",
+              "type": "builds-on",
+              "data": { "key": "builds-on:p:coasys:08>p:coasys:04", "from": "p:coasys:08", "to": "p:coasys:04" }
+            },
+            {
+              "source": "p:coasys:08",
+              "target": "p:coasys:05",
+              "type": "builds-on",
+              "data": { "key": "builds-on:p:coasys:08>p:coasys:05", "from": "p:coasys:08", "to": "p:coasys:05" }
+            },
+            {
               "source": "p:coasys:09",
               "target": "p:coasys:03",
               "type": "builds-on",
@@ -33538,6 +33556,18 @@
               "target": "p:coasys:04",
               "type": "builds-on",
               "data": { "key": "builds-on:p:coasys:02>p:coasys:04", "from": "p:coasys:02", "to": "p:coasys:04" }
+            },
+            {
+              "source": "p:coasys:03",
+              "target": "p:coasys:04",
+              "type": "builds-on",
+              "data": { "key": "builds-on:p:coasys:03>p:coasys:04", "from": "p:coasys:03", "to": "p:coasys:04" }
+            },
+            {
+              "source": "p:coasys:03",
+              "target": "p:coasys:05",
+              "type": "builds-on",
+              "data": { "key": "builds-on:p:coasys:03>p:coasys:05", "from": "p:coasys:03", "to": "p:coasys:05" }
             },
             {
               "source": "p:coasys:04",
@@ -34533,7 +34563,10 @@
               "summary": "Code with an identity from its hash.",
               "url": "https://github.com/coasys/specs/blob/main/spec/02-content-origins.md",
               "buildsOn": [{ "key": "p:coasys:04", "title": "4. Agent Capabilities" }],
-              "usedBy": [{ "key": "p:coasys:05", "title": "5. DID Resolution" }],
+              "usedBy": [
+                { "key": "p:coasys:05", "title": "5. DID Resolution" },
+                { "key": "p:coasys:08", "title": "8. Scheme Resolvers" }
+              ],
               "ends": [],
               "examples": [
                 {
@@ -34564,7 +34597,11 @@
               "summary": "Local grants and identity grants.",
               "url": "https://github.com/coasys/specs/blob/main/spec/04-agent-capabilities.md",
               "buildsOn": [{ "key": "p:coasys:05", "title": "5. DID Resolution" }],
-              "usedBy": [{ "key": "p:coasys:02", "title": "2. Content Origins" }],
+              "usedBy": [
+                { "key": "p:coasys:08", "title": "8. Scheme Resolvers" },
+                { "key": "p:coasys:02", "title": "2. Content Origins" },
+                { "key": "p:coasys:03", "title": "3. Agent Keys" }
+              ],
               "ends": [],
               "examples": [
                 {
@@ -34595,7 +34632,11 @@
               "summary": "A generic resolver with meta methods and versions.",
               "url": "https://github.com/coasys/specs/blob/main/spec/05-did-resolution.md",
               "buildsOn": [{ "key": "p:coasys:02", "title": "2. Content Origins" }],
-              "usedBy": [{ "key": "p:coasys:04", "title": "4. Agent Capabilities" }],
+              "usedBy": [
+                { "key": "p:coasys:08", "title": "8. Scheme Resolvers" },
+                { "key": "p:coasys:03", "title": "3. Agent Keys" },
+                { "key": "p:coasys:04", "title": "4. Agent Capabilities" }
+              ],
               "ends": [],
               "examples": [
                 {
@@ -34655,24 +34696,25 @@
               "blocks": []
             },
             {
-              "key": "p:coasys:03",
+              "key": "p:coasys:08",
               "kind": "spec",
-              "title": "3. Agent Keys",
+              "title": "8. Scheme Resolvers",
               "context": "AD4M",
               "status": "Unchanged",
-              "summary": "The device signer, held by the user agent. In AD4M, the executor's agent service (rust-executor/src/agent).",
-              "url": "https://github.com/coasys/specs/blob/main/spec/03-agent-keys.md",
-              "buildsOn": [],
-              "usedBy": [
-                { "key": "p:coasys:06", "title": "6. Agent Graph Store" },
-                { "key": "p:coasys:09", "title": "9. Agent Peer Transport" }
+              "summary": "Expression URLs in fetch().",
+              "url": "https://github.com/coasys/specs/blob/main/spec/08-scheme-resolvers.md",
+              "buildsOn": [
+                { "key": "p:coasys:02", "title": "2. Content Origins" },
+                { "key": "p:coasys:04", "title": "4. Agent Capabilities" },
+                { "key": "p:coasys:05", "title": "5. DID Resolution" }
               ],
+              "usedBy": [],
               "ends": [],
               "examples": [
                 {
-                  "label": "A person's log starts: one master, two devices",
-                  "language": "json",
-                  "code": "{\n  \"format\": \"coasys/1\",\n  \"scid\": \"QmRr6vq8rZSbrmxT9tpk…\",\n  \"seq\": 0,\n  \"prev\": null,\n  \"op\": \"incept\",\n  \"kind\": \"human\",\n  \"master\": \"z6Mkpuq56j9kNo4Y…\",\n  \"next\": \"QmYGaczyoimbrQLj…\",\n  \"add\": [\n    { \"id\": \"d1\", \"sign\": \"z6MkoLD…\",\n      \"enc\": \"z6LSoKs…\" },\n    { \"id\": \"d2\", \"sign\": \"z6MkkesF…\",\n      \"enc\": \"z6LSc4s…\" }\n  ],\n  \"proof\": [\"…signed by m0, d1 and d2\"]\n}"
+                  "label": "An expression URL, resolved by the client",
+                  "language": "typescript",
+                  "code": "// <language address>://<expression address>\nconst url = await ad4m.expression.create(\n  { text: \"My first post!\" },\n  \"QmSocialApp123\" // the language's hash\n);\n\nconst expression = await ad4m.expression.get(\n  \"QmSocialApp123://post789\"\n);\nexpression.proof.valid; // checked on the way in"
                 }
               ],
               "why": "",
@@ -34684,21 +34726,27 @@
               "blocks": []
             },
             {
-              "key": "p:coasys:08",
+              "key": "p:coasys:03",
               "kind": "spec",
-              "title": "8. Scheme Resolvers",
+              "title": "3. Agent Keys",
               "context": "AD4M",
               "status": "Unchanged",
-              "summary": "Expression URLs in fetch().",
-              "url": "https://github.com/coasys/specs/blob/main/spec/08-scheme-resolvers.md",
-              "buildsOn": [],
-              "usedBy": [],
+              "summary": "The device signer, held by the user agent. In AD4M, the executor's agent service (rust-executor/src/agent).",
+              "url": "https://github.com/coasys/specs/blob/main/spec/03-agent-keys.md",
+              "buildsOn": [
+                { "key": "p:coasys:04", "title": "4. Agent Capabilities" },
+                { "key": "p:coasys:05", "title": "5. DID Resolution" }
+              ],
+              "usedBy": [
+                { "key": "p:coasys:06", "title": "6. Agent Graph Store" },
+                { "key": "p:coasys:09", "title": "9. Agent Peer Transport" }
+              ],
               "ends": [],
               "examples": [
                 {
-                  "label": "An expression URL, resolved by the client",
-                  "language": "typescript",
-                  "code": "// <language address>://<expression address>\nconst url = await ad4m.expression.create(\n  { text: \"My first post!\" },\n  \"QmSocialApp123\" // the language's hash\n);\n\nconst expression = await ad4m.expression.get(\n  \"QmSocialApp123://post789\"\n);\nexpression.proof.valid; // checked on the way in"
+                  "label": "A person's log starts: one master, two devices",
+                  "language": "json",
+                  "code": "{\n  \"format\": \"coasys/1\",\n  \"scid\": \"QmRr6vq8rZSbrmxT9tpk…\",\n  \"seq\": 0,\n  \"prev\": null,\n  \"op\": \"incept\",\n  \"kind\": \"human\",\n  \"master\": \"z6Mkpuq56j9kNo4Y…\",\n  \"next\": \"QmYGaczyoimbrQLj…\",\n  \"add\": [\n    { \"id\": \"d1\", \"sign\": \"z6MkoLD…\",\n      \"enc\": \"z6LSoKs…\" },\n    { \"id\": \"d2\", \"sign\": \"z6MkkesF…\",\n      \"enc\": \"z6LSc4s…\" }\n  ],\n  \"proof\": [\"…signed by m0, d1 and d2\"]\n}"
                 }
               ],
               "why": "",
@@ -36384,6 +36432,75 @@
               "blocks": []
             },
             {
+              "key": "builds-on:p:coasys:08>p:coasys:02",
+              "kind": "link",
+              "title": "8. Scheme Resolvers builds on 2. Content Origins",
+              "context": "Builds on",
+              "status": "",
+              "summary": "8. Scheme Resolvers builds on 2. Content Origins.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:coasys:08", "title": "8. Scheme Resolvers" },
+                { "key": "p:coasys:02", "title": "2. Content Origins" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": [],
+              "blocks": []
+            },
+            {
+              "key": "builds-on:p:coasys:08>p:coasys:04",
+              "kind": "link",
+              "title": "8. Scheme Resolvers builds on 4. Agent Capabilities",
+              "context": "Builds on",
+              "status": "",
+              "summary": "8. Scheme Resolvers builds on 4. Agent Capabilities.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:coasys:08", "title": "8. Scheme Resolvers" },
+                { "key": "p:coasys:04", "title": "4. Agent Capabilities" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": [],
+              "blocks": []
+            },
+            {
+              "key": "builds-on:p:coasys:08>p:coasys:05",
+              "kind": "link",
+              "title": "8. Scheme Resolvers builds on 5. DID Resolution",
+              "context": "Builds on",
+              "status": "",
+              "summary": "8. Scheme Resolvers builds on 5. DID Resolution.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:coasys:08", "title": "8. Scheme Resolvers" },
+                { "key": "p:coasys:05", "title": "5. DID Resolution" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": [],
+              "blocks": []
+            },
+            {
               "key": "builds-on:p:coasys:09>p:coasys:03",
               "kind": "link",
               "title": "9. Agent Peer Transport builds on 3. Agent Keys",
@@ -36419,6 +36536,52 @@
               "ends": [
                 { "key": "p:coasys:02", "title": "2. Content Origins" },
                 { "key": "p:coasys:04", "title": "4. Agent Capabilities" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": [],
+              "blocks": []
+            },
+            {
+              "key": "builds-on:p:coasys:03>p:coasys:04",
+              "kind": "link",
+              "title": "3. Agent Keys builds on 4. Agent Capabilities",
+              "context": "Builds on",
+              "status": "",
+              "summary": "3. Agent Keys builds on 4. Agent Capabilities.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:coasys:03", "title": "3. Agent Keys" },
+                { "key": "p:coasys:04", "title": "4. Agent Capabilities" }
+              ],
+              "examples": [],
+              "why": "",
+              "backends": "",
+              "instances": "",
+              "parts": "",
+              "implements": [],
+              "implementedBy": [],
+              "blocks": []
+            },
+            {
+              "key": "builds-on:p:coasys:03>p:coasys:05",
+              "kind": "link",
+              "title": "3. Agent Keys builds on 5. DID Resolution",
+              "context": "Builds on",
+              "status": "",
+              "summary": "3. Agent Keys builds on 5. DID Resolution.",
+              "url": "",
+              "buildsOn": [],
+              "usedBy": [],
+              "ends": [
+                { "key": "p:coasys:03", "title": "3. Agent Keys" },
+                { "key": "p:coasys:05", "title": "5. DID Resolution" }
               ],
               "examples": [],
               "why": "",
