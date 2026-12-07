@@ -356,7 +356,16 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
       },
       themeRecordId: () => undefined,
-      isNew: () => false,
+      /*
+        New: the space is on the copy of a template its starter gave it, and nobody has changed that
+        copy yet. The assistant's first change to it is what moves the panel aside.
+      */
+      isNew: () => {
+        const at = templateStore.storedAt(templateStore.currentTemplate);
+        return (
+          !!at && at.dataset === datasetStore.currentDataset()?.handle && at.origin === 'starter' && at.version === 1
+        );
+      },
     },
     me: () => sessionStore.me()?.did,
     converse: () => {

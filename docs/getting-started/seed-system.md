@@ -240,6 +240,11 @@ What it writes:
 - **`policy`:** the rules a new space starts from, `"community"` or `"open"`. Without it, nothing is
   written and the space is open. See
   [the policy doc](../architecture/space-policy.md).
+- **`template`:** a template the deployment bundles, by id, that the new space gets its own copy
+  of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
+  point it at the shared one. A space started this way opens on its assistant, which builds the
+  space from what people say it is for; while the copy is unchanged the app treats the space as new.
+  A starter with a `template` also stands in for "Empty space" in the create dialog.
 
 Two further rules:
 

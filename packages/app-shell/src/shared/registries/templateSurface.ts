@@ -1125,6 +1125,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deleteTemplate: destructive('library'),
     writeLibraryTemplates: WIRING,
     writeSpaceTemplates: WIRING,
+    forkIntoSpace: WIRING,
     deleteRefusedTemplate: destructive('library'),
     installTemplate: WIRING,
     uninstallTemplate: WIRING,

@@ -103,7 +103,7 @@ const DOMAIN_ARRIVAL_WAITS_MS = [200, 400, 800, 1600];
 
 export interface SpaceListDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'navigate'>;
-  templateStore: Pick<TemplateStore, 'appTemplate' | 'preloadSpaceTemplates'>;
+  templateStore: Pick<TemplateStore, 'appTemplate' | 'preloadSpaceTemplates' | 'forkIntoSpace'>;
   shapeStore: Pick<ShapeStore, 'addRecordTypes'>;
 }
 
@@ -768,6 +768,24 @@ export function createSpaceList(deps: SpaceListDeps) {
     });
   }
 
+  /**
+   * Give a new space its own copy of a template and make it the space's default. A failure leaves the
+   * space on whatever the starter's settings chose: it exists, and its settings can change it.
+   */
+  async function startOnOwnTemplate(
+    templateId: string,
+    datasetId: string,
+    dataset: DatasetProxy,
+    spaceId: string,
+  ): Promise<void> {
+    try {
+      const copy = await templateStore.forkIntoSpace(templateId, datasetId);
+      if (copy) await Space.update(dataset, spaceId, { defaultTemplateId: copy });
+    } catch (error) {
+      console.error('SpaceStore: could not give the new space its own template', error);
+    }
+  }
+
   async function createSpace(
     name: string,
     description: string,
@@ -872,6 +890,8 @@ export function createSpaceList(deps: SpaceListDeps) {
       await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
       if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
+      // Its own copy of the starter's template, as its default: the space's to change.
+      if (starter?.template) await startOnOwnTemplate(starter.template, spaceRef.id, spaceHandle, spaceRecord.id);
 
       // Space.create returns relations unhydrated, so the listing is given avatarData,
       // coverImageData and locationData directly rather than reading them back from spaceRecord.

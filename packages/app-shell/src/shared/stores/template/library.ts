@@ -50,7 +50,10 @@ export const SPACE_PREFIX = 'space::';
  * record written before origins were kept) and brought by a bundle somebody installed (`bundle`).
  * Anything else — the marketplace's — came in from outside.
  */
-const NOT_A_STRANGERS = new Set(['', 'custom', 'bundle']);
+/** The `origin` of a space's copy of a template that a starter gave it — see `forkIntoSpace`. */
+export const STARTER_ORIGIN = 'starter';
+
+const NOT_A_STRANGERS = new Set(['', 'custom', 'bundle', STARTER_ORIGIN]);
 
 /**
  * A template as read from a library record, marked by where the record says it came from and by
