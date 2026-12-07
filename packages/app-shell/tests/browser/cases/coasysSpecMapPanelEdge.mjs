@@ -51,12 +51,13 @@ export async function check({ evaluate, pressAt }) {
     let row = handle.parentElement;
     while (row && row.getBoundingClientRect().width <= r.width) row = row.parentElement;
     const panel = row?.getBoundingClientRect();
-    return { left: r.left, width: r.width, height: r.height, panelLeft: panel?.left };
+    return { left: r.left, width: r.width, height: r.height, panelLeft: panel?.left, panelHeight: panel?.height };
   }, find.toString());
   if (!edge) return ['no panel edge after pressing a card'];
   const problems = [];
   if (!(Math.abs(edge.width - 8) < 0.5)) problems.push(`edge is ${edge.width}px wide, not 8px`);
-  if (!(edge.height > 100)) problems.push(`edge is ${edge.height}px tall, not the panel's height`);
+  if (!(edge.panelHeight > 100 && Math.abs(edge.height - edge.panelHeight) < 1))
+    problems.push(`edge is ${edge.height}px tall, not the panel's ${edge.panelHeight}px`);
   if (!(Math.abs(edge.left - edge.panelLeft) < 0.5))
     problems.push(`edge starts at ${edge.left}, not at the panel's border (${edge.panelLeft})`);
   return problems;

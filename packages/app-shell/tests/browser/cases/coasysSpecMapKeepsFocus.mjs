@@ -49,11 +49,16 @@ export async function check({ evaluate, pressAt }) {
   if (!before.length) return ['no cards drawn'];
   // The right-most card: the one the panel is most likely to cover.
   const card = before.reduce((a, b) => (b.x > a.x ? b : a));
+  const wide = await evaluate(graphBox);
   await pressAt(card.x, card.y);
   await wait(900);
   const after = (await evaluate(cards)).find((c) => c.title === card.title);
   const graph = await evaluate(graphBox);
-  if (!graph) return ['no graph box'];
+  if (!graph || !wide) return ['no graph box'];
+  // Without this the case passes when the press opens nothing: the card is still inside a graph that
+  // never narrowed.
+  if (!(graph.right < wide.right - 100))
+    return [`the graph did not narrow when ${card.title} was pressed (${wide.right} → ${graph.right})`];
   if (!after) return [`${card.title} is not drawn after it was pressed`];
   if (!(after.x > graph.left && after.x < graph.right))
     return [`${card.title} is at x=${Math.round(after.x)}, outside the graph (${graph.left}–${graph.right})`];
