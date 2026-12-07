@@ -830,11 +830,14 @@
     card.
   */
   --icon-size: 1.2em;
+
   display: inline-block;
+
   // Its middle on the middle of the capitals beside it, which sit about a third of an em above the
   // baseline: half its own height less that, below the baseline.
   vertical-align: -0.25em;
   margin-inline-end: 0.4em;
+
   // The label's ink, quieter, so the words lead and the icon marks the kind.
   opacity: 0.65;
 }
