@@ -1199,18 +1199,21 @@ export function GraphView(props: GraphViewProps) {
   }
 
   /**
-   * The focused card, if it is in view now: what a resize has to keep in view.
+   * The focus, if it is in view now: what a resize has to keep in view, and whether centred.
    *
    * A focus is revealed once, against the size the graph had then. Selecting a card often narrows the
    * graph a moment later (an inspector opens beside it), and a card that was comfortably inside the
-   * old width can be outside the new one. Only a card that *was* in view is brought back, so one the
-   * person has panned away from stays where they put it. A centred focus follows its card already.
+   * old width can be outside the new one. Only a focus that *was* in view is brought back, so one the
+   * person has panned away from stays where they put it. A centred card is followed already (see
+   * `follow`); a centred line is not, so it is centred again here.
    */
-  function focusInView(): Point | undefined {
-    if (!applied || props.focusCentre) return undefined;
+  function focusInView(): { at: Point; centre: boolean } | undefined {
+    if (!applied) return undefined;
     const target = focusTarget(applied);
     if (!target || target.kind === 'folded') return undefined;
-    return comfortablyInside(target.at) ? target.at : undefined;
+    const centre = !!props.focusCentre;
+    if (centre && target.kind === 'node') return undefined;
+    return comfortablyInside(target.at) ? { at: target.at, centre } : undefined;
   }
 
   /**
@@ -1467,7 +1470,7 @@ export function GraphView(props: GraphViewProps) {
       if (!box) return;
       const kept = focusInView();
       engine.resize(box.width, box.height);
-      if (kept) revealPoint(kept);
+      if (kept) revealPoint(kept.at, kept.centre);
       setViewportVersion((n) => n + 1);
     });
     observer.observe(surface);
