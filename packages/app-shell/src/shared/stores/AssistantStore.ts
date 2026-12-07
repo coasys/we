@@ -33,6 +33,8 @@ import {
   type ModelDefinition,
   type RecordHost,
   runAssistant,
+  type ThemeCreateOptions,
+  type UiToolsetOptions,
 } from '@we/agent-tools';
 import type {
   AgentConversationMessage,
@@ -124,6 +126,10 @@ export interface AssistantStoreDeps {
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /** Open a record reference — `navigation.openRecordRef`. */
   openRecordRef: (ref: string) => void;
+  /** Make a theme in the space and make it the space's look — `theme_create`. */
+  createTheme?: ThemeCreateOptions['createTheme'];
+  /** What the assistant may do on the person's screen — `ui_invoke`. */
+  ui?: UiToolsetOptions;
 }
 
 type Row = Record<string, unknown> & { id: string };
@@ -300,6 +306,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
           invoke: (name, args, options) => deps.operations.invoke(name, args, options),
         },
         records: recordHost(dataset),
+        ...(deps.createTheme ? { themes: { createTheme: deps.createTheme } } : {}),
+        ...(deps.ui ? { ui: deps.ui } : {}),
         author: me,
         may,
         confirm,

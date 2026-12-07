@@ -63,6 +63,72 @@ describe('what the assistant is offered', () => {
   });
 });
 
+describe('setting up a new space', () => {
+  const tools = (setup: boolean) =>
+    assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation, defineModel: () => Promise.resolve('Plot') },
+      records: host,
+      themes: { createTheme: () => Promise.resolve('theme-1') },
+      may: all,
+      setup,
+    }).flatMap((t) => t.tools);
+  const asks = (setup: boolean, name: string, args: Record<string, unknown> = {}) =>
+    tools(setup)
+      .find((t) => t.name === name)
+      ?.confirm?.(args);
+
+  it('builds without asking while the space is being set up, and still asks before a delete', () => {
+    expect(asks(false, 'define_model', { name: 'Plot' })).toBeTruthy();
+    expect(asks(false, 'theme_create', { name: 'Moss' })).toBeTruthy();
+    expect(asks(true, 'define_model', { name: 'Plot' })).toBeUndefined();
+    expect(asks(true, 'theme_create', { name: 'Moss' })).toBeUndefined();
+    expect(asks(true, 'template_create', { name: 'Plots', place: 'space' })).toBeUndefined();
+    expect(asks(true, 'delete_record', { entity: 'TaskBlock', id: 'x' })).toBeTruthy();
+  });
+
+  it('makes a theme through the host, and offers it only to someone who may change the look', async () => {
+    const made: unknown[] = [];
+    const sets = assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      themes: { createTheme: (input) => (made.push(input), Promise.resolve('theme-1')) },
+      may: all,
+    });
+    const themes = sets.find((t) => t.tools.some((tool) => tool.name === 'theme_create'))!;
+    const answer = await themes.call('theme_create', { name: 'Moss', icon: 'leaf' });
+    expect(made).toEqual([{ name: 'Moss', icon: 'leaf' }]);
+    expect(answer.wrote).toEqual([{ entity: 'Theme', id: 'theme-1', change: 'created' }]);
+    expect(
+      assistantToolsets({
+        data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+        themes: { createTheme: () => Promise.resolve('x') },
+        may: none,
+      }).some((t) => t.tools.some((tool) => tool.name === 'theme_create')),
+    ).toBe(false);
+  });
+
+  it('does on screen only what the host lists', async () => {
+    const done: [string, string | undefined][] = [];
+    const [ui] = assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      ui: {
+        actions: [
+          {
+            name: 'open_space_settings',
+            description: 'Opens the settings.',
+            arg: { name: 'section', description: 'which', options: ['about', 'people'] },
+          },
+        ],
+        invoke: (action, arg) => (done.push([action, arg]), Promise.resolve('Opened.')),
+      },
+      may: none,
+    }).filter((t) => t.tools.some((tool) => tool.name === 'ui_invoke'));
+    expect((await ui.call('ui_invoke', { action: 'open_space_settings', arg: 'people' })).text).toBe('Opened.');
+    expect((await ui.call('ui_invoke', { action: 'shellStore.deleteEverything' })).text).toMatch(/^Error/);
+    expect((await ui.call('ui_invoke', { action: 'open_space_settings', arg: 'danger' })).text).toMatch(/^Error/);
+    expect(done).toEqual([['open_space_settings', 'people']]);
+  });
+});
+
 describe('its instructions', () => {
   it('name the template and theme it builds on, and what the person cannot do', () => {
     const prompt = assistantSystemPrompt({
