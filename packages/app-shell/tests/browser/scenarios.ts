@@ -2856,6 +2856,61 @@ const devicesEncMismatch = (): Scenario => {
   };
 };
 
+/**
+ * Settings → Devices with an unlinked and a revoked device that may still hold the master key: each
+ * row carries the sentence `identityRows` writes for it. The page as Settings draws it, found as
+ * [`devicesEncMismatch`] finds it.
+ */
+const devicesEndedHolders = (): Scenario => {
+  const page = holderOf(
+    settingsTemplate,
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+  );
+  if (!page) throw new Error('Settings has no Devices page');
+  const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({
+    keyId,
+    addedSeq: 1,
+    revokedSeq: ended === 'revoked' ? 3 : null,
+    label: ended === 'active' ? 'This computer' : `Device ${keyId}`,
+    subtitle: `${keyId} · added at #1`,
+    icon: ended === 'active' ? 'laptop' : 'key',
+    thisDevice: ended === 'active',
+    revoked: ended === 'revoked',
+    unlinked: ended === 'unlinked',
+    status: { active: 'Active', unlinked: 'Unlinked', revoked: 'Revoked' }[ended],
+    canRevoke: ended === 'unlinked',
+    name: '',
+    holdsMaster: ended === 'active' ? 'yes' : 'no',
+    master,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', p: '400' }, children: [page] },
+    tables: {},
+    stores: {
+      sessionStore: {
+        host: null,
+        identityCapabilities: { devices: true, linkDevice: true, keyLog: true, masterKey: true },
+      },
+      identityStore: { error: '', did: 'did:scid:coasys:1:QmScid', canChange: true, busy: false },
+      deviceStore: {
+        devices: [
+          row('d1', 'active', 'Has master key'),
+          row('d2', 'unlinked', "May still have your master key. Replace it if you don't have this device any more."),
+          row('d3', 'revoked', 'May still have your master key. Replace it to lock this device out.'),
+        ],
+        devicesLoaded: true,
+        canManage: true,
+        canShowCode: false,
+        canAskMaster: false,
+        masterWaiting: false,
+        encMismatch: false,
+        requests: [],
+        error: '',
+      },
+    },
+  };
+};
+
 /** `[start, end)` of `needle` in `text`, in code points — the unit a stored mark counts in. */
 const cpRange = (text: string, needle: string): { start: number; end: number } => {
   const at = text.indexOf(needle);
@@ -3408,6 +3463,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:tree-dna': coasysTreeDna,
   'profile:pages': profilePages,
   'settings:devices-enc-mismatch': devicesEncMismatch,
+  'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
   'coasys:tree-top': coasysTreeTop,

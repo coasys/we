@@ -20,7 +20,10 @@ when this build can use one. Nothing moves on its own; a key kept on both sides,
 cannot say whether it holds one, is refused rather than guessed at.
 
 The folder is shared; the macOS keychain is not, in practice. A key in the data-protection keychain
-is readable only by a build signed with the same `keychain-access-groups` entitlement. The Electron
+is readable only by a build signed with the same `keychain-access-groups` entitlement, and only on this
+Mac: a master key is added as `AccessibleWhenUnlockedThisDeviceOnly`, so a backup or Migration
+Assistant does not carry it to another Mac, where it would be a copy of the master key that no count
+of copies sees (a key added before this keeps its class until it is written again). The Electron
 sidecar carries none, so it reads only the sealed files: a key a signed Tauri build put in the
 keychain is not usable from the Electron app, and the identity it belongs to cannot be changed
 there. A key in a sealed file opens from either app with its passphrase. On Linux both apps reach
@@ -98,7 +101,10 @@ uses, as below. After the credential line it speaks lines of JSON on stdin and s
 **`publicState` reads.** It publishes no identity, sends no master key and takes none that waits in
 the inbox. Whatever changes something is a step the person starts, or `forgetUnlinked`, with one
 exception: after a rotation it brings the kept master key up to the key log ("Devices and the master
-key" below).
+key" below). That exception asks the person nothing. It never puts up an unlock prompt: on a locked
+Secret Service keyring the kept and staged keys' indexes read as unknown, and nothing is brought
+forward until a read can see them. An inbox that cannot be read counts as one where a master key
+waits, so nothing is taken from it.
 
 It also makes one write on purpose: reading the private record raises that record's high-water mark
 (`record-seen.json`, "Marks and kept publishes" below) to what was served. The mark is what refuses
@@ -342,7 +348,9 @@ and open nothing. The ad4m client writes one with a create, a taken or promoted 
 keep and `remove-master`. When a link or a rename lists this computer, the service writes the kept
 proof, or owes the mark where there is none. A new master key goes only to a device whose fact says
 it kept one, and `remove-master` counts another copy only by such a fact: `holdsMaster` in an entry,
-which any linked device can write, is what the Devices page shows and decides neither.
+which any linked device can write, is what the Devices page shows and decides neither. `publicState`
+reports `anotherCopy` by the same rule, and the confirm for unlinking this computer warns by it that
+the copy here is the only one.
 
 **Each kept master key carries its index.** The index can be read without an unlock and cannot be
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated
@@ -570,7 +578,8 @@ asks custody to delete the master key kept here, with `forgetUnlinked`, twice:
    unlinks nothing.
 2. **After it**: for each noted key whose identity the executor no longer speaks for, custody reads
    that identity's key log, and only if the log shows the key unlinked or revoked deletes the
-   identity's master key, this computer's custody enc key, its retry-list entries and then the note.
+   identity's master key, a key a rotation staged beside it, this computer's custody enc key, its
+   retry-list entries and then the note.
 
 A delete that fails, or an unlink whose publish was not seen yet, leaves the note. `publicState`
 then says `masterLeft` once the log shows the key ended, and Settings offers "Delete master key",

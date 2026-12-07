@@ -2049,7 +2049,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       confirmingUnlink:
         'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `deviceStore.unlinkThisComputer` and whose close is `deviceStore.cancelUnlink`',
       unlinkLeavesNoMaster:
-        'boolean — this computer keeps the master key and no other active device keeps it (one only sent it does not count): the confirm adds that this is the only copy and unlinking deletes it',
+        'boolean — this computer keeps the master key and no other active device provably keeps it (one only sent it, or one the record alone says keeps it, does not count): the confirm adds that this is the only copy and unlinking deletes it',
       unlinking:
         'boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "deviceStore.unlinking" }`) and disable the other device buttons',
       canSwitch:

@@ -67,7 +67,7 @@ export interface DeviceRow {
   /** Whether it keeps the master key: yes, no, or sent and not yet taken. */
   holdsMaster: 'yes' | 'no' | 'offered';
   /**
-   * "Has master key", "Master key sent", or empty; for a revoked device that
+   * "Has master key", "Master key sent", or empty; for a revoked or unlinked device that
    * took (or the key log let take) the master key, a warning that its copy is still valid.
    */
   master: string;

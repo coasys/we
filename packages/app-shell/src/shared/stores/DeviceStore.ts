@@ -161,8 +161,8 @@ export interface DeviceStore {
   confirmingUnlink: Accessor<boolean>;
   /**
    * That confirm also warns that the identity's other devices would have no master key to use: this
-   * computer keeps it, and no other active device is recorded as keeping it. One that was only sent
-   * it does not count.
+   * computer keeps it, and no other active device proves it keeps it (`IdentityCustodyView.anotherCopy`).
+   * One that was only sent it, or whose record entry alone says it keeps it, does not count.
    */
   unlinkLeavesNoMaster: Accessor<boolean>;
   /** Unlinking this computer is running: the confirm stays up, and nothing else on the page should be pressed. */
@@ -312,12 +312,12 @@ export function createDeviceStore({
   const canManage = () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster;
   const masterWaiting = () => !!identity.custody()?.masterWaiting && !encMismatch();
   // This computer keeps the master key and no other active device does, so once it leaves, nothing
-  // that is still linked could use that key. Read from the private record's rows, as `master` is:
-  // what the record does not say is not guessed. Only `yes` is a copy: a device that was sent the key
-  // still has to accept it, the offer expires, and the record says `offered` all the same.
-  const unlinkLeavesNoMaster = () =>
-    !!identity.custody()?.holdsMaster &&
-    !rows().some((d) => !d.thisDevice && !d.revoked && !d.unlinked && d.holdsMaster === 'yes');
+  // that is still linked could use that key. Not read from the rows: their `holdsMaster` is any linked
+  // device's to write, so a device in the wrong hands could say it keeps the key and hide that this
+  // computer has the only copy. The custody service counts another copy as "Remove master key" does:
+  // the record, that device's own holder fact and the key log must all say so. A device only sent
+  // the key (`offered`) never counts.
+  const unlinkLeavesNoMaster = () => !!identity.custody()?.holdsMaster && !identity.custody()?.anotherCopy;
 
   // Another active device is recorded as keeping the master key, not only being sent it: the custody
   // service removes this computer's copy only then.

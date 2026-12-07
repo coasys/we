@@ -421,7 +421,7 @@ function wordsHeading(purpose: WordsPurpose): { title: string; lead: string } {
     case 'replace':
       return {
         title: 'Replace master key',
-        lead: `${type} This computer gets the new master key, and the old one stops working on every device.`,
+        lead: `${type} This computer gets the new master key, and the old one stops working on every device. The new key comes from the same 12 words, so this locks out stolen copies of the key but not someone who has your words.`,
       };
     case 'restore':
       return {

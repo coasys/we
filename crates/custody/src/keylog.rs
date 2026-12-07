@@ -54,6 +54,37 @@ pub fn device(events: &[Event], key_id: &str) -> Option<LoggedDevice> {
     })
 }
 
+/// Whether `record` lists a device other than `own` that holds the current master key of the log
+/// `events`: `holdsMaster: true` with `masterIndex` the index of the log's current master, the
+/// same said by the device's own holder fact (`held_master`, which also needs its key valid at
+/// the head), and let keep it by the log (`may_keep_master`). The rule ad4m's "Remove master key"
+/// counts another copy by, so the unlink confirm and the removal agree. A record entry alone is
+/// any linked device's to write: a device in the wrong hands can say it holds the key, but not
+/// prove it. False when the log does not fold or no master is current.
+pub fn another_copy(
+    record: &ad4m_identity_core::record::PrivateRecord,
+    events: &[Event],
+    own: &str,
+) -> bool {
+    let Ok(chain) = ad4m_identity_core::fold(events) else {
+        return false;
+    };
+    let state = chain.state();
+    let Some(current) = state
+        .current_master()
+        .and_then(|_| u32::try_from(state.masters.len() - 1).ok())
+    else {
+        return false;
+    };
+    record.devices.iter().any(|(id, entry)| {
+        id != own
+            && entry.holds_master == ad4m_identity_core::record::HoldsMaster::Yes
+            && entry.master_index == Some(current)
+            && ad4m_identity_core::record::held_master(&chain, id, entry) == Some(current)
+            && ad4m_identity_core::link::may_keep_master(events, id)
+    })
+}
+
 /// The ended (unlinked or revoked) keys that may still hold a valid master key: the log let them
 /// keep it (see [`device`]), and their first end came after the last rotation. A key's first end
 /// is the one that counts, its unlink or its revoke, whichever the log has first. Neither an

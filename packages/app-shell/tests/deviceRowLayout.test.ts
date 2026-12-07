@@ -1,7 +1,7 @@
 /**
  * A device row on Settings → Devices keeps its name readable however long its badges are.
  *
- * A revoked device whose key log let it keep the master key carries the badge "May still have your
+ * A revoked device whose key log let it keep the master key carried, in a badge, "May still have your
  * master key. Replace it to lock this device out.". The row was one line that could not wrap, the name column
  * could shrink to nothing, and typography breaks text anywhere: the name came out one letter per
  * line. jsdom has no layout, so this checks the row's shape — the three things that together keep
@@ -61,21 +61,50 @@ describe('a device row', () => {
 
   /*
     A badge never wraps its words or gives up width (`we-badge`), so the sentence about a revoked
-    device's master key, in a badge, ran past the card on a narrow window even once it had a line
-    of its own. It is a wrapping line under the name; only a valid device's short label is a badge.
+    or unlinked device's master key, in a badge, ran past the card on a narrow window even once it
+    had a line of its own. It is a wrapping line under the name; only a valid device's short label
+    is a badge.
   */
-  it('says a revoked device may hold the master key in a line that wraps, not a badge', () => {
-    const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
-    const conditionOf = (n: Node) => (n.props?.condition as { $: string }).$;
-    const warning = name.children!.find((n) => (n as Node).type === '$if') as Node;
-    expect(conditionOf(warning)).toBe("device.revoked && device.master != ''");
-    const line = warning.props!.then as Node;
-    expect(line.type).toBe('we-text');
-    expect(line.props?.overflowWrap).toBe('normal');
-    const badge = end.children!.find(
-      (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
-    ) as Node;
-    expect(conditionOf(badge)).toBe("!device.revoked && device.master != ''");
+  describe('the master-key text', () => {
+    const parts = () => {
+      const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
+      const line = name.children!.find((n) => (n as Node).type === '$if') as Node;
+      const badge = end.children!.find(
+        (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
+      ) as Node;
+      return { line, badge };
+    };
+    const shows = (node: Node, device: { revoked: boolean; unlinked: boolean; master: string }) => {
+      const env: EvaluationEnv = {
+        root: (name) => ({ bound: name === 'device', value: device }),
+        call: () => undefined,
+      };
+      return !!evaluateExpression(parseExpression((node.props?.condition as { $: string }).$), env);
+    };
+    const warning = 'May still have your master key. Replace it to lock this device out.';
+
+    it('is a line that wraps for a revoked or an unlinked device', () => {
+      const { line, badge } = parts();
+      expect((line.props!.then as Node).type).toBe('we-text');
+      expect((line.props!.then as Node).props?.overflowWrap).toBe('normal');
+      for (const ended of [
+        { revoked: true, unlinked: false, master: warning },
+        { revoked: false, unlinked: true, master: warning },
+        { revoked: true, unlinked: true, master: warning },
+      ]) {
+        expect(shows(line, ended), JSON.stringify(ended)).toBe(true);
+        expect(shows(badge, ended), JSON.stringify(ended)).toBe(false);
+      }
+    });
+
+    it("is a badge for a valid device's short label, and absent when empty", () => {
+      const { line, badge } = parts();
+      const valid = { revoked: false, unlinked: false, master: 'Has master key' };
+      expect(shows(badge, valid)).toBe(true);
+      expect(shows(line, valid)).toBe(false);
+      const none = { revoked: false, unlinked: true, master: '' };
+      expect(shows(badge, none) || shows(line, none)).toBe(false);
+    });
   });
 });
 

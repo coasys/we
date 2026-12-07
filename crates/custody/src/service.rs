@@ -626,6 +626,11 @@ pub struct CustodyPublic {
     pub requests: Vec<RequestView>,
     /// A master key waits in this computer's inbox ("Accept master key").
     pub master_waiting: bool,
+    /// Another device provably holds the current master key ([`crate::keylog::another_copy`]):
+    /// its record entry, its own holder fact and the key log all say so. What the unlink confirm
+    /// warns by: the record's `holdsMaster` alone is any linked device's to write. False when the
+    /// record or the log cannot be read now.
+    pub another_copy: bool,
     /// The key log lets this computer keep the master key but lists an enc key for it that is not
     /// the one kept here ([`CustodyEncKey`]): lost or replaced. Nothing sealed to this computer
     /// opens any more — no master key it is sent, no device list — and that key cannot be made
@@ -1454,6 +1459,7 @@ async fn public_state_on<R: ExecutorRpc>(
         .as_ref()
         .and_then(|s| (!s.store.as_ref().is_some_and(|s| s.trusted)).then(|| NO_STORE.into()));
     let mut master_waiting = false;
+    let mut another_copy = false;
     let mut devices = Vec::new();
     let mut requests = Vec::new();
     let mut ended_holders = Vec::new();
@@ -1461,21 +1467,28 @@ async fn public_state_on<R: ExecutorRpc>(
     if let (Some(executor), Some(did)) = (executor, did.as_deref()) {
         // Only looked at: the person takes it in the identity window ([`IdentityStep::TakeMaster`]),
         // also where the operating system would unlock without asking.
-        master_waiting = master_waits(executor).await;
+        let waits = master_waits(executor).await;
+        master_waiting = waits == Some(true);
         // A master key a rotation here staged, or one a rotation elsewhere replaced, is brought
         // forward. A master key that waits in the inbox is not taken here, whatever the store:
-        // the person accepts it.
-        refresh_stale(executor, vault, did, master_waiting).await;
-        devices = match record::read(executor, &vault.unlocking(None), did).await {
-            Ok(opened) => opened.map(|o| device_names(&o.record)).unwrap_or_default(),
+        // the person accepts it. An inbox that cannot be read may hold one, so it counts as
+        // waiting: only a staged key is promoted, and nothing is taken or forgotten.
+        refresh_stale(executor, vault, did, waits != Some(false)).await;
+        let record = match record::read(executor, &vault.unlocking(None), did).await {
+            Ok(opened) => opened.map(|o| o.record),
             Err(e) => {
                 log::warn!("custody: the device list cannot be read now: {e}");
-                Vec::new()
+                None
             }
         };
+        devices = record.as_ref().map(device_names).unwrap_or_default();
         match executor.events(did).await {
             Ok(events) => {
                 ended_holders = crate::keylog::ended_holders(&events);
+                let own = status.as_ref().and_then(|s| s.key_id.as_deref());
+                another_copy = record.as_ref().is_some_and(|record| {
+                    crate::keylog::another_copy(record, &events, own.unwrap_or_default())
+                });
                 enc_mismatch = status
                     .as_ref()
                     .is_some_and(|status| enc_lost(&events, status));
@@ -1553,6 +1566,7 @@ async fn public_state_on<R: ExecutorRpc>(
         ended_holders,
         requests,
         master_waiting,
+        another_copy,
         enc_mismatch,
     }
 }
@@ -1590,17 +1604,18 @@ async fn enc_lost_now<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
 }
 
 /// Whether a master key waits in this computer's inbox. `identity.inbox` reads the store first,
-/// so a key put there since the executor's last read is seen. False when it cannot be asked.
-async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
+/// so a key put there since the executor's last read is seen. `None` when it cannot be asked: a
+/// caller that would take a key unless one waits must not read that as "none waits".
+async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> Option<bool> {
     match executor.rpc().call("identity.inbox", json!({})).await {
-        Ok(Value::Array(messages)) => messages.iter().any(|m| m["kind"] == "master"),
-        Ok(_) => false,
+        Ok(Value::Array(messages)) => Some(messages.iter().any(|m| m["kind"] == "master")),
+        Ok(_) => Some(false),
         Err(e) => {
             log::warn!(
                 "custody: this computer's inbox cannot be read: {}",
                 e.message
             );
-            false
+            None
         }
     }
 }
@@ -1627,12 +1642,14 @@ async fn refresh_stale<R: ExecutorRpc>(
     // the log's current index is the staged one, leaves it while the staged index is ahead of
     // the log, and discards it only once the log is past it. Nothing here discards a staged key.
     // Both reads wait for the custody folder's lock and ask the store: off the custody task.
+    // Nobody started this read, so neither unlocks the store: a locked keyring reads as unknown
+    // and nothing is brought forward until a read that can see the items.
     let (staged, kept) = {
         let (vault, scid) = (Arc::clone(vault), scid.to_string());
         keychain_call(move || {
             (
-                vault.staged_index(&scid).ok().flatten(),
-                vault.master_index(&scid).ok().flatten(),
+                vault.staged_index_unprompted(&scid).ok().flatten(),
+                vault.master_index_unprompted(&scid).ok().flatten(),
             )
         })
         .await
@@ -1782,7 +1799,8 @@ async fn unknown_key(vault: &Arc<DesktopVault>, did: &str) -> Option<Screen> {
 /// not known.
 async fn master_index_off(vault: &Arc<DesktopVault>, scid: &str) -> Option<u32> {
     let (vault, scid) = (Arc::clone(vault), scid.to_string());
-    keychain_call(move || vault.master_index(&scid).ok().flatten()).await
+    // A state read: unknown rather than an unlock prompt ([`DesktopVault::master_index_unprompted`]).
+    keychain_call(move || vault.master_index_unprompted(&scid).ok().flatten()).await
 }
 
 type Reply = Option<oneshot::Sender<Result<Screen, CustodyError>>>;
@@ -3655,7 +3673,7 @@ async fn take_master_on<R: ExecutorRpc>(
         },
         Err(e) => return answer(reply, Ok(failed(&ClientError::Rpc(e)))),
     };
-    if !master_waits(executor).await {
+    if master_waits(executor).await != Some(true) {
         // A key sealed to an enc key this computer no longer keeps never shows as waiting.
         let message = if enc_lost_now(executor).await {
             ENC_MISMATCH
@@ -3887,6 +3905,11 @@ async fn run_answer(
     answer_on(&executor, vault, address, rx, reply, id).await
 }
 
+/// A `confirm-revoke` request that names this computer's own key: refused, never answered.
+const OWN_KEY_IN_REQUEST: &str = "This request asks to remove this computer's own key, which this \
+     computer cannot do. Nothing was removed. If you didn't expect this request, a device that \
+     made it may be in the wrong hands.";
+
 /// [`run_answer`] once the executor answers.
 async fn answer_on<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
@@ -3899,7 +3922,7 @@ async fn answer_on<R: ExecutorRpc>(
     if let Err(refused) = trusted_store(executor).await {
         return answer(reply, Ok(refused));
     }
-    let (did, _) = match holder_of(executor, vault).await {
+    let (did, own_key) = match holder_of(executor, vault).await {
         Ok(holder) => holder,
         Err(screen) => return answer(reply, Ok(screen)),
     };
@@ -3939,6 +3962,19 @@ async fn answer_on<R: ExecutorRpc>(
     let (kind, targets) = match &request.body {
         DeviceRequestBody::SendMaster {} => ("send-master", Vec::new()),
         DeviceRequestBody::ConfirmRevoke { key_ids, .. } => {
+            // As a revoke started here refuses this computer's own key ([`open_key_change`]), so
+            // does an answer: ad4m's `answer` does not, and any linked device may post the request.
+            if key_ids
+                .iter()
+                .any(|key_id| Some(key_id) == own_key.as_ref())
+            {
+                return answer(
+                    reply,
+                    Ok(Screen::Failed {
+                        message: OWN_KEY_IN_REQUEST.into(),
+                    }),
+                );
+            }
             let mut targets = Vec::with_capacity(key_ids.len());
             for key_id in key_ids {
                 let Some(logged) = crate::keylog::device(&events, key_id) else {
@@ -5737,6 +5773,8 @@ mod tests {
         then: RefCell<std::collections::HashMap<&'static str, Vec<(&'static str, Value)>>>,
         /// What a method refuses with, by name, ahead of anything it would answer.
         refusals: RefCell<std::collections::HashMap<&'static str, (u16, &'static str)>>,
+        /// Refusals that end after their first answer ([`FakeExecutor::refuse_once`]).
+        refuse_once: RefCell<std::collections::HashSet<&'static str>>,
         /// How long a method takes to answer, by name.
         delays: RefCell<std::collections::HashMap<&'static str, Duration>>,
         /// Events `identity.publish` took, in order, answered back by `identity.log`.
@@ -5772,6 +5810,7 @@ mod tests {
                 keeps_record: RefCell::new(None),
                 then: RefCell::new(Default::default()),
                 refusals: RefCell::new(Default::default()),
+                refuse_once: RefCell::new(Default::default()),
                 delays: RefCell::new(Default::default()),
                 events: RefCell::new(Vec::new()),
                 offer: RefCell::new(None),
@@ -5822,6 +5861,12 @@ mod tests {
             self.refusals.borrow_mut().insert(method, (code, message));
         }
 
+        /// `method` refuses with `code` and `message` the next time it is called, and only then.
+        fn refuse_once(&self, method: &'static str, code: u16, message: &'static str) {
+            self.refuse(method, code, message);
+            self.refuse_once.borrow_mut().insert(method);
+        }
+
         /// `method` answers only `by` after it is called, from now on.
         fn delay(&self, method: &'static str, by: Duration) {
             self.delays.borrow_mut().insert(method, by);
@@ -5850,9 +5895,13 @@ mod tests {
             for (next, value) in then.into_iter().flatten() {
                 self.canned.borrow_mut().insert(next, value);
             }
-            if let Some((code, message)) = self.refusals.borrow().get(method) {
+            let refused = self.refusals.borrow().get(method).copied();
+            if let Some((code, message)) = refused {
+                if self.refuse_once.borrow_mut().remove(method) {
+                    self.refusals.borrow_mut().remove(method);
+                }
                 return Err(RpcError {
-                    code: *code,
+                    code,
                     message: message.to_string(),
                 });
             }
@@ -6807,6 +6856,7 @@ mod tests {
                 expires: 9,
             }],
             master_waiting: true,
+            another_copy: true,
             enc_mismatch: true,
             pending: Some("did:scid:coasys:1:Qm".into()),
             unsent: true,
@@ -6816,6 +6866,7 @@ mod tests {
         assert_eq!(public["pending"], "did:scid:coasys:1:Qm");
         assert_eq!(public["unsent"], true);
         assert_eq!(public["masterLeft"], true);
+        assert_eq!(public["anotherCopy"], true);
         assert_eq!(public["devices"][0]["keyId"], "d1");
         assert_eq!(public["devices"][0]["kind"], "desktop-app");
         assert_eq!(public["devices"][0]["holdsMaster"], "offered");
@@ -9914,7 +9965,7 @@ mod tests {
             let (executor, did) = executor_with(&events, &lying_record());
             executor
                 .rpc()
-                .answer("identity.requests", revoke_request(&did, &["d3", "d1"]));
+                .answer("identity.requests", revoke_request(&did, &["d3", "d2"]));
             let screen = first_answer_screen(&executor).await;
             let Screen::Request {
                 kind,
@@ -9928,7 +9979,7 @@ mod tests {
             };
             assert_eq!((*kind, key_id.as_str()), ("confirm-revoke", "d2"));
             assert_eq!(device, "Laptop");
-            let d1_sign = Signer::key(&KeySigner::new(&[2u8; 32], 0));
+            let d2_sign = Signer::key(&KeySigner::new(&[4u8; 32], 0));
             assert_eq!(
                 *targets,
                 vec![
@@ -9938,11 +9989,11 @@ mod tests {
                         record_name: Some("Printer".into()),
                         may_hold_master: d3_may_keep,
                     },
-                    // The incept's standing key may keep it; the record does not name it.
+                    // The device asking may revoke itself.
                     RevokeTarget {
-                        key_id: "d1".into(),
-                        fingerprint: crate::keylog::fingerprint(d1_sign.as_str()),
-                        record_name: None,
+                        key_id: "d2".into(),
+                        fingerprint: crate::keylog::fingerprint(d2_sign.as_str()),
+                        record_name: Some("Laptop".into()),
                         may_hold_master: true,
                     },
                 ]
@@ -9952,6 +10003,62 @@ mod tests {
             assert_eq!(wire["targets"][0]["recordName"], "Printer");
             assert_eq!(wire["targets"][0]["mayHoldMaster"], d3_may_keep);
         }
+    }
+
+    /// Another copy of the master key, for the unlink confirm, counts only a device that proves it
+    /// holds the current key: its record entry, its own holder fact and the key log. A record entry
+    /// that says `holdsMaster: true` with no holder fact is any linked device's to write, so a device
+    /// in the wrong hands cannot hide that unlinking this computer deletes the only copy.
+    #[tokio::test]
+    async fn another_copy_counts_only_a_device_that_proves_it_holds_the_master_key() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let proven = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+        let mut claimed = named("Phone");
+        claimed.holds_master = Holds::Yes;
+        claimed.master_index = Some(0);
+        let mut behind = proven.clone();
+        behind.master_index = None;
+        for (case, d2, counted) in [
+            ("proven", proven, true),
+            ("only claimed", claimed, false),
+            ("no index", behind, false),
+        ] {
+            let mut record = ad4m_identity_core::record::PrivateRecord::default();
+            record
+                .devices
+                .insert("d1".into(), this_computer(None, true, Some(0)));
+            record.devices.insert("d2".into(), d2);
+            let (executor, _) = executor_with(&events, &record);
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            keep_master(&vault, &scid, 0);
+            let public = public_state_on(Some(&executor), &vault).await;
+            assert_eq!(public.another_copy, counted, "{case}");
+        }
+        // This computer's own entry is never another copy.
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), by_own_word(named("Laptop"), &scid, "d1", 2, 0));
+        assert!(!crate::keylog::another_copy(&record, &events, "d1"));
+        assert!(crate::keylog::another_copy(&record, &events, "d2"));
+    }
+
+    /// A revoke request that names this computer's own key (`d1`) is refused, as a revoke started
+    /// here is: a device in the wrong hands cannot have this computer revoke itself by asking.
+    #[tokio::test]
+    async fn a_revoke_request_for_this_computers_own_key_is_refused() {
+        let (mut events, _) = crate::keylog::tests::log_with_d2(true);
+        crate::keylog::tests::add_d3(&mut events, true);
+        let (executor, did) = executor_with(&events, &lying_record());
+        executor
+            .rpc()
+            .answer("identity.requests", revoke_request(&did, &["d3", "d1"]));
+        let screen = first_answer_screen(&executor).await;
+        assert!(
+            matches!(&screen, Screen::Failed { message } if message == OWN_KEY_IN_REQUEST),
+            "{screen:?}"
+        );
     }
 
     /// A revoke request for a key the log does not list is refused rather than drawn by a name.
@@ -10282,6 +10389,45 @@ mod tests {
         assert!(fake.called("identity.recordPut").is_empty());
     }
 
+    /// An inbox read that fails is not "no master key waits": the state read takes nothing and
+    /// forgets nothing, though the log lists a master after the one kept here and the inbox,
+    /// asked again, would hand it over.
+    #[tokio::test]
+    async fn a_state_read_whose_inbox_read_fails_takes_no_master_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        let fake = executor.rpc().rpc();
+        let events: Vec<Event> = fake.canned.borrow()["identity.log"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| Event::from_json(e).unwrap())
+            .collect();
+        let rotated = rotated_unlinking(&events, &[]);
+        let enc = {
+            use ad4m_identity_client::EncKey;
+            let d2 = Signer::key(&KeySigner::new(&[4u8; 32], 0));
+            CustodyEncKey::for_device(vault.shared_store(), d2.as_str())
+                .unwrap()
+                .enc()
+                .as_str()
+                .to_string()
+        };
+        fake.answer("identity.log", log_answer(&rotated));
+        fake.answer("identity.inboxSealed", sealed_master(&rotated, &enc, 1));
+        fake.keep_puts(&rotated);
+        keep_master(&vault, &scid, 0);
+        fake.refuse_once("identity.inboxSealed", 503, "the store is down");
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
+        assert!(!public.master_waiting);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(fake.called("identity.inboxSealed").len(), 1);
+        assert!(fake.called("identity.inboxAck").is_empty());
+        assert!(fake.called("identity.postRequest").is_empty());
+    }
+
     #[tokio::test]
     async fn a_state_read_pushes_no_master_key_left_on_the_retry_list() {
         let (events, _) = crate::keylog::tests::log_with_d2(true);
@@ -10463,6 +10609,94 @@ mod tests {
     }
 
     /// A memory store whose deletes fail while `refusing` is set.
+    /// A Secret Service whose keyring is locked once `locked` is set: a read that would unlock
+    /// it (and put up the keyring's prompt) fails the test; a read that must not ask answers
+    /// that the keyring is locked, as the real store does.
+    struct LockedKeyring {
+        items: crate::store::MemoryStore,
+        locked: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl crate::store::SecretStore for LockedKeyring {
+        fn kind(&self) -> crate::store::StoreKind {
+            crate::store::StoreKind::SecretService
+        }
+        fn kind_of(&self, _name: &str) -> Result<crate::store::StoreKind, VaultError> {
+            Ok(self.kind())
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            self.items.put(name, bytes)
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            assert!(
+                !self.locked.load(std::sync::atomic::Ordering::SeqCst),
+                "{name} was read with the keyring locked: the person would be asked to unlock it"
+            );
+            self.items.get(name)
+        }
+        fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            match self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+                true => Err(VaultError::Unavailable("the keyring is locked".into())),
+                false => self.items.get(name),
+            }
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.items.contains(name)
+        }
+        fn delete(&self, name: &str) -> Result<(), VaultError> {
+            self.items.delete(name)
+        }
+        fn claim_secret(
+            &self,
+            name: &str,
+            bytes: &[u8],
+        ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
+            self.items.claim_secret(name, bytes)
+        }
+    }
+
+    /// A state read on Linux with the keyring locked: the index reads of the kept and the staged
+    /// key ask nobody to unlock it (each runs with the custody folder's lock held), and read as
+    /// unknown, so nothing is promoted, taken or forgotten.
+    #[tokio::test]
+    async fn a_state_read_never_unlocks_a_locked_keyring() {
+        let locked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(LockedKeyring {
+                items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::SecretService),
+                locked: locked.clone(),
+            }),
+            PendingIncepts::memory(),
+            CHEAP,
+        ));
+        let events = rotated_log();
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        Vault::store_master(
+            &vault.unlocking(pass()),
+            &scid,
+            0,
+            Secret::new(test_master_secret(0)),
+        )
+        .unwrap();
+        Vault::stage_master(
+            &vault.unlocking(pass()),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xc; 16]),
+        )
+        .unwrap();
+        locked.store(true, std::sync::atomic::Ordering::SeqCst);
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
+        assert_eq!(public.holds_master, Some(HoldsMaster { index: None }));
+        locked.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), Some(1));
+    }
+
     struct RefusingDelete {
         items: crate::store::MemoryStore,
         refusing: Arc<std::sync::atomic::AtomicBool>,
@@ -10591,6 +10825,32 @@ mod tests {
         assert_eq!(held_of(&vault, &scid, &d1), (false, false, 0));
         assert!(vault.leaving().unwrap().is_empty());
         assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+    }
+
+    /// A rotation here staged a key and did not promote it (its promote failed) before the
+    /// unlink: the staged key goes with the kept one.
+    #[tokio::test]
+    async fn a_self_unlink_deletes_a_staged_master_key_too() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        Vault::stage_master(
+            &vault.unlocking(None),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xb; 16]),
+        )
+        .unwrap();
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (false, false, 0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+        assert!(!vault
+            .store()
+            .contains(&crate::store::staged_name(&scid))
+            .unwrap());
     }
 
     #[tokio::test]

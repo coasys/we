@@ -320,12 +320,12 @@ const deviceRow: SchemaNode = listRow(
   },
   [
     { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'device.subtitle' }] },
-    // A revoked device's copy of the master key is a sentence and a warning, so it is a line that
-    // wraps rather than a badge (which never does).
+    // A revoked or unlinked device's copy of the master key is a sentence and a warning, so it is a
+    // line that wraps rather than a badge (which never does).
     {
       type: '$if',
       props: {
-        condition: { $: "device.revoked && device.master != ''" },
+        condition: { $: "(device.revoked || device.unlinked) && device.master != ''" },
         then: {
           type: 'we-text',
           props: { variant: 'footnote', color: 'warning-text', overflowWrap: 'normal' },
@@ -338,7 +338,7 @@ const deviceRow: SchemaNode = listRow(
     {
       type: '$if',
       props: {
-        condition: { $: "!device.revoked && device.master != ''" },
+        condition: { $: "!device.revoked && !device.unlinked && device.master != ''" },
         then: {
           type: 'we-badge',
           props: { tone: { $: "device.holdsMaster == 'yes' ? 'accent' : 'warning'" }, size: 'sm' },

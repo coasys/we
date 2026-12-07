@@ -135,6 +135,7 @@ const NO_CUSTODY: IdentityCustodyView = {
   endedHolders: [],
   requests: [],
   masterWaiting: false,
+  anotherCopy: false,
   encMismatch: false,
   pending: null,
   unsent: false,
@@ -669,12 +670,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         { keyId: 'd1', name: '', kind: 'desktop-app', holdsMaster: 'yes' as const },
         { keyId: 'd2', name: '', kind: 'server', holdsMaster: d2Master },
       ];
-      /** This computer's own port: no master key needed, `unlinkSelf` answered by the backend. */
-      function setup(holds: boolean, d2Master: 'yes' | 'no' | 'offered' = 'no') {
+      /**
+       * This computer's own port: no master key needed, `unlinkSelf` answered by the backend. The
+       * custody service proves another copy (`anotherCopy`) when the record says `d2` keeps the key,
+       * unless the test says otherwise.
+       */
+      function setup(holds: boolean, d2Master: 'yes' | 'no' | 'offered' = 'no', anotherCopy = d2Master === 'yes') {
         const b = backend({ did: DID, events: [incept, add], devices });
         const c = custody(b.port, () => {}, holds);
         const view = c.identity.custody!;
-        c.identity.custody = async () => ({ ...(await view()), holdsMaster: holds, devices: named(d2Master) });
+        c.identity.custody = async () => ({
+          ...(await view()),
+          holdsMaster: holds,
+          devices: named(d2Master),
+          anotherCopy,
+        });
         setPorts({ identity: c.identity });
         return { b, c, ...mount() };
       }
@@ -755,10 +765,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(deviceStore.unlinkLeavesNoMaster()).toBe(false);
       });
 
-      it('does not count a device that is unlinked or revoked as keeping the master key', async () => {
-        const { b, devices: deviceStore } = setup(true, 'yes');
-        b.state.devices = b.state.devices.map((d) => (d.keyId === 'd2' ? { ...d, unlinkedSeq: 2 } : d));
-        await deviceStore.refresh();
+      // The record's `holdsMaster` is any linked device's to write: a device in the wrong hands can say it
+      // keeps the key. Only the custody service's proven count (record, holder fact, key log) stops the
+      // warning; it also leaves out a device that is unlinked or revoked.
+      it('warns when the record says another device keeps the master key but the custody service cannot prove it', async () => {
+        const { devices: deviceStore } = setup(true, 'yes', false);
+        await flush();
         await flush();
         expect(deviceStore.unlinkLeavesNoMaster()).toBe(true);
       });
