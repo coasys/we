@@ -1273,6 +1273,9 @@
     "policyStore.governance": {
       "wiring": true
     },
+    "policyStore.may": {
+      "wiring": true
+    },
     "policyStore.roles": {
       "wiring": true
     },
@@ -1494,6 +1497,9 @@
       "kind": "action"
     },
     "shapeStore.addRecordTypes": {
+      "wiring": true
+    },
+    "shapeStore.defineModel": {
       "wiring": true
     },
     "shapeStore.deleteShape": {
@@ -1913,6 +1919,9 @@
       "wiring": true
     },
     "templateStore.writeSpaceTemplates": {
+      "wiring": true
+    },
+    "templateStore.forkIntoSpace": {
       "wiring": true
     },
     "templateStore.deleteRefusedTemplate": {
@@ -3214,6 +3223,49 @@
       "kind": "action",
       "ambient": true
     },
+    "assistantStore.assistantOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantCentred": {
+      "wiring": true
+    },
+    "assistantStore.assistantEdge": {
+      "wiring": true
+    },
+    "assistantStore.openAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.closeAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.toggleAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.assistantAvailable": {
+      "wiring": true
+    },
+    "assistantStore.conversations": {
+      "wiring": true
+    },
+    "assistantStore.pendingConfirm": {
+      "wiring": true
+    },
+    "assistantStore.answerConfirm": {
+      "wiring": true
+    },
+    "assistantStore.actionsOf": {
+      "wiring": true
+    },
+    "assistantStore.runAction": {
+      "wiring": true
+    },
     "chatStore.sheet": {
       "wiring": true
     },
@@ -3368,6 +3420,7 @@
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
       "chatStore": ["openChat"],
+      "assistantStore": ["assistantOpen", "toggleAssistant", "openAssistant", "closeAssistant"],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }

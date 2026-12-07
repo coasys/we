@@ -926,6 +926,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelReplaceFields: ambient('space-settings'),
     saveShapeDraft: action('space-settings'),
     addRecordTypes: WIRING,
+    // The assistant's `define_model`: an agent's call, made through the host, never a template's.
+    defineModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteShape: destructive('space-settings'),
@@ -1784,6 +1786,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     would have an AI acting with nobody involved, which is what the gesture rule exists for. The
     space tier holds it because the ask lives in the space's own template ("Find or ask").
   */
+  /*
+    The space's assistant. Whether its panel is open, and opening or closing it, are a template's to
+    read and press (a rail button, an "Ask the assistant" link) — the same as the chat's. Everything
+    about the conversation itself is the panel's: a template that could send to it could make the
+    assistant act as whoever is looking, and one that could answer its questions could say yes for
+    them.
+  */
+  assistantStore: {
+    assistantOpen: state('navigation'),
+    assistantCentred: WIRING,
+    assistantEdge: WIRING,
+    openAssistant: ambient('navigation'),
+    closeAssistant: ambient('navigation'),
+    toggleAssistant: ambient('navigation'),
+    assistantAvailable: WIRING,
+    conversations: WIRING,
+    pendingConfirm: WIRING,
+    answerConfirm: WIRING,
+    actionsOf: WIRING,
+    runAction: WIRING,
+  },
   chatStore: {
     sheet: WIRING,
     /*
@@ -1951,6 +1974,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     chatStore: ['openChat'],
+    assistantStore: ['assistantOpen', 'toggleAssistant', 'openAssistant', 'closeAssistant'],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },

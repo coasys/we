@@ -1539,6 +1539,44 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['spaceSettings'],
       },
       {
+        path: 'shell.assistantOpen',
+        kind: 'state',
+        group: 'navigation',
+        shape: 'boolean',
+        description:
+          'The space’s assistant is open: the agent that builds the space while somebody talks to it. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there.',
+        events: ['assistant'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.openAssistant',
+        kind: 'action',
+        group: 'navigation',
+        ambient: true,
+        args: [],
+        description:
+          'Opens the space’s assistant. Opening it asks it nothing: what it is asked is the person’s to type or say.',
+        events: ['assistant'],
+      },
+      {
+        path: 'shell.closeAssistant',
+        kind: 'action',
+        group: 'navigation',
+        ambient: true,
+        args: [],
+        description: 'Closes the space’s assistant. A reply it is writing carries on.',
+        events: ['assistant'],
+      },
+      {
+        path: 'shell.toggleAssistant',
+        kind: 'action',
+        group: 'navigation',
+        ambient: true,
+        args: [],
+        description: 'Opens the space’s assistant where it is closed, and closes it where it is open.',
+        events: ['assistant'],
+      },
+      {
         path: 'shell.openCreateSpace',
         kind: 'action',
         group: 'navigation',
@@ -1684,6 +1722,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         name: 'spaceSettings',
         changes: ['shell.spaceSettingsOpen'],
         description: 'The panel of the space’s settings was opened or closed.',
+      },
+      {
+        name: 'assistant',
+        changes: ['shell.assistantOpen'],
+        description: 'The space’s assistant was opened or closed.',
       },
       {
         name: 'modules',

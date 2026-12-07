@@ -2667,6 +2667,7 @@ export const contextData: ContextData = {
         },
         activeView: { type: 'string' },
         spaceSettingsOpen: { type: 'boolean' },
+        assistantOpen: { type: 'boolean' },
         moduleLaunchers: { type: 'array', properties: ['id', 'icon', 'label', 'active', 'busy', 'concealed'] },
       },
       actions: [
@@ -2674,6 +2675,9 @@ export const contextData: ContextData = {
         'closeView',
         'openSpaceSettings',
         'closeSpaceSettings',
+        'openAssistant',
+        'closeAssistant',
+        'toggleAssistant',
         'openCreateSpace',
         'openJoinSpace',
         'reorderSpaces',
@@ -2695,6 +2699,10 @@ export const contextData: ContextData = {
         spaceSettingsOpen: 'shellStore',
         openSpaceSettings: 'shellStore',
         closeSpaceSettings: 'shellStore',
+        assistantOpen: 'assistantStore',
+        openAssistant: 'assistantStore',
+        closeAssistant: 'assistantStore',
+        toggleAssistant: 'assistantStore',
         openCreateSpace: 'shellStore',
         openJoinSpace: 'shellStore',
         reorderSpaces: 'spaceStore',
@@ -2712,6 +2720,9 @@ export const contextData: ContextData = {
       ambient: [
         'closeView',
         'closeSpaceSettings',
+        'openAssistant',
+        'closeAssistant',
+        'toggleAssistant',
         'startFork',
         'startFresh',
         'startView',
@@ -2774,6 +2785,7 @@ export const contextData: ContextData = {
       ambient: ['activateApp', 'deactivateApp'],
       needsArgs: ['activateApp'],
     },
+    { name: 'assistantStore', state: {}, actions: [] },
     {
       name: 'bundleStore',
       state: {

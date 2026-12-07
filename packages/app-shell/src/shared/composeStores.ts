@@ -42,6 +42,7 @@ import { decideSafeMode } from './safeMode';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
+import { createAssistantStore } from './stores/AssistantStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
 import { createClockStore } from './stores/ClockStore';
@@ -335,6 +336,39 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   provideAdministration(policyStore);
 
+  /*
+    The space's assistant, after the policy store it asks what the person may change and the space
+    store whose space on screen it works in. It runs its replies here, through the node's model.
+  */
+  const assistantStore = createAssistantStore({
+    reactivity,
+    space: {
+      dataset: () => {
+        const ds = datasetStore.currentDataset();
+        return ds ? { id: ds.id, handle: ds.handle } : null;
+      },
+      library: () => datasetStore.rootDataset()?.handle ?? null,
+      name: () => spaceStore.currentSpace()?.name ?? '',
+      models: () => datasetStore.currentDatasetEntities(),
+      // The space's own copy only: a built-in or library template is not the space's to change.
+      templateRecordId: () => {
+        const at = templateStore.storedAt(templateStore.currentTemplate);
+        return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
+      },
+      themeRecordId: () => undefined,
+      isNew: () => false,
+    },
+    me: () => sessionStore.me()?.did,
+    converse: () => {
+      const model = sessionStore.backendPorts()?.languageModel;
+      return model?.converse ? (request) => model.converse!(request) : undefined;
+    },
+    operations,
+    defineModel: (definition) => shapeStore.defineModel(definition),
+    may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
+    openRecordRef: (ref) => void spaceStore.openRecordRef(ref),
+  });
+
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
   startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
@@ -430,6 +464,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   return {
     accountStore,
     appStore,
+    assistantStore,
     bundleStore,
     chatStore,
     clockStore,

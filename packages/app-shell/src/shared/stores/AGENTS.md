@@ -35,7 +35,7 @@ Host contracts come first. A contract's members are written under its namespace 
 - entities (entities 0.3.0): displays, kinds, creatable, declared, interpretable, entitiesLoaded
 - workflows (workflows 0.2.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, active, moves, start, move, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.4.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.4.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, assistantOpen, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.5.0):
 - State:
@@ -195,12 +195,16 @@ shell (the shell contract, 0.4.0):
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
   - spaceSettingsOpen: boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it
+  - assistantOpen: boolean — the space's assistant is open: the agent that builds the space while somebody talks to it. Bind a launcher's active state to it
   - moduleLaunchers: { id, icon, label, active, busy, concealed }[] — a launcher per panel a module available here asks a button for, then each module's own launchers: what a module rail draws. Pass a row's id to shell.launchModule. `active` lights the button, `busy` says the module is working in the background, `concealed` that its panel is open where nobody can see it
 - Actions:
   - openView(view: string): opens a view above everything — 'settings', 'profile', 'about' (the app's own About page where it has one) or one of the app's own pages by id. Any other id opens nothing. Needs a press
   - closeView(): closes the view above everything
   - openSpaceSettings(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press
   - closeSpaceSettings(): closes the space's settings
+  - openAssistant(): opens the space's assistant. Asks it nothing: what it is asked is the person's to say
+  - closeAssistant(): closes the space's assistant; a reply it is writing carries on
+  - toggleAssistant(): opens the space's assistant where it is closed, closes it where it is open — for a launcher
   - openCreateSpace(): opens the host's dialog for making a space; the person fills it in. Needs a press
   - openJoinSpace(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press
   - reorderSpaces(ids: string[]): keeps the person's spaces in a new order, by row id — the order shell.spaces lists them in from then on. Private to the person. Needs the spaces capability
