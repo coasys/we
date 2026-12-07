@@ -90,7 +90,9 @@ impl DesktopVault {
     }
 
     /// Deletes what this computer holds of the identity `left` has left: that key's enc key, the
-    /// master-key pushes waiting to be sent, then the master key itself, and with all gone the note.
+    /// master-key pushes waiting to be sent, then the master key itself and a key a rotation staged
+    /// beside it, and with all gone the note. A staged key left behind would be a current master
+    /// key on a computer that keeps nothing able to promote or discard it.
     /// Needs no unlock. What fails leaves the note, so it can be asked again; what is already gone
     /// is no failure.
     ///
@@ -106,13 +108,14 @@ impl DesktopVault {
                     self.pending.push_done(&push)?;
                 }
             }
-            {
-                let mut folder = self.pending.exclusive()?;
-                // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
-                folder.bump_epoch(&left.scid)?;
-                folder.drop_holder_fact(&left.scid)?;
-            }
+            // Held until both items are gone, as for every other write of a master slot.
+            let mut folder = self.pending.exclusive()?;
+            // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
+            folder.bump_epoch(&left.scid)?;
+            folder.drop_holder_fact(&left.scid)?;
+            self.store.delete(&staged_name(&left.scid))?;
             self.store.delete(&item_name(&left.scid))?;
+            drop(folder);
         } else {
             log::info!("custody: a master key kept since an identity was left stays");
         }
@@ -223,6 +226,23 @@ impl DesktopVault {
         self.index_at(&staged_name(scid))
     }
 
+    /// [`master_index`](Self::master_index) for a read nobody started: a sealed item that would
+    /// need the store unlocked to read its header is an error, never a prompt
+    /// ([`SecretStore::get_unprompted`]). The lock is held for the read, and a prompt under it
+    /// would stall every custody process on this computer.
+    pub fn master_index_unprompted(&self, scid: &str) -> Result<Option<u32>, VaultError> {
+        let _folder = self.pending.exclusive()?;
+        Ok(self.tag_read(&item_name(scid), true)?.map(|tag| tag.index))
+    }
+
+    /// [`staged_index`](Self::staged_index), read as [`master_index_unprompted`](Self::master_index_unprompted).
+    pub fn staged_index_unprompted(&self, scid: &str) -> Result<Option<u32>, VaultError> {
+        let _folder = self.pending.exclusive()?;
+        Ok(self
+            .tag_read(&staged_name(scid), true)?
+            .map(|tag| tag.index))
+    }
+
     /// The index the item `name` carries, with no unlock. Takes no lock: for a caller that
     /// holds the custody folder's lock, or reads under the public layer above.
     fn index_at(&self, name: &str) -> Result<Option<u32>, VaultError> {
@@ -234,6 +254,12 @@ impl DesktopVault {
     /// header ([`seal::sealed_index`], [`seal::sealed_owner`]). `None` when no item is kept or it
     /// does not say its index.
     fn tag_at(&self, name: &str) -> Result<Option<ItemTag>, VaultError> {
+        self.tag_read(name, false)
+    }
+
+    /// [`tag_at`](Self::tag_at); `unprompted`, a sealed item is read only where the store need
+    /// not ask the person ([`SecretStore::get_unprompted`]).
+    fn tag_read(&self, name: &str, unprompted: bool) -> Result<Option<ItemTag>, VaultError> {
         if !self.store.contains(name)? {
             return Ok(None);
         }
@@ -241,7 +267,11 @@ impl DesktopVault {
             return self.store.tag_of(name);
         }
         // A sealed blob: its bytes are no secret without the passphrase.
-        let Some(blob) = self.store.get(name)? else {
+        let blob = match unprompted {
+            true => self.store.get_unprompted(name)?,
+            false => self.store.get(name)?,
+        };
+        let Some(blob) = blob else {
             return Ok(None);
         };
         Ok(seal::sealed_index(&blob).map(|index| ItemTag {
@@ -517,8 +547,12 @@ impl Vault for Unlocking<'_> {
         Ok(Stored::Stored { epoch })
     }
 
+    /// Through [`DesktopVault::unprompted`], read with no prompt: a refresh nobody started.
     fn master_index(&self, scid: &str) -> Result<Option<u32>, VaultError> {
-        self.vault.master_index(scid)
+        match self.unprompted {
+            true => self.vault.master_index_unprompted(scid),
+            false => self.vault.master_index(scid),
+        }
     }
 
     /// The staged slot (`coasys.identity.staged/<scid>`), in the store the kept item is in and
@@ -562,8 +596,12 @@ impl Vault for Unlocking<'_> {
         self.vault.put(&name, &prepared)
     }
 
+    /// Through [`DesktopVault::unprompted`], read with no prompt, as [`Self::master_index`].
     fn staged_index(&self, scid: &str) -> Result<Option<u32>, VaultError> {
-        self.vault.staged_index(scid)
+        match self.unprompted {
+            true => self.vault.staged_index_unprompted(scid),
+            false => self.vault.staged_index(scid),
+        }
     }
 
     /// The staged item is moved over the kept one, as it is: sealed bytes stay sealed, so no
@@ -1273,6 +1311,9 @@ mod tests {
         }
         fn get(&self, n: &str) -> Result<Option<Vec<u8>>, VaultError> {
             (**self).get(n)
+        }
+        fn get_unprompted(&self, n: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            (**self).get_unprompted(n)
         }
         fn contains(&self, n: &str) -> Result<bool, VaultError> {
             (**self).contains(n)

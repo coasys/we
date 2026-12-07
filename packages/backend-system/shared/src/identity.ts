@@ -289,6 +289,13 @@ export interface IdentityCustodyView {
   /** A master key another device sent waits for this computer to take it. */
   masterWaiting: boolean;
   /**
+   * Another active device provably holds the current master key: the private record says so, that
+   * device's own signed holder fact says so, and the key log let it keep the key. The record's
+   * `holdsMaster` alone is any linked device's to write, so a warning that this computer keeps the
+   * only copy reads this, not the rows. `false` when the record or the log cannot be read now.
+   */
+  anotherCopy: boolean;
+  /**
    * The key log lets this computer keep the master key but lists an encryption key for it that this
    * computer no longer has. Nothing sent to it opens any more — no master key, no device list (so
    * `devices` is empty) — until it is revoked from a device that holds the master key and linked

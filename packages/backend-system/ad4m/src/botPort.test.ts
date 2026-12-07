@@ -1,6 +1,7 @@
 /**
  * The bot port reads what the executor's `bot.*` calls answer (the SDK's generated shapes), turns
- * `bot.setGrant`'s 409s into a neutral conflict, and pages the activity log by `before`.
+ * `bot.setGrant`'s 409s into a neutral conflict, words the 403s `login-required` and `bot-limit` for
+ * the person, and pages the activity log by `before`.
  */
 import type { BotActivity, BotAgent, CreatedBot } from '@coasys/ad4m';
 import { isBotGrantConflict } from '@we/backend-shared';
@@ -126,6 +127,46 @@ describe('the AD4M bot port', () => {
     const refused = await port.setGrant(BOT, { ...agent.grant, state: 'active' }).catch((e: unknown) => e);
     expect(refused).toMatchObject({ reason: 'revoked' });
     expect(String((refused as Error).message)).toContain('removed');
+  });
+
+  it('says in plain words that an app session cannot revoke, resume or widen', async () => {
+    const port = createAd4mBotPort(
+      botClient({
+        setGrant: async () => {
+          throw rpcError(
+            403,
+            "login-required: only the operator or a user's login widens or revokes a bot's grant, not an app",
+          );
+        },
+      }),
+    );
+    const refused = await port.setGrant(BOT, { ...agent.grant, state: 'revoked' }).catch((e: unknown) => e);
+    expect(isBotGrantConflict(refused)).toBe(false);
+    expect((refused as Error).message).toContain('sign in on the computer that runs it');
+    expect((refused as Error).message).not.toContain('login-required');
+  });
+
+  it('says in plain words that there is no room for another bot', async () => {
+    const port = createAd4mBotPort(
+      botClient({
+        createAgent: async () => {
+          throw rpcError(403, 'bot-limit: at most 16 bots per owner');
+        },
+      }),
+    );
+    await expect(port.create('coasys:offer:1:x', 'Test bot')).rejects.toThrow('no room for another');
+  });
+
+  it('passes any other refusal to make a bot on as it came', async () => {
+    const spent = rpcError(400, 'offer: this offer is already claimed');
+    const port = createAd4mBotPort(
+      botClient({
+        createAgent: async () => {
+          throw spent;
+        },
+      }),
+    );
+    await expect(port.create('coasys:offer:1:x', 'Test bot')).rejects.toBe(spent);
   });
 
   it('passes any other refusal on as it came', async () => {

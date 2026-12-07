@@ -313,6 +313,9 @@ describe('the identity window', () => {
   it('titles the words entry by what the words are for', () => {
     const entry = { screen: 'enter-words' as const, error: null, position: null };
     expect(heading({ ...entry, purpose: 'replace' }).title).toBe('Replace master key');
+    // The new key comes from the same words: a replace does not help against leaked words.
+    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('same 12 words');
+    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('not someone who has your words');
     expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
     expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also replaces your master key');
     expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');

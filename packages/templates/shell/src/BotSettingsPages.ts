@@ -374,14 +374,15 @@ const grantEditor: SchemaNode = {
       { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Permissions'] },
       /*
         A grant change does not go through the identity window: any app session holding
-        `agent:UPDATE` may widen a grant or resume a bot, as `bot.setGrant` allows. Said here so the
-        person knows the grant is not theirs alone to change.
+        `agent:UPDATE` may pause a bot or narrow its grant, as `bot.setGrant` allows. Widening,
+        resuming and removing take the person's own sign-in. Said here so the person knows the grant
+        is not theirs alone to change, and why one of those can be refused.
       */
       {
         type: 'we-text',
         props: { variant: 'footnote', color: 'text-muted' },
         children: [
-          "This app, and any other app you've allowed to manage your identity, can change these permissions or resume the bot without asking you.",
+          "Any app you've allowed to manage your identity can pause this bot or take permissions away without asking you. Giving it more, resuming it or removing it needs your own sign-in on the computer that runs it.",
         ],
       },
       sectionTitle('Spaces'),

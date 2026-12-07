@@ -11,8 +11,12 @@
  * scheme is added on the way down and taken off on the way up, an activity's space included; the
  * executor's 409s on `bot.setGrant` (a stale `version`, a revoked grant) become a neutral
  * {@link BotGrantConflict}; `notInLog` becomes `not-in-log`; an activity's `outcome` (`allowed`,
- * or the refusal's code) becomes `allowed` and `refusal`. The credential `createAgent` answers is
- * passed up once and never kept or logged here.
+ * or the refusal's code) becomes `allowed` and `refusal`; the 403s `login-required` and `bot-limit`
+ * become a sentence for the person. The credential `createAgent` answers is passed up once and never
+ * kept or logged here.
+ *
+ * The executor lets an app pause a bot and narrow its grant. Widening it, resuming it and revoking
+ * it take the operator or the user's login: an app's session is refused `login-required`.
  */
 import {
   BOT_ACTIONS,
@@ -131,14 +135,25 @@ export function readActivity(value: unknown): BotActivityView {
   };
 }
 
+/** The executor's own words for a refusal: the `RpcError` body, else the error's message. */
+export const refusalText = (error: unknown): string =>
+  text((error as { body?: unknown } | null)?.body) ?? (error instanceof Error ? error.message : '');
+
 /**
  * A `bot.setGrant` refusal as the shell reads it: the executor answers 409 `version: the grant
- * changed, its version is now N` for a stale version and 409 `bot-revoked: …` for a revoked grant.
- * Anything else is passed on as it came.
+ * changed, its version is now N` for a stale version, 409 `bot-revoked: …` for a revoked grant, and
+ * 403 `login-required: …` for an app's session that widens, resumes or revokes. Anything else is
+ * passed on as it came.
  */
 export function grantRefusal(error: unknown): unknown {
-  if (rpcStatus(error) !== 409) return error;
-  const body = text((error as { body?: unknown }).body) ?? (error instanceof Error ? error.message : '');
+  const status = rpcStatus(error);
+  const body = refusalText(error);
+  if (status === 403 && /login-required/.test(body)) {
+    return new Error(
+      'This app can only pause the bot or take permissions away. To give it more, resume it or remove it, sign in on the computer that runs it.',
+    );
+  }
+  if (status !== 409) return error;
   if (/bot-revoked/.test(body)) {
     return new BotGrantConflict('revoked', "This bot was removed, so its permissions can't change.");
   }
@@ -149,6 +164,18 @@ export function grantRefusal(error: unknown): unknown {
       'These permissions changed while you were editing. Showing the latest.',
       now ? Number(now[1]) : null,
     );
+  }
+  return error;
+}
+
+/**
+ * A `bot.createAgent` refusal as the shell reads it: 403 `bot-limit: …` when the executor holds as
+ * many bots as it takes, for this person or in all. Removed bots do not count. Anything else is
+ * passed on as it came.
+ */
+export function createRefusal(error: unknown): unknown {
+  if (rpcStatus(error) === 403 && /bot-limit/.test(refusalText(error))) {
+    return new Error('The computer that runs your bots has no room for another. Remove a bot, then try again.');
   }
   return error;
 }
@@ -165,7 +192,13 @@ export function createAd4mBotPort(bot: BotClientLike): BotPort {
     },
 
     async create(offer: string, name: string): Promise<CreatedBotView> {
-      const made = record(await bot.createAgent(offer.trim(), name.trim()));
+      let answer: unknown;
+      try {
+        answer = await bot.createAgent(offer.trim(), name.trim());
+      } catch (error) {
+        throw createRefusal(error);
+      }
+      const made = record(answer);
       return {
         did: text(made.did) ?? '',
         owner: text(made.owner) ?? '',

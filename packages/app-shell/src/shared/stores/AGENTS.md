@@ -269,10 +269,10 @@ botStore (WE-host-only):
   - toggleAction(action: 'read' | 'write' | 'join'): adds that action to the draft grant, or takes it out
   - setDays(days: string): the draft grant ends that many days from now; empty for no end but the key’s
   - resetDraft(): puts the editor back to the grant as read
-  - saveGrant(): saves the draft grant with the version it replaces. Resolves false on a conflict, with the grant read again
+  - saveGrant(): saves the draft grant with the version it replaces. Resolves false on a conflict, with the grant read again, and false with error set when the backend refuses it (an app that is not the person signed in cannot widen a grant)
   - pause(): pauses the selected bot: it may do nothing until resumed
-  - resume(): resumes the selected bot
-  - revoke(): removes the selected bot for good — confirm first: ends its grant (a revoked grant never changes again) and revokes its key in the key log, signed where the master key is kept. Resolves false with keyRevokeError set when the key is still valid; calling it again retries only the key
+  - resume(): resumes the selected bot; refused, with error set, to an app that is not the person signed in
+  - revoke(): removes the selected bot for good — confirm first: ends its grant (a revoked grant never changes again) and revokes its key in the key log, signed where the master key is kept. Resolves false with error set when the backend refuses to end the grant (an app that is not the person signed in cannot), and nothing is revoked; false with keyRevokeError set when the key is still valid, and calling it again retries only the key
   - loadOlder(): reads the next page of older activity
 
 bundleStore (WE-host-only):
@@ -327,7 +327,7 @@ deviceStore (WE-host-only):
   - requests: { id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')
   - error: string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty
   - confirmingUnlink: boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `deviceStore.unlinkThisComputer` and whose close is `deviceStore.cancelUnlink`
-  - unlinkLeavesNoMaster: boolean — this computer keeps the master key and no other active device keeps it (one only sent it does not count): the confirm adds that this is the only copy and unlinking deletes it
+  - unlinkLeavesNoMaster: boolean — this computer keeps the master key and no other active device provably keeps it (one only sent it, or one the record alone says keeps it, does not count): the confirm adds that this is the only copy and unlinking deletes it
   - unlinking: boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "deviceStore.unlinking" }`) and disable the other device buttons
   - canSwitch: boolean — a server can be added and chosen to serve this session: the backend logs in to one with this computer's device key
   - servers: { id, name, subtitle, icon, current, canRemove }[] — the devices that can serve this session: 'this-computer' first, then each server added by its address (`subtitle` is the address). `current` marks the one serving now; `canRemove` is a server that is not

@@ -2123,7 +2123,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       confirmingUnlink:
         'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `deviceStore.unlinkThisComputer` and whose close is `deviceStore.cancelUnlink`',
       unlinkLeavesNoMaster:
-        'boolean — this computer keeps the master key and no other active device keeps it (one only sent it does not count): the confirm adds that this is the only copy and unlinking deletes it',
+        'boolean — this computer keeps the master key and no other active device provably keeps it (one only sent it, or one the record alone says keeps it, does not count): the confirm adds that this is the only copy and unlinking deletes it',
       unlinking:
         'boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "deviceStore.unlinking" }`) and disable the other device buttons',
       canSwitch:
@@ -2217,11 +2217,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setDays: '(days: string): the draft grant ends that many days from now; empty for no end but the key’s',
       resetDraft: '(): puts the editor back to the grant as read',
       saveGrant:
-        '(): saves the draft grant with the version it replaces. Resolves false on a conflict, with the grant read again',
+        '(): saves the draft grant with the version it replaces. Resolves false on a conflict, with the grant read again, and false with error set when the backend refuses it (an app that is not the person signed in cannot widen a grant)',
       pause: '(): pauses the selected bot: it may do nothing until resumed',
-      resume: '(): resumes the selected bot',
+      resume: '(): resumes the selected bot; refused, with error set, to an app that is not the person signed in',
       revoke:
-        '(): removes the selected bot for good — confirm first: ends its grant (a revoked grant never changes again) and revokes its key in the key log, signed where the master key is kept. Resolves false with keyRevokeError set when the key is still valid; calling it again retries only the key',
+        '(): removes the selected bot for good — confirm first: ends its grant (a revoked grant never changes again) and revokes its key in the key log, signed where the master key is kept. Resolves false with error set when the backend refuses to end the grant (an app that is not the person signed in cannot), and nothing is revoked; false with keyRevokeError set when the key is still valid, and calling it again retries only the key',
       loadOlder: '(): reads the next page of older activity',
     },
   },

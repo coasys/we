@@ -1,9 +1,10 @@
 /**
- * Settings → Bots says, where a bot's grant is edited, that other apps can change it.
+ * Settings → Bots says, where a bot's grant is edited, what other apps can do to it.
  *
- * Widening a grant or resuming a paused bot does not open the identity window: any app the person
- * let manage their identity may do it, as the backend that runs the bot allows. The page has to say
- * so, or the person reads the grant as theirs alone to change.
+ * Pausing a bot or narrowing its grant does not open the identity window: any app the person let
+ * manage their identity may do it, as the backend that runs the bot allows. The page has to say so,
+ * or the person reads the grant as theirs alone to change. Widening, resuming and removing are
+ * refused to an app, and the page says what they need.
  */
 import * as shell from '@we/template-shell';
 import { describe, expect, it } from 'vitest';
@@ -25,7 +26,7 @@ function find(value: unknown, match: (node: Node) => boolean, seen = new Set<unk
 const isText = (text: string) => (n: Node) => n.type === 'we-text' && n.children?.[0] === text;
 
 describe('the bot grant editor', () => {
-  it('says that apps allowed to manage the identity can change the grant without asking', () => {
+  it('says what apps allowed to manage the identity can do without asking, and what they cannot', () => {
     const editor = find(
       shell,
       (n) => n.type === 'Column' && !!n.children?.some((c) => isText('Permissions')(c as Node)),
@@ -35,7 +36,7 @@ describe('the bot grant editor', () => {
     expect(note.type).toBe('we-text');
     expect(note.props).toMatchObject({ variant: 'footnote', color: 'text-muted' });
     expect(note.children).toEqual([
-      "This app, and any other app you've allowed to manage your identity, can change these permissions or resume the bot without asking you.",
+      "Any app you've allowed to manage your identity can pause this bot or take permissions away without asking you. Giving it more, resuming it or removing it needs your own sign-in on the computer that runs it.",
     ]);
   });
 });

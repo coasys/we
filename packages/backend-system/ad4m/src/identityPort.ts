@@ -105,6 +105,8 @@ export interface Ad4mCustodyState {
   /** The revoked keys the key log says may still hold a valid master key. */
   endedHolders?: string[];
   masterWaiting?: boolean;
+  /** Another device proves it holds the current master key. Absent from a custody service that predates it. */
+  anotherCopy?: boolean;
   /**
    * The key log lists an enc key for this computer other than the one the custody service keeps.
    * Absent from a custody service that predates it.
@@ -230,6 +232,7 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     endedHolders: Array.isArray(value.endedHolders) ? value.endedHolders.map(String) : [],
     requests,
     masterWaiting: value.masterWaiting === true,
+    anotherCopy: value.anotherCopy === true,
     encMismatch: value.encMismatch === true,
     pending: text(value.pending),
     unsent: value.unsent === true,

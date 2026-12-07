@@ -154,7 +154,11 @@ export interface BotPort {
    * match code and the bot's credential, once.
    */
   create(offer: string, name: string): Promise<CreatedBotView>;
-  /** Replaces the grant; a stale `version` or a revoked bot rejects with {@link BotGrantConflict}. */
+  /**
+   * Replaces the grant; a stale `version` or a revoked bot rejects with {@link BotGrantConflict}. A
+   * backend may refuse a caller that is only an app: widening, resuming and revoking can take the
+   * person's own sign-in. That rejects with an error whose message says so.
+   */
   setGrant(bot: string, grant: BotGrantInput): Promise<BotView>;
   /** The bot's activity, newest first. */
   log(bot: string, page?: BotLogPage): Promise<BotActivityView[]>;

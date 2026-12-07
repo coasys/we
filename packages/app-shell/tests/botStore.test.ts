@@ -446,6 +446,30 @@ describe('botStore', () => {
     expect(saved.can).toEqual(['read']);
   });
 
+  it('says why a removal was refused, and leaves the key alone, when the backend will not end the grant', async () => {
+    const fake = fakePort();
+    const refusal = 'This app can only pause the bot or take permissions away.';
+    setPorts({
+      identity: {
+        bots: {
+          ...fake.port,
+          setGrant: async () => {
+            throw new Error(refusal);
+          },
+        },
+      },
+    });
+    const store = mount();
+    await settle();
+    await store.select(BOT);
+    expect(await store.revoke()).toBe(false);
+    expect(store.error()).toBe(refusal);
+    expect(opened).toEqual([]);
+    expect(store.keyRevokeError()).toBe('');
+    expect(store.selected()?.revoked).toBe(false);
+    expect(store.revoking()).toBe(false);
+  });
+
   it('revokes for good: a later change is refused and the grant is shown as revoked', async () => {
     const fake = fakePort();
     setPorts({ identity: { bots: fake.port } });
