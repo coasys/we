@@ -1461,11 +1461,13 @@ async fn public_state_on<R: ExecutorRpc>(
     if let (Some(executor), Some(did)) = (executor, did.as_deref()) {
         // Only looked at: the person takes it in the identity window ([`IdentityStep::TakeMaster`]),
         // also where the operating system would unlock without asking.
-        master_waiting = master_waits(executor).await;
+        let waits = master_waits(executor).await;
+        master_waiting = waits == Some(true);
         // A master key a rotation here staged, or one a rotation elsewhere replaced, is brought
         // forward. A master key that waits in the inbox is not taken here, whatever the store:
-        // the person accepts it.
-        refresh_stale(executor, vault, did, master_waiting).await;
+        // the person accepts it. An inbox that cannot be read may hold one, so it counts as
+        // waiting: only a staged key is promoted, and nothing is taken or forgotten.
+        refresh_stale(executor, vault, did, waits != Some(false)).await;
         devices = match record::read(executor, &vault.unlocking(None), did).await {
             Ok(opened) => opened.map(|o| device_names(&o.record)).unwrap_or_default(),
             Err(e) => {
@@ -1590,17 +1592,18 @@ async fn enc_lost_now<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
 }
 
 /// Whether a master key waits in this computer's inbox. `identity.inbox` reads the store first,
-/// so a key put there since the executor's last read is seen. False when it cannot be asked.
-async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
+/// so a key put there since the executor's last read is seen. `None` when it cannot be asked: a
+/// caller that would take a key unless one waits must not read that as "none waits".
+async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> Option<bool> {
     match executor.rpc().call("identity.inbox", json!({})).await {
-        Ok(Value::Array(messages)) => messages.iter().any(|m| m["kind"] == "master"),
-        Ok(_) => false,
+        Ok(Value::Array(messages)) => Some(messages.iter().any(|m| m["kind"] == "master")),
+        Ok(_) => Some(false),
         Err(e) => {
             log::warn!(
                 "custody: this computer's inbox cannot be read: {}",
                 e.message
             );
-            false
+            None
         }
     }
 }
@@ -3655,7 +3658,7 @@ async fn take_master_on<R: ExecutorRpc>(
         },
         Err(e) => return answer(reply, Ok(failed(&ClientError::Rpc(e)))),
     };
-    if !master_waits(executor).await {
+    if master_waits(executor).await != Some(true) {
         // A key sealed to an enc key this computer no longer keeps never shows as waiting.
         let message = if enc_lost_now(executor).await {
             ENC_MISMATCH
@@ -5737,6 +5740,8 @@ mod tests {
         then: RefCell<std::collections::HashMap<&'static str, Vec<(&'static str, Value)>>>,
         /// What a method refuses with, by name, ahead of anything it would answer.
         refusals: RefCell<std::collections::HashMap<&'static str, (u16, &'static str)>>,
+        /// Refusals that end after their first answer ([`FakeExecutor::refuse_once`]).
+        refuse_once: RefCell<std::collections::HashSet<&'static str>>,
         /// How long a method takes to answer, by name.
         delays: RefCell<std::collections::HashMap<&'static str, Duration>>,
         /// Events `identity.publish` took, in order, answered back by `identity.log`.
@@ -5772,6 +5777,7 @@ mod tests {
                 keeps_record: RefCell::new(None),
                 then: RefCell::new(Default::default()),
                 refusals: RefCell::new(Default::default()),
+                refuse_once: RefCell::new(Default::default()),
                 delays: RefCell::new(Default::default()),
                 events: RefCell::new(Vec::new()),
                 offer: RefCell::new(None),
@@ -5822,6 +5828,12 @@ mod tests {
             self.refusals.borrow_mut().insert(method, (code, message));
         }
 
+        /// `method` refuses with `code` and `message` the next time it is called, and only then.
+        fn refuse_once(&self, method: &'static str, code: u16, message: &'static str) {
+            self.refuse(method, code, message);
+            self.refuse_once.borrow_mut().insert(method);
+        }
+
         /// `method` answers only `by` after it is called, from now on.
         fn delay(&self, method: &'static str, by: Duration) {
             self.delays.borrow_mut().insert(method, by);
@@ -5850,9 +5862,13 @@ mod tests {
             for (next, value) in then.into_iter().flatten() {
                 self.canned.borrow_mut().insert(next, value);
             }
-            if let Some((code, message)) = self.refusals.borrow().get(method) {
+            let refused = self.refusals.borrow().get(method).copied();
+            if let Some((code, message)) = refused {
+                if self.refuse_once.borrow_mut().remove(method) {
+                    self.refusals.borrow_mut().remove(method);
+                }
                 return Err(RpcError {
-                    code: *code,
+                    code,
                     message: message.to_string(),
                 });
             }
@@ -10280,6 +10296,45 @@ mod tests {
         let fake = executor.rpc().rpc();
         assert!(fake.called("identity.inboxAck").is_empty());
         assert!(fake.called("identity.recordPut").is_empty());
+    }
+
+    /// An inbox read that fails is not "no master key waits": the state read takes nothing and
+    /// forgets nothing, though the log lists a master after the one kept here and the inbox,
+    /// asked again, would hand it over.
+    #[tokio::test]
+    async fn a_state_read_whose_inbox_read_fails_takes_no_master_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        let fake = executor.rpc().rpc();
+        let events: Vec<Event> = fake.canned.borrow()["identity.log"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| Event::from_json(e).unwrap())
+            .collect();
+        let rotated = rotated_unlinking(&events, &[]);
+        let enc = {
+            use ad4m_identity_client::EncKey;
+            let d2 = Signer::key(&KeySigner::new(&[4u8; 32], 0));
+            CustodyEncKey::for_device(vault.shared_store(), d2.as_str())
+                .unwrap()
+                .enc()
+                .as_str()
+                .to_string()
+        };
+        fake.answer("identity.log", log_answer(&rotated));
+        fake.answer("identity.inboxSealed", sealed_master(&rotated, &enc, 1));
+        fake.keep_puts(&rotated);
+        keep_master(&vault, &scid, 0);
+        fake.refuse_once("identity.inboxSealed", 503, "the store is down");
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
+        assert!(!public.master_waiting);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(fake.called("identity.inboxSealed").len(), 1);
+        assert!(fake.called("identity.inboxAck").is_empty());
+        assert!(fake.called("identity.postRequest").is_empty());
     }
 
     #[tokio::test]
