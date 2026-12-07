@@ -29,7 +29,7 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
-  withView,
+  VIEW_PARAM,
 } from './paths.ts';
 
 /**
@@ -482,7 +482,7 @@ const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
 
 const templatesGroup = group(
   'templates',
-  'Templates',
+  'Space templates',
   'layout',
   [
     {
@@ -497,6 +497,136 @@ const templatesGroup = group(
     action: newButton('New template', { $invoke: 'shell.startFresh' }),
   },
 );
+
+/**
+ * The views this space can show in place of one of its own parts — a flow builder, a map of the
+ * calls, another person page — under the part they would take. Pressing one shows it there for this
+ * reader, and goes there; pressing it again goes back to the space's default. Making one the default
+ * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
+ * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
+ */
+/** Where each part of the space that has a page of its own is, for a view row to go to. */
+const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+
+/**
+ * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
+ * With `toggle`, a view already shown there goes back to the space's default instead.
+ */
+const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
+  {
+    $invoke: 'navigation.setParam',
+    args: [
+      { $: `'view-' + ${slot}` },
+      { $: toggle ? `navigation.params['view-' + ${slot}] == ${view} ? null : ${view}` : view },
+    ],
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'canvas'` },
+      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${SLOT_PAGES}[${slot}]` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
+      ],
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'channel'` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
+      ],
+    },
+  },
+];
+
+const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
+const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
+const VIEW_OF = "split(event.detail.value, '|')[2]";
+
+const viewsGroup = group(
+  'views',
+  'Views',
+  'squares-four',
+  [
+    {
+      type: '$each',
+      props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'slot.options' }, as: 'option' },
+          children: [
+            treeRow({
+              nested: true,
+              value: { $: "'view|' + slot.id + '|' + option.id" },
+              label: { $: "option.name + ' · ' + slot.label" },
+              icon: { $: 'option.icon' },
+              /*
+                Edit it where it is drawn: shown in its part, then the editor opened on it there — as
+                a template's row offers its edit. Only a stored copy, and one of the space's own only
+                for whoever runs the space; editing needs the host's editor (`shell`).
+              */
+              actions: [
+                {
+                  icon: 'pencil-simple',
+                  tooltip: 'Edit this view',
+                  when: {
+                    $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+                  },
+                  onClick: [
+                    ...showViewIn('slot.id', 'option.id'),
+                    { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
+                  ],
+                },
+              ],
+              badge: {
+                type: '$if',
+                props: {
+                  condition: { $: "navigation.params['view-' + slot.id] == option.id" },
+                  then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
+                },
+              },
+            }),
+          ],
+        },
+      ],
+    },
+  ],
+  {
+    nested: true,
+    count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))`,
+    // Which part the new view is for, then the host's dialog names it — see `shell.startView`.
+    action: {
+      type: '$if',
+      props: {
+        condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+        then: {
+          type: 'DropdownMenu',
+          props: {
+            triggerIcon: 'plus',
+            triggerVariant: 'ghost',
+            triggerTitle: 'New view',
+            size: 'xs',
+            itemSize: 'sm',
+            placement: 'bottom-end',
+            items: { $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
+            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }] },
+          },
+        },
+      },
+    },
+  },
+);
+
+/** Pressing a view: show it in its part, or go back to the default, and go to that part. */
+const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF, true);
 
 const themesGroup = group(
   'themes',
@@ -536,7 +666,14 @@ const socialDna = group(
   'dna',
   'Social DNA',
   'dna',
-  [classGroupRows(classGroup('models')), flowDefinitions, templatesGroup, classGroupRows(classGroup('we')), policyKind],
+  [
+    classGroupRows(classGroup('models')),
+    flowDefinitions,
+    templatesGroup,
+    viewsGroup,
+    classGroupRows(classGroup('we')),
+    policyKind,
+  ],
   {
     count: CLASS_COUNT,
     expandable: true,
@@ -571,14 +708,14 @@ const onSelect: SchemaProp = [
           .map((p) => `'group|${p}'`)
           .join(', ')}]`,
       },
-      then: { $invoke: 'navigation.navigate', args: [{ $: withView(`navigation.spacePath + '/' + ${ROW_ID}`) }] },
+      then: { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + ${ROW_ID}` }] },
     },
   },
   // The flows page shows every flow until one is chosen, so choosing the group closes the one open.
   {
     $if: {
       condition: { $: "event.detail.value == 'group|workflows'" },
-      then: { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
+      then: { $invoke: 'navigation.navigate', args: [{ $: FLOWS_PAGE }] },
     },
   },
   // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
@@ -605,7 +742,7 @@ const onSelect: SchemaProp = [
       condition: { $: "startsWith(event.detail.value, 'workflow|')" },
       then: {
         $invoke: 'navigation.navigate',
-        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${ROW_ID} } }` }],
+        args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${ROW_ID} } }` }],
       },
     },
   },
@@ -620,7 +757,7 @@ const onSelect: SchemaProp = [
       condition: { $: "startsWith(event.detail.value, 'run|')" },
       then: {
         $invoke: 'navigation.navigate',
-        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
+        args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
       },
     },
   },
@@ -652,6 +789,12 @@ const onSelect: SchemaProp = [
     $if: {
       condition: { $: "startsWith(event.detail.value, 'dnakind|')" },
       then: [{ $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } }, showDna(ROW_ID)],
+    },
+  },
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'view|')" },
+      then: chooseView,
     },
   },
   // A template or a theme is worn by choosing it, as in the rail's pickers.

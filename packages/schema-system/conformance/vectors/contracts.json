@@ -1,7 +1,7 @@
 {
   "version": 1,
   "contracts": {
-    "navigation": "0.4.0",
+    "navigation": "0.5.0",
     "view-state": "0.2.0",
     "layout": "0.1.0",
     "presence": "0.1.0",
@@ -12,7 +12,7 @@
     "entities": "0.3.0",
     "workflows": "0.2.0",
     "history": "0.1.0",
-    "shell": "0.3.0"
+    "shell": "0.4.0"
   },
   "worlds": {
     "community": {
@@ -6325,6 +6325,9 @@
         "name": {
           "type": "string",
           "default": ""
+        },
+        "slotViews": {
+          "type": "json"
         },
         "taskWorkflowRule": {
           "type": "string",
@@ -17286,7 +17289,7 @@
     {
       "id": "navigation.join-agreed",
       "contract": "navigation",
-      "note": "Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.",
+      "note": "Agreed to, joining a space the person holds already goes to it, as navigateToSpace would; going to one of its pages is the template’s next call.",
       "world": "accepts",
       "address": "/space/garden",
       "observe": [
@@ -17354,11 +17357,11 @@
         ]
       },
       "after": {
-        "navigation.currentPath": "/space/garden",
-        "navigation.segments": ["space", "garden"],
+        "navigation.currentPath": "/space/orchard",
+        "navigation.segments": ["space", "orchard"],
         "navigation.templateSegments": [],
         "navigation.params": {},
-        "navigation.spacePath": "/space/garden",
+        "navigation.spacePath": "/space/orchard",
         "shell.spaces": [
           {
             "avatar": "",
@@ -17408,7 +17411,7 @@
         ]
       },
       "events": {
-        "navigation": ["space"],
+        "navigation": ["address", "space"],
         "presence": ["roster"],
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
@@ -17911,6 +17914,49 @@
       "observe": ["shell.activeView"],
       "action": "shell.startFresh",
       "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.start-view",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a new view for a slot makes nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.startView",
+      "args": [
+        {
+          "id": "flow",
+          "label": "Flow",
+          "accepts": {
+            "subject": "record",
+            "entity": "Workflow"
+          }
+        }
+      ],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.edit-view",
+      "contract": "shell",
+      "note": "Asking to edit a view the space does not have opens nothing, and changes nothing a template reads.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.editView",
+      "args": ["no-such-view"],
       "before": {
         "shell.activeView": ""
       },

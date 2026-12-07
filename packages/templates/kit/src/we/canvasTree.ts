@@ -430,6 +430,11 @@ const voicesControl: SchemaNode = {
  * `card` is the box the freeform canvas parks an unplaced card in — the caller's own card size, so a
  * suggestion lands in a slot it fits. Everything else is the same reading: the tree, the fields an
  * opened card is given (`kindSizes`), and the placement fields a card's own size is stored in.
+ *
+ * Unplaced cards go in a box either way: the tree's "Unconnected" zone, and on the freeform canvas a
+ * "Not placed yet" box beside the placed cards. The canvas used to park them in a row across the top
+ * of whatever was on screen, which moved with the camera and was never written down, so the same
+ * cards were somewhere different after every reload or pan.
  */
 export function treeLayout(opts: { card?: { width: number; height: number } } = {}): SchemaProp {
   const card = opts.card ?? CANVAS_CARD;
@@ -438,7 +443,7 @@ export function treeLayout(opts: { card?: { width: number; height: number } } = 
       `${TREE_ON} ? { type: 'forest', options: { spine: ${SPINE_SELECTOR}, sortBy: ${SORT_FIELD},` +
       ` sortDirection: ${SORT_DIRECTION}, card: ${CARD_BOX}, unattachedLabel: 'Unconnected' } }` +
       ` : { type: 'manual', options: { size: ${box(card)}, kindSizes: { property: ${box(FIELD_BOX)} },` +
-      ` widthField: 'canvasWidth', heightField: 'canvasHeight' } }`,
+      ` widthField: 'canvasWidth', heightField: 'canvasHeight', unplacedLabel: 'Not placed yet' } }`,
   };
 }
 

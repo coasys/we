@@ -166,6 +166,7 @@ pub fn run() {
             commands::accounts::choose_file,
             commands::identity::identity_open,
             commands::identity::identity_public_state,
+            commands::identity::identity_forget_unlinked,
             commands::identity::identity_flow_start,
             commands::identity::identity_flow_step,
             commands::identity::identity_flow_cancel,

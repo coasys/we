@@ -41,10 +41,10 @@ The ROOT node carries two more, and both are required:
   reads, before anything else, rather than rendering part of it. Write 1.
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
-  keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
+  keys: role: 'view' for a view rather than a space template (absent means a space template; 'page' is an app's own
   page, which only a bundle brings and which opens with shell.openView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
-  chromeReserve for a band the shell pins over the content. A root node without meta is refused.
+  chromeReserve for a band the space template pins over the content. A root node without meta is refused.
 
 - meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
   a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
@@ -70,6 +70,36 @@ The ROOT node carries two more, and both are required:
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
+
+## View slots: parts of a space another view can take
+
+A space template can let a part of itself be swapped for another view — the page for a flow, a
+person, the canvas — without anyone forking it. It marks the part as a view slot:
+
+{ "type": "$viewSlot", "props": {
+    "id": "flow", "label": "Flow",
+    "accepts": { "subject": "record", "entity": "Workflow" },
+    "subject": { "$": "{ type: 'record', entity: 'Workflow', id: navigation.params.flow }" },
+    "default": { "type": "Column", "children": ["…the template's own flow page…"] } } }
+
+- id: lower-case, stable. A reader's choice is the address parameter view-<id>; the community's
+  is set in the space's settings. With neither, the slot draws default.
+- accepts: what the slot hands its view — { subject: 'space' }, { subject: 'agent' }, or
+  { subject: 'record', entity?, kind? }. Only views that say they draw it are offered.
+- subject: an expression answering what the slot shows, ALWAYS with an id: { type: 'space', id },
+  { type: 'record', entity, id, kind? } or { type: 'agent', did, id }.
+- Put only the content in the slot. A bar or a heading above it stays the template's, whichever view
+  is drawn — and that is where the switcher goes (the kit's viewSwitcher(slotId)).
+- meta.keepParams: ['view'] names the address parameters the space template keeps across navigation
+  inside the space (a Page or Canvas mode), so no link has to carry them.
+
+A VIEW for a slot (meta.role: 'view') says what it can be handed in meta.draws, a list:
+  "meta": { "role": "view", "draws": [{ "subject": "record", "entity": "Workflow" }], … }
+It reads what it was handed as subject — { "$": "subject.id" } — and queries anything else it
+wants; the subject is a starting point, not a limit. A view that reads the address for what to draw
+works only under one space template's addresses, so read subject instead. To make one with the agent
+tools, give template_create role: 'view' and draws copied from the slot's accepts
+(spaceStore.viewSlots lists the slots on screen).
 
 ## Shapes the template says once: $defs and $ref
 

@@ -57,7 +57,7 @@ const setStatus = (label: string, status: string, variant = 'soft') => ({
   children: [label],
 });
 
-export const catalogueSection: TemplateSchema & { id: string } = {
+export const catalogueView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'tool-library-catalogue',
   meta: {
@@ -233,7 +233,7 @@ export const catalogueSection: TemplateSchema & { id: string } = {
   ],
 };
 
-export const deskSection: TemplateSchema & { id: string } = {
+export const deskView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'tool-library-desk',
   meta: {
@@ -318,7 +318,7 @@ export const deskSection: TemplateSchema & { id: string } = {
   ],
 };
 
-export const mineSection: TemplateSchema & { id: string } = {
+export const mineView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'tool-library-mine',
   meta: {

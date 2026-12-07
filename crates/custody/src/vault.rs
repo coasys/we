@@ -33,9 +33,9 @@ use ad4m_identity_core::record::Seen;
 use ad4m_identity_core::Event;
 use zeroize::Zeroizing;
 
-use crate::pending::{Exclusive, PendingIncepts};
+use crate::pending::{Exclusive, Leaving, PendingIncepts, StoredMaster};
 use crate::seal::{self, CustodyItem, Kdf};
-use crate::store::{item_name, staged_name, ItemTag, SecretStore};
+use crate::store::{enc_item_name, item_name, staged_name, ItemTag, SecretStore};
 
 pub struct DesktopVault {
     store: Arc<dyn SecretStore>,
@@ -76,6 +76,53 @@ impl DesktopVault {
     pub fn forget_pending(&self, scid: &str) -> Result<(), VaultError> {
         log::info!("custody: forget an incept that cannot be published");
         self.pending.forget(scid)
+    }
+
+    /// The keys noted as leaving this computer ([`Leaving`]). Needs no unlock.
+    pub fn leaving(&self) -> Result<Vec<Leaving>, VaultError> {
+        self.pending.leaving()
+    }
+
+    /// Notes that a key is leaving its identity. Deletes nothing.
+    pub fn note_leaving(&self, leaving: &Leaving) -> Result<(), VaultError> {
+        self.pending.keep_leaving(leaving)
+    }
+
+    /// Deletes what this computer holds of the identity `left` has left: that key's enc key, the
+    /// master-key pushes waiting to be sent, then the master key itself, and with all gone the note.
+    /// Needs no unlock. What fails leaves the note, so it can be asked again; what is already gone
+    /// is no failure.
+    ///
+    /// A master key written since the note was is not the note's ([`covers`](Self::covers)): it
+    /// and its pushes stay, and only the enc key and the note go.
+    pub fn delete_left(&self, left: &Leaving) -> Result<(), VaultError> {
+        let _masters = self.pending.lock_masters()?;
+        self.store.delete(&enc_item_name(&left.device_key)?)?;
+        if self.covers(left)? {
+            log::info!("custody: delete the master key of an identity this computer left");
+            for push in self.pending.pushes()? {
+                if push.scid == left.scid {
+                    self.pending.push_done(&push)?;
+                }
+            }
+            // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
+            self.pending.exclusive()?.bump_epoch(&left.scid)?;
+            self.store.delete(&item_name(&left.scid))?;
+        } else {
+            log::info!("custody: a master key kept since an identity was left stays");
+        }
+        self.pending.leaving_done(left)
+    }
+
+    /// Whether the master key of `left`'s identity is still the one kept when `left` was noted.
+    /// Needs no unlock.
+    pub fn covers(&self, left: &Leaving) -> Result<bool, VaultError> {
+        Ok(self.master_id(&left.scid)? == left.master)
+    }
+
+    /// Which write of `scid`'s master key is held ([`Leaving::master`]). Needs no unlock.
+    pub fn master_id(&self, scid: &str) -> Result<Option<u64>, VaultError> {
+        self.pending.master_id(scid)
     }
 
     /// Whether the identity window must ask for a passphrase before making a NEW identity here:
@@ -371,6 +418,20 @@ impl DesktopVault {
         self.store.delete(&item_name(scid))?;
         Ok(Forgot::Forgot)
     }
+
+    /// Gives the master key about to be written under `scid` a random id, noted before the write:
+    /// a write cut short between the two leaves an earlier note covering nothing, never covering
+    /// the new key ([`covers`](Self::covers)). The caller holds the masters lock
+    /// ([`PendingIncepts::lock_masters`]) from before this until its write is done, and the
+    /// custody folder's, through which the id is written.
+    fn note_master_write(folder: &mut Exclusive<'_>, scid: &str) -> Result<(), VaultError> {
+        let mut id = [0u8; 8];
+        os_random(&mut id);
+        folder.keep_master_id(&StoredMaster {
+            scid: scid.to_string(),
+            id: u64::from_le_bytes(id),
+        })
+    }
 }
 
 /// [`DesktopVault`] with one flow's passphrase: the [`Vault`] the client's flows are given.
@@ -419,6 +480,8 @@ impl Vault for Unlocking<'_> {
         };
         let name = item_name(scid);
         let prepared = self.vault.prepare(&name, &item, None, self.passphrase())?;
+        // The masters lock first, held until the put is done, then the folder's.
+        let _masters = self.vault.pending.lock_masters()?;
         let mut folder = self.vault.pending.exclusive()?;
         if let Some(kept) = self.vault.kept_index_held(scid)? {
             if kept > index {
@@ -436,6 +499,7 @@ impl Vault for Unlocking<'_> {
         // a duplicate delivery must not delete what that delivery just wrote. Before the put
         // ([`DesktopVault::custody_epoch`]).
         folder.bump_epoch(scid)?;
+        DesktopVault::note_master_write(&mut folder, scid)?;
         self.vault.put(&name, &prepared)?;
         Ok(Stored::Stored)
     }
@@ -490,6 +554,8 @@ impl Vault for Unlocking<'_> {
     /// and kept indexes are read from their items and the move made only when the kept one is
     /// not higher; when it is, the staged key can never be kept and is deleted.
     fn promote_master(&self, scid: &str, index: u32) -> Result<Stored, VaultError> {
+        // The masters lock first, held until the move is done, then the folder's.
+        let _masters = self.vault.pending.lock_masters()?;
         let mut folder = self.vault.pending.exclusive()?;
         if self.vault.index_at(&staged_name(scid))? != Some(index) {
             return Err(VaultError::NotFound);
@@ -506,6 +572,7 @@ impl Vault for Unlocking<'_> {
         folder.owe_mark(scid)?;
         // Before the move ([`DesktopVault::custody_epoch`]).
         folder.bump_epoch(scid)?;
+        DesktopVault::note_master_write(&mut folder, scid)?;
         self.vault
             .store
             .rename(&staged_name(scid), &item_name(scid))?;
@@ -1308,6 +1375,8 @@ mod tests {
                 "QmScid.bin".to_string(),
                 crate::pending::EPOCHS_FILE_NAME.to_string(),
                 crate::pending::METADATA_FILE_NAME.to_string(),
+                crate::pending::MASTERS_FILE_NAME.to_string(),
+                "masters.lock".to_string(),
                 crate::pending::OWED_FILE_NAME.to_string(),
                 crate::pending::LOCK_NAME.to_string(),
             ]

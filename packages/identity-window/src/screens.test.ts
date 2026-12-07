@@ -513,6 +513,15 @@ describe('the identity window', () => {
     expect(isLast(refused)).toBe(false);
   });
 
+  it('says a master key that was waiting has now been sent, and ends there', () => {
+    const sent = { screen: 'master-sent' as const };
+    expect(heading(sent)).toEqual({
+      title: 'Master key sent',
+      lead: 'Your other device gets it the next time it unlocks.',
+    });
+    expect(isLast(sent)).toBe(true);
+  });
+
   it('ends on the screens that end a step', () => {
     expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' })).toBe(true);
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);

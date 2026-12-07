@@ -2,10 +2,11 @@
  * The identity window's screens, as the custody service sends them (`we_custody::Screen`), and the
  * words each one says: the recovery phrase, the identity being ready, the passphrase fallback where
  * there is no keychain, linking a device from either side (a code shown, a code scanned or pasted),
- * taking, asking for and sending the master key, naming a device, unlinking one, revoking one, and
- * the 12 words typed back in: replacing the master key, restoring the identity on a computer that has
- * none, and removing the master key from this computer. The words typed are never sent back: no
- * screen after the words entry carries them, and a refused word is named by its place only.
+ * taking, asking for, sending and sending again the master key, naming a device, unlinking one,
+ * revoking one, and the 12 words typed back in: replacing the master key, restoring the identity on
+ * a computer that has none, and removing the master key from this computer. The words typed are
+ * never sent back: no screen after the words entry carries them, and a refused word is named by its
+ * place only.
  *
  * Pure, so the wording is tested without a window (`screens.test.ts`). `window.ts` draws them.
  */
@@ -35,6 +36,7 @@ export type Screen =
     }
   | { screen: 'joined'; did: string; keyId: string }
   | { screen: 'master-taken'; did: string; note: string | null }
+  | { screen: 'master-sent' }
   | {
       screen: 'request';
       id: string;
@@ -282,6 +284,8 @@ export function heading(screen: Screen): { title: string; lead: string } {
         title: 'This computer has the master key',
         lead: ['It can now add and remove devices.', ...(screen.note ? [screen.note] : [])].join(' '),
       };
+    case 'master-sent':
+      return { title: 'Master key sent', lead: 'Your other device gets it the next time it unlocks.' };
     case 'request':
       return screen.kind === 'send-master'
         ? {
@@ -503,6 +507,7 @@ export function isLast(screen: Screen): boolean {
     'revoked',
     'joined',
     'master-taken',
+    'master-sent',
     'request-answered',
     'asked',
     'renamed',

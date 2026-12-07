@@ -6,8 +6,9 @@
  *
  * The changes are the custody service's. AD4M leaves the master key to an app: on the desktop it is
  * the `we-custody` sidecar (`crates/custody`), which keeps the key behind the OS unlock, runs each
- * change in a window of its own and calls the executor itself. The host hands this port a
- * {@link Ad4mCustodyHost} through the connector, so the shell above sees one neutral port and never
+ * change in a window of its own and calls the executor itself. The one change made from the main
+ * window, this computer's unlink of itself, asks the service to delete the master key left behind.
+ * The host hands this port a {@link Ad4mCustodyHost} through the connector, so the shell above sees one neutral port and never
  * learns that a custody service, a sidecar or an executor exist. A host without one passes nothing,
  * and the port then offers reads only.
  *
@@ -30,6 +31,7 @@ import {
   type KeyLogHead,
   type KeyLogStoreBehind,
   type KeyLogView,
+  MasterKeptError,
   NO_IDENTITY_CAPABILITIES,
   type ServingSessionEnded,
   type ServingView,
@@ -65,13 +67,19 @@ export interface IdentityClientLike {
 
 /**
  * The custody service as a desktop host reaches it: open a change in its own window, and read its
- * public state. What crosses here is a change's kind and how it ended — never a word, a passphrase
- * or a key. The shape is the sidecar's (`publicState` in `crates/custody/src/service.rs`).
+ * public state, which changes nothing. What crosses here is a change's kind and how it ended —
+ * never a word, a passphrase or a key. The shape is the sidecar's (`publicState` and
+ * `forgetUnlinked` in `crates/custody/src/service.rs`).
  */
 export interface Ad4mCustodyHost {
   /** Opens the custody service's window on `change`; resolves when the change ends there. */
   open(change: IdentityChange): Promise<IdentityChangeOutcome>;
   publicState(): Promise<Ad4mCustodyState>;
+  /**
+   * While this computer speaks for an identity, notes its key; deletes the master key of an
+   * identity that a noted key has since left. Rejects when it cannot do either.
+   */
+  forgetUnlinked(): Promise<void>;
 }
 
 /** The custody service's public state, as it answers `publicState`. */
@@ -99,6 +107,12 @@ export interface Ad4mCustodyState {
    * Absent from a custody service that predates it.
    */
   encMismatch?: boolean;
+  /** An identity made here and not published yet. */
+  pending?: string | null;
+  /** A master key waits to be sent again. */
+  unsent?: boolean;
+  /** An unlinked identity's master key is still on this computer. */
+  masterLeft?: boolean;
 }
 
 /**
@@ -214,6 +228,9 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     requests,
     masterWaiting: value.masterWaiting === true,
     encMismatch: value.encMismatch === true,
+    pending: text(value.pending),
+    unsent: value.unsent === true,
+    masterLeft: value.masterLeft === true,
   };
 }
 
@@ -345,10 +362,26 @@ export function createAd4mIdentityPort(
     },
 
     async unlinkSelf() {
+      // Asked while this computer still speaks for the identity: the custody service notes which
+      // key is leaving, and nothing can tell it which afterwards.
+      try {
+        await custody?.forgetUnlinked();
+      } catch {
+        throw new Error("This computer wasn't unlinked. Close the identity window if it's open, then try again.");
+      }
       try {
         await client.identity.unlinkSelf();
       } catch (error) {
-        throw unlinkSelfRefusal(error);
+        const refusal = unlinkSelfRefusal(error);
+        // It may have happened, so the delete is asked for: the key log decides. What the person is
+        // told is that the unlink is not certain, whatever the delete does.
+        if (refusal instanceof UnlinkUncertainError) await custody?.forgetUnlinked().catch(() => {});
+        throw refusal;
+      }
+      try {
+        await custody?.forgetUnlinked();
+      } catch {
+        throw new MasterKeptError("This computer is unlinked, but its master key couldn't be deleted.");
       }
     },
 
@@ -364,6 +397,13 @@ export function createAd4mIdentityPort(
   if (custody) {
     port.custody = async () => readCustody(await custody.publicState());
     port.change = (change) => custody.open(change);
+    port.forgetUnlinked = async () => {
+      try {
+        await custody.forgetUnlinked();
+      } catch {
+        throw new Error("The master key couldn't be deleted. Try again.");
+      }
+    };
   }
   if (serving) Object.assign(port, servingMembers(serving));
   return port;

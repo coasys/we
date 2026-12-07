@@ -16,6 +16,7 @@
 import type { EditorSession } from '@we/editor/session';
 import type { DockEdge, DockSize } from '@we/module-shared';
 import type { Accessor } from '@we/reactivity';
+import type { ViewDraws } from '@we/schema-shared';
 
 export interface EditorStore {
   // --- What a template names ---
@@ -29,10 +30,17 @@ export interface EditorStore {
   enterThemeEditing: (themeId?: string) => void;
   startFork: () => void;
   startFresh: () => void;
+  /**
+   * Name a new view for a view slot — a row of `spaceStore.viewSlots` — which is then made drawing what
+   * the slot hands over, shown in the slot for this reader, and edited there.
+   */
+  startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  /** Edit a stored view where it is drawn — see the session's `editView`. False for one that is not a stored copy. */
+  editView: (id: string) => boolean;
   /** The thing edited is built in. Never true in a session, which opens only on a saved template. */
   isReadOnly: Accessor<boolean>;
   pickerOpen: Accessor<boolean>;
-  pickerAction: Accessor<'fork' | 'fresh'>;
+  pickerAction: Accessor<'fork' | 'fresh' | 'view'>;
   pickerDefaultName: Accessor<string>;
   pickerDefaultIcon: Accessor<string>;
   pickerShowDestination: Accessor<boolean>;
@@ -67,6 +75,8 @@ export function createEditorStore(session: EditorSession): EditorStore {
     enterThemeEditing: session.enterThemeEditing,
     startFork: session.startFork,
     startFresh: session.startFresh,
+    startView: session.startView,
+    editView: session.editView,
     isReadOnly: session.isReadOnly,
     pickerOpen: session.pickerOpen,
     pickerAction: session.pickerAction,

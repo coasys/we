@@ -11,9 +11,11 @@ pub const IDENTITY: &str = "identity";
 
 /// Every custody command, and the one window that may call it.
 pub const COMMANDS: &[(&str, &str)] = &[
-    // The chrome may open the identity window and read public custody state — nothing else.
+    // The chrome may open the identity window, read public custody state, and have the master key
+    // of an identity this computer left deleted — nothing else.
     ("identity_open", MAIN),
     ("identity_public_state", MAIN),
+    ("identity_forget_unlinked", MAIN),
     // Only the identity window runs a flow.
     ("identity_flow_start", IDENTITY),
     ("identity_flow_step", IDENTITY),
@@ -184,6 +186,8 @@ mod tests {
     fn each_command_answers_its_own_window_only() {
         assert!(require("identity_open", MAIN).is_ok());
         assert!(require("identity_public_state", MAIN).is_ok());
+        assert!(require("identity_forget_unlinked", MAIN).is_ok());
+        assert!(require("identity_forget_unlinked", IDENTITY).is_err());
         assert!(require("identity_flow_start", IDENTITY).is_ok());
         // The chrome cannot run a flow, and the identity window cannot open another one.
         for command in [

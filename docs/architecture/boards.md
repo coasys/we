@@ -473,8 +473,9 @@ module writing `tag: 'transcript'` into `TextBlock.style`. Which board is canoni
   partition this entry predicted: no data, a second argument to `arrangedBoard`. Rows by priority are
   the same move over a scalar. Arbitrary named rows ("Design", "Backend") still need row records and
   a second binding on the group — additive, not a restructure.
-- **WIP limits, per-board filters, saved views.** Single-setter config; see the table above. A saved
-  view is where `gathers` is heading: a board whose pool is a query rather than a container.
+- **WIP limits, per-board filters, saved arrangements.** Single-setter config; see the table above. A
+  saved arrangement is where `gathers` is heading: a board whose pool is a query rather than a
+  container.
 - **Moving cards between boards in bulk.** The add-card modal pulls one card in at a time. The Pocket
   is the right surface for several, and is closed to a template on purpose: `modules.pocket.gather`
   is chrome-only because the Pocket writes to the agent's own root dataset, and a space template

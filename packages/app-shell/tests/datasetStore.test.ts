@@ -150,6 +150,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['Message']);
   });
 
+  it("never offers the last space's classes as the next one's while its own are read", async () => {
+    const b = backend([ref('a', 'Coasys space'), ref('b', 'Workshop space')]);
+    let land!: () => void;
+    const held = new Promise<void>((resolve) => (land = resolve));
+    b.schemas.foreignSchemas = async (handle?: unknown) => {
+      if ((handle as { id?: string } | undefined)?.id === 'b') {
+        await held;
+        return [];
+      }
+      return [{ name: 'AgendaItem', properties: [] }];
+    };
+    const store = mount(b);
+    await store.switchDataset('a');
+    await flush();
+    expect(store.currentDatasetEntities().map((e) => e.name)).toEqual(['AgendaItem']);
+
+    await store.switchDataset('b');
+    expect(store.currentDatasetEntitiesLoaded()).toBe(false);
+    expect(store.currentDatasetEntities()).toEqual([]);
+    land();
+    await flush();
+    expect(store.currentDatasetEntitiesLoaded()).toBe(true);
+  });
+
   it('publishing the space on screen again wakes nothing that reads it', async () => {
     const b = backend([ref('a', 'Garden', 'neighbourhood://QmA')]);
     const store = mount(b);

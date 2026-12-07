@@ -1269,3 +1269,41 @@ describe('WE-host-only store members', () => {
     });
   });
 });
+
+describe('a view slot', () => {
+  const ctx = () => buildValidationContext(makeContext());
+  const meta = { name: 't', description: '', icon: 'x' };
+  const slot = (props: Record<string, unknown>) => ({
+    schemaVersion: 1,
+    meta,
+    type: 'Column',
+    children: [{ type: '$viewSlot', props }],
+  });
+  const errorsAt = (schema: unknown, at: string) =>
+    validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error' && e.path.includes(at));
+
+  it('accepts a slot with an id, a type, a subject and a default that reads the subject', () => {
+    const schema = slot({
+      id: 'flow',
+      accepts: { subject: 'record', entity: 'Workflow' },
+      subject: { $: "{ type: 'record', entity: 'Workflow', id: 'x' }" },
+      default: { type: 'we-text', children: [{ $: 'subject.id' }] },
+    });
+    expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error')).toEqual([]);
+  });
+
+  it('says what a slot is missing, since a malformed one expands to nothing', () => {
+    const schema = slot({ id: 'Flow!', accepts: { subject: 'page' } });
+    expect(errorsAt(schema, 'props.id')).toHaveLength(1);
+    expect(errorsAt(schema, 'props.accepts')).toHaveLength(1);
+    expect(errorsAt(schema, 'props.subject')).toHaveLength(1);
+  });
+
+  it('lets a view read `subject`, which its slot binds, and nothing else does', () => {
+    const read = { type: 'we-text', children: [{ $: 'subject.id' }] };
+    const view = { schemaVersion: 1, meta: { ...meta, role: 'view' }, type: 'Column', children: [read] };
+    const space = { schemaVersion: 1, meta, type: 'Column', children: [read] };
+    expect(validateSemantic(view, ctx()).errors.filter((e) => e.severity === 'error')).toEqual([]);
+    expect(validateSemantic(space, ctx()).errors.some((e) => e.message.includes('subject'))).toBe(true);
+  });
+});

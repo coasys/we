@@ -476,10 +476,10 @@ function ViewCard(props: { id: string }) {
   const visualEditor = useVisualEditor();
   const info = createMemo(() => host.owners?.view(props.id) ?? null);
   /** Whether a section can be edited where it is: one this agent may change, a stored copy. */
-  const canChangeHere = (id: string | null) => !!id && !!host.targets?.canEditSection(id);
+  const canChangeHere = (id: string | null) => !!id && !!host.targets?.canEditView(id);
   /** Edit it in this shell, where it is seen. The press that follows selects inside it. */
   const changeHere = (id: string) => {
-    if (host.targets?.enterSection(id)) visualEditor.onSelectOwner(null);
+    if (host.targets?.enterView(id)) visualEditor.onSelectOwner(null);
   };
   /** Asking before replacing a section for everyone — 'ask' once pressed, 'busy' while it saves. */
   const [step, setStep] = createSignal<'idle' | 'ask' | 'busy'>('idle');
@@ -689,7 +689,7 @@ export function SuppliedPanelNote(props: { nodeId: string }) {
  * a section in place, inside its shell, is a change to what the editor edits; until then this says
  * what is happening and offers the way back.
  */
-export function SectionOnItsOwnBar() {
+export function ViewOnItsOwnBar() {
   const host = useEditorHost();
   const state = createMemo(() => host.owners?.sectionOnItsOwn?.() ?? null);
   return (
@@ -734,10 +734,10 @@ export function SectionOnItsOwnBar() {
  * it is not being edited. WE's own app is built in, so the bar offers to fork it straight away rather
  * than only after a change, which is what makes forking the app something you can set out to do.
  */
-export function EditingSectionBar() {
+export function EditingViewBar() {
   const host = useEditorHost();
   const visualEditor = useVisualEditor();
-  const section = createMemo(() => host.targets?.section() ?? null);
+  const section = createMemo(() => host.targets?.view() ?? null);
   const app = createMemo(() => host.targets?.app?.() ?? null);
   const leave = () => {
     host.targets?.leave();
@@ -785,8 +785,12 @@ export function EditingSectionBar() {
 }
 
 /**
- * What the session is editing: the page — the template on screen, and its sections — or the app
- * around it. One at a time, and this is the way across in either direction.
+ * What the session is editing: the page — the template on screen — a view it draws, or the app
+ * around it. One at a time, and this is the way across.
+ *
+ * A view being edited is named here as a third choice beside the two that are always offered. It
+ * used to count as the page, so a session opened on a view made for a slot — which opens with no
+ * page node selected and its inspector closed — said "Page" and nothing named what was edited.
  *
  * In the editor's bar rather than the inspector, so the app can be gone into without a page node
  * selected first, and so the choice is on screen for the whole session. Absent where the host has no
@@ -796,8 +800,10 @@ export function EditTargetSwitch() {
   const host = useEditorHost();
   const visualEditor = useVisualEditor();
   const onApp = () => !!host.targets?.app?.();
+  const onView = () => host.targets?.view() ?? null;
+  const onPage = () => !onApp() && !onView();
   const toPage = () => {
-    if (!onApp()) return;
+    if (onPage()) return;
     host.targets?.leave();
     visualEditor.onSelect(null);
   };
@@ -805,16 +811,27 @@ export function EditTargetSwitch() {
     if (onApp()) return;
     if (host.targets?.enterApp?.()) visualEditor.onSelect(null);
   };
+  // The buttons' own size, as the bar's other clusters use, so this pill stands as tall as theirs.
   return (
     <Show when={host.targets?.enterApp}>
       <Row ay="center" gap="100" data-we-edit-target-switch="">
         <we-tooltip content="Edit the template on screen" placement="bottom">
-          <we-button size="sm" variant={onApp() ? 'ghost' : 'soft'} onClick={toPage}>
+          <we-button variant={onPage() ? 'soft' : 'ghost'} onClick={toPage}>
             Page
           </we-button>
         </we-tooltip>
+        <Show when={onView()}>
+          {(view) => (
+            <we-tooltip content="The view being edited, where the page draws it" placement="bottom">
+              <we-button variant="soft" data-we-edit-target-view="">
+                <we-icon name="squares-four" />
+                {view().name}
+              </we-button>
+            </we-tooltip>
+          )}
+        </Show>
         <we-tooltip content="Edit the app around every space: the sidebar, the rail" placement="bottom">
-          <we-button size="sm" variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
+          <we-button variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
             App
           </we-button>
         </we-tooltip>

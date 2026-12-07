@@ -142,7 +142,9 @@ describe('the lookup strategy', () => {
   it('can reach every section of the reference, one way or another', () => {
     const prepared = lookupContext(chatSystemPreamble, schemaContext, { request: 'x', schema });
     const everything = prepared.resolveTool!(
-      call('we_reference', { sections: ['patterns', 'plugins', 'panels', 'storePatterns', 'modules', 'operations'] }),
+      call('we_reference', {
+        sections: ['patterns', 'plugins', 'panels', 'storePatterns', 'modules', 'operations', 'viewSlots'],
+      }),
     )!;
     for (const { title, text } of splitReference(schemaContext)) {
       if (!title || title === 'Component Registry' || title === 'Stores') continue;
