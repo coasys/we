@@ -418,3 +418,5 @@ export const transcribeModule = defineModule({
  * framework component lent to it.
  */
 export const createModule = (_host: ModuleHost) => transcribeModule;
+
+export { type Dictation, type DictationOptions, DictationUnavailable, startDictation } from './dictation';
