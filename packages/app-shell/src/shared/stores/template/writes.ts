@@ -25,10 +25,10 @@ import {
 } from '../../templateAcceptance';
 import type { HostPrompts } from '../prompts';
 import type { RouteStore } from '../RouteStore';
-import type { PendingInstall, TemplateStore } from '../TemplateStore';
+import type { PendingInstall, StoredTemplate, TemplateStore } from '../TemplateStore';
 import type { TemplateApp } from './app';
 import type { TemplateContext } from './context';
-import { emptyTemplate, savedOrigin, type TemplateLibrary } from './library';
+import { emptyTemplate, savedOrigin, STARTER_ORIGIN, type TemplateLibrary } from './library';
 import type { TemplateScreen } from './screen';
 
 /**
@@ -297,6 +297,21 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     // The next visit to another space reads it afresh rather than from what was cached before.
     spaceTemplateCache.delete(dataset.id);
     if (onScreen) await loadSpaceTemplates(dataset);
+  }
+
+  /**
+   * Give a space its own copy of a template the app has — what a starter naming a `template` does —
+   * and answer the copy's id. The copy is the space's to change: it keeps nothing that would make it
+   * read as the original (`source`, or where it was read from), and its record says a starter wrote
+   * it (`origin: 'starter'`), which with its first version is how "nothing built yet" is told.
+   */
+  async function forkIntoSpace(templateId: string, datasetId: string): Promise<string | undefined> {
+    const original = library.allTemplates().find((t) => t.id === templateId && !t._fromSpace);
+    if (!original) return undefined;
+    const { source: _source, _fromSpace: _space, _fromStranger: _stranger, ...rest } = original;
+    const copy = { ...deepClone(rest), id: `${templateId}-${platform.randomId().slice(0, 8)}` } as TemplateSchema;
+    await writeSpaceTemplates([copy], STARTER_ORIGIN, datasetId);
+    return copy.id;
   }
 
   /**
@@ -715,10 +730,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
   }
 
   /** See the interface. The same record and dataset `persistTemplate` writes. */
-  function storedAt(template: TemplateSchema): { dataset: unknown; recordId: string } | undefined {
+  function storedAt(template: TemplateSchema): StoredTemplate | undefined {
     const record = recordOfTemplate(template);
     const dataset = (template._fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle;
-    return record && dataset ? { dataset, recordId: record.id } : undefined;
+    return record && dataset
+      ? { dataset, recordId: record.id, version: record.version || 1, origin: record.origin ?? '' }
+      : undefined;
   }
 
   /** See the interface. */
@@ -796,6 +813,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     deleteTemplate,
     writeLibraryTemplates,
     writeSpaceTemplates,
+    forkIntoSpace,
     deleteRefusedTemplate,
     installTemplate,
     uninstallTemplate,

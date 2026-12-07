@@ -36,7 +36,7 @@ import { myPerson, type PolicyRoles } from './roles';
  */
 export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceStarter | undefined): Promise<void> {
   const preset = starter?.policy;
-  if (!preset) return;
+  if (preset !== 'open' && preset !== 'community') return;
   await Policy.create(dataset, { document: POLICY_PRESETS[preset].policy });
 }
 
