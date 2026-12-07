@@ -146,12 +146,16 @@ const rail: SchemaNode = railShell({
             chat answers about every space, the assistant builds the one on screen. Outside a space
             there is no assistant to open, and pressing it does nothing.
           */
-          railItem({
-            icon: 'magic-wand',
-            label: 'Assistant',
-            active: { $: 'shell.assistantOpen' },
-            onClick: { $invoke: 'shell.toggleAssistant' },
-          }),
+          {
+            ...railItem({
+              icon: 'magic-wand',
+              label: 'Assistant',
+              active: { $: 'shell.assistantOpen' },
+              onClick: { $invoke: 'shell.toggleAssistant' },
+            }),
+            // What the assistant points at it by, as it does the chrome rail's own button.
+            key: 'assistant',
+          },
         ],
       },
     ],
