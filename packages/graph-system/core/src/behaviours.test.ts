@@ -554,6 +554,20 @@ describe('pan-zoom and select, in both orders', () => {
     expect(ctx.emit).toHaveBeenCalledWith({ type: 'canvasClick', at: { x: 10, y: 10 } });
   });
 
+  it('says nothing after a pan that came back to where it began', () => {
+    // A pan's release can land where its press did. It is still a pan: the page must not close its
+    // inspector as if the background had been clicked.
+    const { ctx, selections } = harness();
+    const behaviours = [selectBehaviour(), panZoomBehaviour()];
+
+    dispatchPointer(behaviours, 'onPointerDown', background, ctx);
+    dispatchPointer(behaviours, 'onPointerMove', { ...background, at: { x: 40, y: 30 } }, ctx);
+    dispatchPointer(behaviours, 'onPointerUp', background, ctx);
+
+    expect(selections).toEqual([]);
+    expect(ctx.emit).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'canvasClick' }));
+  });
+
   it('clears nothing when pan-zoom comes first', () => {
     // The regression, pinned: pan-zoom claims the press, `select` never records that one began, and
     // its release handler has nothing to compare against.

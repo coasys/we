@@ -204,6 +204,9 @@ export function selectBehaviour(rawOptions?: Record<string, unknown>): Behaviour
   const options = { emitClick: true, ...(rawOptions as SelectOptions) };
   let pressedAt: { x: number; y: number } | null = null;
   let pressedId: string | null = null;
+  // Whether the pointer went past the drag threshold at any point while pressed. The release point
+  // alone cannot say: a pan that comes back to where it began ends where a click would.
+  let wandered = false;
 
   return {
     id: 'select',
@@ -211,18 +214,27 @@ export function selectBehaviour(rawOptions?: Record<string, unknown>): Behaviour
     onPointerDown(input, ctx) {
       pressedAt = input.at;
       pressedId = ctx.hitTest(ctx.toWorld(input.at))[0] ?? null;
+      wandered = false;
+    },
+    // Watches without claiming, so the behaviour after it (pan-zoom, drag-node) still gets the move.
+    onPointerMove(input) {
+      if (pressedAt && Math.hypot(input.at.x - pressedAt.x, input.at.y - pressedAt.y) > DRAG_THRESHOLD) {
+        wandered = true;
+      }
     },
     onPointerCancel() {
       pressedAt = null;
       pressedId = null;
+      wandered = false;
     },
     onPointerUp(input, ctx) {
       if (!pressedAt) return;
       const travelled = Math.hypot(input.at.x - pressedAt.x, input.at.y - pressedAt.y);
       pressedAt = null;
-      // A drag that happens to end on a node is not a click on it.
-      if (travelled > DRAG_THRESHOLD) {
+      // A drag that happens to end on a node is not a click on it, nor is one that came back.
+      if (travelled > DRAG_THRESHOLD || wandered) {
         pressedId = null;
+        wandered = false;
         return;
       }
       const id = pressedId;
