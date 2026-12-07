@@ -1630,12 +1630,14 @@ async fn refresh_stale<R: ExecutorRpc>(
     // the log's current index is the staged one, leaves it while the staged index is ahead of
     // the log, and discards it only once the log is past it. Nothing here discards a staged key.
     // Both reads wait for the custody folder's lock and ask the store: off the custody task.
+    // Nobody started this read, so neither unlocks the store: a locked keyring reads as unknown
+    // and nothing is brought forward until a read that can see the items.
     let (staged, kept) = {
         let (vault, scid) = (Arc::clone(vault), scid.to_string());
         keychain_call(move || {
             (
-                vault.staged_index(&scid).ok().flatten(),
-                vault.master_index(&scid).ok().flatten(),
+                vault.staged_index_unprompted(&scid).ok().flatten(),
+                vault.master_index_unprompted(&scid).ok().flatten(),
             )
         })
         .await
@@ -1785,7 +1787,8 @@ async fn unknown_key(vault: &Arc<DesktopVault>, did: &str) -> Option<Screen> {
 /// not known.
 async fn master_index_off(vault: &Arc<DesktopVault>, scid: &str) -> Option<u32> {
     let (vault, scid) = (Arc::clone(vault), scid.to_string());
-    keychain_call(move || vault.master_index(&scid).ok().flatten()).await
+    // A state read: unknown rather than an unlock prompt ([`DesktopVault::master_index_unprompted`]).
+    keychain_call(move || vault.master_index_unprompted(&scid).ok().flatten()).await
 }
 
 type Reply = Option<oneshot::Sender<Result<Screen, CustodyError>>>;
@@ -10553,6 +10556,94 @@ mod tests {
     }
 
     /// A memory store whose deletes fail while `refusing` is set.
+    /// A Secret Service whose keyring is locked once `locked` is set: a read that would unlock
+    /// it (and put up the keyring's prompt) fails the test; a read that must not ask answers
+    /// that the keyring is locked, as the real store does.
+    struct LockedKeyring {
+        items: crate::store::MemoryStore,
+        locked: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl crate::store::SecretStore for LockedKeyring {
+        fn kind(&self) -> crate::store::StoreKind {
+            crate::store::StoreKind::SecretService
+        }
+        fn kind_of(&self, _name: &str) -> Result<crate::store::StoreKind, VaultError> {
+            Ok(self.kind())
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            self.items.put(name, bytes)
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            assert!(
+                !self.locked.load(std::sync::atomic::Ordering::SeqCst),
+                "{name} was read with the keyring locked: the person would be asked to unlock it"
+            );
+            self.items.get(name)
+        }
+        fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            match self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+                true => Err(VaultError::Unavailable("the keyring is locked".into())),
+                false => self.items.get(name),
+            }
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.items.contains(name)
+        }
+        fn delete(&self, name: &str) -> Result<(), VaultError> {
+            self.items.delete(name)
+        }
+        fn claim_secret(
+            &self,
+            name: &str,
+            bytes: &[u8],
+        ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
+            self.items.claim_secret(name, bytes)
+        }
+    }
+
+    /// A state read on Linux with the keyring locked: the index reads of the kept and the staged
+    /// key ask nobody to unlock it (each runs with the custody folder's lock held), and read as
+    /// unknown, so nothing is promoted, taken or forgotten.
+    #[tokio::test]
+    async fn a_state_read_never_unlocks_a_locked_keyring() {
+        let locked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(LockedKeyring {
+                items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::SecretService),
+                locked: locked.clone(),
+            }),
+            PendingIncepts::memory(),
+            CHEAP,
+        ));
+        let events = rotated_log();
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        Vault::store_master(
+            &vault.unlocking(pass()),
+            &scid,
+            0,
+            Secret::new(test_master_secret(0)),
+        )
+        .unwrap();
+        Vault::stage_master(
+            &vault.unlocking(pass()),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xc; 16]),
+        )
+        .unwrap();
+        locked.store(true, std::sync::atomic::Ordering::SeqCst);
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
+        assert_eq!(public.holds_master, Some(HoldsMaster { index: None }));
+        locked.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), Some(1));
+    }
+
     struct RefusingDelete {
         items: crate::store::MemoryStore,
         refusing: Arc<std::sync::atomic::AtomicBool>,

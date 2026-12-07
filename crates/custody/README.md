@@ -101,7 +101,10 @@ uses, as below. After the credential line it speaks lines of JSON on stdin and s
 **`publicState` reads.** It publishes no identity, sends no master key and takes none that waits in
 the inbox. Whatever changes something is a step the person starts, or `forgetUnlinked`, with one
 exception: after a rotation it brings the kept master key up to the key log ("Devices and the master
-key" below).
+key" below). That exception asks the person nothing. It never puts up an unlock prompt: on a locked
+Secret Service keyring the kept and staged keys' indexes read as unknown, and nothing is brought
+forward until a read can see them. An inbox that cannot be read counts as one where a master key
+waits, so nothing is taken from it.
 
 It also makes one write on purpose: reading the private record raises that record's high-water mark
 (`record-seen.json`, "Marks and kept publishes" below) to what was served. The mark is what refuses

@@ -111,6 +111,16 @@ pub trait SecretStore: Send + Sync {
     fn kind_of(&self, name: &str) -> Result<StoreKind, VaultError>;
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError>;
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError>;
+    /// [`get`](SecretStore::get), never asking the person: an item that would need an unlock
+    /// to read answers [`VaultError::Unavailable`] rather than putting up a prompt. For a read
+    /// nobody started (a state read's index of a sealed item), which runs with the custody
+    /// folder's lock held: a prompt there would stall every custody process on this computer
+    /// until the person answers it. A store whose `get` never prompts keeps this default; the
+    /// keychain's items say their index in an attribute ([`tag_of`](SecretStore::tag_of)), so
+    /// no index read gets here for one.
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        self.get(name)
+    }
     /// Whether an item is kept under `name`, without reading it: no unlock, no prompt, and the bytes
     /// never leave the store.
     fn contains(&self, name: &str) -> Result<bool, VaultError>;
@@ -646,6 +656,24 @@ mod secret_service_store {
                     (None, None) => return Ok(None),
                 };
                 Ok(Some(item.get_secret().map_err(unavailable)?))
+            })
+        }
+
+        /// Only an item that is unlocked already is read: a locked one is never unlocked here,
+        /// which would put the keyring's prompt up.
+        fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            let name = name.to_string();
+            self.run(move |service| {
+                let found = service
+                    .search_items(HashMap::from([(ATTRIBUTE, name.as_str())]))
+                    .map_err(unavailable)?;
+                match (found.unlocked.into_iter().next(), found.locked.is_empty()) {
+                    (Some(item), _) => Ok(Some(item.get_secret().map_err(unavailable)?)),
+                    (None, false) => Err(VaultError::Unavailable(
+                        "Secret Service: the keyring is locked".into(),
+                    )),
+                    (None, true) => Ok(None),
+                }
             })
         }
 
@@ -1233,6 +1261,13 @@ impl SecretStore for PlacedStore {
         }
     }
 
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        match self.holder(name)? {
+            Some(side) => side.get_unprompted(name),
+            None => Ok(None),
+        }
+    }
+
     fn contains(&self, name: &str) -> Result<bool, VaultError> {
         Ok(self.holder(name)?.is_some())
     }
@@ -1478,6 +1513,13 @@ impl SecretStore for Reconnecting {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
         match self.reach() {
             Ok(connected) => self.on(&connected, |store| store.get(name)),
+            Err(why) => self.unreached(name, why, None),
+        }
+    }
+
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        match self.reach() {
+            Ok(connected) => self.on(&connected, |store| store.get_unprompted(name)),
             Err(why) => self.unreached(name, why, None),
         }
     }
