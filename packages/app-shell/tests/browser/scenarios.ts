@@ -2803,13 +2803,13 @@ const feedViewPage = (hasMore = false): Scenario => {
 };
 
 /**
- * Settings → Bots with one bot open: its grant editor, pause and revoke, and its activity log.
+ * The one test bot Settings → Bots draws, in a given state: its row, grant editor and activity log.
  *
  * Every word on the page is the store's, so the rows are worded by the store's own functions from a
  * bot as the port returns it, rather than restated. Test data only: no credential, no match code —
  * the page that shows those once is not this one.
  */
-const botDetail = (): Scenario => {
+const botFixture = (state: BotView['grant']['state'] = 'active') => {
   const now = 1_794_096_000;
   const bot: BotView = {
     did: 'did:key:z6MkTestBot',
@@ -2820,11 +2820,16 @@ const botDetail = (): Scenario => {
       spaces: ['QmTestShared'],
       can: ['read', 'write'],
       expires: null,
-      state: 'active',
+      state,
       version: 2,
       updatedAt: now - 3600,
     },
-    key: { keyId: 'd3', verdict: 'valid', can: ['read', 'write', 'join'], expires: now + 86_400 * 30 },
+    key: {
+      keyId: 'd3',
+      verdict: state === 'revoked' ? 'revoked' : 'valid',
+      can: ['read', 'write', 'join'],
+      expires: now + 86_400 * 30,
+    },
   };
   const spaces = grantSpaces([
     { url: 'QmTestShared', name: 'Test garden' },
@@ -2833,7 +2838,7 @@ const botDetail = (): Scenario => {
   const draft = draftOf(bot);
   const entries: BotActivityView[] = [
     {
-      id: 2,
+      id: 3,
       at: now - 600,
       method: 'records.write',
       action: 'write',
@@ -2841,6 +2846,16 @@ const botDetail = (): Scenario => {
       reason: 'Test reason',
       allowed: true,
       refusal: null,
+    },
+    {
+      id: 2,
+      at: now - 900,
+      method: 'records.write',
+      action: 'write',
+      space: 'QmTestOther',
+      reason: 'Test reason',
+      allowed: false,
+      refusal: 'bot-grant',
     },
     {
       id: 1,
@@ -2854,34 +2869,79 @@ const botDetail = (): Scenario => {
     },
   ];
   return {
-    node: { type: 'Column', props: { gap: '600', width: '100%', p: '600' }, children: [botsSection] },
-    tables: {},
-    stores: {
-      botStore: {
-        selected: botRow(bot),
-        editor: {
-          spaces: spaces.map((s) => ({ id: s.id, name: s.name, checked: draft.spaces.includes(s.id), known: true })),
-          actions: BOT_ACTION_LABELS.map(({ action, label }) => ({
-            action,
-            label,
-            checked: draft.can.includes(action),
-            allowed: bot.key!.can.includes(action),
-          })),
-          days: draft.days,
-          ends: draftEnds(draft, bot.key, now),
-          problem: draftProblem(draft, bot.key),
-          changed: false,
-        },
-        conflict: '',
-        error: '',
-        saving: false,
-        activity: entries.map((e) => activityRow(e, spaces)),
-        activityLoaded: true,
-        hasOlder: false,
-        loadingOlder: false,
-      },
+    row: botRow(bot),
+    editor: {
+      spaces: spaces.map((s) => ({ id: s.id, name: s.name, checked: draft.spaces.includes(s.id), known: true })),
+      actions: BOT_ACTION_LABELS.map(({ action, label }) => ({
+        action,
+        label,
+        checked: draft.can.includes(action),
+        allowed: bot.key!.can.includes(action),
+      })),
+      days: draft.days,
+      ends: draftEnds(draft, bot.key, now),
+      problem: draftProblem(draft, bot.key),
+      changed: false,
     },
+    activity: entries.map((e) => activityRow(e, spaces)),
   };
+};
+
+/** `section` in a settings-width column, centred where the mount is wider, with the Bots page's stores. */
+const botPage = (botStore: Record<string, unknown>, section: SchemaNode = botsSection): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '100%', ax: 'center' },
+    children: [
+      { type: 'Column', props: { gap: '600', width: '100%', maxWidth: '900px', p: '600' }, children: [section] },
+    ],
+  },
+  tables: {},
+  stores: {
+    identityStore: { busy: false },
+    deviceStore: { unlinking: false },
+    botStore,
+  },
+});
+
+/** Settings → Bots, the list: no bot yet, or the one test bot. */
+const botList = (bots: unknown[]): Scenario =>
+  botPage({
+    canAdd: true,
+    bots,
+    loaded: true,
+    error: '',
+    created: null,
+    createError: '',
+    creating: false,
+    selected: null,
+  });
+
+const botOpen = (state?: BotView['grant']['state']) => {
+  const { row, editor, activity } = botFixture(state);
+  return {
+    selected: row,
+    editor,
+    conflict: '',
+    error: '',
+    keyRevokeError: '',
+    saving: false,
+    revoking: false,
+    activity,
+    activityLoaded: true,
+    hasOlder: false,
+    loadingOlder: false,
+  };
+};
+
+/** Settings → Bots with the bot open: its grant editor, pause and remove, and its activity log. */
+const botDetail = (): Scenario => botPage(botOpen());
+
+/** The activity section of the open bot's page on its own, found by its title. */
+const botActivity = (): Scenario => {
+  const section = holderOf(botsSection, (n) => n.type === 'we-text' && n.children?.[0] === 'Activity');
+  if (!section) throw new Error("the bot's page has no Activity section");
+  return botPage(botOpen(), section);
 };
 
 /** The first node under `value` whose children include one `match` accepts: the node that holds it. */
@@ -3530,7 +3590,12 @@ const viewSlotScenario = (pick: 'own' | 'reader' | 'community' | 'unfit'): Scena
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'bots:empty': () => botList([]),
+  'bots:list': () => botList([botFixture().row]),
   'bots:detail': botDetail,
+  'bots:paused': () => botPage(botOpen('paused')),
+  'bots:removed': () => botPage(botOpen('revoked')),
+  'bots:activity': botActivity,
   'coasys:about': coasysAbout,
   'feed:view': () => feedViewPage(),
   'feed:view-more': () => feedViewPage(true),
