@@ -32491,7 +32491,7 @@
                 "new": false,
                 "x": 840,
                 "y": 190,
-                "near": "|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|p:coasys:06|implements:p:coasys:06>p:query|"
+                "near": "|p:query|p:records|builds-on:p:query>p:records|p:workflows|builds-on:p:workflows>p:query|p:bridges|builds-on:p:bridges>p:query|p:we:query|implements:p:we:query>p:query|p:ad4m:model-query|implements:p:ad4m:model-query>p:query|"
               }
             },
             {
@@ -32905,11 +32905,11 @@
                 "group": "ad4m",
                 "family": "coasys",
                 "icon": "graph",
-                "changed": true,
+                "changed": false,
                 "new": false,
                 "x": 1180,
                 "y": 998,
-                "near": "|p:coasys:06|p:ad4m:model-query|builds-on:p:ad4m:model-query>p:coasys:06|p:query|implements:p:coasys:06>p:query|p:coasys:07|builds-on:p:coasys:07>p:coasys:06|p:coasys:03|builds-on:p:coasys:06>p:coasys:03|p:coasys:10|builds-on:p:coasys:10>p:coasys:06|"
+                "near": "|p:coasys:06|p:ad4m:model-query|builds-on:p:ad4m:model-query>p:coasys:06|p:coasys:07|builds-on:p:coasys:07>p:coasys:06|p:coasys:03|builds-on:p:coasys:06>p:coasys:03|p:coasys:10|builds-on:p:coasys:10>p:coasys:06|"
               }
             },
             {
@@ -33318,12 +33318,6 @@
               }
             },
             {
-              "source": "p:coasys:06",
-              "target": "p:query",
-              "type": "implements",
-              "data": { "key": "implements:p:coasys:06>p:query", "from": "p:coasys:06", "to": "p:query" }
-            },
-            {
               "source": "p:coasys:11",
               "target": "p:authorship",
               "type": "implements",
@@ -33603,12 +33597,7 @@
                 {
                   "key": "p:ad4m:model-query",
                   "title": "Model query",
-                  "note": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own."
-                },
-                {
-                  "key": "p:coasys:06",
-                  "title": "6. Agent Graph Store",
-                  "note": "Through Query's SPARQL annex: a graph store that answers SPARQL can answer Query."
+                  "note": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own. Compiled to SPARQL over the store, as Query's SPARQL annex defines it."
                 }
               ]
             },
@@ -34623,7 +34612,7 @@
               "kind": "spec",
               "title": "6. Agent Graph Store",
               "context": "AD4M",
-              "status": "To say what it implements",
+              "status": "Unchanged",
               "summary": "AD4M's store: signed links, provenance, SPARQL. In AD4M, the executor's perspectives (rust-executor/src/perspectives).",
               "url": "https://github.com/coasys/specs/blob/main/spec/06-graph-store.md",
               "buildsOn": [{ "key": "p:coasys:03", "title": "3. Agent Keys" }],
@@ -34649,17 +34638,11 @@
                   "code": "PREFIX rdf:<http://www.w3.org/1999/02/22-rdf-syntax-ns#>\nPREFIX ad4m:<ad4m://ontology/>\n\nSELECT ?source ?predicate ?target ?author\nWHERE {\n  ?source ?predicate ?target .\n  ?r rdf:reifies <<( ?source ?predicate ?target )>> .\n  ?r ad4m:author ?author ;\n     ad4m:timestamp ?timestamp .\n}\nORDER BY DESC(?timestamp)"
                 }
               ],
-              "why": "Unchanged, and to say it implements Query through Query's SPARQL annex.",
+              "why": "Unchanged: what the model query runs on. It answers SPARQL, a standard; Query reaches it only through Model query, which knows the record types a SPARQL store does not.",
               "backends": "",
               "instances": "",
               "parts": "",
-              "implements": [
-                {
-                  "key": "p:query",
-                  "title": "Query",
-                  "note": "Through Query's SPARQL annex: a graph store that answers SPARQL can answer Query."
-                }
-              ],
+              "implements": [],
               "implementedBy": []
             },
             {
@@ -34833,7 +34816,7 @@
                 {
                   "key": "p:query",
                   "title": "Query",
-                  "note": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own."
+                  "note": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own. Compiled to SPARQL over the store, as Query's SPARQL annex defines it."
                 }
               ],
               "implementedBy": []
@@ -35733,7 +35716,7 @@
               "title": "Model query implements Query",
               "context": "Implements",
               "status": "",
-              "summary": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own.",
+              "summary": "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own. Compiled to SPARQL over the store, as Query's SPARQL annex defines it.",
               "url": "",
               "buildsOn": [],
               "usedBy": [],
@@ -35806,28 +35789,6 @@
               "ends": [
                 { "key": "p:ad4m:flows", "title": "Flows" },
                 { "key": "p:ad4m:model-query", "title": "Model query" }
-              ],
-              "examples": [],
-              "why": "",
-              "backends": "",
-              "instances": "",
-              "parts": "",
-              "implements": [],
-              "implementedBy": []
-            },
-            {
-              "key": "implements:p:coasys:06>p:query",
-              "kind": "link",
-              "title": "6. Agent Graph Store implements Query",
-              "context": "Implements",
-              "status": "",
-              "summary": "Through Query's SPARQL annex: a graph store that answers SPARQL can answer Query.",
-              "url": "",
-              "buildsOn": [],
-              "usedBy": [],
-              "ends": [
-                { "key": "p:coasys:06", "title": "6. Agent Graph Store" },
-                { "key": "p:query", "title": "Query" }
               ],
               "examples": [],
               "why": "",

@@ -277,9 +277,9 @@ export const PROPOSED_CARDS: ProposedCard[] = [
     key: 'p:coasys:06',
     today: 'coasys:06',
     kind: 'spec',
-    change: 'state',
+    change: 'unchanged',
     role: "AD4M's store: signed links, provenance, SPARQL. In AD4M, the executor's perspectives (rust-executor/src/perspectives).",
-    why: "Unchanged, and to say it implements Query through Query's SPARQL annex.",
+    why: 'Unchanged: what the model query runs on. It answers SPARQL, a standard; Query reaches it only through Model query, which knows the record types a SPARQL store does not.',
   },
   {
     key: 'p:coasys:11',
@@ -594,7 +594,7 @@ export const PROPOSED_LINES: ProposedLine[] = [
     from: 'p:ad4m:model-query',
     to: 'p:query',
     kind: 'implements',
-    note: "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own.",
+    note: "Proposed: a binding of Query. Asking for a class's instances with Query's query object and where-object, extended with author, principal and link status, rather than in a dialect of its own. Compiled to SPARQL over the store, as Query's SPARQL annex defines it.",
   },
   {
     from: 'p:ad4m:model-query',
@@ -613,12 +613,6 @@ export const PROPOSED_LINES: ProposedLine[] = [
     to: 'p:ad4m:model-query',
     kind: 'builds-on',
     note: "Who may vote on a move: a role's fromRole is a model query.",
-  },
-  {
-    from: 'p:coasys:06',
-    to: 'p:query',
-    kind: 'implements',
-    note: "Through Query's SPARQL annex: a graph store that answers SPARQL can answer Query.",
   },
   {
     from: 'p:coasys:11',

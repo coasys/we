@@ -40,12 +40,12 @@ export async function check({ evaluate, pressAt, screenshot }) {
   await wait(600);
   await screenshot?.('coasys-spec-map-focus');
   const after = await evaluate(cards);
-  // Query builds on Records; Workflows and Bridges build on it; Query IR, Model query and the
-  // Agent Graph Store implement it.
-  for (const near of ['Query', 'Records', 'Workflows', 'Bridges', 'Query IR', 'Model query', '6. Agent Graph Store'])
+  // Query builds on Records; Workflows and Bridges build on it; Query IR and Model query
+  // implement it. The Agent Graph Store reaches it only through Model query.
+  for (const near of ['Query', 'Records', 'Workflows', 'Bridges', 'Query IR', 'Model query'])
     if (after[near]?.opacity < 0.99)
       problems.push(`${near} faded, though Query's line reaches it: ${after[near].opacity}`);
-  for (const far of ['Policy', 'Host contracts', '7. Subject Classes'])
+  for (const far of ['Policy', 'Host contracts', '7. Subject Classes', '6. Agent Graph Store'])
     if (!(after[far]?.opacity < 0.5))
       problems.push(`${far} not faded, though no line of Query's reaches it: ${after[far]?.opacity}`);
   const lines = await evaluate(() => {
@@ -57,9 +57,9 @@ export async function check({ evaluate, pressAt, screenshot }) {
     walk(document);
     return out;
   });
-  // Query's six: to Records, and from Workflows, Bridges, Query IR, Model query and the Graph Store.
+  // Query's five: to Records, and from Workflows, Bridges, Query IR and Model query.
   const whole = lines.filter((o) => o > 0.99).length;
-  if (whole !== 6) problems.push(`${whole} lines drawn whole, not Query's 6`);
+  if (whole !== 5) problems.push(`${whole} lines drawn whole, not Query's 5`);
   const between = lines.filter((o) => o > 0.06 && o <= 0.99);
   if (between.length) problems.push(`${between.length} lines neither whole nor faded: ${between.join(', ')}`);
   return problems;
