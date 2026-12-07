@@ -513,6 +513,18 @@ const panelEdge: SchemaNode = {
   type: 'we-resize-handle',
   props: {
     orientation: 'vertical',
+    /*
+      As the dock's edges are: an 8px target laid over the panel's own border rather than beside it,
+      so it takes no room from the map and a drag thickens the line already there.
+    */
+    align: 'start',
+    styles: { '--we-resize-handle-thickness': '3px' },
+    position: 'absolute',
+    top: '0',
+    bottom: '0',
+    left: '0',
+    width: '8px',
+    zIndex: 'sticky',
     onResizestart: { $setLocal: 'panelFrom', value: { $: 'local.panelWidth' } },
     onResize: {
       $setLocal: 'panelWidth',
@@ -527,7 +539,7 @@ const panel: SchemaNode = {
     condition: { $: `local.selected != '' && ${SEL} != null` },
     then: {
       type: 'Row',
-      props: { height: '100%', flexShrink: '0' },
+      props: { height: '100%', flexShrink: '0', position: 'relative' },
       children: [
         panelEdge,
         {

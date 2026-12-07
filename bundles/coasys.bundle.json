@@ -36718,710 +36718,796 @@
       "props": { "width": "100%", "height": "100%", "bg": "page" },
       "children": [
         {
-          "type": "Row",
+          "type": "$if",
           "props": {
-            "width": "100%",
-            "px": "500",
-            "py": "400",
-            "gap": "400",
-            "ay": "center",
-            "borderBottom": "1px solid border"
-          },
-          "children": [
-            {
+            "condition": { "$": "sessionStore.devTools" },
+            "then": {
               "type": "Column",
-              "props": { "gap": "100", "flex": "1" },
-              "children": [
-                { "type": "we-text", "props": { "variant": "heading-md" }, "children": ["The spec family"] },
-                {
-                  "type": "we-text",
-                  "props": { "variant": "footnote", "color": "text-muted" },
-                  "children": [
-                    "The structure we propose: a neutral core both projects implement, shared specs an implementation may claim, and each project on its own side. A purple arrow points to what a card implements, a grey one to what it builds on. A card edged in yellow would change, in dashes is still to write. Press one to see what changes."
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "Row",
-              "props": { "gap": "200", "flexShrink": "0" },
+              "props": { "width": "100%", "height": "100%" },
               "children": [
                 {
-                  "type": "we-button",
-                  "props": {
-                    "variant": { "$": "local.selected == 'topic:json-syntax' ? 'solid' : 'soft'" },
-                    "size": "sm",
-                    "onClick": { "$setLocal": "selected", "value": "topic:json-syntax" }
-                  },
-                  "children": [{ "type": "we-icon", "props": { "name": "brackets-curly" } }, "Why JSON"]
-                },
-                {
-                  "type": "we-button",
-                  "props": {
-                    "variant": { "$": "local.selected == 'topic:both-paths' ? 'solid' : 'soft'" },
-                    "size": "sm",
-                    "onClick": { "$setLocal": "selected", "value": "topic:both-paths" }
-                  },
-                  "children": [{ "type": "we-icon", "props": { "name": "hourglass" } }, "Why neutral"]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "Row",
-          "props": { "width": "100%", "flex": "1", "minHeight": "0" },
-          "children": [
-            {
-              "type": "Column",
-              "props": { "flex": "1", "height": "100%", "position": "relative" },
-              "children": [
-                {
-                  "type": "GraphView",
+                  "type": "Row",
                   "props": {
                     "width": "100%",
-                    "height": "100%",
-                    "seeds": {
-                      "source": "static",
-                      "options": { "nodes": { "$": "local.nodes" }, "edges": { "$": "local.edges" } }
-                    },
-                    "layout": { "type": "manual" },
-                    "nodeStyle": [
-                      {
-                        "style": {
-                          "shape": "card",
-                          "width": 220,
-                          "height": 48,
-                          "color": "accent-soft",
-                          "labelSize": 15
-                        }
-                      },
-                      { "when": { "data.family": { "not": "we" } }, "style": { "color": "teal-soft" } },
-                      {
-                        "when": { "type": "group" },
-                        "style": {
-                          "width": { "from": "data.w" },
-                          "height": { "from": "data.h" },
-                          "color": "transparent",
-                          "borderWidth": 1,
-                          "borderColor": "border",
-                          "labelColor": "text-muted",
-                          "labelSize": 14,
-                          "z": -1,
-                          "passive": true
-                        }
-                      },
-                      { "when": { "data.family": "neutral" }, "style": { "color": "purple-soft" } },
-                      { "when": { "data.changed": true }, "style": { "borderColor": "yellow", "borderWidth": 2 } },
-                      { "when": { "data.new": true }, "style": { "borderStyle": "dashed" } },
-                      { "when": { "type": "spec" }, "style": { "icon": { "from": "data.icon" } } },
-                      { "when": { "type": "spec" }, "style": { "labelAlign": "center", "fade": false } },
-                      { "when": { "type": "spec" }, "style": { "opacity": { "$": "local.selected == '' ? 1 : 0.3" } } },
-                      {
-                        "when": { "data.near": { "contains": { "$": "'|' + local.selected + '|'" } } },
-                        "style": { "opacity": 1 }
-                      }
-                    ],
-                    "edgeStyle": [
-                      {
-                        "style": {
-                          "arrow": "target",
-                          "color": "text-muted",
-                          "curve": "arc",
-                          "opacity": { "$": "local.selected == '' ? 0.15 : 0.05" }
-                        }
-                      },
-                      { "when": { "type": "implements" }, "style": { "color": "purple" } },
-                      { "when": { "data.from": { "$": "local.selected" } }, "style": { "opacity": 1, "width": 2 } },
-                      { "when": { "data.to": { "$": "local.selected" } }, "style": { "opacity": 1, "width": 2 } },
-                      { "when": { "data.key": { "$": "local.selected" } }, "style": { "opacity": 1, "width": 3 } },
-                      {
-                        "when": { "data.topics": { "contains": { "$": "'|' + local.selected + '|'" } } },
-                        "style": { "opacity": 1 }
-                      }
-                    ],
-                    "focus": { "$": "local.selected" },
-                    "onNodeClick": { "$setLocal": "selected", "value": { "$": "event.data.key ?? ''" } },
-                    "onEdgeClick": { "$setLocal": "selected", "value": { "$": "event.data.key ?? ''" } },
-                    "onCanvasClick": { "$setLocal": "selected", "value": "" }
-                  }
-                }
-              ]
-            },
-            {
-              "type": "$if",
-              "props": {
-                "condition": {
-                  "$": "local.selected != '' && local.entries.filter(e, e.key == local.selected)[0] != null"
-                },
-                "then": {
-                  "type": "Row",
-                  "props": { "height": "100%", "flexShrink": "0" },
+                    "px": "500",
+                    "py": "400",
+                    "gap": "400",
+                    "ay": "center",
+                    "borderBottom": "1px solid border"
+                  },
                   "children": [
                     {
-                      "type": "we-resize-handle",
-                      "props": {
-                        "orientation": "vertical",
-                        "onResizestart": { "$setLocal": "panelFrom", "value": { "$": "local.panelWidth" } },
-                        "onResize": {
-                          "$setLocal": "panelWidth",
-                          "value": { "$": "max(320, min(960, local.panelFrom - event.detail.delta))" }
+                      "type": "Column",
+                      "props": { "gap": "100", "flex": "1" },
+                      "children": [
+                        { "type": "we-text", "props": { "variant": "heading-md" }, "children": ["The spec family"] },
+                        {
+                          "type": "we-text",
+                          "props": { "variant": "footnote", "color": "text-muted" },
+                          "children": [
+                            "The structure we propose: a neutral core both projects implement, shared specs an implementation may claim, and each project on its own side. A purple arrow points to what a card implements, a grey one to what it builds on. A card edged in yellow would change, in dashes is still to write. Press one to see what changes."
+                          ]
                         }
-                      }
+                      ]
                     },
                     {
-                      "type": "Column",
-                      "props": {
-                        "width": { "$": "local.panelWidth + 'px'" },
-                        "height": "100%",
-                        "overflow": "auto",
-                        "gap": "400",
-                        "p": "500",
-                        "bg": "surface",
-                        "borderLeft": "1px solid border"
-                      },
+                      "type": "Row",
+                      "props": { "gap": "200", "flexShrink": "0" },
                       "children": [
                         {
-                          "type": "Row",
-                          "props": { "gap": "200", "ay": "start" },
-                          "children": [
-                            {
-                              "type": "Column",
-                              "props": { "gap": "100", "flex": "1" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].context" }]
-                                },
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "heading-sm" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].title" }]
-                                }
-                              ]
-                            },
-                            {
-                              "type": "we-button",
-                              "props": {
-                                "variant": "ghost",
-                                "size": "sm",
-                                "onClick": { "$setLocal": "selected", "value": "" }
-                              },
-                              "children": [{ "type": "we-icon", "props": { "name": "x" } }]
-                            }
-                          ]
-                        },
-                        {
-                          "type": "$if",
+                          "type": "we-button",
                           "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].status" },
-                            "then": {
-                              "type": "Row",
-                              "children": [
-                                {
-                                  "type": "we-badge",
-                                  "props": { "variant": "soft" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].status" }]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].summary" },
-                            "then": {
-                              "type": "we-text",
-                              "props": { "variant": "body" },
-                              "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].summary" }]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$each",
-                          "props": {
-                            "items": { "$": "local.entries.filter(e, e.key == local.selected)[0].blocks" },
-                            "as": "block"
+                            "variant": { "$": "local.selected == 'topic:json-syntax' ? 'solid' : 'soft'" },
+                            "size": "sm",
+                            "onClick": { "$setLocal": "selected", "value": "topic:json-syntax" }
                           },
-                          "children": [
-                            {
-                              "type": "$if",
-                              "props": {
-                                "condition": { "$": "block.kind == 'code'" },
-                                "then": {
-                                  "type": "Column",
-                                  "props": { "flexShrink": "0" },
-                                  "children": [
-                                    {
-                                      "type": "CodeEditor",
-                                      "props": {
-                                        "code": { "$": "block.code" },
-                                        "language": { "$": "block.language == 'json' ? 'json' : ''" },
-                                        "readOnly": true,
-                                        "styles": { "width": "100%" }
-                                      }
-                                    }
-                                  ]
-                                },
-                                "else": {
-                                  "type": "we-markdown",
-                                  "props": {
-                                    "content": { "$": "block.markdown" },
-                                    "markdownGap": "1em",
-                                    "headings": "document"
-                                  }
-                                }
-                              }
-                            }
-                          ]
+                          "children": [{ "type": "we-icon", "props": { "name": "brackets-curly" } }, "Why JSON"]
                         },
                         {
-                          "type": "$if",
+                          "type": "we-button",
                           "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].why" },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["What changes"]
-                                },
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "body" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].why" }]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].backends" },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["With each backend"]
-                                },
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "body" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].backends" }]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].parts" },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Its parts"]
-                                },
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "body" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].parts" }]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].instances" },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Implementations"]
-                                },
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "body" },
-                                  "children": [{ "$": "local.entries.filter(e, e.key == local.selected)[0].instances" }]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": { "$": "count(local.entries.filter(e, e.key == local.selected)[0].ends) > 0" },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Between"]
-                                },
-                                {
-                                  "type": "Row",
-                                  "props": { "gap": "200", "wrap": true },
-                                  "children": [
-                                    {
-                                      "type": "$each",
-                                      "props": {
-                                        "items": { "$": "local.entries.filter(e, e.key == local.selected)[0].ends" },
-                                        "as": "ref"
-                                      },
-                                      "children": [
-                                        {
-                                          "type": "we-button",
-                                          "props": {
-                                            "variant": "soft",
-                                            "size": "sm",
-                                            "onClick": { "$setLocal": "selected", "value": { "$": "ref.key" } }
-                                          },
-                                          "children": [{ "$": "ref.title" }]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": {
-                              "$": "count(local.entries.filter(e, e.key == local.selected)[0].examples) > 0"
-                            },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "300" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Example"]
-                                },
-                                {
-                                  "type": "$each",
-                                  "props": {
-                                    "items": { "$": "local.entries.filter(e, e.key == local.selected)[0].examples" },
-                                    "as": "example"
-                                  },
-                                  "children": [
-                                    {
-                                      "type": "Column",
-                                      "props": { "gap": "100" },
-                                      "children": [
-                                        {
-                                          "type": "we-text",
-                                          "props": { "variant": "footnote", "color": "text-muted" },
-                                          "children": [{ "$": "example.label" }]
-                                        },
-                                        {
-                                          "type": "CodeEditor",
-                                          "props": {
-                                            "code": { "$": "example.code" },
-                                            "language": { "$": "example.language == 'json' ? 'json' : ''" },
-                                            "readOnly": true,
-                                            "styles": { "width": "100%" }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": {
-                              "$": "count(local.entries.filter(e, e.key == local.selected)[0].implements) > 0"
-                            },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Implements"]
-                                },
-                                {
-                                  "type": "Column",
-                                  "props": { "gap": "200" },
-                                  "children": [
-                                    {
-                                      "type": "$each",
-                                      "props": {
-                                        "items": {
-                                          "$": "local.entries.filter(e, e.key == local.selected)[0].implements"
-                                        },
-                                        "as": "ref"
-                                      },
-                                      "children": [
-                                        {
-                                          "type": "Column",
-                                          "props": { "gap": "100", "ax": "start" },
-                                          "children": [
-                                            {
-                                              "type": "we-button",
-                                              "props": {
-                                                "variant": "soft",
-                                                "size": "sm",
-                                                "onClick": { "$setLocal": "selected", "value": { "$": "ref.key" } }
-                                              },
-                                              "children": [{ "$": "ref.title" }]
-                                            },
-                                            {
-                                              "type": "$if",
-                                              "props": {
-                                                "condition": { "$": "ref.note" },
-                                                "then": {
-                                                  "type": "we-text",
-                                                  "props": { "variant": "footnote", "color": "text-muted" },
-                                                  "children": [{ "$": "ref.note" }]
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": {
-                              "$": "count(local.entries.filter(e, e.key == local.selected)[0].implementedBy) > 0"
-                            },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Implemented by"]
-                                },
-                                {
-                                  "type": "Column",
-                                  "props": { "gap": "200" },
-                                  "children": [
-                                    {
-                                      "type": "$each",
-                                      "props": {
-                                        "items": {
-                                          "$": "local.entries.filter(e, e.key == local.selected)[0].implementedBy"
-                                        },
-                                        "as": "ref"
-                                      },
-                                      "children": [
-                                        {
-                                          "type": "Column",
-                                          "props": { "gap": "100", "ax": "start" },
-                                          "children": [
-                                            {
-                                              "type": "we-button",
-                                              "props": {
-                                                "variant": "soft",
-                                                "size": "sm",
-                                                "onClick": { "$setLocal": "selected", "value": { "$": "ref.key" } }
-                                              },
-                                              "children": [{ "$": "ref.title" }]
-                                            },
-                                            {
-                                              "type": "$if",
-                                              "props": {
-                                                "condition": { "$": "ref.note" },
-                                                "then": {
-                                                  "type": "we-text",
-                                                  "props": { "variant": "footnote", "color": "text-muted" },
-                                                  "children": [{ "$": "ref.note" }]
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": {
-                              "$": "count(local.entries.filter(e, e.key == local.selected)[0].buildsOn) > 0"
-                            },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Builds on"]
-                                },
-                                {
-                                  "type": "Column",
-                                  "props": { "gap": "200" },
-                                  "children": [
-                                    {
-                                      "type": "$each",
-                                      "props": {
-                                        "items": {
-                                          "$": "local.entries.filter(e, e.key == local.selected)[0].buildsOn"
-                                        },
-                                        "as": "ref"
-                                      },
-                                      "children": [
-                                        {
-                                          "type": "Column",
-                                          "props": { "gap": "100", "ax": "start" },
-                                          "children": [
-                                            {
-                                              "type": "we-button",
-                                              "props": {
-                                                "variant": "soft",
-                                                "size": "sm",
-                                                "onClick": { "$setLocal": "selected", "value": { "$": "ref.key" } }
-                                              },
-                                              "children": [{ "$": "ref.title" }]
-                                            },
-                                            {
-                                              "type": "$if",
-                                              "props": {
-                                                "condition": { "$": "ref.note" },
-                                                "then": {
-                                                  "type": "we-text",
-                                                  "props": { "variant": "footnote", "color": "text-muted" },
-                                                  "children": [{ "$": "ref.note" }]
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": {
-                              "$": "count(local.entries.filter(e, e.key == local.selected)[0].usedBy) > 0"
-                            },
-                            "then": {
-                              "type": "Column",
-                              "props": { "gap": "200" },
-                              "children": [
-                                {
-                                  "type": "we-text",
-                                  "props": { "variant": "overline", "color": "text-muted" },
-                                  "children": ["Used by"]
-                                },
-                                {
-                                  "type": "Column",
-                                  "props": { "gap": "200" },
-                                  "children": [
-                                    {
-                                      "type": "$each",
-                                      "props": {
-                                        "items": { "$": "local.entries.filter(e, e.key == local.selected)[0].usedBy" },
-                                        "as": "ref"
-                                      },
-                                      "children": [
-                                        {
-                                          "type": "Column",
-                                          "props": { "gap": "100", "ax": "start" },
-                                          "children": [
-                                            {
-                                              "type": "we-button",
-                                              "props": {
-                                                "variant": "soft",
-                                                "size": "sm",
-                                                "onClick": { "$setLocal": "selected", "value": { "$": "ref.key" } }
-                                              },
-                                              "children": [{ "$": "ref.title" }]
-                                            },
-                                            {
-                                              "type": "$if",
-                                              "props": {
-                                                "condition": { "$": "ref.note" },
-                                                "then": {
-                                                  "type": "we-text",
-                                                  "props": { "variant": "footnote", "color": "text-muted" },
-                                                  "children": [{ "$": "ref.note" }]
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "$if",
-                          "props": {
-                            "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].url" },
-                            "then": {
-                              "type": "we-link",
-                              "props": {
-                                "href": { "$": "local.entries.filter(e, e.key == local.selected)[0].url" },
-                                "target": "_blank",
-                                "rel": "noopener noreferrer"
-                              },
-                              "children": ["Read the spec"]
-                            }
-                          }
+                            "variant": { "$": "local.selected == 'topic:both-paths' ? 'solid' : 'soft'" },
+                            "size": "sm",
+                            "onClick": { "$setLocal": "selected", "value": "topic:both-paths" }
+                          },
+                          "children": [{ "type": "we-icon", "props": { "name": "hourglass" } }, "Why neutral"]
                         }
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "Row",
+                  "props": { "width": "100%", "flex": "1", "minHeight": "0" },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": { "flex": "1", "height": "100%", "position": "relative" },
+                      "children": [
+                        {
+                          "type": "GraphView",
+                          "props": {
+                            "width": "100%",
+                            "height": "100%",
+                            "seeds": {
+                              "source": "static",
+                              "options": { "nodes": { "$": "local.nodes" }, "edges": { "$": "local.edges" } }
+                            },
+                            "layout": { "type": "manual" },
+                            "nodeStyle": [
+                              {
+                                "style": {
+                                  "shape": "card",
+                                  "width": 220,
+                                  "height": 48,
+                                  "color": "accent-soft",
+                                  "labelSize": 15
+                                }
+                              },
+                              { "when": { "data.family": { "not": "we" } }, "style": { "color": "teal-soft" } },
+                              {
+                                "when": { "type": "group" },
+                                "style": {
+                                  "width": { "from": "data.w" },
+                                  "height": { "from": "data.h" },
+                                  "color": "transparent",
+                                  "borderWidth": 1,
+                                  "borderColor": "border",
+                                  "labelColor": "text-muted",
+                                  "labelSize": 14,
+                                  "z": -1,
+                                  "passive": true
+                                }
+                              },
+                              { "when": { "data.family": "neutral" }, "style": { "color": "purple-soft" } },
+                              {
+                                "when": { "data.changed": true },
+                                "style": { "borderColor": "yellow", "borderWidth": 2 }
+                              },
+                              { "when": { "data.new": true }, "style": { "borderStyle": "dashed" } },
+                              { "when": { "type": "spec" }, "style": { "icon": { "from": "data.icon" } } },
+                              { "when": { "type": "spec" }, "style": { "labelAlign": "center", "fade": false } },
+                              {
+                                "when": { "type": "spec" },
+                                "style": { "opacity": { "$": "local.selected == '' ? 1 : 0.3" } }
+                              },
+                              {
+                                "when": { "data.near": { "contains": { "$": "'|' + local.selected + '|'" } } },
+                                "style": { "opacity": 1 }
+                              }
+                            ],
+                            "edgeStyle": [
+                              {
+                                "style": {
+                                  "arrow": "target",
+                                  "color": "text-muted",
+                                  "curve": "arc",
+                                  "opacity": { "$": "local.selected == '' ? 0.15 : 0.05" }
+                                }
+                              },
+                              { "when": { "type": "implements" }, "style": { "color": "purple" } },
+                              {
+                                "when": { "data.from": { "$": "local.selected" } },
+                                "style": { "opacity": 1, "width": 2 }
+                              },
+                              {
+                                "when": { "data.to": { "$": "local.selected" } },
+                                "style": { "opacity": 1, "width": 2 }
+                              },
+                              {
+                                "when": { "data.key": { "$": "local.selected" } },
+                                "style": { "opacity": 1, "width": 3 }
+                              },
+                              {
+                                "when": { "data.topics": { "contains": { "$": "'|' + local.selected + '|'" } } },
+                                "style": { "opacity": 1 }
+                              }
+                            ],
+                            "focus": { "$": "local.selected" },
+                            "onNodeClick": { "$setLocal": "selected", "value": { "$": "event.data.key ?? ''" } },
+                            "onEdgeClick": { "$setLocal": "selected", "value": { "$": "event.data.key ?? ''" } },
+                            "onCanvasClick": { "$setLocal": "selected", "value": "" }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "$if",
+                      "props": {
+                        "condition": {
+                          "$": "local.selected != '' && local.entries.filter(e, e.key == local.selected)[0] != null"
+                        },
+                        "then": {
+                          "type": "Row",
+                          "props": { "height": "100%", "flexShrink": "0", "position": "relative" },
+                          "children": [
+                            {
+                              "type": "we-resize-handle",
+                              "props": {
+                                "orientation": "vertical",
+                                "align": "start",
+                                "styles": { "--we-resize-handle-thickness": "3px" },
+                                "position": "absolute",
+                                "top": "0",
+                                "bottom": "0",
+                                "left": "0",
+                                "width": "8px",
+                                "zIndex": "sticky",
+                                "onResizestart": { "$setLocal": "panelFrom", "value": { "$": "local.panelWidth" } },
+                                "onResize": {
+                                  "$setLocal": "panelWidth",
+                                  "value": { "$": "max(320, min(960, local.panelFrom - event.detail.delta))" }
+                                }
+                              }
+                            },
+                            {
+                              "type": "Column",
+                              "props": {
+                                "width": { "$": "local.panelWidth + 'px'" },
+                                "height": "100%",
+                                "overflow": "auto",
+                                "gap": "400",
+                                "p": "500",
+                                "bg": "surface",
+                                "borderLeft": "1px solid border"
+                              },
+                              "children": [
+                                {
+                                  "type": "Row",
+                                  "props": { "gap": "200", "ay": "start" },
+                                  "children": [
+                                    {
+                                      "type": "Column",
+                                      "props": { "gap": "100", "flex": "1" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].context" }
+                                          ]
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "heading-sm" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].title" }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "we-button",
+                                      "props": {
+                                        "variant": "ghost",
+                                        "size": "sm",
+                                        "onClick": { "$setLocal": "selected", "value": "" }
+                                      },
+                                      "children": [{ "type": "we-icon", "props": { "name": "x" } }]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].status" },
+                                    "then": {
+                                      "type": "Row",
+                                      "children": [
+                                        {
+                                          "type": "we-badge",
+                                          "props": { "variant": "soft" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].status" }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].summary" },
+                                    "then": {
+                                      "type": "we-text",
+                                      "props": { "variant": "body" },
+                                      "children": [
+                                        { "$": "local.entries.filter(e, e.key == local.selected)[0].summary" }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$each",
+                                  "props": {
+                                    "items": { "$": "local.entries.filter(e, e.key == local.selected)[0].blocks" },
+                                    "as": "block"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "$if",
+                                      "props": {
+                                        "condition": { "$": "block.kind == 'code'" },
+                                        "then": {
+                                          "type": "Column",
+                                          "props": { "flexShrink": "0" },
+                                          "children": [
+                                            {
+                                              "type": "CodeEditor",
+                                              "props": {
+                                                "code": { "$": "block.code" },
+                                                "language": { "$": "block.language == 'json' ? 'json' : ''" },
+                                                "readOnly": true,
+                                                "styles": { "width": "100%" }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "else": {
+                                          "type": "we-markdown",
+                                          "props": {
+                                            "content": { "$": "block.markdown" },
+                                            "markdownGap": "1em",
+                                            "headings": "document"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].why" },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["What changes"]
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "body" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].why" }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "local.entries.filter(e, e.key == local.selected)[0].backends"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["With each backend"]
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "body" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].backends" }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].parts" },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Its parts"]
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "body" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].parts" }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "local.entries.filter(e, e.key == local.selected)[0].instances"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Implementations"]
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "body" },
+                                          "children": [
+                                            { "$": "local.entries.filter(e, e.key == local.selected)[0].instances" }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "count(local.entries.filter(e, e.key == local.selected)[0].ends) > 0"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Between"]
+                                        },
+                                        {
+                                          "type": "Row",
+                                          "props": { "gap": "200", "wrap": true },
+                                          "children": [
+                                            {
+                                              "type": "$each",
+                                              "props": {
+                                                "items": {
+                                                  "$": "local.entries.filter(e, e.key == local.selected)[0].ends"
+                                                },
+                                                "as": "ref"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "we-button",
+                                                  "props": {
+                                                    "variant": "soft",
+                                                    "size": "sm",
+                                                    "onClick": { "$setLocal": "selected", "value": { "$": "ref.key" } }
+                                                  },
+                                                  "children": [{ "$": "ref.title" }]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "count(local.entries.filter(e, e.key == local.selected)[0].examples) > 0"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "300" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Example"]
+                                        },
+                                        {
+                                          "type": "$each",
+                                          "props": {
+                                            "items": {
+                                              "$": "local.entries.filter(e, e.key == local.selected)[0].examples"
+                                            },
+                                            "as": "example"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "Column",
+                                              "props": { "gap": "100" },
+                                              "children": [
+                                                {
+                                                  "type": "we-text",
+                                                  "props": { "variant": "footnote", "color": "text-muted" },
+                                                  "children": [{ "$": "example.label" }]
+                                                },
+                                                {
+                                                  "type": "CodeEditor",
+                                                  "props": {
+                                                    "code": { "$": "example.code" },
+                                                    "language": { "$": "example.language == 'json' ? 'json' : ''" },
+                                                    "readOnly": true,
+                                                    "styles": { "width": "100%" }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "count(local.entries.filter(e, e.key == local.selected)[0].implements) > 0"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Implements"]
+                                        },
+                                        {
+                                          "type": "Column",
+                                          "props": { "gap": "200" },
+                                          "children": [
+                                            {
+                                              "type": "$each",
+                                              "props": {
+                                                "items": {
+                                                  "$": "local.entries.filter(e, e.key == local.selected)[0].implements"
+                                                },
+                                                "as": "ref"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "Column",
+                                                  "props": { "gap": "100", "ax": "start" },
+                                                  "children": [
+                                                    {
+                                                      "type": "we-button",
+                                                      "props": {
+                                                        "variant": "soft",
+                                                        "size": "sm",
+                                                        "onClick": {
+                                                          "$setLocal": "selected",
+                                                          "value": { "$": "ref.key" }
+                                                        }
+                                                      },
+                                                      "children": [{ "$": "ref.title" }]
+                                                    },
+                                                    {
+                                                      "type": "$if",
+                                                      "props": {
+                                                        "condition": { "$": "ref.note" },
+                                                        "then": {
+                                                          "type": "we-text",
+                                                          "props": { "variant": "footnote", "color": "text-muted" },
+                                                          "children": [{ "$": "ref.note" }]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "count(local.entries.filter(e, e.key == local.selected)[0].implementedBy) > 0"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Implemented by"]
+                                        },
+                                        {
+                                          "type": "Column",
+                                          "props": { "gap": "200" },
+                                          "children": [
+                                            {
+                                              "type": "$each",
+                                              "props": {
+                                                "items": {
+                                                  "$": "local.entries.filter(e, e.key == local.selected)[0].implementedBy"
+                                                },
+                                                "as": "ref"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "Column",
+                                                  "props": { "gap": "100", "ax": "start" },
+                                                  "children": [
+                                                    {
+                                                      "type": "we-button",
+                                                      "props": {
+                                                        "variant": "soft",
+                                                        "size": "sm",
+                                                        "onClick": {
+                                                          "$setLocal": "selected",
+                                                          "value": { "$": "ref.key" }
+                                                        }
+                                                      },
+                                                      "children": [{ "$": "ref.title" }]
+                                                    },
+                                                    {
+                                                      "type": "$if",
+                                                      "props": {
+                                                        "condition": { "$": "ref.note" },
+                                                        "then": {
+                                                          "type": "we-text",
+                                                          "props": { "variant": "footnote", "color": "text-muted" },
+                                                          "children": [{ "$": "ref.note" }]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "count(local.entries.filter(e, e.key == local.selected)[0].buildsOn) > 0"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Builds on"]
+                                        },
+                                        {
+                                          "type": "Column",
+                                          "props": { "gap": "200" },
+                                          "children": [
+                                            {
+                                              "type": "$each",
+                                              "props": {
+                                                "items": {
+                                                  "$": "local.entries.filter(e, e.key == local.selected)[0].buildsOn"
+                                                },
+                                                "as": "ref"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "Column",
+                                                  "props": { "gap": "100", "ax": "start" },
+                                                  "children": [
+                                                    {
+                                                      "type": "we-button",
+                                                      "props": {
+                                                        "variant": "soft",
+                                                        "size": "sm",
+                                                        "onClick": {
+                                                          "$setLocal": "selected",
+                                                          "value": { "$": "ref.key" }
+                                                        }
+                                                      },
+                                                      "children": [{ "$": "ref.title" }]
+                                                    },
+                                                    {
+                                                      "type": "$if",
+                                                      "props": {
+                                                        "condition": { "$": "ref.note" },
+                                                        "then": {
+                                                          "type": "we-text",
+                                                          "props": { "variant": "footnote", "color": "text-muted" },
+                                                          "children": [{ "$": "ref.note" }]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": {
+                                      "$": "count(local.entries.filter(e, e.key == local.selected)[0].usedBy) > 0"
+                                    },
+                                    "then": {
+                                      "type": "Column",
+                                      "props": { "gap": "200" },
+                                      "children": [
+                                        {
+                                          "type": "we-text",
+                                          "props": { "variant": "overline", "color": "text-muted" },
+                                          "children": ["Used by"]
+                                        },
+                                        {
+                                          "type": "Column",
+                                          "props": { "gap": "200" },
+                                          "children": [
+                                            {
+                                              "type": "$each",
+                                              "props": {
+                                                "items": {
+                                                  "$": "local.entries.filter(e, e.key == local.selected)[0].usedBy"
+                                                },
+                                                "as": "ref"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "Column",
+                                                  "props": { "gap": "100", "ax": "start" },
+                                                  "children": [
+                                                    {
+                                                      "type": "we-button",
+                                                      "props": {
+                                                        "variant": "soft",
+                                                        "size": "sm",
+                                                        "onClick": {
+                                                          "$setLocal": "selected",
+                                                          "value": { "$": "ref.key" }
+                                                        }
+                                                      },
+                                                      "children": [{ "$": "ref.title" }]
+                                                    },
+                                                    {
+                                                      "type": "$if",
+                                                      "props": {
+                                                        "condition": { "$": "ref.note" },
+                                                        "then": {
+                                                          "type": "we-text",
+                                                          "props": { "variant": "footnote", "color": "text-muted" },
+                                                          "children": [{ "$": "ref.note" }]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "$if",
+                                  "props": {
+                                    "condition": { "$": "local.entries.filter(e, e.key == local.selected)[0].url" },
+                                    "then": {
+                                      "type": "we-link",
+                                      "props": {
+                                        "href": { "$": "local.entries.filter(e, e.key == local.selected)[0].url" },
+                                        "target": "_blank",
+                                        "rel": "noopener noreferrer"
+                                      },
+                                      "children": ["Read the spec"]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
                 }
-              }
+              ]
+            },
+            "else": {
+              "type": "Column",
+              "props": { "width": "100%", "height": "100%", "ax": "center", "ay": "center", "p": "500" },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": { "color": "text-muted" },
+                  "children": ["The spec family map shows while developer tools are on, in Settings → Developer."]
+                }
+              ]
             }
-          ]
+          }
         }
       ]
     }
