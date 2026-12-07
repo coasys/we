@@ -26,7 +26,7 @@ import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
-import { assistantScreenActions } from './assistant/screenActions';
+import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
@@ -341,8 +341,22 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     The space's assistant, after the policy store it asks what the person may change and the space
     store whose space on screen it works in. It runs its replies here, through the node's model.
   */
+  /** Make a theme the space's look, or none (`''`): what each member wears then is their own. */
+  async function setSpaceTheme(themeId: string): Promise<void> {
+    const space = spaceStore.currentSpace();
+    const ds = datasetStore.currentDataset();
+    const me = sessionStore.me()?.did;
+    if (!space || !ds || !me) throw new Error('There is no space open.');
+    await operations.invoke(
+      'core.setSpaceDefaultTheme',
+      { space: space.id, theme: themeId },
+      { dataset: ds.handle, invoker: me },
+    );
+  }
+
   const assistantStore = createAssistantStore({
     reactivity,
+    timers: platform.timers,
     space: {
       dataset: () => {
         const ds = datasetStore.currentDataset();
@@ -388,19 +402,33 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         from ?? themeStore.currentThemeId(),
         'space',
       );
-      const space = spaceStore.currentSpace();
-      const ds = datasetStore.currentDataset();
-      const me = sessionStore.me()?.did;
-      if (id && space && ds && me) {
-        await operations.invoke(
-          'core.setSpaceDefaultTheme',
-          { space: space.id, theme: id },
-          { dataset: ds.handle, invoker: me },
-        );
-      }
+      if (id) await setSpaceTheme(id);
       return id;
     },
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore }),
+    pointTargets: ASSISTANT_POINT_TARGETS,
+    // The ones a person picks from in the rail's picker, and the space's own: what a card can be.
+    themes: () => {
+      const seen = new Set<string>();
+      return [...themeStore.spaceThemes(), ...themeStore.builtInThemes()]
+        .filter((t) => !seen.has(t.id) && seen.add(t.id))
+        .slice(0, 12)
+        .map((t) => ({ id: t.id, name: t.name || t.id }));
+    },
+    previewTheme: (() => {
+      // What was worn before the first card was hovered, to go back to when none is.
+      let worn: string | undefined;
+      return (themeId: string | null) => {
+        if (themeId) {
+          worn ??= themeStore.currentThemeId();
+          themeStore.replaceTheme(themeId);
+        } else if (worn !== undefined) {
+          themeStore.replaceTheme(worn);
+          worn = undefined;
+        }
+      };
+    })(),
+    spaceTheme: { current: () => spaceStore.spaceDefaultThemeId() || undefined, set: setSpaceTheme },
   });
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
