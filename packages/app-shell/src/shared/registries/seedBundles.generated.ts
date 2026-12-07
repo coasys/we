@@ -267,6 +267,7 @@ export const seedBundles: Bundle[] = [
                                       },
                                     },
                                   ],
+                                  key: 'assistant',
                                 },
                               ],
                             },

@@ -141,19 +141,23 @@ const spaceSettingsLauncher: SchemaNode = {
   type: '$if',
   props: {
     condition: IN_SPACE,
-    then: railButton({
-      icon: 'gear',
-      tooltip: 'Space settings',
-      // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
-      active: { $: 'shell.spaceSettingsOpen' },
-      onClick: {
-        $if: {
-          condition: { $: 'shell.spaceSettingsOpen' },
-          then: { $invoke: 'shell.closeSpaceSettings' },
-          else: { $invoke: 'shell.openSpaceSettings' },
+    then: {
+      ...railButton({
+        icon: 'gear',
+        tooltip: 'Space settings',
+        // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
+        active: { $: 'shell.spaceSettingsOpen' },
+        onClick: {
+          $if: {
+            condition: { $: 'shell.spaceSettingsOpen' },
+            then: { $invoke: 'shell.closeSpaceSettings' },
+            else: { $invoke: 'shell.openSpaceSettings' },
+          },
         },
-      },
-    }),
+      }),
+      // What the space's assistant points at it by (`point_at`'s `space_settings_button`).
+      key: 'space-settings',
+    },
   },
 };
 
@@ -167,12 +171,15 @@ const assistantLauncher: SchemaNode = {
   type: '$if',
   props: {
     condition: IN_SPACE,
-    then: railButton({
-      icon: 'magic-wand',
-      tooltip: 'Assistant',
-      active: { $: 'shell.assistantOpen' },
-      onClick: { $invoke: 'shell.toggleAssistant' },
-    }),
+    then: {
+      ...railButton({
+        icon: 'magic-wand',
+        tooltip: 'Assistant',
+        active: { $: 'shell.assistantOpen' },
+        onClick: { $invoke: 'shell.toggleAssistant' },
+      }),
+      key: 'assistant',
+    },
   },
 };
 

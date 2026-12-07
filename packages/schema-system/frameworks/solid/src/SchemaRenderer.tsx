@@ -1844,13 +1844,19 @@ function RenderNode(
       </Dynamic>
     );
 
+    /*
+      Every wrapper carries its node's id, and its `key` where it has one, edited or not: the visual
+      editor finds nodes by the id, and so does anything that has to show somebody a part of the
+      page without the part's help — the assistant's spotlight (`point_at`).
+    */
     return (
       <div
         ref={wrapperRef}
         style={wrapperStyle()}
         {...slotProp}
         data-we-theme={themeAttr()}
-        data-we-node-id={visualEditor.enabled && node.id ? node.id : undefined}
+        data-we-node-id={node.id || undefined}
+        data-we-key={node.key || undefined}
       >
         {wcElement}
       </div>
@@ -1904,7 +1910,8 @@ function RenderNode(
       style={wrapperStyle()}
       {...slotProp}
       data-we-theme={themeAttr()}
-      data-we-node-id={visualEditor.enabled && node.id ? node.id : undefined}
+      data-we-node-id={node.id || undefined}
+      data-we-key={node.key || undefined}
     >
       {solidElement}
     </div>

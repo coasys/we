@@ -113,7 +113,9 @@ function isWrapper(el: Element): boolean {
   if (el.tagName !== 'DIV') return false;
   const style = el.getAttribute('style') ?? '';
   if (!/display:\s*contents/.test(style)) return false;
-  return [...el.attributes].every((a) => ['style', 'slot', 'data-we-theme', 'data-we-node-id'].includes(a.name));
+  return [...el.attributes].every((a) =>
+    ['style', 'slot', 'data-we-theme', 'data-we-node-id', 'data-we-key'].includes(a.name),
+  );
 }
 
 function encodeProps(entries: [string, unknown][]): Record<string, EncodedValue> | undefined {
