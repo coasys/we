@@ -28,7 +28,7 @@ Each project has a place where outside systems plug in.
 - mount a system's records as a perspective, from the record shapes and a snapshot of the records;
 - answer queries itself, "without requiring a full local replica", from a remote store. This one is specified but is not yet how model queries run: today they run against AD4M's local store.
 
-**WE's backend contract.** A backend gives WE a system's data. It answers Records and Query natively (an in-memory store evaluates a query directly, and a SQL store compiles it to SQL), and it proves this against the same conformance suite every backend passes.
+**WE's backend contract.** A backend gives WE a system's data. It answers Records and Query natively (an in-memory store evaluates a query directly, and a SQL store compiles it to SQL), and it runs the same conformance suite as every other backend. A backend's known gaps are listed with it and expected to fail, so a green run means its answers match apart from those (AD4M's live run still lists a few).
 
 These are the same job. Today each is written separately, so connecting a database, NextGraph or ATProto would mean writing the connector twice, once for each project, each in its own way. The **Bridges** spec removes that duplication: a mapping from a system's data to records, written as data, plus a small driver. A bridge written once can be loaded as an AD4M Language or as a WE backend.
 
@@ -79,7 +79,7 @@ Five cases:
 | A Bluesky (ATProto) community        | **No**: a bridge, or with Spaces a backend; AD4M beside it for encrypted private work |
 | An institution with its own database | **Usually no**                                                                        |
 
-- **A new community with no system yet** gets identity, provenance, sync and a local copy all at once, and in the browser with nothing to install.
+- **A new community with no system yet** gets identity, provenance, sync and a local copy all at once, and, once the browser executor (in review) lands, with nothing to install.
 - **A community across several systems,** with some members on Bluesky, its shared files on NextGraph and a partner's database, has no one identity or record of who wrote what that covers all of them. AD4M's layer is one way to that common ground, and the most complete: one identity for each person across every system, and the same signed provenance whichever system the data came from, with sync and shared rules on top. A community can also assemble part of it itself, with identity proofs that link each person's accounts (as Keyoxide does) and bridges between the systems, but without a shared copy, sync or rules. Either way, here the second identity and copy are not duplicates of something the community has, but the one thing it lacks.
 - **A NextGraph group** already has a local-first RDF store with SPARQL, signed commits, end-to-end encryption, capability-based permissions and its own identity. NextGraph is a peer of AD4M: a different answer to the same problem. Through AD4M its data would sit in two stores, under two identities and two layers of signatures, with its CRDT documents flattened into link diffs. Directly under WE, records become NextGraph documents and queries run as SPARQL on NextGraph's own store.
 - **A Bluesky (ATProto) community** already has `did:plc` identities, signed repositories, Lexicon-typed records, and index services (AppViews) for queries, at a scale no local copy could hold. Its public data fits a bridge, which reads posts and follows in as records and writes the person's own records back to their repository. With ATProto Spaces (in beta), a group can also keep its own records, and that makes it a backend candidate too. Each record still has one writer, so shared records such as a task anyone can move are built from each member's writes, as AD4M builds them from links. AD4M's layer would duplicate what it has, except where ATProto stops: Spaces are access control only, so a group whose private work must stay unreadable to its hosts could keep that work in an AD4M neighbourhood beside its ATProto data.
@@ -109,7 +109,7 @@ If WE ran only on AD4M, the communities in the last three rows could use WE only
 The case for making WE an AD4M app is real, and running AD4M in the browser makes it stronger:
 
 - **Fewer layers.** One runtime and one data model are simpler to build, explain and maintain, and the team is small.
-- **AD4M is now as easy to try as anything else.** With the executor in the browser tab, there is nothing to install, so the cost of AD4M no longer keeps anyone away from WE.
+- **AD4M is about to be as easy to try as anything else.** Once the executor runs in the browser tab (in review), there is nothing to install, so the cost of AD4M no longer keeps anyone away from WE.
 - **AD4M already varies what sits underneath.** Languages let it run over many transports, and now on several targets, so WE gets that variety through AD4M.
 - **Neutrality puts a translation between WE and AD4M.** WE writes policy and workflows in its own form, and its AD4M adapter turns them into AD4M's, where a WE built only on AD4M would write AD4M's form directly. Each translation has to keep up when either side's format changes.
 
@@ -118,7 +118,7 @@ The answers:
 - **The layer, not the install, is the question.** Running in the browser makes AD4M cheap to run. It does not make its identity, signatures and copy of the data right for a community that already has its own.
 - **Languages and targets vary where AD4M runs, not who implements the specs.** The browser executor is the same code built for another target. A web that depends on a single implementation of its runtime is a platform, not a web.
 - **The waist is thin on purpose,** and the shared specs are levels a backend says it supports, not a floor everyone sinks to.
-- **The translation connects; it doesn't duplicate.** Policy written in WE is stored as AD4M's own rules, and AD4M enforces it once its governance lands, as it already runs flows. WE's own check is the enforcement for backends that have none. On AD4M it only greys out what the network would refuse, and the Policy spec's test vectors keep the two in agreement.
+- **The translation connects; it doesn't duplicate.** Policy written in WE is stored as AD4M's own rules, and AD4M enforces it once its governance lands, as it already runs flows. WE's own check is the enforcement for backends that have none, and for AD4M until then: it refuses a denied write before the write reaches AD4M, though only in WE, since other clients writing to the same neighbourhood are not held to it. Once AD4M enforces the rules itself, WE's check only previews what the network would refuse, and the Policy spec's test vectors keep the two in agreement.
 - **AD4M stays first.** It is WE's default and best-supported backend, and the one everything is tried on first.
 
 ## What this asks of each project
