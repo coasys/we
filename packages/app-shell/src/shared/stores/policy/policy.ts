@@ -3,7 +3,7 @@
  * worked out by `policyInForce`, read live for the space on screen so a rule an admin changed holds
  * from the next write, not the next space switch. Part of `PolicyStore` — see `../PolicyStore.ts`.
  */
-import { validatePolicy } from '@we/backend-shared';
+import { type Policy as PolicyDocument, validatePolicy } from '@we/backend-shared';
 import { type DatasetProxy, Policy } from '@we/entities';
 import type { SpaceStarter } from '@we/schema-shared';
 
@@ -14,11 +14,13 @@ import {
   POLICY_PRESETS,
   policyInForce,
   type PolicyPreset,
+  type PolicyRuleInput,
   type PolicyVersion,
   policyView,
   presetOf,
   type SpacePolicyView,
   type SpaceStanding,
+  withRule,
 } from '../../spacePolicy';
 import type { PolicyContext } from './context';
 import { myPerson, type PolicyRoles } from './roles';
@@ -155,7 +157,30 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
     await reloadPolicy();
   }
 
-  return { policyLoaded, currentStanding, currentPolicy, currentPolicyView, setPolicyPreset };
+  /**
+   * Put `next` in place as a new version, judged like any change to the rules by the version in
+   * force. Refused, with the reasons, when it is not a policy the space could keep.
+   */
+  async function setPolicy(next: PolicyDocument): Promise<void> {
+    const p = datasetStore.currentDataset()?.handle;
+    if (!p) throw new Error('No space is open');
+    const problems = validatePolicy(next);
+    if (problems.length) throw new Error(problems.join(' '));
+    await Policy.create(p, { document: next });
+    await reloadPolicy();
+  }
+
+  return {
+    policyLoaded,
+    currentStanding,
+    currentPolicy,
+    currentPolicyView,
+    setPolicyPreset,
+    setPolicy,
+    setPolicyRule: (rule: PolicyRuleInput) => setPolicy(withRule(currentPolicy(), rule)),
+    removePolicyRule: (index: number) =>
+      setPolicy({ ...currentPolicy(), permissions: currentPolicy().permissions.filter((_, i) => i !== index) }),
+  };
 }
 
 export type SpacePolicy = ReturnType<typeof createSpacePolicy>;

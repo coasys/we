@@ -14,11 +14,12 @@
  * somebody may change the rules themselves is a separate question with its own answer,
  * `can(Policy.edit)`.
  */
+import type { Policy as PolicyDocument } from '@we/backend-shared';
 import type { EntityWriteCheck } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { oneAtATime } from '../oneAtATime';
-import type { GovernedSpace, PolicyPreset, SpacePolicyView } from '../spacePolicy';
+import type { GovernedSpace, PolicyPreset, PolicyRuleInput, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
 import { deriveSlug } from '../utils';
 import { createPolicyContext, type PolicyContext } from './policy/context';
@@ -70,6 +71,12 @@ export interface PolicyStore {
   policy: Accessor<SpacePolicyView>;
   /** Replace the space's policy with a preset: `open` or `community`. Only whoever may change the rules. */
   setPolicyPreset: (preset: PolicyPreset) => Promise<void>;
+  /** Replace the space's policy with `policy`, as a new version. What the assistant's rule changes write. */
+  setPolicy: (policy: PolicyDocument) => Promise<void>;
+  /** Set who alone may make, change or delete a kind of record, or anything. See `withRule`. */
+  setPolicyRule: (rule: PolicyRuleInput) => Promise<void>;
+  /** Take out the rule at `index` of `policy.rules`. */
+  removePolicyRule: (index: number) => Promise<void>;
 }
 
 export interface PolicyStoreDeps extends Omit<PolicyContext, 'weSpaceOnScreen'> {
@@ -130,6 +137,10 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     revokeRole: (slug, agent) => queue(byRole(slug), () => roles.revokeRole(slug, agent)),
     policy: policy.currentPolicyView,
     setPolicyPreset: (preset) => queue('policy', () => policy.setPolicyPreset(preset)),
+    // Queued with the presets: each reads the version in force before writing the next.
+    setPolicy: (next) => queue('policy', () => policy.setPolicy(next)),
+    setPolicyRule: (rule) => queue('policy', () => policy.setPolicyRule(rule)),
+    removePolicyRule: (index) => queue('policy', () => policy.removePolicyRule(index)),
   };
   return { store, policyCheck: governance.policyCheck };
 }
