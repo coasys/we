@@ -1178,16 +1178,39 @@ export function GraphView(props: GraphViewProps) {
     const clear = engine.viewport.visibleRect();
     if (!clear.width || !clear.height) return;
     const screen = engine.viewport.toScreen(world);
-    const inside =
-      screen.x >= clear.x + REVEAL_MARGIN &&
-      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
-      screen.y >= clear.y + REVEAL_MARGIN &&
-      screen.y <= clear.y + clear.height - REVEAL_MARGIN;
-    if (inside && !centre) return;
+    if (comfortablyInside(world) && !centre) return;
     const dx = clear.x + clear.width / 2 - screen.x;
     const dy = clear.y + clear.height / 2 - screen.y;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
     engine.behaviourContext().pan(dx, dy);
+  }
+
+  /** Whether a point is on screen with room around it: what `revealPoint` leaves alone. */
+  function comfortablyInside(world: Point): boolean {
+    const clear = engine.viewport.visibleRect();
+    if (!clear.width || !clear.height) return false;
+    const screen = engine.viewport.toScreen(world);
+    return (
+      screen.x >= clear.x + REVEAL_MARGIN &&
+      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
+      screen.y >= clear.y + REVEAL_MARGIN &&
+      screen.y <= clear.y + clear.height - REVEAL_MARGIN
+    );
+  }
+
+  /**
+   * The focused card, if it is in view now: what a resize has to keep in view.
+   *
+   * A focus is revealed once, against the size the graph had then. Selecting a card often narrows the
+   * graph a moment later (an inspector opens beside it), and a card that was comfortably inside the
+   * old width can be outside the new one. Only a card that *was* in view is brought back, so one the
+   * person has panned away from stays where they put it. A centred focus follows its card already.
+   */
+  function focusInView(): Point | undefined {
+    if (!applied || props.focusCentre) return undefined;
+    const target = focusTarget(applied);
+    if (!target || target.kind === 'folded') return undefined;
+    return comfortablyInside(target.at) ? target.at : undefined;
   }
 
   /**
@@ -1442,7 +1465,9 @@ export function GraphView(props: GraphViewProps) {
     const observer = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
       if (!box) return;
+      const kept = focusInView();
       engine.resize(box.width, box.height);
+      if (kept) revealPoint(kept);
       setViewportVersion((n) => n + 1);
     });
     observer.observe(surface);
