@@ -17,8 +17,8 @@ import {
 } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { updateSchemaTool } from '../src/templates/aiInfra';
-import { runEditSession } from '../src/templates/editSession';
+import { updateSchemaTool } from '../src/records/template/aiInfra';
+import { runEditSession } from '../src/records/template/editSession';
 
 const validationContext = buildValidationContext(contextData);
 

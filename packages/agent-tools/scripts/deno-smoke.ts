@@ -25,7 +25,7 @@ import { encodeTemplateFile } from '@we/entities';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { trelloTemplate, workshopTemplate } from '@we/template-showcase';
 
-import { prepareForModel } from '../src/templates/nodeAliases';
+import { prepareForModel } from '../src/records/template/nodeAliases';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bundle = join(here, '../dist/agent-tools.bundle.js');

@@ -7,7 +7,7 @@ import type { OperationDefinition } from '@we/backend-shared';
 import { getEntity, registerOperations, runOperation, unregisterOperations } from '@we/entities';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createDataToolset } from '../src/data/dataToolset';
+import { createDataToolset } from '../src/space/dataToolset';
 
 type Row = Record<string, unknown> & { id: string };
 type Model = {

@@ -1,15 +1,30 @@
+/*
+  Laid out by where a tool can run, which is what decides whether it can move to a backend that
+  runs the agent:
+
+  - core/     the shapes every tool takes, and the loop WE runs a conversation in.
+  - records/  record toolsets: each call is handed the record as stored and answers the properties
+              to write, needing nothing from the app. They run anywhere, which is why they are what
+              the bundle exports (`bundle.ts`).
+  - space/    tools over a space's records, through the app's own write path, which the app passes
+              in. They run only where WE runs the conversation; a backend that runs the agent has
+              its own data tools.
+  - session/  tools only the person's screen can carry out ("Show me"). Declared here, done by the
+              client holding the conversation.
+*/
 export * from './core/conversation';
 export * from './core/toolset';
-export * from './data/dataToolset';
-export * from './templates/aiInfra';
-export * from './templates/chatSystemPrompt';
-export * from './templates/contextStrategies';
-export * from './templates/editSession';
-export * from './templates/nodeAliases';
-export * from './templates/schemaPatches';
-export * from './templates/templateContext';
-export * from './templates/templateRequest';
-export * from './templates/templateSession';
-export * from './templates/templateToolset';
-export * from './themes/themeToolset';
+export * from './records/template/aiInfra';
+export * from './records/template/chatSystemPrompt';
+export * from './records/template/contextStrategies';
+export * from './records/template/editSession';
+export * from './records/template/nodeAliases';
+export * from './records/template/schemaPatches';
+export * from './records/template/templateContext';
+export * from './records/template/templateRequest';
+export * from './records/template/templateSession';
+export * from './records/template/templateToolset';
+export * from './records/theme/themeToolset';
+export * from './session/show';
+export * from './space/dataToolset';
 export * from './toolsets';

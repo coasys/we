@@ -15,8 +15,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { bindRecordToolset, type RecordHost, runAgentConversation, UNTRUSTED_NOTE } from '../src/core/conversation';
 import type { RecordInput } from '../src/core/toolset';
-import { createDataToolset } from '../src/data/dataToolset';
-import { templateToolset } from '../src/templates/templateToolset';
+import { templateToolset } from '../src/records/template/templateToolset';
+import { createDataToolset } from '../src/space/dataToolset';
 
 type Row = Record<string, unknown> & { id: string };
 type Model = {
