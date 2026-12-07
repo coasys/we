@@ -158,6 +158,25 @@ const spaceSettingsLauncher: SchemaNode = {
 };
 
 /**
+ * The space's assistant, beside the gear: the way to ask for a change to the space in words, which
+ * is the same kind of thing as the settings beside it. Chrome rather than a module launcher for the
+ * gear's reason — it can rebuild the space, so a deployment where it could be uninstalled is one
+ * where a space could be talked into a state its assistant cannot reach.
+ */
+const assistantLauncher: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: IN_SPACE,
+    then: railButton({
+      icon: 'magic-wand',
+      tooltip: 'Assistant',
+      active: { $: 'shell.assistantOpen' },
+      onClick: { $invoke: 'shell.toggleAssistant' },
+    }),
+  },
+};
+
+/**
  * The launchers, and the way into the settings that turn them on. Only inside a space.
  *
  * Wrapped as one section rather than gated individually so the divider below it can be gated on the
@@ -375,6 +394,7 @@ export const chromeRail: SchemaNode = {
         designSection,
         dividerBeforeSettings,
         panelsToggle,
+        assistantLauncher,
         spaceSettingsLauncher,
       ],
     },

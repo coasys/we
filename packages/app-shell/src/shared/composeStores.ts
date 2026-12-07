@@ -440,6 +440,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     appearance,
     stores: {
       appStore,
+      assistantStore,
       chatStore,
       editorStore,
       layoutStore,

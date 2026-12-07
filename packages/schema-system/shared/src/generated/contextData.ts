@@ -4167,6 +4167,8 @@ export const contextData: ContextData = {
     'AgentChatSheet',
     'AiPanel',
     'AppSignInScreen',
+    'AssistantCentred',
+    'AssistantPanel',
     'CredentialField',
     'EditingBar',
     'EditorCodePanel',

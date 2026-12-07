@@ -8914,6 +8914,8 @@
     "AgentChatSheet",
     "AiPanel",
     "AppSignInScreen",
+    "AssistantCentred",
+    "AssistantPanel",
     "CredentialField",
     "EditingBar",
     "EditorCodePanel",

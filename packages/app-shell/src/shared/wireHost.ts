@@ -33,7 +33,7 @@ import { registerHostDockStore } from './registries/dockRegistry';
 import { EDITOR_STORE_ID } from './registries/editorDocks';
 import { type ModuleHostServices, provideModuleHostServices } from './registries/moduleHostServices';
 import { moduleRegistry } from './registries/moduleRegistry';
-import { SHELL_DOCK_STORE_ID } from './registries/shellDocks';
+import { ASSISTANT_DOCK_STORE_ID, SHELL_DOCK_STORE_ID } from './registries/shellDocks';
 import type { Appearance } from './stores/appearance';
 import { composeWriteCheck } from './stores/policy/writeCheck';
 import type { SpaceStoreLends } from './stores/SpaceStore';
@@ -60,6 +60,7 @@ export interface HostWiring {
   stores: Pick<
     StoreRegistry,
     | 'appStore'
+    | 'assistantStore'
     | 'chatStore'
     | 'editorStore'
     | 'recordStore'
@@ -79,6 +80,7 @@ export interface HostWiring {
 export function wireHost({ reactivity, toasts, appearance, stores, lends, operations }: HostWiring): void {
   const {
     appStore,
+    assistantStore,
     chatStore,
     editorStore,
     layoutStore,
@@ -161,6 +163,7 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
   */
   bound(registerHostDockStore(SHELL_DOCK_STORE_ID, shellStore as unknown as Record<string, unknown>));
   bound(registerHostDockStore(EDITOR_STORE_ID, editorStore as unknown as Record<string, unknown>));
+  bound(registerHostDockStore(ASSISTANT_DOCK_STORE_ID, assistantStore as unknown as Record<string, unknown>));
 
   // A theme named on a schema node finds its settings among every theme this agent holds.
   bound(registerNamedThemes(namedThemeLookup(themeStore)));
