@@ -18,6 +18,7 @@ type Options = {
 
 const state = vi.hoisted(() => ({
   options: [] as Options[],
+  connectOptions: [] as Record<string, unknown>[],
   mode: 'browser' as string | undefined,
   token: '',
   operator: true,
@@ -38,36 +39,39 @@ vi.mock('@we/seed-file', () => ({ default: { ad4m: {} } }));
 vi.mock('./storedSession', () => ({ storedGuestHost: () => null, hasStoredSession: () => false }));
 
 vi.mock('@coasys/ad4m-connect', () => ({
-  getAd4mConnect: () => ({
-    core: {
-      get mode() {
-        return state.mode;
+  getAd4mConnect: (options: Record<string, unknown>) => {
+    state.connectOptions.push(options);
+    return {
+      core: {
+        get mode() {
+          return state.mode;
+        },
+        connectedHost: undefined,
+        isMultiUser: async () => {
+          state.multiUserCalls++;
+          return false;
+        },
+        get token() {
+          return state.token;
+        },
+        // What Connect answers in this mode — the operator's grant in the browser, the token's at a
+        // node. The connector forwards it; which answer is right is Connect's own test.
+        get operator() {
+          return state.operator;
+        },
+        get capabilities() {
+          return state.capabilities;
+        },
+        // Connect keeps its default localhost URL in browser mode; nothing listens there.
+        baseUrl: 'http://localhost:12000',
+        port: 12000,
+        authState: 'authenticated',
+        userInfo: undefined,
+        disconnect: async () => {},
       },
-      connectedHost: undefined,
-      isMultiUser: async () => {
-        state.multiUserCalls++;
-        return false;
-      },
-      get token() {
-        return state.token;
-      },
-      // What Connect answers in this mode — the operator's grant in the browser, the token's at a
-      // node. The connector forwards it; which answer is right is Connect's own test.
-      get operator() {
-        return state.operator;
-      },
-      get capabilities() {
-        return state.capabilities;
-      },
-      // Connect keeps its default localhost URL in browser mode; nothing listens there.
-      baseUrl: 'http://localhost:12000',
-      port: 12000,
-      authState: 'authenticated',
-      userInfo: undefined,
-      disconnect: async () => {},
-    },
-    client: Promise.resolve({}),
-  }),
+      client: Promise.resolve({}),
+    };
+  },
 }));
 
 const GRANT = 'eyJhbGciOiJFUzI1NiJ9.eyJjYXBhYmlsaXRpZXMiOnsiY2FwYWJpbGl0aWVzIjpbXX19.c2ln';
@@ -78,6 +82,7 @@ const ALL = [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }];
 
 beforeEach(() => {
   state.options = [];
+  state.connectOptions = [];
   state.multiUserCalls = 0;
   vi.stubGlobal('window', { location: { origin: 'https://we.example.test', href: 'https://we.example.test/' } });
 });
@@ -137,6 +142,46 @@ describe('ad4mConnector in browser mode', () => {
     expect(result.connection).toBeUndefined();
     expect(result.embedsUnavailable).toBe(BROWSER_MODE_EMBEDS_MESSAGE);
   });
+
+  it(
+    'hands Connect the build-time ICE servers as webExecutor.config.iceServers',
+    { timeout: IMPORT_TIMEOUT },
+    async () => {
+      const { ad4mConnector } = await import('./ad4mConnector');
+      state.mode = 'browser';
+      const servers = [
+        { urls: ['stun:stun.example.test:3478'] },
+        { urls: ['turn:turn.example.test:3478'], username: 'u', credential: 'p' },
+      ];
+      vi.stubEnv('VITE_ICE_SERVERS', JSON.stringify(servers));
+
+      await ad4mConnector.initialize({} as never);
+
+      expect(state.connectOptions.at(-1)!.webExecutor).toEqual({ config: { iceServers: servers } });
+      vi.unstubAllEnvs();
+    },
+  );
+
+  it(
+    'leaves webExecutor unset without VITE_ICE_SERVERS, and ignores a malformed value',
+    { timeout: IMPORT_TIMEOUT },
+    async () => {
+      const { ad4mConnector } = await import('./ad4mConnector');
+      state.mode = 'browser';
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      await ad4mConnector.initialize({} as never);
+      expect(state.connectOptions.at(-1)!.webExecutor).toBeUndefined();
+
+      vi.stubEnv('VITE_ICE_SERVERS', '{"not":"an array"}');
+      await ad4mConnector.initialize({} as never);
+      expect(state.connectOptions.at(-1)!.webExecutor).toBeUndefined();
+      expect(warn).toHaveBeenCalledOnce();
+
+      vi.unstubAllEnvs();
+      warn.mockRestore();
+    },
+  );
 });
 
 describe('ad4mConnector in node mode (unchanged)', () => {

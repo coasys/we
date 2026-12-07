@@ -93,12 +93,13 @@ const CORS = {
 };
 
 /**
- * The executor's Worker in `page`, or undefined. Its script is a blob: URL — Connect fetches
- * worker.js out of the @coasys/ad4m-executor package, and a Worker script cannot be cross-origin —
- * so there is no path to match, only the scheme. The page spawns no other Workers.
+ * The executor's Worker in `page`, or undefined. Its script is a blob: URL when Connect fetches
+ * worker.js out of the @coasys/ad4m-executor package (a Worker script cannot be cross-origin),
+ * or the served worker.js when the app hosts the executor files itself (`assetBaseUrl`). The
+ * page spawns no other Workers.
  */
 function executorWorker(page) {
-  return page.workers().find((w) => w.url().startsWith('blob:'));
+  return page.workers().find((w) => w.url().startsWith('blob:') || w.url().endsWith('/worker.js'));
 }
 
 /** The agent DID from the executor Worker running in `page`. */

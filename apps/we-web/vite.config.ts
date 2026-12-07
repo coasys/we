@@ -2,8 +2,8 @@ import { contentSecurityPolicy, rewriteKnockoutGlobalEval } from '@we/csp/vite';
 import { globeLayerAssets } from '@we/globe-layers/vite';
 import { cesiumAssets } from '@we/globe-widget/vite';
 import path from 'path';
-import { defineConfig } from 'vite';
 import solidPlugin from 'vite-plugin-solid';
+import { defineConfig } from 'vitest/config';
 
 import { seedPath, weSeed } from '../../scripts/seed-vite.mjs';
 
@@ -59,6 +59,19 @@ export default defineConfig({
       // Resolve @we/app-shell internal aliases
       '@shared': path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared'),
       '@solid': path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid'),
+    },
+  },
+  test: {
+    server: {
+      deps: {
+        /*
+          Vitest cannot mock a module it loads externally, and an ESM package under node_modules is
+          externalized — a `vi.mock('@coasys/ad4m-connect')` then sees the real Connect mount its UI.
+          Inline it so the connector tests' mocks apply whether the package is the pinned release or
+          `scripts/link-local-connect.mjs`'s symlink to a checkout.
+        */
+        inline: [/@coasys\/ad4m-connect/],
+      },
     },
   },
 });

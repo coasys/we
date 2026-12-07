@@ -18,6 +18,26 @@ export function inBrowserMode(core: unknown): boolean {
   return (core as { mode?: string } | null)?.mode === 'browser';
 }
 
+/**
+ * The ICE servers calls on the in-tab executor go over, as `webExecutor.config.iceServers`
+ * (`sfu.getConfig` hands them out for every call, mesh or SFU). The build-time default comes
+ * from `VITE_ICE_SERVERS` — a JSON array of `{urls: [...], username?, credential?}` (STUN/TURN);
+ * the Connect "Calls" setting can override it per browser, and a session falls back to public
+ * STUN when neither is set. A malformed value warns and is ignored rather than failing boot.
+ */
+function iceServersOption(): { webExecutor?: { config: { iceServers: unknown[] } } } {
+  const raw = import.meta.env.VITE_ICE_SERVERS as string | undefined;
+  if (!raw) return {};
+  try {
+    const servers: unknown = JSON.parse(raw);
+    if (!Array.isArray(servers)) throw new Error('must be a JSON array');
+    return { webExecutor: { config: { iceServers: servers } } };
+  } catch (error) {
+    console.warn('[ad4m] VITE_ICE_SERVERS ignored:', error);
+    return {};
+  }
+}
+
 export const ad4mConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {
     // `getAd4mConnect` is the advanced API: `core` comes back immediately, so listeners can be
@@ -38,6 +58,7 @@ export const ad4mConnector: BackendConnector = {
       },
       hosting: true,
       capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
+      ...iceServersOption(),
     });
 
     // Resolves when the user has connected and authorised WE — the connect UI is up until then, so

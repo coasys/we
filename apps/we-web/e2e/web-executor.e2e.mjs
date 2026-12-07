@@ -29,7 +29,10 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { launchBrowser } from '@we/e2e/browser';
+import { launchBrowser, videoFlow } from '@we/e2e/browser';
+import { until } from '@we/e2e/waits';
+
+import { inTheCall } from './steps/space.mjs';
 import { corsForStores, joinBrowserNeighbourhood, joinNativeNeighbourhood } from './web-executor-join.mjs';
 
 const URL0 = process.env.WE_URL ?? 'http://127.0.0.1:5173/';
@@ -196,6 +199,79 @@ describe('WE on the web executor', () => {
   );
 
   it(
+    'two browser agents hold a video call in a shared space (mesh)',
+    {
+      skip:
+        process.env.WE_WEB_EXEC_CALL !== '1' &&
+        'needs WE_WEB_EXEC_CALL=1; the web executor answers sfu.getConfig mesh + iceServers (ad4m web-call-ice)',
+    },
+    async () => {
+      // Context A: create agent, the Coasys app (its starter carries the call), a shared space.
+      const contextA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await contextA.grantPermissions(['camera', 'microphone']);
+      if (process.env.WE_WEB_EXEC_STORE_CORS !== '0') await corsForStores(contextA);
+      const pageA = await contextA.newPage();
+      const shotA = shooter(pageA, 'we-call-a');
+      await createAgent(pageA, shotA, 'Alice');
+      await createSpace(pageA, shotA, 'Call Space', true);
+      await pageA.waitForTimeout(20_000);
+      const spaceId = new URL(pageA.url()).pathname.replace(/^\/space\//, '');
+      assert.ok(spaceId && spaceId !== pageA.url(), `page URL did not contain a space id: ${pageA.url()}`);
+      console.log(`[call] A shared space: neighbourhood://${spaceId}`);
+
+      // Context B: create agent, the Coasys app, join A's space.
+      const contextB = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await contextB.grantPermissions(['camera', 'microphone']);
+      if (process.env.WE_WEB_EXEC_STORE_CORS !== '0') await corsForStores(contextB);
+      const pageB = await contextB.newPage();
+      const shotB = shooter(pageB, 'we-call-b');
+      await createAgent(pageB, shotB, 'Bob');
+
+      try {
+        // B opens the invite URL; the executor restarts and may ask to unlock.
+        await pageB.goto(new URL(`space/${spaceId}`, URL0).href);
+        const join = pageB.getByRole('button', { name: /^Join( Space)?$/ }).first();
+        const unlock = pageB.locator('browser-agent input[name=passphrase]');
+        await join.or(unlock).first().waitFor({ timeout: 120_000 });
+        if (await unlock.count()) {
+          await unlock.fill(PASS);
+          await pageB.locator('browser-agent button[type=submit]').click();
+        }
+        await join.waitFor({ timeout: 120_000 });
+        await shotB('invite-link');
+        await join.click();
+        await pageB.getByRole('tree', { name: 'This space' }).waitFor({ timeout: 180_000 });
+        await shotB('joined');
+        console.log('[call] B joined the space');
+
+        // A starts the space's call; B joins it from the Live row in the tree.
+        await pageA.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
+        await pageA.getByRole('button', { name: 'Start a call' }).first().click({ timeout: 30_000 });
+        await waitInCall(pageA, 1, 'A in its call');
+        await shotA('in-call');
+
+        await untilLiveCallRow(pageB, 120_000);
+        await liveCallRow(pageB).click({ timeout: 30_000 });
+        await pageB.getByRole('button', { name: 'Join', exact: true }).first().click({ timeout: 30_000 });
+        await waitInCall(pageB, 2, 'B in the call with A');
+        await waitInCall(pageA, 2, 'A to see B join');
+
+        // Cameras on: each side publishes a track the other's tile decodes (mesh P2P).
+        await cameraOn(pageA);
+        await cameraOn(pageB);
+        await waitVideos(pageA, 2, "A's tiles decoding");
+        await shotA('videos');
+        await waitVideos(pageB, 2, "B's tiles decoding");
+        await shotB('videos');
+        console.log('[call] PASS: both tiles decode video over the mesh');
+      } finally {
+        await contextA.close();
+        await contextB.close();
+      }
+    },
+  );
+
+  it(
     'joins a space a native executor shared over a link server',
     {
       skip:
@@ -220,3 +296,48 @@ describe('WE on the web executor', () => {
     },
   );
 });
+
+/** The running call's row in the space tree, under Calls: named by its title and its Live tag. */
+const liveCallRow = (page) =>
+  page
+    .locator('we-tree')
+    .getByRole('treeitem', { name: /\bLive$/ })
+    .first();
+
+/** Waits for the running call's row; on failure the error says what the tree shows (calls.e2e.mjs). */
+async function untilLiveCallRow(page, timeout = 60_000) {
+  try {
+    await liveCallRow(page).waitFor({ timeout });
+  } catch (error) {
+    const tree = await page
+      .locator('we-tree')
+      .first()
+      .innerText({ timeout: 2_000 })
+      .catch((e) => `no tree: ${e.message}`);
+    const body = await page
+      .locator('body')
+      .innerText()
+      .catch((e) => `no text: ${e.message}`);
+    error.message += `\nThe tab's tree:\n${tree}\nThe tab's text (first 2000 characters):\n${body.slice(0, 2_000)}`;
+    throw error;
+  }
+}
+
+const waitInCall = (page, n, what) =>
+  until(
+    () => inTheCall(page),
+    (count) => count === n,
+    { timeout: 90_000, what },
+  );
+
+/** Every shown video decodes frames, and there are `n` of them (calls.e2e.mjs's waitVideos). */
+const waitVideos = (page, n, what) =>
+  until(
+    () => videoFlow(page),
+    (videos) => videos.length === n && videos.every((v) => v.width > 0 && v.frames > 0),
+    { timeout: 90_000, what },
+  );
+
+/** A call starts with the camera off; this turns it on from the call bar, as a person does. */
+const cameraOn = (page) =>
+  page.getByRole('button', { name: 'Turn camera on', exact: true }).first().click({ timeout: 30_000 });
