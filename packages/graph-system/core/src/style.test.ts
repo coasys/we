@@ -6,7 +6,7 @@
  * readable rules instead of one nested condition. Get the merge wrong and the last rule silently wins
  * everything.
  */
-import type { GraphNode, GraphValue, NodeVisual } from '@we/graph-protocol';
+import type { GraphNode, GraphValue, NodeStyleRules, NodeVisual } from '@we/graph-protocol';
 import { PALETTE_HUES } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
@@ -94,7 +94,7 @@ describe('style resolution', () => {
 
   it('reads an icon off the node, and keeps the earlier rule where the node carries none', () => {
     const withIcon = { ...belief, data: { ...belief.data, icon: 'database' } };
-    const rules = [{ style: { icon: 'circle' } }, { style: { icon: { from: 'data.icon' } } }];
+    const rules: NodeStyleRules = [{ style: { icon: 'circle' } }, { style: { icon: { from: 'data.icon' } } }];
     expect(nodeVisual(withIcon, resolveStyle(withIcon, rules), NO_METRICS).icon).toBe('database');
     expect(nodeVisual(belief, resolveStyle(belief, rules), NO_METRICS).icon).toBe('circle');
     expect(nodeVisual(belief, {}, NO_METRICS).icon).toBeUndefined();
