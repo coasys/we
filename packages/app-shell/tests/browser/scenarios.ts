@@ -2394,7 +2394,8 @@ const coasysSpecMap = (): Scenario => {
   return {
     node: { type: 'Column', theme: glow, props: { width: '100%', height: '900px', bg: 'page' }, children: [page] },
     tables: {},
-    stores: {},
+    // The map draws only while developer tools are on.
+    stores: { sessionStore: { devTools: true } },
     hostStores: hostStandIns(),
   };
 };
