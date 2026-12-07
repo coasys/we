@@ -1,0 +1,161 @@
+/**
+ * assistant — the one agent a space has: what it is told, and the tools it is given.
+ *
+ * Someone starting a space says what it is for, and the assistant builds it while they talk: its
+ * template and views, its theme, the kinds of record it keeps and the records themselves. Later it
+ * answers questions about what is there. It is WE running the conversation (`runAgentConversation`),
+ * so it can be given tools only the person's screen can carry out beside the space's own.
+ *
+ * Assembled here, with no app around it, so that the app's panel and the persona eval run exactly
+ * the same agent: the eval measures what ships.
+ */
+import type { ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
+
+import {
+  type AgentConversationOptions,
+  type AgentConversationResult,
+  bindRecordToolset,
+  type RecordHost,
+  runAgentConversation,
+  type SessionToolset,
+} from '../core/conversation';
+import { templateToolset } from '../records/template/templateToolset';
+import { themeToolset } from '../records/theme/themeToolset';
+import { createDataToolset, type DataToolsetOptions } from '../space/dataToolset';
+
+/**
+ * How many times the assistant may call the model for one request. Building a space is many small
+ * steps — read the template, change it, make a kind of record, add a few — and the loop's default
+ * of eight stops a build half-way. High enough for a whole build; low enough that a model going in
+ * circles is stopped while the person is still watching.
+ */
+export const ASSISTANT_MAX_MODEL_CALLS = 40;
+
+/** The space the assistant works in, as its instructions need to name it. */
+export interface AssistantSpace {
+  name: string;
+  /** The record id of the space's own template, which `template_read` and `template_update` take. */
+  templateRecordId?: string;
+  /** The record id of the theme the space uses, where the space has one of its own. */
+  themeRecordId?: string;
+  /**
+   * The space has just been made and nothing has been built yet: the first request is likely what
+   * the space is for.
+   */
+  isNew?: boolean;
+  /** What the person may change, from the space's rules. A change they may not make is not offered. */
+  may: AssistantPermissions;
+}
+
+export interface AssistantPermissions {
+  /** Change the space's template: its layout and views. */
+  template: boolean;
+  /** Change the space's theme, or put a new one in the space. */
+  theme: boolean;
+  /** Add kinds of record to the space. */
+  models: boolean;
+}
+
+export interface AssistantToolsetOptions {
+  /** The space's records, through the app's own write path. */
+  data: DataToolsetOptions;
+  /** Reading and writing Template and Theme records, for the record toolsets. */
+  records?: RecordHost;
+  /** Who writes go out as, recorded in what the record toolsets write. */
+  author?: string;
+  /** Tools only the person's screen carries out (`ui_invoke`, `point_at`, `offer_choices`). */
+  session?: SessionToolset[];
+  may: AssistantPermissions;
+}
+
+/** The tools the assistant is given, leaving out what the person may not change. */
+export function assistantToolsets(options: AssistantToolsetOptions): SessionToolset[] {
+  const { may } = options;
+  const data = createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) });
+  const toolsets: SessionToolset[] = [data];
+  if (options.records) {
+    if (may.template) toolsets.push(bindRecordToolset(templateToolset, options.records, { author: options.author }));
+    if (may.theme) toolsets.push(bindRecordToolset(themeToolset, options.records, { author: options.author }));
+  }
+  toolsets.push(...(options.session ?? []));
+  return toolsets;
+}
+
+/** What the assistant is told about itself, the space, and how to work. */
+export function assistantSystemPrompt(space: AssistantSpace): string {
+  const cannot = [
+    !space.may.template && 'change its layout or views',
+    !space.may.theme && 'change its look',
+    !space.may.models && 'add kinds of record to it',
+  ].filter(Boolean);
+
+  return [
+    `You are the assistant of "${space.name}", a space in WE: an app people shape by saying what they want. ` +
+      'You build the space while they talk to you, and answer questions about it. People here are often not ' +
+      'technical: use plain words, never code, ids or tool names, and keep replies short.',
+
+    '## How to work',
+    [
+      '- Before a change of more than one step, say in one or two sentences what you will do, then do it.',
+      '- Make the space change visibly as you go: one template change per step, not everything at the end.',
+      '- When a request is vague ("not sure yet", "just looking"), offer two or three concrete starting points ' +
+        'that suit what they said, rather than asking an open question.',
+      '- Ask a question only when you cannot make a sensible choice yourself. Otherwise choose, and say what you chose.',
+      '- After building something, offer the person a way to it with `show`, and say in a sentence what is there.',
+      '- Lines marked as spoken were transcribed from speech and may hold mistakes: read them for what was meant.',
+      '- When somebody asks how to do something in the app, show them where it is rather than describing the screen, ' +
+        'where you have a tool for it.',
+    ].join('\n'),
+
+    '## The space',
+    [
+      space.templateRecordId
+        ? `- Its layout is its own template, the Template record \`${space.templateRecordId}\`. Read it with \`template_read\` before changing it; change it with \`template_update\`. A new view goes in with \`template_create\` (role \`view\`, \`place: "space"\`).`
+        : '- It has no template of its own to change.',
+      space.themeRecordId
+        ? `- Its look is the Theme record \`${space.themeRecordId}\` (\`theme_read\`, \`theme_update\`).`
+        : '- Its look comes from a built-in theme.',
+      '- Its records: `describe_space` says what kinds there are; `find_records` and `read_record` read them; ' +
+        '`create_record` adds one; `define_model` adds a new kind.',
+      space.isNew
+        ? '- The space is brand new and nearly empty. The first thing said is likely what it is for: build a first ' +
+          'version of it straight away, small and working, then improve it as they react.'
+        : '',
+      cannot.length
+        ? `- This person may not ${cannot.join(', or ')} here: that is for the space's admins. Say so if asked, and help with what they can do.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  ].join('\n\n');
+}
+
+export interface AssistantRunOptions extends AssistantToolsetOptions {
+  converse: (request: ConversationRequest) => Promise<ConversationReply>;
+  space: AssistantSpace;
+  /** The conversation so far, the newest request last. */
+  turns: ConversationTurn[];
+  confirm?: AgentConversationOptions['confirm'];
+  signal?: AbortSignal;
+  onStep?: AgentConversationOptions['onStep'];
+  onText?: AgentConversationOptions['onText'];
+  model?: string;
+  maxModelCalls?: number;
+}
+
+/** Answer one request: the assistant's conversation, run in WE. */
+export function runAssistant(options: AssistantRunOptions): Promise<AgentConversationResult> {
+  return runAgentConversation({
+    converse: options.converse,
+    system: assistantSystemPrompt(options.space),
+    turns: options.turns,
+    toolsets: assistantToolsets(options),
+    mayWrite: true,
+    confirm: options.confirm,
+    signal: options.signal,
+    onStep: options.onStep,
+    onText: options.onText,
+    model: options.model,
+    maxModelCalls: options.maxModelCalls ?? ASSISTANT_MAX_MODEL_CALLS,
+  });
+}

@@ -303,7 +303,7 @@ export async function runAgentConversation(options: AgentConversationOptions): P
 /** What a call aimed at, where its arguments say: a record's id, else the entity it named. */
 function targetOf(args: Record<string, unknown>): string | undefined {
   for (const key of ['id', 'entity', 'name', 'target'])
-    if (typeof args[key] === 'string' && args[key]) return args[key] as string;
+    if (typeof args[key] === 'string' && args[key]) return args[key];
   return undefined;
 }
 

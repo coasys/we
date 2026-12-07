@@ -3,6 +3,8 @@
   runs the agent:
 
   - core/     the shapes every tool takes, and the loop WE runs a conversation in.
+  - assistant/ the space's one agent: its instructions and the tools it is given, assembled from
+              the folders below, for the app's panel and the persona eval alike.
   - records/  record toolsets: each call is handed the record as stored and answers the properties
               to write, needing nothing from the app. They run anywhere, which is why they are what
               the bundle exports (`bundle.ts`).
@@ -12,6 +14,7 @@
   - session/  tools only the person's screen can carry out ("Show me"). Declared here, done by the
               client holding the conversation.
 */
+export * from './assistant/assistant';
 export * from './core/conversation';
 export * from './core/toolset';
 export * from './records/template/aiInfra';
