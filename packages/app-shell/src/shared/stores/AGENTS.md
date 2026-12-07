@@ -291,7 +291,7 @@ deviceStore (WE-host-only):
   - requests: { id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')
   - error: string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty
   - confirmingUnlink: boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `deviceStore.unlinkThisComputer` and whose close is `deviceStore.cancelUnlink`
-  - unlinkLeavesNoMaster: boolean — this computer keeps the master key and no other active device keeps it (one only sent it does not count): the confirm adds that this is the only copy and unlinking deletes it
+  - unlinkLeavesNoMaster: boolean — this computer keeps the master key and no other active device provably keeps it (one only sent it, or one the record alone says keeps it, does not count): the confirm adds that this is the only copy and unlinking deletes it
   - unlinking: boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "deviceStore.unlinking" }`) and disable the other device buttons
   - canSwitch: boolean — a server can be added and chosen to serve this session: the backend logs in to one with this computer's device key
   - servers: { id, name, subtitle, icon, current, canRemove }[] — the devices that can serve this session: 'this-computer' first, then each server added by its address (`subtitle` is the address). `current` marks the one serving now; `canRemove` is a server that is not

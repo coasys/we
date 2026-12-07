@@ -259,11 +259,17 @@ describe('the AD4M identity port with a custody service', () => {
       endedHolders: [],
       requests: [],
       masterWaiting: false,
+      anotherCopy: false,
       encMismatch: false,
       pending: null,
       unsent: false,
       masterLeft: false,
     });
+  });
+
+  it('carries the custody service’s word that another device proves it holds the master key', async () => {
+    const port = createAd4mIdentityPort(client({ status: {} }), custody({ anotherCopy: true }));
+    expect((await port.custody!()).anotherCopy).toBe(true);
   });
 
   it('reads what waits for the person: an unfinished identity, an unsent master key, a key left behind', async () => {

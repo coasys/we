@@ -348,7 +348,9 @@ and open nothing. The ad4m client writes one with a create, a taken or promoted 
 keep and `remove-master`. When a link or a rename lists this computer, the service writes the kept
 proof, or owes the mark where there is none. A new master key goes only to a device whose fact says
 it kept one, and `remove-master` counts another copy only by such a fact: `holdsMaster` in an entry,
-which any linked device can write, is what the Devices page shows and decides neither.
+which any linked device can write, is what the Devices page shows and decides neither. `publicState`
+reports `anotherCopy` by the same rule, and the confirm for unlinking this computer warns by it that
+the copy here is the only one.
 
 **Each kept master key carries its index.** The index can be read without an unlock and cannot be
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated

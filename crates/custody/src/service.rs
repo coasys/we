@@ -626,6 +626,11 @@ pub struct CustodyPublic {
     pub requests: Vec<RequestView>,
     /// A master key waits in this computer's inbox ("Accept master key").
     pub master_waiting: bool,
+    /// Another device provably holds the current master key ([`crate::keylog::another_copy`]):
+    /// its record entry, its own holder fact and the key log all say so. What the unlink confirm
+    /// warns by: the record's `holdsMaster` alone is any linked device's to write. False when the
+    /// record or the log cannot be read now.
+    pub another_copy: bool,
     /// The key log lets this computer keep the master key but lists an enc key for it that is not
     /// the one kept here ([`CustodyEncKey`]): lost or replaced. Nothing sealed to this computer
     /// opens any more — no master key it is sent, no device list — and that key cannot be made
@@ -1454,6 +1459,7 @@ async fn public_state_on<R: ExecutorRpc>(
         .as_ref()
         .and_then(|s| (!s.store.as_ref().is_some_and(|s| s.trusted)).then(|| NO_STORE.into()));
     let mut master_waiting = false;
+    let mut another_copy = false;
     let mut devices = Vec::new();
     let mut requests = Vec::new();
     let mut ended_holders = Vec::new();
@@ -1468,16 +1474,21 @@ async fn public_state_on<R: ExecutorRpc>(
         // the person accepts it. An inbox that cannot be read may hold one, so it counts as
         // waiting: only a staged key is promoted, and nothing is taken or forgotten.
         refresh_stale(executor, vault, did, waits != Some(false)).await;
-        devices = match record::read(executor, &vault.unlocking(None), did).await {
-            Ok(opened) => opened.map(|o| device_names(&o.record)).unwrap_or_default(),
+        let record = match record::read(executor, &vault.unlocking(None), did).await {
+            Ok(opened) => opened.map(|o| o.record),
             Err(e) => {
                 log::warn!("custody: the device list cannot be read now: {e}");
-                Vec::new()
+                None
             }
         };
+        devices = record.as_ref().map(device_names).unwrap_or_default();
         match executor.events(did).await {
             Ok(events) => {
                 ended_holders = crate::keylog::ended_holders(&events);
+                let own = status.as_ref().and_then(|s| s.key_id.as_deref());
+                another_copy = record.as_ref().is_some_and(|record| {
+                    crate::keylog::another_copy(record, &events, own.unwrap_or_default())
+                });
                 enc_mismatch = status
                     .as_ref()
                     .is_some_and(|status| enc_lost(&events, status));
@@ -1555,6 +1566,7 @@ async fn public_state_on<R: ExecutorRpc>(
         ended_holders,
         requests,
         master_waiting,
+        another_copy,
         enc_mismatch,
     }
 }
@@ -6844,6 +6856,7 @@ mod tests {
                 expires: 9,
             }],
             master_waiting: true,
+            another_copy: true,
             enc_mismatch: true,
             pending: Some("did:scid:coasys:1:Qm".into()),
             unsent: true,
@@ -6853,6 +6866,7 @@ mod tests {
         assert_eq!(public["pending"], "did:scid:coasys:1:Qm");
         assert_eq!(public["unsent"], true);
         assert_eq!(public["masterLeft"], true);
+        assert_eq!(public["anotherCopy"], true);
         assert_eq!(public["devices"][0]["keyId"], "d1");
         assert_eq!(public["devices"][0]["kind"], "desktop-app");
         assert_eq!(public["devices"][0]["holdsMaster"], "offered");
@@ -9989,6 +10003,45 @@ mod tests {
             assert_eq!(wire["targets"][0]["recordName"], "Printer");
             assert_eq!(wire["targets"][0]["mayHoldMaster"], d3_may_keep);
         }
+    }
+
+    /// Another copy of the master key, for the unlink confirm, counts only a device that proves it
+    /// holds the current key: its record entry, its own holder fact and the key log. A record entry
+    /// that says `holdsMaster: true` with no holder fact is any linked device's to write, so a device
+    /// in the wrong hands cannot hide that unlinking this computer deletes the only copy.
+    #[tokio::test]
+    async fn another_copy_counts_only_a_device_that_proves_it_holds_the_master_key() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let proven = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+        let mut claimed = named("Phone");
+        claimed.holds_master = Holds::Yes;
+        claimed.master_index = Some(0);
+        let mut behind = proven.clone();
+        behind.master_index = None;
+        for (case, d2, counted) in [
+            ("proven", proven, true),
+            ("only claimed", claimed, false),
+            ("no index", behind, false),
+        ] {
+            let mut record = ad4m_identity_core::record::PrivateRecord::default();
+            record
+                .devices
+                .insert("d1".into(), this_computer(None, true, Some(0)));
+            record.devices.insert("d2".into(), d2);
+            let (executor, _) = executor_with(&events, &record);
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            keep_master(&vault, &scid, 0);
+            let public = public_state_on(Some(&executor), &vault).await;
+            assert_eq!(public.another_copy, counted, "{case}");
+        }
+        // This computer's own entry is never another copy.
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), by_own_word(named("Laptop"), &scid, "d1", 2, 0));
+        assert!(!crate::keylog::another_copy(&record, &events, "d1"));
+        assert!(crate::keylog::another_copy(&record, &events, "d2"));
     }
 
     /// A revoke request that names this computer's own key (`d1`) is refused, as a revoke started
