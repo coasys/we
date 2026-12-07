@@ -155,7 +155,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           name: 'nodes',
           type: '{ id: string; label?: string; type?: string; data?: Record<string, string | number | boolean | null>; leaf?: boolean }[]',
           description:
-            "The nodes. `id` is unique within its `type` (default `static`) and part of the node's address, so it must stay the same between loads. Only scalar `data` is kept; a click reports it as the node's `data` and `fields`.",
+            "The nodes. `id` is unique among all the nodes, whatever their `type` (default `static`): an edge names its ends by `id` alone, so a later node with an `id` already used is dropped. It is part of the node's address, so it must stay the same between loads. Only scalar `data` is kept. A click reports it whole as `data`, and as `fields` for a panel to list: without nulls, empty strings and `data:` URLs, and with long values cut to 240 characters.",
         },
         {
           name: 'edges',
