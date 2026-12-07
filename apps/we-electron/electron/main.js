@@ -527,7 +527,9 @@ function startCustodyFor(port, credential) {
     );
     return;
   }
-  // A new supervisor per executor start, so the restarts it allows are counted afresh.
+  // A new supervisor per executor start, so the restarts it allows are counted afresh. Its first
+  // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
+  // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
     start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
   });
@@ -961,10 +963,12 @@ handle('get-dev-link-language-bundle', () => {
 
 // ── Identity channels ────────────────────────────────────────────────────────
 // The main window may open the identity window on a step (answered with how the step ended, never a
-// screen) and read public custody state. Only the identity window runs the flow.
+// screen), read public custody state, and have the master key of an identity this computer left
+// deleted. Only the identity window runs the flow.
 
 handle('identity-open', (_event, step) => identity.open(step));
 handle('identity-public-state', () => identity.publicState());
+handle('identity-forget-unlinked', () => identity.forgetUnlinked());
 
 const handleIdentity = (channel, handler) =>
   handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, channel, handler);
