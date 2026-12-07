@@ -7037,7 +7037,8 @@
         "openSetUp",
         "closeSetUp",
         "confirmSetUp",
-        "removeBundle"
+        "removeBundle",
+        "exportSpace"
       ],
       "groups": {
         "busy": "library",
@@ -7045,6 +7046,7 @@
         "closeSetUp": "library",
         "confirmInstall": "library",
         "confirmSetUp": "library",
+        "exportSpace": "library",
         "installFromFile": "library",
         "installed": "library",
         "openSetUp": "library",

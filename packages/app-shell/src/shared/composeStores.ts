@@ -29,6 +29,7 @@ import type { ReactivityPort } from '@we/reactivity';
 
 import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
+import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
 import { editorSessionHost } from './editorSessionHost';
@@ -539,6 +540,18 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     prompts,
     files,
+    // Read only when somebody exports the space on screen.
+    spaceFacts: () =>
+      spaceFactsOf({
+        sessionStore,
+        datasetStore,
+        spaceStore,
+        templateStore,
+        themeStore,
+        shapeStore,
+        workflowStore,
+        policyStore,
+      }),
   });
 
   /*

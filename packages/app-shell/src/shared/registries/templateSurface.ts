@@ -1565,6 +1565,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
     removeBundle: destructive('library'),
+    exportSpace: action('library'),
   },
 
   interpretationStore: {

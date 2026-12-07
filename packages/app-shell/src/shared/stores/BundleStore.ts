@@ -21,6 +21,7 @@
  * about and cannot be removed — but a space can be set up for one all the same, and it is listed.
  */
 import type { WorkflowDefinition } from '@we/backend-shared';
+import { saveFile } from '@we/design-utils';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type Bundle, type BundleRecordType, readBundle, type TemplateSchema } from '@we/schema-shared';
@@ -30,6 +31,7 @@ import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
 import { bundleDigest, type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
+import { type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
 import {
   installedEntry,
   installedThemes,
@@ -142,6 +144,11 @@ export interface BundleStore {
   closeSetUp: () => void;
   confirmSetUp: () => Promise<void>;
   removeBundle: (bundleId: string) => Promise<void>;
+  /**
+   * Save the space on screen as an app file someone else can install: its layout, look, kinds of
+   * record, flows, and a starter for a space like it. See `bundles/exportSpace.ts`.
+   */
+  exportSpace: () => Promise<boolean>;
 }
 
 /** What setting a space up needs to know of a bundle, wherever it came from. */
@@ -221,6 +228,8 @@ export interface BundleStoreDeps {
   prompts: Pick<HostPrompts, 'cell'>;
   /** The composition's held files, where the file an app is installed from is taken from. */
   files: Pick<FileTable, 'take'>;
+  /** The space on screen, read for an export. Absent: nothing can be exported. */
+  spaceFacts?: () => SpaceFacts | null;
 }
 
 /** An app read from a file and judged, waiting in the host's prompt for a person's answer. */
@@ -722,6 +731,28 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     }
   }
 
+  async function exportSpace(): Promise<boolean> {
+    const facts = untrack(() => deps.spaceFacts?.() ?? null);
+    if (!facts) {
+      toasts.error('Open a space to save it as an app');
+      return false;
+    }
+    const exported = spaceToBundle(facts);
+    if (!exported.bundle) {
+      console.warn('The space could not be exported:', exported.problems);
+      toasts.error(`“${facts.name}” could not be saved as an app — ${exported.problems[0]}`);
+      return false;
+    }
+    const outcome = await saveFile({
+      name: `${exported.bundle.id}.bundle.json`,
+      type: 'application/json',
+      content: JSON.stringify(exported.bundle, null, 2),
+    });
+    if (outcome !== 'saved' && outcome !== 'downloaded') return false;
+    toasts.success([`Saved “${facts.name}” as an app.`, ...exported.notes].join(' '));
+    return true;
+  }
+
   const store: BundleStore = {
     pendingInstall: () => pending()?.view ?? null,
     installed,
@@ -743,6 +774,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     closeSetUp: () => setPickerFor(null),
     confirmSetUp,
     removeBundle,
+    exportSpace,
   };
 
   return store;

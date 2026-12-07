@@ -2804,6 +2804,7 @@ export const contextData: ContextData = {
         'closeSetUp',
         'confirmSetUp',
         'removeBundle',
+        'exportSpace',
       ],
       groups: {
         busy: 'library',
@@ -2811,6 +2812,7 @@ export const contextData: ContextData = {
         closeSetUp: 'library',
         confirmInstall: 'library',
         confirmSetUp: 'library',
+        exportSpace: 'library',
         installFromFile: 'library',
         installed: 'library',
         openSetUp: 'library',

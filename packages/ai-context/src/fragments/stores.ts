@@ -2173,6 +2173,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces this agent runs are ever offered',
       removeBundle:
         '(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it',
+      exportSpace:
+        '(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out',
     },
   },
   interpretationStore: {
