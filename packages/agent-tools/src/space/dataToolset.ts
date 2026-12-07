@@ -84,10 +84,28 @@ interface RecordModel {
   delete(dataset: unknown, id: string): Promise<unknown>;
 }
 
+/** The kinds of field a `define_model` property may be. `string` is `text`, as it was first called. */
+export const MODEL_FIELD_TYPES = [
+  'text',
+  'paragraph',
+  'link',
+  'number',
+  'boolean',
+  'date',
+  'select',
+  'string',
+] as const;
+export type ModelFieldType = (typeof MODEL_FIELD_TYPES)[number];
+
 export interface ModelDefinition {
   name: string;
   description?: string;
-  properties: { name: string; type: 'string' | 'number' | 'boolean'; required?: boolean }[];
+  properties: { name: string; type: ModelFieldType; required?: boolean; options?: string[] }[];
+  /**
+   * Its links to other kinds: a place (`LocationBlock`), a picture (`ImageBlock`), or a record of the
+   * space's own kinds. `many` for a list of them.
+   */
+  links?: { name: string; to: string; many?: boolean }[];
 }
 
 export interface DataToolsetOptions {
@@ -522,13 +540,40 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     if (entryOf(name)) return { text: `Error: There is already a kind of record called ${name}.` };
     const properties = Array.isArray(args.properties) ? args.properties : [];
     const fields = properties.flatMap((p) =>
-      isObject(p) && str(p.name) && ['string', 'number', 'boolean'].includes(String(p.type))
-        ? [{ name: String(p.name), type: p.type as 'string', required: p.required === true }]
+      isObject(p) && str(p.name) && (MODEL_FIELD_TYPES as readonly string[]).includes(String(p.type))
+        ? [
+            {
+              name: String(p.name),
+              type: p.type as ModelFieldType,
+              required: p.required === true,
+              ...(Array.isArray(p.options) ? { options: p.options.map(String).filter(Boolean) } : {}),
+            },
+          ]
         : [],
     );
-    if (!fields.length || fields.length !== properties.length)
-      return { text: 'Error: `properties` is a list of { name, type } with type string, number or boolean.' };
-    const defined = await options.defineModel!({ name, description: str(args.description), properties: fields });
+    if (fields.length !== properties.length)
+      return {
+        text:
+          'Error: `properties` is a list of { name, type } with type one of ' +
+          MODEL_FIELD_TYPES.slice(0, -1).join(', ') +
+          '.',
+      };
+    const select = fields.find((f) => f.type === 'select' && !f.options?.length);
+    if (select) return { text: 'Error: ' + select.name + ' is a select: give its `options`.' };
+    const linkArgs = Array.isArray(args.links) ? args.links : [];
+    const links = linkArgs.flatMap((l) =>
+      isObject(l) && str(l.name) && str(l.to) ? [{ name: str(l.name)!, to: str(l.to)!, many: l.many === true }] : [],
+    );
+    if (links.length !== linkArgs.length) return { text: 'Error: `links` is a list of { name, to, many? }.' };
+    const unknown = links.find((l) => l.to !== name && !entryOf(l.to));
+    if (unknown) return { text: unknownEntity(unknown.to) };
+    if (!fields.length && !links.length) return { text: 'Error: Give the kind at least one property or link.' };
+    const defined = await options.defineModel!({
+      name,
+      description: str(args.description),
+      properties: fields,
+      ...(links.length ? { links } : {}),
+    });
     return { text: `Defined ${defined}. Records of it can be made once the space has taken it in.` };
   };
 
@@ -770,9 +815,26 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
                     type: 'object',
                     properties: {
                       name: { type: 'string' },
-                      type: { type: 'string', enum: ['string', 'number', 'boolean'] },
+                      type: {
+                        type: 'string',
+                        enum: MODEL_FIELD_TYPES.slice(0, -1),
+                        description: 'paragraph is long text; link is a web address; select is one of `options`.',
+                      },
                       required: { type: 'boolean' },
+                      options: { type: 'array', items: { type: 'string' }, description: 'For a select.' },
                     },
+                    required: ['name', 'type'],
+                  },
+                },
+                links: {
+                  type: 'array',
+                  description:
+                    'Links to other kinds: { name: "location", to: "LocationBlock" } for where a record is, ' +
+                    '{ name: "photo", to: "ImageBlock" } for a picture, or a kind of this space. many for a list.',
+                  items: {
+                    type: 'object',
+                    properties: { name: { type: 'string' }, to: { type: 'string' }, many: { type: 'boolean' } },
+                    required: ['name', 'to'],
                   },
                 },
               },

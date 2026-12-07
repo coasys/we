@@ -35,4 +35,6 @@ export * from './session/ui';
 export * from './session/undo';
 export * from './space/dataToolset';
 export * from './space/themeCreate';
+export * from './space/flowToolset';
+export * from './space/policyToolset';
 export * from './toolsets';
