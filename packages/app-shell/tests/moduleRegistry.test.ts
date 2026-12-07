@@ -87,6 +87,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:leavePrompt',
       'core:safeModeBanner',
       'core:assistantCentred',
+      'core:assistantSpotlight',
       'core:sidebar',
       'core:templateEditor',
       'core:chromeRail',

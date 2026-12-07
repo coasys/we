@@ -467,6 +467,16 @@ export function registerCoreSlots(): void {
     node: { type: 'AssistantCentred' },
     order: 11,
   });
+  /*
+    The assistant's spotlight on part of the screen. Over the card above and every panel, since what
+    it lights up can be anywhere; below the top layer, where the safety prompts open.
+  */
+  slotRegistry.register({
+    id: 'core:assistantSpotlight',
+    anchor: 'overlay',
+    node: { type: 'AssistantSpotlight' },
+    order: 12,
+  });
   slotRegistry.register({ id: 'core:sidebar', anchor: 'dock-left', node: sidebar, order: 0 });
   slotRegistry.register({ id: 'core:templateEditor', anchor: 'dock-right', node: templateEditor, order: 0 });
   // The editor's panels, as docks — see `editorDocks.ts` for why they are not part of the node above.
