@@ -62,8 +62,10 @@ export interface BundlePages {
  * Look up a view by id.
  *
  * A bundle's page answers first, by its own id or — for `about` — as the brand's About page,
- * so every way the host offers "About" opens the app's own where it has one. Its id always carries
- * the bundle's (`coasys--about`), so it can never take one of the host's views.
+ * so every way the host offers "About" opens the app's own where it has one. A host view's id
+ * (`settings`, `profile`, …) always opens the host's view: the app in use may open its own pages by
+ * the bare ids it gave them (`specs`), so without this a page it named `settings` would take the
+ * host's Settings from every caller.
  *
  * Returns `null` for an id this build has no view for — which is the honest answer for `schema-tests`
  * in production, and the same answer an unknown id has always got. Otherwise an accessor, undefined
@@ -71,7 +73,9 @@ export interface BundlePages {
  * path becomes asynchronous.
  */
 export function resolveShellView(id: string, bundles: BundlePages = {}): Accessor<ShellViewEntry | undefined> | null {
-  const page = bundles.page?.(id === 'about' && bundles.aboutPage ? bundles.aboutPage : id);
+  const hostView = Object.hasOwn(shellViews, id) || Object.hasOwn(lazyShellViews, id);
+  const page =
+    id === 'about' && bundles.aboutPage ? bundles.page?.(bundles.aboutPage) : hostView ? undefined : bundles.page?.(id);
   if (page) return () => ({ schema: page, page: true });
   const eager = shellViews[id];
   if (eager) return () => eager;
