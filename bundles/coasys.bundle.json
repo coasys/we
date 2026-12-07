@@ -33695,7 +33695,7 @@
                   "code": "{\n  \"type\": \"https://example.org/tasks#Task\",\n  \"where\": { \"status\": { \"not\": \"done\" } },\n  \"order\": { \"createdAt\": \"desc\" },\n  \"limit\": 20,\n  \"include\": { \"assignee\": true }\n}"
                 },
                 {
-                  "label": "The same query, as SPARQL (the annex, simplified)",
+                  "label": "In SPARQL: the tasks, each with its assignee’s id (the annex, simplified; the included record is a second read)",
                   "language": "sparql",
                   "code": "SELECT ?r ?assignee WHERE {\n  ?r rdf:type/rdfs:subClassOf* tasks:Task .\n  OPTIONAL { ?r dcterms:created ?t }\n  OPTIONAL { ?r tasks:assignee ?assignee }\n  FILTER EXISTS {\n    ?r tasks:status ?s FILTER(?s != \"done\")\n  }\n}\nORDER BY (!BOUND(?t)) DESC(?t)\nLIMIT 20"
                 }
@@ -34071,7 +34071,7 @@
                 {
                   "label": "A declared write: a board and its columns",
                   "language": "json",
-                  "code": "{\n  \"description\":\n    \"A board, with a column for each one given.\",\n  \"params\": {\n    \"title\": { \"type\": \"string\", \"required\": true },\n    \"columns\": { \"type\": \"list\" }\n  },\n  \"steps\": [\n    { \"create\": {\n      \"as\": \"board\",\n      \"entity\": \"CollectionBlock\",\n      \"fields\": {\n        \"kind\": \"board\",\n        \"title\": { \"$\": \"title\" }\n      }\n    } },\n    { \"forEach\": {\n      \"in\": { \"$\": \"columns\" },\n      \"as\": \"col\",\n      \"steps\": [\n        { \"create\": {\n          \"as\": \"column\",\n          \"entity\": \"CollectionBlock\",\n          \"fields\": {\n            \"kind\": \"column\",\n            \"title\": { \"$\": \"col.title\" }\n          }\n        } },\n        { \"link\": {\n          \"entity\": \"CollectionBlock\",\n          \"id\": { \"$\": \"board.id\" },\n          \"relation\": \"children\",\n          \"target\": { \"$\": \"column.id\" }\n        } }\n      ]\n    } }\n  ],\n  \"returns\": { \"$\": \"board.id\" }\n}"
+                  "code": "{\n  \"description\":\n    \"A board, with a column for each one given.\",\n  \"params\": {\n    \"title\": { \"type\": \"string\", \"required\": true },\n    \"columns\": {\n      \"type\": \"list\",\n      \"description\": \"Each { key, title }\"\n    }\n  },\n  \"steps\": [\n    { \"create\": {\n      \"as\": \"board\",\n      \"entity\": \"CollectionBlock\",\n      \"fields\": {\n        \"kind\": \"board\",\n        \"title\": { \"$\": \"title\" }\n      }\n    } },\n    { \"forEach\": {\n      \"in\": { \"$\": \"columns\" },\n      \"as\": \"col\",\n      \"key\": { \"$\": \"col.key\" },\n      \"steps\": [\n        { \"create\": {\n          \"as\": \"column\",\n          \"entity\": \"CollectionBlock\",\n          \"fields\": {\n            \"kind\": \"column\",\n            \"title\": { \"$\": \"col.title\" }\n          }\n        } },\n        { \"link\": {\n          \"entity\": \"CollectionBlock\",\n          \"id\": { \"$\": \"board.id\" },\n          \"relation\": \"children\",\n          \"target\": { \"$\": \"column.id\" }\n        } }\n      ]\n    } }\n  ],\n  \"returns\": { \"$\": \"board.id\" }\n}"
                 }
               ],
               "why": "Today in Operations, which every engine would have to follow. Proposed, WE's own.",
@@ -34756,9 +34756,9 @@
               "ends": [],
               "examples": [
                 {
-                  "label": "An expression URL, resolved by the client",
+                  "label": "An expression URL, read through the client: nothing resolves it inside fetch() yet",
                   "language": "typescript",
-                  "code": "// <language address>://<expression address>\nconst url = await ad4m.expression.create(\n  { text: \"My first post!\" },\n  \"QmSocialApp123\" // the language's hash\n);\n\nconst expression = await ad4m.expression.get(\n  \"QmSocialApp123://post789\"\n);\nexpression.proof.valid; // checked on the way in"
+                  "code": "// <language address>://<expression address>\nconst url = await ad4m.expression.create(\n  { text: \"My first post!\" },\n  \"QmSocialApp123\" // the language's hash\n);\n\nconst expression = await ad4m.expression.get(url);\nexpression.proof.valid; // checked on the way in"
                 }
               ],
               "why": "",
@@ -36976,6 +36976,8 @@
                                       "props": {
                                         "variant": "ghost",
                                         "size": "sm",
+                                        "square": true,
+                                        "label": "Close",
                                         "onClick": { "$setLocal": "selected", "value": "" }
                                       },
                                       "children": [{ "type": "we-icon", "props": { "name": "x" } }]

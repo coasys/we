@@ -604,7 +604,13 @@ const panel: SchemaNode = {
                 },
                 {
                   type: 'we-button',
-                  props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'selected', value: '' } },
+                  props: {
+                    variant: 'ghost',
+                    size: 'sm',
+                    square: true,
+                    label: 'Close',
+                    onClick: { $setLocal: 'selected', value: '' },
+                  },
                   children: [{ type: 'we-icon', props: { name: 'x' } }],
                 },
               ],

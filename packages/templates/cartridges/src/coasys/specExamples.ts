@@ -84,7 +84,8 @@ export const SPEC_EXAMPLES: Record<string, SpecExample[]> = {
 }`,
     },
     {
-      label: 'What it means, in SPARQL (the annex, simplified)',
+      label:
+        'In SPARQL: the tasks, each with its assignee’s id (the annex, simplified; the included record is a second read)',
       language: 'sparql',
       code: `SELECT ?r ?assignee WHERE {
   ?r rdf:type/rdfs:subClassOf* tasks:Task .
@@ -107,7 +108,10 @@ LIMIT 20`,
     "A board, with a column for each one given.",
   "params": {
     "title": { "type": "string", "required": true },
-    "columns": { "type": "list" }
+    "columns": {
+      "type": "list",
+      "description": "Each { key, title }"
+    }
   },
   "steps": [
     { "create": {
@@ -121,6 +125,7 @@ LIMIT 20`,
     { "forEach": {
       "in": { "$": "columns" },
       "as": "col",
+      "key": { "$": "col.key" },
       "steps": [
         { "create": {
           "as": "column",
@@ -363,7 +368,8 @@ export const CARD_EXAMPLES: Record<string, SpecExample[]> = {
 }`,
     },
     {
-      label: 'The same query, as SPARQL (the annex, simplified)',
+      label:
+        'In SPARQL: the tasks, each with its assignee’s id (the annex, simplified; the included record is a second read)',
       language: 'sparql',
       code: `SELECT ?r ?assignee WHERE {
   ?r rdf:type/rdfs:subClassOf* tasks:Task .
@@ -979,7 +985,7 @@ await Recipe.register(perspective);`,
   ],
   'p:coasys:08': [
     {
-      label: 'An expression URL, resolved by the client',
+      label: 'An expression URL, read through the client: nothing resolves it inside fetch() yet',
       language: 'typescript',
       // From the ad4m repository: docs-src/pages/expressions.mdx:85
       code: `// <language address>://<expression address>
@@ -988,9 +994,7 @@ const url = await ad4m.expression.create(
   "QmSocialApp123" // the language's hash
 );
 
-const expression = await ad4m.expression.get(
-  "QmSocialApp123://post789"
-);
+const expression = await ad4m.expression.get(url);
 expression.proof.valid; // checked on the way in`,
     },
   ],
