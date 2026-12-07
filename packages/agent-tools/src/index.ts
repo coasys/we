@@ -29,5 +29,7 @@ export * from './records/template/templateSession';
 export * from './records/template/templateToolset';
 export * from './records/theme/themeToolset';
 export * from './session/show';
+export * from './session/ui';
 export * from './space/dataToolset';
+export * from './space/themeCreate';
 export * from './toolsets';

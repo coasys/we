@@ -20,8 +20,11 @@ import {
   type SessionToolset,
 } from '../core/conversation';
 import { templateToolset } from '../records/template/templateToolset';
+import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
+import { createUiToolset, type UiToolsetOptions } from '../session/ui';
 import { createDataToolset, type DataToolsetOptions } from '../space/dataToolset';
+import { createThemeCreateToolset, THEME_CREATE, type ThemeCreateOptions } from '../space/themeCreate';
 
 /**
  * How many times the assistant may call the model for one request. Building a space is many small
@@ -63,9 +66,31 @@ export interface AssistantToolsetOptions {
   records?: RecordHost;
   /** Who writes go out as, recorded in what the record toolsets write. */
   author?: string;
-  /** Tools only the person's screen carries out (`ui_invoke`, `point_at`, `offer_choices`). */
+  /** Making a theme for the space — the host's work. Absent, or not `may.theme`: not offered. */
+  themes?: ThemeCreateOptions;
+  /** What the assistant may do on the person's screen (`ui_invoke`). Absent: not offered. */
+  ui?: UiToolsetOptions;
+  /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
+  /**
+   * The space is being set up: it is new, and the person is building it. Building steps then go
+   * ahead without asking — a new view in the space, a kind of record, a look of its own — since
+   * building the space is what was asked for. A delete still asks, and so does anything that
+   * speaks for the person (a vote).
+   */
+  setup?: boolean;
+}
+
+/** The tools that build, whose question is skipped while a space is being set up. */
+const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', THEME_CREATE]);
+
+/** A toolset with the building tools' questions taken away. */
+function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
+  return {
+    tools: toolset.tools.map((tool) => (BUILDING.has(tool.name) ? { ...tool, confirm: undefined } : tool)),
+    call: (name, args) => toolset.call(name, args),
+  };
 }
 
 /** The tools the assistant is given, leaving out what the person may not change. */
@@ -77,8 +102,10 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
     if (may.template) toolsets.push(bindRecordToolset(templateToolset, options.records, { author: options.author }));
     if (may.theme) toolsets.push(bindRecordToolset(themeToolset, options.records, { author: options.author }));
   }
+  if (may.theme && options.themes) toolsets.push(createThemeCreateToolset(options.themes));
+  if (options.ui) toolsets.push(createUiToolset(options.ui));
   toolsets.push(...(options.session ?? []));
-  return toolsets;
+  return options.setup ? toolsets.map(withoutBuildingQuestions) : toolsets;
 }
 
 /** What the assistant is told about itself, the space, and how to work. */
@@ -114,7 +141,7 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
         : '- It has no template of its own to change.',
       space.themeRecordId
         ? `- Its look is the Theme record \`${space.themeRecordId}\` (\`theme_read\`, \`theme_update\`).`
-        : '- Its look comes from a built-in theme.',
+        : '- Its look comes from a built-in theme. For a look of its own, make one with `theme_create`, then change it.',
       '- Its records: `describe_space` says what kinds there are; `find_records` and `read_record` read them; ' +
         '`create_record` adds one; `define_model` adds a new kind.',
       space.isNew
@@ -149,7 +176,7 @@ export function runAssistant(options: AssistantRunOptions): Promise<AgentConvers
     converse: options.converse,
     system: assistantSystemPrompt(options.space),
     turns: options.turns,
-    toolsets: assistantToolsets(options),
+    toolsets: assistantToolsets({ ...options, setup: options.setup ?? options.space.isNew }),
     mayWrite: true,
     confirm: options.confirm,
     signal: options.signal,

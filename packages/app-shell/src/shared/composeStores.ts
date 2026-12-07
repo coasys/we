@@ -26,6 +26,7 @@ import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
+import { assistantScreenActions } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
@@ -355,7 +356,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         const at = templateStore.storedAt(templateStore.currentTemplate);
         return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
       },
-      themeRecordId: () => undefined,
+      // The space's own theme, where its default is one kept in the space.
+      themeRecordId: () => {
+        const id = spaceStore.spaceDefaultThemeId();
+        return id && themeStore.spaceThemes().some((t) => t.id === id) ? id : undefined;
+      },
       /*
         New: the space is on the copy of a template its starter gave it, and nobody has changed that
         copy yet. The assistant's first change to it is what moves the panel aside.
@@ -376,6 +381,26 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     defineModel: (definition) => shapeStore.defineModel(definition),
     may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
     openRecordRef: (ref) => void spaceStore.openRecordRef(ref),
+    createTheme: async ({ name, icon, from }) => {
+      const id = await themeStore.createTheme(
+        name,
+        icon ?? 'paint-bucket',
+        from ?? themeStore.currentThemeId(),
+        'space',
+      );
+      const space = spaceStore.currentSpace();
+      const ds = datasetStore.currentDataset();
+      const me = sessionStore.me()?.did;
+      if (id && space && ds && me) {
+        await operations.invoke(
+          'core.setSpaceDefaultTheme',
+          { space: space.id, theme: id },
+          { dataset: ds.handle, invoker: me },
+        );
+      }
+      return id;
+    },
+    ui: assistantScreenActions({ shellStore, editorStore, spaceStore }),
   });
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
