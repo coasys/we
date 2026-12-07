@@ -192,6 +192,14 @@ export function buildContentSecurityPolicy({ host = 'web', dev = false, seed = {
       'ws://localhost:*',
       'http://127.0.0.1:*',
       'ws://127.0.0.1:*',
+      /*
+        A manually entered endpoint can name the IPv6 loopback literally — `http://[::1]:11434`
+        instead of `http://localhost:11434` resolves to the same server and is refused without
+        this. WE's own probe of a device goes to `localhost` (the browser resolves it to ::1
+        itself), which needs no entry here.
+      */
+      'http://[::1]:*',
+      'ws://[::1]:*',
       'http://*.tiles.virtualearth.net',
       host === 'tauri' ? ['ipc:', 'http://ipc.localhost'] : [],
       // A Tauri dev server can be reached on a LAN address, and its HMR socket with it.
