@@ -70,10 +70,10 @@ same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
 **The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
 Picking a row records it with the shell (a server's address, or none for this computer), and resuming
-records nothing, so a server chosen in Settings survives the reload. Every row has the one connector:
-it brings this computer's executor up, then signs in to the recorded server with this computer's
-device key. A server that will not let this computer in leaves the session on this computer, and
-Settings → Devices says why.
+records nothing, so a server chosen in Settings survives the reload. A row picked offline is still
+recorded when it is handed off later. Every row has the one connector: it brings this computer's
+executor up, then signs in to the recorded server with this computer's device key. A server that will
+not let this computer in leaves the session on this computer, and Settings → Devices says why.
 
 ## How it Works
 

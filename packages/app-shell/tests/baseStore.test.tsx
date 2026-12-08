@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   BaseConnection,
   BaseExecutorState,
+  BaseHandOff,
   BaseHost,
   BaseIdentitySource,
   BaseIdentityStep,
@@ -120,6 +121,7 @@ afterEach(() => {
 
 function make(h: BaseHost, options: Partial<BaseStoreOptions> & { platform?: TestPlatform } = {}) {
   const handedOff: BaseConnection[] = [];
+  const hows: BaseHandOff[] = [];
   const platform = options.platform ?? createTestPlatform();
   let store!: BaseStore;
   createRoot((d) => {
@@ -127,13 +129,16 @@ function make(h: BaseHost, options: Partial<BaseStoreOptions> & { platform?: Tes
     store = createBaseStore(h, {
       reactivity: solidReactivity,
       brand: { name: 'Test', mark: '' },
-      onHandOff: async (c) => void handedOff.push(c),
+      onHandOff: async (c, how) => {
+        handedOff.push(c);
+        hows.push(how);
+      },
       identityRetryMs: 1,
       ...options,
       platform,
     });
   });
-  return { store, handedOff, platform };
+  return { store, handedOff, hows, platform };
 }
 
 describe('baseStore, the order of things', () => {
@@ -457,6 +462,100 @@ describe('baseStore, the connection', () => {
     expect(platform.listeners('online')).toBe(1);
     dispose?.();
     expect(platform.listeners('online')).toBe(0);
+  });
+
+  /*
+    A pick made with no network is handed off later, by coming back online or by "Try again". That
+    hand-off still carries the person's choice: without it the desktop records nothing, and the session
+    opens on whichever server was recorded before.
+  */
+  for (const [later, go] of [
+    ['coming back online', (_: BaseStore, platform: TestPlatform) => platform.emit('online', new Event('online'))],
+    ['"Try again"', (store: BaseStore) => void store.retry()],
+  ] as const) {
+    it(`hands off a place picked offline as chosen, on ${later}, and only once`, async () => {
+      let online = false;
+      const { store, handedOff, hows, platform } = make(host({ online: () => online }));
+      await until(() => store.stage() === 'connect');
+      await store.choose('server:a');
+      expect(store.stage()).toBe('offline');
+      expect(handedOff).toEqual([]);
+
+      online = true;
+      go(store, platform);
+      await until(() => store.stage() === 'session');
+      expect(handedOff).toEqual([SERVER]);
+      expect(hows).toEqual([{ chosen: true }]);
+
+      // The pick has been handed off: reaching the same place again is not choosing it again.
+      store.handBack("Can't reach Test server.");
+      await store.retry();
+      expect(hows).toEqual([{ chosen: true }, {}]);
+    });
+  }
+
+  it('resumes a place after a reload without calling it chosen', async () => {
+    const first = make(host());
+    await until(() => first.store.stage() === 'connect');
+    await first.store.choose('server:a');
+    expect(first.hows).toEqual([{ chosen: true }]);
+    dispose?.();
+
+    const again = make(host(), { platform: first.platform });
+    await until(() => again.store.stage() === 'session');
+    expect(again.handedOff).toEqual([SERVER]);
+    expect(again.hows).toEqual([{}]);
+  });
+
+  it('keeps a pick made offline through a reload, until it is handed off', async () => {
+    const first = make(host({ online: () => false }));
+    await until(() => first.store.stage() === 'connect');
+    await first.store.choose('server:a');
+    dispose?.();
+
+    // Reopened still offline: nothing is handed off, and the pick is not used up.
+    const still = make(host({ online: () => false }), { platform: first.platform });
+    await until(() => still.store.stage() === 'offline');
+    expect(still.handedOff).toEqual([]);
+    dispose?.();
+
+    const back = make(host(), { platform: first.platform });
+    await until(() => back.store.stage() === 'session');
+    expect(back.handedOff).toEqual([SERVER]);
+    expect(back.hows).toEqual([{ chosen: true }]);
+    dispose?.();
+
+    const after = make(host(), { platform: first.platform });
+    await until(() => after.store.stage() === 'session');
+    expect(after.hows).toEqual([{}]);
+  });
+
+  it('keeps a pick whose hand-off failed for "Try again"', async () => {
+    const hows: BaseHandOff[] = [];
+    const { store } = make(host({ isUnreachable: () => true }), {
+      onHandOff: async (_, how) => {
+        hows.push(how);
+        if (hows.length === 1) throw new Error('Failed to fetch');
+      },
+    });
+    await until(() => store.stage() === 'connect');
+    await store.choose('server:a');
+    expect(store.stage()).toBe('offline');
+    await store.retry();
+    expect(store.stage()).toBe('session');
+    expect(hows).toEqual([{ chosen: true }, { chosen: true }]);
+  });
+
+  it('drops a pick whose place is gone, rather than calling another one chosen', async () => {
+    const first = make(host({ online: () => false }));
+    await until(() => first.store.stage() === 'connect');
+    await first.store.choose('server:a');
+    dispose?.();
+
+    const without = make(host({ connections: async () => [HERE] }), { platform: first.platform, takeFirst: true });
+    await until(() => without.store.stage() === 'session');
+    expect(without.handedOff).toEqual([HERE]);
+    expect(without.hows).toEqual([{}]);
   });
 
   it('says so for a place no longer offered', async () => {
