@@ -39,19 +39,19 @@ function conditionsFor(tree: unknown, words: string): string[] {
 }
 
 describe('the space’s template list', () => {
-  it('offers neither Apply nor Set as default on a section, and the way to Sections instead', () => {
+  it('offers neither Apply nor Set as default on a section, and the way to Views instead', () => {
     const tree = installedList({ ...options, sectionWhen: "template.role == 'view'" });
     for (const words of ['Apply', 'Set as default']) {
       const [condition] = conditionsFor(tree, words);
       // Negated, whatever parentheses `expr` adds around what it splices in.
       expect(condition).toMatch(/!\(+template\.role == 'view'\)+/);
     }
-    expect(conditionsFor(tree, 'Sections')).toEqual(["shell && (template.role == 'view')"]);
+    expect(conditionsFor(tree, 'Views')).toEqual(["shell && (template.role == 'view')"]);
   });
 
   it('is unchanged for a list with no sections in it, such as themes', () => {
     const tree = installedList(options);
     expect(conditionsFor(tree, 'Apply')[0]).not.toContain('!(');
-    expect(conditionsFor(tree, 'Sections')).toEqual([]);
+    expect(conditionsFor(tree, 'Views')).toEqual([]);
   });
 });

@@ -376,14 +376,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     empty.mockRestore();
   });
 
-  it('does not judge a write to a dataset not known to be a space when its record cannot be read', async () => {
+  it('refuses a write to a dataset whose own record cannot be read, since it may be a space', async () => {
     const built = await build();
     const { h } = built;
     await enter(built, 'ds-p');
     const handle = (await h.datasets.get('ds-x')).handle;
     const failing = failRead('Space');
-    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
     failing.mockRestore();
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
   });
 
   it('forgets the last space’s roles on leaving it', async () => {

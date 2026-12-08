@@ -79,8 +79,6 @@ contextBridge.exposeInMainWorld('electron', {
       }
       return () => openSettingsListeners.delete(listener);
     },
-    // The WE password, where no keyring could be used: sent once, from the host's own field.
-    password: (password) => ipcRenderer.invoke('executor-agent-password', password),
   },
 
   // Every download in the app: the main process asks where, and writes it. See `save-file` in main.js.
@@ -88,8 +86,9 @@ contextBridge.exposeInMainWorld('electron', {
 
   /*
     The custody sidecar: open its window on a change to the identity, which resolves with how the
-    change ended, and read its public state. No word, passphrase or key comes this way. Absent on
-    Windows, where there is no custody service.
+    change ended, read its public state, and have it delete the master key of an identity this
+    computer left. No word, passphrase or key comes this way. Absent on Windows, where there is no
+    custody service.
   */
   custody:
     process.platform === 'win32'
@@ -97,5 +96,6 @@ contextBridge.exposeInMainWorld('electron', {
       : {
           open: (step) => ipcRenderer.invoke('identity-open', step),
           publicState: () => ipcRenderer.invoke('identity-public-state'),
+          forgetUnlinked: () => ipcRenderer.invoke('identity-forget-unlinked'),
         },
 });

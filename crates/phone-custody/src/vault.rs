@@ -46,9 +46,9 @@
 //! and written in the same step, so every handle answers one id, kept beside the master keys and
 //! never dropped. The rules are WE's desktop vault's (`crates/custody/src/vault.rs`): the
 //! kept key never goes back a generation (a store or promote under a higher kept index answers
-//! `AlreadyNewer`), a forget is a compare-and-delete (on the index, or on the epoch), and the
-//! epoch moves on every successful store, promote and forget, a same-index re-store included,
-//! never otherwise. An epoch is a counter, never a digest: the file's **incarnation** (drawn at
+//! `AlreadyNewer`), a forget is a compare-and-delete on the epoch, and the epoch moves on every
+//! successful store, promote and forget, a same-index re-store included, and when a removal is
+//! reserved, never otherwise. An epoch is a counter, never a digest: the file's **incarnation** (drawn at
 //! random when the file is first made) in the high 32 bits and the identity's count of changes
 //! in the low, so a file made again does not answer an epoch a removal read before the loss,
 //! except by a 1 in 2³² draw.
@@ -87,7 +87,7 @@ use ad4m_identity_client::{
     VaultError, VaultId,
 };
 use ad4m_identity_core::build::Signer;
-use ad4m_identity_core::record::Seen;
+use ad4m_identity_core::record::{HolderFact, Seen};
 use ad4m_identity_core::{event_hash, Event};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -281,6 +281,15 @@ struct MasterFile {
     /// (`identity::rejoin`). Absent in a file that has none.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     chosen: BTreeSet<String>,
+    /// This file was started again after a written one was lost, and the person has chosen no
+    /// identity since: `chosen` does not say what was chosen here before
+    /// ([`PhoneVault::chosen_for_restore`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    choices_lost: bool,
+    /// Each identity's proven holder fact for its kept key ([`Vault::holder_fact`]): signatures
+    /// and public values, no secret. Absent in a file that has kept none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    facts: Vec<HolderFact>,
 }
 
 /// This vault's id for one identity.
@@ -498,6 +507,21 @@ impl MasterFile {
         self.kept.iter().find(|k| k.scid == scid)
     }
 
+    /// Makes `item` its identity's kept key, in this copy of the file, and moves the epoch, which
+    /// is answered. Every install moves it, a same-index one too: a forget that read the epoch
+    /// before a duplicate delivery must not remove what that delivery just kept. A key at another
+    /// index than the one kept before takes no holder fact with it.
+    fn install(&mut self, item: Item, noted: &[String]) -> Result<u64, VaultError> {
+        let scid = item.scid.clone();
+        if self.kept(&scid).map(|k| k.index) != Some(item.index) {
+            self.facts.retain(|f| f.scid != scid);
+        }
+        self.kept.retain(|k| k.scid != scid);
+        self.kept.push(item);
+        self.bump_epoch(&scid, noted)?;
+        self.epoch(&scid, noted)
+    }
+
     /// `scid`'s epoch: the entry's count under the file's incarnation, or the incarnation
     /// alone where no entry was ever made. An entry the folder noted and that is missing was
     /// lost: an error, never counted again from nothing.
@@ -665,6 +689,7 @@ impl PhoneVault {
         let mut held = self.held(false)?;
         let mut next = held.file.clone();
         next.chosen.insert(scid.to_string());
+        next.choices_lost = false;
         next.incepts.clear();
         if next == held.file {
             return Ok(());
@@ -684,17 +709,12 @@ impl PhoneVault {
     }
 
     /// [`chosen`](Self::chosen) as a restore reads it before it has the words: a restore is the
-    /// way back from a lost `master-keys.json`. `None` when that file was written and is gone:
-    /// what the person chose here before cannot be read. Writes nothing.
+    /// way back from a lost `master-keys.json`. `None` when that file was written and is gone, or
+    /// was started again since with no identity chosen yet (a restore that stopped before its
+    /// choice): what the person chose here before cannot be read. Writes nothing.
     pub(crate) fn chosen_for_restore(&self) -> Result<Option<Vec<String>>, VaultError> {
         let held = self.held(true)?;
-        let there = self
-            .dir
-            .join(MASTER_FILE_NAME)
-            .try_exists()
-            .map_err(unavailable)?;
-        let readable = there || !held.marker.written;
-        Ok(readable.then(|| held.file.chosen.iter().cloned().collect()))
+        Ok((!held.file.choices_lost).then(|| held.file.chosen.iter().cloned().collect()))
     }
 
     /// The gate this vault's pending incepts are published through.
@@ -819,7 +839,9 @@ impl PhoneVault {
                 if marker.written && !recovering {
                     return Err(lost_file());
                 }
-                Ok((MasterFile::fresh(), false))
+                let mut fresh = MasterFile::fresh();
+                fresh.choices_lost = marker.written;
+                Ok((fresh, false))
             }
             Err(e) => Err(unavailable(e)),
         }
@@ -974,26 +996,21 @@ impl PhoneVault {
         Ok(epoch)
     }
 
-    /// The compare-and-delete behind [`Vault::forget_master`] and [`Vault::forget_master_at`],
-    /// under the lock: the kept key is removed, and its epoch moved in the same write, only while
-    /// `unchanged(file, kept index)` holds; otherwise it is left and named.
-    fn forget_kept(
-        &self,
-        scid: &str,
-        unchanged: impl FnOnce(&MasterFile, &[String], u32) -> Result<bool, VaultError>,
-    ) -> Result<Forgot, VaultError> {
-        let mut held = self.held(false)?;
-        let Some(kept) = self.kept_index_held(&held.file, scid)? else {
-            return Ok(Forgot::Forgot);
+    /// Refuses [`VaultError::StagedNewer`] where `file` stages a later key of `scid` than
+    /// `index`. An entry its tag does not vouch for is no staged key, and is replaced.
+    fn check_stage(&self, file: &MasterFile, scid: &str, index: u32) -> Result<(), VaultError> {
+        let Some(item) = file
+            .staged
+            .iter()
+            .find(|k| k.scid == scid && k.index > index)
+        else {
+            return Ok(());
         };
-        if !unchanged(&held.file, &held.marker.epochs, kept)? {
-            return Ok(Forgot::Kept(kept));
+        match self.verify(Kind::Staged, item) {
+            Ok(()) => Err(VaultError::StagedNewer { staged: item.index }),
+            Err(VaultError::Tampered) => Ok(()),
+            Err(e) => Err(e),
         }
-        let mut next = held.file.clone();
-        next.kept.retain(|k| k.scid != scid);
-        next.bump_epoch(scid, &held.marker.epochs)?;
-        self.save(&mut held, next)?;
-        Ok(Forgot::Forgot)
     }
 
     /// The seed of `item` after one prompt, checked against the key its tag covers.
@@ -1052,13 +1069,9 @@ impl Vault for PhoneVault {
             }
         }
         let mut next = held.file.clone();
-        next.kept.retain(|k| k.scid != scid);
-        next.kept.push(item);
-        // Every store moves it, a same-index re-store too: a forget that read the epoch before
-        // a duplicate delivery must not remove what that delivery just kept.
-        next.bump_epoch(scid, &held.marker.epochs)?;
+        let epoch = next.install(item, &held.marker.epochs)?;
         self.save(&mut held, next)?;
-        Ok(Stored::Stored)
+        Ok(Stored::Stored { epoch })
     }
 
     fn master_index(&self, scid: &str) -> Result<Option<u32>, VaultError> {
@@ -1088,6 +1101,8 @@ impl Vault for PhoneVault {
         secret: Secret<[u8; 32]>,
         owner: &StageToken,
     ) -> Result<(), VaultError> {
+        // Checked before the prompt, and again under the lock, as a store is.
+        self.check_stage(&self.held(false)?.file, scid, index)?;
         let item = self.seal_item(
             Kind::Staged,
             scid,
@@ -1097,6 +1112,7 @@ impl Vault for PhoneVault {
             PROMPT_STAGE,
         )?;
         let mut held = self.held(false)?;
+        self.check_stage(&held.file, scid, index)?;
         let mut next = held.file.clone();
         next.staged.retain(|k| k.scid != scid);
         next.staged.push(item);
@@ -1153,11 +1169,9 @@ impl Vault for PhoneVault {
         let mut next = held.file.clone();
         next.staged
             .retain(|k| !(k.scid == scid && k.index == index));
-        next.kept.retain(|k| k.scid != scid);
-        next.kept.push(kept);
-        next.bump_epoch(scid, &held.marker.epochs)?;
+        let epoch = next.install(kept, &held.marker.epochs)?;
         self.save(&mut held, next)?;
-        Ok(Stored::Stored)
+        Ok(Stored::Stored { epoch })
     }
 
     fn discard_staged(
@@ -1181,12 +1195,6 @@ impl Vault for PhoneVault {
         self.save(&mut held, next)
     }
 
-    /// A compare-and-delete on the index: a kept key at another index is left and named. A
-    /// staged key stays.
-    fn forget_master(&self, scid: &str, index: u32) -> Result<Forgot, VaultError> {
-        self.forget_kept(scid, |_, _, kept| Ok(kept == index))
-    }
-
     /// The counter in the file, read under the lock every operation takes; no prompt. An entry
     /// the folder noted and lost is an error, never 0 again ([`MasterFile::epoch`]).
     fn custody_epoch(&self, scid: &str) -> Result<u64, VaultError> {
@@ -1194,12 +1202,61 @@ impl Vault for PhoneVault {
         held.file.epoch(scid, &held.marker.epochs)
     }
 
+    /// The epoch alone moves, in one write under the lock.
+    fn reserve_removal(&self, scid: &str) -> Result<u64, VaultError> {
+        let mut held = self.held(false)?;
+        let mut next = held.file.clone();
+        next.bump_epoch(scid, &held.marker.epochs)?;
+        let epoch = next.epoch(scid, &held.marker.epochs)?;
+        self.save(&mut held, next)?;
+        Ok(epoch)
+    }
+
     /// A compare-and-delete on the custody epoch: a key kept since the caller read it (at any
-    /// index, the same key delivered again included) moved it, and is left and named.
+    /// index, the same key delivered again included) moved it, and is left and named. The holder
+    /// fact and the move of the epoch go in the same write. A staged key stays.
     fn forget_master_at(&self, scid: &str, epoch: u64) -> Result<Forgot, VaultError> {
-        self.forget_kept(scid, |file, noted, _| {
-            file.epoch(scid, noted).map(|now| now == epoch)
-        })
+        let mut held = self.held(false)?;
+        let Some(kept) = self.kept_index_held(&held.file, scid)? else {
+            return Ok(Forgot::Forgot);
+        };
+        if held.file.epoch(scid, &held.marker.epochs)? != epoch {
+            return Ok(Forgot::Kept(kept));
+        }
+        let mut next = held.file.clone();
+        next.kept.retain(|k| k.scid != scid);
+        next.facts.retain(|f| f.scid != scid);
+        next.bump_epoch(scid, &held.marker.epochs)?;
+        self.save(&mut held, next)?;
+        Ok(Forgot::Forgot)
+    }
+
+    fn keep_holder_fact(&self, fact: &HolderFact, epoch: u64) -> Result<bool, VaultError> {
+        let mut held = self.held(false)?;
+        if held.file.epoch(&fact.scid, &held.marker.epochs)? != epoch {
+            return Ok(false);
+        }
+        let kept = self.kept_index_held(&held.file, &fact.scid)?;
+        if kept.is_none() || fact.master_index != kept {
+            return Ok(false);
+        }
+        let mut next = held.file.clone();
+        next.facts.retain(|f| f.scid != fact.scid);
+        next.facts.push(fact.clone());
+        self.save(&mut held, next)?;
+        Ok(true)
+    }
+
+    /// Only beside the key it names: none where the vault keeps no key it can vouch for.
+    fn holder_fact(&self, scid: &str) -> Result<Option<HolderFact>, VaultError> {
+        let kept = self.master_index(scid)?;
+        let held = self.held(false)?;
+        Ok(held
+            .file
+            .facts
+            .iter()
+            .find(|f| f.scid == scid && kept.is_some() && f.master_index == kept)
+            .cloned())
     }
 
     fn unlock(&self, scid: &str, why: MasterUse, now: u64) -> Result<Unlocked, VaultError> {
@@ -1687,10 +1744,95 @@ mod tests {
             signer.signer(0).unwrap().key(),
             KeySigner::new(&[4; 32], 1).key()
         );
-        assert_eq!(again.forget_master("scid1", 0).unwrap(), Forgot::Kept(1));
-        assert_eq!(again.forget_master("scid1", 1).unwrap(), Forgot::Forgot);
+        let epoch = again.custody_epoch("scid1").unwrap();
+        assert_eq!(
+            again.forget_master_at("scid1", epoch - 1).unwrap(),
+            Forgot::Kept(1)
+        );
+        assert_eq!(
+            again.forget_master_at("scid1", epoch).unwrap(),
+            Forgot::Forgot
+        );
         assert_eq!(vault(dir.path()).master_index("scid1").unwrap(), None);
-        assert_eq!(again.forget_master("scid1", 1).unwrap(), Forgot::Forgot);
+        assert_eq!(
+            again.forget_master_at("scid1", epoch).unwrap(),
+            Forgot::Forgot
+        );
+    }
+
+    fn fact(index: u32, n: u64) -> HolderFact {
+        HolderFact::unsigned("scid1", "d1", Some((index, VaultId([2; 16]))), n)
+    }
+
+    // The proven fact stays beside the key it names, and only that one: through another handle and
+    // a re-store of the same index, and gone with a forget or a key at another index.
+    #[test]
+    fn a_holder_fact_is_kept_only_beside_its_own_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        let store = |index| match v
+            .store_master("scid1", index, Secret::new([3; 32]))
+            .unwrap()
+        {
+            Stored::Stored { epoch } => epoch,
+            newer => panic!("{newer:?}"),
+        };
+        assert!(!v.keep_holder_fact(&fact(0, 1), 0).unwrap());
+        let epoch = store(0);
+        assert_eq!(v.custody_epoch("scid1").unwrap(), epoch);
+        assert!(!v.keep_holder_fact(&fact(1, 1), epoch).unwrap());
+        assert!(!v.keep_holder_fact(&fact(0, 1), epoch - 1).unwrap());
+        assert_eq!(v.holder_fact("scid1").unwrap(), None);
+        assert!(v.keep_holder_fact(&fact(0, 1), epoch).unwrap());
+        assert_eq!(
+            vault(dir.path()).holder_fact("scid1").unwrap(),
+            Some(fact(0, 1))
+        );
+
+        store(0);
+        assert_eq!(v.holder_fact("scid1").unwrap(), Some(fact(0, 1)));
+        let epoch = store(1);
+        assert_eq!(v.holder_fact("scid1").unwrap(), None);
+        assert!(v.keep_holder_fact(&fact(1, 2), epoch).unwrap());
+        assert_eq!(v.forget_master_at("scid1", epoch).unwrap(), Forgot::Forgot);
+        assert_eq!(v.holder_fact("scid1").unwrap(), None);
+        assert_eq!(read(dir.path())["facts"], serde_json::Value::Null);
+    }
+
+    // A removal moves the epoch and nothing else, so a proof or a forget begun before it stops.
+    #[test]
+    fn a_reserved_removal_moves_only_the_epoch() {
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        v.store_master("scid1", 0, Secret::new([3; 32])).unwrap();
+        let before = v.custody_epoch("scid1").unwrap();
+        let reserved = v.reserve_removal("scid1").unwrap();
+        assert!(reserved > before);
+        assert_eq!(vault(dir.path()).custody_epoch("scid1").unwrap(), reserved);
+        assert!(!v.keep_holder_fact(&fact(0, 1), before).unwrap());
+        assert_eq!(
+            v.forget_master_at("scid1", before).unwrap(),
+            Forgot::Kept(0)
+        );
+        assert_eq!(v.master_index("scid1").unwrap(), Some(0));
+    }
+
+    // A later staged key is never replaced by an earlier one, which costs no prompt to learn.
+    #[test]
+    fn a_stage_does_not_replace_a_later_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        let owner = StageToken([1; 16]);
+        v.stage_master("scid1", 2, Secret::new([3; 32]), &owner)
+            .unwrap();
+        assert_eq!(
+            v.stage_master("scid1", 1, Secret::new([4; 32]), &owner),
+            Err(VaultError::StagedNewer { staged: 2 })
+        );
+        assert_eq!(v.staged_index("scid1").unwrap(), Some(2));
+        v.stage_master("scid1", 3, Secret::new([5; 32]), &owner)
+            .unwrap();
+        assert_eq!(v.staged_index("scid1").unwrap(), Some(3));
     }
 
     // The kept key never goes back a generation: a lower store changes nothing (and costs no
@@ -1701,7 +1843,9 @@ mod tests {
         let v = vault(dir.path());
         assert_eq!(
             v.store_master("scid1", 2, Secret::new([3; 32])).unwrap(),
-            Stored::Stored
+            Stored::Stored {
+                epoch: v.custody_epoch("scid1").unwrap()
+            }
         );
         let epoch = v.custody_epoch("scid1").unwrap();
         assert_eq!(
@@ -1832,7 +1976,9 @@ mod tests {
         assert_eq!(lost.record_seen("scid1").unwrap(), Seen::default());
         assert_eq!(
             lost.store_master("scid1", 0, Secret::new([3; 32])).unwrap(),
-            Stored::Stored
+            Stored::Stored {
+                epoch: lost.custody_epoch("scid1").unwrap()
+            }
         );
         assert!(lost.custody_epoch("scid1").unwrap() > recovered);
     }
@@ -1910,7 +2056,7 @@ mod tests {
         write(dir.path(), &file);
         let edited = vault(dir.path());
         assert!(matches!(
-            edited.forget_master("scid1", 1),
+            edited.forget_master_at("scid1", 0),
             Err(VaultError::Tampered)
         ));
         assert!(matches!(
@@ -2410,7 +2556,8 @@ mod tests {
         let b = v.vault_id("scid2").unwrap();
         assert_ne!(a, b);
         v.store_master("scid1", 0, Secret::new([7u8; 32])).unwrap();
-        assert_eq!(v.forget_master("scid1", 0).unwrap(), Forgot::Forgot);
+        let epoch = v.custody_epoch("scid1").unwrap();
+        assert_eq!(v.forget_master_at("scid1", epoch).unwrap(), Forgot::Forgot);
         drop(v);
 
         let v = vault(dir.path());

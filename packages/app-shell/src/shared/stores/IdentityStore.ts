@@ -88,6 +88,8 @@ export interface IdentityStore {
   fork: Accessor<KeyLogFork | null>;
   /** Whether this computer can sign changes, public facts only; null where the backend says nothing. */
   custody: Accessor<IdentityCustodyView | null>;
+  /** An identity was made here and is not published yet: `makeIdentity` finishes it. */
+  pending: Accessor<boolean>;
   /**
    * The first-run question is due: a computer that can sign changes, a device speaking for nobody,
    * no "Start now". Asked even where `changeBlocked` says the identity cannot be made yet, so the
@@ -108,7 +110,7 @@ export interface IdentityStore {
    * cannot start or fails on the way resolves `'failed'`, with the reason in `error`.
    */
   open: (change: IdentityChange) => Promise<IdentityChangeOutcome>;
-  /** "Make my identity here". */
+  /** "Make my identity here", or finish publishing one made here (`pending`). */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
   /**
    * "Start now": use this account without an identity on this computer; remembered for it, and asked
@@ -353,6 +355,7 @@ export function createIdentityStore({
     forked: () => fork() !== null,
     fork,
     custody,
+    pending: () => !!custody()?.pending,
     needsFirstRun: memo(
       () =>
         !!port()?.change &&

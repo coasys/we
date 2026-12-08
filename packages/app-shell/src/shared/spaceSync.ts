@@ -152,6 +152,21 @@ export function spaceSelfWhere(ds: { id: string; sharedId?: string }): { url: st
 }
 
 /**
+ * Whether a dataset with no space record is a space all the same, whose record has not arrived:
+ * it holds WE's schema, or none at all yet (just joined, nothing synced, and WE makes it a space
+ * once it has). Another app's community holds its own schema and names nothing. A check that
+ * fails says yes, so a doubt is a refusal rather than a guess.
+ */
+export async function isSpaceAwaitingRecord(schemas: SchemaPort | undefined, handle: DatasetProxy): Promise<boolean> {
+  if (!schemas) return false;
+  try {
+    return (await schemas.hasCoreSchema(handle)) || !(await schemas.hasAnySchema(handle));
+  } catch {
+    return true;
+  }
+}
+
+/**
  * How a dataset's own Space record is read, wherever it is read: the record, with its place and the
  * order of its task states.
  *

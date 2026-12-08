@@ -11,9 +11,9 @@
  *
  * The port answers which person a key belongs to, and takes no moment. Revocation is the executor's
  * per-link judgement, from the trusted log and its receipt and order evidence: the log position a
- * link names, when the executor first received it, a revoke's `since`, and a bot key's expiry
- * (ad4m #1597). A model query counts only links that judgement accepts, and references it cannot
- * confirm carry an `AuthorVerdict` instead. WE holds none of that evidence, so it cannot judge
+ * link names, when the executor first received it, and a revoke's `since` (ad4m #1597). A model
+ * query counts only links that judgement accepts, and references it cannot confirm carry an
+ * `AuthorVerdict` instead. WE holds none of that evidence, so it cannot judge
  * revocation itself. The answer is the person the log lists the key under, and a revoked key still
  * answers that person.
  *
@@ -43,19 +43,41 @@ function personIn(result: unknown): string | null {
   return typeof id === 'string' && id.startsWith('did:scid:') ? id : null;
 }
 
+/**
+ * Whether a resolution of a `did:key` says it is a bot's: the person's document lists the key (the
+ * resolution's `coasys:keyId`) with the `coasys:bot` mark.
+ */
+function botIn(result: unknown): boolean {
+  const { didDocument, didResolutionMetadata } = (result ?? {}) as {
+    didDocument?: { verificationMethod?: { id?: unknown; 'coasys:bot'?: unknown }[] } | null;
+    didResolutionMetadata?: { 'coasys:keyId'?: unknown } | null;
+  };
+  const keyId = didResolutionMetadata?.['coasys:keyId'];
+  if (typeof keyId !== 'string' || !Array.isArray(didDocument?.verificationMethod)) return false;
+  return didDocument.verificationMethod.some(
+    (method) => typeof method.id === 'string' && method.id.endsWith(`#${keyId}`) && Boolean(method['coasys:bot']),
+  );
+}
+
 export function createAd4mPersonPort(backendClient: unknown, now: () => number = Date.now): PersonPort {
   const client = backendClient as PersonClientLike;
   const found = new Map<string, string>();
+  const bots = new Set<string>();
   const missed = new Map<string, number>();
+  /** The keys whose last lookup failed, as against being answered with no person. */
+  const failed = new Set<string>();
   const inflight = new Map<string, Promise<string>>();
   let unsupported = false;
 
   async function ask(did: string): Promise<string> {
     if (unsupported) return did;
     try {
-      const person = personIn(await client.identity.resolve(did));
+      const result = await client.identity.resolve(did);
+      failed.delete(did);
+      const person = personIn(result);
       if (person) {
         found.set(did, person);
+        if (botIn(result)) bots.add(did);
         missed.delete(did);
         return person;
       }
@@ -63,7 +85,10 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
       // An executor that predates `identity.resolve`: every key is its own person, and the refusal
       // is recorded once rather than asked again for every author on screen.
       if (recordMissingMethod(error)) unsupported = true;
-      else console.warn(`ad4m: could not resolve who ${did} speaks for`, error);
+      else {
+        failed.add(did);
+        console.warn(`ad4m: could not resolve who ${did} speaks for`, error);
+      }
     }
     missed.set(did, now());
     return did;
@@ -83,6 +108,12 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
       const answer = ask(did).finally(() => inflight.delete(did));
       inflight.set(did, answer);
       return answer;
+    },
+    async isBot(did: string): Promise<boolean> {
+      await this.personOf(did);
+      // A failed lookup is no answer: a bot must not be taken for somebody's own device meanwhile.
+      if (failed.has(did)) throw new Error(`ad4m: who ${did} speaks for could not be looked up`);
+      return bots.has(did);
     },
   };
 }

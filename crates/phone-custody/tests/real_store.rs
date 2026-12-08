@@ -1,7 +1,7 @@
-//! Make, replace and restore on two phones against a real `identity-store` binary over HTTP, at
-//! the store's default proof-of-work cost: the path a phone with no computer takes, end to end.
+//! Make, replace and restore on two phones against a real `identity-store` binary over HTTP: the
+//! path a phone with no computer takes, end to end.
 //!
-//! Ignored by default (it needs the binary and spends a proof of work):
+//! Ignored by default (it needs the binary):
 //!
 //! ```sh
 //! IDENTITY_STORE_BIN=/path/to/identity-store cargo test --test real_store -- --ignored
@@ -101,6 +101,7 @@ fn store() -> Store {
         .env("IDENTITY_STORE_LISTEN", "127.0.0.1:0")
         .env("IDENTITY_STORE_KEY", dir.path().join("store-key"))
         .env("IDENTITY_STORE_DB", dir.path().join("store.sqlite"))
+        // The store's own default for what a new log costs: what a deployed one asks.
         .env_remove("POW_BITS");
     listening(&mut command, dir, STORE_WAIT)
 }
@@ -108,8 +109,8 @@ fn store() -> Store {
 /// HTTP/1.1 over a plain socket, one connection per request: the app's transport, in the
 /// smallest form a test needs.
 struct Http {
-    /// Each events POST sent, with the bits of its proof of work when it carries one.
-    appends: Mutex<Vec<Option<u64>>>,
+    /// Each events POST sent: whether it carried a proof of work.
+    appends: Mutex<Vec<bool>>,
     /// How long one read or write of the socket may wait.
     wait: Duration,
 }
@@ -190,10 +191,7 @@ impl StoreTransport for Http {
         };
         if request.method == "POST" && request.url.ends_with("/events") {
             let sent: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
-            self.appends
-                .lock()
-                .unwrap()
-                .push(sent["pow"]["bits"].as_u64());
+            self.appends.lock().unwrap().push(!sent["pow"].is_null());
         }
         Ok(StoreReply {
             status,
@@ -296,13 +294,13 @@ fn make_replace_and_restore_against_the_store_binary() {
         panic!("expected the identity, got {made:?}");
     };
     assert_eq!(key_id, "d1");
-    let solved = http.appends.lock().unwrap().clone();
+    let appends = http.appends.lock().unwrap().clone();
     assert_eq!(
-        solved,
-        vec![Some(22)],
-        "the incept went out once, with a proof at the store's default bits"
+        appends,
+        vec![false],
+        "the incept went out once, with no proof"
     );
-    eprintln!("naming the device to a published identity, the proof of work included: {took:?}");
+    eprintln!("naming the device to a published identity: {took:?}");
 
     // Replace, on the same phone.
     let steps = first.start_rotate(false).unwrap();
@@ -401,7 +399,7 @@ fn a_store_with_the_wrong_first_line_or_none_is_stopped() {
 #[test]
 fn a_request_the_store_never_answers_fails_and_names_it() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/v1/pow", listener.local_addr().unwrap());
+    let url = format!("http://{}/v1/heads/none", listener.local_addr().unwrap());
     let http = Http {
         appends: Mutex::new(Vec::new()),
         wait: Duration::from_millis(300),

@@ -7,6 +7,8 @@
 //! with `"id": null`. The methods are what the Tauri commands ask of [`CustodyHandle`]:
 //!
 //! - `publicState` → [`crate::CustodyPublic`]
+//! - `forgetUnlinked` → `null` once the master key of an identity this computer left is deleted
+//!   ([`CustodyHandle::forget_unlinked`])
 //! - `start` `{step}` → `{screen, outcome}`: the first [`crate::Screen`] of that step
 //! - `step` `{input}` → `{screen, outcome}`: the next screen
 //! - `cancel` → `null` once the open step ended and was wiped, or `{screen, outcome}` when it could
@@ -399,6 +401,7 @@ fn read_request(line: &[u8]) -> Result<(Value, Result<Call, String>), String> {
 /// A request's method with its params, borrowing nothing from its line.
 enum Call {
     PublicState,
+    ForgetUnlinked,
     Start(IdentityStep),
     Step(StepInput),
     Cancel,
@@ -408,6 +411,7 @@ impl Call {
     fn read(method: &str, params: Option<&RawValue>) -> Result<Call, String> {
         Ok(match method {
             "publicState" => Call::PublicState,
+            "forgetUnlinked" => Call::ForgetUnlinked,
             "start" => Call::Start(params_of::<StartParams>(method, params)?.step),
             "step" => Call::Step(params_of::<StepParams>(method, params)?.input),
             "cancel" => Call::Cancel,
@@ -419,6 +423,9 @@ impl Call {
         let fail = |e: crate::CustodyError| e.to_string();
         let result = match self {
             Call::PublicState => serde_json::to_value(custody.public_state().await.map_err(fail)?),
+            Call::ForgetUnlinked => {
+                serde_json::to_value(custody.forget_unlinked().await.map_err(fail)?)
+            }
             Call::Start(step) => {
                 serde_json::to_value(Shown::of(custody.start(step).await.map_err(fail)?))
             }

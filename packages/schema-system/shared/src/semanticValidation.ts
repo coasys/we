@@ -33,6 +33,7 @@ import { type ChildPosition, type ChildPositionKind, childrenOf, forEachChild, n
 import type { SchemaNode } from './types';
 import type { ValidationError, ValidationResult } from './validators';
 import { validateStructure } from './validators';
+import { VIEW_SLOT } from './viewSlots';
 
 // Calls to the form-state readers are checked against their signatures, so they must be registered.
 defineRendererFunctions();
@@ -1095,6 +1096,8 @@ function walkOperatorNode(
     // `then`/`else` hold schema *nodes*, not tokens — walked below, where a token in that slot is
     // itself reported as the mistake it is.
     if (type === '$if' && (key === 'then' || key === 'else')) continue;
+    // A slot's default is a node too, and `accepts` is the slot's type, not a token.
+    if (type === VIEW_SLOT && (key === 'default' || key === 'accepts')) continue;
     checkTokenValue(value, `${path}.props.${key}`, ctx, state, errors);
     // No registry entry for an operator's own props; the name test is the whole check there.
     checkValuePositionIf(key, value, `${path}.props.${key}`, undefined, errors);
@@ -1105,8 +1108,54 @@ function walkOperatorNode(
     checkBranchSlot(props.else, `${path}.props.else`, ctx, state, errors);
   }
 
+  if (type === VIEW_SLOT) checkViewSlot(props, path, ctx, state, errors);
+
   // Walk children of operator nodes, with whatever name this one binds for them.
   walkChildren(n, path, ctx, withBoundName(type, props, state), errors);
+}
+
+/**
+ * `$viewSlot` — a place a view is drawn, which the host expands (see `viewSlots.ts`).
+ *
+ * Its shape is checked here because a slot that is wrong in shape expands to nothing: no id means no
+ * address or setting to key a choice by, and no `accepts` means no view can be said to fit. Its default
+ * is the template's own node, drawn with `subject` bound, so it is walked with that name in scope.
+ */
+function checkViewSlot(
+  props: Record<string, unknown>,
+  path: string,
+  ctx: ValidationContext,
+  state: WalkState,
+  errors: ValidationError[],
+): void {
+  if (typeof props.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(props.id)) {
+    errors.push({
+      path: `${path}.props.id`,
+      message: '{ type: "$viewSlot" } needs an "id": lower-case letters, digits and dashes, starting with a letter.',
+      severity: 'error',
+    });
+  }
+  const accepts = props.accepts as { subject?: unknown } | undefined;
+  if (!accepts || typeof accepts !== 'object' || !['space', 'record', 'agent'].includes(accepts.subject as string)) {
+    errors.push({
+      path: `${path}.props.accepts`,
+      message:
+        '{ type: "$viewSlot" } needs "accepts": what it hands its view — { subject: "space" }, { subject: "agent" }, ' +
+        'or { subject: "record", entity?, kind? }.',
+      severity: 'error',
+    });
+  }
+  if (props.subject === undefined) {
+    errors.push({
+      path: `${path}.props.subject`,
+      message:
+        '{ type: "$viewSlot" } needs "subject": an expression answering { type, id, … } for the view to start from.',
+      severity: 'error',
+    });
+  }
+  const withSubject = { ...state, contextScope: new Set([...state.contextScope, 'subject']) };
+  if (props.default && typeof props.default === 'object')
+    checkBranchSlot(props.default, `${path}.props.default`, ctx, withSubject, errors);
 }
 
 /** The context name a binding operator gives its subtree, if this is one. */
@@ -3130,12 +3179,13 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
     localTypes: new Map<string, string>(),
     queryScope: new Set(),
     queryIncludes: new Map(),
-    contextScope: new Set(),
+    // A view is drawn in a view slot, which hands it what it is about as `subject`.
+    contextScope: new Set((schema as { meta?: { role?: string } } | null)?.meta?.role === 'view' ? ['subject'] : []),
     hasRoutesAncestor: false,
     isRouteEligible: true,
     isFragment: !meta,
     isApp: (schema as { meta?: { role?: string } } | null)?.meta?.role === 'app',
-    // A section is mounted as one route below the space, so its own nodes are already in a route.
+    // A view is mounted as one route below the space, so its own nodes are already in a route.
     ...((schema as { meta?: { role?: string } } | null)?.meta?.role === 'view' && { routeDepth: 1 }),
   };
 

@@ -98,12 +98,6 @@ export interface ShellStore {
   /** Where the view up is standing, as its router last reported it — the host's own read. */
   viewPath: Accessor<string | null>;
   /**
-   * The page the open overlay is on, as its router last reported it (`rememberShellPath`), without
-   * the query; null while no overlay is open. Host wiring: what a store reads to let go of
-   * something a page shows only while it is on screen, since a schema has no unmount hook.
-   */
-  shellPage: Accessor<string | null>;
-  /**
    * Whether the create-space modal is open.
    *
    * Shell state rather than a page's `$localState`, because more than one place opens it: the

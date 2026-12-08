@@ -20,18 +20,22 @@ when this build can use one. Nothing moves on its own; a key kept on both sides,
 cannot say whether it holds one, is refused rather than guessed at.
 
 The folder is shared; the macOS keychain is not, in practice. A key in the data-protection keychain
-is readable only by a build signed with the same `keychain-access-groups` entitlement. The Electron
+is readable only by a build signed with the same `keychain-access-groups` entitlement, and only on this
+Mac: a master key is added as `AccessibleWhenUnlockedThisDeviceOnly`, so a backup or Migration
+Assistant does not carry it to another Mac, where it would be a copy of the master key that no count
+of copies sees (a key added before this keeps its class until it is written again). The Electron
 sidecar carries none, so it reads only the sealed files: a key a signed Tauri build put in the
 keychain is not usable from the Electron app, and the identity it belongs to cannot be changed
 there. A key in a sealed file opens from either app with its passphrase. On Linux both apps reach
 the same Secret Service.
 
 Beside each executor's device key the store keeps this computer's **custody enc key**: an X25519 key
-made at random the first time the crate connects to that executor, and never derived from the words,
-the master key or the device key. It goes in the keychain or the Secret Service as
+made at random by the first identity step the person starts on that executor, and never derived from
+the words, the master key or the device key. It goes in the keychain or the Secret Service as
 `coasys.custody.enc/<device key>`, or in the same folder as `<device key>.enc` (mode 0600), wherever
 a new master key would go. It asks for no unlock: the main window's state reads the record on every
-call. A link that may keep the master key lists it in the key log, so the device holding the master
+call, and only looks the key up. With none kept yet, that read opens the record only where the
+executor's own wallet can, and reports no master key waiting. A link that may keep the master key lists it in the key log, so the device holding the master
 key seals the master key and wraps the record key to it. The crate opens both here
 (`CustodyEncKey`, through the identity client's `WithEncKey`), and the executor only passes the
 sealed text on (`identity.inboxSealed`). A key lost from the store cannot be made again; the log
@@ -88,12 +92,26 @@ uses, as below. After the credential line it speaks lines of JSON on stdin and s
 ← {"id": 1, "result": {"screen": {"screen": "show-words", "words": […]}, "outcome": null}}
 ```
 
-| Method        | Params    | Result                                        |
-| ------------- | --------- | --------------------------------------------- |
-| `publicState` |           | `CustodyPublic`                               |
-| `start`       | `{step}`  | `{screen, outcome}` — the step's first screen |
-| `step`        | `{input}` | `{screen, outcome}` — the next screen         |
-| `cancel`      |           | `null`, or `{screen, outcome}` (below)        |
+| Method           | Params    | Result                                        |
+| ---------------- | --------- | --------------------------------------------- |
+| `publicState`    |           | `CustodyPublic`                               |
+| `forgetUnlinked` |           | `null` ("Unlinking this computer", below)     |
+| `start`          | `{step}`  | `{screen, outcome}` — the step's first screen |
+| `step`           | `{input}` | `{screen, outcome}` — the next screen         |
+| `cancel`         |           | `null`, or `{screen, outcome}` (below)        |
+
+**`publicState` reads.** It publishes no identity, sends no master key and takes none that waits in
+the inbox. Whatever changes something is a step the person starts, or `forgetUnlinked`, with one
+exception: after a rotation it brings the kept master key up to the key log ("Devices and the master
+key" below). That exception asks the person nothing. It never puts up an unlock prompt: on a locked
+Secret Service keyring the kept and staged keys' indexes read as unknown, and nothing is brought
+forward until a read can see them. An inbox that cannot be read counts as one where a master key
+waits, so nothing is taken from it.
+
+It also makes one write on purpose: reading the private record raises that record's high-water mark
+(`record-seen.json`, "Marks and kept publishes" below) to what was served. The mark is what refuses
+an older record served back later, and a read that did not note what it accepted would leave every
+record seen only on screen open to that rollback.
 
 `cancel` answers `null` once the open step is ended and wiped, and the host may close the window.
 Cancelling a shown code ends it on the executor (`identity.endPrepared`): its ticket read stops,
@@ -143,25 +161,6 @@ The copies made before the sidecar have no such guarantee, and cannot be given o
   of its own, and an internally tagged input is buffered once to find its `kind`: a word list has no
   escapes and is borrowed from the line, but a passphrase with a `"` or a `\` in it leaves an
   unescaped copy in that scratch buffer.
-
-## The wallet passphrase (a stopgap until the executor unlocks its own storage)
-
-`we-custody wallet-passphrase read|make --data-folder <dir>` answers one line of JSON about the
-executor's wallet passphrase for that data folder, and exits: `{"passphrase": …}`, `{"none": true}`,
-or `{"refused": "locked" | "unavailable", "reason"?: …}`. `make` keeps a new one (32 random bytes, in
-base58) when none is kept. The Electron supervisor uses it to make the executor's main agent on a
-first start, and to unlock it on every start after, with no prompt (`apps/we-electron/electron/mainAgent.js`).
-
-The item is named `coasys.wallet/<canonical data folder>`, one per folder, and kept in the Secret
-Service on Linux (`SecretServiceStore`, so a locked keyring is answered `locked` within the same
-90 s bound) and as a generic password in the login keychain on macOS (service
-`org.coasys.app.wallet`). It is not the data-protection keychain the master key uses: that needs a
-signed build's entitlement and asks for the person at every read. There is no file fallback: the
-passphrase rests unsealed, so only a keyring may keep it. Windows answers `unavailable`.
-
-Once the executor's storage is unlocked by a secret of its own (`storage.unlock`), the command
-and its item go. `tests/wallet.rs` covers it over the in-memory
-store.
 
 ## The identity store
 
@@ -215,7 +214,9 @@ publish with "the agent language does not serve identity-append". ad4m's identit
 ## Pending identities
 
 `create` keeps the identity's incept in `<custody dir>/pending-incepts.json` until its publish is
-confirmed, and the next attempt publishes it again. That folder is shared by every account on the
+confirmed, and the next attempt publishes it again: `create` (or `show-code`, before it shows a
+code) when the person starts it, with no unlock; never a state read, which reports it as `pending`.
+That folder is shared by every account on the
 computer, so an account only finishes — or reports — an incept that lists its own executor's device
 key. An incept that can never be published is not retried forever: one whose executor already
 speaks for another identity is forgotten, and one the store refused for good (its key already in a
@@ -247,18 +248,23 @@ The two mark files are noted in `custody-metadata.json` and never removed. One t
 is an error, not an empty start, since an empty start would accept the older log or record. No step in
 the app resets a lost mark (`src/pending.rs`).
 
+`holder-facts.json` keeps, per identity, this computer's holder fact once the kept master key has
+proven it (below). It is kept only beside a key at the index it names, goes when that key is replaced
+or forgotten, and is not secret.
+
 One more list, `owed-marks.json`, names the identities whose private record may not yet say what
 this computer keeps of their master key. The entry is made before a key is stored or promoted, under
-the same lock, so a stop at any point leaves it. It is cleared only when the holder mark written
-from the kept key lands (the identity client's `hold_mark`), and only if the custody epoch is still
-the one that write started from, compared and removed under one lock: the entry stays when the kept
-key changed during the write. A mark a flow wrote itself does not clear the entry, so the next try
-writes it once more. Each `publicState` tries, with no key sent again and signed by the device key,
-so a later run of either app finishes it; so do a link, unlink, revoke, answered request, master key
-replacement and restore, before their last screen. A record whose recovery key waits for the
-master's attestation needs the master's signature: `publicState` gives it where the store unlocks
-itself; where the key is sealed the entry stays until one of those steps, which holds the
-passphrase, signs it. Forgetting a key adds no entry.
+the same lock, so a stop at any point leaves it; a link or a rename that lists this computer while
+its kept key has no proven fact makes it too. It is cleared only when the holder mark written from
+the kept key lands, the vault keeps the proof of a kept key, and the custody epoch is still the one
+that write started from, compared and removed under one lock: the entry stays when the kept key
+changed during the write. A mark a flow wrote itself does not clear the entry, so the next try writes
+it once more. A link, unlink, revoke, answered request, master key replacement and restore try before
+their last screen, with no key sent again; `publicState` does not. Writing a fact already proven
+needs only the device key (the identity client's `hold_mark`). Proving one, and a record whose
+recovery key waits for the master's attestation, need the master's signature
+(`complete_pending_mark`): those steps give it where the store unlocks itself (on macOS the keychain
+may ask for the person) or they hold the passphrase. Forgetting a key adds no entry.
 
 Beside it, `custody-notes.json` holds the identity client's custody notes: per identity and device
 key, that device's account of its own custody decisions (a key kept here whose record mark is owed,
@@ -270,14 +276,17 @@ written and is gone is an error, never "no note".
 
 ## Devices and the master key
 
-The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`:
+The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`
+(of another device):
 
 | Step             | Where                          | What it does                                                                                                                                                    |
 | ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `add-device`     | a computer with the master key | gives a server an offer link (QR and text), then the match code, then signs the `add`                                                                           |
+| `add-bot`        | a computer with the master key | `add-device` with a bot offer, which the bot claims itself; its key joins the log marked as a bot                                                               |
 | `scan-device`    | a computer with the master key | "Enter code": takes the `coasys:device:1:…` code a new device shows and sends it the offer                                                                      |
 | `show-code`      | a computer of no identity yet  | "Show code": its device code as a QR code and a copyable link, until a holder links it                                                                          |
 | `take-master`    | a linked device                | "Accept master key": keeps the master key another device sent here                                                                                              |
+| `retry-send`     | a computer with the master key | "Send master key": unlocks and sends again each master key on the retry list                                                                                    |
 | `ask-master`     | a linked device                | "Ask for master key": posts a `send-master` request for a holder to answer                                                                                      |
 | `answer-request` | a computer with the master key | answers another device's `send-master` or `confirm-revoke` request, on the person's yes                                                                         |
 | `rename`         | a computer with the master key | names a device in the identity's private record                                                                                                                 |
@@ -333,19 +342,26 @@ without publishing anything. Once a step leaves the words screen the fields are 
 later screen, log line or reply carries a word.
 
 After a rotation the other devices that kept the master key hold a replaced one. Each `publicState`
-compares the master index this computer keeps with the log's: a replaced key is swapped for the
-current one waiting in the inbox (`refresh_master`), or forgotten and the current one asked for
-from a holder (`send-master`). A log read behind never makes it forget a current key. The current
+compares the master index this computer keeps with the log's: a replaced key is forgotten and the
+current one asked for from a holder (`send-master`, through `refresh_master`). While a master key
+waits in the inbox it leaves both as they are, and the person accepts it. A log read behind never
+makes it forget a current key. Nobody started that read, so it opens no key
+(`DesktopVault::unprompted`) and the operating system asks the person nothing: a key it promotes has
+no proof yet, and its holder mark stays owed (Marks above). The current
 master key sealed to each holder goes on the same retry list as a link's push (`pending-pushes.json`).
 
-**A device holds the master key by its own signed word only.** Its entry in the private record
-carries a holder fact: whether it keeps the key, which index, and a counter, signed by its device
-key. The executor signs it for the custody channel alone (`identity.signHolderFact`; a caller it
-does not admit gets none). The ad4m client asks for one with a create, a taken or promoted key, a
-rotation's keep and `remove-master`; this service asks too when a link or a rename first lists this
-computer. A new master key goes only to a device whose fact says it kept one, and `remove-master`
-counts another copy only by such a fact: `holdsMaster` in an entry, which any linked device can
-write, is what the Devices page shows and decides neither.
+**A device holds the master key by a proven holder fact only.** Its entry in the private record
+carries the fact: whether it keeps the key, which index, and a counter, signed by its device key, and
+for a kept key also by the master it names. The executor signs the device part for the custody
+channel alone (`identity.signHolderFact`; a caller it does not admit gets none). The master part is
+made once, when a step has that key open, and the vault keeps the proven fact; later writes copy it
+and open nothing. The ad4m client writes one with a create, a taken or promoted key, a rotation's
+keep and `remove-master`. When a link or a rename lists this computer, the service writes the kept
+proof, or owes the mark where there is none. A new master key goes only to a device whose fact says
+it kept one, and `remove-master` counts another copy only by such a fact: `holdsMaster` in an entry,
+which any linked device can write, is what the Devices page shows and decides neither. `publicState`
+reports `anotherCopy` by the same rule, and the confirm for unlinking this computer warns by it that
+the copy here is the only one.
 
 **Each kept master key carries its index.** The index can be read without an unlock and cannot be
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated
@@ -374,7 +390,9 @@ it. If the publish is refused, the staged key is discarded — only the one
 that rotation staged. Each stage carries the staging flow's token beside its index, authenticated the
 same way: in a sealed item's header (`coasys-custody/3`), or after the index in the keychain comment
 (`coasys-master-index:<n>;owner:<hex>`). A rotation's discard names its token and leaves a key
-another app staged since. A newer stage replaces any staged key, whoever staged it. A key staged
+another app staged since. A stage replaces any staged key at its index or behind, whoever staged it;
+one that comes late, over a key staged at a later index, writes nothing and the step asks to try
+again. A key staged
 before tokens were kept has none, and only a read whose log is past it discards it. A read that
 forgets a replaced kept key (the log is past it and no key waits in the inbox) leaves the staged slot
 alone, since a rotation's publish may be on its way. `remove-master` (the logout) writes the record
@@ -489,8 +507,9 @@ What did not happen yet is said on the last screen (`Linked.note`):
 
 - **The master key** a device was given waits in `<custody dir>/pending-pushes.json` until the store
   answers its put: it took it, or refused it for good (any refusal but a 5xx or 429). A failure
-  before the put keeps it. The list is retried each time a step that has the passphrase (link, unlink, revoke, answer, replace or restore) unlocks this computer's master key, and
-  when `publicState` finds the key held in a store that unlocks itself.
+  before the put keeps it. The list is retried when a step the person started unlocks this computer's
+  master key (a link, an answer, an unlink, a revoke, a replace or a restore), and by `retry-send`,
+  which does only that. `publicState` says `unsent` while the list holds one.
 - **The private record** (names, kinds, who keeps the master key) is written after each link,
   revoke, rename and answer; the client merges a write that raced another device's. A write that
   fails is said on the last screen and not retried: the device shows by its key id until it is
@@ -498,23 +517,24 @@ What did not happen yet is said on the last screen (`Linked.note`):
   fact is owed instead, see Marks above). A write the store's answer
   does not prove is said as "Saved, but this device could not confirm it. Try again."
 
-On the device, a master key waiting in its inbox is taken by `publicState` without asking where the
-store unlocks itself (the macOS keychain): the key is then behind the OS unlock like any other, and
-the device marks itself a holder in the private record (a mark that fails is owed, see Marks above). A sealed store (a passphrase file, the Linux
-Secret Service) needs the passphrase, so there the person takes it with `take-master`, which asks
-for one, or a new one when this computer keeps no master key yet.
+On the device, a master key waiting in its inbox stays there (`masterWaiting`) until the person takes
+it with `take-master`. Where the store unlocks itself (the macOS keychain) it asks for nothing more:
+the key is then behind the OS unlock like any other, and the device marks itself a holder in the
+private record (a mark that fails is owed, see Marks above). A sealed store (a passphrase file, the
+Linux Secret Service) asks for the passphrase, or for a new one when this computer keeps no master
+key yet.
 
 A take keeps the key, writes the record, and only then acknowledges the inbox message. A record
 write that fails leaves the message, so `masterWaiting` stays and a later take writes the record, or
 finds it written by the owed mark (above), and acknowledges (`MasterTaken.note` says the device list
 does not show it yet). A write refused because the record's recovery key waits for the new master's
-attestation is made by the master just taken (`complete_pending_mark`), and the key is then taken
-once more to acknowledge the message; `refresh_master` does both itself. An acknowledgement that
+attestation is made by the master just taken, and the message is then acknowledged (the identity
+client's `complete_taken`; `refresh_master` does both itself). An acknowledgement that
 fails is logged, and the next take only acknowledges.
 
 `publicState` carries what the Devices page draws: `devices` (the private record's names, kinds and
 `holdsMaster`: `true`, `false` or `"offered"`), `requests` (what other devices asked, never their
-signed parts), `masterWaiting` and `encMismatch` (the log lists another enc key for this computer
+signed parts), `masterWaiting`, `pending`, `unsent`, `masterLeft` and `encMismatch` (the log lists another enc key for this computer
 than the one kept here: a master key sent to it cannot be opened, and `take-master` and `ask-master`
 say to revoke this computer and link it again). Saying no to a request is closing the window: the
 request waits until it expires.
@@ -556,6 +576,36 @@ master key.
   under the passphrase, or under the keychain's own protection), so what remains is as strong as
   that protection, not gone.
 - **Copies of what the person types** outside this process are not wiped (above, under the sidecar).
+
+## Unlinking this computer
+
+The app unlinks its own computer through the executor (`identity.unlinkSelf`), with no master key
+and no identity window. An unlinked computer keeps nothing that can act as the person, so the app
+asks custody to delete the master key kept here, with `forgetUnlinked`, twice:
+
+1. **Before the unlink**, while the executor still speaks for the identity: custody notes the
+   identity and this computer's device key in `<custody dir>/leaving-keys.json` (no secret).
+   Afterwards the executor has re-keyed and nothing says which key left. Where this fails, the app
+   unlinks nothing.
+2. **After it**: for each noted key whose identity the executor no longer speaks for, custody reads
+   that identity's key log, and only if the log shows the key unlinked or revoked deletes the
+   identity's master key, a key a rotation staged beside it, this computer's custody enc key, its
+   retry-list entries and then the note.
+
+A delete that fails, or an unlink whose publish was not seen yet, leaves the note. `publicState`
+then says `masterLeft` once the log shows the key ended, and Settings offers "Delete master key",
+which is the same call. No unlock is asked: deleting reads nothing. `forgetUnlinked` is refused while
+a step is open.
+
+The note covers the master key kept when it was written. The folder is shared, so another account on
+the computer can link the same identity and keep its master key before a failed delete is tried
+again. Every write of a master key is given a random id first (`master-stored.json`, public), the
+note records the one current then, and a delete that finds another leaves the master key and its
+retry-list entries, deletes the old device key's enc key and drops the note. Writing a master key
+and deleting a left one both hold `masters.lock`, across processes.
+
+Unlinking the computer that holds the only copy of the master key deletes that copy; the confirm
+says so first. A device that was only sent the key, and has not accepted it, holds no copy.
 
 ## Testing
 

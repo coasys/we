@@ -185,35 +185,45 @@ the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's
 - **It never takes a secret.** Every door that needs one (`makeIdentity`, `linkIdentity`, `useWords`)
   opens the host's own identity window: the custody service's window on a computer, the phone's
   identity page on a phone. The base only says how the step ended.
+- **A desktop is signed in to first.** The custody service's steps run against the executor's agent,
+  which only a session makes or unlocks. Until it is unlocked (`BaseIdentitySource.signInFirst`) the
+  doors stay closed, `baseStore.signInFirst` says which of "Create account" and "Sign in" is due, and
+  `baseStore.signIn` goes there. A phone and a browser need neither.
 - **Only a built-in bundle's base is drawn.** An installed bundle is installed into a session, which
   exists by then. The deployment's app (the first built-in bundle with an app, or `host.ui.app`) gives
   the base; `deploymentBase` in `app-shell/src/frameworks/solid/base/BaseApp.tsx` finds it.
 
 **The host.** `BaseBoot` (same file) is what a host renders in place of WE's `App`. It takes a
 `BaseHost` (`app-shell/src/shared/platform/baseHost.ts`): what kind of device this is, its identity
-source, its own executor if it runs one, the places it can connect to, and the connector for each. The
-hosts are in `apps/coasys/src/hosts/`:
+source, its own executor if it runs one, the places it can connect to, and the connector for each. Each
+host app brings its own, in its platform layer; the one both desktop shells use is the shell's
+(`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Identity                                      | Executor                                          | Places                                                       |
-| ------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
-| Desktop | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer (the account's servers: listed, not wired yet) |
-| Phone   | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect           |
-| Browser | none: the identity comes with the session     | none                                              | AD4M Connect                                                 |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                              |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron) |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect  |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                        |
 
-The desktop's remote servers are bookkeeping only until coasys/we#428: they are listed, but choosing
-one refuses in words (`ServerNotConnectable`), because the desktop's one connector reaches this
-computer's executor with its own admin credential and must never be handed over for another place.
+Every desktop row has the one connector, which brings this computer's executor up and then signs in to
+the server the shell records for the account, with this computer's device key and never its admin
+credential. Picking a row is what writes that record (`BaseHandOff.chosen`); a resume writes nothing,
+so a server chosen in Settings survives the reload. A server that will not let this computer in leaves
+the session on this computer, and Settings → Devices says why.
 
 **The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
-no `base` hands off at once to the host's first place, so nothing changes for it.
+no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
+in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
+resumed rather than asked.
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
 failure and the offline state, so those are never a blank page.
 
-`apps/coasys` is the web entry (the browser, and the phone app's WebView). The Electron and Tauri
-entries render the same `BaseBoot` with the desktop host. Electron opens its window before its
+`apps/we-web` is the web entry (the browser, and the phone app's WebView). The Electron and Tauri
+entries render the same `BaseBoot` with the desktop host. Which app is drawn before a session is the
+seed's choice, so no host app depends on any app's content or on another host app. Electron opens its window before its
 executor is up and reports the executor's state to it (`executor-state`, `executor-start`), so a
 failure to start is a screen with "Try again" rather than a dialog and a quit.
 
@@ -322,10 +332,9 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
 `shared/bundles/appTier.ts`:
 
 - **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
-  AI endpoint and its key), `editor`, `chrome-only` (the docks' geometry and drags, the host's own
+  AI endpoint and its key), `editor` and `chrome-only` (the docks' geometry and drags, the host's own
   questions — which screen to share, whether a delete goes ahead — the links into a space, and every
-  member a module keeps for its own panel) and `bots` (what may act for the person: a grant change is
-  confirmed nowhere else, and a new bot's credential is readable). The most an install can grant. An app, its pages and its space templates are
+  member a module keeps for its own panel). The most an install can grant. An app, its pages and its space templates are
   judged against it, and the install prompt lists what they reach inside it. What an app's chrome
   needs of the host's — its views, the space's settings, the dialogs for a new space, the module
   launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides

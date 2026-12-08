@@ -23,7 +23,6 @@
 
 uniffi::setup_scaffolding!();
 
-mod brake;
 mod checkpoint;
 mod claim;
 mod file;

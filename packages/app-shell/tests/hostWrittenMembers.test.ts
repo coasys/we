@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '../src/shared/registries/sectionRoutes';
 import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { ENABLED_VIEWS, notHereNode, noViewsNode } from '../src/shared/registries/viewGate';
 
 /*
   The host writes expressions of its own into the routes it builds for a template: the gate on each
@@ -17,7 +17,7 @@ function storeMembers(value: unknown): string[] {
   return [...text.matchAll(/\b([a-z]+Store)\.([a-zA-Z]+)/g)].map(([, store, member]) => `${store}.${member}`);
 }
 
-const members = [...new Set([ENABLED_SECTIONS, noSectionsNode, notHereNode].flatMap(storeMembers))].sort();
+const members = [...new Set([ENABLED_VIEWS, noViewsNode, notHereNode].flatMap(storeMembers))].sort();
 
 describe("members the host writes into a template's space routes", () => {
   it('include the section gate', () => {

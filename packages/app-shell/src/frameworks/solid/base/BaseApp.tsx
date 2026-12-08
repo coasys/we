@@ -42,7 +42,6 @@ import { createSignal, type JSX, onCleanup, onMount, Show, untrack } from 'solid
 
 import type { WeSeedFile } from '../../../types/seed';
 import App from '../App';
-import { credential } from '../credential';
 import { PlatformProvider } from '../providers/PlatformProvider';
 import { componentRegistry } from '../registries/componentRegistry';
 
@@ -83,7 +82,7 @@ export interface BaseBundle {
 /**
  * The deployment's base, if its app brings one: the seed's `host.ui.app`, else the first seed bundle
  * with an app — the same rule that picks the app a session opens in. `undefined` for a deployment
- * whose app has none (WE's own seed), which then boots as it always has.
+ * whose app has none, which then goes straight to a session.
  */
 export function deploymentBase(
   seed: WeSeedFile,
@@ -188,7 +187,6 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
     takeFirst: !base,
     reactivity: solidReactivity,
     platform: untrack(() => props.platform),
-    credential,
   });
   function back(reason: string, to: BaseHandBack) {
     setSession(null);

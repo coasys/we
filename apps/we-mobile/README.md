@@ -1,21 +1,37 @@
 # Coasys phone app (`apps/we-mobile`)
 
 WE on a phone: `org.coasys.app`, shown as "Coasys" (a debug build: `org.coasys.app.debug`, "Coasys
-Dev"). A Capacitor 8 shell around the Coasys app's web
-build (`apps/coasys/dist`), copied unchanged. It runs in the platform WebView and reaches its
+Dev"). A Capacitor 8 shell around WE's web build for the
+Coasys seed (`apps/we-web/dist`), copied unchanged. It runs in the platform WebView and reaches its
 executor with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing
 is replaced or patched in.
 
-The Coasys app boots before any session (`apps/coasys/README.md`). On the phone it finds the
+The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
-identity here, link to one, or use the 12 words), and the connection choice offers the key host the phone was given (`we-phone/key-host`)
-and AD4M Connect. With no network it shows the offline screen rather than a connect screen that
-cannot answer. WE's app mounts in the same page once a connection is chosen.
+identity here, link to one, or use the 12 words), and the connection choice offers the key host the
+phone was given (`we-phone/key-host`) and AD4M Connect. With no network it shows the offline screen
+rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
+is chosen.
 
 The phone can make an identity of its own, restore one from its 12 words and replace its master key
 with them, with no computer and no executor (below, "Make, restore and replace"). The first run's
-three doors open them (`apps/coasys/src/hosts/phone.ts`), and Settings opens replacing the master
-key ("Replace master key").
+three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens replacing the
+master key ("Replace master key").
+
+## The app's id and name
+
+Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). Build WE for the web, `pnpm build:web`
+here and `cap sync` with the same `WE_SEED`.
+
+- `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
+- `android/app/build.gradle` takes the `applicationId` and the app's name from what was synced, so
+  Gradle needs a sync first.
+- `pnpm build:web` writes the name into the error page.
+
+The Kotlin package, the Gradle `namespace` and the Keystore alias
+(`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says. The iOS
+project, which nothing builds, still states the id and name itself.
 
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
@@ -204,8 +220,9 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   `startRotate`, then `identityStep({flow, input})`): each input is answered by one screen (the
   screens and inputs are listed in `IdentityStepsJson.kt`).
   - **Make:** the 12 new words are shown once, then the person writes them down. Two words are
-    asked back, the phone is named, and master #0 is kept here behind one fingerprint. Then the
-    incept, co-signed by the phone's device key, is published.
+    asked back, the phone is named, and master #0 is kept here behind a fingerprint. Then the
+    incept, co-signed by the phone's device key, is published. A publish tried again on the same
+    screen keeps the key again, so it asks for the fingerprint again.
   - **Restore:** the 12 words are typed and the identity's devices are listed, with its apps ticked
     to lock out. One rotation revokes the ticked devices and keeps the new master key here, and
     the phone joins as a device. The revoke is always from now: the phone's screens have no
@@ -245,8 +262,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   pending one (`pendingIdentity()`), but a boot and Settings read from an app page, which the
   plugin refuses (`NotAllowed`), so the identity stays pending there and the first run's alert says
   so. To publish it, choose "Create new identity": a new make first shows `make-stopped` for the
-  pending identity, whose Try again publishes it. It waits for that tap because the publish can
-  need a proof of work, and the screen's Close cancels it, leaving the identity pending.
+  pending identity, whose Try again publishes it. It waits for that tap, and the screen's Close
+  cancels it, leaving the identity pending.
 
   **The screens** (`src/identity/transport.ts`, drawn by the shared window, so a phone and a
   computer read the same words, with "phone" where a computer's say "computer"):
@@ -275,13 +292,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   page shows no words and asks for none (`NOT_SECURE`). The transport keeps only the last screen's
   name, never a screen, and the window clears its word fields when another screen is drawn.
 
-  A new log's first event carries a proof of work. The pinned store checks one only when it is
-  sent, but the phone always sends one so it keeps working once the store requires it. It solves it
-  (`src/brake.rs`, ad4m's solver) at the bits the store names (`GET /v1/pow`), and refuses more
-  than 28 bits. At the store's default of 22 bits, a solve in a release build on a desktop CPU took
-  143 ms to 2.3 s (median about 0.5 s); the whole make against the store binary, 0.05 to 3.5 s. The
-  spread is the search's own: some solves take several times the median. An unoptimised (debug)
-  build is far slower, about 39 s once, so time it only in release. A phone is slower.
+  The phone sends no proof of work with a new log's first event: the identity store requires none.
+  When it gets a brake, the proof goes into ad4m's `ViaStore` and the executor together.
 
 - **What it cannot.** A revoke that rotates in the same step (revoking a device that keeps the
   master key, and replacing the master key with it): the phone revokes the device and the person
@@ -397,9 +409,9 @@ From the repo root:
 
 ```sh
 pnpm install
-pnpm build:coasys              # the Coasys app's web build: apps/coasys/dist
+pnpm build:coasys              # WE's web build for the Coasys seed: apps/we-web/dist
 cd apps/we-mobile
-pnpm build:web                 # www/ = apps/coasys/dist + the error and identity pages in www/mobile/
+pnpm build:web                 # www/ = apps/we-web/dist + the error and identity pages in www/mobile/
 pnpm check:floor               # WE's scripts parse on the WebView floor; the error page parses on WebView 83
 pnpm test                      # the floor and the error page's wording
 pnpm exec cap sync android     # www/ and capacitor.config into android/
@@ -409,8 +421,8 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build, CI's included, is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, `org.coasys.app.debug`, named "Coasys Dev": it installs
-beside the release app and never over it.
+keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
+named "Coasys Dev": it installs beside the release app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
 update with it, and Android hands an update the app's data and user ID: that update could unseal the
@@ -546,7 +558,8 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `capacitor.config.ts`                                                           | App id and name, `server.errorPath`, `android.minWebViewVersion`                                              |
 | `src/webViewFloor.ts`                                                           | The floor, the error page's path, and which of its two messages a phone sees                                  |
 | `src/error/`                                                                    | The error page: plain DOM, built for WebView 83                                                               |
-| `scripts/assemble-web.mjs`                                                      | Builds `www/` from `apps/coasys/dist`, the error page and the identity page                                   |
+| `scripts/assemble-web.mjs`                                                      | Builds `www/` from `apps/we-web/dist`, the error page and the identity page                                   |
+| `scripts/builtFor.mjs`                                                          | Whether that build is for this app's seed: a build for another is refused                                     |
 | `scripts/check-floor.mjs`                                                       | The script half of the floor, checked                                                                         |
 | `scripts/cdp-eval.mjs`                                                          | Evaluates an expression in the app's WebView over DevTools                                                    |
 | `tests/webViewFloor.test.ts`                                                    | The floor, the messages, and that the Capacitor config uses both                                              |
@@ -566,7 +579,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                    |
 | `../../crates/phone-custody/`                                                   | The keys, the claim and the session statements, in Rust                                                       |
 | `../../crates/phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`    | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints    |
-| `../../crates/phone-custody/src/{steps,brake}.rs`                               | Make, restore and replace with the words; the proof of work a new log's first event carries                   |
+| `../../crates/phone-custody/src/steps.rs`                                       | Make, restore and replace with the words                                                                      |
 | `../../crates/identity-steps/`                                                  | The steps of make, restore and replace, and the publish driver, shared with the desktop's `crates/custody`    |
 | `../we-web/src/platform/deviceKey*.ts`, `keySession.ts`, `keyHost.ts`           | The plugin's TS surface, key login and renewal, the key host                                                  |
 | `../we-web/src/platform/phoneCustody.ts`                                        | Settings' custody host on the phone: the plugin's reads, changes sent to the identity page                    |

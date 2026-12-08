@@ -55,6 +55,13 @@ fn a_locked_keyring_is_answered_within_a_bound_and_nothing_is_written() {
     }
     let service = SecretService::connect(EncryptionType::Dh).unwrap();
     let collection = service.get_default_collection().unwrap();
+    // Kept while the keyring is still open, to be read once it is locked.
+    let kept = format!("coasys.identity/test-locked-kept-{}", std::process::id());
+    let open = tempfile::tempdir().unwrap();
+    SecretServiceStore::connect(open.path())
+        .expect("a Secret Service in this session")
+        .put(&kept, b"sealed bytes")
+        .unwrap();
     collection.lock().unwrap();
     assert!(collection.is_locked().unwrap());
 
@@ -62,6 +69,13 @@ fn a_locked_keyring_is_answered_within_a_bound_and_nothing_is_written() {
     let dir = tempfile::tempdir().unwrap();
     let store = SecretServiceStore::connect_waiting(dir.path(), wait)
         .expect("a Secret Service in this session");
+    // A read nobody started answers at once, with no prompt to wait on.
+    let asked = Instant::now();
+    let error = store
+        .get_unprompted(&kept)
+        .expect_err("a locked item was read");
+    assert!(is_keyring_locked(&error), "answered {error:?}");
+    assert!(asked.elapsed() < wait);
     let name = format!("coasys.identity/test-locked-{}", std::process::id());
     let (answer, answered) = mpsc::channel();
     let started = Instant::now();

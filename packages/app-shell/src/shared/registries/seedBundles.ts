@@ -18,8 +18,8 @@ const byId = <T extends { id: string }>(items: T[]): Record<string, T> =>
   Object.fromEntries(items.map((item) => [item.id, item]));
 
 export const seedBundleApps = byId(seedBundlePieces.flatMap((pieces) => (pieces.app ? [pieces.app] : [])));
-export const seedBundleShells = byId(seedBundlePieces.flatMap((pieces) => pieces.shells));
-export const seedBundleSections = byId(seedBundlePieces.flatMap((pieces) => pieces.sections));
+export const seedBundleSpaceTemplates = byId(seedBundlePieces.flatMap((pieces) => pieces.spaceTemplates));
+export const seedBundleViews = byId(seedBundlePieces.flatMap((pieces) => pieces.views));
 export const seedBundlePages = byId(seedBundlePieces.flatMap((pieces) => pieces.pages));
 export const seedBundleThemes = byId(seedBundlePieces.flatMap((pieces) => pieces.themes));
 

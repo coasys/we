@@ -380,3 +380,22 @@ describe('a read across datasets', () => {
     expect(disposed).toEqual(['a', 'b']);
   });
 });
+
+describe('a part whose rows are held back', () => {
+  it('is failed with the reason rather than listed as empty, until they return', async () => {
+    const feed = createLiveView<LivePage<Row>>(() => undefined);
+    const read = readAcross<Row>(() => feed.live);
+    read.setParts([{ key: 'a', dataset: {}, entity: 'Task', options: {}, live: true }]);
+    feed.offer({ results: [{ id: '1' }] });
+    await drain();
+
+    feed.offer({ results: [], unavailable: new Error('hidden') });
+    await drain();
+    expect(read.getSnapshot().data).toEqual({ rows: { a: [] }, listed: { a: false }, failed: { a: 'hidden' } });
+
+    feed.offer({ results: [{ id: '1' }] });
+    await drain();
+    expect(read.getSnapshot().data).toEqual({ rows: { a: [{ id: '1' }] }, listed: { a: true }, failed: {} });
+    read.dispose();
+  });
+});

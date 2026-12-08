@@ -124,6 +124,16 @@ pub trait SecretStore: Send + Sync {
     /// how it decides.
     fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError>;
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError>;
+    /// [`get`](SecretStore::get), never asking the person: an item that would need an unlock
+    /// to read answers [`VaultError::Unavailable`] rather than putting up a prompt. For a read
+    /// nobody started (a state read's index of a sealed item), which runs with the custody
+    /// folder's lock held: a prompt there would stall every custody process on this computer
+    /// until the person answers it. A store whose `get` never prompts keeps this default; the
+    /// keychain's items say their index in an attribute ([`tag_of`](SecretStore::tag_of)), so
+    /// no index read gets here for one.
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        self.get(name)
+    }
     /// Whether an item is kept under `name`, without reading it: no unlock, no prompt, and the bytes
     /// never leave the store.
     fn contains(&self, name: &str) -> Result<bool, VaultError>;
@@ -620,22 +630,6 @@ pub fn is_keyring_locked(error: &VaultError) -> bool {
     matches!(error, VaultError::Unavailable(why) if why.contains(KEYRING_LOCKED))
 }
 
-/// What a store's error says when there is no keyring at all to keep items in, and
-/// [`is_no_keyring`] looks for.
-const NO_KEYRING: &str = "there is no keyring";
-
-/// There is no keyring: no session bus, or nothing on it answers for the Secret Service and nothing
-/// can be started to; on macOS, no keychain. Not a keyring that is there and failed, or is locked:
-/// those are other errors, and asking again may find it working.
-pub fn no_keyring(why: impl std::fmt::Display) -> VaultError {
-    VaultError::Unavailable(format!("{NO_KEYRING}: {why}"))
-}
-
-/// Whether `error` is a keyring that is not there ([`no_keyring`]).
-pub fn is_no_keyring(error: &VaultError) -> bool {
-    matches!(error, VaultError::Unavailable(why) if why.contains(NO_KEYRING))
-}
-
 /// Which of the items kept under one name holds it.
 #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
 #[derive(Debug, PartialEq, Eq)]
@@ -884,42 +878,10 @@ mod secret_service_store {
     }
 
     fn open() -> Result<SecretService<'static>, VaultError> {
-        let service = SecretService::connect(EncryptionType::Dh).map_err(connect_failed)?;
+        let service = SecretService::connect(EncryptionType::Dh).map_err(unavailable)?;
         // A session bus with no Secret Service answers the connect and fails here.
-        service.get_default_collection().map_err(connect_failed)?;
+        service.get_default_collection().map_err(unavailable)?;
         Ok(service)
-    }
-
-    /// The D-Bus errors that say nothing answers for the Secret Service's name and nothing can be
-    /// started to: the bus's own, so their names are fixed by the D-Bus specification.
-    const NOBODY_THERE: [&str; 3] = [
-        "org.freedesktop.DBus.Error.ServiceUnknown",
-        "org.freedesktop.DBus.Error.NameHasNoOwner",
-        "org.freedesktop.DBus.Error.Spawn.ServiceNotFound",
-    ];
-
-    /// Whether `e`, from connecting, says there is no Secret Service: no session bus
-    /// (`Error::Unavailable`, the client's own word for it), or a bus that answers for nobody under
-    /// the Secret Service's name ([`NOBODY_THERE`], carried in the zbus error's text). Anything else
-    /// — a timeout, a service that failed to start, a default collection that is not there — is a
-    /// keyring that is there and failed.
-    pub(super) fn no_secret_service(e: &secret_service::Error) -> bool {
-        match e {
-            secret_service::Error::Unavailable => true,
-            secret_service::Error::Zbus(_) | secret_service::Error::ZbusFdo(_) => {
-                let text = e.to_string();
-                NOBODY_THERE.iter().any(|name| text.contains(name))
-            }
-            _ => false,
-        }
-    }
-
-    fn connect_failed(e: secret_service::Error) -> VaultError {
-        if no_secret_service(&e) {
-            no_keyring(format!("Secret Service: {e}"))
-        } else {
-            unavailable(e)
-        }
     }
 
     impl SecretServiceStore {
@@ -969,6 +931,15 @@ mod secret_service_store {
         ) -> Result<T, VaultError> {
             self.jobs.run(job)
         }
+    }
+
+    /// Two items claim one name and neither holds it (`Holder::Tied`).
+    fn tied() -> VaultError {
+        VaultError::Unavailable(
+            "Secret Service: two items of the same name were made in the same second, and \
+             neither holds it; remove one"
+                .into(),
+        )
     }
 
     /// The default collection, unlocked: asks the person when it is locked.
@@ -1072,16 +1043,28 @@ mod secret_service_store {
                 let item = match holder {
                     Holder::None => return Ok(None),
                     Holder::One(at) => &found[at],
-                    Holder::Tied => {
-                        return Err(VaultError::Unavailable(
-                            "Secret Service: two items of the same name were made in the same \
-                             second, and neither holds it; remove one"
-                                .into(),
-                        ))
-                    }
+                    Holder::Tied => return Err(tied()),
                 };
                 // The holder may be locked: asks the person, within the bound.
                 unlocked_item(item, claim)?;
+                Ok(Some(item.get_secret().map_err(unavailable)?))
+            })
+        }
+
+        /// The item [`get`](SecretStore::get) reads, only when it is unlocked already: a locked
+        /// one is never unlocked here, which would put the keyring's prompt up.
+        fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            let name = name.to_string();
+            self.run(move |service, _| {
+                let (found, holder) = holder(service, &name)?;
+                let item = match holder {
+                    Holder::None => return Ok(None),
+                    Holder::One(at) => &found[at],
+                    Holder::Tied => return Err(tied()),
+                };
+                if item.is_locked().map_err(unavailable)? {
+                    return Err(keyring_locked());
+                }
                 Ok(Some(item.get_secret().map_err(unavailable)?))
             })
         }
@@ -1311,28 +1294,6 @@ mod secret_service_store {
             assert!(matches!(&error, VaultError::Unavailable(why) if why.contains("no answer")));
         }
 
-        /// Only a Secret Service that is not there is no keyring; one that is there and locked,
-        /// dismissed or failing is not (the bus's own "nobody there" errors: `tests/wallet_no_keyring.rs`).
-        #[test]
-        fn only_a_secret_service_that_is_not_there_is_no_keyring() {
-            assert!(no_secret_service(&secret_service::Error::Unavailable));
-            for there in [
-                secret_service::Error::Locked,
-                secret_service::Error::Prompt,
-                secret_service::Error::NoResult,
-                secret_service::Error::Crypto("bad padding"),
-            ] {
-                assert!(!no_secret_service(&there), "{there:?}");
-            }
-            assert!(is_no_keyring(&connect_failed(
-                secret_service::Error::Unavailable
-            )));
-            assert!(!is_no_keyring(&connect_failed(
-                secret_service::Error::NoResult
-            )));
-            assert!(!is_no_keyring(&keyring_locked()));
-        }
-
         #[test]
         fn an_answer_in_time_is_the_answer() {
             let store = bounded();
@@ -1400,6 +1361,7 @@ mod keychain_store {
     use core_foundation::dictionary::CFDictionary;
     use core_foundation::number::CFNumber;
     use core_foundation::string::{CFString, CFStringRef};
+    use security_framework::access_control::{ProtectionMode, SecAccessControl};
     use security_framework::base::Error;
     use security_framework::passwords::{
         delete_generic_password_options, generic_password, set_generic_password_options,
@@ -1451,6 +1413,19 @@ mod keychain_store {
         }
     }
 
+    /// The access an item is added with: the person's presence to read it, and only on this Mac
+    /// while it is unlocked. `AccessControlOptions` alone leaves the protection at
+    /// `kSecAttrAccessibleWhenUnlocked`, which a backup or Migration Assistant carries to another
+    /// Mac: an uncounted copy of a master key. An item added before this keeps its class until
+    /// it is written again.
+    fn this_device_with_presence() -> Result<SecAccessControl, VaultError> {
+        SecAccessControl::create_with_protection(
+            Some(ProtectionMode::AccessibleWhenUnlockedThisDeviceOnly),
+            AccessControlOptions::USER_PRESENCE.bits(),
+        )
+        .map_err(unavailable)
+    }
+
     /// The one item `name` names: this service, that account, in the data-protection keychain. Every
     /// operation goes through it, because a query without `use_protected_keychain` searches the
     /// legacy file keychain and never finds an item written to the data-protection one.
@@ -1474,7 +1449,7 @@ mod keychain_store {
             // change an item's access control, and the new item must carry it.
             remove(name)?;
             let mut options = item(name);
-            options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
+            options.set_access_control(this_device_with_presence()?);
             set_generic_password_options(bytes, options).map_err(unavailable)
         }
 
@@ -1524,7 +1499,7 @@ mod keychain_store {
         fn put_tagged(&self, name: &str, bytes: &[u8], tag: &ItemTag) -> Result<(), VaultError> {
             remove(name)?;
             let mut options = item(name);
-            options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
+            options.set_access_control(this_device_with_presence()?);
             options.set_comment(&tag_comment(tag));
             set_generic_password_options(bytes, options).map_err(unavailable)
         }
@@ -1533,8 +1508,13 @@ mod keychain_store {
             let (status, comment) = probe(name);
             match status {
                 0 => Ok(comment.as_deref().and_then(comment_tag)),
-                // Kept, but even its attributes need the person: it cannot tell.
-                ERR_SEC_INTERACTION_NOT_ALLOWED | ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+                ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+                // Kept, but even its attributes need the person (the keychain is locked): it
+                // cannot tell, which is not "kept with no tag", as [`Self::contains`] says too.
+                // `None` here would have a caller tell the person to delete the key by hand.
+                ERR_SEC_INTERACTION_NOT_ALLOWED => Err(VaultError::Unavailable(
+                    "the keychain is locked; unlock it and try again".into(),
+                )),
                 code => Err(unavailable(Error::from_code(code))),
             }
         }
@@ -1880,6 +1860,13 @@ impl SecretStore for PlacedStore {
         }
     }
 
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        match self.holder(name)? {
+            Some(side) => side.get_unprompted(name),
+            None => Ok(None),
+        }
+    }
+
     fn contains(&self, name: &str) -> Result<bool, VaultError> {
         Ok(self.holder(name)?.is_some())
     }
@@ -2133,6 +2120,13 @@ impl SecretStore for Reconnecting {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
         match self.reach() {
             Ok(connected) => self.on(&connected, |store| store.get(name)),
+            Err(why) => self.unreached(name, why, None),
+        }
+    }
+
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        match self.reach() {
+            Ok(connected) => self.on(&connected, |store| store.get_unprompted(name)),
             Err(why) => self.unreached(name, why, None),
         }
     }

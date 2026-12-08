@@ -54,6 +54,7 @@ import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
 import { createAd4mPersonPort } from './personPort';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
+import { installReadChecks } from './readChecks';
 import { createAd4mReferencePort } from './referencePort';
 import { registerDeclaredRelations } from './relationPredicates';
 import { installRelationWrites } from './relationWrites';
@@ -238,6 +239,9 @@ export function createAd4mBackendPorts(
   // And a create under an id the caller chose, refused when that id is already held. See
   // `callerIds.ts`.
   installCallerIds(Ad4mModel);
+  // And the host's read check, asked of everything these reads answer — what an agent wrote straight
+  // to the executor is judged where it is read. Outermost. See `readChecks.ts`.
+  installReadChecks(Ad4mModel);
   // Register the native model classes for name-based $query resolution. Previously a module-load
   // side effect in the shell; it belongs to the backend choice. Use .className (set by @Model)
   // rather than .name — bundlers mangle the native .name in production builds.

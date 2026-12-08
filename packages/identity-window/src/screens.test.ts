@@ -9,9 +9,7 @@ import policy from '../csp.txt?raw';
 import css from './identity.css?raw';
 import indexSource from './index.ts?raw';
 import {
-  actionsLine,
   blankThen,
-  BOT_ACTIONS,
   deviceMatchActions,
   deviceMatchNote,
   heading,
@@ -119,7 +117,7 @@ describe('the identity window', () => {
   });
 
   it('names the device on the approve card when it gave a hint', () => {
-    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false };
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false };
     expect(heading({ ...match, hint: 'server b' }).title).toBe('Link server b?');
     expect(heading({ ...match, hint: null }).title).toBe('Link this device?');
   });
@@ -171,11 +169,12 @@ describe('the identity window', () => {
     expect(joined).toBe("It doesn't have the master key, so it can't add or remove devices.");
     expect(joined).not.toContain('d2');
     expect(heading({ screen: 'revoked', keyId: 'd2', seq: 2 }).title).toBe('Device revoked');
-    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note: 'Its name is not saved yet.' }).lead;
+    const note = 'Its name is not saved yet.';
+    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note, bot: false }).lead;
     expect(linked).toContain('entry #3');
     expect(linked).toContain('It gets the master key the next time it unlocks.');
     expect(linked).toContain('Its name is not saved yet.');
-    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null }).lead).toBe(
+    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null, bot: false }).lead).toBe(
       "It's entry #3 in your key log.",
     );
   });
@@ -342,6 +341,9 @@ describe('the identity window', () => {
   it('titles the words entry by what the words are for', () => {
     const entry = { screen: 'enter-words' as const, error: null, position: null };
     expect(heading({ ...entry, purpose: 'replace' }).title).toBe('Replace master key');
+    // The new key comes from the same words: a replace does not help against leaked words.
+    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('same 12 words');
+    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('not someone who has your words');
     expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
     expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also replaces your master key');
     expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');
@@ -480,7 +482,7 @@ describe('the identity window', () => {
       { screen: 'name-device', name: 'Phone' },
     ] as Screen[])
       expect(isLast(screen)).toBe(false);
-    // Both can solve the store's proof of work on the phone: their Cancel and Close stay live.
+    // Both wait on the store: their Cancel and Close stay live.
     expect(windowSource).toMatch(
       /case 'make-stopped':[\s\S]*?const close = button\('Close', cancel\);[\s\S]*?step\(\{ kind: 'try-again' \}, \[\], \[close\]\)/,
     );
@@ -685,7 +687,7 @@ describe('the identity window', () => {
     // runs over the next one.
     expect(css).toMatch(/\.word input \{[^}]*box-sizing: border-box;/);
     expect(css).toMatch(
-      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='number'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
+      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
     );
   });
 
@@ -695,7 +697,7 @@ describe('the identity window', () => {
         .map((m) => m[1])
         .filter((kind) => kind !== 'button' && kind !== 'checkbox'),
     );
-    expect([...kinds].sort()).toEqual(['datetime-local', 'number', 'password', 'text', 'url']);
+    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text', 'url']);
     for (const kind of kinds)
       expect(css).toMatch(new RegExp(`input\\[type='${kind}'\\][,\\s][^{]*\\{[^}]*background: var\\(--sunken\\)`));
   });
@@ -734,12 +736,21 @@ describe('the identity window', () => {
     expect(isLast(refused)).toBe(false);
   });
 
+  it('says a master key that was waiting has now been sent, and ends there', () => {
+    const sent = { screen: 'master-sent' as const };
+    expect(heading(sent)).toEqual({
+      title: 'Master key sent',
+      lead: 'Your other device gets it the next time it unlocks.',
+    });
+    expect(isLast(sent)).toBe(true);
+  });
+
   it('ends on the screens that end a step', () => {
     expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' })).toBe(true);
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'unlinked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'show-words', words: [] })).toBe(false);
-    expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0 })).toBe(false);
+    expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0, bot: false })).toBe(false);
     for (const last of [
       { screen: 'joined' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd2' },
       { screen: 'master-taken' as const, did: 'did:scid:coasys:1:Qm', note: null },
@@ -772,31 +783,14 @@ describe('the identity window', () => {
     }
   });
 
-  it('adds a bot in four screens: its scope, the offer to paste, the match code, and what is next', () => {
-    expect(heading({ screen: 'bot-scope', error: null }).title).toBe('Add a bot');
-    expect(heading({ screen: 'bot-scope', error: null }).lead).toContain('pause or remove it');
-    expect(BOT_ACTIONS.map((a) => a.action)).toEqual(['read', 'write', 'join']);
-    expect(actionsLine(['read'])).toBe('read');
-    expect(actionsLine(['read', 'write', 'join'])).toBe('read, write and join');
-    const offer: Screen = {
-      screen: 'bot-offer',
-      offer: 'coasys:offer:1:x',
-      can: ['read', 'write'],
-      keyExpires: 1_800_000_000,
-      expires: 1_700_000_300,
-    };
-    expect(heading(offer).lead).toContain('Settings → Bots');
-    expect(heading(offer).lead).toContain('can read and write until');
-    expect(heading({ screen: 'bot-match', code: '123456', name: 'Test bot' }).title).toBe('Add Test bot?');
-    expect(heading({ screen: 'bot-match', code: '123456', name: null }).title).toBe('Add this bot?');
-    const added: Screen = { screen: 'bot-added', seq: 4, keyId: 'd3', name: 'Test bot', note: null };
-    expect(heading(added)).toEqual({
-      title: 'Test bot added',
-      lead: "It can't do anything yet. Choose its spaces in Settings → Bots.",
-    });
-    expect(heading({ ...added, note: 'Its name was not saved.' }).lead).toContain('Its name was not saved.');
-    expect(isLast(added)).toBe(true);
-    for (const open of [offer, { screen: 'bot-scope', error: null } as Screen]) expect(isLast(open)).toBe(false);
+  it('adds a bot on the screens that link a device, in words about a bot', () => {
+    const offer: Screen = { screen: 'offer', link: 'l', qrSvg: '', expires: 0, bot: true };
+    expect(heading(offer).title).toBe('Add a bot');
+    expect(heading(offer).lead).toContain('give it to your bot');
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: true };
+    expect(heading({ ...match, hint: 'Notes bot' }).title).toBe('Add Notes bot?');
+    expect(heading({ ...match, hint: null }).title).toBe('Add this bot?');
+    expect(heading({ screen: 'linked', seq: 4, masterSent: false, note: null, bot: true }).title).toBe('Bot added');
   });
 
   it("names no app of its own: the host's build hands it the app's name, so each build says its own", () => {

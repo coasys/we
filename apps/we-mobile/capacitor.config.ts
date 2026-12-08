@@ -1,5 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+import seedFile from '../../scripts/seed.cjs';
 import { ERROR_PAGE_PATH, MIN_WEBVIEW_MAJOR } from './src/webViewFloor';
 
 // Read by the Capacitor CLI, which runs this file under Node.
@@ -13,9 +14,15 @@ declare const process: { env: Record<string, string | undefined> };
  */
 export const INSPECTABLE = process.env.WE_MOBILE_INSPECTABLE === '1';
 
+/**
+ * The seed's (`mobile`). `cap sync` writes both into the Android project, where
+ * `android/app/build.gradle` takes the application id and the app's name from them.
+ */
+const app = seedFile.mobileOf(seedFile.readSeed());
+
 const config: CapacitorConfig = {
-  appId: 'org.coasys.app',
-  appName: 'Coasys',
+  appId: app.appId,
+  appName: app.productName,
   // WE's web build plus the app's error page: `pnpm build:web` here assembles it.
   webDir: 'www',
   // Capacitor logs every plugin call with its options in a debug build, and the identity plugin's

@@ -1,6 +1,6 @@
 /**
  * The Coasys tree's Social DNA: Models (the space's own classes, then other apps', each with its
- * namespace), Flows (the flows written), Templates, the built-in classes (WE's vocabulary, then its
+ * namespace), Flows (the flows written), Space templates, the built-in classes (WE's vocabulary, then its
  * blocks together in a nested Blocks row) and the policy with its rules. A class is a leaf: its
  * records are on its page, not rows under it. At the top, Active flows lists each record still
  * running, latest first, and Templates is no longer a group of its own.
@@ -12,7 +12,7 @@ export const name = "the Coasys tree's Social DNA";
 export const scenario = 'coasys:tree-dna';
 export const widths = [320];
 
-const ROWS = ['Active flows', 'Social DNA', 'Models', 'Flows', 'Templates', 'Built in', 'Blocks', 'Policy'];
+const ROWS = ['Active flows', 'Social DNA', 'Models', 'Flows', 'Space templates', 'Built in', 'Blocks', 'Policy'];
 
 export async function check({ evaluate, screenshot }) {
   const problems = [];
@@ -63,9 +63,9 @@ export async function check({ evaluate, screenshot }) {
   // away is not listed.
   for (const row of ['Like', 'In review', 'This space', 'Other apps', 'Workflows', 'Placement', 'Old process'])
     if (has(row)) problems.push(`a "${row}" row`);
-  // Social DNA's rows, in order: Models, Flows, Templates, Built in, Policy.
+  // Social DNA's rows, in order: Models, Flows, Space templates, Built in, Policy.
   const dna = shown.findIndex((row) => /^Social DNA\d*$/.test(row));
-  const order = ['Models', 'Flows', 'Templates', 'Built in', 'Policy'].map((t) =>
+  const order = ['Models', 'Flows', 'Space templates', 'Built in', 'Policy'].map((t) =>
     shown.findIndex((row, i) => i > dna && new RegExp(`^${t}\\d*$`).test(row)),
   );
   if (order.some((i, n) => i < 0 || (n > 0 && i < order[n - 1])))
@@ -84,7 +84,8 @@ export async function check({ evaluate, screenshot }) {
   // A flow is a definition, so its own row carries no count, as a class's does not.
   if (!shown.includes('Review'))
     problems.push(`the flow written carries a count: ${shown.find((r) => r.startsWith('Review'))}`);
-  if (shown.filter((row) => /^Templates\d*$/.test(row)).length !== 1) problems.push('Templates is not one row');
+  if (shown.filter((row) => /^Space templates\d*$/.test(row)).length !== 1)
+    problems.push('Space templates is not one row');
   await screenshot?.('coasys-tree-dna');
   return problems;
 }

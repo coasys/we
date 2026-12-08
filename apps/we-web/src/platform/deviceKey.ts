@@ -340,8 +340,8 @@ export interface DeviceKeyPlugin {
    */
   identityStep(options: { flow: string; input: IdentityInput }): Promise<IdentityFlowStep>;
   /**
-   * Ends the flow; it wipes the words it holds. It may be called while a step runs: a proof of work
-   * that step solves stops at its next round, and the step then refuses.
+   * Ends the flow; it wipes the words it holds. It may be called while a step runs: that step stops
+   * at its next request to the store, and then refuses.
    */
   identityCancel(options: { flow: string }): Promise<Record<string, never>>;
   /** An identity made here and not published yet, by its DID; asks no network. */

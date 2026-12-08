@@ -8,7 +8,7 @@
 import { effectSummary } from '@we/entities';
 import { CORE_OPERATIONS } from '@we/entities/manifest';
 import { resolveProp } from '@we/schema-shared';
-import { deletePost, postParts } from '@we/template-kit';
+import { deletePost, MAY_DELETE_ANY_POST, postParts } from '@we/template-kit';
 import { describe, expect, it, vi } from 'vitest';
 
 import { operationSurface } from '../src/shared/registries/operationGroups';
@@ -40,6 +40,7 @@ function bag(refusal: { code: string } | null, roles: string[] = []) {
   const stores = {
     ops: { core },
     spaceSettings: { policy: policy(roles) },
+    identity: { ownDids: ['did:test:me'] },
     $me: () => ({ did: 'did:test:me' }),
     $sources: { can },
   };
@@ -93,5 +94,45 @@ describe('taking back a post', () => {
     const { stores, core } = bag({ code: 'notOwn' }, ['admin']);
     await fire(handler, stores, { post: POST });
     expect(core.deleteRecords).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  A surface that knows who wrote the post (`author`) can offer the delete on somebody else's too —
+  the Cards view does, to whoever the rules let delete anybody's post. Pressed on another person's
+  post it goes straight to the moderator's delete: `core.deletePost` would only refuse (`notOwn`)
+  and say so before the host asked.
+*/
+describe('deleting somebody else’s post, where the surface knows who wrote it', () => {
+  const byAuthor = deletePost({ post: 'post.id', parts: postParts('post'), author: 'post.author' });
+  const theirs = { ...POST, author: 'did:test:them' };
+  const mine = { ...POST, author: 'did:test:me' };
+
+  it('takes back your own as before', async () => {
+    const { stores, core } = bag(null, ['admin']);
+    await fire(byAuthor, stores, { post: mine });
+    expect(core.deletePost).toHaveBeenCalled();
+    expect(core.deleteRecords).not.toHaveBeenCalled();
+  });
+
+  it('goes straight to the moderator’s delete for another person’s', async () => {
+    const { stores, core } = bag(null, ['admin']);
+    await fire(byAuthor, stores, { post: theirs });
+    expect(core.deletePost).not.toHaveBeenCalled();
+    expect(core.deleteRecords).toHaveBeenCalledWith({
+      records: [
+        { entity: 'CollectionBlock', id: 'post-1' },
+        { entity: 'TextBlock', id: 'line-1' },
+      ],
+    });
+  });
+
+  // The Cards view's gate on the trash, as it writes it.
+  const gate = { $: `post.author in identity.ownDids || ${MAY_DELETE_ANY_POST}` };
+
+  it('is offered on another person’s post to a moderator, and not to a member', () => {
+    expect(resolveProp(gate, bag(null, ['admin']).stores, { post: theirs })).toBe(true);
+    expect(resolveProp(gate, bag(null).stores, { post: theirs })).toBe(false);
+    expect(resolveProp(gate, bag(null).stores, { post: mine })).toBe(true);
   });
 });

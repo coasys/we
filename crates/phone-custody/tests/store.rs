@@ -781,7 +781,8 @@ fn the_phone_answers_a_request_behind_the_prompt() {
     phone.identity.take_master(false).unwrap().unwrap();
 
     // The laptop forgets its key and asks for one.
-    laptop.vault.forget_master(&scid(&did), 0).unwrap();
+    let epoch = laptop.vault.custody_epoch(&scid(&did)).unwrap();
+    laptop.vault.forget_master_at(&scid(&did), epoch).unwrap();
     let id = world.on(ask_for_master(&laptop.exec, None)).unwrap();
 
     let listed = phone.identity.requests().unwrap();
@@ -1501,8 +1502,8 @@ fn spelled(entropy: u8) -> String {
 
 // The phone makes an identity with no computer: 12 new words shown once, two of them asked back
 // (a wrong one asked again), the phone named, master #0 kept behind the prompt and the incept
-// published straight to the store with the store's proof of work. The key file records the
-// identity, and the record lists the phone as a phone app holding master #0.
+// published straight to the store, with no proof of work. The key file records the identity,
+// and the record lists the phone as a phone app holding master #0.
 #[test]
 fn the_phone_makes_an_identity_from_new_words() {
     let world = world();
@@ -1577,10 +1578,10 @@ fn the_phone_makes_an_identity_from_new_words() {
         phone.master.prompts(),
         vec!["Confirm it's you to keep the master key on this phone".to_string()]
     );
-    // The incept went out with a proof at the store's bits, and only the incept.
+    // The incept went out with no proof, and only the incept.
     let appends = phone.http.appends.lock().unwrap().clone();
     assert_eq!(appends.len(), 1, "{appends:?}");
-    assert_eq!(appends[0]["pow"]["bits"], 8);
+    assert!(appends[0]["pow"].is_null(), "{appends:?}");
     assert_eq!(appends[0]["events"][0]["seq"], 0);
 
     let member = phone
@@ -1759,10 +1760,11 @@ fn a_make_whose_publish_failed_is_published_on_try_again() {
         matches!(&ready, PhoneScreen::IdentityReady { did: d, .. } if *d == did),
         "{ready:?}"
     );
-    // Master #0 was kept once, on the first try.
+    // Each try keeps master #0 again before its publish (ad4m's create, so the try that lands
+    // proves a custody it installed itself): three tries, three prompts.
     assert_eq!(
         phone.master.prompts().len(),
-        1,
+        3,
         "{:?}",
         phone.master.prompts()
     );
@@ -1809,9 +1811,8 @@ fn a_pending_identity_is_published_after_the_flow_is_gone() {
     );
 
     phone.http.refuse_publish.store(false, Ordering::SeqCst);
-    // A make started now says the identity is not published before it publishes it: the store
-    // may ask for proof of work, and that screen is the way out of it. A cancel there publishes
-    // nothing and keeps the identity pending.
+    // A make started now says the identity is not published before it publishes it, and that
+    // screen is the way out of it. A cancel there publishes nothing and keeps the identity pending.
     let tries = phone.http.append_tries.load(Ordering::SeqCst);
     let unwanted = phone.identity.start_make(false).unwrap();
     let first = unwanted.next().unwrap();
@@ -2902,7 +2903,7 @@ fn a_pending_identity_is_published_once_when_two_calls_finish_it_together() {
 }
 
 // An incept the store refuses for good is answered as refused each time it is asked, and the
-// store is asked once: each ask would solve the new log's proof of work again for the same answer.
+// store is asked once: it would answer the same again.
 #[test]
 fn an_incept_the_store_refused_for_good_is_not_published_again() {
     let world = world();
@@ -3224,6 +3225,20 @@ fn a_lost_master_key_file_is_restored_by_the_words_that_name_the_log() {
     );
     assert_eq!(phone.http.appends.lock().unwrap().len(), published);
     assert_eq!(keys.status().identity, None);
+
+    // A restore left at its device list has started the file again with nothing chosen: the
+    // next one still asks for the words rather than refuse the log that lists the phone's key.
+    let steps = identity.start_restore(false).unwrap();
+    steps.next().unwrap();
+    let listed = steps.step(PhoneInput::TwelveWords {
+        words: words.clone(),
+    });
+    assert!(
+        matches!(listed, Ok(PhoneScreen::RestoreDevices { .. })),
+        "{listed:?}"
+    );
+    steps.cancel();
+    wait_ended(&steps);
 
     let steps = identity.start_restore(false).unwrap();
     steps.next().unwrap();

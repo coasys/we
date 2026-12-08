@@ -2,19 +2,17 @@
 //! again once the store has said it never will.
 //!
 //! A make keeps its incept in the vault before it publishes, so a publish the store did not answer
-//! is finished later: at the next make, and at every read of the identity's state. Two things must
-//! hold wherever that runs, and so they live here, once:
+//! is finished later, by a step the person starts; a read of the identity's state publishes nothing.
+//! Two things must hold wherever a publish runs, and so they live here, once:
 //!
-//! - **One publish of an incept at a time.** A state read and a step can both find the incept
-//!   pending; two publishes of it would make the store answer the second with a conflict. The
-//!   caller that finds one running waits for it ([`PublishGate::finish`]), then finds nothing
-//!   pending, or skips the publish ([`PublishGate::finish_quietly`]) when it is a read that must
-//!   never wait on a step. Calls on the same [`PublishGate`] exclude each other; the gate belongs
-//!   to the vault that holds the incept, so two vaults never wait on one another.
+//! - **One publish of an incept at a time.** Two steps can both find the incept pending; two
+//!   publishes of it would make the store answer the second with a conflict. The caller that finds
+//!   one running waits for it ([`PublishGate::finish`]), then finds nothing pending. Calls on the
+//!   same [`PublishGate`] exclude each other; the gate belongs to the vault that holds the incept,
+//!   so two vaults never wait on one another.
 //! - **A refusal for good is not retried.** A publish a store refuses because the log can never be
 //!   accepted (the key is in another log, the store holds a different one, the events are
-//!   malformed) fails the same way each time, and a retry on every read would repeat the work
-//!   that came before it, the new log's proof of work among it. The gate remembers the refusal
+//!   malformed) fails the same way each time. The gate remembers the refusal
 //!   for the incept ([`Refused`]) and answers it without asking the executor, until the incept is
 //!   discarded ([`PublishGate::forget`]). A refusal trying again may fix (the store did not
 //!   answer, a rate limit) is never remembered.
@@ -92,15 +90,10 @@ pub fn refused_for_good(e: &ClientError, did: &str) -> Option<Refused> {
                 key_taken: false,
             })
         }
-        // `403 pow`: the store's cost went up past the proof sent. The next try reads it again.
-        ClientError::Rpc(e)
-            if e.code == 400 || (e.code == 403 && e.message != "forbidden: \"pow\"") =>
-        {
-            Some(Refused {
-                message: format!("The identity store refused {did}: {}", e.message),
-                key_taken: false,
-            })
-        }
+        ClientError::Rpc(e) if e.code == 400 || e.code == 403 => Some(Refused {
+            message: format!("The identity store refused {did}: {}", e.message),
+            key_taken: false,
+        }),
         ClientError::Fold(why) => Some(Refused {
             message: format!("The identity kept here for {did} does not check out ({why})."),
             key_taken: false,
@@ -167,21 +160,6 @@ impl PublishGate {
         vault: &dyn Vault,
     ) -> Result<Option<Created>, PublishError> {
         self.hold().await.finish(executor, vault).await
-    }
-
-    /// [`finish`](Self::finish) for a read of the identity's state: skipped while a publish is
-    /// running, so the read never waits on it, and its failure only logged.
-    pub async fn finish_quietly<R: ExecutorRpc>(
-        &self,
-        executor: &ViaExecutor<R>,
-        vault: &dyn Vault,
-    ) {
-        let Some(_one) = self.one_at_a_time.try_lock() else {
-            return;
-        };
-        if let Err(e) = self.finish_locked(executor, vault).await {
-            log::warn!("the pending identity is not finished yet: {e}");
-        }
     }
 
     /// Waits for a publish that is running, then keeps the next one out until the guard is
@@ -270,31 +248,5 @@ impl PublishGate {
             }
             Ok(created) => Ok(created),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use ad4m_identity_client::RpcError;
-
-    use super::*;
-
-    fn forbidden(message: &str) -> ClientError {
-        ClientError::Rpc(RpcError {
-            code: 403,
-            message: message.into(),
-        })
-    }
-
-    // A store whose cost went up between the read and the append refuses the proof: the next try
-    // reads the cost again, so the refusal is never remembered.
-    #[test]
-    fn a_refused_proof_of_work_is_not_a_refusal_for_good() {
-        let did = "did:scid:coasys:1:abc";
-        assert_eq!(
-            refused_for_good(&forbidden("forbidden: \"pow\""), did),
-            None
-        );
-        assert!(refused_for_good(&forbidden("forbidden: \"signer\""), did).is_some());
     }
 }

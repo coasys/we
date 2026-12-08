@@ -177,7 +177,7 @@ describe.skipIf(process.platform === 'win32')('an external executor with a blank
     expect(rejections.map(String)).toEqual([]);
     expect(state.windows).toHaveLength(1);
     expect(state.windows[0].loads).toHaveLength(1);
-    expect(state.errors.some((line) => /custody sidecar could not start.*identity is off/.test(line))).toBe(true);
+    expect(state.errors.some((line) => /\[custody\] could not start.*identity is off/.test(line))).toBe(true);
     // Not a failure of the app: no error box, no quit.
     expect(state.errorBoxes).toEqual([]);
     expect(state.quits).toBe(0);

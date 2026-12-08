@@ -28,6 +28,7 @@
       "recordStore.updateRecordField": 16,
       "shapeStore.spaceShapes": 1,
       "spaceStore.firstScreenOpen": 2,
+      "spaceStore.viewSlots": 63,
       "themeStore.setCurrentTheme": 1
     },
     "workshopTemplate@packages/templates/showcase/src/WorkshopTemplate.schema.ts": {

@@ -1,6 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <!-- A test build's name, so it reads apart from the real app it installs beside. -->
-    <string name="app_name">Coasys Dev</string>
-    <string name="title_activity_main">Coasys Dev</string>
-</resources>

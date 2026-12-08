@@ -10,7 +10,6 @@ import type { SchemaNode } from '@we/schema-shared';
 import { comingSoon, confirmModal } from '@we/template-kit';
 
 import { accountSettings } from './AccountSettings.schema.ts';
-import { botsSection } from './BotSettingsPages.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
 import {
   addDeviceButton,
@@ -436,7 +435,7 @@ export const devicesPage: SchemaNode = {
       icon: 'qr-code',
       title: 'Link a device',
       description:
-        'Enter the code the new device shows, or send a link to a host. Then check that the code matches on both.',
+        'Enter the code the new device shows, or send a link to a host or a bot. Then check that the code matches on both.',
       preview: [actions('Link a device')],
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
@@ -508,28 +507,3 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
     ],
   };
 }
-
-// ─── Bots ───────────────────────────────────────────────────────────────────────
-
-/** The bots page where the backend runs bots (`BotSettingsPages.ts`); a preview of it where it does not. */
-export const botsPage: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'botStore.available' },
-    then: botsSection,
-    else: {
-      type: 'Column',
-      props: { gap: '400' },
-      children: [
-        heading('Bots', 'Bots work only in the spaces you choose and give a reason for everything they write.'),
-        comingSoon({
-          available: can('bots'),
-          icon: 'robot',
-          title: 'Bots',
-          description: 'Bots never write as you, and you can see everything they do.',
-          preview: [actions('Add a bot')],
-        }),
-      ],
-    },
-  },
-};

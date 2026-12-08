@@ -1434,7 +1434,7 @@ describe('first run', () => {
   });
 
   /*
-    An agent made after the create screen came up (on a desktop, the supervisor's own, say). The
+    An agent made after the create screen came up (by another window on the same backend, say). The
     backend refuses to make another over it, and the person is sent to sign in, in words they can act on.
   */
   it('sends the person to sign in when an account already exists', async () => {

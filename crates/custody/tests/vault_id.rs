@@ -173,7 +173,6 @@ fn a_second_custody_folder_over_one_keychain_is_refused_the_first_ones_slots() {
         .stage_master("QmA", 1, Secret::new([8u8; 32]), &StageToken([1; 16]))
         .is_err());
     assert!(flow.promote_master("QmA", 1).is_err());
-    assert!(flow.forget_master("QmA", 0).is_err());
     assert!(flow.forget_master_at("QmA", 0).is_err());
     assert_eq!(first.master_index("QmA").unwrap(), Some(0));
     assert_eq!(first.staged_index("QmA").unwrap(), None);

@@ -7,7 +7,7 @@
  * per-platform part, so it is the only part the hosts still own.
  */
 import { Ad4mClient, type AgentStatus } from '@coasys/ad4m';
-import type { BackendPortsContext } from '@we/backend-shared';
+import type { AgentSessionStatus, BackendPortsContext } from '@we/backend-shared';
 
 import { createAd4mBackendPorts } from './backendPortsAdapter';
 import { type Ad4mCustodyHost, type Ad4mServerHost, type Ad4mServing, CANT_LOAD_HOSTS } from './identityPort';
@@ -21,7 +21,7 @@ import {
 import type { Ad4mLifecycleOptions } from './lifecycleAdapter';
 
 /** Poll the executor until it answers — it is spawned alongside the window and needs a moment. */
-async function ensureExecutorReady(client: Ad4mClient): Promise<{ status: AgentStatus }> {
+async function ensureExecutorReady(client: Pick<Ad4mClient, 'agent'>): Promise<{ status: AgentStatus }> {
   const maxAttempts = 30;
   const delay = 500;
 
@@ -54,6 +54,26 @@ export async function connectToLocalExecutor(
 export interface LocalExecutorConnection {
   port: number;
   token: string;
+}
+
+/**
+ * This computer's agent as its executor reports it, read with no session: whether one was made, and
+ * whether it is unlocked. Waits for a starting executor as the connector does, on a client of its own
+ * that is closed after the read.
+ */
+export async function readLocalAgent(
+  getConnection: () => Promise<LocalExecutorConnection>,
+  connect: (url: string, token: string) => Pick<Ad4mClient, 'agent' | 'close'> = (url, token) =>
+    new Ad4mClient(url, token),
+): Promise<AgentSessionStatus> {
+  const { port, token } = await getConnection();
+  const client = connect(`http://localhost:${port}`, token);
+  try {
+    const { status } = await ensureExecutorReady(client);
+    return { hasAgent: Boolean(status.isInitialized), unlocked: Boolean(status.isInitialized && status.isUnlocked) };
+  } finally {
+    client.close();
+  }
 }
 
 /**

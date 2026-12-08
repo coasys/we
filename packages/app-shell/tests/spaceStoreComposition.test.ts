@@ -191,7 +191,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const shape = HOST_CONTRACTS.find((c) => c.id === 'shell')!.members.find((m) => m.path === 'shell.spaces')!.shape!;
     const fields = [...shape.slice(shape.indexOf('{') + 1).matchAll(/(?:^\s*|, )(\w+):/g)].map((m) => m[1]);
     expect(Object.keys(row!).sort()).toEqual([...new Set(fields)].sort());
-    expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesSections: expect.any(Boolean) });
+    expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesViews: expect.any(Boolean) });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
   });
 

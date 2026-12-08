@@ -14,6 +14,7 @@ import {
   buildValidationContext,
   bundleThemes,
   evaluateExpression,
+  expandViewSlots,
   listFunctions,
   parseExpression,
   readBundle,
@@ -48,7 +49,8 @@ import {
   dnaCrumbs,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
-import { callPath, groupPath, personPath, SELECTED_EXPR } from './coasys/space/paths.ts';
+import { callPath, groupPath, INSPECTOR_PANEL, personPath, SELECTED_EXPR, VIEW_PARAM } from './coasys/space/paths.ts';
+import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
@@ -82,7 +84,7 @@ function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
         cartridge.shapes.map((shape) => shape.name),
       )
     : base;
-  return [cartridge.shell, ...cartridge.sections].flatMap((template) =>
+  return [cartridge.spaceTemplate, ...cartridge.views].flatMap((template) =>
     validateSemantic(template, heldTo(cartridge, template.id, context))
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
@@ -160,7 +162,7 @@ describe('the Coasys cartridge', () => {
   */
   it('is valid as it stands', () => {
     const context = buildValidationContext(contextData);
-    const errors = [coasys.app!, coasys.shell, ...(coasys.pages ?? [])].flatMap((template) =>
+    const errors = [coasys.app!, coasys.spaceTemplate, ...(coasys.pages ?? [])].flatMap((template) =>
       validateSemantic(template, heldTo(coasys, template.id, context))
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),
@@ -433,7 +435,7 @@ describe('the Coasys cartridge', () => {
     asked what to make.
   */
   it('draws the workshop’s canvas, on the space’s canvas landmark', () => {
-    const graph = findNode(coasys.shell, (n) => n.type === 'GraphView')!;
+    const graph = findNode(coasys.spaceTemplate, (n) => n.type === 'GraphView')!;
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
@@ -569,7 +571,7 @@ describe('the Coasys cartridge', () => {
     });
 
     it('is drawn beside the pages, by the mode in the address', () => {
-      const view = (coasys.shell.children as SchemaNode[])[1];
+      const view = (coasys.spaceTemplate.children as SchemaNode[])[1];
       expect(JSON.stringify(view)).toContain("navigation.params.view == 'canvas'");
       expect(JSON.stringify(view)).toContain('"type":"$routes"');
     });
@@ -638,14 +640,14 @@ describe('the Coasys cartridge', () => {
       expect(at(['record'], { kind: 'task', id: 't1', view: 'canvas' })(condition)).toBe(false);
     });
 
-    it('is carried by every navigation the tree makes, so choosing another thing stays on the canvas', () => {
+    it('is kept by the host on every navigation inside the space, so choosing another thing stays on the canvas', () => {
+      // The space template names the mode, and the host carries it (`withKeptParams` in the app shell);
+      // the tree's links carry nothing themselves, so one written anywhere keeps the mode too.
+      expect(coasys.spaceTemplate.meta.keepParams).toEqual([VIEW_PARAM]);
       const evaluate = at([], { view: 'canvas' });
-      expect(evaluate({ $: callPath("'c9'") })).toBe(
-        '/space/s1/record/CollectionBlock?kind=call&id=c9&call=c9&view=canvas',
-      );
-      expect(evaluate({ $: personPath("'did:ada'") })).toBe('/space/s1/person?did=did:ada&view=canvas');
-      expect(evaluate({ $: groupPath('calls') })).toBe('/space/s1/calls?view=canvas');
-      expect(at([], {})({ $: groupPath('calls') })).toBe('/space/s1/calls');
+      expect(evaluate({ $: callPath("'c9'") })).toBe('/space/s1/record/CollectionBlock?kind=call&id=c9&call=c9');
+      expect(evaluate({ $: personPath("'did:ada'") })).toBe('/space/s1/person?did=did:ada');
+      expect(evaluate({ $: groupPath('calls') })).toBe('/space/s1/calls');
     });
 
     /*
@@ -875,7 +877,7 @@ describe('the Coasys cartridge', () => {
       level is what happens in the space: Active flows lists the records still running, and Templates
       is no longer a group of its own.
     */
-    it('holds Models, Flows, Templates, Built in and Policy, and lists the active flows at the top', () => {
+    it('holds Models, Flows, Space templates, Views, Built in and Policy, and lists the active flows at the top', () => {
       type Node = { type?: string; slot?: string; props?: Record<string, unknown>; children?: unknown[] };
       const label = (row: Node) =>
         ((row.children?.[0] as Node).children as Node[]).find((c) => c.type === 'we-text')?.children?.[0];
@@ -898,7 +900,7 @@ describe('the Coasys cartridge', () => {
 
       const dna = top.find((row) => row.props?.value === 'group|dna')!;
       const inside = (dna.children as Node[]).slice(1);
-      expect(inside.map(describe)).toEqual(['Models', 'Flows', 'Templates', 'Built in', 'Policy']);
+      expect(inside.map(describe)).toEqual(['Models', 'Flows', 'Space templates', 'Views', 'Built in', 'Policy']);
       // Every row inside Social DNA is nested in its children slot.
       for (const row of inside)
         expect(row.type === '$each' ? (row.children?.[0] as Node).slot : row.slot).toBe('children');
@@ -913,6 +915,14 @@ describe('the Coasys cartridge', () => {
       // Templates moved in unchanged: its rows, its + and its value.
       expect(inside[2].props?.value).toBe('group|templates');
       expect(JSON.stringify(inside[2])).toContain('"New template"');
+      // Views lists, under each view slot, the views that can take it; pressing one shows it there.
+      expect(inside[3].props?.value).toBe('group|views');
+      expect(JSON.stringify(inside[3])).toContain("'view|' + slot.id + '|' + option.id");
+      // Each offers its edit where it is drawn, for whoever may change it.
+      expect(JSON.stringify(inside[3])).toContain('"$invoke":"shell.editView"');
+      expect(JSON.stringify(inside[3])).toContain(
+        'option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+      );
 
       // Active flows lists a row for each record still running, and opens like any group with rows.
       const active = top[2];
@@ -968,7 +978,7 @@ describe('the Coasys cartridge', () => {
       const at = [
         JSON.stringify(classGroup('models')).slice(1, -1),
         '["Flows"]',
-        '["Templates"]',
+        '["Space templates"]',
         JSON.stringify(classGroup('we')).slice(1, -1),
         '["Policy"]',
       ].map((part) => page.indexOf(part));
@@ -1239,7 +1249,7 @@ describe('the Coasys cartridge', () => {
             { view: 'canvas', kind: 'call', id: 'c1' },
             { local: { focusCall: [{ title: 'Standup' }] } },
           ),
-        ).toEqual([{ label: 'Calls', to: '/space/s1/calls?view=canvas' }, { label: 'Standup' }]);
+        ).toEqual([{ label: 'Calls', to: '/space/s1/calls' }, { label: 'Standup' }]);
         expect(trailAt(canvasPane, [], { view: 'canvas' })).toEqual([{ label: 'Canvas' }]);
       });
     });
@@ -1250,12 +1260,12 @@ describe('the Coasys cartridge', () => {
     */
     it('shares the right lane between the inspector and the space settings, folded while neither is open', () => {
       const lane = findNode(
-        coasys.shell,
+        coasys.spaceTemplate,
         (n) => n.type === '$panels' && (n.props as { lane?: string }).lane === 'inspector',
       )!;
       expect((lane.props as { foldEmpty?: boolean }).foldEmpty).toBe(true);
       const panels = (
-        coasys.shell.meta as {
+        coasys.spaceTemplate.meta as {
           panels: { id: string; module?: string; home?: string; order?: number; open?: boolean }[];
         }
       ).panels;
@@ -1487,7 +1497,7 @@ describe('the lookup that read every tool as available', () => {
   */
   it('is reported by the validator', () => {
     const broken = JSON.parse(
-      JSON.stringify(toolLibrary.sections[0]).replaceAll(
+      JSON.stringify(toolLibrary.views[0]).replaceAll(
         'local.loans.find(l, l.item.id == it.id)',
         'find(local.loans, { item: it.id })',
       ),
@@ -1536,7 +1546,11 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
     `when` holds.
   */
   const FEED = 'ad4m://obj/feed';
-  const chatRoute = spaceRoutes.find((route) => route.path === '/')!;
+  // Expanded as the host expands it, with no view installed: what the template draws itself.
+  const chatRoute = expandViewSlots(
+    spaceRoutes.find((route) => route.path === '/')!,
+    [],
+  );
 
   type CurrentSpace = { root: string } | null;
   const evaluate = (source: string, currentSpace: CurrentSpace) =>
@@ -1882,5 +1896,24 @@ describe('the Coasys first run on a phone', () => {
     const json = JSON.stringify(coasysBase);
     expect(json).toContain('Enter the code from a computer that has your master key.');
     expect(json).not.toContain('Enter the code from a device');
+  });
+});
+
+describe('the Coasys space’s inspector', () => {
+  /*
+    Its delete is the canvas's (`canvasDelete`), keyed by the canvas the landmarks name. A panel is
+    drawn in a scope of its own, so it binds the landmarks itself: without them the key read as
+    `canvas:` with no canvas, and the canvas kept its undo for the card that was deleted.
+  */
+  it('binds the space’s landmarks, so its delete can name the canvas', () => {
+    const panels = (coasysSpace.meta as { panels?: { id: string; node: { $queries?: Record<string, unknown> } }[] })
+      .panels;
+    const slot = panels?.find((panel) => panel.id === INSPECTOR_PANEL)?.node as
+      { type?: string; props?: { default?: { $queries?: Record<string, unknown> } } } | undefined;
+    // The panel is a view slot; the kit's inspector is its default, and binds them in its own scope.
+    expect(slot?.type).toBe('$viewSlot');
+    const inspector = slot?.props?.default;
+    expect(inspector?.$queries).toHaveProperty('spaceLandmarks');
+    expect(JSON.stringify(inspector)).toContain('ops.core.deleteRecords');
   });
 });

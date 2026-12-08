@@ -2,11 +2,11 @@
  * The identity window's screens, as the custody service sends them (`we_custody::Screen`), and the
  * words each one says: the recovery phrase, the identity being ready, the passphrase fallback where
  * there is no keychain, linking a device from either side (a code shown, a code scanned or pasted),
- * taking, asking for and sending the master key, naming a device, unlinking one, revoking one, the
- * 12 words typed back in (replacing the master key, restoring the identity on a computer that has
- * none, and removing the master key from this computer), and adding a bot. The words typed are never
- * sent back: no screen after the words entry carries them, and a refused word is named by its place
- * only.
+ * taking, asking for, sending and sending again the master key, naming a device, unlinking one,
+ * revoking one, and the 12 words typed back in: replacing the master key, restoring the identity on
+ * a computer that has none, and removing the master key from this computer. The words typed are
+ * never sent back: no screen after the words entry carries them, and a refused word is named by its
+ * place only.
  *
  * The phone draws the same screens over its own flows (`apps/we-mobile/src/identity`), with two of its
  * own: naming the phone once its words are confirmed (`name-device`), and a make that stopped before
@@ -31,9 +31,10 @@ export type Screen =
    * again makes it from the same words. Not a last screen.
    */
   | { screen: 'make-stopped'; reason: string; pending: boolean }
-  | { screen: 'offer'; link: string; qrSvg: string; expires: number }
-  | { screen: 'match'; code: string; hint: string | null; canKeep: boolean; ownName: boolean }
-  | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null }
+  /** `bot`, here and on the two screens after it: the offer adds a bot. */
+  | { screen: 'offer'; link: string; qrSvg: string; expires: number; bot: boolean }
+  | { screen: 'match'; code: string; hint: string | null; canKeep: boolean; ownName: boolean; bot: boolean }
+  | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null; bot: boolean }
   | { screen: 'enter-code'; error: string | null }
   /** A device of no identity yet joins one by the offer a device of the identity shows (the phone). */
   | {
@@ -59,6 +60,7 @@ export type Screen =
     }
   | { screen: 'joined'; did: string; keyId: string }
   | { screen: 'master-taken'; did: string; note: string | null }
+  | { screen: 'master-sent' }
   | {
       screen: 'request';
       id: string;
@@ -125,40 +127,8 @@ export type Screen =
   | { screen: 'remove-master'; error: string | null }
   | { screen: 'master-removed' }
   | { screen: 'revoked'; keyId: string; seq: number }
-  /** Adding a bot: what its key may ever do, and for how many days. */
-  | { screen: 'bot-scope'; error: string | null }
-  /** The bot offer is open: the string to paste where the bot runs. `keyExpires` ends the key,
-   *  `expires` the offer. */
-  | { screen: 'bot-offer'; offer: string; can: BotAction[]; keyExpires: number; expires: number }
-  | { screen: 'bot-match'; code: string; name: string | null }
-  | { screen: 'bot-added'; seq: number; keyId: string; name: string; note: string | null }
   | { screen: 'pending-refused'; did: string; message: string }
   | { screen: 'failed'; message: string };
-
-/** What a bot's key may ever do: its scope, which every grant stays inside. */
-export type BotAction = 'read' | 'write' | 'join';
-
-/** The actions a bot may be given, in the order the window lists them, with what each lets it do. */
-export const BOT_ACTIONS: ReadonlyArray<{ action: BotAction; label: string }> = [
-  { action: 'read', label: 'Allow reading spaces' },
-  { action: 'write', label: 'Allow writing, with a reason each time' },
-  { action: 'join', label: 'Allow joining spaces' },
-];
-
-/** How long a bot's key lives when the person does not choose, and the longest it may. */
-export const BOT_DAYS_DEFAULT = 90;
-export const BOT_DAYS_MAX = 365;
-
-/** "read and write", "read, write and join". */
-export function actionsLine(can: string[]): string {
-  if (can.length < 2) return can[0] ?? 'nothing';
-  return `${can.slice(0, -1).join(', ')} and ${can[can.length - 1]}`;
-}
-
-/** A date as the window shows it, in the person's own locale. */
-export function day(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-}
 
 /** What another device asks of the one holding the master key. */
 export type RequestKind = 'send-master' | 'confirm-revoke';
@@ -226,7 +196,6 @@ export type StepInput =
   | { kind: 'lock-out'; keyIds: string[]; name?: string; since?: number }
   | { kind: 'retry-revoke'; since?: number }
   | { kind: 'remove' }
-  | { kind: 'bot-scope'; can: BotAction[]; days: number }
   | { kind: 'discard' }
   | { kind: 'try-again' };
 
@@ -333,18 +302,28 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
             lead: `${screen.reason} Nothing was published. Try again. Your recovery phrase stays the same.`,
           };
     case 'offer':
-      return {
-        title: 'Link a device',
-        lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run `ad4m-executor claim` with the link.',
-      };
+      return screen.bot
+        ? {
+            title: 'Add a bot',
+            lead: 'Copy the link and give it to your bot. For a bot on its own host, run ad4m-executor claim with the link.',
+          }
+        : {
+            title: 'Link a device',
+            lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run ad4m-executor claim with the link.',
+          };
     case 'match':
-      return {
-        title: screen.hint ? `Link ${screen.hint}?` : 'Link this device?',
-        lead: 'Check that the code matches on both devices.',
-      };
+      return screen.bot
+        ? {
+            title: screen.hint ? `Add ${screen.hint}?` : 'Add this bot?',
+            lead: 'Check that the code matches the one your bot shows.',
+          }
+        : {
+            title: screen.hint ? `Link ${screen.hint}?` : 'Link this device?',
+            lead: 'Check that the code matches on both devices.',
+          };
     case 'linked':
       return {
-        title: 'Device linked',
+        title: screen.bot ? 'Bot added' : 'Device linked',
         lead: [
           `It's entry #${screen.seq} in your key log.`,
           ...(screen.masterSent ? ['It gets the master key the next time it unlocks.'] : []),
@@ -383,6 +362,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: `This ${noun} has the master key`,
         lead: ['It can now add and remove devices.', ...(screen.note ? [screen.note] : [])].join(' '),
       };
+    case 'master-sent':
+      return { title: 'Master key sent', lead: 'Your other device gets it the next time it unlocks.' };
     case 'request':
       return screen.kind === 'send-master'
         ? {
@@ -492,29 +473,6 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: 'Master key removed',
         lead: 'This computer stays linked. To add or remove devices, use a device with the master key or your recovery phrase.',
       };
-    case 'bot-scope':
-      return {
-        title: 'Add a bot',
-        lead: 'Choose what this bot can do and for how long. You choose its spaces later, and can pause or remove it at any time.',
-      };
-    case 'bot-offer':
-      return {
-        title: 'Copy setup code',
-        lead: `Paste it in Settings → Bots on the computer that runs the bot. It can ${actionsLine(screen.can)} until ${day(screen.keyExpires)}.`,
-      };
-    case 'bot-match':
-      return {
-        title: screen.name ? `Add ${screen.name}?` : 'Add this bot?',
-        lead: 'Check the code matches the one in Settings → Bots.',
-      };
-    case 'bot-added':
-      return {
-        title: `${screen.name} added`,
-        lead: [
-          "It can't do anything yet. Choose its spaces in Settings → Bots.",
-          ...(screen.note ? [screen.note] : []),
-        ].join(' '),
-      };
     case 'rotated-not-revoked': {
       const one = screen.keyIds.length === 1;
       const who = screen.keyIds.map((id, i) => screen.names[i] || id).join(', ');
@@ -548,7 +506,7 @@ function wordsHeading(purpose: WordsPurpose, noun: DeviceNoun): { title: string;
     case 'replace':
       return {
         title: 'Replace master key',
-        lead: `${type} This ${noun} gets the new master key, and the old one stops working on every device.`,
+        lead: `${type} This ${noun} gets the new master key, and the old one stops working on every device. The new key comes from the same 12 words, so this locks out stolen copies of the key but not someone who has your words.`,
       };
     case 'restore':
       return {
@@ -637,13 +595,13 @@ export function isLast(screen: Screen): boolean {
     'revoked',
     'joined',
     'master-taken',
+    'master-sent',
     'request-answered',
     'asked',
     'renamed',
     'master-replaced',
     'restored',
     'master-removed',
-    'bot-added',
     'failed',
   ].includes(screen.screen);
 }

@@ -252,6 +252,10 @@ pub(crate) fn phone_error(e: ClientError) -> PhoneKeyError {
         ClientError::OfferEnded(reason) => ended(reason),
         ClientError::NotAKeeper(key) => PhoneKeyError::NotAKeeper { key },
         ClientError::NeedsWords => PhoneKeyError::NeedsWords,
+        // Another step changed what this phone keeps while this one ran (the desktop's words).
+        ClientError::CustodyMoved | ClientError::HolderFactSuperseded => PhoneKeyError::Refused {
+            reason: "What this phone keeps of your master key changed meanwhile. Try again.".into(),
+        },
         // The same sentences as the desktop's custody service; the client's text is not for
         // the person.
         ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => PhoneKeyError::Refused {
@@ -312,6 +316,10 @@ pub(crate) fn vault_error(e: VaultError) -> PhoneKeyError {
         },
         VaultError::Tampered => PhoneKeyError::Damaged {
             reason: "the master-key file does not match its tag".into(),
+        },
+        VaultError::StagedNewer { .. } => PhoneKeyError::Refused {
+            reason: "Your master key is being replaced on this phone. Try again in a moment."
+                .into(),
         },
     }
 }
@@ -601,6 +609,7 @@ impl PhoneIdentity {
         let exec = self.parts.executor(None)?;
         let vault = self.vault.as_ref();
         let pushes_left = self.pushes_left(&scid)?;
+        let mut identity_ended = false;
         let taken = block_on(async {
             let waiting = exec.waiting_masters().await?;
             if let Some(mut taken) = master::take_master(&exec, vault, &OsRandom).await? {
@@ -632,6 +641,10 @@ impl PhoneIdentity {
                     master::Refreshed::Taken(taken) => {
                         Some((taken.did, taken.index, taken.record.err()))
                     }
+                    master::Refreshed::Ended => {
+                        identity_ended = true;
+                        None
+                    }
                     master::Refreshed::Current
                     | master::Refreshed::Asked(_)
                     | master::Refreshed::Unknown => None,
@@ -639,6 +652,11 @@ impl PhoneIdentity {
             )
         })
         .map_err(phone_error)?;
+        if identity_ended {
+            return Err(PhoneKeyError::Refused {
+                reason: "This identity has ended. The master key kept here was removed.".into(),
+            });
+        }
         if taken.is_some() {
             self.retry_pushes(&exec, &did, pushes_left);
         }
@@ -808,7 +826,7 @@ impl PhoneIdentity {
                     .to_string(),
                     master_index: entry.and_then(|e| e.master_index),
                     may_keep_master: may_keep_master(&events, &key.id),
-                    bot: !key.scopes.is_empty(),
+                    bot: key.bot,
                 }
             })
             .collect())

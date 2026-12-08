@@ -20,6 +20,7 @@ import '@we/block-solid/styles';
 import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/kernels/dockLayout';
 import { createLeaveGuards } from '@shared/leaveGuards';
 import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
+import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '@shared/registries/shellDocks';
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
@@ -43,16 +44,16 @@ import type { ToastLook } from '@we/components/solid';
 import { ToastContainer, toastService } from '@we/components/solid';
 import {
   CopiedPartNote,
-  EditingSectionBar,
+  EditingViewBar,
   EditorHostProvider,
   EditorOverlay,
   EditTargetSwitch,
   OwnerCard,
   PartCard,
   PartsPalette,
-  SectionOnItsOwnBar,
   SuppliedPanelNote,
   ThemePanel,
+  ViewOnItsOwnBar,
 } from '@we/editor';
 import { solidReactivity } from '@we/reactivity-solid';
 import {
@@ -66,7 +67,13 @@ import {
   VIEW_BOUNDARY_ATTR,
   VIEW_BOUNDARY_NAME_ATTR,
 } from '@we/schema-shared';
-import { applyThemeVars, clearThemeVars, setDisplayPreferences, setThemeLive } from '@we/schema-shared';
+import {
+  applyThemeVars,
+  clearThemeVars,
+  expandViewSlots,
+  setDisplayPreferences,
+  setThemeLive,
+} from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
 import { leavePrompt } from '@we/template-shell';
@@ -241,7 +248,8 @@ function mount(name: string, width: number, scale?: number): void {
       createComponent(BlockHostProvider, {
         person,
         get children() {
-          return RenderSchema({ node: scenario.node, stores: bag, registry } as never) as never;
+          // View slots expanded as the host expands them, with no view installed: what the template draws.
+          return RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
         },
       }),
     host,
@@ -766,7 +774,7 @@ function editorProbe(): void {
     ],
   };
   const [selected, setSelected] = createSignal<string | null>(null);
-  const [editingSection, setEditingSection] = createSignal<{ id: string; name: string } | null>(null);
+  const [editingView, setEditingView] = createSignal<{ id: string; name: string } | null>(null);
   const [editingApp, setEditingApp] = createSignal(false);
   const appTemplate = {
     id: 'my-app',
@@ -817,17 +825,17 @@ function editorProbe(): void {
     // The template being edited: the one on screen, or the About section once it is gone into.
     template: {
       get currentTemplate() {
-        return editingApp() ? appTemplate : editingSection() ? aboutSection : template;
+        return editingApp() ? appTemplate : editingView() ? aboutSection : template;
       },
       updateTemplate: () => record('__probeUpdated', true),
     },
     // About is a section this agent may change, so a press can go into it and edit it where it is.
     targets: {
-      section: editingSection,
-      canEditSection: (id: string) => id === 'about',
-      enterSection: (id: string) => {
-        setEditingSection({ id, name: 'About' });
-        record('__probeTarget', `section:${id}`);
+      view: editingView,
+      canEditView: (id: string) => id === 'about',
+      enterView: (id: string) => {
+        setEditingView({ id, name: 'About' });
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: () => (editingApp() ? { name: 'My app' } : null),
@@ -837,8 +845,8 @@ function editorProbe(): void {
         return true;
       },
       leave: () => {
-        if (editingSection() || editingApp()) record('__probeTarget', 'screen');
-        setEditingSection(null);
+        if (editingView() || editingApp()) record('__probeTarget', 'screen');
+        setEditingView(null);
         setEditingApp(false);
       },
     },
@@ -945,11 +953,11 @@ function ownerCardProbe(
   const [barApp, setBarApp] = createSignal<{ name: string } | null>(null);
   const host = {
     targets: {
-      section: () => null,
+      view: () => null,
       // Only the copy, and only where the shell draws it so it can be edited in place.
-      canEditSection: (id: string) => kind === 'view-editable' && id === 'about-yours',
-      enterSection: (id: string) => {
-        record('__probeTarget', `section:${id}`);
+      canEditView: (id: string) => kind === 'view-editable' && id === 'about-yours',
+      enterView: (id: string) => {
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: barApp,
@@ -1076,9 +1084,9 @@ function ownerCardProbe(
               if (kind === 'arranged' || kind === 'arranged-placed')
                 return createComponent(SuppliedPanelNote, { nodeId: 'bbbbbbbbbb' });
               if (kind.startsWith('copied-')) return createComponent(CopiedPartNote, { nodeId: 'vvvvvvvvvv' });
-              if (kind === 'section-alone') return createComponent(SectionOnItsOwnBar, {});
+              if (kind === 'section-alone') return createComponent(ViewOnItsOwnBar, {});
               if (kind === 'targets')
-                return [createComponent(EditTargetSwitch, {}), createComponent(EditingSectionBar, {})];
+                return [createComponent(EditTargetSwitch, {}), createComponent(EditingViewBar, {})];
               if (kind === 'part-node')
                 return createComponent(OwnerCard, {
                   owner: {
@@ -1317,6 +1325,50 @@ function dockProbe(panels: DockProbePanel[]): void {
   };
   const dispose = render(() => withShellStore(Chrome), root);
   probeDisposers.unshift(dispose);
+}
+
+let spaceSettingsShell: (ShellStore & LayoutStore) | undefined;
+/**
+ * Space settings' dock as the shell registers it — its frame and the close button the host writes
+ * into it — drawn with chrome's bag over a real shell store, as the slot registry draws every dock,
+ * and open.
+ */
+function spaceSettingsDockProbe(): void {
+  const address = window.location.pathname;
+  window.history.replaceState({}, '', '/space/probe');
+  if (!dockRegistry.get(SPACE_SETTINGS_DOCK_ID)) registerShellDocks();
+  const entry = dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const Chrome = (shellStore: ShellStore & LayoutStore) => {
+    spaceSettingsShell = shellStore;
+    // The keys a dock reads in TypeScript, from the shell store, as `wireHost` registers them.
+    probeDisposers.push(registerHostDockStore(SHELL_DOCK_STORE_ID, shellStore as never));
+    const bag = buildTemplateBag({ shellStore, layoutStore: shellStore } as never, { grants: CHROME_TIER }) as never;
+    provideChromeBag(bag);
+    shellStore.openSpaceSettings();
+    return [
+      RenderSchema({
+        node: dockFrame(entry, { type: 'Column', props: { id: 'space-settings-body', height: '100%' } }),
+        stores: bag,
+        registry: componentRegistry,
+      }),
+      createComponent(EdgeLanes, {}),
+      createComponent(PanelHost, {}),
+    ];
+  };
+  const dispose = render(() => withShellStore(Chrome), root);
+  probeDisposers.unshift(() => {
+    dispose();
+    root.remove();
+    spaceSettingsShell = undefined;
+    window.history.replaceState({}, '', address);
+  });
+}
+
+/** Whether space settings is open, as the rail's gear reads it. */
+function spaceSettingsDockOpen(): boolean {
+  return spaceSettingsShell?.spaceSettingsOpen() ?? false;
 }
 
 /** A shell store action, by name — `toggleStowLane`, `toggleCollapseDock`, … — on a probe panel. */
@@ -1971,6 +2023,8 @@ function leaveGuardPath(): string {
   operationsLand,
   operationsHold,
   dockProbe,
+  spaceSettingsDockProbe,
+  spaceSettingsDockOpen,
   laneRoomProbe,
   dockProbeAct,
   dockProbeBoxes,

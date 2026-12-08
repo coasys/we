@@ -65,6 +65,7 @@ use ad4m_identity_client::flows::master;
 use ad4m_identity_client::flows::restore::{Enrolled, RestoreFlow};
 use ad4m_identity_client::flows::rotate::Rotated;
 use ad4m_identity_client::{ClientError, OsRandom, SystemClock, Vault, VaultError};
+use ad4m_identity_core::build::Signer;
 use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster};
 use ad4m_identity_core::words::{self, Words};
 use ad4m_identity_core::{did_of, scid_of, Event, Op};
@@ -799,9 +800,9 @@ fn may_join(parts: &Parts, exec: &Executor, own: Option<&str>) -> Result<(), Pho
 // ─── make ────────────────────────────────────────────────────────────────────────
 
 /// An identity made before and not published is finished before another is made: making another
-/// would leave master #0 of the first kept for an identity nobody can see. Publishing it can mean
-/// the store's proof of work, minutes of it, so it waits for the person on
-/// [`PhoneScreen::MakeStopped`], with the flow there to be cancelled; a cancel leaves it pending.
+/// would leave master #0 of the first kept for an identity nobody can see. Publishing it waits for
+/// the person on [`PhoneScreen::MakeStopped`], with the flow there to be cancelled; a cancel
+/// leaves it pending.
 /// `None` when there is none to publish.
 fn publish_made_before(
     parts: &Parts,
@@ -1029,21 +1030,60 @@ fn not_these_words() -> Option<(String, Option<usize>)> {
 
 // ─── restore ─────────────────────────────────────────────────────────────────────
 
+/// A restore's way past a lost master-key file: [`RestoreFlow::start`] checks the log against the
+/// vault before it signs anything, and a lost file answers nothing. So the words first name the
+/// identity, the phone's key must be free to go into it ([`may_join`], before anything is
+/// written), and they start its custody epoch again ([`recover_lost_epoch`]). `false` when the
+/// words name an identity whose current master they do not make; words that name none are left to
+/// the flow, which refuses them before it reads the vault.
+fn recover_lost_file(
+    parts: &Parts,
+    vault: &PhoneVault,
+    exec: &Executor,
+    words: &Words,
+) -> Result<bool, PhoneKeyError> {
+    let key = words::master_key(&words::seed(words), 0).map_err(|e| phone_error(e.into()))?;
+    let m0 = Signer::key(&key);
+    let Some(owner) = block_on(exec.key_owner(&m0))
+        .map_err(rpc)?
+        .filter(|owner| owner.key_id == "m0")
+    else {
+        return Ok(true);
+    };
+    may_join(parts, exec, Some(&owner.did))?;
+    match block_on(recover_lost_epoch(exec, vault, &owner.did, words)) {
+        Ok(()) => Ok(true),
+        Err(ClientError::NotTheseWords(why)) => {
+            log::info!("phone: the restore's words do not make the current master key: {why}");
+            Ok(false)
+        }
+        Err(e) => Err(phone_error(e)),
+    }
+}
+
 fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
     // A lost master-key file leaves no record of what was chosen here, so a log that lists the
     // phone's key is not refused until the words have named an identity ([`may_join`]).
-    match vault.chosen_for_restore().map_err(vault_error)? {
-        Some(chosen) => no_identity_yet(parts, chosen, exec, None)?,
+    let lost = match vault.chosen_for_restore().map_err(vault_error)? {
+        Some(chosen) => {
+            no_identity_yet(parts, chosen, exec, None)?;
+            false
+        }
         None => {
             not_linked_here(parts)?;
+            true
         }
-    }
+    };
     let clock = SystemClock;
     let random = OsRandom;
     let mut refused = None;
     let (mut flow, words) = loop {
         let (words, typed) = typed_words(talk, "restore", refused.take())?;
         talk.check()?;
+        if lost && !recover_lost_file(parts, vault, exec, &words)? {
+            refused = not_these_words();
+            continue;
+        }
         match block_on(RestoreFlow::start(exec, vault, &typed, &clock, &random)) {
             Ok(flow) => break (flow, words),
             Err(ClientError::NotTheseWords(why)) => {
