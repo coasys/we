@@ -178,3 +178,74 @@ describe('createAd4mPersonPort.isBot', () => {
     resetMissingExecutorMethods();
   });
 });
+
+/*
+  A key that was unlinked or revoked leaves the person's document, while its `did:key` still resolves
+  to them. Its bot mark is then only in the key log, on the event that added it.
+*/
+describe('createAd4mPersonPort.isBot for a key the document no longer lists', () => {
+  const BOT_KEY = 'did:key:z6MkBot';
+  /** The document after the unlink of `d2` (the bot) and `d3` (a computer): only `d1` is left. */
+  const resolve = async (did: string) => ({
+    didDocument: { id: PERSON, verificationMethod: [{ id: '#d1', type: 'Multikey' }] },
+    didResolutionMetadata: { 'coasys:keyId': did === BOT_KEY ? 'd2' : 'd3', 'coasys:keyValid': false },
+  });
+  /** The log as `identity.log` serves it: the bot's `add` carries `kind: "bot"`. */
+  const keyLog = {
+    did: PERSON,
+    events: [
+      { seq: 0, op: 'incept', kind: 'human', add: [{ id: 'd1', sign: 'z6MkLaptop' }] },
+      { seq: 1, op: 'add', add: [{ id: 'd2', sign: 'z6MkBot', kind: 'bot' }] },
+      { seq: 2, op: 'add', add: [{ id: 'd3', sign: 'z6MkDesktop' }] },
+      { seq: 3, op: 'unlink', unlink: 'd2' },
+      { seq: 4, op: 'unlink', unlink: 'd3' },
+    ],
+  };
+
+  it('says a bot first looked up after its unlink is a bot’s, and an unlinked computer is not', async () => {
+    const log = vi.fn(async () => keyLog);
+    const persons = createAd4mPersonPort({ identity: { resolve, log } });
+
+    expect(await persons.isBot(BOT_KEY)).toBe(true);
+    expect(await persons.isBot(DESKTOP)).toBe(false);
+    expect(await persons.personOf(BOT_KEY)).toBe(PERSON);
+    expect(log).toHaveBeenCalledWith(PERSON);
+  });
+
+  it('reads the log once for a key, however many ask', async () => {
+    const log = vi.fn(async () => keyLog);
+    const persons = createAd4mPersonPort({ identity: { resolve, log } });
+
+    expect(await Promise.all([persons.isBot(BOT_KEY), persons.isBot(BOT_KEY)])).toEqual([true, true]);
+    expect(await persons.isBot(BOT_KEY)).toBe(true);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps no answer from a log it could not read, and still answers the person', async () => {
+    let now = 0;
+    const log = vi.fn(async () => keyLog).mockRejectedValueOnce(new Error('store unreachable'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const persons = createAd4mPersonPort({ identity: { resolve, log } }, () => now);
+
+    await expect(persons.isBot(BOT_KEY)).rejects.toThrow(/could not be looked up/);
+    await expect(persons.isBot(BOT_KEY)).rejects.toThrow(/could not be looked up/);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(await persons.personOf(BOT_KEY)).toBe(PERSON);
+
+    now = MISS_TTL_MS;
+    expect(await persons.isBot(BOT_KEY)).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('keeps no answer from a log that does not list the key', async () => {
+    let now = 0;
+    const log = vi.fn(async () => keyLog).mockResolvedValueOnce({ did: PERSON, events: keyLog.events.slice(0, 1) });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const persons = createAd4mPersonPort({ identity: { resolve, log } }, () => now);
+
+    await expect(persons.isBot(BOT_KEY)).rejects.toThrow(/could not be looked up/);
+    now = MISS_TTL_MS;
+    expect(await persons.isBot(BOT_KEY)).toBe(true);
+    warn.mockRestore();
+  });
+});
