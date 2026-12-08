@@ -19,6 +19,7 @@
  * configured into a state with no way out of it. Same argument the chrome rail's own docblock makes
  * about the gear being outside the launcher list.
  */
+import type { SchemaNode } from '@we/schema-shared';
 import { spaceSettingsPanel } from '@we/template-shell';
 
 import { dockFrame, dockRegistry } from './dockRegistry';
@@ -29,6 +30,10 @@ export const SHELL_DOCK_STORE_ID = 'shell';
 
 /** Unique across every dock, module-contributed ones included. */
 export const SPACE_SETTINGS_DOCK_ID = 'shell:space-settings';
+
+/** The id the assistant's dock reads its keys from: the assistant store. See `hostDockStores`. */
+export const ASSISTANT_DOCK_STORE_ID = 'assistant';
+export const ASSISTANT_DOCK_ID = 'shell:assistant';
 
 /**
  * Register the shell's panels as docks.
@@ -60,5 +65,30 @@ export function registerShellDocks(): void {
     order: 24,
     id: `dock:${SPACE_SETTINGS_DOCK_ID}`,
     node: dockFrame(dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!, spaceSettingsPanel),
+  });
+
+  /*
+    The space's assistant, once the space has a layout to stand beside. The app's rather than the
+    template's for the reason settings are: a template the assistant is changing could otherwise
+    remove the thing changing it. While the space is new the store answers no edge, and the same
+    body is drawn in the middle of the screen instead (`core:assistantCentred`).
+  */
+  const assistantNode: SchemaNode = { type: 'AssistantPanel' };
+  dockRegistry.register({
+    id: ASSISTANT_DOCK_ID,
+    moduleId: ASSISTANT_DOCK_STORE_ID,
+    name: 'assistant',
+    edge: 'assistantEdge',
+    // Under the `shell` contract, as settings' close is: the store itself is not in chrome's bag.
+    closeAction: { $invoke: 'shell.closeAssistant' },
+    node: assistantNode,
+    order: 25,
+    title: 'Assistant',
+  });
+  slotRegistry.register({
+    anchor: 'dock-right',
+    order: 25,
+    id: `dock:${ASSISTANT_DOCK_ID}`,
+    node: dockFrame(dockRegistry.get(ASSISTANT_DOCK_ID)!, assistantNode),
   });
 }

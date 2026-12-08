@@ -119,6 +119,14 @@ const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiP
 const AgentChatOnDemand = lazy(() => import('../components/chat/AgentChat'));
 const AgentChatSheetOnDemand = lazy(() => import('../components/chat/AgentChatSheet'));
 /*
+  The space's assistant: its dock's body, and the card it is in the middle of a new space. Chrome
+  only, for `AgentChat`'s reason — it sends real requests as the person.
+*/
+const AssistantPanelOnDemand = lazy(() => import('../components/assistant/AssistantPanel'));
+const AssistantCentredOnDemand = lazy(() =>
+  import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
+);
+/*
   One entry per editor panel, because each is its own dock now.
 
   They arrived as a single `RightPanelContainer` when the editor owned its own rails, widths and
@@ -254,6 +262,8 @@ export const chromeComponentRegistry: ComponentRegistry = {
   ...componentRegistry,
   AgentChat: AgentChatOnDemand,
   AgentChatSheet: AgentChatSheetOnDemand,
+  AssistantPanel: AssistantPanelOnDemand,
+  AssistantCentred: AssistantCentredOnDemand,
   /*
     Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
     an app places one, and `resolveParts` writes this for it.

@@ -11,7 +11,7 @@
  */
 import { DEV_FEATURES } from '@we/module-shared';
 import type { TemplateSchema } from '@we/schema-shared';
-import { defaultTemplate } from '@we/template-default';
+import { blankSlateTemplate, defaultTemplate } from '@we/template-default';
 import {
   discordTemplate,
   eventsTemplate,
@@ -26,6 +26,7 @@ import {
 
 export const bundledTemplates: Record<string, TemplateSchema> = {
   default: defaultTemplate,
+  'blank-slate': blankSlateTemplate,
   workshop: workshopTemplate,
   ...(DEV_FEATURES && {
     discord: discordTemplate,

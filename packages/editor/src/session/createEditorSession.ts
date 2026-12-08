@@ -854,6 +854,18 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     setStreamingContent('<span class="shimmer">*Thinking...*</span>');
 
     try {
+      // A space's template is its author's and its admins' to change: say so before any work starts.
+      if (!isReadOnly() && (await templates.mayEdit?.(edit.template())) === false) {
+        changeMessages((prev) => [
+          ...prev,
+          createMessage(
+            'assistant',
+            'Only the person who made this template and the space’s admins can change it. ' +
+              'Make a copy of your own to try changes on.',
+          ),
+        ]);
+        return;
+      }
       if (!(await sendViaAgent(text))) await sendViaNode(text);
     } catch (err) {
       console.error('[editor session] sendMessage caught error:', err);

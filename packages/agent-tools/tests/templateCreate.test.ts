@@ -12,9 +12,9 @@ import { trelloTemplate } from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
-import { starterTemplate, TEMPLATE_ROLES } from '../src/templates/starterTemplates';
-import { judgeTemplate } from '../src/templates/templateSession';
-import { TEMPLATE_CREATE, TEMPLATE_READ, templateToolset } from '../src/templates/templateToolset';
+import { starterTemplate, TEMPLATE_ROLES } from '../src/records/template/starterTemplates';
+import { judgeTemplate } from '../src/records/template/templateSession';
+import { TEMPLATE_CREATE, TEMPLATE_READ, templateToolset } from '../src/records/template/templateToolset';
 
 const create = (args: unknown, input: Partial<Parameters<typeof templateToolset.call>[1]> = {}) =>
   templateToolset.call(TEMPLATE_CREATE, { args, ...input });

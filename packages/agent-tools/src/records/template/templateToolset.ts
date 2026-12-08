@@ -44,7 +44,7 @@ import {
   type RecordToolset,
   type ToolAnswer,
   type ToolCall,
-} from '../core/toolset';
+} from '../../core/toolset';
 import { datasetModelExtras, loadReference, updateSchemaTool } from './aiInfra';
 import { toolsPreamble } from './chatSystemPrompt';
 import { type ReferenceDoc, referenceDocs, selectReference } from './contextStrategies';

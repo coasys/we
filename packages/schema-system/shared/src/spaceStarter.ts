@@ -95,14 +95,24 @@ export interface SpaceStarter {
    * The policy a new space starts from: `community` (members make things and look after their own,
    * moderators delete anything, admins look after the space) or `open` (everybody who has joined may
    * do anything). Absent, nothing is written and the space reads as `open`.
+   *
+   * A string rather than the two names because a seed is JSON, whose strings type as `string`:
+   * `starterProblems` refuses any other value, and an unknown one writes nothing.
    */
-  policy?: 'open' | 'community';
+  policy?: string;
   /**
    * Whether the space collection — the messages typed outside any call — is interpreted as it grows.
    * Written onto that collection when it is made (`CollectionBlock.autoExtract`); absent, it starts
    * with the space's default like any other new collection.
    */
   input?: boolean;
+  /**
+   * A template the app has, by id, that a new space gets its own copy of and opens on — rather than
+   * pointing at the app's, which nobody in the space could change. The copy is the space's default
+   * template. A space started this way is built by its assistant: the copy, unchanged, is how the
+   * app knows nothing has been built yet.
+   */
+  template?: string;
 }
 
 /** The starter a new space gets: the first the deployment lists. */
@@ -370,6 +380,7 @@ export const STARTER_KEYS: ReadonlySet<string> = new Set([
   'landmarks',
   'policy',
   'input',
+  'template',
 ]);
 
 /** What a starter may name, for checking one before it ships. */
@@ -406,6 +417,9 @@ export function starterProblems(starter: SpaceStarter, vocabulary: StarterVocabu
   for (const key of Object.keys(starter.settings ?? {})) {
     if (IDENTITY_FIELDS.has(key)) problems.push(`settings.${key} is the space's identity, not a setting`);
     else if (!vocabulary.spaceFields.has(key)) problems.push(`settings.${key} is not a Space field`);
+  }
+  if (starter.template !== undefined && vocabulary.templates && !vocabulary.templates.has(starter.template)) {
+    problems.push(`template names a template this deployment does not bundle: ${starter.template}`);
   }
   const template = starter.settings?.defaultTemplateId;
   if (typeof template === 'string' && vocabulary.templates && !vocabulary.templates.has(template)) {

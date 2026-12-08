@@ -1,0 +1,178 @@
+/**
+ * The space's assistant, assembled: what it is offered depends on what the person may change, it
+ * never reads its own conversation back as space content, and its instructions name the records it
+ * builds on.
+ */
+import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import type { ConversationReply, ConversationRequest } from '@we/backend-shared';
+import { registerCoreBlocks } from '@we/block-shared';
+import { getEntity, runOperation } from '@we/entities';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  ASSISTANT_MAX_MODEL_CALLS,
+  type AssistantPermissions,
+  assistantSystemPrompt,
+  assistantToolsets,
+  runAssistant,
+} from '../src/assistant/assistant';
+import type { RecordHost } from '../src/core/conversation';
+
+type Row = Record<string, unknown> & { id: string };
+type Model = { create(dataset: unknown, data: Record<string, unknown>): Promise<Row> };
+const model = (name: string) => getEntity(name) as unknown as Model;
+
+let dataset: unknown;
+
+beforeAll(() => registerCoreBlocks());
+
+beforeEach(async () => {
+  const ports = createInMemoryBackendPorts(
+    { selfId: () => 'did:test:me' },
+    { agent: { id: 'did:test:me', unlocked: true }, datasets: [{ id: 'space', name: 'Allotment' }] },
+  );
+  dataset = (await ports.lifecycle.get('space'))!.handle;
+});
+
+const all: AssistantPermissions = { template: true, theme: true, models: true };
+const none: AssistantPermissions = { template: false, theme: false, models: false };
+const host: RecordHost = {
+  read: () => Promise.resolve(undefined),
+  write: () => Promise.resolve(),
+  create: () => Promise.resolve('new'),
+};
+const names = (may: AssistantPermissions) =>
+  assistantToolsets({
+    data: { dataset, invoker: 'did:test:me', invoke: runOperation, defineModel: () => Promise.resolve('Thing') },
+    records: host,
+    may,
+  }).flatMap((t) => t.tools.map((tool) => tool.name));
+
+describe('what the assistant is offered', () => {
+  it('offers building tools to someone who may build', () => {
+    const offered = names(all);
+    expect(offered).toEqual(expect.arrayContaining(['define_model', 'template_update', 'theme_update']));
+  });
+
+  it('leaves out what the person may not change', () => {
+    const offered = names(none);
+    expect(offered).not.toContain('define_model');
+    expect(offered.some((n) => n.startsWith('template_') || n.startsWith('theme_'))).toBe(false);
+    // The space's records are still theirs to read and add to.
+    expect(offered).toEqual(expect.arrayContaining(['find_records', 'create_record']));
+  });
+});
+
+describe('setting up a new space', () => {
+  const tools = (setup: boolean) =>
+    assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation, defineModel: () => Promise.resolve('Plot') },
+      records: host,
+      themes: { createTheme: () => Promise.resolve('theme-1') },
+      may: all,
+      setup,
+    }).flatMap((t) => t.tools);
+  const asks = (setup: boolean, name: string, args: Record<string, unknown> = {}) =>
+    tools(setup)
+      .find((t) => t.name === name)
+      ?.confirm?.(args);
+
+  it('builds without asking while the space is being set up, and still asks before a delete', () => {
+    expect(asks(false, 'define_model', { name: 'Plot' })).toBeTruthy();
+    expect(asks(false, 'theme_create', { name: 'Moss' })).toBeTruthy();
+    expect(asks(true, 'define_model', { name: 'Plot' })).toBeUndefined();
+    expect(asks(true, 'theme_create', { name: 'Moss' })).toBeUndefined();
+    expect(asks(true, 'template_create', { name: 'Plots', place: 'space' })).toBeUndefined();
+    expect(asks(true, 'delete_record', { entity: 'TaskBlock', id: 'x' })).toBeTruthy();
+  });
+
+  it('makes a theme through the host, and offers it only to someone who may change the look', async () => {
+    const made: unknown[] = [];
+    const sets = assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      themes: { createTheme: (input) => (made.push(input), Promise.resolve('theme-1')) },
+      may: all,
+    });
+    const themes = sets.find((t) => t.tools.some((tool) => tool.name === 'theme_create'))!;
+    const answer = await themes.call('theme_create', { name: 'Moss', icon: 'leaf' });
+    expect(made).toEqual([{ name: 'Moss', icon: 'leaf' }]);
+    expect(answer.wrote).toEqual([{ entity: 'Theme', id: 'theme-1', change: 'created' }]);
+    expect(
+      assistantToolsets({
+        data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+        themes: { createTheme: () => Promise.resolve('x') },
+        may: none,
+      }).some((t) => t.tools.some((tool) => tool.name === 'theme_create')),
+    ).toBe(false);
+  });
+
+  it('does on screen only what the host lists', async () => {
+    const done: [string, string | undefined][] = [];
+    const [ui] = assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      ui: {
+        actions: [
+          {
+            name: 'open_space_settings',
+            description: 'Opens the settings.',
+            arg: { name: 'section', description: 'which', options: ['about', 'people'] },
+          },
+        ],
+        invoke: (action, arg) => (done.push([action, arg]), Promise.resolve('Opened.')),
+      },
+      may: none,
+    }).filter((t) => t.tools.some((tool) => tool.name === 'ui_invoke'));
+    expect((await ui.call('ui_invoke', { action: 'open_space_settings', arg: 'people' })).text).toBe('Opened.');
+    expect((await ui.call('ui_invoke', { action: 'shellStore.deleteEverything' })).text).toMatch(/^Error/);
+    expect((await ui.call('ui_invoke', { action: 'open_space_settings', arg: 'danger' })).text).toMatch(/^Error/);
+    expect(done).toEqual([['open_space_settings', 'people']]);
+  });
+});
+
+describe('its instructions', () => {
+  it('name the template and theme it builds on, and what the person cannot do', () => {
+    const prompt = assistantSystemPrompt({
+      name: 'Allotment',
+      templateRecordId: 'tpl-1',
+      isNew: true,
+      may: { template: true, theme: false, models: false },
+    });
+    expect(prompt).toContain('tpl-1');
+    expect(prompt).toContain('brand new');
+    expect(prompt).toContain('may not change its look, or add kinds of record to it');
+  });
+});
+
+describe('the conversation itself', () => {
+  it('is not among the records the assistant reads', async () => {
+    await model('CollectionBlock').create(dataset, { kind: 'assistant', name: 'Assistant' });
+    const tasks = await model('CollectionBlock').create(dataset, { kind: 'tasks', name: 'Jobs' });
+
+    const seen: ConversationRequest[] = [];
+    const replies: Partial<ConversationReply>[] = [
+      { calls: [{ id: 'c1', name: 'find_records', arguments: { entity: 'CollectionBlock' } }] },
+      { text: 'One collection.' },
+    ];
+    const result = await runAssistant({
+      converse: (request) => {
+        seen.push({ ...request, turns: [...request.turns] });
+        const reply = replies.shift() ?? { text: '' };
+        const calls = reply.calls ?? [];
+        return Promise.resolve({ text: reply.text ?? '', calls, finish: calls.length ? 'tool_calls' : 'done' });
+      },
+      space: { name: 'Allotment', may: all },
+      turns: [{ role: 'user', text: 'What is here?' }],
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      may: all,
+    });
+
+    expect(result.text).toBe('One collection.');
+    const answer = seen[1]!.turns
+      .filter((t) => t.role === 'tool')
+      .map((t) => t.result)
+      .join('\n');
+    expect(answer).toContain(tasks.id);
+    expect(answer).not.toContain('Assistant');
+    expect(ASSISTANT_MAX_MODEL_CALLS).toBeGreaterThan(8);
+  });
+});

@@ -1058,6 +1058,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
+      assistantOpen:
+        "boolean — the space's assistant is open: the agent that builds the space while somebody talks to it. Bind a launcher's active state to it",
       moduleLaunchers:
         "{ id, icon, label, active, busy, concealed }[] — a launcher per panel a module available here asks a button for, then each module's own launchers: what a module rail draws. Pass a row's id to shell.launchModule. `active` lights the button, `busy` says the module is working in the background, `concealed` that its panel is open where nobody can see it",
     },
@@ -1068,6 +1070,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
+      openAssistant: "(): opens the space's assistant. Asks it nothing: what it is asked is the person's to say",
+      closeAssistant: "(): closes the space's assistant; a reply it is writing carries on",
+      toggleAssistant:
+        "(): opens the space's assistant where it is closed, closes it where it is open — for a launcher",
       openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
@@ -1090,6 +1096,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(themeId?: string): opens the host's dialog for naming a new theme, a copy of the one named or of the theme on screen. Needs a press",
       launchModule:
         "(id: string): presses a launcher by its row's id — opens its panel, closes it if it is in sight, brings it into sight if it is hidden, or does what the module's launcher does. Needs a press",
+    },
+  },
+  assistantStore: {
+    state: {
+      assistantOpen: "boolean — the space's assistant is open. A template reads it as shell.assistantOpen",
+      assistantCentred:
+        'boolean — the assistant stands in the middle of the screen: the space is new and nothing has been built. It moves to an edge once something is',
+      assistantAvailable: 'boolean — the node has a language model the assistant can hold a conversation through',
+    },
+    actions: {
+      openAssistant: "(): opens the space's assistant",
+      closeAssistant: "(): closes the space's assistant",
+      toggleAssistant: "(): opens or closes the space's assistant",
     },
   },
   chatStore: {

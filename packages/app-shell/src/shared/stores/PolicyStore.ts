@@ -41,6 +41,12 @@ export interface PolicyStore {
    */
   governance: (uuid: string) => Promise<GovernedSpace | null>;
   /**
+   * Whether this agent may take `action` (`Template.edit`, `TaskBlock.create`) in a space, by its
+   * dataset id, on `record` as read — what something asks before it offers a change, such as an
+   * agent choosing which tools to hand a model. Not enforcement: the write check judges the write.
+   */
+  may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
+  /**
    * The host's own view, behind `myRoles`, the policy and who administers the space. A template
    * queries the `Role` and `RoleGrant` records.
    */
@@ -114,6 +120,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     canAdministerSpace: governance.canAdministerSpace,
     canAdministerCurrentSpace: governance.canAdministerCurrentSpace,
     governance: governance.governance,
+    may: governance.may,
     roles: roles.roleViews,
     myRoles: roles.myRoles,
     rolesLoaded: roles.rolesLoaded,

@@ -14,14 +14,14 @@ import { trelloTemplate } from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
-import { prepareForModel } from '../src/templates/nodeAliases';
+import { prepareForModel } from '../src/records/template/nodeAliases';
 import {
   READ_REFERENCE_BUDGET,
   TEMPLATE_CREATE,
   TEMPLATE_READ,
   TEMPLATE_UPDATE,
   templateToolset,
-} from '../src/templates/templateToolset';
+} from '../src/records/template/templateToolset';
 import { toolsets } from '../src/toolsets';
 
 const schema = ensureNodeIds({

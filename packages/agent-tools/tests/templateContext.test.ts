@@ -10,8 +10,8 @@ import type { SchemaNode } from '@we/schema-shared';
 import { trelloTemplate } from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
 
-import { prepareForModel } from '../src/templates/nodeAliases';
-import { boundTemplate, outlineText } from '../src/templates/templateContext';
+import { prepareForModel } from '../src/records/template/nodeAliases';
+import { boundTemplate, outlineText } from '../src/records/template/templateContext';
 
 // The tree as the model is shown it: compacted, and aliased.
 const prepared = (template: unknown) => prepareForModel(template as SchemaNode).schema;

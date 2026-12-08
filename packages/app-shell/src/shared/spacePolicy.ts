@@ -285,6 +285,29 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
   };
 }
 
+/**
+ * Whether `person` may take `action` in a space whose rules have been read — the question something
+ * asks before it *offers* a change, such as an agent deciding which tools to hand a model. `record`
+ * is the record the action is on, its `author` already read as a person; absent for a create. The
+ * write is still judged when it is made; this decides only what to offer.
+ */
+export function mayIn(
+  space: GovernedSpace,
+  person: string | null,
+  action: string,
+  record?: (Record<string, unknown> & { author?: string | null }) | null,
+): boolean {
+  const request: ActionRequest = { action };
+  if (record) {
+    request.before = record;
+    request.author = record.author ?? null;
+  } else if (action.endsWith('.create')) {
+    request.author = person;
+    request.after = {};
+  }
+  return evaluate(space.policy, request, actorFacts(space, person)) === null;
+}
+
 // ─── For templates ─────────────────────────────────────────────────────────────
 
 /** The policy of the space on screen, as `spaceSettings.policy` hands it to a template. */

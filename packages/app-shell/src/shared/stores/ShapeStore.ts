@@ -25,6 +25,7 @@
  * be interpreted, what the generate button would do, what a hint editor opens on — are plain
  * functions beside it in `shared/shapes/`; this file decides when they are asked.
  */
+import type { ModelDefinition } from '@we/agent-tools';
 import {
   type DatasetHandle,
   ModuleSchemasRefused,
@@ -53,6 +54,7 @@ import {
 import {
   additiveViolations,
   authoredFields,
+  draftFromDefinition,
   draftToManifest,
   emptyDraftProperty,
   emptyDraftRelationship,
@@ -258,6 +260,12 @@ export interface ShapeStore {
   cancelDiscard: () => void;
   /** Validate, store and adopt the draft. Errors land in `draftErrors`; success closes the wizard. */
   saveShapeDraft: () => Promise<void>;
+  /**
+   * Define a new kind of record in the space on screen, from a plain definition rather than the
+   * wizard's draft — what the assistant's `define_model` calls. The same checks and the same save
+   * as the wizard's; answers the model's name, and throws with the reasons where it cannot.
+   */
+  defineModel: (definition: ModelDefinition) => Promise<string>;
   /**
    * Write record types a bundle brings into a space — the one on screen, or the joined dataset
    * `datasetId` names — and adopt them, skipping any the space already has from the same bundle.
@@ -880,6 +888,69 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     });
   }
 
+  /**
+   * Validate, store and adopt a draft — the wizard's save and the assistant's `define_model` alike,
+   * so a kind of record an agent defines meets exactly the rules one a person defines does. Answers
+   * the model's name, or why it could not be saved (and which rows the reasons are about).
+   */
+  async function storeDraft(
+    draft: ShapeDraft,
+    dataset: DatasetHandle,
+    existing: SpaceShapeView | undefined,
+    known: string[],
+  ): Promise<{ ok: true; name: string } | { ok: false; errors: string[]; rows?: string[] }> {
+    const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || platform.randomId();
+    const lowered = draftToManifest(draft, shapeUuid);
+    if (!lowered.ok) return { ok: false, errors: lowered.errors, rows: lowered.rows };
+    const entityName = Object.keys(lowered.manifest.entities)[0];
+    if (!existing && known.includes(entityName)) {
+      return { ok: false, errors: [`"${entityName}" already names a model here — pick another name.`] };
+    }
+    if (existing && entityName !== existing.name) {
+      return { ok: false, errors: ['Renaming a model is not supported yet — its name is how existing data is found.'] };
+    }
+    const gate = validateManifest(lowered.manifest, { externalEntities: known });
+    if (!gate.valid) return { ok: false, errors: gate.errors.map((e) => `${e.path}: ${e.message}`) };
+    if (existing?.manifest) {
+      const violations = additiveViolations(existing.manifest, gate.manifest);
+      if (violations.length) return { ok: false, errors: violations };
+    }
+
+    const shape: ShapeInput = {
+      name: entityName,
+      description: draft.description,
+      icon: draft.icon,
+      shapeId: `we://shapes/${shapeUuid}`,
+      version: existing ? existing.version + 1 : 1,
+      forkedFrom: existing?.forkedFrom ?? '',
+      manifest: gate.manifest,
+    };
+    // Installed before the record is saved, so a model the backend refuses leaves no record that
+    // every later visit would fail to adopt.
+    await adoptShape(shape, dataset);
+    await storage().save(dataset, shape, existing?.id);
+    /*
+      Ticking the switch is the space's decision, so it does not need making twice.
+
+      `extractable` on the entity is candidacy — it travels with the definition, so a fork of this
+      model lands elsewhere as something that space may switch on. Enrolling it in *this* space's
+      defaults is a separate fact, and asking for it separately would be the two-affordances-for-
+      one-intent problem: whoever ticked the box in this wizard is the community, saying yes, now.
+
+      Best-effort. The model is saved and adopted by this point, so a failure here is one setting
+      that did not stick, not a lost definition — and the space's own settings can fix it.
+    */
+    if (draft.extractable) {
+      try {
+        await interpretationEnroller.get()?.(entityName);
+      } catch (err) {
+        console.warn('ShapeStore: could not add the new model to this space’s extraction targets', err);
+      }
+    }
+    await loadShapes();
+    return { ok: true, name: entityName };
+  }
+
   async function saveShapeDraft(): Promise<void> {
     const draft = untrack(shapeDraft);
     const dataset = untrack(handle);
@@ -893,79 +964,37 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       setDraftErrors([]);
     });
     try {
-      const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || platform.randomId();
-      const lowered = draftToManifest(draft, shapeUuid);
-      if (!lowered.ok) {
+      const saved = await storeDraft(draft, dataset, existing, known);
+      if (!saved.ok) {
         batch(() => {
-          setDraftErrors(lowered.errors);
+          setDraftErrors(saved.errors);
           // Open whatever the complaint is about: a message naming a field the reader cannot see
           // reads as a bug in the form rather than a mistake in the model.
-          setExpandedMembers([...new Set([...untrack(expandedMembers), ...lowered.rows])]);
+          if (saved.rows?.length) setExpandedMembers([...new Set([...untrack(expandedMembers), ...saved.rows])]);
         });
         return;
       }
-      const entityName = Object.keys(lowered.manifest.entities)[0];
-      if (!existing && known.includes(entityName)) {
-        setDraftErrors([`"${entityName}" already names a model here — pick another name.`]);
-        return;
-      }
-      if (existing && entityName !== existing.name) {
-        setDraftErrors(['Renaming a model is not supported yet — its name is how existing data is found.']);
-        return;
-      }
-      const gate = validateManifest(lowered.manifest, { externalEntities: known });
-      if (!gate.valid) {
-        setDraftErrors(gate.errors.map((e) => `${e.path}: ${e.message}`));
-        return;
-      }
-      if (existing?.manifest) {
-        const violations = additiveViolations(existing.manifest, gate.manifest);
-        if (violations.length) {
-          setDraftErrors(violations);
-          return;
-        }
-      }
-
-      const shape: ShapeInput = {
-        name: entityName,
-        description: draft.description,
-        icon: draft.icon,
-        shapeId: `we://shapes/${shapeUuid}`,
-        version: existing ? existing.version + 1 : 1,
-        forkedFrom: existing?.forkedFrom ?? '',
-        manifest: gate.manifest,
-      };
-      // Installed before the record is saved, so a model the backend refuses leaves no record that
-      // every later visit would fail to adopt.
-      await adoptShape(shape, dataset);
-      await storage().save(dataset, shape, existing?.id);
-      /*
-        Ticking the switch is the space's decision, so it does not need making twice.
-
-        `extractable` on the entity is candidacy — it travels with the definition, so a fork of this
-        model lands elsewhere as something that space may switch on. Enrolling it in *this* space's
-        defaults is a separate fact, and asking for it separately would be the two-affordances-for-
-        one-intent problem: whoever ticked the box in this wizard is the community, saying yes, now.
-
-        Best-effort. The model is saved and adopted by this point, so a failure here is one setting
-        that did not stick, not a lost definition — and the space's own settings can fix it.
-      */
-      if (draft.extractable) {
-        try {
-          await interpretationEnroller.get()?.(entityName);
-        } catch (err) {
-          console.warn('ShapeStore: could not add the new model to this space’s extraction targets', err);
-        }
-      }
       cancelShapeWizard();
-      toasts.success(existing ? `Model "${entityName}" updated` : `Model "${entityName}" created`);
-      await loadShapes();
+      toasts.success(existing ? `Model "${saved.name}" updated` : `Model "${saved.name}" created`);
     } catch (err) {
       console.error('ShapeStore: saving shape failed', err);
       setDraftErrors([err instanceof Error ? err.message : String(err)]);
     } finally {
       setSavingShape(false);
     }
+  }
+
+  async function defineModel(definition: ModelDefinition): Promise<string> {
+    const dataset = untrack(handle);
+    if (!dataset) throw new Error('There is no space open to add a kind of record to.');
+    const saved = await storeDraft(
+      draftFromDefinition(definition),
+      dataset,
+      undefined,
+      untrack(() => knownEntityNames()),
+    );
+    if (!saved.ok) throw new Error(saved.errors.join(' '));
+    return saved.name;
   }
 
   async function addRecordTypes(
@@ -1217,6 +1246,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     confirmDiscard,
     cancelDiscard,
     saveShapeDraft,
+    defineModel,
     addRecordTypes,
     deleteShape,
     openHintEditor,

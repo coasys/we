@@ -19,7 +19,7 @@
 import { parseOverrides, THEME_SCHEMA_VERSION, type ThemeOverrides, validateStructure } from '@we/schema-shared';
 import { SPECIAL_SETTINGS, THEME_SETTINGS, themingReference } from '@we/themes/presets';
 
-import { type AgentTool, readArguments, type RecordInput, type RecordToolset, type ToolCall } from '../core/toolset';
+import { type AgentTool, readArguments, type RecordInput, type RecordToolset, type ToolCall } from '../../core/toolset';
 
 export const THEME_READ = 'theme_read';
 export const THEME_UPDATE = 'theme_update';

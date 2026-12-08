@@ -62,6 +62,15 @@ const CONFIGURATION = new Set([
   'TypeStyle',
 ]);
 
+/**
+ * Collections that hold a conversation with a model about the space rather than the space's own
+ * content: the assistant's (`assistant`) and the template editor's (`chat`). Members can see them,
+ * but an agent reading its own conversation back as something the space says would loop on itself.
+ */
+export const CONVERSATION_KINDS: ReadonlySet<string> = new Set(['assistant', 'chat']);
+const isConversation = (name: string, row: Record<string, unknown> | null | undefined) =>
+  name === 'CollectionBlock' && typeof row?.kind === 'string' && CONVERSATION_KINDS.has(row.kind);
+
 /** How many records a find answers at most, and how much of one long field it shows. */
 const MAX_LIMIT = 50;
 const DEFAULT_LIMIT = 20;
@@ -349,7 +358,10 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       limit: limit + 1,
     });
     const more = rows.length > limit;
-    const list = rows.slice(0, limit).map((r) => row(entry, r));
+    const list = rows
+      .slice(0, limit)
+      .filter((r) => !isConversation(name, r))
+      .map((r) => row(entry, r));
     return {
       text:
         list.length === 0
@@ -366,7 +378,12 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     if (!entry || !Model) return { text: unknownEntity(name) };
     if (!id) return { text: 'Error: Give the `id` of the record to read.' };
     const record = await Model.findOne(dataset, { where: { id } });
-    return { text: record ? JSON.stringify(row(entry, record)) : `Error: There is no ${name} with the id ${id}.` };
+    return {
+      text:
+        record && !isConversation(name, record)
+          ? JSON.stringify(row(entry, record))
+          : `Error: There is no ${name} with the id ${id}.`,
+    };
   };
 
   const fieldsProblem = (entry: EntityManifestEntry, fields: Record<string, unknown>) => {

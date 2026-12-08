@@ -456,6 +456,17 @@ export function registerCoreSlots(): void {
   // What safe mode is, and the way out of it. Not a safety prompt — it asks nothing — so a seed may
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });
+  /*
+    The space's assistant in the middle of a new space — a card, not a modal: everything around it
+    stays usable. Drawn only while the space is new; afterwards the same body is a dock (see
+    `shellDocks.ts`).
+  */
+  slotRegistry.register({
+    id: 'core:assistantCentred',
+    anchor: 'overlay',
+    node: { type: 'AssistantCentred' },
+    order: 11,
+  });
   slotRegistry.register({ id: 'core:sidebar', anchor: 'dock-left', node: sidebar, order: 0 });
   slotRegistry.register({ id: 'core:templateEditor', anchor: 'dock-right', node: templateEditor, order: 0 });
   // The editor's panels, as docks — see `editorDocks.ts` for why they are not part of the node above.

@@ -27,6 +27,7 @@
   ],
   "templates": [
     "default",
+    "blank-slate",
     "workshop",
     "discord",
     "twitter",
@@ -39,6 +40,135 @@
   ],
   "views": ["about", "cards", "graph", "globe", "boards", "calendar"],
   "spaceStarters": [
+    {
+      "id": "blank-slate",
+      "name": "Blank slate",
+      "description": "Start empty and say what the space is for. Its assistant builds it while you talk.",
+      "icon": "magic-wand",
+      "template": "blank-slate",
+      "policy": "community",
+      "input": true,
+      "settings": {
+        "defaultThemeId": "dark",
+        "autoInterpret": true,
+        "extractionTargets": ["TaskBlock", "EventBlock", "Relationship"],
+        "taskStates": ["$todo", "$doing", "$done"]
+      },
+      "records": [
+        {
+          "entity": "SignalType",
+          "fields": {
+            "name": "Like",
+            "slug": "like",
+            "description": "The ordinary yes — you read it and you are glad it is here.",
+            "icon": "heart",
+            "mode": "toggle",
+            "aggregate": "count",
+            "semantic": "approval",
+            "rangeMin": 0,
+            "rangeMax": 1
+          }
+        },
+        {
+          "$id": "todo",
+          "entity": "TaskState",
+          "fields": {
+            "name": "To do",
+            "slug": "todo",
+            "semantic": "open"
+          }
+        },
+        {
+          "$id": "doing",
+          "entity": "TaskState",
+          "fields": {
+            "name": "Doing",
+            "slug": "doing",
+            "semantic": "active"
+          }
+        },
+        {
+          "$id": "done",
+          "entity": "TaskState",
+          "fields": {
+            "name": "Done",
+            "slug": "done",
+            "semantic": "done"
+          }
+        },
+        {
+          "entity": "InvolvementType",
+          "fields": {
+            "name": "Assigned",
+            "slug": "assignee",
+            "semantic": "responsible",
+            "reflexive": false,
+            "appliesTo": ["TaskBlock"],
+            "icon": "user-circle-check"
+          }
+        },
+        {
+          "entity": "InvolvementType",
+          "fields": {
+            "name": "Reviewing",
+            "slug": "reviewer",
+            "semantic": "reviewing",
+            "reflexive": false,
+            "appliesTo": ["TaskBlock"],
+            "icon": "eye"
+          }
+        },
+        {
+          "entity": "InvolvementType",
+          "fields": {
+            "name": "Going",
+            "slug": "going",
+            "semantic": "committed",
+            "reflexive": true,
+            "appliesTo": ["EventBlock"],
+            "icon": "check-circle"
+          }
+        },
+        {
+          "entity": "InvolvementType",
+          "fields": {
+            "name": "Maybe",
+            "slug": "maybe",
+            "semantic": "interested",
+            "reflexive": true,
+            "appliesTo": ["EventBlock"],
+            "icon": "question"
+          }
+        },
+        {
+          "entity": "InvolvementType",
+          "fields": {
+            "name": "Not going",
+            "slug": "not-going",
+            "semantic": "declined",
+            "reflexive": true,
+            "appliesTo": ["EventBlock"],
+            "icon": "x-circle"
+          }
+        },
+        {
+          "entity": "Role",
+          "fields": {
+            "name": "Moderator",
+            "slug": "moderator",
+            "description": "Looks after what members post, and removes what does not belong here."
+          }
+        },
+        {
+          "entity": "Role",
+          "fields": {
+            "name": "Muted",
+            "slug": "muted",
+            "description": "Can read the space but not post in it, until a moderator or admin lifts it."
+          }
+        }
+      ]
+    },
     {
       "id": "we-default",
       "name": "Workshop",

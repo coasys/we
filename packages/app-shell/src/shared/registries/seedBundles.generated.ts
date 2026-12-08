@@ -206,6 +206,68 @@ export const seedBundles: Bundle[] = [
                                     },
                                   ],
                                 },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'lg',
+                                    width: '100%',
+                                    height: 'auto',
+                                    ax: 'start',
+                                    ay: 'center',
+                                    gap: '200',
+                                    py: '300',
+                                    px: { $: 'local.railInset' },
+                                    label: 'Assistant',
+                                    onClick: { $invoke: 'shell.toggleAssistant' },
+                                    bg: { $: "shell.assistantOpen ? 'accent-soft' : ''" },
+                                    color: { $: "shell.assistantOpen ? 'accent-text' : 'text-muted'" },
+                                    hoverProps: {
+                                      $: "shell.assistantOpen ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                    },
+                                    activeProps: {
+                                      $: "shell.assistantOpen ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                    },
+                                  },
+                                  children: [
+                                    {
+                                      type: 'Row',
+                                      props: {
+                                        width: '2rem',
+                                        height: '2rem',
+                                        ax: 'center',
+                                        ay: 'center',
+                                        flexShrink: '0',
+                                      },
+                                      children: [{ type: 'we-icon', props: { name: 'magic-wand', size: 'sm' } }],
+                                    },
+                                    {
+                                      type: '$if',
+                                      props: {
+                                        condition: { $: 'local.expanded' },
+                                        enterTransition: [
+                                          { type: 'reveal', axis: 'inline', duration: 250 },
+                                          { type: 'fade', duration: 150 },
+                                        ],
+                                        exitTransition: [
+                                          { type: 'reveal', axis: 'inline', duration: 250 },
+                                          { type: 'fade', duration: 150 },
+                                        ],
+                                        then: {
+                                          type: 'Row',
+                                          props: { gap: '200', ay: 'center', minWidth: '0' },
+                                          children: [
+                                            {
+                                              type: 'we-text',
+                                              props: { truncate: true, fontSize: '300' },
+                                              children: ['Assistant'],
+                                            },
+                                          ],
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
                               ],
                             },
                           ],

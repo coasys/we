@@ -86,6 +86,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:joinPrompt',
       'core:leavePrompt',
       'core:safeModeBanner',
+      'core:assistantCentred',
       'core:sidebar',
       'core:templateEditor',
       'core:chromeRail',
@@ -94,6 +95,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'dock:editor:ai',
       'dock:editor:theme',
       'dock:shell:space-settings',
+      'dock:shell:assistant',
       'call',
     ]);
   });

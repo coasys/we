@@ -393,6 +393,7 @@ function validateSpaceStarter(seed) {
     'landmarks',
     'policy',
     'input',
+    'template',
   ]);
 
   starters.forEach((starter, n) => {
@@ -413,6 +414,9 @@ function validateSpaceStarter(seed) {
     const template = (starter.settings || {}).defaultTemplateId;
     if (typeof template === 'string' && !templates.has(template)) {
       error(`${p}.settings.defaultTemplateId names a template the seed does not bundle: ${template}`);
+    }
+    if (starter.template !== undefined && !templates.has(starter.template)) {
+      error(`${p}.template names a template the seed does not bundle: ${starter.template}`);
     }
     for (const id of (starter.settings || {}).enabledModules || []) {
       if (!modules.has(id)) error(`${p}.settings.enabledModules names a module the seed does not ship: ${id}`);

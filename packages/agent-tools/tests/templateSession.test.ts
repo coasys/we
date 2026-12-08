@@ -10,7 +10,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { buildValidationContext, contextData } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { createTemplateSession, type PatchCall } from '../src/templates/templateSession';
+import { createTemplateSession, type PatchCall } from '../src/records/template/templateSession';
 
 const validationContext = buildValidationContext(contextData);
 

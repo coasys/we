@@ -15,6 +15,7 @@ import { datasetOfHandle } from '../../datasetIdentity';
 import {
   createPolicyCheck,
   type GovernedSpace,
+  mayIn,
   policyInForce,
   SpaceArriving,
   type SpaceStanding,
@@ -216,13 +217,31 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     return uuid ? canAdministerSpace(uuid) === true : false;
   };
 
+  /**
+   * Whether this agent may take `action` in a space, by its dataset id — what something asks before
+   * it offers a change rather than after the write is refused. `record` is the record the action is
+   * on, as read (its `author` a signing key); absent for a create. A dataset that is not a space is
+   * not judged, so anything may be offered there. A space whose rules cannot be read offers nothing.
+   *
+   * **Deciding what to offer, not enforcement**: the write check judges the write when it is made.
+   */
+  async function may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> {
+    const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
+    if (!ds?.handle) return false;
+    const space = await governedSpace(ds.handle).catch(() => undefined);
+    if (space === undefined) return false;
+    if (space === null) return true;
+    const author = typeof record?.author === 'string' && record.author ? await personOf(record.author) : null;
+    return mayIn(space, myPerson(session), action, record ? { ...record, author } : null);
+  }
+
   const policyCheck = createPolicyCheck({
     me: () => Promise.resolve(myPerson(session)),
     personOf,
     space: governedSpace,
   });
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck };
+  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, policyCheck };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

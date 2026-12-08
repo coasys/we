@@ -141,6 +141,17 @@ const rail: SchemaNode = railShell({
             label: 'AI chat',
             onClick: { $invoke: 'shell.openChat' },
           }),
+          /*
+            The space's own assistant, beside the chat while the two are tried side by side: the
+            chat answers about every space, the assistant builds the one on screen. Outside a space
+            there is no assistant to open, and pressing it does nothing.
+          */
+          railItem({
+            icon: 'magic-wand',
+            label: 'Assistant',
+            active: { $: 'shell.assistantOpen' },
+            onClick: { $invoke: 'shell.toggleAssistant' },
+          }),
         ],
       },
     ],
