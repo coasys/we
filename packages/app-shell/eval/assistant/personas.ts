@@ -158,6 +158,10 @@ export const PERSONAS: Persona[] = [
         checks: [recordsOf(/book/i, 4, 'books')],
       },
       {
+        say: 'Hmm, undo that, I would rather add them myself.',
+        checks: [called('undo_last_change')],
+      },
+      {
         say: 'Show how the books connect: same author, same themes, who recommended what.',
         stretch: true,
         checks: [layoutDraws(/graph/i, 'a graph')],

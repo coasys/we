@@ -7,8 +7,8 @@
  *
  * Reads the conversation through `assistantStore.conversations`, the port the AI chat reads a
  * node's conversations through, and draws a reply the way the chat does: its steps as they happen,
- * then its words. Beneath a reply, the ways to what it made ("Show me"); above the field, a question
- * the reply is waiting on.
+ * then its words. Beneath a reply, the ways to what it made ("Show me") and its Undo; above the
+ * field, a question the reply is waiting on, or the options it has put in front of the person.
  */
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
 import { AgentSteps, Column, Row } from '@we/components/solid';
@@ -55,6 +55,13 @@ export function AssistantPanel(props: { centred?: boolean }) {
   });
 
   const running = createMemo(() => replyRunning(messages()));
+  /** What the last Undo put back, under the reply it undid. */
+  const [undid, setUndid] = createSignal<{ id: string; said: string } | null>(null);
+
+  async function undo(messageId: string) {
+    const said = await assistant.undoReply(messageId);
+    if (!disposed) setUndid({ id: messageId, said });
+  }
 
   async function send(text = draft().trim()) {
     if (sending || running() || !text) return;
@@ -143,8 +150,13 @@ export function AssistantPanel(props: { centred?: boolean }) {
               <Show when={message.text}>
                 <we-markdown content={message.text} markdownGap="400" />
               </Show>
-              <Show when={message.role === 'assistant' && assistant.actionsOf(message.id).length > 0}>
-                <Row gap="200" wrap>
+              <Show
+                when={
+                  message.role === 'assistant' &&
+                  (assistant.actionsOf(message.id).length > 0 || assistant.undoState(message.id))
+                }
+              >
+                <Row gap="200" wrap ay="center">
                   <For each={assistant.actionsOf(message.id)}>
                     {(action) => (
                       <we-button size="xs" variant="soft" onClick={() => assistant.runAction(action)}>
@@ -152,6 +164,23 @@ export function AssistantPanel(props: { centred?: boolean }) {
                       </we-button>
                     )}
                   </For>
+                  <Show when={assistant.undoState(message.id) === 'available' && message.status !== 'running'}>
+                    <we-button
+                      size="xs"
+                      variant="ghost"
+                      data-testid="assistant-undo"
+                      disabled={running()}
+                      onClick={() => void undo(message.id)}
+                    >
+                      <we-icon name="arrow-u-up-left" size="xs" />
+                      Undo
+                    </we-button>
+                  </Show>
+                  <Show when={assistant.undoState(message.id) === 'undone'}>
+                    <we-text variant="footnote" color="text-muted">
+                      {undid()?.id === message.id ? undid()!.said : 'Undone.'}
+                    </we-text>
+                  </Show>
                 </Row>
               </Show>
               <Show when={message.status && message.status !== 'done' && message.status !== 'running'}>
@@ -194,6 +223,57 @@ export function AssistantPanel(props: { centred?: boolean }) {
               </we-button>
               <we-button size="sm" variant="ghost" onClick={() => assistant.answerConfirm(false)}>
                 No
+              </we-button>
+            </Row>
+          </Column>
+        )}
+      </Show>
+
+      {/* Options the running reply waits on: hovering one shows it, a press picks it. */}
+      <Show when={assistant.pendingChoice()}>
+        {(offer) => (
+          <Column gap="200" p="300" m="300" r="400" bg="surface-raised" flexShrink="0" data-testid="assistant-choices">
+            <we-text fontSize="200" fontWeight="600">
+              {offer().question}
+            </we-text>
+            <Column gap="200">
+              <For each={offer().choices}>
+                {(choice, index) => (
+                  <div
+                    style={{ display: 'contents' }}
+                    onMouseEnter={() => assistant.previewChoice(index())}
+                    onMouseLeave={() => assistant.previewChoice(null)}
+                    onFocusIn={() => assistant.previewChoice(index())}
+                    onFocusOut={() => assistant.previewChoice(null)}
+                  >
+                    <we-button
+                      variant="soft"
+                      data-testid="assistant-choice"
+                      onClick={() => assistant.pickChoice(index())}
+                    >
+                      <Column gap="100" ax="start" py="100" width="100%">
+                        <Row gap="200" ay="center">
+                          <Show when={choice.theme}>
+                            <we-icon name="palette" size="sm" />
+                          </Show>
+                          <we-text fontSize="200" fontWeight="600">
+                            {choice.label}
+                          </we-text>
+                        </Row>
+                        <Show when={choice.description}>
+                          <we-text fontSize="100" color="text-muted" textAlign="left">
+                            {choice.description}
+                          </we-text>
+                        </Show>
+                      </Column>
+                    </we-button>
+                  </div>
+                )}
+              </For>
+            </Column>
+            <Row>
+              <we-button size="xs" variant="ghost" onClick={() => assistant.pickChoice(null)}>
+                None of these
               </we-button>
             </Row>
           </Column>

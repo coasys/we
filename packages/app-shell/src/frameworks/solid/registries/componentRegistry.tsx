@@ -126,6 +126,7 @@ const AssistantPanelOnDemand = lazy(() => import('../components/assistant/Assist
 const AssistantCentredOnDemand = lazy(() =>
   import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
 );
+const AssistantSpotlightOnDemand = lazy(() => import('../components/assistant/AssistantSpotlight'));
 /*
   One entry per editor panel, because each is its own dock now.
 
@@ -264,6 +265,7 @@ export const chromeComponentRegistry: ComponentRegistry = {
   AgentChatSheet: AgentChatSheetOnDemand,
   AssistantPanel: AssistantPanelOnDemand,
   AssistantCentred: AssistantCentredOnDemand,
+  AssistantSpotlight: AssistantSpotlightOnDemand,
   /*
     Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
     an app places one, and `resolveParts` writes this for it.

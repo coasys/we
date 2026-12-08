@@ -11,8 +11,13 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ASSISTANT_KIND } from '../src/shared/assistant/assistantConversation';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { readSpaceLandmarks } from '../src/shared/spaceLandmarks';
-import { type AssistantStore, createAssistantStore } from '../src/shared/stores/AssistantStore';
+import {
+  type AssistantStore,
+  type AssistantStoreDeps,
+  createAssistantStore,
+} from '../src/shared/stores/AssistantStore';
 import { reactivityPorts } from './support/engines';
 
 type Row = Record<string, unknown> & { id: string };
@@ -55,6 +60,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     converse?: (r: ConversationRequest) => Promise<ConversationReply>;
     may?: (action: string) => boolean;
     isNew?: () => boolean;
+    deps?: Partial<AssistantStoreDeps>;
   }): AssistantStore {
     let store!: AssistantStore;
     disposers.push(
@@ -62,6 +68,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
         () =>
           (store = createAssistantStore({
             reactivity: port,
+            timers: createTestPlatform().timers,
             space: {
               dataset: () => ({ id: 'space', handle: dataset }),
               library: () => null,
@@ -77,6 +84,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
             defineModel: () => Promise.resolve('Plot'),
             may: (_ds, action) => Promise.resolve(options.may?.(action) ?? true),
             openRecordRef: () => {},
+            ...options.deps,
           })),
       ),
     );
@@ -107,6 +115,32 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     stop();
     return latest;
   }
+
+  /** Send, and answer once `ready` holds while the reply is still running. */
+  async function askUntil(
+    store: AssistantStore,
+    text: string,
+    ready: () => boolean,
+  ): Promise<() => Promise<AgentConversationMessage[]>> {
+    const ref = await store.conversations.create({});
+    let latest: AgentConversationMessage[] = [];
+    const stop = store.conversations.follow(ref, (messages) => (latest = messages));
+    await store.conversations.send(ref, text);
+    await vi.waitFor(() => expect(ready()).toBe(true), { timeout: 3000 });
+    return async () => {
+      await vi.waitFor(
+        () => {
+          expect(latest.at(-1)?.role).toBe('assistant');
+          expect(latest.at(-1)?.status).not.toBe('running');
+        },
+        { timeout: 3000 },
+      );
+      stop();
+      return latest;
+    };
+  }
+
+  const lastReply = (messages: AgentConversationMessage[]) => messages.filter((m) => m.role === 'assistant').at(-1)!;
 
   it('keeps the conversation in the space, under its landmark, with the reply’s steps on its run', async () => {
     const { converse } = scripted([
@@ -167,5 +201,130 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     // Built on: it docks at an edge instead.
     expect(store.assistantCentred()).toBe(false);
     expect(store.assistantEdge()).toBe('right');
+  });
+  it('takes back what a reply made, once', async () => {
+    const { converse } = scripted([
+      { calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }] },
+      { text: 'Added a job.' },
+    ]);
+    const store = mount({ converse });
+    const reply = lastReply(await ask(store, 'Add a job'));
+    expect(store.undoState(reply.id)).toBe('available');
+    expect(await model('TaskBlock').findAll(dataset)).toHaveLength(1);
+
+    expect(await store.undoReply(reply.id)).toBe('Put back 1 change.');
+    expect(await model('TaskBlock').findAll(dataset)).toHaveLength(0);
+    expect(store.undoState(reply.id)).toBe('undone');
+    expect(await store.undoReply(reply.id)).toBe('That reply has nothing to undo.');
+  });
+
+  it('puts a changed record’s fields back as they were', async () => {
+    const task = await model('TaskBlock').create(dataset, { title: 'Dig' });
+    const { converse } = scripted([
+      {
+        calls: [
+          { id: '', name: 'update_record', arguments: { entity: 'TaskBlock', id: task.id, fields: { title: 'Weed' } } },
+        ],
+      },
+      { text: 'Renamed it.' },
+    ]);
+    const store = mount({ converse });
+    const reply = lastReply(await ask(store, 'Call it weeding'));
+    const titleNow = async () => (await model('TaskBlock').findAll(dataset))[0].title;
+    expect(await titleNow()).toBe('Weed');
+    await store.undoReply(reply.id);
+    expect(await titleNow()).toBe('Dig');
+  });
+
+  it('undoes the reply before when asked to in words, and not the one asking', async () => {
+    const { converse } = scripted([
+      { calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }] },
+      { text: 'Added a job.' },
+      { calls: [{ id: '', name: 'undo_last_change', arguments: {} }] },
+      { text: 'Taken back.' },
+    ]);
+    const store = mount({ converse });
+    const first = lastReply(await ask(store, 'Add a job'));
+    const second = lastReply(await ask(store, 'undo that'));
+    expect(second.steps).toMatchObject([{ tool: 'undo_last_change', outcome: 'ok', summary: 'Put back 1 change.' }]);
+    expect(await model('TaskBlock').findAll(dataset)).toHaveLength(0);
+    expect(store.undoState(first.id)).toBe('undone');
+    expect(store.undoState(second.id)).toBeUndefined();
+  });
+
+  it('points at a part of the screen, and says so only once the spotlight has found it', async () => {
+    const { converse } = scripted([
+      { calls: [{ id: '', name: 'point_at', arguments: { target: 'space_settings_button', label: 'Here' } }] },
+      { text: 'There.' },
+    ]);
+    const store = mount({
+      converse,
+      deps: { pointTargets: [{ name: 'space_settings_button', description: 'The gear.' }] },
+    });
+    const settled = await askUntil(store, 'Where are the settings?', () => store.pointing() !== null);
+    expect(store.pointing()).toEqual({ what: { target: 'space_settings_button' }, label: 'Here' });
+    store.pointingFound(false);
+    await settled();
+    expect(store.pointing()).toBeNull();
+  });
+
+  it('puts theme cards in front of the person, shows one while hovered, and makes the pick the space’s look', async () => {
+    const previewed: (string | null)[] = [];
+    const created: { name: string; from?: string }[] = [];
+    let spaceTheme: string | undefined = 'dark';
+    const { converse } = scripted([
+      {
+        calls: [
+          {
+            id: '',
+            name: 'offer_choices',
+            arguments: {
+              question: 'Which look?',
+              choices: [
+                { label: 'Night', theme: 'dark' },
+                { label: 'Woodland', theme: 'forest' },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'Woodland it is.' },
+    ]);
+    const store = mount({
+      converse,
+      deps: {
+        themes: () => [
+          { id: 'dark', name: 'Dark' },
+          { id: 'forest', name: 'Forest' },
+        ],
+        previewTheme: (id) => previewed.push(id),
+        createTheme: (input) => {
+          created.push(input);
+          spaceTheme = 'mine';
+          return Promise.resolve('mine');
+        },
+        spaceTheme: {
+          current: () => spaceTheme,
+          set: (id) => {
+            spaceTheme = id || undefined;
+            return Promise.resolve();
+          },
+        },
+      },
+    });
+    const settled = await askUntil(store, 'Make it look nice', () => store.pendingChoice() !== null);
+    expect(store.pendingChoice()?.choices.map((c) => c.label)).toEqual(['Night', 'Woodland']);
+    store.previewChoice(1);
+    store.previewChoice(null);
+    store.pickChoice(1);
+    const messages = await settled();
+
+    expect(previewed).toEqual(['forest', null, null]);
+    expect(created).toEqual([{ name: 'Forest', from: 'forest' }]);
+    expect(store.pendingChoice()).toBeNull();
+
+    // Undone, the space wears what it wore before.
+    await store.undoReply(lastReply(messages).id);
+    expect(spaceTheme).toBe('dark');
   });
 });

@@ -4169,6 +4169,7 @@ export const contextData: ContextData = {
     'AppSignInScreen',
     'AssistantCentred',
     'AssistantPanel',
+    'AssistantSpotlight',
     'CredentialField',
     'EditingBar',
     'EditorCodePanel',

@@ -454,7 +454,8 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     if (!Object.keys(fields).length) return { text: 'Error: `fields` says nothing to change.' };
     const problem = fieldsProblem(entry, fields);
     if (problem) return { text: problem };
-    const before = options.run ? await Model.findOne(dataset, { where: { id } }) : null;
+    // Read first: kept with the change so it can be undone, and logged against the run where there is one.
+    const before = await Model.findOne(dataset, { where: { id } });
     try {
       // The app's own edit, so the write is queued, drawn and judged as a person's edit is.
       await options.invoke('core.editRecord', { entity: name, id, fields }, { dataset, invoker: options.invoker });
@@ -465,7 +466,16 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     if (before) await recordAmendments(name, id, before, fields);
     return {
       text: `Changed ${name} ${id}: ${Object.keys(fields).join(', ')}.`,
-      wrote: [{ entity: name, id, change: 'updated' }],
+      wrote: [
+        {
+          entity: name,
+          id,
+          change: 'updated',
+          ...(before
+            ? { before: Object.fromEntries(Object.keys(fields).map((key) => [key, before[key] ?? null])) }
+            : {}),
+        },
+      ],
     };
   };
 

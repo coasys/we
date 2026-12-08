@@ -3266,6 +3266,30 @@
     "assistantStore.runAction": {
       "wiring": true
     },
+    "assistantStore.pointing": {
+      "wiring": true
+    },
+    "assistantStore.pointingFound": {
+      "wiring": true
+    },
+    "assistantStore.dismissPointing": {
+      "wiring": true
+    },
+    "assistantStore.pendingChoice": {
+      "wiring": true
+    },
+    "assistantStore.previewChoice": {
+      "wiring": true
+    },
+    "assistantStore.pickChoice": {
+      "wiring": true
+    },
+    "assistantStore.undoState": {
+      "wiring": true
+    },
+    "assistantStore.undoReply": {
+      "wiring": true
+    },
     "chatStore.sheet": {
       "wiring": true
     },
