@@ -60,8 +60,10 @@ export const SRGB_CHROMA_PER_LIGHTNESS = 0.45;
  * comes out at 256.6 and wraps, and the identity page on a phone was pure yellow (255, 255, 1).
  *
  * So the chroma is bounded by the lightness the step lands on, and the bound reaches 0 at white. The
- * step itself moves only values that were outside sRGB already, where what a browser paints was its
- * own choice; everywhere else `min()` returns `c`. The step *down* (`surfaceSunken`) needs no bound:
+ * bound is a line that ignores the hue, so it is conservative: it also lowers some colours that were
+ * inside sRGB (from `oklch(0.92 0.05 100)`, the step to 0.95 fits, but the bound gives c = 0.0225).
+ * Below the line `min()` returns `c`. A gamut mapper per hue would keep that chroma, at the cost of a
+ * much larger expression on every surface. The step *down* (`surfaceSunken`) needs no bound:
  * chroma that fitted at the lighter value fits at the darker one. A role that takes its `c` from a
  * bounded one does follow it: under a page at white, the sunken and inverse surfaces carry no tint.
  */
