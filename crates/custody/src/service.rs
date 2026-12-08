@@ -14588,8 +14588,9 @@ mod tests {
     /// A take or promote here kept the current master and its record mark did not land: this
     /// computer's custody note owes it. `refresh_stale` never refreshes a current key on its
     /// own, so the note is what hands it to `refresh_master` ([`Refreshed::Repaired`] makes the
-    /// mark from it). A release owes nothing, and no note owes nothing: neither reads past the
-    /// log.
+    /// mark from it; with no record yet, as here, the mark writes its first version and reads
+    /// the log once more for it). A release owes nothing, and no note owes nothing: neither
+    /// reads past the log.
     #[tokio::test]
     async fn an_owed_custody_note_is_refreshed_though_the_kept_key_is_current() {
         use ad4m_identity_client::{CustodyNote, NoteToken};
@@ -14598,7 +14599,7 @@ mod tests {
         let did = did_of(&scid);
         let seed = words::seed(&words::from_entropy(&[41u8; 16]));
         let key = |index| Secret::new(words::master_key(&seed, index).unwrap().to_bytes());
-        for (note, logs_read) in [(None, 1), (Some(false), 1), (Some(true), 2)] {
+        for (note, logs_read) in [(None, 1), (Some(false), 1), (Some(true), 3)] {
             let vault = memory_vault(crate::store::StoreKind::Keychain);
             let executor = executor_of(&events);
             let flow = vault.unlocking(None);
