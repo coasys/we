@@ -107,6 +107,27 @@ export interface IdentityPort {
    * own confirmation. Rejects only when the change could not be started at all.
    */
   change?(change: IdentityChange): Promise<IdentityChangeOutcome>;
+  /**
+   * This computer's device key leaves the identity, signed by the key itself: no master key is
+   * needed, so no custody window opens. The key is dead here from then on and the agent is signed
+   * out. Resolves when it is done; rejects with an `Error` whose message is a plain sentence a
+   * person can read (no identity, not listed, already unlinked, not allowed). A backend that cannot
+   * do this rejects the same way. When the answer was lost or the backend cannot say whether it
+   * happened, it rejects with an `UnlinkUncertainError`: the unlink may have been done.
+   *
+   * A master key kept on this computer is deleted once the unlink lands: an unlinked computer keeps
+   * nothing that can act as the person. When the unlink was done and only that delete failed, it
+   * rejects with a `MasterKeptError`; {@link forgetUnlinked} tries the delete again. Where the key's
+   * keeper cannot be asked first, nothing is unlinked.
+   */
+  unlinkSelf(): Promise<void>;
+  /**
+   * Deletes the master key of an identity this computer has left, wherever
+   * {@link IdentityCustodyView.masterLeft} says one is still here. Takes nothing from an identity
+   * this computer still speaks for. Rejects with a plain sentence when it cannot. Present with
+   * {@link custody}.
+   */
+  forgetUnlinked?(): Promise<void>;
 
   /*
     Which device serves this session: this computer, or a server the person reached by its address.
@@ -176,12 +197,57 @@ export interface ServingSessionEnded {
 }
 
 /**
- * A change to the identity, signed by the master key. `unlink` retires a device key: it signs nothing
- * new, and what it signed before stays valid. `revoke` is for a key that was lost or stolen; the time
- * it stops being trusted from is asked where the master key is kept.
+ * A change to the identity, or a step toward one, run where the master key is kept.
+ *
+ * - `create`: make the identity, or finish publishing one made here
+ *   ({@link IdentityCustodyView.pending}).
+ * - `add-device`: give a server an offer link.
+ * - `scan-device`: add a device by the code it shows.
+ * - `show-code`: on a computer of no identity yet, show its code for a device of the identity to add.
+ * - `take-master`: keep the master key another device sent here.
+ * - `retry-send`: send again a master key that did not go ({@link IdentityCustodyView.unsent}).
+ * - `ask-master`: ask a device that keeps the master key to send it here.
+ * - `answer-request`: answer what another device asked (send the master key, revoke devices).
+ * - `rename`: name a device, in the private record only its devices read.
+ * - `unlink`: retire a device key: it signs nothing new, and what it signed before stays valid.
+ * - `revoke`: revoke a device that was lost or stolen; the time it stops being trusted from is asked
+ *   where the master key is kept. The person may replace the master key in the same step.
+ * - `replace-master`: replace the master key from the 12 words, so every copy kept until now stops.
+ * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
+ *   out the devices the person picks.
+ * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
  */
 export type IdentityChange =
-  { kind: 'create' } | { kind: 'add-device' } | { kind: 'unlink'; keyId: string } | { kind: 'revoke'; keyId: string };
+  | { kind: 'create' }
+  | { kind: 'add-device' }
+  | { kind: 'scan-device' }
+  | { kind: 'show-code' }
+  | { kind: 'take-master' }
+  | { kind: 'retry-send' }
+  | { kind: 'ask-master' }
+  | { kind: 'answer-request'; id: string }
+  | { kind: 'rename'; keyId: string }
+  | { kind: 'unlink'; keyId: string }
+  | { kind: 'revoke'; keyId: string }
+  | { kind: 'replace-master' }
+  | { kind: 'restore' }
+  | { kind: 'remove-master' };
+
+/** `IdentityPort.unlinkSelf` could not tell whether the unlink happened: ask the status again. */
+export class UnlinkUncertainError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnlinkUncertainError';
+  }
+}
+
+/** `IdentityPort.unlinkSelf` unlinked this computer, and its master key is still here. */
+export class MasterKeptError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MasterKeptError';
+  }
+}
 
 /** How a change ended: made, abandoned by the person, or refused along the way. */
 export type IdentityChangeOutcome = 'done' | 'cancelled' | 'failed';
@@ -196,6 +262,70 @@ export interface IdentityCustodyView {
   unlock: 'os' | 'passphrase' | null;
   /** Why no change can be made here, in words a person reads; `null` when one can. */
   blocked: string | null;
+  /**
+   * The devices the identity's private record names, which only its devices can read. Empty before
+   * the first one is named, and where the record cannot be read now.
+   */
+  devices: DeviceNameView[];
+  /**
+   * The revoked or unlinked keys that may still hold a valid master key, as the key log says: it let
+   * them keep the master key, and none has replaced it since. A revoke or an unlink leaves a copy of
+   * the master key valid, and the private record drops an ended key's entry, so only the log keeps
+   * this.
+   */
+  endedHolders: string[];
+  /** What other devices asked and is waiting for an answer from a device that keeps the master key. */
+  requests: DeviceRequestView[];
+  /** A master key another device sent waits for this computer to take it. */
+  masterWaiting: boolean;
+  /**
+   * Another active device provably holds the current master key: the private record says so, that
+   * device's own signed holder fact says so, and the key log let it keep the key. The record's
+   * `holdsMaster` alone is any linked device's to write, so a warning that this computer keeps the
+   * only copy reads this, not the rows. `false` when the record or the log cannot be read now.
+   */
+  anotherCopy: boolean;
+  /**
+   * The key log lets this computer keep the master key but lists an encryption key for it that this
+   * computer no longer has. Nothing sent to it opens any more — no master key, no device list (so
+   * `devices` is empty) — until it is revoked from a device that holds the master key and linked
+   * again.
+   */
+  encMismatch: boolean;
+  /**
+   * An identity made here and not published yet, or `null`. Nothing publishes it on its own: the
+   * `create` change does.
+   */
+  pending: string | null;
+  /** A master key meant for another device has not been sent: the `retry-send` change sends it. */
+  unsent: boolean;
+  /**
+   * This computer was unlinked and still keeps that identity's master key:
+   * {@link IdentityPort.forgetUnlinked} deletes it.
+   */
+  masterLeft: boolean;
+}
+
+/** A device as the private record names it. */
+export interface DeviceNameView {
+  keyId: string;
+  name: string;
+  /** `desktop-app`, `server`, … as the record says. */
+  kind: string;
+  /** Whether it keeps the master key: yes, no, or sent and not yet taken. */
+  holdsMaster: 'yes' | 'no' | 'offered';
+}
+
+/** A request of another device, waiting for an answer. */
+export interface DeviceRequestView {
+  id: string;
+  kind: 'send-master' | 'confirm-revoke';
+  /** The key id of the device that asked. */
+  by: string;
+  /** For `confirm-revoke`: the keys it asks to revoke. */
+  keyIds: string[];
+  /** Unix seconds. */
+  expires: number;
 }
 
 /** Two different events at one place in a log, as the backend recorded them. */
@@ -225,6 +355,11 @@ export interface IdentityStatusView {
   keyId: string | null;
   /** The seq of the event that revoked this device, if one did. */
   revoked: number | null;
+  /**
+   * The seq of the event that unlinked this device, if one did. A key the log shows unlinked no
+   * longer speaks for the person: the executor signs the agent out of it.
+   */
+  unlinked: number | null;
   head: KeyLogHead | null;
   fork: KeyLogFork | null;
   /**

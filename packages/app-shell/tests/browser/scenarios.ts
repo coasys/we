@@ -19,7 +19,8 @@ import {
   timelineMoreAt,
   timelineOrder,
 } from '@we/schema-kit';
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { expandViewSlots } from '@we/schema-shared';
 import {
   discussionSection,
   foldingSectionLabel,
@@ -34,6 +35,7 @@ import {
   bundlePrompt,
   createSpaceModal,
   safeModeBanner,
+  settingsTemplate,
   spaceGate,
   spaceSettingsPanel,
 } from '@we/template-shell';
@@ -2789,6 +2791,126 @@ const feedViewPage = (hasMore = false): Scenario => {
   };
 };
 
+/** The first node under `value` whose children include one `match` accepts: the node that holds it. */
+const holderOf = (value: unknown, match: (node: SchemaNode) => boolean): SchemaNode | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const node = value as SchemaNode;
+  if (!Array.isArray(value) && Array.isArray(node.children)) {
+    if (node.children.some((c) => !!c && typeof c === 'object' && match(c as SchemaNode))) return node;
+  }
+  for (const child of Object.values(value)) {
+    const hit = holderOf(child, match);
+    if (hit) return hit;
+  }
+  return undefined;
+};
+
+/**
+ * Settings → Devices on a linked computer whose enc key the key log no longer matches: the custody
+ * service says `encMismatch`, a master key waits that it cannot open, and the record's names are
+ * not readable. The page as Settings draws it, found by the warning it holds.
+ */
+const devicesEncMismatch = (): Scenario => {
+  const page = holderOf(
+    settingsTemplate,
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+  );
+  if (!page) throw new Error('Settings has no Devices page with the enc-key warning');
+  const row = (keyId: string, thisDevice: boolean, addedSeq: number) => ({
+    keyId,
+    addedSeq,
+    revokedSeq: null,
+    label: thisDevice ? 'This computer' : `Device ${keyId}`,
+    subtitle: `${keyId} · added at #${addedSeq}`,
+    icon: thisDevice ? 'laptop' : 'key',
+    thisDevice,
+    revoked: false,
+    status: 'Active',
+    canRevoke: !thisDevice,
+    name: '',
+    holdsMaster: 'no',
+    master: '',
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', p: '400' }, children: [page] },
+    tables: {},
+    stores: {
+      sessionStore: {
+        host: null,
+        identityCapabilities: { devices: true, linkDevice: true, keyLog: true, masterKey: true },
+      },
+      identityStore: { error: '', did: 'did:scid:coasys:1:QmScid', canChange: true, busy: false },
+      deviceStore: {
+        devices: [row('d2', true, 1), row('d1', false, 0)],
+        devicesLoaded: true,
+        canManage: false,
+        canShowCode: false,
+        // What the store answers while `encMismatch` holds, a master key waiting or not.
+        canAskMaster: false,
+        masterWaiting: false,
+        encMismatch: true,
+        requests: [],
+        error: '',
+      },
+    },
+  };
+};
+
+/**
+ * Settings → Devices with an unlinked and a revoked device that may still hold the master key: each
+ * row carries the sentence `identityRows` writes for it. The page as Settings draws it, found as
+ * [`devicesEncMismatch`] finds it.
+ */
+const devicesEndedHolders = (): Scenario => {
+  const page = holderOf(
+    settingsTemplate,
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+  );
+  if (!page) throw new Error('Settings has no Devices page');
+  const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({
+    keyId,
+    addedSeq: 1,
+    revokedSeq: ended === 'revoked' ? 3 : null,
+    label: ended === 'active' ? 'This computer' : `Device ${keyId}`,
+    subtitle: `${keyId} · added at #1`,
+    icon: ended === 'active' ? 'laptop' : 'key',
+    thisDevice: ended === 'active',
+    revoked: ended === 'revoked',
+    unlinked: ended === 'unlinked',
+    status: { active: 'Active', unlinked: 'Unlinked', revoked: 'Revoked' }[ended],
+    canRevoke: ended === 'unlinked',
+    name: '',
+    holdsMaster: ended === 'active' ? 'yes' : 'no',
+    master,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', p: '400' }, children: [page] },
+    tables: {},
+    stores: {
+      sessionStore: {
+        host: null,
+        identityCapabilities: { devices: true, linkDevice: true, keyLog: true, masterKey: true },
+      },
+      identityStore: { error: '', did: 'did:scid:coasys:1:QmScid', canChange: true, busy: false },
+      deviceStore: {
+        devices: [
+          row('d1', 'active', 'Has master key'),
+          row('d2', 'unlinked', "May still have your master key. Replace it if you don't have this device any more."),
+          row('d3', 'revoked', 'May still have your master key. Replace it to lock this device out.'),
+        ],
+        devicesLoaded: true,
+        canManage: true,
+        canShowCode: false,
+        canAskMaster: false,
+        masterWaiting: false,
+        encMismatch: false,
+        requests: [],
+        error: '',
+      },
+    },
+  };
+};
+
 /** `[start, end)` of `needle` in `text`, in code points — the unit a stored mark counts in. */
 const cpRange = (text: string, needle: string): { start: number; end: number } => {
   const at = text.indexOf(needle);
@@ -3075,7 +3197,7 @@ const spaceSettingsRows = (): Scenario => {
         // What WE's settings show of the space beside its row: built afresh too, as a memo makes it.
         get spaceFeatures() {
           return {
-            'space-1': { modules: [], views: [], usesSections: true, templateOverride: '', themeOverride: '' },
+            'space-1': { modules: [], views: [], usesViews: true, templateOverride: '', themeOverride: '' },
           };
         },
         mutedDids: [],
@@ -3141,7 +3263,7 @@ const spacePeople = (): Scenario => ({
           location: null,
         },
       ],
-      spaceFeatures: { 'space-1': { modules: [], views: [], usesSections: true } },
+      spaceFeatures: { 'space-1': { modules: [], views: [], usesViews: true } },
       spaceModuleSettings: [],
       myModuleSettings: [],
       agentModuleSettings: [],
@@ -3256,6 +3378,64 @@ const coasysTreeSection = (): Scenario => ({
   tables: {},
 });
 
+/**
+ * A view slot with views to choose from: the template's own, a view the reader chose in the address,
+ * and one the community chose. `pick` says which rung should answer — see `viewSlots.ts`.
+ */
+const viewSlotScenario = (pick: 'own' | 'reader' | 'community' | 'unfit'): Scenario => {
+  const text = (words: SchemaNode['children'], id: string): SchemaNode => ({
+    type: 'we-text',
+    props: { 'data-testid': id },
+    children: words,
+  });
+  const view = (id: string, draws: unknown, body: SchemaNode): { id: string; schema: TemplateSchema } => ({
+    id,
+    schema: {
+      schemaVersion: 1,
+      meta: { name: id, description: '', icon: 'square', role: 'view', draws: draws as never },
+      ...body,
+    } as TemplateSchema,
+  });
+  const views = [
+    // The subject is read, so the binding is proved as well as the choice.
+    view(
+      'flowchart',
+      [{ subject: 'record', entity: 'Workflow' }],
+      text(['Flowchart of ', { $: 'subject.id' }], 'flowchart'),
+    ),
+    view('kanban', [{ subject: 'record', entity: 'Workflow' }], text(['Kanban'], 'kanban')),
+    view('globe', [{ subject: 'space' }], text(['Globe'], 'globe')),
+  ];
+  const slot: SchemaNode = {
+    type: '$viewSlot',
+    props: {
+      id: 'flow',
+      label: 'Flow',
+      accepts: { subject: 'record', entity: 'Workflow' },
+      subject: { $: "{ type: 'record', entity: 'Workflow', id: 'onboarding' }" },
+      default: text(['The template’s own flow page'], 'own'),
+    },
+  };
+  const params: Record<string, string> =
+    pick === 'reader' ? { 'view-flow': 'flowchart' } : pick === 'unfit' ? { 'view-flow': 'globe' } : {};
+  return {
+    node: { type: 'Column', props: { p: '400' }, children: [expandViewSlots(slot, views)] },
+    tables: {},
+    stores: {
+      routeStore: { params, templateSegments: [], setParam: () => {}, navigate: () => {} },
+      spaceStore: {
+        // The reader's case has a community choice too, which the reader's must win over.
+        currentSpace: {
+          id: 'space-1',
+          root: 'root',
+          ...(pick === 'community' || pick === 'reader' ? { slotViews: { flow: 'kanban' } } : {}),
+        },
+        spacePath: '/space/s1',
+      },
+    },
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:about': coasysAbout,
   'feed:view': () => feedViewPage(),
@@ -3268,6 +3448,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': coasysFlowsPage,
+  'viewSlot:own': () => viewSlotScenario('own'),
+  'viewSlot:reader': () => viewSlotScenario('reader'),
+  'viewSlot:community': () => viewSlotScenario('community'),
+  'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -3278,6 +3462,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
     spaceGateScenario('join', BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {}),
   'coasys:tree-dna': coasysTreeDna,
   'profile:pages': profilePages,
+  'settings:devices-enc-mismatch': devicesEncMismatch,
+  'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
   'coasys:tree-top': coasysTreeTop,

@@ -38,18 +38,18 @@ describe('the pieces a bundle lands as', () => {
 
   it('puts every piece under the bundle’s id', () => {
     expect(pieces.app?.id).toBe('field-guide--app');
-    expect(pieces.shells.map((t) => t.id)).toEqual(['field-guide--shell', 'field-guide--other']);
-    expect(pieces.sections.map((t) => t.id)).toEqual(['field-guide--species']);
+    expect(pieces.spaceTemplates.map((t) => t.id)).toEqual(['field-guide--shell', 'field-guide--other']);
+    expect(pieces.views.map((t) => t.id)).toEqual(['field-guide--species']);
     expect(pieces.themes.map((t) => t.id)).toEqual(['field-guide--moss']);
   });
 
   it('says where each template came from', () => {
-    expect(pieces.sections[0].source).toEqual({ bundle: 'field-guide', version: '1.2.0', piece: 'species' });
+    expect(pieces.views[0].source).toEqual({ bundle: 'field-guide', version: '1.2.0', piece: 'species' });
   });
 
   it('rewrites the references a bundle makes to its own pieces, and only those', () => {
-    expect(pieces.shells[0].meta.themeId).toBe('field-guide--moss');
-    expect(pieces.shells[1].meta.themeId).toBe('light');
+    expect(pieces.spaceTemplates[0].meta.themeId).toBe('field-guide--moss');
+    expect(pieces.spaceTemplates[1].meta.themeId).toBe('light');
     expect(pieces.display).toEqual({ spaces: 'ours', template: 'field-guide--shell' });
   });
 
@@ -80,7 +80,7 @@ describe('the pieces a bundle lands as', () => {
     expect(paged.pages.map((t) => t.id)).toEqual(['field-guide--about']);
     expect(paged.pages[0].source).toEqual({ bundle: 'field-guide', version: '1.2.0', piece: 'about' });
     expect(paged.brand?.aboutPage).toBe('field-guide--about');
-    expect(paged.shells.map((t) => t.id)).not.toContain('field-guide--about');
+    expect(paged.spaceTemplates.map((t) => t.id)).not.toContain('field-guide--about');
   });
 
   it('carries the brand and the sign-in screen as they are', () => {

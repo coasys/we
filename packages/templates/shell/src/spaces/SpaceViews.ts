@@ -35,7 +35,7 @@ import { onSpace } from './onSpace.ts';
  *
  * The other case needs nothing — a section the space does not have is under a heading that says so.
  */
-const sectionStatus: SchemaNode = {
+const viewStatus: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'view.enabled && !view.visible' },
@@ -47,7 +47,7 @@ const sectionStatus: SchemaNode = {
   },
 };
 
-const sectionRow: SchemaNode = {
+const viewRow: SchemaNode = {
   type: 'Row',
   props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
   children: [
@@ -121,7 +121,7 @@ const sectionRow: SchemaNode = {
               props: { variant: 'footnote', color: 'text-faint' },
               children: [{ $: 'view.description' }],
             },
-            sectionStatus,
+            viewStatus,
           ],
         },
       ],
@@ -185,7 +185,7 @@ const sectionRow: SchemaNode = {
 const draggableRow: SchemaNode = {
   type: 'div',
   props: { 'data-we-id': { $: 'view.id' }, style: { width: '100%' } },
-  children: [sectionRow],
+  children: [viewRow],
 };
 
 /**
@@ -196,22 +196,22 @@ const draggableRow: SchemaNode = {
  * switches that write a setting nothing reads, which would teach the reader something false about
  * the space.
  */
-const noSectionsNotice: SchemaNode = {
+const noViewsNotice: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
-    { type: 'we-text', props: { variant: 'label' }, children: ['Sections'] },
+    { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
     {
       type: 'we-text',
       props: { variant: 'footnote', color: 'text-faint' },
       children: [
-        'The template this space uses arranges its own pages rather than drawing from a section list, so there is nothing to configure here.',
+        'The template this space uses arranges its own pages rather than drawing from a list of views, so there is nothing to configure here.',
       ],
     },
   ],
 };
 
-const sectionsCard: SchemaNode = {
+const viewsCard: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -219,7 +219,7 @@ const sectionsCard: SchemaNode = {
       type: 'Column',
       props: { gap: '100' },
       children: [
-        { type: 'we-text', props: { variant: 'label' }, children: ['Sections'] },
+        { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
         {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-faint' },
@@ -272,7 +272,7 @@ const sectionsCard: SchemaNode = {
                 items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: false })' },
                 as: 'view',
               },
-              children: [sectionRow],
+              children: [viewRow],
             },
           ],
         },
@@ -281,11 +281,89 @@ const sectionsCard: SchemaNode = {
   ],
 };
 
-export const spaceSectionsSection: SchemaNode = {
+/**
+ * Which view each of the space template's view slots shows here, for everyone.
+ *
+ * A slot is a place the space template draws one view — the page for a flow, a person, the canvas —
+ * and other views can take it (see `viewSlots.ts` in the schema system). The template has its own
+ * default; a community can choose another. A reader can also choose one for themselves from the
+ * slot's switcher, which changes nothing for anybody else, so this list says it is for everyone.
+ *
+ * Listed only for the space on screen: the slots are its template's, and another space may be drawn
+ * by another. Only slots with a view to choose from are listed.
+ */
+const slotRow: SchemaNode = {
+  type: 'Row',
+  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+  children: [
+    { type: 'we-text', children: [{ $: 'slot.label' }] },
+    {
+      type: 'we-select',
+      props: {
+        size: 'sm',
+        disabled: { $: '!space.canAdminister' },
+        value: { $: 'slot.chosen' },
+        options: {
+          $: "concat([{ label: 'The template’s own', value: '' }], slot.options.map(o, { label: o.name, value: o.id }))",
+        },
+        onChange: onSpace('setSlotView', 'slot: slot.id, view: event.detail'),
+      },
+    },
+  ],
+};
+
+const slotsCard: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'spaceStore.spaceFeatures[space.id].usesSections' },
-    then: sectionsCard,
-    else: noSectionsNotice,
+    condition: {
+      $: 'space.id == datasetStore.currentDataset.id && count(spaceStore.viewSlots.filter(s, count(s.options) > 0))',
+    },
+    then: {
+      type: 'Column',
+      props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '100' },
+          children: [
+            { type: 'we-text', props: { variant: 'label' }, children: ['Default views'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: [
+                {
+                  $: "space.canAdminister ? 'What each part of this space shows for everyone. Anyone can still switch a part to another view for themselves.' : 'What each part of this space shows for everyone. Changing it needs someone who administers the space.'",
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: '$each',
+          props: { items: { $: 'spaceStore.viewSlots.filter(s, count(s.options) > 0)' }, as: 'slot' },
+          children: [slotRow],
+        },
+      ],
+    },
   },
+};
+
+export const spaceViewsSection: SchemaNode = {
+  type: 'Column',
+  props: { gap: '400' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'spaceStore.spaceFeatures[space.id].usesViews' },
+        then: viewsCard,
+        // A template with slots and no list of views has something to configure — the card below.
+        else: {
+          type: '$if',
+          props: { condition: { $: '!count(spaceStore.viewSlots)' }, then: noViewsNotice },
+        },
+      },
+    },
+    slotsCard,
+  ],
 };

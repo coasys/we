@@ -14,7 +14,7 @@
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { ResolvedView, SpaceGate } from '@we/schema-shared';
+import type { ResolvedView, SlotView, SpaceGate } from '@we/schema-shared';
 
 import type { FirstScreen } from '../firstScreen';
 import type { HostSteps } from '../invokeOperation';
@@ -43,7 +43,15 @@ import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigat
 import { createSpaceOnScreen } from './space/onScreen';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
-import type { LauncherRow, SpaceFeatures, SpaceInvite, SpaceRow, StarterOption, TaskStateView } from './space/types';
+import type {
+  LauncherRow,
+  SpaceFeatures,
+  SpaceInvite,
+  SpaceRow,
+  StarterOption,
+  TaskStateView,
+  ViewSlotRow,
+} from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
@@ -205,6 +213,13 @@ export interface SpaceStore {
   enabledViewIds: Accessor<string[]>;
   /** The same list as a nav strip reads it — one source, so routes and nav cannot disagree. */
   viewNav: Accessor<{ id: string; segment: string; label: string; icon: string; path: string }[]>;
+  /**
+   * The view slots of the space template on screen: each with the views that fit it and the
+   * community's choice. What a switcher and the space's settings list. See `viewSlots.ts`.
+   */
+  viewSlots: Accessor<ViewSlotRow[]>;
+  /** Every view a slot could show here — what the host expands slots with. */
+  slotViewPool: Accessor<SlotView[]>;
   /**
    * How a shared space can sync, as picker entries: label, icon and a description per template, and
    * for one syncing through a server, the servers to pick from.
@@ -564,7 +579,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     onScreen,
     writes,
   });
-  spaces.provideSectionSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
+  spaces.provideViewSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
 
   /*
     Who administers each space is the policy store's answer, and it is built after this store, over
@@ -607,6 +622,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     onScreen,
     modules,
   });
+  // A join's move into the space it joined — see `focusJoined` in the spaces part.
+  spaces.provideSpaceFocus((datasetId) => navigation.members.navigateToSpace(datasetId));
 
   /*
     What each space extracts, and the extraction runtime modules reach — the interpretation store's

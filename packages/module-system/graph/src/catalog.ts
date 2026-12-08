@@ -384,8 +384,15 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'heightField', type: 'string', description: 'The same, for height.' },
         { name: 'margin', type: 'number', description: 'Clear space around a parked card. Default 24 with `size`.' },
+        {
+          name: 'unplacedLabel',
+          type: 'string',
+          description:
+            'Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.',
+        },
+        { name: 'unplacedColumns', type: 'number', description: 'How many cards wide that box is. Default 4.' },
       ],
-      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 } } }`,
+      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`,
     },
 
     // ─── Presentation ──────────────────────────────────────────────────────────

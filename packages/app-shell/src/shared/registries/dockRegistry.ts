@@ -739,7 +739,7 @@ function flushControls(entry: DockEntry): SchemaNode {
           },
           // Here only where the flush header is not drawn, which carries the close itself.
           ...(entry.close || entry.closeAction
-            ? [{ type: '$if', props: { condition: { $: closes }, then: closeButton(entry) } }]
+            ? [{ type: '$if', props: { condition: { $: closes }, then: dockCloseButton(entry) } }]
             : []),
         ],
       },
@@ -779,7 +779,7 @@ function flushHeader(entry: DockEntry): SchemaNode {
               else: { type: 'we-text', props: { variant: 'label', truncate: true }, children: [dockTitle(entry)] },
             },
           },
-          ...(entry.close || entry.closeAction ? [closeButton(entry)] : []),
+          ...(entry.close || entry.closeAction ? [dockCloseButton(entry)] : []),
         ],
       },
     },
@@ -888,7 +888,7 @@ function titleBar(entry: DockEntry): SchemaNode {
       whileRestored(entry.id, positionMenu(entry)),
       // Last, and after the menu: the one control whose consequence cannot be undone by clicking it
       // again wants to be the one furthest from the others.
-      ...(entry.close || entry.closeAction ? [closeButton(entry)] : []),
+      ...(entry.close || entry.closeAction ? [dockCloseButton(entry)] : []),
     ],
   };
 }
@@ -1293,7 +1293,7 @@ function maximiseButton(id: string): SchemaNode {
  * decide: where it sits is the host's and remembered per device, whether it is open is the module's
  * own state. A module that declares no `close` gets no button rather than a dead one.
  */
-function closeButton(entry: DockEntry): SchemaNode {
+export function dockCloseButton(entry: DockEntry): SchemaNode {
   const store = entry.storeRef ?? `modules.${entry.moduleId}`;
   // A written-out handler wins, for a dock whose close takes an argument — see `closeAction`.
   const onClick = entry.closeAction ?? { $invoke: `${store}.${entry.close}` };

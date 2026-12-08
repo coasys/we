@@ -81,6 +81,15 @@ export class Space extends WeNode {
   enabledViews?: unknown;
 
   /**
+   * Which view each of the space template's view slots shows here when a reader has chosen none —
+   * slot id to view id. The community's rung of a slot's choice, between a reader's (in the
+   * address) and the template's own default. A slot that takes any record keys its choice by
+   * type, `<slot>:<Entity>[:<kind>]`. Empty, or a slot missing from it, means the template's own.
+   */
+  @Property({ through: 'we://slot_views' })
+  slotViews?: unknown;
+
+  /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
    * space's own collection — as a list of entity names.
    *

@@ -31,12 +31,12 @@ export { CodePanel } from './components/CodePanel';
 export { InspectorPanel } from './components/InspectorPanel';
 export {
   CopiedPartNote,
-  EditingSectionBar,
+  EditingViewBar,
   EditTargetSwitch,
   OwnerCard,
   PartCard,
   PartsPalette,
-  SectionOnItsOwnBar,
+  ViewOnItsOwnBar,
   SuppliedPanelNote,
 } from './components/OwnerCard';
 export { ThemePanel } from './components/ThemePanel';

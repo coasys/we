@@ -56,6 +56,7 @@ import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
+  HOST_ONLY_EQUIVALENTS,
   isExpressionToken,
   markReactive,
   parseExpression,
@@ -753,6 +754,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewNav: state('navigation'),
     routableViews: WIRING,
     enabledViewIds: state('navigation'),
+    /*
+      A space template's view slots, with the views that fit each and the community's choice: what a
+      switcher beside a slot lists, and what the space's settings offer. Read at the same tier as the
+      nav, for the same reason — choosing what a part of the space shows is navigating it. The pool
+      the host expands slots with is its own.
+    */
+    viewSlots: state('navigation'),
+    slotViewPool: WIRING,
     requiredModules: WIRING,
 
     // ── space-admin ──
@@ -1202,6 +1211,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
     setNavigateFunction: WIRING,
     setCurrentPath: WIRING,
+    setKeptParams: WIRING,
   },
 
   shellStore: {
@@ -1607,11 +1617,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     statusLoaded: state('keys'),
     did: state('keys'),
     keyId: WIRING,
+    // The device store reads these two; no schema names them.
+    thisDeviceRevoked: WIRING,
+    thisDeviceUnlinked: WIRING,
     keyLog: state('keys'),
     keyLogLoaded: state('keys'),
     forked: state('keys'),
     fork: WIRING,
     custody: state('keys'),
+    pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
     lastOutcome: state('keys'),
@@ -1625,11 +1639,38 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     devices: state('devices'),
     devicesLoaded: state('devices'),
     canManage: state('devices'),
+    canShowCode: state('devices'),
+    canAskMaster: state('devices'),
+    canReplaceMaster: state('devices'),
+    canRestore: state('devices'),
+    canRemoveMaster: state('devices'),
+    masterWaiting: state('devices'),
+    encMismatch: state('devices'),
+    masterUnsent: state('devices'),
+    masterLeft: state('devices'),
+    deletingMaster: state('devices'),
+    requests: state('devices'),
     error: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
+    scanDevice: action('devices'),
+    showCode: action('devices'),
+    takeMaster: action('devices'),
+    askMaster: action('devices'),
+    sendMaster: action('devices'),
+    deleteMasterKey: action('devices'),
+    answerRequest: action('devices'),
+    rename: action('devices'),
     unlink: action('devices'),
+    confirmingUnlink: state('devices'),
+    unlinkLeavesNoMaster: state('devices'),
+    unlinking: state('devices'),
+    cancelUnlink: ambient('devices'),
+    unlinkThisComputer: action('devices'),
     revoke: action('devices'),
+    replaceMaster: action('devices'),
+    restore: action('devices'),
+    removeMaster: action('devices'),
     canSwitch: state('devices'),
     servers: state('devices'),
     servingRole: WIRING,
@@ -1700,6 +1741,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     startFork: ambient('appearance'),
     startFresh: ambient('appearance'),
+    // A view for a slot, named and made where it is seen — the same act as starting a template.
+    startView: ambient('appearance'),
+    editView: ambient('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),
@@ -1719,11 +1763,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     visualDockEdge: WIRING,
     editorDockSize: WIRING,
     editorDockFloat: WIRING,
-    // The docks' close buttons, by the keys `registries/editorDocks.ts` names.
-    close: WIRING,
-    closeCodePanel: WIRING,
-    closeThemePanel: WIRING,
-    toggleVisualPanel: WIRING,
+    /*
+      The docks' close buttons, by the keys `registries/editorDocks.ts` names. Not wiring: the host
+      writes them into each panel's frame as an `$invoke`, which chrome's bag resolves, so taken out
+      of the bag the editor's panels drew a close that did nothing. `schemas/hostBuilt.ts` exports
+      the frames' close buttons, so the scan of what schemas name sees them.
+    */
+    close: ambient('editor'),
+    closeCodePanel: ambient('editor'),
+    closeThemePanel: ambient('editor'),
+    toggleVisualPanel: ambient('editor'),
   },
 
   /*
@@ -1900,7 +1949,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     chatStore: ['openChat'],
-    editorStore: ['startFork', 'startFresh', 'enterTemplateEditing', 'enterThemeEditing'],
+    editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },
 };
@@ -1939,6 +1988,24 @@ export function contractHome(namespace: string, member: string): string | undefi
   const stores = CONTRACT_HOMES[namespace];
   if (!stores) return undefined;
   return Object.keys(stores).find((store) => stores[store].includes(member));
+}
+
+/**
+ * What a template writes now for a store path that is no longer part of its surface, or undefined
+ * when there is nothing that keeps the member's behaviour.
+ *
+ * A contract member named under its store (`spaceStore.currentSpace.name`) is the same member under
+ * its namespace (`spaceSettings.currentSpace.name`); a member with a neutral equivalent is that
+ * (`HOST_ONLY_EQUIVALENTS`). Anything below the member travels with it, as it does in the bag.
+ */
+export function templateApiEquivalent(path: string): string | undefined {
+  const [store, member, ...rest] = path.split('.');
+  if (!store || !member) return undefined;
+  const tail = rest.length ? `.${rest.join('.')}` : '';
+  const namespace = NAMESPACE_OF.get(store)?.get(member);
+  if (namespace) return `${namespace}.${member}${tail}`;
+  const equivalent = HOST_ONLY_EQUIVALENTS[`${store}.${member}`];
+  return equivalent ? `${equivalent}${tail}` : undefined;
 }
 
 /**

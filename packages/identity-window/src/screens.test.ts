@@ -6,8 +6,24 @@ import { describe, expect, it } from 'vitest';
 
 // The policy as `vite.js` writes it into the built page.
 import policy from '../csp.txt?raw';
+import css from './identity.css?raw';
 import indexSource from './index.ts?raw';
-import { heading, isLast, remaining, sinceMs, wordNumber } from './screens';
+import {
+  deviceMatchActions,
+  deviceMatchNote,
+  heading,
+  isLast,
+  oneAtATime,
+  refusedField,
+  remaining,
+  type RevokeTarget,
+  type Screen,
+  screenTurns,
+  sinceMs,
+  spreadWords,
+  targetLine,
+  wordNumber,
+} from './screens';
 import screensSource from './screens.ts?raw';
 import windowSource from './window.ts?raw';
 
@@ -15,24 +31,70 @@ const IDENTITY_CSP = policy.trim();
 
 describe('the identity window', () => {
   it('says what a revocation does, and promises nothing about earlier signatures', () => {
-    const lead = heading({ screen: 'revoke-confirm', keyId: 'd2', passphrase: false, error: null }).lead;
+    const confirm = {
+      screen: 'revoke-confirm' as const,
+      keyId: 'd2',
+      name: null,
+      rotate: false,
+      passphrase: false,
+      error: null,
+    };
+    const lead = heading({ ...confirm, mayHoldMaster: false }).lead;
     expect(lead).toContain("A computer that's offline learns this when it reconnects");
     expect(lead).toContain('may no longer show as yours');
     expect(lead).not.toContain('stays valid');
+    expect(lead).not.toContain('master key');
+  });
+
+  it('tells before revoking a device the key log let keep the master key that it may still hold a valid one', () => {
+    const lead = heading({
+      screen: 'revoke-confirm',
+      keyId: 'd2',
+      name: null,
+      mayHoldMaster: true,
+      rotate: true,
+      passphrase: false,
+      error: null,
+    }).lead;
+    expect(lead).toContain('may still have your master key');
+    expect(lead).toContain('Replace your master key');
+    // Not a claim about what the device holds: the log says it may, not that it does.
+    expect(lead).not.toMatch(/keeps a copy|stays valid/);
   });
 
   it('says an unlink keeps what the device did before, and a revoke asks since when', () => {
     const unlink = heading({ screen: 'unlink-confirm', keyId: 'd2', passphrase: false, error: null });
     expect(unlink.title).toBe('Unlink d2?');
     expect(unlink.lead).toContain('what it did before stays yours');
-    const revoke = heading({ screen: 'revoke-confirm', keyId: 'd2', passphrase: false, error: null });
+    const revoke = heading({
+      screen: 'revoke-confirm',
+      keyId: 'd2',
+      name: null,
+      mayHoldMaster: false,
+      rotate: false,
+      passphrase: false,
+      error: null,
+    });
     expect(revoke.title).toBe('Revoke d2?');
+    // The record's name stands in for the key id when it has one.
+    expect(
+      heading({
+        screen: 'revoke-confirm',
+        keyId: 'd2',
+        name: 'Test laptop',
+        mayHoldMaster: false,
+        rotate: false,
+        passphrase: false,
+        error: null,
+      }).title,
+    ).toBe('Revoke Test laptop?');
     expect(revoke.lead).toContain('lost or stolen');
     expect(revoke.lead).toContain('since when');
     expect(heading({ screen: 'unlinked', keyId: 'd2', seq: 2 }).title).toBe('d2 unlinked');
+    expect(heading({ screen: 'revoked', keyId: 'd2', seq: 3 }).title).toBe('d2 revoked');
   });
 
-  it("reads the picked time as the person's local time, an empty one as now, and never a half-filled one as now", () => {
+  it("reads the picked time as the person's local time, and an empty one as now", () => {
     expect(sinceMs('2026-11-21T09:30')).toBe(new Date(2026, 10, 21, 9, 30).getTime());
     expect(sinceMs('')).toBeUndefined();
     // A half-filled picker reports an empty value with `badInput`.
@@ -52,14 +114,395 @@ describe('the identity window', () => {
   });
 
   it('names the device on the approve card when it gave a hint', () => {
-    expect(heading({ screen: 'match', code: 'R7K Q2M', hint: 'server b' }).title).toBe('Link server b?');
-    expect(heading({ screen: 'match', code: 'R7K Q2M', hint: null }).title).toBe('Link this device?');
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false };
+    expect(heading({ ...match, hint: 'server b' }).title).toBe('Link server b?');
+    expect(heading({ ...match, hint: null }).title).toBe('Link this device?');
   });
 
-  it('says what the words do today, and promises no restore or replacement this app cannot run', () => {
+  it('asks the holder by key whether to send the master key, and the revoke request names each key from the log', () => {
+    const request = {
+      screen: 'request' as const,
+      id: 'r1',
+      keyId: 'd2',
+      fingerprint: 'AbCd 1234',
+      code: 'R7K Q2M',
+      passphrase: false,
+      error: null,
+    };
+    const send = heading({ ...request, kind: 'send-master', device: 'Phone', targets: [] });
+    // The key log's key, not the name any device can write, says who asks.
+    expect(send.title).toBe('Send master key to d2?');
+    expect(send.lead).toContain('Listed as “Phone”');
+    expect(send.lead).toContain('same code and key');
+    expect(send.lead).toContain('add and remove devices');
+    // The code and the log's key and fingerprint are drawn under the heading on both cards.
+    expect(windowSource).toContain("el('div', { className: 'code', textContent: screen.code }),");
+    expect(windowSource).toContain('textContent: `${screen.keyId} · key ${screen.fingerprint}`');
+    expect(windowSource).toMatch(/case 'request': \{[\s\S]*?\.\.\.whoAsks\(screen\)/);
+
+    // A record that renamed the target "Old desktop" and said it keeps no master key: the card
+    // still says which key goes, by the log's key id and fingerprint, and that it may hold one.
+    const targets: RevokeTarget[] = [
+      { keyId: 'd3', fingerprint: 'WxYz 5678', recordName: 'Old desktop', mayHoldMaster: true },
+      { keyId: 'd4', fingerprint: 'QrSt 9012', recordName: null, mayHoldMaster: false },
+    ];
+    const revoke = heading({ ...request, kind: 'confirm-revoke', device: 'Laptop', targets });
+    expect(revoke.title).toBe('Remove d3, d4?');
+    expect(revoke.title).not.toContain('Old desktop');
+    expect(revoke.lead).toContain('Asked by d2, listed as “Laptop”');
+    expect(revoke.lead).toContain('same code and key');
+    expect(revoke.lead).toContain('d3 may still have your master key');
+    expect(revoke.lead).toContain('Replace your master key');
+    expect(revoke.lead).not.toContain('d4 may');
+    expect(targetLine(targets[0])).toBe('d3 · key WxYz 5678 · listed as “Old desktop” · may have master key');
+    expect(targetLine(targets[1])).toBe('d4 · key QrSt 9012');
+
+    const none = heading({ ...request, kind: 'confirm-revoke', device: 'Laptop', targets: [targets[1]] });
+    expect(none.lead).not.toContain('master key');
+  });
+
+  it('says on a linked device what it can and cannot do, and what is still on its way', () => {
+    expect(heading({ screen: 'joined', did: 'did:scid:coasys:1:Qm', keyId: 'd2' }).lead).toContain(
+      "doesn't have the master key",
+    );
+    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note: 'Its name is not saved yet.' }).lead;
+    expect(linked).toContain('entry #3');
+    expect(linked).toContain('It gets the master key the next time it unlocks.');
+    expect(linked).toContain('Its name is not saved yet.');
+    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null }).lead).toBe(
+      "It's entry #3 in your key log.",
+    );
+  });
+
+  it('titles the device steps as the Devices page names them', () => {
+    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter code');
+    expect(heading({ screen: 'device-code', code: 'coasys:device:1:x', qrSvg: '', expires: 0 }).lead).toContain(
+      'choose Enter code',
+    );
+    const asked = heading({ screen: 'asked', keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' }).lead;
+    expect(asked).toContain('Accept master key');
+    // The holder's card shows the same key and code: this one draws them under its heading.
+    expect(asked).toContain('Check that it shows this code');
+    expect(windowSource).toMatch(/case 'asked':\s+return whoAsks\(screen\);/);
+    expect(heading({ screen: 'renamed', keyId: 'd2', name: 'Laptop' }).title).toBe('Renamed to Laptop');
+  });
+
+  it('on a first run, asks whether the identity is yours before this computer joins it', () => {
+    const card = (needsAccept: boolean, accepted: boolean, confirmed: boolean) =>
+      ({
+        screen: 'device-match',
+        code: 'R7K Q2M',
+        did: 'did:scid:coasys:1:Qm',
+        needsAccept,
+        accepted,
+        confirmed,
+      }) satisfies Screen;
+
+    // Not a first run: the other device confirms, and nothing is asked here.
+    expect(heading(card(false, false, false))).toEqual({
+      title: 'Check the code',
+      lead: 'If it matches the code on your other device, confirm there.',
+    });
+    expect(deviceMatchNote(card(false, false, false))).toBe('Waiting for your other device…');
+
+    const ask = heading(card(true, false, false));
+    expect(ask.title).toBe('Is this your identity?');
+    expect(ask.lead).toBe('If the code matches your other device, confirm on both.');
+    expect(deviceMatchNote(card(true, false, false))).toBe('Waiting for both devices…');
+
+    // The other device confirmed first: still asked here, and told what is left.
+    const confirmed = heading(card(true, false, true));
+    expect(confirmed.title).toBe('Is this your identity?');
+    expect(confirmed.lead).toContain('Your other device confirmed.');
+    expect(confirmed.lead).toContain('confirm here too');
+    expect(deviceMatchNote(card(true, false, true))).toBeNull();
+
+    // Accepted here: it waits for the other device.
+    const accepted = heading(card(true, true, false));
+    expect(accepted.title).toBe('Confirm on your other device');
+    expect(accepted.lead).toBe('This computer is linked once you confirm there too.');
+    expect(deviceMatchNote(card(true, true, false))).toBe('Waiting for your other device…');
+  });
+
+  it('offers “Confirm” only while the accept is still asked, and waits once', () => {
+    const card = (needsAccept: boolean, accepted: boolean, confirmed: boolean) =>
+      ({ screen: 'device-match', code: 'R7K Q2M', did: 'did:scid:x', needsAccept, accepted, confirmed }) as const;
+    expect(deviceMatchActions(card(false, false, false))).toEqual({ wait: true, accept: false });
+    expect(deviceMatchActions(card(true, false, false))).toEqual({ wait: true, accept: true });
+    // The other device confirmed (`awaiting-accept`): the button stays.
+    expect(deviceMatchActions(card(true, false, true))).toEqual({ wait: true, accept: true });
+    // After the accept, the accept is the wait: the window asks for no second one.
+    expect(deviceMatchActions(card(true, true, false))).toEqual({ wait: false, accept: false });
+    expect(windowSource).toContain("button('Confirm', () => step({ kind: 'accept' }), 'primary')");
+  });
+
+  it('sends one cancel for a double click, and answers both clicks with its screen', async () => {
+    const joined = { screen: 'joined' as const, did: 'did:scid:x', keyId: 'd2' };
+    let sent = 0;
+    let answer: (screen: Screen | null) => void = () => {};
+    const cancel = oneAtATime(() => {
+      sent += 1;
+      return new Promise<Screen | null>((resolve) => (answer = resolve));
+    });
+    const first = cancel();
+    const second = cancel();
+    expect(sent).toBe(1);
+    answer(joined);
+    expect(await first).toEqual(joined);
+    expect(await second).toEqual(joined);
+    // Answered, the next click is a cancel of its own.
+    void cancel();
+    expect(sent).toBe(2);
+    expect(windowSource).toContain('const cancel = oneAtATime(');
+  });
+
+  it("draws a wait's answer only while its screen is still shown and nothing was sent since", async () => {
+    const matched = {
+      screen: 'device-match' as const,
+      code: 'R7K Q2M',
+      did: 'did:scid:x',
+      needsAccept: true,
+      accepted: true,
+      confirmed: true,
+    };
+    const joined = { screen: 'joined' as const, did: 'did:scid:x', keyId: 'd2' };
+    // The device-match screen waits for the join; the person accepts while it waits.
+    for (const order of ['accept first', 'wait first']) {
+      const drawn: Screen[] = [];
+      const turn = screenTurns();
+      turn.mark(); // device-match drawn
+      const current = turn.hold(); // its wait-join sent
+      turn.mark(); // the accept sent
+      const wait = Promise.resolve(matched);
+      const accept = Promise.resolve(joined);
+      const draw = (screen: Screen) => {
+        turn.mark();
+        drawn.push(screen);
+      };
+      const waited = () => wait.then((screen) => current() && draw(screen));
+      const accepted = () => accept.then(draw);
+      if (order === 'accept first') await accepted().then(waited);
+      else await waited().then(accepted);
+      expect(drawn, order).toEqual([joined]);
+    }
+    // A wait whose screen is still shown is drawn.
+    const turn = screenTurns();
+    turn.mark();
+    const current = turn.hold();
+    expect(current()).toBe(true);
+    // A cancel drops it: its answer may come while the cancel is out, and must not redraw live buttons.
+    turn.mark();
+    expect(current()).toBe(false);
+    expect(windowSource).toMatch(/const cancel = oneAtATime\(\(\) => \{\n  turn\.mark\(\);/);
+    expect(windowSource).toMatch(/function waitFor[\s\S]*?const current = turn\.hold\(\);/);
+    expect(windowSource).toMatch(/async function run\([\s\S]*?turn\.mark\(\);/);
+    expect(windowSource).toMatch(/function draw\(screen: Screen\) \{[\s\S]*?turn\.mark\(\);/);
+  });
+
+  it('says what the words do: add and remove devices, restore the identity, replace the master key', () => {
     const lead = heading({ screen: 'show-words', words: [] }).lead;
     expect(lead).toContain('links and removes your devices');
-    expect(lead).not.toMatch(/stolen|replace|restore everything/);
+    expect(lead).toContain('restore your identity');
+    expect(lead).toContain('replace your master key');
+    // Nothing this app cannot do: the words bring back no stolen data and no other keys.
+    expect(lead).not.toMatch(/stolen|restore everything/);
+  });
+
+  it('titles the words entry by what the words are for', () => {
+    const entry = { screen: 'enter-words' as const, error: null, position: null };
+    expect(heading({ ...entry, purpose: 'replace' }).title).toBe('Replace master key');
+    // The new key comes from the same words: a replace does not help against leaked words.
+    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('same 12 words');
+    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('not someone who has your words');
+    expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
+    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also replaces your master key');
+    expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');
+    expect(isLast({ ...entry, purpose: 'replace' })).toBe(false);
+  });
+
+  it('spreads a pasted phrase over the word fields from the one it was pasted into', () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => `w${i + 1}`).join(' ');
+    expect(spreadWords(twelve, 0)).toHaveLength(12);
+    expect(spreadWords(`  ${twelve}\n`, 0)[11]).toEqual([11, 'w12']);
+    // From field 10 on, only three fields are left.
+    expect(spreadWords(twelve, 9)).toEqual([
+      [9, 'w1'],
+      [10, 'w2'],
+      [11, 'w3'],
+    ]);
+    // One word is an ordinary paste.
+    expect(spreadWords('abandon', 4)).toEqual([]);
+  });
+
+  it('says what replacing, restoring and removing the master key did', () => {
+    const replaced = heading({ screen: 'master-replaced', index: 1, revoked: ['d2'], note: null });
+    expect(replaced.title).toBe('Master key replaced');
+    expect(replaced.lead).toContain('The old one no longer works on any device.');
+    expect(replaced.lead).toContain('Also removed: d2.');
+    expect(heading({ screen: 'master-replaced', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain('removed');
+    const restored = heading({
+      screen: 'restored',
+      did: 'did:scid:coasys:1:Qm',
+      name: 'Laptop',
+      keyId: 'd3',
+      revoked: ['d1'],
+      note: null,
+    });
+    expect(restored.title).toBe('Identity restored');
+    expect(restored.lead).toContain('linked as Laptop');
+    expect(restored.lead).toContain('Removed: d1.');
+    expect(heading({ screen: 'master-removed' }).title).toBe('Master key removed');
+    expect(heading({ screen: 'remove-master', error: null }).lead).toContain(
+      'your recovery phrase, can still add and remove',
+    );
+    const devices = heading({
+      screen: 'restore-devices',
+      did: 'did:scid:coasys:1:Qm',
+      devices: [],
+      note: "Couldn't read your device list, so devices show without names.",
+    }).lead;
+    expect(devices).toContain('Select each device you lost');
+    expect(devices).toContain("Couldn't read your device list, so devices show without names.");
+  });
+
+  it('says the key is replaced even when this computer could not keep it, and offers to try again', () => {
+    const notKept: Screen = {
+      screen: 'master-not-kept',
+      index: 2,
+      revoked: ['d2'],
+      reason: 'The unlock was cancelled.',
+      note: null,
+    };
+    const { title, lead } = heading(notKept);
+    expect(title).toBe('New master key not saved');
+    expect(lead).toContain('the old one no longer works');
+    expect(lead).toContain('The unlock was cancelled.');
+    expect(lead).toContain('Also removed: d2.');
+    expect(lead).toContain('Enter your recovery phrase again');
+    const notLinked: Screen = {
+      screen: 'restore-not-linked',
+      did: 'did:scid:coasys:1:Qm',
+      revoked: ['d1'],
+      reason: 'Key storage error: locked.',
+    };
+    expect(heading(notLinked).title).toBe("This computer isn't linked yet");
+    expect(heading(notLinked).lead).toContain('Removed: d1.');
+    expect(heading(notLinked).lead).toContain('Key storage error: locked.');
+    // After a publish, never "Nothing changed".
+    for (const screen of [notKept, notLinked]) {
+      expect(`${heading(screen).title} ${heading(screen).lead}`).not.toMatch(/nothing (was )?changed/i);
+      // Not a last screen: Done would end the step as done, and closing would not cancel the wait.
+      expect(isLast(screen), screen.screen).toBe(false);
+    }
+    // Each offers its try-again, and Close cancels the step that waits for it.
+    expect(windowSource).toMatch(
+      /case 'master-not-kept':[\s\S]*?step\(\{ kind: 'try-again' \}\)[\s\S]*?button\('Close', cancel\)/,
+    );
+    expect(windowSource).toMatch(
+      /case 'restore-not-linked':[\s\S]*?step\(\{ kind: 'try-again' \}\)[\s\S]*?button\('Close', cancel\)/,
+    );
+  });
+
+  it('says the master key is replaced but the devices are not revoked yet, and retries only the revoke', () => {
+    const screen: Screen = {
+      screen: 'rotated-not-revoked',
+      index: 2,
+      keyIds: ['d2'],
+      names: [null],
+      reason: 'That is before this device was added. Pick a later time.',
+      needsWords: true,
+    };
+    const { title, lead } = heading(screen);
+    expect(title).toBe('Device not revoked yet');
+    expect(lead).toContain('Your master key was replaced (master #2)');
+    expect(lead).toContain('d2 is not revoked yet');
+    // A name from the record stands in for the key id; a device without one falls back to it.
+    expect(heading({ ...screen, names: ['Test laptop'] }).lead).toContain('but Test laptop is not revoked yet.');
+    expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: ['Test laptop', null] }).lead).toContain(
+      'but Test laptop, d3 are not revoked yet.',
+    );
+    expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null] }).title).toBe('Devices not revoked yet');
+    expect(lead).toContain('Pick a later time.');
+    expect(lead).toContain('You will enter your recovery phrase');
+    expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null], needsWords: false }).lead).toContain(
+      'd2, d3 are not revoked yet',
+    );
+    expect(heading({ ...screen, needsWords: false }).lead).not.toContain('recovery phrase');
+    expect(`${title} ${lead}`).not.toMatch(/nothing (was )?changed/i);
+    // The retry lives only in this window: closing it, or a restart, drops it, and the manual way
+    // is the Devices list. Never said to resume.
+    expect(lead).toContain('Closing this window ends the retry. The device stays unlinked.');
+    expect(lead).toContain('To revoke it later, use Devices > Revoke with "Also replace master key" unticked.');
+    for (const sentence of lead.split(/(?<=\.) /)) expect(sentence).toMatch(/\.$/);
+    expect(lead).not.toMatch(/executor|\b400\b/);
+    expect(lead).not.toMatch(/resume/i);
+    // Not a last screen: the rotation stands, and Close cancels the wait.
+    expect(isLast(screen)).toBe(false);
+    expect(windowSource).toMatch(
+      /case 'rotated-not-revoked':[\s\S]*?kind: 'retry-revoke'[\s\S]*?button\('Close', cancel\)/,
+    );
+  });
+
+  it('keeps the missing-since picker on the revoke with a replaced master key, and on the restore lock-out', () => {
+    // The picker is never disabled by the replace tick, and its time goes with the revoke.
+    expect(windowSource).not.toMatch(/since\.disabled/);
+    expect(windowSource).toMatch(/kind: 'revoke',\s*rotate: rotate\.checked,[\s\S]*?since: at/);
+    expect(windowSource).toMatch(/kind: 'lock-out',[\s\S]*?since: at/);
+    expect(heading({ screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null }).lead).toContain(
+      'since when they were missing',
+    );
+  });
+
+  it('marks only the refused word field invalid, with a token value, and draws it', () => {
+    expect(Array.from({ length: 12 }, (_, i) => refusedField(3, i))).toEqual(
+      Array.from({ length: 12 }, (_, i) => i === 2),
+    );
+    expect(Array.from({ length: 12 }, (_, i) => refusedField(null, i)).some(Boolean)).toBe(false);
+    // `aria-invalid` is set to "true" or removed, never toggled empty; focus and style read "true".
+    expect(windowSource).not.toMatch(/toggleAttribute\('aria-invalid'/);
+    expect(windowSource).toContain("input.setAttribute('aria-invalid', 'true')");
+    expect(windowSource).toContain("input.removeAttribute('aria-invalid')");
+    expect(windowSource).toContain(`root.querySelector<HTMLInputElement>('input[aria-invalid="true"]')`);
+    expect(css).toMatch(
+      /input\[aria-invalid='true'\] \{[^}]*border-color: var\(--danger\)[^}]*outline: 2px solid var\(--danger\)/,
+    );
+  });
+
+  it('fits three word fields to a row however narrow the window', () => {
+    expect(css).toMatch(/\.words \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.word input \{[^}]*min-width: 0;[^}]*width: 100%;/);
+  });
+
+  it('keeps each field inside its box: padding and border count in its width', () => {
+    // A word field at `width: 100%` without it is its padding and border wider than its card, and
+    // runs over the next one.
+    expect(css).toMatch(/\.word input \{[^}]*box-sizing: border-box;/);
+    expect(css).toMatch(
+      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
+    );
+  });
+
+  it('puts a word field beside its number, so the twelve fit the 640 px window', () => {
+    expect(css).toMatch(/label\.word \{[^}]*flex-direction: row;/);
+  });
+
+  it('never draws the 12 words on a screen after the words entry', () => {
+    // The window draws only what a screen carries: none of the later screens has a field for words.
+    const later: Screen[] = [
+      {
+        screen: 'enter-words',
+        purpose: 'restore',
+        error: "Word 3 isn't a recovery phrase word. Check its spelling.",
+        position: 3,
+      },
+      { screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null },
+      { screen: 'master-replaced', index: 1, revoked: [], note: null },
+      { screen: 'restored', did: 'did:scid:coasys:1:Qm', name: 'Laptop', keyId: 'd3', revoked: [], note: null },
+      { screen: 'master-removed' },
+    ];
+    for (const screen of later) expect(Object.keys(screen)).not.toContain('words');
+    // The fields are emptied as soon as another screen is drawn.
+    expect(windowSource).toMatch(/if \(screen\.screen !== 'enter-words'\) forgetWords\(\);/);
   });
 
   it('names why a kept identity can never be published, and waits for the person to discard it', () => {
@@ -73,12 +516,51 @@ describe('the identity window', () => {
     expect(isLast(refused)).toBe(false);
   });
 
+  it('says a master key that was waiting has now been sent, and ends there', () => {
+    const sent = { screen: 'master-sent' as const };
+    expect(heading(sent)).toEqual({
+      title: 'Master key sent',
+      lead: 'Your other device gets it the next time it unlocks.',
+    });
+    expect(isLast(sent)).toBe(true);
+  });
+
   it('ends on the screens that end a step', () => {
     expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' })).toBe(true);
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'unlinked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'show-words', words: [] })).toBe(false);
     expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0 })).toBe(false);
+    for (const last of [
+      { screen: 'joined' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd2' },
+      { screen: 'master-taken' as const, did: 'did:scid:coasys:1:Qm', note: null },
+      { screen: 'request-answered' as const, kind: 'send-master' as const, device: 'Phone', note: null },
+      { screen: 'asked' as const, keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' },
+      { screen: 'renamed' as const, keyId: 'd2', name: 'Laptop' },
+      { screen: 'master-replaced' as const, index: 1, revoked: [], note: null },
+      {
+        screen: 'restored' as const,
+        did: 'did:scid:coasys:1:Qm',
+        name: 'Laptop',
+        keyId: 'd3',
+        revoked: [],
+        note: null,
+      },
+      { screen: 'master-removed' as const },
+    ]) {
+      expect(isLast(last), last.screen).toBe(true);
+    }
+    // The waits draw a screen and ask for the next; the person ends them only by cancelling.
+    for (const waiting of [
+      { screen: 'code-sent' as const, expires: 0 },
+      { screen: 'device-code' as const, code: '', qrSvg: '', expires: 0 },
+      { screen: 'device-match' as const, code: '', did: '', needsAccept: false, accepted: false, confirmed: false },
+      { screen: 'device-match' as const, code: '', did: '', needsAccept: true, accepted: true, confirmed: false },
+      { screen: 'restore-devices' as const, did: '', devices: [], note: null },
+      { screen: 'remove-master' as const, error: null },
+    ]) {
+      expect(isLast(waiting), waiting.screen).toBe(false);
+    }
   });
 
   it('names no app: the host titles the window, so a WE build and a Coasys build say their own name', () => {

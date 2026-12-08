@@ -29,9 +29,9 @@ export interface BundlePieces {
   icon: string;
   app?: TemplateSchema & { id: string };
   /** Space templates — whole interfaces a space renders with. */
-  shells: Array<TemplateSchema & { id: string }>;
+  spaceTemplates: Array<TemplateSchema & { id: string }>;
   /** Sections, which a space switches on. */
-  sections: Array<TemplateSchema & { id: string }>;
+  views: Array<TemplateSchema & { id: string }>;
   /** Pages of the app's own, each opened above everything by its id here. */
   pages: Array<TemplateSchema & { id: string }>;
   /** The themes it offers, its default first, each under the bundle's id. */
@@ -85,8 +85,8 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     name: bundle.name,
     icon: bundle.icon || 'app-window',
     ...(bundle.app ? { app: land(bundle.app) } : {}),
-    shells: templates.filter((t) => t.meta.role !== 'view'),
-    sections: templates.filter((t) => t.meta.role === 'view'),
+    spaceTemplates: templates.filter((t) => t.meta.role !== 'view'),
+    views: templates.filter((t) => t.meta.role === 'view'),
     pages: (bundle.pages ?? []).map(land),
     themes: themes.map((theme) => ({ ...theme, id: id(theme.id) })),
     recordTypes: bundle.recordTypes ?? [],

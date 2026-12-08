@@ -117,6 +117,8 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       isReadOnly: () => false,
       startFork: () => {},
       startFresh: () => {},
+      startView: () => {},
+      editView: () => false,
       pickerOpen: () => false,
       pickerAction: () => 'fork',
       pickerDefaultName: () => '',

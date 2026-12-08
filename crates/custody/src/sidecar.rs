@@ -7,9 +7,12 @@
 //! with `"id": null`. The methods are what the Tauri commands ask of [`CustodyHandle`]:
 //!
 //! - `publicState` → [`crate::CustodyPublic`]
+//! - `forgetUnlinked` → `null` once the master key of an identity this computer left is deleted
+//!   ([`CustodyHandle::forget_unlinked`])
 //! - `start` `{step}` → `{screen, outcome}`: the first [`crate::Screen`] of that step
 //! - `step` `{input}` → `{screen, outcome}`: the next screen
-//! - `cancel` → `null`, the open step ended and wiped
+//! - `cancel` → `null` once the open step ended and was wiped, or `{screen, outcome}` when it could
+//!   not be: the screen to show instead, and the window stays ([`CustodyHandle::cancel`])
 //!
 //! `outcome` is how the step ended ([`crate::StepOutcome`]) once a screen is its last, else `null`:
 //! the host keeps it for the main window, which never sees a screen.
@@ -18,19 +21,32 @@
 //! `cancel` and `publicState` are answered. When stdin closes the open step is cancelled and the
 //! process exits, so it never outlives its host.
 //!
-//! The admin credential comes from the environment (`AD4M_ADMIN_CREDENTIAL`, as the executor reads
-//! it), never from an argument, which every user of the computer can read through `ps`. No error
-//! here repeats what a request carried: a malformed step input could hold a passphrase.
+//! The custody credential (the one the executor's `--custody-channel` admits; distinct from the
+//! admin credential the main window holds, which the custody channel refuses) is the first line of
+//! stdin, before any request: the value, then a newline ([`read_credential`]). It is kept only in
+//! memory. Never an argument, which every user of the computer can read through `ps`, and never the
+//! environment: a process's environment is a readable file (`/proc/<pid>/environ`; `ps eww` on
+//! macOS), and the admin credential the renderer holds can read host files through the executor.
+//! `AD4M_CUSTODY_CREDENTIAL` or `AD4M_CUSTODY_CREDENTIAL_FILE` set refuses the start, as it does
+//! the executor's. No error here repeats what a request carried: a malformed step input could hold
+//! a passphrase.
+//!
+//! A request line can carry the 12 words or a passphrase, so it is read into a buffer that is wiped
+//! ([`Lines`]), no longer than [`MAX_LINE`] (a longer one is refused with `"line too long"`), and
+//! its params are read from the line's own text into a step input that wipes its secrets when
+//! dropped, read or not. `tests/step_input_wipe.rs` checks no freed block keeps one.
 
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::host::custody_dir;
 use crate::service::{
@@ -39,24 +55,28 @@ use crate::service::{
 use crate::store::system_store;
 use crate::{DesktopVault, PendingIncepts};
 
-/// The variable the admin credential arrives in.
-pub const CREDENTIAL_VAR: &str = "AD4M_ADMIN_CREDENTIAL";
+/// The variables a custody credential must never arrive in: set, they refuse the start.
+pub const REFUSED_VARS: [&str; 2] = ["AD4M_CUSTODY_CREDENTIAL", "AD4M_CUSTODY_CREDENTIAL_FILE"];
+
+/// Why the sidecar refuses to start without its credential line.
+pub const NO_CREDENTIAL: &str = "the custody credential must be the first line of stdin";
 
 /// How long a closing sidecar waits to send answers already on their way.
 const DRAIN: Duration = Duration::from_secs(5);
 
-/// What the sidecar runs with.
+/// What the sidecar runs with. The credential is not here: [`main`] reads it from stdin.
 #[derive(Debug)]
 pub struct Config {
-    pub executor: ExecutorAddress,
+    /// The executor's address, `http://127.0.0.1:<port>`.
+    pub executor_url: String,
     /// Where the master keys and pending incepts live: [`custody_dir`] unless `--custody-dir`.
     pub custody_dir: PathBuf,
 }
 
 impl Config {
-    /// Reads `--executor-port <port>` and `--custody-dir <dir>` from `args`, and the credential from
-    /// `env`. The identity store is not configured here: custody asks the executor which one it
-    /// uses (`identity.status`), as in the Tauri app.
+    /// Reads `--executor-port <port>` and `--custody-dir <dir>` from `args`, and refuses a custody
+    /// credential in `env` ([`REFUSED_VARS`]). The identity store is not configured here: custody
+    /// asks the executor which one it uses (`identity.status`), as in the Tauri app.
     pub fn parse(
         args: impl IntoIterator<Item = String>,
         env: impl Fn(&str) -> Option<String>,
@@ -79,60 +99,200 @@ impl Config {
             }
         }
         let port = port.ok_or("--executor-port is required")?;
-        let credential = env(CREDENTIAL_VAR)
-            .filter(|c| !c.is_empty())
-            .ok_or(format!("{CREDENTIAL_VAR} is not set"))?;
+        if let Some(var) = REFUSED_VARS.iter().find(|var| env(var).is_some()) {
+            return Err(format!(
+                "{var} is set: the custody credential is read only from the first line of stdin, \
+                 never from the environment"
+            ));
+        }
         let custody_dir = match dir {
             Some(dir) => dir,
             None => custody_dir(&dirs::home_dir().ok_or("no home folder")?),
         };
         Ok(Config {
-            executor: ExecutorAddress {
-                url: format!("http://127.0.0.1:{port}"),
-                admin_credential: Arc::from(credential.as_str()),
-            },
+            executor_url: format!("http://127.0.0.1:{port}"),
             custody_dir,
         })
     }
+
+    /// The executor's address, with the credential [`read_credential`] read.
+    pub fn executor(&self, credential: Arc<str>) -> ExecutorAddress {
+        ExecutorAddress {
+            url: self.executor_url.clone(),
+            credential,
+        }
+    }
 }
 
-/// Starts the custody service and answers stdin on stdout until stdin closes.
-pub fn main(config: Config) -> std::io::Result<()> {
-    let vault = DesktopVault::new(
-        system_store(config.custody_dir.clone()),
-        PendingIncepts::file(config.custody_dir),
-    );
-    let custody = spawn(vault, config.executor);
-    tokio::runtime::Builder::new_current_thread()
+/// Reads the custody credential, the first line of `input`: the value, then `\n` (a `\r` before it
+/// is dropped). Stdin closed before the line ends, a line that is empty or blank, or not UTF-8, is
+/// refused ([`NO_CREDENTIAL`]); the error never repeats what was read. Reads nothing past the
+/// line, so the requests after it stay in `input`.
+pub async fn read_credential<R: AsyncBufRead + Unpin>(input: &mut R) -> Result<Arc<str>, String> {
+    let mut line = zeroize::Zeroizing::new(Vec::new());
+    input
+        .read_until(b'\n', &mut line)
+        .await
+        .map_err(|e| format!("{NO_CREDENTIAL} (stdin: {})", e.kind()))?;
+    let Some(value) = line.strip_suffix(b"\n") else {
+        return Err(NO_CREDENTIAL.into());
+    };
+    let value = value.strip_suffix(b"\r").unwrap_or(value);
+    match std::str::from_utf8(value) {
+        Ok(value) if !value.trim().is_empty() => Ok(Arc::from(value)),
+        _ => Err(NO_CREDENTIAL.into()),
+    }
+}
+
+/// Why [`main`] stopped other than by stdin closing.
+#[derive(Debug)]
+pub enum Stopped {
+    /// No custody credential on stdin's first line: a configuration problem, as a bad argument is.
+    NoCredential(String),
+    Io(std::io::Error),
+}
+
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Stopped::NoCredential(why) => f.write_str(why),
+            Stopped::Io(e) => e.fmt(f),
+        }
+    }
+}
+
+/// Reads the custody credential from stdin's first line, starts the custody service, and answers
+/// the rest of stdin on stdout until stdin closes.
+pub fn main(config: Config) -> Result<(), Stopped> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
-        .build()?
-        .block_on(serve(
-            custody,
-            tokio::io::BufReader::new(tokio::io::stdin()),
-            tokio::io::stdout(),
-        ))
+        .build()
+        .map_err(Stopped::Io)?;
+    runtime.block_on(async {
+        // One buffered reader for the credential and the requests after it: a second one could
+        // lose what the first had already buffered.
+        let mut input = tokio::io::BufReader::new(tokio::io::stdin());
+        let credential = read_credential(&mut input)
+            .await
+            .map_err(Stopped::NoCredential)?;
+        let vault = DesktopVault::new(
+            system_store(config.custody_dir.clone()),
+            PendingIncepts::file(config.custody_dir.clone()),
+        );
+        let custody = spawn(vault, config.executor(credential));
+        serve(custody, input, tokio::io::stdout())
+            .await
+            .map_err(Stopped::Io)
+    })
+}
+
+/// The longest request line: far past any request the identity window sends (the 12 words are under
+/// 200 bytes), and the most a line buffer ever holds, so it never grows past its first allocation.
+pub const MAX_LINE: usize = 64 * 1024;
+
+/// What one read of [`Lines::read`] found.
+#[derive(Debug)]
+pub enum Read {
+    /// A whole line, without its `\n`, in a buffer that wipes itself when dropped.
+    Line(Zeroizing<Vec<u8>>),
+    /// A line longer than [`MAX_LINE`]: wiped as it is read, and refused once.
+    TooLong,
+    /// Part of a line; read again.
+    Partial,
+    /// Input ended.
+    End,
+}
+
+/// Request lines read into a buffer that is wiped: a line can carry the 12 words or a passphrase.
+///
+/// The buffer is allocated once at [`MAX_LINE`] and a read never asks for more, so it never moves,
+/// which would leave a copy behind in the allocation it left. A line read is moved out whole and
+/// wiped when its request has been read from it; a line too long is wiped as it is read.
+pub struct Lines {
+    buf: Zeroizing<Vec<u8>>,
+    /// Reading to the end of a line already refused as too long.
+    skipping: bool,
+}
+
+impl Default for Lines {
+    fn default() -> Self {
+        Lines {
+            buf: Zeroizing::new(Vec::with_capacity(MAX_LINE)),
+            skipping: false,
+        }
+    }
+}
+
+impl Lines {
+    /// Reads once. Cancel-safe, so it can wait in a `select!`: a read cut short leaves what it read
+    /// in the buffer, and the next read carries on from there.
+    pub async fn read<R: AsyncBufRead + Unpin>(&mut self, input: &mut R) -> std::io::Result<Read> {
+        let room = (MAX_LINE - self.buf.len()) as u64;
+        let read = input.take(room).read_until(b'\n', &mut self.buf).await?;
+        let ended = self.buf.last() == Some(&b'\n');
+        if !ended && read > 0 && self.buf.len() < MAX_LINE {
+            return Ok(Read::Partial);
+        }
+        // A full buffer holds a whole line only when input ends there. Looking takes nothing from
+        // `input`, and a look cut short is made again: a full buffer reads no more.
+        let end = !ended
+            && if self.buf.len() == MAX_LINE {
+                input.fill_buf().await?.is_empty()
+            } else {
+                read == 0
+            };
+        if !ended && !end {
+            // Full, and no newline yet.
+            self.buf.zeroize();
+            let first = !self.skipping;
+            self.skipping = true;
+            return Ok(if first { Read::TooLong } else { Read::Partial });
+        }
+        if self.skipping {
+            self.buf.zeroize();
+            self.skipping = false;
+            return Ok(if end { Read::End } else { Read::Partial });
+        }
+        if end && self.buf.is_empty() {
+            return Ok(Read::End);
+        }
+        if ended {
+            self.buf.pop();
+        }
+        let line = std::mem::replace(&mut *self.buf, Vec::with_capacity(MAX_LINE));
+        Ok(Read::Line(Zeroizing::new(line)))
+    }
 }
 
 /// Answers each request line of `input` on `output`, until `input` ends.
-pub async fn serve<R, W>(custody: CustodyHandle, input: R, mut output: W) -> std::io::Result<()>
+pub async fn serve<R, W>(custody: CustodyHandle, mut input: R, mut output: W) -> std::io::Result<()>
 where
     R: AsyncBufRead + Unpin,
     W: AsyncWrite + Unpin,
 {
     let (tx, mut answers) = mpsc::unbounded_channel::<String>();
-    let mut lines = input.lines();
-    loop {
+    let mut lines = Lines::default();
+    let mut ended = false;
+    while !ended {
         tokio::select! {
-            line = lines.next_line() => match line {
-                Ok(Some(line)) if line.trim().is_empty() => {}
-                Ok(Some(line)) => {
+            read = lines.read(&mut input) => match read {
+                Ok(Read::Line(line)) => {
+                    // The last line of input may have no newline: it is a request all the same.
+                    if line.trim_ascii().is_empty() {
+                        continue;
+                    }
                     let (custody, tx) = (custody.clone(), tx.clone());
+                    let answered = answer(custody, line);
                     tokio::spawn(async move {
-                        let _ = tx.send(answer(&custody, &line).await);
+                        let _ = tx.send(answered.await);
                     });
                 }
+                Ok(Read::TooLong) => {
+                    let _ = tx.send(json!({ "id": null, "error": "line too long" }).to_string());
+                }
+                Ok(Read::Partial) => {}
                 // Closed, or unreadable: the host is gone either way.
-                Ok(None) | Err(_) => break,
+                Ok(Read::End) | Err(_) => ended = true,
             },
             Some(reply) = answers.recv() => write_line(&mut output, &reply).await?,
         }
@@ -157,12 +317,22 @@ async fn write_line<W: AsyncWrite + Unpin>(output: &mut W, line: &str) -> std::i
     output.flush().await
 }
 
+/// A request, read straight from its line: `params` stays the line's own text until the method's
+/// params are read from it, so no copy of a word or a passphrase is made on the way but the one the
+/// step input wipes ([`crate::service::TypedSecret`]).
 #[derive(Deserialize)]
-struct Request {
+struct Request<'a> {
     id: Value,
     method: String,
+    #[serde(default, borrow)]
+    params: Option<&'a RawValue>,
+}
+
+/// The id of a line that is not a request, so its error can still be matched to it.
+#[derive(Deserialize)]
+struct IdOnly {
     #[serde(default)]
-    params: Value,
+    id: Value,
 }
 
 /// A screen, and how the step ended when it is the last.
@@ -189,46 +359,92 @@ struct StepParams {
     input: StepInput,
 }
 
-/// The answer line to one request line.
-async fn answer(custody: &CustodyHandle, line: &str) -> String {
-    let Ok(value) = serde_json::from_str::<Value>(line) else {
-        return json!({ "id": null, "error": "not JSON" }).to_string();
-    };
-    let id = value.get("id").cloned().unwrap_or(Value::Null);
-    let Ok(request) = serde_json::from_value::<Request>(value) else {
-        return json!({ "id": id, "error": "not a request" }).to_string();
-    };
-    match call(custody, &request.method, request.params).await {
-        Ok(result) => json!({ "id": request.id, "result": result }),
-        Err(error) => json!({ "id": request.id, "error": error }),
+/// The answer line to one request line. The request is read and the line dropped before this
+/// returns: a line can hold the 12 words or a passphrase, and the answer can be minutes away.
+fn answer<L: AsRef<[u8]>>(custody: CustodyHandle, line: L) -> impl Future<Output = String> {
+    let read = read_request(line.as_ref());
+    drop(line);
+    async move {
+        let (id, asked) = match read {
+            Ok(read) => read,
+            Err(refused) => return refused,
+        };
+        let result = match asked {
+            Ok(call) => call.run(&custody).await,
+            Err(error) => Err(error),
+        };
+        match result {
+            Ok(result) => json!({ "id": id, "result": result }),
+            Err(error) => json!({ "id": id, "error": error }),
+        }
+        .to_string()
     }
-    .to_string()
 }
 
-async fn call(custody: &CustodyHandle, method: &str, params: Value) -> Result<Value, String> {
-    let fail = |e: crate::CustodyError| e.to_string();
-    let result = match method {
-        "publicState" => serde_json::to_value(custody.public_state().await.map_err(fail)?),
-        "start" => {
-            let StartParams { step } = params_of(method, params)?;
-            serde_json::to_value(Shown::of(custody.start(step).await.map_err(fail)?))
-        }
-        "step" => {
-            let StepParams { input } = params_of(method, params)?;
-            serde_json::to_value(Shown::of(custody.step(input).await.map_err(fail)?))
-        }
-        "cancel" => {
-            custody.cancel().await;
-            Ok(Value::Null)
-        }
-        _ => return Err(format!("unknown method `{method}`")),
-    };
-    result.map_err(|e| e.to_string())
+/// The id of the request on `line` and what it asks for, or why its method or params are refused.
+/// `Err` is the whole answer to a line that is not a request.
+fn read_request(line: &[u8]) -> Result<(Value, Result<Call, String>), String> {
+    let not_json = || json!({ "id": null, "error": "not JSON" }).to_string();
+    let line = std::str::from_utf8(line).map_err(|_| not_json())?;
+    // Checked whole first, so a line that is not JSON is told apart from one that is not a request.
+    if serde_json::from_str::<&RawValue>(line).is_err() {
+        return Err(not_json());
+    }
+    let request = serde_json::from_str::<Request>(line).map_err(|_| {
+        let id = serde_json::from_str::<IdOnly>(line).map_or(Value::Null, |only| only.id);
+        json!({ "id": id, "error": "not a request" }).to_string()
+    })?;
+    let asked = Call::read(&request.method, request.params);
+    Ok((request.id, asked))
+}
+
+/// A request's method with its params, borrowing nothing from its line.
+enum Call {
+    PublicState,
+    ForgetUnlinked,
+    Start(IdentityStep),
+    Step(StepInput),
+    Cancel,
+}
+
+impl Call {
+    fn read(method: &str, params: Option<&RawValue>) -> Result<Call, String> {
+        Ok(match method {
+            "publicState" => Call::PublicState,
+            "forgetUnlinked" => Call::ForgetUnlinked,
+            "start" => Call::Start(params_of::<StartParams>(method, params)?.step),
+            "step" => Call::Step(params_of::<StepParams>(method, params)?.input),
+            "cancel" => Call::Cancel,
+            _ => return Err(format!("unknown method `{method}`")),
+        })
+    }
+
+    async fn run(self, custody: &CustodyHandle) -> Result<Value, String> {
+        let fail = |e: crate::CustodyError| e.to_string();
+        let result = match self {
+            Call::PublicState => serde_json::to_value(custody.public_state().await.map_err(fail)?),
+            Call::ForgetUnlinked => {
+                serde_json::to_value(custody.forget_unlinked().await.map_err(fail)?)
+            }
+            Call::Start(step) => {
+                serde_json::to_value(Shown::of(custody.start(step).await.map_err(fail)?))
+            }
+            Call::Step(input) => {
+                serde_json::to_value(Shown::of(custody.step(input).await.map_err(fail)?))
+            }
+            Call::Cancel => serde_json::to_value(custody.cancel().await.map(Shown::of)),
+        };
+        result.map_err(|e| e.to_string())
+    }
 }
 
 /// The params of `method`, with an error that never repeats them.
-fn params_of<T: DeserializeOwned>(method: &str, params: Value) -> Result<T, String> {
-    serde_json::from_value(params).map_err(|_| format!("the params of `{method}` are not valid"))
+fn params_of<'a, T: Deserialize<'a>>(
+    method: &str,
+    params: Option<&'a RawValue>,
+) -> Result<T, String> {
+    serde_json::from_str(params.map_or("null", RawValue::get))
+        .map_err(|_| format!("the params of `{method}` are not valid"))
 }
 
 /// Sends the crate's log lines to stderr, which the host keeps in its own log. They carry no
@@ -263,7 +479,7 @@ mod tests {
             DesktopVault::new(Box::new(MemoryStore::new()), PendingIncepts::memory()),
             ExecutorAddress {
                 url: "http://127.0.0.1:9".into(),
-                admin_credential: Arc::from("x"),
+                credential: Arc::from("x"),
             },
         )
     }
@@ -356,6 +572,98 @@ mod tests {
         assert!(!all.contains("4815162342") && !all.contains("burn-it-all"));
     }
 
+    #[tokio::test]
+    async fn a_line_too_long_is_refused_once_and_the_next_line_is_answered() {
+        let long = format!(
+            r#"{{"id":1,"method":"publicState","pad":"{}"}}"#,
+            "x".repeat(3 * MAX_LINE)
+        );
+        let answers = exchange(custody(), &[&long, r#"{"id":2,"method":"cancel"}"#]).await;
+        assert_eq!(answers.len(), 2, "{answers:?}");
+        assert_eq!(by_id(&answers, Value::Null)["error"], "line too long");
+        assert_eq!(by_id(&answers, json!(2))["result"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn lines_are_read_whole_across_small_reads_and_the_buffer_is_left_empty() {
+        let text = format!("first\r\n\n{}\nsecond", "y".repeat(MAX_LINE + 1));
+        // A reader that hands over 7 bytes at a time.
+        let mut input = tokio::io::BufReader::with_capacity(7, text.as_bytes());
+        let mut lines = Lines::default();
+        let mut seen = Vec::new();
+        loop {
+            match lines.read(&mut input).await.unwrap() {
+                Read::Line(line) => {
+                    assert!(lines.buf.is_empty());
+                    seen.push(String::from_utf8(line.to_vec()).unwrap());
+                }
+                Read::TooLong => seen.push("<too long>".into()),
+                Read::Partial => {}
+                Read::End => break,
+            }
+            // Never grown past its first allocation.
+            assert_eq!(lines.buf.capacity(), MAX_LINE);
+        }
+        assert_eq!(seen, ["first\r", "", "<too long>", "second"]);
+    }
+
+    /// A last line with no newline is a line up to the longest one, and too long past it.
+    #[tokio::test]
+    async fn a_last_line_of_exactly_the_longest_length_is_read_and_one_byte_more_is_not() {
+        for (length, expected) in [(MAX_LINE, "line"), (MAX_LINE + 1, "<too long>")] {
+            let text = "y".repeat(length);
+            let mut input = tokio::io::BufReader::with_capacity(7, text.as_bytes());
+            let mut lines = Lines::default();
+            let mut seen = Vec::new();
+            loop {
+                match lines.read(&mut input).await.unwrap() {
+                    Read::Line(line) => {
+                        assert_eq!(line.len(), length);
+                        seen.push("line");
+                    }
+                    Read::TooLong => seen.push("<too long>"),
+                    Read::Partial => {}
+                    Read::End => break,
+                }
+                assert_eq!(lines.buf.capacity(), MAX_LINE);
+            }
+            assert_eq!(seen, [expected], "{length}");
+        }
+    }
+
+    /// A request line can hold a passphrase: it is dropped (and so wiped) once its request is read,
+    /// not kept while custody works on the step.
+    #[tokio::test]
+    async fn a_request_line_is_dropped_before_its_answer_is_awaited() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        struct Watched(&'static str, Arc<AtomicBool>);
+        impl AsRef<[u8]> for Watched {
+            fn as_ref(&self) -> &[u8] {
+                self.0.as_bytes()
+            }
+        }
+        impl Drop for Watched {
+            fn drop(&mut self) {
+                self.1.store(true, Ordering::SeqCst);
+            }
+        }
+
+        for text in [
+            r#"{"id":1,"method":"step","params":{"input":{"kind":"passphrase","passphrase":"p","confirm":"p"}}}"#,
+            r#"{"id":1,"method":"start","params":{"step":{"kind":"create"}}}"#,
+            r#"{"id":1,"method":"publicState"}"#,
+            r#"{"id":1,"method":"cancel"}"#,
+            r#"{"id":1}"#,
+        ] {
+            let dropped = Arc::new(AtomicBool::new(false));
+            let answered = answer(custody(), Watched(text, dropped.clone()));
+            assert!(dropped.load(Ordering::SeqCst), "{text}");
+            let answer: Value = serde_json::from_str(&answered.await).unwrap();
+            assert_eq!(answer["id"], 1, "{text}");
+        }
+    }
+
     fn env(vars: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
         move |name| {
             vars.iter()
@@ -369,22 +677,90 @@ mod tests {
     }
 
     #[test]
-    fn the_credential_comes_from_the_environment_and_the_rest_from_arguments() {
+    fn the_port_and_folder_come_from_arguments_and_nothing_from_the_environment() {
         let config = Config::parse(
             args(&["--executor-port", "12001", "--custody-dir", "/tmp/custody"]),
             env(&[
-                (CREDENTIAL_VAR, "the-credential"),
                 // Read by the executor, never by custody.
                 ("AD4M_IDENTITY_STORE_URL", "https://store.example"),
+                ("AD4M_ADMIN_CREDENTIAL", "the-admin-credential"),
             ]),
         )
         .unwrap();
-        assert_eq!(config.executor.url, "http://127.0.0.1:12001");
-        assert_eq!(&*config.executor.admin_credential, "the-credential");
-        assert!(!format!("{config:?}").contains("store.example"));
+        assert_eq!(config.executor_url, "http://127.0.0.1:12001");
         assert_eq!(config.custody_dir, PathBuf::from("/tmp/custody"));
-        // The credential never shows in a debug print either.
-        assert!(!format!("{config:?}").contains("the-credential"));
+        let shown = format!("{config:?}");
+        assert!(!shown.contains("store.example") && !shown.contains("the-admin-credential"));
+        // The credential never shows in a debug print of the address either.
+        let address = config.executor(Arc::from("the-credential"));
+        assert!(!format!("{address:?}").contains("the-credential"));
+    }
+
+    /// The executor's `--custody-channel` admits only its own credential, never the admin one the
+    /// main window holds: custody connects with the line on stdin, and an admin credential in the
+    /// environment is never taken for it — with no line, the start is refused.
+    #[tokio::test]
+    async fn custody_connects_with_the_custody_credential_not_the_admin_one() {
+        let config = Config::parse(
+            args(&["--executor-port", "1"]),
+            env(&[("AD4M_ADMIN_CREDENTIAL", "the-admin-credential")]),
+        )
+        .unwrap();
+        let mut stdin: &[u8] = b"the-custody-credential\n";
+        let credential = read_credential(&mut stdin).await.unwrap();
+        let address = config.executor(credential);
+        assert_eq!(&*address.credential, "the-custody-credential");
+        assert_eq!(address.url, "http://127.0.0.1:1");
+        let mut nothing: &[u8] = b"";
+        assert_eq!(
+            read_credential(&mut nothing).await.unwrap_err(),
+            NO_CREDENTIAL
+        );
+    }
+
+    /// The credential is the first line, and the requests after it are served from the same
+    /// reader: nothing past the line is read away.
+    #[tokio::test]
+    async fn the_credential_is_the_first_line_and_the_requests_follow_it() {
+        let mut input: &[u8] = b"the-credential\r\n{\"id\":1,\"method\":\"publicState\"}\n";
+        let credential = read_credential(&mut input).await.unwrap();
+        assert_eq!(&*credential, "the-credential");
+        let mut output = Vec::new();
+        serve(custody(), input, &mut output).await.unwrap();
+        let answer: Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(answer["id"], 1);
+        assert_eq!(answer["result"]["did"], Value::Null);
+    }
+
+    /// Stdin closed before the line ends, an empty or blank line, or one that is not UTF-8: refused,
+    /// with an error that repeats none of it.
+    #[tokio::test]
+    async fn a_missing_or_empty_credential_line_is_refused() {
+        for stdin in [
+            &b""[..],
+            b"secret-without-newline",
+            b"\n",
+            b"\r\n",
+            b"   \t\n{\"id\":1}\n",
+            b"\xff\xfesecret\n",
+        ] {
+            let mut input = stdin;
+            let refused = read_credential(&mut input).await.unwrap_err();
+            assert_eq!(refused, NO_CREDENTIAL, "{stdin:?}");
+        }
+    }
+
+    /// Never the environment: either variable set refuses the start, whatever its value.
+    #[test]
+    fn a_credential_in_the_environment_is_refused() {
+        for var in REFUSED_VARS {
+            let refused = Config::parse(args(&["--executor-port", "1"]), move |name: &str| {
+                (name == var).then(|| "the-credential".to_string())
+            })
+            .unwrap_err();
+            assert!(refused.starts_with(&format!("{var} is set")), "{refused}");
+            assert!(!refused.contains("the-credential"));
+        }
     }
 
     #[test]
@@ -396,17 +772,15 @@ mod tests {
                 "--admin-credential",
                 "the-credential",
             ]),
-            env(&[(CREDENTIAL_VAR, "x")]),
+            env(&[]),
         )
         .unwrap_err();
         assert_eq!(refused, "unknown argument `--admin-credential`");
-        let missing = Config::parse(args(&["--executor-port", "1"]), env(&[])).unwrap_err();
-        assert_eq!(missing, format!("{CREDENTIAL_VAR} is not set"));
     }
 
     #[test]
     fn the_executor_port_is_required_and_must_be_a_port() {
-        let with = |a: &[&str]| Config::parse(args(a), env(&[(CREDENTIAL_VAR, "x")]));
+        let with = |a: &[&str]| Config::parse(args(a), env(&[]));
         assert_eq!(with(&[]).unwrap_err(), "--executor-port is required");
         assert_eq!(
             with(&["--executor-port", "99999"]).unwrap_err(),
