@@ -34,8 +34,8 @@ beforeEach(async () => {
   dataset = (await ports.lifecycle.get('space'))!.handle;
 });
 
-const all: AssistantPermissions = { template: true, theme: true, models: true };
-const none: AssistantPermissions = { template: false, theme: false, models: false };
+const all: AssistantPermissions = { template: true, theme: true, models: true, flows: true, policy: true };
+const none: AssistantPermissions = { template: false, theme: false, models: false, flows: false, policy: false };
 const host: RecordHost = {
   read: () => Promise.resolve(undefined),
   write: () => Promise.resolve(),
@@ -60,6 +60,31 @@ describe('what the assistant is offered', () => {
     expect(offered.some((n) => n.startsWith('template_') || n.startsWith('theme_'))).toBe(false);
     // The space's records are still theirs to read and add to.
     expect(offered).toEqual(expect.arrayContaining(['find_records', 'create_record']));
+  });
+});
+
+describe('flows and rules', () => {
+  const offered = (may: AssistantPermissions) =>
+    assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      may,
+      flows: { list: () => Promise.resolve([]), read: () => Promise.resolve(null), save: () => Promise.resolve() },
+      policy: {
+        read: () => Promise.resolve({ policy: { format: 1, permissions: [] }, sentences: [], roles: [] }),
+        update: () => Promise.resolve(),
+      },
+      setup: true,
+    }).flatMap((t) => t.tools);
+
+  it('are offered to someone who administers the space, and the rules still ask while it is set up', () => {
+    const tools = offered(all);
+    expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['flow_save', 'policy_update']));
+    expect(tools.find((t) => t.name === 'flow_save')?.confirm).toBeUndefined();
+    expect(tools.find((t) => t.name === 'policy_update')?.confirm?.({})).toBeTruthy();
+  });
+
+  it('are not offered to anybody else', () => {
+    expect(offered(none).some((t) => t.name.startsWith('flow_') || t.name.startsWith('policy_'))).toBe(false);
   });
 });
 
@@ -135,7 +160,7 @@ describe('its instructions', () => {
       name: 'Allotment',
       templateRecordId: 'tpl-1',
       isNew: true,
-      may: { template: true, theme: false, models: false },
+      may: { template: true, theme: false, models: false, flows: false, policy: false },
     });
     expect(prompt).toContain('tpl-1');
     expect(prompt).toContain('brand new');

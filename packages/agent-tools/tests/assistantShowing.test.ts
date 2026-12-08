@@ -165,7 +165,7 @@ describe('undo', () => {
 describe('the assistant’s toolsets', () => {
   const data = { dataset: {}, invoker: 'did:me', invoke: () => Promise.resolve(undefined) };
   const names = (sets: SessionToolset[]) => sets.flatMap((s) => s.tools.map((t) => t.name));
-  const may = { template: true, theme: true, models: true };
+  const may = { template: true, theme: true, models: true, flows: true, policy: true };
 
   it('offers pointing, choices and undo where the host carries them out', () => {
     const sets = assistantToolsets({

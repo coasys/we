@@ -434,6 +434,31 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       The mic beside the field: the person's microphone, never published, so a call this person is in
       does not hear it a second time, and the node's speech model through the transcription port.
     */
+    administers: () => policyStore.canAdministerCurrentSpace(),
+    // The workflow store is made below, after the stores it reads; these are called only in a reply.
+    flows: {
+      list: () =>
+        workflowStore.list().map((flow) => ({
+          name: flow.name,
+          editable: flow.editable,
+          records: flow.records,
+          states: flow.steps.map((step) => step.name),
+        })),
+      read: (name) => workflowStore.details()[name]?.definition ?? null,
+      save: (definition, isNew) => workflowStore.save(definition, isNew),
+      remove: (name) => workflowStore.remove(name),
+    },
+    policy: {
+      current: () => {
+        const view = policyStore.policy();
+        return {
+          policy: { format: view.format, permissions: view.permissions, ...(view.frozen ? { frozen: true } : {}) },
+          sentences: view.sentences,
+          roles: policyStore.roles().map((role) => ({ slug: role.slug, name: role.name })),
+        };
+      },
+      set: (policy) => policyStore.setPolicy(policy),
+    },
     listen: async ({ onText, onLevel, onError }) => {
       const transcription = sessionStore.backendPorts()?.transcription;
       const devices = globalThis.navigator?.mediaDevices;

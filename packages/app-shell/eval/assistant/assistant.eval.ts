@@ -22,11 +22,12 @@ import { join } from 'node:path';
 
 import { type AgentConversationResult, type RecordChange, runAssistant } from '@we/agent-tools';
 import { createAd4mLanguageModelPort } from '@we/backend-ad4m';
-import type { ConversationTurn } from '@we/backend-shared';
+import type { ConversationTurn, Policy, WorkflowDefinition } from '@we/backend-shared';
 import { runOperation } from '@we/entities';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { describeUndo, undoChanges } from '../../src/shared/assistant/undo';
+import { describePolicy, POLICY_PRESETS } from '../../src/shared/spacePolicy';
 import { PERSONAS } from './personas';
 import { blankSlateSpace, ME } from './space';
 
@@ -48,7 +49,7 @@ const timeoutMs = Math.max(1, Number(env.WE_EVAL_TIMEOUT) || 180) * 1000;
  * What the assistant may build without each tool still to come. A turn naming one of these in
  * `needs` is skipped until the tool exists — and then this list is where it is added.
  */
-const AVAILABLE = new Set<string>([]);
+const AVAILABLE = new Set<string>(['globe-fit', 'policy-tools']);
 
 const port = createAd4mLanguageModelPort({}, () => ({ url, token, converseTimeoutMs: timeoutMs }));
 
@@ -125,6 +126,9 @@ for (const model of models) {
         const history: ConversationTurn[] = [];
         // What each turn changed, newest last, for "undo that" — as the app keeps it per reply.
         const changed: RecordChange[][] = [];
+        // The space's rules and flows, kept here: in memory there is no policy store or flow port.
+        let rules: Policy = POLICY_PRESETS.open.policy;
+        const flows = new Map<string, WorkflowDefinition>();
 
         for (const [index, turn] of persona.turns.entries()) {
           const base = { model, persona: persona.id, turn: index, say: turn.say, stretch: !!turn.stretch };
@@ -153,7 +157,7 @@ for (const model of models) {
               name: persona.who,
               templateRecordId: space.templateRecordId,
               isNew: before.templateVersion === 1,
-              may: { template: true, theme: true, models: true },
+              may: { template: true, theme: true, models: true, flows: true, policy: true },
             },
             turns: [...history, { role: 'user', text: request }],
             data: {
@@ -167,6 +171,28 @@ for (const model of models) {
             // In memory there is no app to make a theme from what is drawn: a bare one stands in.
             themes: {
               createTheme: async ({ name }) => await space.records.create('Theme', 'space', { name, version: 1 }),
+            },
+            flows: {
+              list: () =>
+                Promise.resolve(
+                  [...flows.values()].map((f) => ({
+                    name: f.name,
+                    editable: true,
+                    records: 0,
+                    states: f.states.map((s) => s.name),
+                  })),
+                ),
+              read: (name) => Promise.resolve(flows.get(name) ?? null),
+              save: (definition) => Promise.resolve(void flows.set(definition.name, definition)),
+            },
+            policy: {
+              read: () =>
+                Promise.resolve({
+                  policy: rules,
+                  sentences: describePolicy(rules),
+                  roles: [{ slug: 'admin', name: 'Admins' }],
+                }),
+              update: (next) => Promise.resolve(void (rules = next)),
             },
             ui: {
               actions: [{ name: 'open_space_settings', description: 'Opens the space’s settings.' }],
@@ -192,7 +218,7 @@ for (const model of models) {
                 return describeUndo(undone);
               },
             },
-            may: { template: true, theme: true, models: true },
+            may: { template: true, theme: true, models: true, flows: true, policy: true },
             confirm: () => Promise.resolve(true),
           });
           history.push({ role: 'user', text: request }, { role: 'assistant', text: result.text });
