@@ -6,6 +6,21 @@ Dev"). A Capacitor 8 shell around WE's own web build
 with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing is
 replaced or patched in.
 
+## The app's id and name
+
+Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). Build WE for the web, `pnpm build:web`
+here and `cap sync` with the same `WE_SEED`.
+
+- `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
+- `android/app/build.gradle` takes the `applicationId` and the app's name from what was synced, so
+  Gradle needs a sync first.
+- `pnpm build:web` writes the name into the error page.
+
+The Kotlin package, the Gradle `namespace` and the Keystore alias
+(`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says. The iOS
+project, which nothing builds, still states the id and name itself.
+
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
 
@@ -300,8 +315,8 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build, CI's included, is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, `org.coasys.app.debug`, named "Coasys Dev": it installs
-beside the release app and never over it.
+keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
+named "Coasys Dev": it installs beside the release app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
 update with it, and Android hands an update the app's data and user ID: that update could unseal the

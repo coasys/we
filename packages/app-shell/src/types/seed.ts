@@ -297,6 +297,20 @@ export interface WeSeedFile {
     icon?: string;
   };
 
+  /**
+   * What the Android phone app (`apps/we-mobile`) is called and installed as. Fixed when the app is
+   * built, like `desktop`. A test build appends `.debug` to the id and " Dev" to the name.
+   */
+  mobile?: {
+    /** The name under the icon and on the app's error page. Default `desktop.productName`, else `WE`. */
+    productName?: string;
+    /**
+     * The whole application id, with no runtime appended: `org.coasys.app`. Android installs an
+     * update only over the same id. Default `io.weco.we`; `desktop.appId` is not used.
+     */
+    appId?: string;
+  };
+
   /** Electron-specific configuration */
   electron?: {
     /** Path to the built app dist (relative to we-electron) */

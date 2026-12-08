@@ -20,6 +20,7 @@ on:
       - apps/we-web/**
       - packages/**
       - we-seed.json
+      - scripts/seed.cjs
       - pnpm-lock.yaml
       - .github/workflows/phone-app.yaml
   pull_request:
@@ -29,6 +30,7 @@ on:
       - apps/we-web/**
       - packages/**
       - we-seed.json
+      - scripts/seed.cjs
       - pnpm-lock.yaml
       - .github/workflows/phone-app.yaml
   workflow_dispatch:
