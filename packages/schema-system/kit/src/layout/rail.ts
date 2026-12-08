@@ -161,9 +161,9 @@ interface RailShellBase {
    * For a touch screen. A tap is reported as the pointer arriving, and nothing reports it leaving
    * until the next tap lands somewhere else, so a hover rail on a phone opens under the first press
    * and stays open over the page it led to. An expression, because it is a fact about the window
-   * rather than about the rail (WE's sidebar passes `shellStore.narrowWindow`): below it, put a
-   * control in the `header` carrying `{ $toggleLocal: 'expanded' }`. Leaving still closes the rail,
-   * which on a touch screen is the next press landing outside it.
+   * rather than about the rail: while it holds, put a control in the `header` carrying
+   * `{ $toggleLocal: 'expanded' }`. Leaving still closes the rail, which on a touch screen is the
+   * next press landing outside it.
    *
    * Only meaningful with `hoverExpand`, the default; a rail that never opens under the pointer is
    * already what this asks for.

@@ -59,10 +59,11 @@ export const SRGB_CHROMA_PER_LIGHTNESS = 0.45;
  * WebView 124 does not clip the root background, the one that paints the canvas: its blue channel
  * comes out at 256.6 and wraps, and the identity page on a phone was pure yellow (255, 255, 1).
  *
- * So the chroma is bounded by the lightness the step lands on, and the bound reaches 0 at white. It
- * changes only values that were outside sRGB already, where what a browser paints was its own choice;
- * everywhere else `min()` returns `c` and the colour is the one the plain step gave. The step *down*
- * (`surfaceSunken`) needs no bound: chroma that fitted at the lighter value fits at the darker one.
+ * So the chroma is bounded by the lightness the step lands on, and the bound reaches 0 at white. The
+ * step itself moves only values that were outside sRGB already, where what a browser paints was its
+ * own choice; everywhere else `min()` returns `c`. The step *down* (`surfaceSunken`) needs no bound:
+ * chroma that fitted at the lighter value fits at the darker one. A role that takes its `c` from a
+ * bounded one does follow it: under a page at white, the sunken and inverse surfaces carry no tint.
  */
 function stepUp(from: string, step: number): string {
   return (
