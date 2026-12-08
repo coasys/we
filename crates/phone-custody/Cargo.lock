@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "ad4m-hash-chain"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9#6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9"
+source = "git+https://github.com/coasys/ad4m?rev=76686b33e1fb0e7c91d2f0f9f907c60f35ba282b#76686b33e1fb0e7c91d2f0f9f907c60f35ba282b"
 dependencies = [
  "async-trait",
  "bs58",
@@ -20,7 +20,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-client"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9#6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9"
+source = "git+https://github.com/coasys/ad4m?rev=76686b33e1fb0e7c91d2f0f9f907c60f35ba282b#76686b33e1fb0e7c91d2f0f9f907c60f35ba282b"
 dependencies = [
  "ad4m-hash-chain",
  "ad4m-identity-core",
@@ -39,7 +39,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-core"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9#6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9"
+source = "git+https://github.com/coasys/ad4m?rev=76686b33e1fb0e7c91d2f0f9f907c60f35ba282b#76686b33e1fb0e7c91d2f0f9f907c60f35ba282b"
 dependencies = [
  "ad4m-hash-chain",
  "base64",
@@ -63,7 +63,7 @@ dependencies = [
 [[package]]
 name = "ad4m-ldk"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9#6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9"
+source = "git+https://github.com/coasys/ad4m?rev=76686b33e1fb0e7c91d2f0f9f907c60f35ba282b#76686b33e1fb0e7c91d2f0f9f907c60f35ba282b"
 dependencies = [
  "ad4m-model-derive",
  "futures",
@@ -78,7 +78,7 @@ dependencies = [
 [[package]]
 name = "ad4m-model-derive"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9#6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9"
+source = "git+https://github.com/coasys/ad4m?rev=76686b33e1fb0e7c91d2f0f9f907c60f35ba282b#76686b33e1fb0e7c91d2f0f9f907c60f35ba282b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -941,7 +941,7 @@ dependencies = [
 [[package]]
 name = "identity-store"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9#6630a9565b8e3d21fb4d7f1b82fa1abb126c69f9"
+source = "git+https://github.com/coasys/ad4m?rev=76686b33e1fb0e7c91d2f0f9f907c60f35ba282b#76686b33e1fb0e7c91d2f0f9f907c60f35ba282b"
 dependencies = [
  "ad4m-hash-chain",
  "ad4m-identity-core",
