@@ -243,11 +243,11 @@ export function heading(screen: Screen): { title: string; lead: string } {
       return screen.bot
         ? {
             title: 'Add a bot',
-            lead: 'Copy the link and give it to your bot. For a bot on its own host, run `ad4m-executor claim` with the link.',
+            lead: 'Copy the link and give it to your bot. For a bot on its own host, run ad4m-executor claim with the link.',
           }
         : {
             title: 'Link a device',
-            lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run `ad4m-executor claim` with the link.',
+            lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run ad4m-executor claim with the link.',
           };
     case 'match':
       return screen.bot
