@@ -1,6 +1,6 @@
 /**
  * Who a device key speaks for, as AD4M's identity module answers it — the `PersonPort` over
- * `identity.resolve`.
+ * `identity.resolve`, and `identity.log` for the bot mark of a key the document no longer lists.
  *
  * Every link the executor stores is signed by a device: its `author` is the device's `did:key`. A
  * person who speaks from two computers is two keys listed in one key log, and that log's `did:scid`
@@ -17,11 +17,20 @@
  * revocation itself. The answer is the person the log lists the key under, and a revoked key still
  * answers that person.
  *
+ * ## The bot mark
+ *
+ * The mark is set by the log event that adds the key and never changes. The person's document repeats
+ * it (`coasys:bot`) only for the keys it lists, and it leaves out a key once that key is unlinked,
+ * revoked or replaced, though the `did:key` still resolves to the person. So a key the document does
+ * not list is looked up in the log itself: its silence in the document says nothing about the mark.
+ *
  * ## Caching
  *
  * The person a log lists a key under never changes (`resolver.rs`: "the person stays for good"), so
- * an answer is kept for the session. A key nothing lists is asked again after {@link MISS_TTL_MS}:
- * it may be a device linked a moment ago, or the store may have been unreachable.
+ * an answer is kept for the session, and so is a bot mark read from the document or the log. A key
+ * nothing lists is asked again after {@link MISS_TTL_MS}: it may be a device linked a moment ago, or
+ * the store may have been unreachable. A mark that could not be read is not kept as "no": `isBot`
+ * rejects, and reads the log again after the same time.
  */
 import type { PersonPort } from '@we/backend-shared';
 
@@ -31,6 +40,7 @@ import { recordMissingMethod } from './missingMethods';
 export interface PersonClientLike {
   identity: {
     resolve(didUrl: string, options?: { fresh?: boolean }): Promise<unknown>;
+    log(did: string): Promise<unknown>;
   };
 }
 
@@ -44,25 +54,47 @@ function personIn(result: unknown): string | null {
 }
 
 /**
- * Whether a resolution of a `did:key` says it is a bot's: the person's document lists the key (the
- * resolution's `coasys:keyId`) with the `coasys:bot` mark.
+ * The bot mark a resolution of a `did:key` carries: the person's document lists the key (the
+ * resolution's `coasys:keyId`), with `coasys:bot` or without. `null` when the document does not list
+ * it, which is no answer.
  */
-function botIn(result: unknown): boolean {
+function botInDocument(result: unknown): boolean | null {
   const { didDocument, didResolutionMetadata } = (result ?? {}) as {
     didDocument?: { verificationMethod?: { id?: unknown; 'coasys:bot'?: unknown }[] } | null;
     didResolutionMetadata?: { 'coasys:keyId'?: unknown } | null;
   };
   const keyId = didResolutionMetadata?.['coasys:keyId'];
-  if (typeof keyId !== 'string' || !Array.isArray(didDocument?.verificationMethod)) return false;
-  return didDocument.verificationMethod.some(
-    (method) => typeof method.id === 'string' && method.id.endsWith(`#${keyId}`) && Boolean(method['coasys:bot']),
+  if (typeof keyId !== 'string' || !Array.isArray(didDocument?.verificationMethod)) return null;
+  const listed = didDocument.verificationMethod.find(
+    (method) => typeof method.id === 'string' && method.id.endsWith(`#${keyId}`),
   );
+  return listed ? Boolean(listed['coasys:bot']) : null;
+}
+
+/**
+ * The bot mark the key log gives the key of `did`: `kind: "bot"` on the `incept` or `add` that listed
+ * it. `null` when the log read does not list the key.
+ */
+function botInLog(log: unknown, did: string): boolean | null {
+  const events = (log as { events?: unknown } | null)?.events;
+  if (!Array.isArray(events)) return null;
+  const sign = did.slice('did:key:'.length);
+  for (const event of events as ({ add?: unknown } | null)[]) {
+    const added = Array.isArray(event?.add) ? (event.add as ({ sign?: unknown; kind?: unknown } | null)[]) : [];
+    const key = added.find((one) => one?.sign === sign);
+    if (key) return key.kind === 'bot';
+  }
+  return null;
 }
 
 export function createAd4mPersonPort(backendClient: unknown, now: () => number = Date.now): PersonPort {
   const client = backendClient as PersonClientLike;
   const found = new Map<string, string>();
-  const bots = new Set<string>();
+  /** Whether each key is a bot's, for the keys something authoritative has said so of. */
+  const marks = new Map<string, boolean>();
+  /** When the log last failed to give a key's mark. */
+  const unmarked = new Map<string, number>();
+  const marking = new Map<string, Promise<boolean>>();
   const missed = new Map<string, number>();
   /** The keys whose last lookup failed, as against being answered with no person. */
   const failed = new Set<string>();
@@ -77,7 +109,8 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
       const person = personIn(result);
       if (person) {
         found.set(did, person);
-        if (botIn(result)) bots.add(did);
+        const mark = botInDocument(result);
+        if (mark !== null) marks.set(did, mark);
         missed.delete(did);
         return person;
       }
@@ -92,6 +125,26 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
     }
     missed.set(did, now());
     return did;
+  }
+
+  const noMark = (did: string) => new Error(`ad4m: whether ${did} is a bot's could not be looked up`);
+
+  /** The mark of a listed key its person's document leaves out, from the log. */
+  async function readMark(did: string, person: string): Promise<boolean> {
+    try {
+      const mark = botInLog(await client.identity.log(person), did);
+      if (mark !== null) {
+        marks.set(did, mark);
+        unmarked.delete(did);
+        return mark;
+      }
+      console.warn(`ad4m: the key log of ${person} does not list ${did}`);
+    } catch (error) {
+      recordMissingMethod(error);
+      console.warn(`ad4m: could not read the key log of ${person}`, error);
+    }
+    unmarked.set(did, now());
+    throw noMark(did);
   }
 
   return {
@@ -113,7 +166,16 @@ export function createAd4mPersonPort(backendClient: unknown, now: () => number =
       await this.personOf(did);
       // A failed lookup is no answer: a bot must not be taken for somebody's own device meanwhile.
       if (failed.has(did)) throw new Error(`ad4m: who ${did} speaks for could not be looked up`);
-      return bots.has(did);
+      const person = found.get(did);
+      // No log lists it, so there is no mark anywhere.
+      if (!person) return false;
+      const mark = marks.get(did);
+      if (mark !== undefined) return mark;
+      const failedAt = unmarked.get(did);
+      if (failedAt !== undefined && now() - failedAt < MISS_TTL_MS) throw noMark(did);
+      let pending = marking.get(did);
+      if (!pending) marking.set(did, (pending = readMark(did, person).finally(() => marking.delete(did))));
+      return pending;
     },
   };
 }
