@@ -129,6 +129,12 @@ export interface CallMeshOptions {
    * opinion stays here, and the host only lends the constructor.
    */
   createPeerConnection?: (configuration: RTCConfiguration) => RTCPeerConnection;
+  /**
+   * The ICE servers pairs connect over — the space's call configuration when the host can read one
+   * (on AD4M, the executor's `sfu_ice_servers` with a per-member TURN credential already minted).
+   * Absent or empty, the public-STUN default below applies.
+   */
+  iceServers?: RTCIceServer[];
   /** Fired whenever the set of remote streams changes — a peer joined, left, or started sending. */
   onRemoteStreamsChanged?: (streams: Map<string, MediaStream>) => void;
   onPeerStateChanged?: (peerId: string, state: RTCPeerConnectionState) => void;
@@ -191,8 +197,9 @@ export interface CallMesh {
 /**
  * Public STUN, and no TURN, so a pair behind symmetric NAT will not connect.
  *
- * This mesh runs only where the backend runs no calls, so there is no backend configuration to read a
- * relay from. A backend's own session takes its relay from that configuration.
+ * The default for a host that cannot read the space's call configuration — the option on
+ * {@link CallMeshOptions} carries it in when it can (the executor's `sfu_ice_servers`, relay
+ * included, on AD4M). A backend's own session takes its relay from that configuration too.
  *
  * Two servers rather than one because a single point of failure for candidate gathering is a single
  * point of failure for the call, and they cost nothing: ICE queries them in parallel and takes
@@ -374,7 +381,7 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
   const { callId, selfId, channel } = options;
   const now = options.now ?? (() => Date.now());
   const configuration: RTCConfiguration = {
-    iceServers: ICE_SERVERS,
+    iceServers: options.iceServers?.length ? options.iceServers : ICE_SERVERS,
     /*
       Gather one candidate set before anybody asks for it.
 

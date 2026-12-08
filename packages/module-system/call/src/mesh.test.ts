@@ -212,6 +212,8 @@ interface MeshOptions {
    * real one is. Mutable so a test can lose the opening handshake and then let the repair through.
    */
   drop?: (payload: unknown) => boolean;
+  /** Passed through to `createCallMesh`: the ICE servers the call configuration carries. */
+  iceServers?: RTCIceServer[];
 }
 
 /**
@@ -277,6 +279,7 @@ function makeMesh(
     selfId,
     channel,
     now: options.now,
+    iceServers: options.iceServers,
     // No timer: every test drives `tick()` itself, so a sweep never fires between an act and its
     // assertion. The interval is exercised by its own test below.
     sweepMs: 0,
@@ -312,6 +315,24 @@ describe('call mesh', () => {
 
   beforeEach(() => {
     bus = new InMemoryBus();
+  });
+
+  it('builds connections on the ICE servers it was given, falling back to public STUN', async () => {
+    const configured: RTCIceServer[] = [
+      { urls: ['stun:stun.example:3478', 'turn:turn.example:3478'], username: 'u', credential: 'c' },
+    ];
+    const alice = makeMesh(bus, dataset, 'did:alice', callId, { iceServers: configured });
+    const bob = makeMesh(bus, dataset, 'did:bob', callId);
+
+    alice.mesh.setRoster(['did:alice', 'did:bob']);
+    bob.mesh.setRoster(['did:alice', 'did:bob']);
+    await settle();
+
+    expect(alice.configs[0].iceServers).toBe(configured);
+    expect(bob.configs[0].iceServers?.[0].urls).toEqual([
+      'stun:stun.l.google.com:19302',
+      'stun:stun1.l.google.com:19302',
+    ]);
   });
 
   it('connects two peers, with exactly one surviving offer', async () => {

@@ -1900,11 +1900,24 @@ export function createCallStore(deps: ModuleStoreDeps) {
         channel.publish({ v: CALL_PROTOCOL_VERSION, call: id, warm: true });
       }
 
+      /*
+        The space's call configuration names the ICE servers — on AD4M the executor's
+        `sfu_ice_servers`, with a TURN credential already minted for this member. Reached only on
+        hosts without a session backend, but a backend can carry the config without running calls,
+        so read it where it can be read; otherwise the mesh's public-STUN default applies.
+      */
+      let iceServers: RTCIceServer[] | undefined;
+      try {
+        iceServers = ((await calls?.config()) as { iceServers?: RTCIceServer[] } | undefined)?.iceServers;
+      } catch {
+        // No policy to read — the mesh's default applies.
+      }
+
       mesh = createCallMesh({
         callId: id,
         selfId: me,
         channel,
-        // The host lends the constructor; the ICE opinion stays the mesh's.
+        iceServers,
         createPeerConnection: (configuration) => connections.create(configuration),
         onRemoteStreamsChanged: (streams) => {
           // The mesh is one session per agent, so its participant id is the DID.

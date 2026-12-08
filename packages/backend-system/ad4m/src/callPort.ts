@@ -69,8 +69,10 @@ export function createAd4mCallPort(): CallPort {
       let sfuConfig: SfuConfig | undefined;
       try {
         sfuConfig = await nhProxy.sfuConfig(neighbourhoodUrl);
-      } catch {
-        // Non-fatal — no config means mesh.
+      } catch (error) {
+        // Non-fatal — no config means mesh. Warned, not silent: the mesh's ICE servers come out of
+        // this config, so a failed read degrades a call to public STUN with nobody able to see why.
+        console.warn('call: no call config — sessions fall back to public STUN ICE servers', error);
       }
 
       return await nhProxy.createSession(callId, {
