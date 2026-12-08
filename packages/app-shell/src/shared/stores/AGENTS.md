@@ -24,7 +24,7 @@ Read state in an expression ({ "$": "storeName.member" }) and call actions with 
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
 Host contracts come first. A contract's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.myMentions) works only in WE: it is WE-host-only, the validator reports it (an error in a template that writes meta.requires.contracts), and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.
-- navigation (navigation 0.4.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
+- navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.2.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, reactionOrders, holdReactionOrder
 - layout (layout 0.1.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, resetTemplateLayout
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
@@ -35,9 +35,9 @@ Host contracts come first. A contract's members are written under its namespace 
 - entities (entities 0.3.0): displays, kinds, creatable, declared, interpretable, entitiesLoaded
 - workflows (workflows 0.2.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, active, moves, start, move, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.3.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.4.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
-navigation (the navigation contract, 0.4.0):
+navigation (the navigation contract, 0.5.0):
 - State:
   - currentPath: string (the current route path)
   - segments: string[] (currentPath split by "/", e.g. ["/foo/bar"] → ["foo", "bar"])
@@ -190,7 +190,7 @@ history (the history contract, 0.1.0):
   - undo(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press
   - redo(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press
 
-shell (the shell contract, 0.3.0):
+shell (the shell contract, 0.4.0):
 - State:
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
@@ -207,6 +207,8 @@ shell (the shell contract, 0.3.0):
   - openChat(request?: { datasetId?, spaceName?, draft?, prefill? }): opens the host's conversation with the assistant. From a space's template it is always the space on screen's, so name no space; `draft` or `prefill` is put in the composer for the person to send, never sent
   - startFork(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press
   - startFresh(): opens the host's dialog for naming a new, empty template. Needs a press
+  - startView(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceStore.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press
+  - editView(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press
   - enterTemplateEditing(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead
   - enterThemeEditing(themeId?: string): opens the host's theme editor on that theme, else the one being edited, else the theme on screen
   - startThemeFork(themeId?: string): opens the host's dialog for naming a new theme, a copy of the one named or of the theme on screen. Needs a press
@@ -333,8 +335,6 @@ editorStore (WE-host-only):
 - Actions:
   - editApp(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited
   - forkApp(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited
-  - startView(slot): opens the picker to name a new view for a view slot — a row of spaceStore.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there
-  - editView(id): opens a session on a stored view in place, where the space draws it. Answers false for a view that is not a stored copy (a built-in, or a subscribed one)
   - confirmPicker(name: string, icon: string, destination: 'personal' | 'space'): creates the fork or fresh template and enters editing on it
   - cancelPicker(): closes the picker without creating anything
   - close(): closes the AI panel — its dock’s close button

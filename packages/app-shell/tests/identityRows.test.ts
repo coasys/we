@@ -363,6 +363,10 @@ describe('this device, on a phone and on a desktop', () => {
     masterWaiting: false,
     thisDevice,
     encMismatch: false,
+    anotherCopy: false,
+    pending: null,
+    unsent: false,
+    masterLeft: false,
   });
   // The backend is the laptop's (d1), and marks d1 as its own; the phone is d2.
   const keys = [
@@ -390,26 +394,25 @@ describe('this device, on a phone and on a desktop', () => {
     { keyId: 'd1', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'no' as const },
     { keyId: 'd3', name: 'Box', kind: 'server', holdsMaster: 'no' as const },
   ];
-  const NOW = 1_800_000_000;
 
   it('a desktop names nothing of its own, and the backend’s key stays this computer', () => {
     expect(custodyDevice(custody(null))).toBeNull();
     expect(custodyDevice(custody(undefined))).toBeNull();
     expect(custodyDevice(null)).toBeNull();
-    const rows = deviceRows(keys, names, [], null, NOW, custodyDevice(custody(null)));
+    const rows = deviceRows(keys, names, [], null, custodyDevice(custody(null)));
     expect(rows.map((r) => [r.keyId, r.label, r.subtitle, r.icon, r.thisDevice, r.canRevoke])).toEqual([
       ['d1', 'Laptop', 'This computer · d1 · added at #0', 'laptop', true, false],
       ['d2', 'Device d2', 'd2 · added at #1', 'key', false, true],
       ['d3', 'Box', 'd3 · added at #2', 'hard-drives', false, true],
     ]);
     // And exactly as before there was a custody device at all.
-    expect(rows).toEqual(deviceRows(keys, names, [], null, NOW));
+    expect(rows).toEqual(deviceRows(keys, names, [], null));
   });
 
   it('a phone is this device, and the computer it reaches is one more device', () => {
     const here = custodyDevice(custody({ keyId: 'd2', kind: 'phone-app', form: 'phone' }));
     expect(here).toEqual({ keyId: 'd2', label: 'This phone', icon: 'device-mobile' });
-    const rows = deviceRows(keys, names, [], null, NOW, here);
+    const rows = deviceRows(keys, names, [], null, here);
     expect(rows.map((r) => [r.keyId, r.label, r.subtitle, r.icon, r.thisDevice, r.canRevoke])).toEqual([
       ['d2', 'This phone', 'd2 · added at #1', 'device-mobile', true, false],
       // The laptop: its name and kind, and no mark of this device.
@@ -422,7 +425,6 @@ describe('this device, on a phone and on a desktop', () => {
       [...names, { keyId: 'd2', name: 'Pixel', kind: 'phone-app', holdsMaster: 'yes' as const }],
       [],
       null,
-      NOW,
       here,
     );
     expect(named[0]).toMatchObject({ keyId: 'd2', label: 'Pixel', subtitle: 'This phone · d2 · added at #1' });
@@ -430,7 +432,7 @@ describe('this device, on a phone and on a desktop', () => {
 
   it('a phone the log does not list yet marks no key as this device', () => {
     const here = custodyDevice(custody({ keyId: null, kind: 'phone-app', form: 'phone' }));
-    const rows = deviceRows(keys, names, [], null, NOW, here);
+    const rows = deviceRows(keys, names, [], null, here);
     expect(rows.every((r) => !r.thisDevice)).toBe(true);
     expect(rows.map((r) => r.label)).toEqual(['Laptop', 'Device d2', 'Box']);
   });
@@ -484,7 +486,7 @@ describe('this device, on a phone and on a desktop', () => {
     const unnamed = [{ keyId: 'd1', name: 'Linux computer', kind: 'desktop-app', holdsMaster: 'yes' as const }];
     const desktop = custodyDevice(custody(null));
     expect(servingDevice(keys, unnamed, desktop).label).toBe('This computer');
-    expect(deviceRows(keys, unnamed, [], null, NOW, desktop)[0]).toMatchObject({
+    expect(deviceRows(keys, unnamed, [], null, desktop)[0]).toMatchObject({
       keyId: 'd1',
       label: 'Linux computer',
       subtitle: 'This computer · d1 · added at #0',
@@ -495,7 +497,7 @@ describe('this device, on a phone and on a desktop', () => {
       subtitle: 'Your host · In use',
       icon: 'laptop',
     });
-    const host = deviceRows(keys, unnamed, [], null, NOW, phone).find((r) => r.keyId === 'd1');
+    const host = deviceRows(keys, unnamed, [], null, phone).find((r) => r.keyId === 'd1');
     expect(host).toMatchObject({ label: 'Linux computer', subtitle: 'd1 · added at #0' });
   });
 });

@@ -1085,7 +1085,7 @@ mod tests {
     /// A holder fact naming master #`index`. The vault keeps what it is given; the signatures are
     /// the client's to make and the record's readers' to check.
     fn fact(index: u32, n: u64) -> HolderFact {
-        let mut fact = HolderFact::unsigned("QmScid", "key", Some(index), n);
+        let mut fact = HolderFact::unsigned("QmScid", "key", Some((index, VaultId([2; 16]))), n);
         fact.master_sig = Some(format!("proof {n}"));
         fact
     }
@@ -3131,7 +3131,7 @@ mod tests {
             .store_master("QmA", 0, Secret::new([7u8; 32]))
             .unwrap();
         assert_eq!(
-            first.unlocking(None).forget_master("QmA", 0).unwrap(),
+            forget(&first.unlocking(None), "QmA").unwrap(),
             Forgot::Forgot
         );
         assert_eq!(

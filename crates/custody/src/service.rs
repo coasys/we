@@ -3641,6 +3641,9 @@ async fn new_passphrase(
 /// attestation, and a kept key with no proven holder fact. Both are tried only where `unlocking`
 /// can open the kept key: the operating system unlocks it, or a step that took the passphrase
 /// runs. Otherwise the mark stays owed.
+///
+/// A kept key with no proof is proved before anything is written: [`hold_mark`] meets and clears
+/// the custody receipt, and without it no later write says that this computer holds the key.
 async fn write_owed_mark<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
@@ -3679,15 +3682,24 @@ async fn write_owed_mark<R: ExecutorRpc>(
         Ok(None) => return,
         Err(e) => return log::warn!("custody: the owed holder mark cannot be read now: {e}"),
     };
-    let reader = record::Reader::Executor;
-    let mut written = hold_mark(executor, unlocking, did, &reader, &RANDOM).await;
-    let wants_master = match &written {
-        Ok(_) => unproven,
-        Err(e) => matches!(e, ClientError::RecoveryNeedsReattest),
-    };
-    if opens && wants_master {
-        written = complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await;
+    if unproven && !opens {
+        return;
     }
+    let written = if unproven {
+        match complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await {
+            Ok(_) => record_listed_proof(executor, vault, unlocking, did, scid).await,
+            Err(e) => Err(e),
+        }
+    } else {
+        let reader = record::Reader::Executor;
+        match hold_mark(executor, unlocking, did, &reader, &RANDOM).await {
+            Err(ClientError::RecoveryNeedsReattest) if opens => {
+                complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await
+            }
+            written => written,
+        }
+        .map(|_| ())
+    };
     if let Err(e) = written {
         return log::warn!("custody: the record does not mark this computer yet: {e}");
     }
@@ -3702,6 +3714,44 @@ async fn write_owed_mark<R: ExecutorRpc>(
     if let Err(e) = cleared {
         log::warn!("custody: the written holder mark could not be cleared: {e}");
     }
+}
+
+/// Puts the proof the vault keeps beside an entry that already lists this computer as holding that
+/// master in this vault. A rename lists it so with no proof ([`list_own`]), and with no custody
+/// receipt left [`complete_pending_mark`] proves the fact but leaves the holding as it is listed.
+/// An entry that does not list the holding is left alone: only a receipt says it anew.
+async fn record_listed_proof<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+    scid: &str,
+) -> Result<(), ClientError> {
+    let Some(proven) = vault.holder_fact(scid)? else {
+        return Ok(());
+    };
+    let Some(opened) = record::read(executor, unlocking, did).await? else {
+        return Ok(());
+    };
+    let here = vault.vault_id(scid)?;
+    let unwritten = opened
+        .record
+        .devices
+        .get(&proven.key_id)
+        .is_some_and(|own| {
+            own.holds_master == Holds::Yes
+                && own.vault == Some(here)
+                && own.master_index == proven.master_index
+                && own.holder_fact.as_ref().and_then(|fact| fact.master_index)
+                    != proven.master_index
+        });
+    if unwritten {
+        let change = Change::HolderFact {
+            kept: proven.master_index,
+        };
+        record::write(executor, unlocking, did, &[change], &RANDOM).await?;
+    }
+    Ok(())
 }
 
 /// Takes the master key waiting in this computer's inbox into the vault, where this computer
@@ -10300,9 +10350,10 @@ mod tests {
             ("no index", behind, false),
         ] {
             let mut record = ad4m_identity_core::record::PrivateRecord::default();
-            record
-                .devices
-                .insert("d1".into(), this_computer(None, true, Some(0)));
+            record.devices.insert(
+                "d1".into(),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
+            );
             record.devices.insert("d2".into(), d2);
             let (executor, _) = executor_with(&events, &record);
             let vault = memory_vault(crate::store::StoreKind::Keychain);
@@ -10728,7 +10779,7 @@ mod tests {
             .finish(
                 &executor,
                 &vault.unlocking(pass()),
-                this_computer(None, true, Some(0)),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
                 &CLOCK,
                 &RANDOM,
             )
@@ -10760,7 +10811,7 @@ mod tests {
             .finish(
                 &executor,
                 &vault.unlocking(pass()),
-                this_computer(None, true, Some(0)),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
                 &CLOCK,
                 &RANDOM,
             )
@@ -10918,6 +10969,9 @@ mod tests {
         fn contains(&self, name: &str) -> Result<bool, VaultError> {
             self.items.contains(name)
         }
+        fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError> {
+            self.items.claim_public(name, bytes)
+        }
         fn delete(&self, name: &str) -> Result<(), VaultError> {
             self.items.delete(name)
         }
@@ -10998,6 +11052,9 @@ mod tests {
                 return Err(VaultError::Unavailable("the keychain is locked".into()));
             }
             self.items.delete(name)
+        }
+        fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError> {
+            self.items.claim_public(name, bytes)
         }
         fn claim_secret(
             &self,
@@ -14676,7 +14733,7 @@ mod tests {
         )
         .unwrap();
 
-        refresh_stale(&executor, &vault, &did, false).await;
+        refresh_stale(&executor, &vault, &did, Some("d1"), false).await;
         assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
         assert_eq!(vault.holder_fact(&scid).unwrap(), None);
         assert!(vault.mark_owed(&scid).unwrap());

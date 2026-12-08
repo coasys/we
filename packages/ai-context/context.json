@@ -5238,6 +5238,12 @@
           "required": false
         },
         {
+          "name": "slotViews",
+          "type": "json",
+          "predicate": "we://slot_views",
+          "required": false
+        },
+        {
           "name": "extractionTargets",
           "type": "json",
           "predicate": "we://extraction_targets",
@@ -6862,6 +6868,8 @@
         "openChat",
         "startFork",
         "startFresh",
+        "startView",
+        "editView",
         "enterTemplateEditing",
         "enterThemeEditing",
         "startThemeFork",
@@ -6881,14 +6889,24 @@
         "openChat": "chatStore",
         "startFork": "editorStore",
         "startFresh": "editorStore",
+        "startView": "editorStore",
+        "editView": "editorStore",
         "enterTemplateEditing": "editorStore",
         "enterThemeEditing": "editorStore",
         "startThemeFork": "themeStore",
         "moduleLaunchers": "spaceStore",
         "launchModule": "spaceStore"
       },
-      "ambient": ["closeView", "closeSpaceSettings", "startFork", "startFresh", "startThemeFork"],
-      "needsArgs": ["openView", "reorderSpaces", "launchModule"]
+      "ambient": [
+        "closeView",
+        "closeSpaceSettings",
+        "startFork",
+        "startFresh",
+        "startView",
+        "editView",
+        "startThemeFork"
+      ],
+      "needsArgs": ["openView", "reorderSpaces", "startView", "editView", "launchModule"]
     },
     {
       "name": "accountStore",
@@ -7291,8 +7309,6 @@
       "actions": [
         "editApp",
         "forkApp",
-        "startView",
-        "editView",
         "confirmPicker",
         "cancelPicker",
         "close",
@@ -7307,26 +7323,16 @@
         "closeThemePanel": "editor",
         "confirmPicker": "editor",
         "editApp": "editor",
-        "editView": "appearance",
         "forkApp": "editor",
         "pickerAction": "editor",
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
         "pickerShowDestination": "editor",
-        "startView": "appearance",
         "toggleVisualPanel": "editor"
       },
-      "ambient": [
-        "startView",
-        "editView",
-        "cancelPicker",
-        "close",
-        "closeCodePanel",
-        "closeThemePanel",
-        "toggleVisualPanel"
-      ],
-      "needsArgs": ["startView", "editView", "confirmPicker"]
+      "ambient": ["cancelPicker", "close", "closeCodePanel", "closeThemePanel", "toggleVisualPanel"],
+      "needsArgs": ["confirmPicker"]
     },
     {
       "name": "historyStore",
@@ -12587,6 +12593,36 @@
       "effects": {
         "entities": {
           "SignalType": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setSlotView",
+      "description": "Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.",
+      "params": {
+        "space": {
+          "type": "string",
+          "required": true,
+          "description": "The space record’s id."
+        },
+        "slot": {
+          "type": "string",
+          "required": true,
+          "description": "The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record."
+        },
+        "view": {
+          "type": "string",
+          "required": true,
+          "description": "The view’s id; empty clears the choice."
+        }
+      },
+      "returns": true,
+      "effects": {
+        "entities": {
+          "Space": ["edit"]
         },
         "categories": {},
         "bulk": false,
