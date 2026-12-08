@@ -50,6 +50,7 @@ import {
   type PointTarget,
   type RecordHost,
   runAssistant,
+  type ShareToolsetOptions,
   type ThemeCreateOptions,
   type ThemeOption,
   type UiToolsetOptions,
@@ -236,6 +237,11 @@ export interface AssistantStoreDeps {
   flows?: AssistantFlows;
   /** The space's rules — `policy_*`. Absent: not offered. */
   policy?: AssistantPolicy;
+  /**
+   * Sharing the space as an app — `share_space`. Read once per reply, since whether there is a
+   * marketplace to share in can change. Absent, or answering nothing: not offered.
+   */
+  share?: () => ShareToolsetOptions | undefined;
 }
 
 /** The space's flows, as the assistant's host reaches them. */
@@ -499,6 +505,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     // The rules and flows as they were, kept when a reply changes them, for its Undo.
     const flows = deps.flows;
     const policy = deps.policy;
+    const share = untrack(() => deps.share?.());
     const flowHost = flows && {
       list: () => Promise.resolve(untrack(() => flows.list())),
       read: (name: string) => Promise.resolve(untrack(() => flows.read(name))),
@@ -556,6 +563,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         ...(createTheme ? { themes: { createTheme } } : {}),
         ...(flowHost ? { flows: flowHost } : {}),
         ...(policyHost ? { policy: policyHost } : {}),
+        ...(share ? { share } : {}),
         ...(deps.ui ? { ui: deps.ui } : {}),
         point: {
           targets: deps.pointTargets ?? [],

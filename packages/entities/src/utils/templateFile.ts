@@ -12,6 +12,7 @@
  * agent host editing a template headless has to produce exactly what the app would, or the app
  * stops being able to open it.
  */
+import { decodeJsonFile } from './fileTransforms';
 import type { FileData } from './imageHelpers';
 
 /** What a template's root is, as far as storage cares: a node. The schema types live with the schema system. */
@@ -48,43 +49,9 @@ export function encodeTemplateFile(schema: object, options: { savedAt?: number }
  * reader's acceptance step — so `T` is the caller's claim, not a check.
  */
 export function decodeTemplateFile<T extends object = StoredSchema>(value: unknown): T | undefined {
-  const parsed = parse(value);
+  const parsed = decodeJsonFile(value);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
   const record = parsed as Record<string, unknown>;
   const schema = record.schema && typeof record.schema === 'object' ? record.schema : record;
   return typeof (schema as { type?: unknown }).type === 'string' ? (schema as T) : undefined;
-}
-
-function parse(value: unknown): unknown {
-  if (typeof value === 'string') {
-    if (value.startsWith('data:')) {
-      const marker = value.indexOf(';base64,');
-      return marker < 0 ? undefined : json(fromBase64(value.slice(marker + ';base64,'.length)));
-    }
-    return json(value);
-  }
-  if (value && typeof value === 'object' && typeof (value as FileData).data_base64 === 'string') {
-    return json(fromBase64((value as FileData).data_base64));
-  }
-  return value;
-}
-
-function fromBase64(base64: string): string | undefined {
-  try {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return new TextDecoder('utf-8').decode(bytes);
-  } catch {
-    return undefined;
-  }
-}
-
-function json(text: string | undefined): unknown {
-  if (!text) return undefined;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }

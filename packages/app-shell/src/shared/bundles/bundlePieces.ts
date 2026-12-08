@@ -75,7 +75,9 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     const template = settings.defaultTemplateId;
     if (typeof template === 'string' && ownTemplates.has(template)) settings.defaultTemplateId = id(template);
     if (typeof settings.defaultThemeId === 'string') settings.defaultThemeId = themeRef(settings.defaultThemeId);
-    return { ...starter, ...(starter.settings ? { settings } : {}) };
+    // The template a starter forks into the space, named the same way: forked from the landed piece.
+    const fork = starter.template && ownTemplates.has(starter.template) ? { template: id(starter.template) } : {};
+    return { ...starter, ...(starter.settings ? { settings } : {}), ...fork };
   };
 
   const templates = (bundle.templates ?? []).map(land);

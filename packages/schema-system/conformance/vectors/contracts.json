@@ -13108,6 +13108,11 @@
             "source": "core"
           },
           {
+            "name": "BundleListing",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "CalloutBlock",
             "plumbing": false,
             "source": "core"
@@ -13574,6 +13579,11 @@
           {
             "name": "AudioBlock",
             "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
             "source": "core"
           },
           {

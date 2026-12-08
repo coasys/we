@@ -1,6 +1,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
 
 import { marketplaceGate } from './MarketplaceGate';
+import { appsRoute } from './routes/AppsRoute';
 import { blocksRoute } from './routes/BlocksRoute';
 import { componentsRoute } from './routes/ComponentsRoute';
 import { templatesRoute } from './routes/TemplatesRoute';
@@ -11,6 +12,7 @@ const tabs = [
   { key: 'templates', label: 'Templates', path: '/templates' },
   { key: 'views', label: 'Views', path: '/views' },
   { key: 'themes', label: 'Themes', path: '/themes' },
+  { key: 'apps', label: 'Apps', path: '/apps' },
   { key: 'blocks', label: 'Blocks', path: '/blocks' },
   { key: 'components', label: 'Components', path: '/components' },
 ];
@@ -92,6 +94,7 @@ export const marketplaceTemplate: TemplateSchema = {
     { path: '/templates', ...templatesRoute },
     { path: '/views', ...viewsRoute },
     { path: '/themes', ...themesRoute },
+    { path: '/apps', ...appsRoute },
     { path: '/blocks', ...blocksRoute },
     { path: '/components', ...componentsRoute },
   ],

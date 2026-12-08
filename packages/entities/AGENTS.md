@@ -66,6 +66,19 @@ AudioBlock extends WeNode:
   - albumArt: string [we://album_art]
   - version: number [we://version]
 
+BundleListing extends WeNode:
+  Fields:
+  - name: string [we://name]
+  - description: string [we://description]
+  - icon: string [we://icon]
+  - origin: string [we://origin]
+  - slug: string [we://slug]
+  - version: number = 1 [we://version]
+  - bundleId: string [we://bundle_id]
+  - bundle: string = null [we://bundle_file]
+  Relations:
+  - screenshots: HasMany → ImageBlock [we://screenshot]
+
 CalloutBlock extends WeNode:
   Fields:
   - text: string [we://text]
