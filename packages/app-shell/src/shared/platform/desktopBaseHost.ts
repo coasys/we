@@ -1,7 +1,8 @@
 /**
- * The desktop's base host: this computer's custody service keeps the identity, this computer runs its
- * own executor, and a session is had from that executor. The servers the account was given are listed
- * too, but a session on one is not wired yet (coasys/we#428): choosing one refuses.
+ * The desktop's base host: this computer's custody service keeps the identity, and this computer runs
+ * its own executor. The servers the account was given are listed too. Every row is had through that
+ * executor's connector, which reads the server the shell records for the account and signs in to it
+ * with this computer's device key; picking a row is what records it.
  *
  * Shared by both desktop shells, each passing what it has: Electron its preload bridge
  * (`window.electron.custody`, `executor`, `servers`), Tauri its `identity_*` commands. The doors are
@@ -38,8 +39,8 @@ export interface DesktopCustody<State> {
 
 /**
  * The servers the signed-in account was given, and the one it is served by (`null`: this computer),
- * as the desktop shell keeps them. Bookkeeping only: they are listed as places, but a session on one
- * is not wired yet (coasys/we#428), so choosing one refuses and only `choose(null)` is ever recorded.
+ * as the desktop shell keeps them. The base app writes it only when the person picks a row; Settings
+ * writes it too, and the next boot's connector is what reads it.
  */
 export interface DesktopServers {
   list(): Promise<{ servers: { address: string; name: string }[]; serving: string | null }>;
@@ -204,18 +205,6 @@ export function serverUnreachable(error: unknown): boolean {
   );
 }
 
-/**
- * A server chosen on the desktop, which cannot be opened from it yet: the remote session comes with
- * coasys/we#428. A refusal rather than a place out of reach, so the base app says it as it is and
- * does not wait for a network that would not change it.
- */
-export class ServerNotConnectable extends Error {
-  constructor(readonly server: string) {
-    super(`Can't open ${server} from this app yet. Choose This computer.`);
-    this.name = 'ServerNotConnectable';
-  }
-}
-
 export function desktopBaseHost<State>(options: DesktopHostOptions<State>): BaseHost {
   const servers = options.servers;
   return {
@@ -236,15 +225,16 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
         })),
       ];
     },
-    connector: async (connection) => {
+    connector: async (connection, how) => {
       /*
-        The local connector reaches `localhost` with this computer's own admin credential, whatever was
-        chosen: handed over for a server it would carry that credential under the server's name. A
-        server has no connector of its own yet (coasys/we#428), so the choice refuses, and the shell's
-        record of who serves the account is left as it was.
+        Only a pick writes the record. A resume (the next boot, a reload after Settings chose a
+        server, "Try again") leaves it as it is, or it would put the account back on this computer.
+        A server's row has the same connector: it brings this computer's executor up, then signs in
+        to the recorded server with this computer's device key, never its admin credential.
       */
-      if (connection.kind !== 'this-device') throw new ServerNotConnectable(connection.label);
-      if (servers) await servers.choose(null);
+      if (servers && how?.chosen) {
+        await servers.choose(connection.kind === 'this-device' ? null : connection.id.slice(SERVER_PREFIX.length));
+      }
       return options.local;
     },
     isUnreachable: serverUnreachable,

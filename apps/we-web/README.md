@@ -61,18 +61,19 @@ checked-in ones. `dist/` holds whichever seed was built last.
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the
 same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
-| File                                                        | Host                    | Identity                | Places                                                       |
-| ----------------------------------------------------------- | ----------------------- | ----------------------- | ------------------------------------------------------------ |
-| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                                 |
-| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the executor the phone's key logs in to, AD4M Connect        |
-| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                              |
-| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer (the account's servers: listed, not wired yet) |
+| File                                                        | Host                    | Identity                | Places                                                |
+| ----------------------------------------------------------- | ----------------------- | ----------------------- | ----------------------------------------------------- |
+| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                          |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the executor the phone's key logs in to, AD4M Connect |
+| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                       |
+| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron)   |
 
-**The desktop's remote servers are not wired yet** (they come with coasys/we#428). A server the account
-was given is listed as a place, but the only connector a desktop has reaches this computer's executor
-with this computer's own admin credential, so choosing a server refuses (`ServerNotConnectable`) with
-words saying so rather than connecting anywhere, and the shell's record of who serves the account is
-left as it was.
+**The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
+Picking a row records it with the shell (a server's address, or none for this computer), and resuming
+records nothing, so a server chosen in Settings survives the reload. Every row has the one connector:
+it brings this computer's executor up, then signs in to the recorded server with this computer's
+device key. A server that will not let this computer in leaves the session on this computer, and
+Settings → Devices says why.
 
 ## How it Works
 

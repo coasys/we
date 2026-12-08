@@ -199,15 +199,17 @@ source, its own executor if it runs one, the places it can connect to, and the c
 host app brings its own, in its platform layer; the one both desktop shells use is the shell's
 (`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                       |
-| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
-| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer (the account's servers: listed, not wired yet) |
-| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect           |
-| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                                 |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                              |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron) |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect  |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                        |
 
-The desktop's remote servers are bookkeeping only until coasys/we#428: they are listed, but choosing
-one refuses in words (`ServerNotConnectable`), because the desktop's one connector reaches this
-computer's executor with its own admin credential and must never be handed over for another place.
+Every desktop row has the one connector, which brings this computer's executor up and then signs in to
+the server the shell records for the account, with this computer's device key and never its admin
+credential. Picking a row is what writes that record (`BaseHandOff.chosen`); a resume writes nothing,
+so a server chosen in Settings survives the reload. A server that will not let this computer in leaves
+the session on this computer, and Settings → Devices says why.
 
 **The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the

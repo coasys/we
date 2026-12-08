@@ -13,7 +13,6 @@ import {
   desktopBaseHost,
   type DesktopServers,
   type ExecutorBridge,
-  ServerNotConnectable,
   serverUnreachable,
   shellRefusal,
   THIS_COMPUTER_CONNECTION,
@@ -153,31 +152,45 @@ describe('the desktop host', () => {
     ]);
   });
 
-  it('connects this computer through the local connector, and records it with the shell', async () => {
-    const kept = servers([{ address: 'https://one.example', name: 'Test server' }]);
-    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: kept });
-    const [here] = await host.connections();
-    expect(await host.connector(here)).toBe(local);
-    expect(kept.chosen).toEqual([null]);
+  /*
+    The shell's record of who serves the account is what the local connector reads: it brings this
+    computer's executor up, then signs in to the chosen server with this computer's device key (see
+    `createLocalAd4mConnector`). So both rows are the one connector, and what differs is the record.
+  */
+  const kept = () => servers([{ address: 'https://one.example', name: 'Test server' }]);
+  const hostWith = (record: DesktopServers) =>
+    desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: record });
+
+  it('records a picked server, and connects it through the local connector', async () => {
+    const record = kept();
+    const host = hostWith(record);
+    const [, server] = await host.connections();
+    expect(await host.connector(server, { chosen: true })).toBe(local);
+    expect(record.chosen).toEqual(['https://one.example']);
   });
 
-  /*
-    Lal's review of coasys/we#438: the local connector always builds `http://localhost:<port>` with
-    this computer's own credential, so handing it over for a server would at best connect here under
-    the server's name, and at worst take the local admin credential somewhere it does not belong.
-    Until a server has its own connector (coasys/we#428) the choice refuses, in words, and changes
-    nothing the shell keeps.
-  */
-  it("refuses a server, in words, rather than reaching it with this computer's connector", async () => {
-    const kept = servers([{ address: 'https://one.example', name: 'Test server' }]);
-    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: kept });
-    const [, server] = await host.connections();
-    const refused = await host.connector(server).catch((e: unknown) => e);
-    expect(refused).toBeInstanceOf(ServerNotConnectable);
-    expect((refused as Error).message).toBe("Can't open Test server from this app yet. Choose This computer.");
-    // A refusal, not a place out of reach: the connection choice says it, not the offline state.
-    expect(host.isUnreachable?.(refused)).toBe(false);
-    expect(kept.chosen).toEqual([]);
+  it('records a picked This computer as no server', async () => {
+    const record = kept();
+    const host = hostWith(record);
+    const [here] = await host.connections();
+    expect(await host.connector(here, { chosen: true })).toBe(local);
+    expect(record.chosen).toEqual([null]);
+  });
+
+  // Settings → "serve from my host" records the server and reloads: the resume must not undo it.
+  it.each([undefined, {}, { chosen: false }])('records nothing on a resume (%o)', async (how) => {
+    const record = kept();
+    const host = hostWith(record);
+    for (const connection of await host.connections()) {
+      expect(await host.connector(connection, how)).toBe(local);
+    }
+    expect(record.chosen).toEqual([]);
+  });
+
+  it('connects a picked row where the shell keeps no servers', async () => {
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local });
+    const [here] = await host.connections();
+    expect(await host.connector(here, { chosen: true })).toBe(local);
   });
 });
 

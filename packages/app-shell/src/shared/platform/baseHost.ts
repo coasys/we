@@ -107,7 +107,8 @@ export interface BaseHost {
   /**
    * The connector for one of them, handed to WE's `App` once it is chosen. `chosen` when the person
    * picked it from the list just now, rather than the app resuming the remembered one or trying it
-   * again: a host that checks a remembered place before resuming it skips that check for a choice.
+   * again: a host that checks a remembered place before resuming it skips that check for a choice, and
+   * one that records where the account is served from writes that record only for a choice.
    */
   connector(connection: BaseConnection, how?: BaseHandOff): Promise<BackendConnector>;
   /**
