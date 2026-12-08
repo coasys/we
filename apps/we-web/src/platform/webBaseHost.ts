@@ -95,9 +95,9 @@ export function unreachable(error: unknown, online: () => boolean): boolean {
 }
 
 /**
- * AD4M Connect's connector for a hand-off: asked about the remembered executor first on a resume or
- * "Try again", and handed over as it is when the person chose it, so a retired executor still lets
- * them reach AD4M Connect's screen and give another address.
+ * AD4M Connect's connector for a hand-off: asked about the remembered executor first on a resume (or
+ * "Try again" of one), and handed over as it is for the person's pick (`BaseHandOff.chosen`), so a
+ * retired executor still lets them reach AD4M Connect's screen and give another address.
  */
 export function connectFor(
   connector: BackendConnector,

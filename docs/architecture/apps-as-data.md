@@ -208,8 +208,10 @@ host app brings its own, in its platform layer; the one both desktop shells use 
 Every desktop row has the one connector, which brings this computer's executor up and then signs in to
 the server the shell records for the account, with this computer's device key and never its admin
 credential. Picking a row is what writes that record (`BaseHandOff.chosen`); a resume writes nothing,
-so a server chosen in Settings survives the reload. A server that will not let this computer in leaves
-the session on this computer, and Settings → Devices says why.
+so a server chosen in Settings survives the reload. A row picked while it cannot be handed off (the
+computer offline, or the hand-off failing) stays a pick, through a reload too, until a hand-off
+carries it. A server that will not let this computer in leaves the session on this computer, and
+Settings → Devices says why.
 
 **The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the

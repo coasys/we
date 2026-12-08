@@ -202,6 +202,8 @@ export interface BaseStoreOptions {
 
 /** Where the connection chosen last is remembered, by its id. */
 export const BASE_CONNECTION_KEY = 'we.base.connection';
+/** The id the person picked that no hand-off has carried yet (`BaseHandOff.chosen`). */
+const BASE_PICK_KEY = 'we.base.connection.pick';
 
 const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
@@ -296,6 +298,16 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   let generation = 0;
   // Once the person has asked to see the choice, a remembered one no longer jumps past it.
   let auto = autoHandOff;
+  /*
+    The person's pick, until a hand-off carries it: one made offline, or whose hand-off failed, is
+    still their choice when it is handed off later. Kept with the remembered id, so a reload in
+    between does not turn it into a resume.
+  */
+  let pick = safely(() => storage.getItem(BASE_PICK_KEY) ?? '', '');
+  const keepPick = (id: string) => {
+    pick = id;
+    safely(() => (id ? storage.setItem(BASE_PICK_KEY, id) : storage.removeItem(BASE_PICK_KEY)), undefined);
+  };
 
   async function readIdentity(current: () => boolean): Promise<void> {
     const source = host.identity;
@@ -440,6 +452,9 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       setPage('');
     });
     safely(() => storage.setItem(BASE_CONNECTION_KEY, id), undefined);
+    const picked = how.chosen === true || pick === id;
+    // A hand-off of another place supersedes an earlier pick.
+    keepPick(picked ? id : '');
     if (connection.kind !== 'this-device' && host.online && !host.online()) {
       setOfflineReason(`This ${deviceNoun()} is offline.`);
       setStage('offline');
@@ -448,7 +463,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     setStage('handing-off');
     setBusy(true);
     try {
-      await options.onHandOff(connection, how);
+      await options.onHandOff(connection, picked ? { chosen: true } : {});
+      keepPick('');
       setStage('session');
     } catch (e) {
       if (host.isUnreachable?.(e)) {

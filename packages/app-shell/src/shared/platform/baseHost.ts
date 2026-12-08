@@ -85,7 +85,11 @@ export interface BaseExecutor {
 
 /** How a connection came to be handed off. */
 export interface BaseHandOff {
-  /** The person picked it from the list just now; absent for a resume, "Try again" or coming online. */
+  /**
+   * The person picked it, and this is the first hand-off to carry that pick: at once, or later where it
+   * could not be made then (the device offline, the hand-off failed), by "Try again", coming online or
+   * the next boot. Absent for a resume of a place already handed off.
+   */
   chosen?: boolean;
 }
 
@@ -105,10 +109,10 @@ export interface BaseHost {
    */
   signedInTo?(): string | null;
   /**
-   * The connector for one of them, handed to WE's `App` once it is chosen. `chosen` when the person
-   * picked it from the list just now, rather than the app resuming the remembered one or trying it
-   * again: a host that checks a remembered place before resuming it skips that check for a choice, and
-   * one that records where the account is served from writes that record only for a choice.
+   * The connector for one of them, handed to WE's `App` once it is chosen. `chosen` for the person's
+   * pick ({@link BaseHandOff.chosen}), rather than the app resuming a remembered place: a host that
+   * checks a remembered place before resuming it skips that check for a choice, and one that records
+   * where the account is served from writes that record only for a choice.
    */
   connector(connection: BaseConnection, how?: BaseHandOff): Promise<BackendConnector>;
   /**

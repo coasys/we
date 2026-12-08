@@ -227,8 +227,9 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
     },
     connector: async (connection, how) => {
       /*
-        Only a pick writes the record. A resume (the next boot, a reload after Settings chose a
-        server, "Try again") leaves it as it is, or it would put the account back on this computer.
+        Only a pick writes the record, including one handed off late (`BaseHandOff.chosen`). A resume
+        (the next boot, a reload after Settings chose a server, "Try again" after a session) leaves it as it is, or it
+        would put the account back on this computer.
         A server's row has the same connector: it brings this computer's executor up, then signs in
         to the recorded server with this computer's device key, never its admin credential.
       */
