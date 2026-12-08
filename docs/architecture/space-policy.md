@@ -158,8 +158,9 @@ through the record, which is an edit.) For the same reason, setting a relation's
 
 ## Judged where records are read
 
-The write check covers what WE writes. A [bot](./agents.md) writes through the backend itself, as does
-anything else holding a key, so each record is also judged where WE reads it:
+The write check covers what WE writes. A bot (a device key of its owner's that the key log marks as a
+bot's) writes through the backend itself, as does anything else holding a key, so each record is also
+judged where WE reads it. In a workflow, the backend does not count a bot's vote as its owner's.
 
 - **The rule.** A record counts if its author's **person** could have created it: `judge`, the
   function the write check asks, given `<Entity>.create` and the record. A bot's key speaks for its

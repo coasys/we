@@ -42,7 +42,6 @@ import { decideSafeMode } from './safeMode';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
-import { createBotStore } from './stores/BotStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
 import { createClockStore } from './stores/ClockStore';
@@ -180,7 +179,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
-  const deviceStore = createDeviceStore({ reactivity, platform, toasts, sessionStore, identityStore });
+  const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
@@ -319,8 +318,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   /*
     After the space store, whose spaces and space on screen it reads: who administers each space, its
-    roles and its rules, the policy half of the write check and the read check. The space store's rows are lent its
-    admin answer (`administration`), since it is built first.
+    roles and its rules, the policy half of the write check and the read check. The space store's rows
+    are lent its admin answer (`administration`), since it is built first.
   */
   const {
     store: policyStore,
@@ -429,13 +428,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     operations,
   });
-  // After the space store, whose spaces a grant names, and the shell, whose page a credential is shown on.
-  const botStore = createBotStore({ reactivity, platform, sessionStore, identityStore, spaceStore, shellStore });
 
   return {
     accountStore,
     appStore,
-    botStore,
     bundleStore,
     chatStore,
     clockStore,

@@ -132,7 +132,7 @@ describe('createAd4mPersonPort.isBot', () => {
       id: PERSON,
       verificationMethod: [
         { id: '#d1', type: 'Multikey' },
-        { id: '#d2', type: 'Multikey', 'coasys:bot': { can: ['write'], expires: 0 } },
+        { id: '#d2', type: 'Multikey', 'coasys:bot': true },
       ],
     },
     didResolutionMetadata: { 'coasys:keyId': did === BOT_KEY ? 'd2' : 'd1', 'coasys:keyValid': true },

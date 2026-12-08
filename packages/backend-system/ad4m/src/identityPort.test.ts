@@ -103,8 +103,7 @@ describe('the AD4M identity port', () => {
           {
             keyId: 'd1',
             sign: 'z6MkOne',
-            bot: null,
-            expires: null,
+            bot: false,
             addedSeq: 0,
             unlinkedSeq: null,
             revokedSeq: null,
@@ -113,8 +112,7 @@ describe('the AD4M identity port', () => {
           {
             keyId: 'd2',
             sign: 'z6MkTwo',
-            bot: null,
-            expires: null,
+            bot: false,
             addedSeq: 1,
             unlinkedSeq: 2,
             revokedSeq: 3,
@@ -138,54 +136,20 @@ describe('the AD4M identity port', () => {
     expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
   });
 
-  it('keeps the bot mark and the end the key log gives each key', async () => {
+  it('keeps the bot mark the key log gives a key', async () => {
+    const key = { addedSeq: 0, unlinkedSeq: null, revokedSeq: null, thisDevice: false };
     const port = createAd4mIdentityPort(
       client({
         devices: [
-          {
-            keyId: 'd1',
-            sign: 'z6MkOne',
-            bot: null,
-            expires: null,
-            addedSeq: 0,
-            unlinkedSeq: null,
-            revokedSeq: null,
-            thisDevice: true,
-          },
-          {
-            keyId: 'd3',
-            sign: 'z6MkBot',
-            bot: { can: ['read', 'write', 'fly'], expires: 1_790_000_000 },
-            expires: 1_790_000_000,
-            addedSeq: 3,
-            unlinkedSeq: null,
-            revokedSeq: null,
-            thisDevice: false,
-          },
-          {
-            keyId: 'd4',
-            sign: 'z6MkFour',
-            bot: null,
-            expires: 1_700_000_000,
-            addedSeq: 4,
-            unlinkedSeq: null,
-            revokedSeq: null,
-            thisDevice: false,
-          },
+          { ...key, keyId: 'd1', sign: 'z6MkOne', bot: false },
+          { ...key, keyId: 'd2', sign: 'z6MkBot', bot: true },
         ] satisfies DeviceView[],
       }),
     );
-    const devices = await port.devices!();
-    expect(devices.map((d) => [d.keyId, d.bot, d.expires])).toEqual([
-      ['d1', null, null],
-      ['d3', { can: ['read', 'write', 'fly'], expires: 1_790_000_000 }, 1_790_000_000],
-      ['d4', null, 1_700_000_000],
+    expect((await port.devices!()).map((d) => [d.keyId, d.bot])).toEqual([
+      ['d1', false],
+      ['d2', true],
     ]);
-    // A mark that is not an object is still a mark: the key is a bot's, whatever else it says.
-    const odd = await createAd4mIdentityPort(
-      client({ devices: [{ keyId: 'd5', sign: 'z', bot: true, addedSeq: 5, revokedSeq: null, thisDevice: false }] }),
-    ).devices!();
-    expect(odd[0].bot).toEqual({ can: [], expires: null });
   });
 
   it('turns the key log and devices on against an executor that answers', async () => {
