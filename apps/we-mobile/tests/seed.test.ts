@@ -2,6 +2,8 @@
  * The app's id and name are the seed's: Capacitor's config, the Android build and the error page
  * each take them from the seed this build is for.
  */
+import { existsSync } from 'node:fs';
+
 import { build } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,8 +11,6 @@ import seedFile from '../../../scripts/seed.cjs';
 import coasysSeed from '../../../seeds/coasys.seed.json?raw';
 import weSeed from '../../../we-seed.json?raw';
 import appBuild from '../android/app/build.gradle?raw';
-import debugStrings from '../android/app/src/debug/res/values/strings.xml?raw';
-import mainStrings from '../android/app/src/main/res/values/strings.xml?raw';
 import { errorPageConfig } from '../scripts/error-page.mjs';
 
 /** Relative to the repository root, as `WE_SEED` is read. */
@@ -52,7 +52,9 @@ describe("the app's id and name", () => {
     expect(appBuild).toContain('applicationId seeded.appId');
     expect(appBuild).toContain('resValue "string", "app_name", resourceText(seeded.appName)');
     expect(appBuild).not.toMatch(/applicationId\s+["']/);
-    for (const strings of [mainStrings, debugStrings]) expect(strings).not.toContain('<string ');
+    // No strings.xml names the app: a fixed name there would override the seed's.
+    for (const variant of ['main', 'debug'])
+      expect(existsSync(new URL(`../android/app/src/${variant}/res/values/strings.xml`, import.meta.url))).toBe(false);
     // The code's own package, which no seed renames.
     expect(appBuild).toContain('namespace = "org.coasys.app"');
   });
