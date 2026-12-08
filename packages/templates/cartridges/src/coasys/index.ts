@@ -15,6 +15,7 @@ import { coasysBootScreen } from './boot.ts';
 import { coasysBrand } from './brand.ts';
 import { conversationShapes, conversationTopicWorkflow } from './conversation.ts';
 import { coasysSpace } from './space/template.ts';
+import { specMapPage } from './specMap.ts';
 import { coasysStarter } from './starter.ts';
 import { coasysTheme, glowTheme } from './themes.ts';
 
@@ -25,7 +26,7 @@ export const coasys: Cartridge = {
   app: coasysApp,
   spaceTemplate: coasysSpace,
   views: [],
-  pages: [coasysAbout],
+  pages: [coasysAbout, specMapPage],
   // Nico's look leads: what a new Coasys space and the app wear until somebody chooses.
   theme: glowTheme,
   // Josh's, with a light and a dark side, to switch to in Appearance.

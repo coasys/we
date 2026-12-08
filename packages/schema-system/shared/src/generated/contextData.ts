@@ -1290,6 +1290,7 @@ export const contextData: ContextData = {
           optional: true,
         },
         { name: 'onCanvasDoubleClick', type: '((payload: { x: number; y: number; }) => void)', optional: true },
+        { name: 'onCanvasClick', type: '((payload: { x: number; y: number; }) => void)', optional: true },
         { name: 'onSelectionChange', type: '((ids: string[]) => void)', optional: true },
         {
           name: 'onNodeDragEnd',
@@ -6914,6 +6915,7 @@ export const contextData: ContextData = {
         { id: 'schema', category: 'seed' },
         { id: 'canvas', category: 'seed' },
         { id: 'vocabulary', category: 'seed' },
+        { id: 'static', category: 'seed' },
         { id: 'dataset', category: 'seed' },
         { id: 'entity', category: 'expander' },
         { id: 'collection', category: 'expander' },
