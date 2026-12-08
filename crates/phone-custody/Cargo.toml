@@ -43,19 +43,19 @@ uniffi = "0.32"
 # override with
 #   cargo test --config 'patch."https://github.com/coasys/ad4m".ad4m-identity-client.path="<ad4m>/ad4m-identity-client"' …
 # (and the same for each crate below), as `crates/custody/README.md` says.
-ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5", features = ["store"] }
+ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a", features = ["store"] }
 # The claim on an offer (`link::make_claim`, `OfferString`, `match_code`), `signing_bytes`, the
 # device string and the record's types; `words`: the 12 words a make shows and a restore or a
 # rotation reads.
-ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5", features = ["build", "words"] }
+ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a", features = ["build", "words"] }
 # Make, restore and rotate-with-words, the steps the desktop's custody service (`crates/custody`)
 # runs too, so the phone says and decides what the desktop does. At the same ad4m rev as above:
 # its `tests/boundary.rs` checks.
 we-identity-steps = { path = "../identity-steps" }
 # `encode_proof_value` (a signature as `z` + base58btc) and the Ed25519 multikey.
-ad4m-hash-chain = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5" }
+ad4m-hash-chain = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a" }
 # The request box's types (`DeviceRequest`, `DeviceRequestBody`).
-ad4m-ldk = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5" }
+ad4m-ldk = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a" }
 # `HttpClient` is an `async_trait(?Send)`; the flows are driven on the calling thread by
 # `futures-executor`'s `block_on` (a current-thread executor, no tokio runtime on the phone).
 async-trait = "0.1"
@@ -81,9 +81,9 @@ libc = "0.2"
 tempfile = "3"
 # The tests run the flows against a real identity store, its router in process (as
 # `ad4m-identity-client/tests/store.rs` does), with a holder whose master key is in a `MemoryVault`.
-ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5", features = ["store", "test-vault"] }
-ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5", features = ["build", "words"] }
-identity-store = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5" }
+ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a", features = ["store", "test-vault"] }
+ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a", features = ["build", "words"] }
+identity-store = { git = "https://github.com/coasys/ad4m", rev = "717933fc7c8ac12efd924008565d38ee3320795a" }
 axum = "0.8"
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
