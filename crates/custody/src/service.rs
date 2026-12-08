@@ -11433,6 +11433,7 @@ mod tests {
             epoch: flow.custody_epoch(&scid).unwrap(),
             token: NoteToken([7; 16]),
             acquired: true,
+            recovery: None,
             restores: None,
         };
         assert!(flow
@@ -11818,6 +11819,7 @@ mod tests {
             epoch: flow.custody_epoch(scid).unwrap(),
             token: ad4m_identity_client::NoteToken([5; 16]),
             acquired: true,
+            recovery: None,
             restores: None,
         };
         assert!(flow
@@ -14611,6 +14613,7 @@ mod tests {
                     epoch,
                     token: NoteToken([7; 16]),
                     acquired: true,
+                    recovery: None,
                     restores: None,
                 },
                 false => CustodyNote::Released {
@@ -14697,6 +14700,7 @@ mod tests {
             epoch,
             token: NoteToken([7; 16]),
             acquired: true,
+            recovery: None,
             restores: None,
         };
         assert!(flow
