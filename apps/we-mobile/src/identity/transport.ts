@@ -222,10 +222,18 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Ide
       case 'ticket-sent':
         return { screen: 'code-sent', expires: step.expires };
       case 'claimed':
-        return { screen: 'match', code: step.code, hint: step.hint, canKeep: step.canKeepMaster, ownName: false };
+        // `bot` is false here and below: the phone's link is a device's (`OfferKind::Device`).
+        return {
+          screen: 'match',
+          code: step.code,
+          hint: step.hint,
+          canKeep: step.canKeepMaster,
+          ownName: false,
+          bot: false,
+        };
       case 'linked':
         link = null;
-        return { screen: 'linked', seq: step.seq, masterSent: step.masterSent, note: step.note };
+        return { screen: 'linked', seq: step.seq, masterSent: step.masterSent, note: step.note, bot: false };
     }
   }
 

@@ -7,20 +7,20 @@ export interface ErrorMessage {
 }
 
 /** What the error page says for each reason it can be showing. */
-export function errorMessage(reason: ErrorPageReason): ErrorMessage {
+export function errorMessage(reason: ErrorPageReason, appName: string): ErrorMessage {
   if (reason.kind === 'webview-too-old') {
     return {
       title: 'Update Android System WebView',
       paragraphs: [
-        `Coasys needs Android System WebView version ${reason.floor} or newer. This phone has version ${reason.version}.`,
-        'After the update, open Coasys again.',
+        `${appName} needs Android System WebView version ${reason.floor} or newer. This phone has version ${reason.version}.`,
+        `After the update, open ${appName} again.`,
       ],
       action: { label: 'Update WebView', href: WEBVIEW_STORE_URL },
     };
   }
   return {
-    title: 'Coasys didn’t load',
-    paragraphs: ['If this keeps happening, reinstall Coasys.'],
+    title: `${appName} didn’t load`,
+    paragraphs: [`If this keeps happening, reinstall ${appName}.`],
     action: { label: 'Try again', href: '/' },
   };
 }

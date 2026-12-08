@@ -95,8 +95,12 @@ const SECTION_TOOLS: { name: string; summary: string; titles: string[] }[] = [
   },
   {
     name: 'we_schema_operators',
-    summary: 'The expression language, handlers, queries, local state and block-level structures',
-    titles: ['Prop-level Dynamic Logic & Expressions', 'Block-level Dynamic Structures'],
+    summary: 'The expression language, handlers, queries, local state, block-level structures and view slots',
+    titles: [
+      'Prop-level Dynamic Logic & Expressions',
+      'Block-level Dynamic Structures',
+      'View slots: parts of a space another view can take',
+    ],
   },
   {
     name: 'we_component_registry',
@@ -270,6 +274,7 @@ const LOOKUP_SECTIONS: Record<string, string> = {
   storePatterns: 'Store Usage Patterns',
   modules: 'Feature Modules',
   operations: 'Declared Operations',
+  viewSlots: 'View slots: parts of a space another view can take',
 };
 
 /**
@@ -509,6 +514,7 @@ const LOOKUP_SUMMARIES: Record<keyof typeof LOOKUP_SECTIONS, string> = {
   storePatterns: 'Reading stores, calling actions, and querying and listing records',
   modules: 'The feature modules this build ships: their stores, parts, panels and functions',
   operations: 'The declared operations a template can invoke, with their params and what they write',
+  viewSlots: 'View slots: a part of a space another view can take, and how a view says what it draws',
 };
 
 /**

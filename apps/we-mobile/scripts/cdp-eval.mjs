@@ -10,14 +10,16 @@
  *
  * Needs `adb` on PATH and a build synced with `WE_MOBILE_INSPECTABLE=1` (capacitor.config.ts). It
  * forwards a local port to the WebView's DevTools socket of the app `--app` names (default: the
- * debug build, `org.coasys.app.debug`), picks the page whose URL contains `--page` (default: the
+ * debug build of the seed's `mobile.appId`, e.g. `org.coasys.app.debug`), picks the page whose URL contains `--page` (default: the
  * first), and runs the expression inside an async function.
  */
 import { execFileSync } from 'node:child_process';
 
+import seedFile from '../../../scripts/seed.cjs';
+
 const args = process.argv.slice(2);
 let pageFilter = '';
-let appId = 'org.coasys.app.debug';
+let appId = `${seedFile.mobileOf(seedFile.readSeed()).appId}.debug`;
 while (args[0] === '--page' || args[0] === '--app') {
   if (args[0] === '--page') pageFilter = args[1];
   else appId = args[1];

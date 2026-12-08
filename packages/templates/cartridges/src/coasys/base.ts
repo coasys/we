@@ -226,7 +226,7 @@ const failedAlert = (condition: string, words: string): SchemaNode => ({
   },
 });
 
-const PUBLISH_FAILED = 'Couldn’t publish your identity. Coasys tries again each time it starts.';
+const PUBLISH_FAILED = 'Couldn’t publish your identity.';
 
 const firstRun = screen('base__first-run', [
   {
@@ -296,7 +296,7 @@ const firstRun = screen('base__first-run', [
         props: { tone: 'warning' },
         children: [
           {
-            $: `baseStore.signInFirst != '' ? '${PUBLISH_FAILED}' : '${PUBLISH_FAILED} To try now, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
+            $: `baseStore.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
           },
         ],
       },

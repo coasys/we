@@ -26,7 +26,9 @@
 //! one, and the folder that lost is refused. On Linux the id item has the same trust boundary as
 //! the Secret Service itself: any program of the same user can change it.
 //!
-//! Beside the master keys the vault keeps the incept of an identity `create` made here until its
+//! Beside the master keys the vault keeps the proven holder fact of each kept key (the client's
+//! flows make it while the master is in hand, [`Vault::keep_holder_fact`]), the incept of an
+//! identity `create` made here until its
 //! publish is confirmed, the retry list of master-key pushes to other devices, each signed event
 //! until the key log shows it, and the marks of what it has accepted (the newest log head used and
 //! the private record) ([`PendingIncepts`]): public data, so in files rather than the secret store.
@@ -40,13 +42,15 @@ use ad4m_identity_client::{
     CustodyNote, Forgot, Head, MasterUse, PendingPush, Secret, StageToken, Stored, Unlocked, Vault,
     VaultError, VaultId,
 };
-use ad4m_identity_core::record::Seen;
+use ad4m_identity_core::record::{HolderFact, Seen};
 use ad4m_identity_core::Event;
 use zeroize::Zeroizing;
 
-use crate::pending::{Exclusive, PendingIncepts};
+use crate::pending::{Exclusive, Leaving, PendingIncepts, StoredMaster};
 use crate::seal::{self, CustodyItem, Kdf};
-use crate::store::{item_name, staged_name, vault_id_name, ItemTag, SecretStore, StoreKind};
+use crate::store::{
+    enc_item_name, item_name, staged_name, vault_id_name, ItemTag, SecretStore, StoreKind,
+};
 
 /// The version of a kept vault id's JSON ([`KeptId`]).
 const ID_FORMAT: u32 = 1;
@@ -137,6 +141,62 @@ impl DesktopVault {
         self.pending.forget(scid)
     }
 
+    /// The keys noted as leaving this computer ([`Leaving`]). Needs no unlock.
+    pub fn leaving(&self) -> Result<Vec<Leaving>, VaultError> {
+        self.pending.leaving()
+    }
+
+    /// Notes that a key is leaving its identity. Deletes nothing.
+    pub fn note_leaving(&self, leaving: &Leaving) -> Result<(), VaultError> {
+        self.pending.keep_leaving(leaving)
+    }
+
+    /// Deletes what this computer holds of the identity `left` has left: that key's enc key, the
+    /// master-key pushes waiting to be sent, then the master key itself and a key a rotation staged
+    /// beside it, and with all gone the note. A staged key left behind would be a current master
+    /// key on a computer that keeps nothing able to promote or discard it.
+    /// Needs no unlock. What fails leaves the note, so it can be asked again; what is already gone
+    /// is no failure.
+    ///
+    /// A master key written since the note was is not the note's ([`covers`](Self::covers)): it
+    /// and its pushes stay, and only the enc key and the note go.
+    pub fn delete_left(&self, left: &Leaving) -> Result<(), VaultError> {
+        let _masters = self.pending.lock_masters()?;
+        self.store.delete(&enc_item_name(&left.device_key)?)?;
+        if self.covers(left)? {
+            log::info!("custody: delete the master key of an identity this computer left");
+            for push in self.pending.pushes()? {
+                if push.scid == left.scid {
+                    self.pending.push_done(&push)?;
+                }
+            }
+            // Held until both items are gone, as for every other write of a master slot.
+            let mut folder = self.pending.exclusive()?;
+            // A platform-store slot another custody folder owns is not this folder's to delete.
+            self.check_owner(&folder, &left.scid)?;
+            // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
+            folder.bump_epoch(&left.scid)?;
+            folder.drop_holder_fact(&left.scid)?;
+            self.store.delete(&staged_name(&left.scid))?;
+            self.store.delete(&item_name(&left.scid))?;
+            drop(folder);
+        } else {
+            log::info!("custody: a master key kept since an identity was left stays");
+        }
+        self.pending.leaving_done(left)
+    }
+
+    /// Whether the master key of `left`'s identity is still the one kept when `left` was noted.
+    /// Needs no unlock.
+    pub fn covers(&self, left: &Leaving) -> Result<bool, VaultError> {
+        Ok(self.master_id(&left.scid)? == left.master)
+    }
+
+    /// Which write of `scid`'s master key is held ([`Leaving::master`]). Needs no unlock.
+    pub fn master_id(&self, scid: &str) -> Result<Option<u64>, VaultError> {
+        self.pending.master_id(scid)
+    }
+
     /// Whether the identity window must ask for a passphrase before making a NEW identity here:
     /// false where the OS's own prompt will unlock the item (the keychain), true where it will be
     /// sealed with a passphrase. For an identity already kept here ask
@@ -174,7 +234,28 @@ impl DesktopVault {
         Unlocking {
             vault: self,
             passphrase: passphrase.map(OnceLock::from).unwrap_or_default(),
+            unprompted: false,
         }
+    }
+
+    /// The vault for work nobody started (the main window's state read): it never opens a kept
+    /// key. [`Vault::unlock`] answers [`VaultError::Cancelled`], also where the operating system
+    /// would otherwise ask the person to be present.
+    pub fn unprompted<'a>(&'a self) -> Unlocking<'a> {
+        Unlocking {
+            unprompted: true,
+            ..self.unlocking(None)
+        }
+    }
+
+    /// The proven holder fact kept for `scid`'s master key ([`Vault::holder_fact`]): `None` when
+    /// none was kept, or the one kept names another key than the item says. Needs no unlock.
+    pub fn holder_fact(&self, scid: &str) -> Result<Option<HolderFact>, VaultError> {
+        let folder = self.pending.exclusive()?;
+        let kept = self.index_at(&item_name(scid))?;
+        Ok(folder
+            .holder_fact(scid)?
+            .filter(|fact| kept.is_some() && fact.master_index == kept))
     }
 
     /// Whether an item for `scid` is held, without an unlock (no prompt, no passphrase): the store is
@@ -209,6 +290,23 @@ impl DesktopVault {
         self.index_at(&staged_name(scid))
     }
 
+    /// [`master_index`](Self::master_index) for a read nobody started: a sealed item that would
+    /// need the store unlocked to read its header is an error, never a prompt
+    /// ([`SecretStore::get_unprompted`]). The lock is held for the read, and a prompt under it
+    /// would stall every custody process on this computer.
+    pub fn master_index_unprompted(&self, scid: &str) -> Result<Option<u32>, VaultError> {
+        let _folder = self.pending.exclusive()?;
+        Ok(self.tag_read(&item_name(scid), true)?.map(|tag| tag.index))
+    }
+
+    /// [`staged_index`](Self::staged_index), read as [`master_index_unprompted`](Self::master_index_unprompted).
+    pub fn staged_index_unprompted(&self, scid: &str) -> Result<Option<u32>, VaultError> {
+        let _folder = self.pending.exclusive()?;
+        Ok(self
+            .tag_read(&staged_name(scid), true)?
+            .map(|tag| tag.index))
+    }
+
     /// The index the item `name` carries, with no unlock. Takes no lock: for a caller that
     /// holds the custody folder's lock, or reads under the public layer above.
     fn index_at(&self, name: &str) -> Result<Option<u32>, VaultError> {
@@ -220,6 +318,12 @@ impl DesktopVault {
     /// header ([`seal::sealed_index`], [`seal::sealed_owner`]). `None` when no item is kept or it
     /// does not say its index.
     fn tag_at(&self, name: &str) -> Result<Option<ItemTag>, VaultError> {
+        self.tag_read(name, false)
+    }
+
+    /// [`tag_at`](Self::tag_at); `unprompted`, a sealed item is read only where the store need
+    /// not ask the person ([`SecretStore::get_unprompted`]).
+    fn tag_read(&self, name: &str, unprompted: bool) -> Result<Option<ItemTag>, VaultError> {
         if !self.store.contains(name)? {
             return Ok(None);
         }
@@ -227,7 +331,11 @@ impl DesktopVault {
             return self.store.tag_of(name);
         }
         // A sealed blob: its bytes are no secret without the passphrase.
-        let Some(blob) = self.store.get(name)? else {
+        let blob = match unprompted {
+            true => self.store.get_unprompted(name)?,
+            false => self.store.get(name)?,
+        };
+        let Some(blob) = blob else {
             return Ok(None);
         };
         Ok(seal::sealed_index(&blob).map(|index| ItemTag {
@@ -494,36 +602,30 @@ impl DesktopVault {
         self.pending.mark_owed(scid)
     }
 
+    /// Notes that the record is to be told what this computer keeps of `scid`'s master key, for
+    /// a step that listed this computer without the proof of it ([`holder_fact`](Self::holder_fact)).
+    pub fn owe_mark(&self, scid: &str) -> Result<(), VaultError> {
+        self.pending.exclusive()?.owe_mark(scid)
+    }
+
     /// The owed mark of `scid` landed, written from what was kept at custody `epoch`: it stays
     /// owed when the kept key has changed since ([`PendingIncepts::mark_landed`]).
     pub fn mark_landed(&self, scid: &str, epoch: u64) -> Result<(), VaultError> {
         self.pending.mark_landed(scid, epoch)
     }
 
-    /// The compare-and-delete behind [`Vault::forget_master`] (`unchanged` is "still this
-    /// index") and [`Vault::forget_master_at`] ("still this epoch"), under the custody folder's
-    /// lock: the kept key is deleted only while `unchanged(lock, kept index)` holds, and the
-    /// epoch bumped with it; otherwise it is left and named ([`Forgot::Kept`]). None kept is
-    /// [`Forgot::Forgot`]; a kept item that does not say its index is an error.
-    fn forget_kept(
-        &self,
-        scid: &str,
-        unchanged: impl FnOnce(&Exclusive<'_>, u32) -> Result<bool, VaultError>,
-    ) -> Result<Forgot, VaultError> {
-        let mut folder = self.pending.exclusive()?;
-        self.check_owner(&folder, scid)?;
-        let Some(kept) = self.kept_index_held(scid)? else {
-            return Ok(Forgot::Forgot);
-        };
-        if !unchanged(&folder, kept)? {
-            log::info!("custody: the kept master key changed; nothing forgotten");
-            return Ok(Forgot::Kept(kept));
-        }
-        log::info!("custody: forget a master key");
-        // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
-        folder.bump_epoch(scid)?;
-        self.store.delete(&item_name(scid))?;
-        Ok(Forgot::Forgot)
+    /// Gives the master key about to be written under `scid` a random id, noted before the write:
+    /// a write cut short between the two leaves an earlier note covering nothing, never covering
+    /// the new key ([`covers`](Self::covers)). The caller holds the masters lock
+    /// ([`PendingIncepts::lock_masters`]) from before this until its write is done, and the
+    /// custody folder's, through which the id is written.
+    fn note_master_write(folder: &mut Exclusive<'_>, scid: &str) -> Result<(), VaultError> {
+        let mut id = [0u8; 8];
+        os_random(&mut id);
+        folder.keep_master_id(&StoredMaster {
+            scid: scid.to_string(),
+            id: u64::from_le_bytes(id),
+        })
     }
 }
 
@@ -532,6 +634,8 @@ pub struct Unlocking<'a> {
     vault: &'a DesktopVault,
     /// Set when the value is built, or later by [`Unlocking::adopt`]; never replaced.
     passphrase: OnceLock<Secret<String>>,
+    /// Nobody started this work, so no key is opened ([`DesktopVault::unprompted`]).
+    unprompted: bool,
 }
 
 impl Unlocking<'_> {
@@ -573,6 +677,8 @@ impl Vault for Unlocking<'_> {
         };
         let name = item_name(scid);
         let prepared = self.vault.prepare(&name, &item, None, self.passphrase())?;
+        // The masters lock first, held until the put is done, then the folder's.
+        let _masters = self.vault.pending.lock_masters()?;
         let mut folder = self.vault.pending.exclusive()?;
         // The id first, so a key is never kept without one beside it; the key then goes to the
         // side the id is on.
@@ -592,21 +698,32 @@ impl Vault for Unlocking<'_> {
         // Every store bumps it, a same-index re-store too: a forget that read the epoch before
         // a duplicate delivery must not delete what that delivery just wrote. Before the put
         // ([`DesktopVault::custody_epoch`]).
-        folder.bump_epoch(scid)?;
+        let epoch = folder.bump_epoch(scid)?;
+        // A key at another index takes no holder fact with it.
+        if self.vault.index_at(&name)? != Some(index) {
+            folder.drop_holder_fact(scid)?;
+        }
+        DesktopVault::note_master_write(&mut folder, scid)?;
         self.vault.put(&name, &prepared)?;
-        Ok(Stored::Stored)
+        Ok(Stored::Stored { epoch })
     }
 
+    /// Through [`DesktopVault::unprompted`], read with no prompt: a refresh nobody started.
     fn master_index(&self, scid: &str) -> Result<Option<u32>, VaultError> {
-        self.vault.master_index(scid)
+        match self.unprompted {
+            true => self.vault.master_index_unprompted(scid),
+            false => self.vault.master_index(scid),
+        }
     }
 
     /// The staged slot (`coasys.identity.staged/<scid>`), in the store the kept item is in and
     /// sealed as it is, under this flow's passphrase. `owner` goes with it as the index does: in
     /// a sealed item's header under the tag, in a keychain item's comment written in the same
-    /// `SecItemAdd`. Replaces whatever was staged, whoever staged it. The store's put is durable
-    /// when it answers (a file is synced before its rename; the keychain and the Secret Service
-    /// commit the item).
+    /// `SecItemAdd`. Replaces a key staged at `index` or an earlier one, whoever staged it;
+    /// refused ([`VaultError::StagedNewer`]) over a later one, which a rotation that landed may
+    /// still need. The check and the put are made under one hold of the custody folder's lock.
+    /// The store's put is durable when it answers (a file is synced before its rename; the
+    /// keychain and the Secret Service commit the item).
     fn stage_master(
         &self,
         scid: &str,
@@ -628,6 +745,9 @@ impl Vault for Unlocking<'_> {
         // its promote or discard.
         let mut folder = self.vault.pending.exclusive()?;
         self.vault.id_for(&folder, scid)?;
+        if let Some(staged) = self.vault.index_at(&name)?.filter(|staged| *staged > index) {
+            return Err(VaultError::StagedNewer { staged });
+        }
         let prepared = self
             .vault
             .ready(&name, prepared, &item, Some(owner), self.passphrase())?;
@@ -638,8 +758,12 @@ impl Vault for Unlocking<'_> {
         self.vault.put(&name, &prepared)
     }
 
+    /// Through [`DesktopVault::unprompted`], read with no prompt, as [`Self::master_index`].
     fn staged_index(&self, scid: &str) -> Result<Option<u32>, VaultError> {
-        self.vault.staged_index(scid)
+        match self.unprompted {
+            true => self.vault.staged_index_unprompted(scid),
+            false => self.vault.staged_index(scid),
+        }
     }
 
     /// The staged item is moved over the kept one, as it is: sealed bytes stay sealed, so no
@@ -648,6 +772,8 @@ impl Vault for Unlocking<'_> {
     /// and kept indexes are read from their items and the move made only when the kept one is
     /// not higher; when it is, the staged key can never be kept and is deleted.
     fn promote_master(&self, scid: &str, index: u32) -> Result<Stored, VaultError> {
+        // The masters lock first, held until the move is done, then the folder's.
+        let _masters = self.vault.pending.lock_masters()?;
         let mut folder = self.vault.pending.exclusive()?;
         self.vault.kept_id(&folder, scid)?;
         if self.vault.index_at(&staged_name(scid))? != Some(index) {
@@ -664,11 +790,16 @@ impl Vault for Unlocking<'_> {
         // Owed before the key is kept, as for a store.
         folder.owe_mark(scid)?;
         // Before the move ([`DesktopVault::custody_epoch`]).
-        folder.bump_epoch(scid)?;
+        let epoch = folder.bump_epoch(scid)?;
+        // A key at another index takes no holder fact with it.
+        if self.vault.index_at(&item_name(scid))? != Some(index) {
+            folder.drop_holder_fact(scid)?;
+        }
+        DesktopVault::note_master_write(&mut folder, scid)?;
         self.vault
             .store
             .rename(&staged_name(scid), &item_name(scid))?;
-        Ok(Stored::Stored)
+        Ok(Stored::Stored { epoch })
     }
 
     /// Forgets the staged key only when it is staged at `index` and, with `owner` given, was
@@ -694,37 +825,69 @@ impl Vault for Unlocking<'_> {
         self.vault.store.delete(&staged_name(scid))
     }
 
-    /// Forgets the kept key only. A staged key stays: a refresh forgets a kept key the log has
-    /// replaced while a rotation's stage ahead of the log (this app's, or another app's on this
-    /// computer) may still be waiting for its publish, and `promote_master` needs it then. The
-    /// logout (`remove_master`) calls this too, then discards a stage at or behind the log itself
-    /// with [`Vault::discard_staged`], leaving one ahead of it.
-    ///
-    /// A compare-and-delete under the custody folder's lock: the kept index is read from the
-    /// item and the item deleted only while it is still `index`; another index is left and named
-    /// ([`Forgot::Kept`]). An item that does not say its index is left, with an error.
-    fn forget_master(&self, scid: &str, index: u32) -> Result<Forgot, VaultError> {
-        self.vault.forget_kept(scid, |_, kept| Ok(kept == index))
-    }
-
     /// [`DesktopVault::custody_epoch`]: the counter in `<custody>/custody-epochs.json`, read under
     /// the custody folder's lock. Reads no item, so it needs no unlock.
     fn custody_epoch(&self, scid: &str) -> Result<u64, VaultError> {
         self.vault.custody_epoch(scid)
     }
 
-    /// The compare-and-delete of [`Vault::forget_master`] on the custody epoch instead of the
-    /// index: under the custody folder's lock (the lock every store, promote and forget of the
-    /// kept key takes, in every app on this computer), the epoch is read and the kept item
-    /// deleted only while it is still `epoch`, the epoch bumped with the delete. A key installed
-    /// since the caller read the epoch (at any index, the same key delivered again included) has
-    /// moved it, so it is left and named ([`Forgot::Kept`]).
+    /// A removal announces itself: the epoch moves and nothing else changes, under the lock
+    /// every custody change takes, so a holder mark or proof begun before it sees it moved.
+    fn reserve_removal(&self, scid: &str) -> Result<u64, VaultError> {
+        self.vault.pending.exclusive()?.bump_epoch(scid)
+    }
+
+    /// A compare-and-delete of the kept key and its holder fact: under the custody folder's lock
+    /// (the lock every store, promote and forget of the kept key takes, in every app on this
+    /// computer), the epoch is read and the kept item deleted only while it is still `epoch`, the
+    /// epoch bumped with the delete. A key installed since the caller read the epoch (at any
+    /// index, the same key delivered again included) has moved it, so it is left and named
+    /// ([`Forgot::Kept`]). None kept is [`Forgot::Forgot`]; a kept item that does not say its
+    /// index is an error.
+    ///
+    /// A staged key stays: a refresh forgets a kept key the log has replaced while a rotation's
+    /// stage ahead of the log (this app's, or another app's on this computer) may still be
+    /// waiting for its publish, and `promote_master` needs it then. The logout (`remove_master`)
+    /// calls this too, then discards a stage at or behind the log itself with
+    /// [`Vault::discard_staged`], leaving one ahead of it.
     fn forget_master_at(&self, scid: &str, epoch: u64) -> Result<Forgot, VaultError> {
-        self.vault
-            .forget_kept(scid, |folder, _| Ok(folder.epoch(scid)? == epoch))
+        let mut folder = self.vault.pending.exclusive()?;
+        self.vault.check_owner(&folder, scid)?;
+        let Some(kept) = self.vault.kept_index_held(scid)? else {
+            return Ok(Forgot::Forgot);
+        };
+        if folder.epoch(scid)? != epoch {
+            log::info!("custody: the kept master key changed; nothing forgotten");
+            return Ok(Forgot::Kept(kept));
+        }
+        log::info!("custody: forget a master key");
+        // The epoch moves before the item does ([`DesktopVault::custody_epoch`]).
+        folder.bump_epoch(scid)?;
+        folder.drop_holder_fact(scid)?;
+        self.vault.store.delete(&item_name(scid))?;
+        Ok(Forgot::Forgot)
+    }
+
+    /// In `<custody>/holder-facts.json`, written only while the epoch is still `epoch` and the
+    /// item says it holds the key the fact names, all under one hold of the folder's lock.
+    fn keep_holder_fact(&self, fact: &HolderFact, epoch: u64) -> Result<bool, VaultError> {
+        let mut folder = self.vault.pending.exclusive()?;
+        let kept = self.vault.index_at(&item_name(&fact.scid))?;
+        if kept.is_none() || kept != fact.master_index || folder.epoch(&fact.scid)? != epoch {
+            return Ok(false);
+        }
+        folder.keep_holder_fact(fact)?;
+        Ok(true)
+    }
+
+    fn holder_fact(&self, scid: &str) -> Result<Option<HolderFact>, VaultError> {
+        self.vault.holder_fact(scid)
     }
 
     fn unlock(&self, scid: &str, why: MasterUse, now: u64) -> Result<Unlocked, VaultError> {
+        if self.unprompted {
+            return Err(VaultError::Cancelled);
+        }
         let item = self.vault.read(scid, self.passphrase(), why)?;
         // `why` sets how long the unlock lasts (`MasterUse::ttl_s`): a link's runs to the end of the
         // store's confirm grace, so the `add` can still be signed while the store would take it.
@@ -912,6 +1075,149 @@ mod tests {
             .unlocking(None)
             .store_master("QmScid", 0, Secret::new([4u8; 32]))
             .unwrap();
+    }
+
+    /// Forgets the kept key as a caller that has just read the epoch does.
+    fn forget(vault: &Unlocking<'_>, scid: &str) -> Result<Forgot, VaultError> {
+        vault.forget_master_at(scid, vault.custody_epoch(scid)?)
+    }
+
+    /// A holder fact naming master #`index`. The vault keeps what it is given; the signatures are
+    /// the client's to make and the record's readers' to check.
+    fn fact(index: u32, n: u64) -> HolderFact {
+        let mut fact = HolderFact::unsigned("QmScid", "key", Some((index, VaultId([2; 16]))), n);
+        fact.master_sig = Some(format!("proof {n}"));
+        fact
+    }
+
+    /// A holder fact is kept only beside the key it names and only at the epoch the caller read;
+    /// it survives a re-store of that key and goes with a key at another index or a forget. It is
+    /// on disk for the next start, and read with no passphrase.
+    #[test]
+    fn a_holder_fact_is_kept_only_beside_its_own_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = || {
+            DesktopVault::with_kdf(
+                Box::new(crate::store::FileStore::new(dir.path())),
+                PendingIncepts::file(dir.path()),
+                CHEAP,
+            )
+        };
+        let vault = open();
+        let flow = vault.unlocking(pass("a passphrase of length"));
+        let epoch = || vault.custody_epoch("QmScid").unwrap();
+        // No key kept: nothing to say it of.
+        assert!(!flow.keep_holder_fact(&fact(1, 1), epoch()).unwrap());
+        let Stored::Stored { epoch: stored_at } = flow
+            .store_master("QmScid", 1, Secret::new([5u8; 32]))
+            .unwrap()
+        else {
+            panic!("not stored");
+        };
+        assert_eq!(stored_at, epoch());
+        assert!(!flow.keep_holder_fact(&fact(2, 1), stored_at).unwrap());
+        assert!(!flow.keep_holder_fact(&fact(1, 1), stored_at - 1).unwrap());
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), None);
+        assert!(flow.keep_holder_fact(&fact(1, 1), stored_at).unwrap());
+        assert!(flow.keep_holder_fact(&fact(1, 2), stored_at).unwrap());
+        assert_eq!(open().holder_fact("QmScid").unwrap(), Some(fact(1, 2)));
+
+        // The same key delivered again keeps it; a later one does not.
+        flow.store_master("QmScid", 1, Secret::new([5u8; 32]))
+            .unwrap();
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), Some(fact(1, 2)));
+        flow.stage_master("QmScid", 2, Secret::new([6u8; 32]), &StageToken([1; 16]))
+            .unwrap();
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), Some(fact(1, 2)));
+        flow.promote_master("QmScid", 2).unwrap();
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), None);
+        assert!(flow.keep_holder_fact(&fact(2, 3), epoch()).unwrap());
+        flow.store_master("QmScid", 3, Secret::new([7u8; 32]))
+            .unwrap();
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), None);
+
+        assert!(flow.keep_holder_fact(&fact(3, 4), epoch()).unwrap());
+        forget(&flow, "QmScid").unwrap();
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), None);
+        // The same index kept again says nothing until it is proven again.
+        flow.store_master("QmScid", 3, Secret::new([7u8; 32]))
+            .unwrap();
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), None);
+    }
+
+    /// A removal reserves the epoch, with a key kept or not: a proof or a forget at an epoch read
+    /// before is refused, and nothing else changes.
+    #[test]
+    fn a_reserved_removal_moves_the_epoch_and_nothing_else() {
+        let vault = DesktopVault::new(
+            Box::new(MemoryStore::as_kind(StoreKind::Keychain)),
+            PendingIncepts::memory(),
+        );
+        let flow = vault.unlocking(None);
+        let none_kept = flow.reserve_removal("QmScid").unwrap();
+        assert_eq!(flow.custody_epoch("QmScid").unwrap(), none_kept);
+        assert!(!vault.holds("QmScid").unwrap());
+        keep_a_key(&vault);
+        let before = flow.custody_epoch("QmScid").unwrap();
+        assert!(flow.keep_holder_fact(&fact(0, 1), before).unwrap());
+        let reserved = flow.reserve_removal("QmScid").unwrap();
+        assert!(reserved > before);
+        assert_eq!(vault.master_index("QmScid").unwrap(), Some(0));
+        assert_eq!(flow.holder_fact("QmScid").unwrap(), Some(fact(0, 1)));
+        assert!(!flow.keep_holder_fact(&fact(0, 2), before).unwrap());
+        assert_eq!(
+            flow.forget_master_at("QmScid", before).unwrap(),
+            Forgot::Kept(0)
+        );
+        assert_eq!(
+            flow.forget_master_at("QmScid", reserved).unwrap(),
+            Forgot::Forgot
+        );
+    }
+
+    /// A rotation that stages late, after another app staged a later key, writes nothing over it.
+    #[test]
+    fn a_late_stage_does_not_replace_a_key_staged_at_a_later_master() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = DesktopVault::with_kdf(
+            Box::new(crate::store::FileStore::new(dir.path())),
+            PendingIncepts::file(dir.path()),
+            CHEAP,
+        );
+        let flow = vault.unlocking(pass("a passphrase of length"));
+        flow.stage_master("QmScid", 2, Secret::new([2u8; 32]), &StageToken([1; 16]))
+            .unwrap();
+        assert_eq!(
+            flow.stage_master("QmScid", 1, Secret::new([1u8; 32]), &StageToken([2; 16])),
+            Err(VaultError::StagedNewer { staged: 2 })
+        );
+        assert_eq!(vault.staged_index("QmScid").unwrap(), Some(2));
+        flow.promote_master("QmScid", 2).unwrap();
+        assert_eq!(
+            unlocked_key(&vault, Some("a passphrase of length")),
+            ed25519_signing_key_multikey([2u8; 32])
+        );
+    }
+
+    /// The vault for work nobody started opens no key, in a store that needs no passphrase too.
+    #[test]
+    fn the_unprompted_vault_never_opens_a_key() {
+        let vault = DesktopVault::new(
+            Box::new(MemoryStore::as_kind(StoreKind::Keychain)),
+            PendingIncepts::memory(),
+        );
+        keep_a_key(&vault);
+        assert_eq!(
+            vault
+                .unprompted()
+                .unlock("QmScid", MasterUse::Record, 0)
+                .err(),
+            Some(VaultError::Cancelled)
+        );
+        assert!(vault
+            .unlocking(None)
+            .unlock("QmScid", MasterUse::Record, 0)
+            .is_ok());
     }
 
     #[test]
@@ -1204,6 +1510,9 @@ mod tests {
         }
         fn get(&self, n: &str) -> Result<Option<Vec<u8>>, VaultError> {
             (**self).get(n)
+        }
+        fn get_unprompted(&self, n: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            (**self).get_unprompted(n)
         }
         fn contains(&self, n: &str) -> Result<bool, VaultError> {
             (**self).contains(n)
@@ -1514,6 +1823,8 @@ mod tests {
                 "QmScid.vault.bin".to_string(),
                 crate::pending::EPOCHS_FILE_NAME.to_string(),
                 crate::pending::METADATA_FILE_NAME.to_string(),
+                crate::pending::MASTERS_FILE_NAME.to_string(),
+                "masters.lock".to_string(),
                 crate::pending::OWED_FILE_NAME.to_string(),
                 crate::pending::LOCK_NAME.to_string(),
             ]
@@ -1538,9 +1849,9 @@ mod tests {
                 "entries": { (crate::pending::EPOCHS_FILE_NAME): ["QmScid"] },
             })
         );
-        assert_eq!(locked.forget_master("QmScid", 1).unwrap(), Forgot::Forgot);
+        assert_eq!(forget(&locked, "QmScid").unwrap(), Forgot::Forgot);
         // None kept: forgotten already.
-        assert_eq!(locked.forget_master("QmScid", 1).unwrap(), Forgot::Forgot);
+        assert_eq!(forget(&locked, "QmScid").unwrap(), Forgot::Forgot);
         assert!(!vault.holds("QmScid").unwrap());
         assert_eq!(locked.master_index("QmScid").unwrap(), None);
         assert_eq!(
@@ -1600,11 +1911,11 @@ mod tests {
             assert_eq!(epoch(), 1);
             let read_before = first;
             // The same key delivered twice.
-            assert_eq!(
+            assert!(matches!(
                 flow.store_master("QmScid", 1, Secret::new([5u8; 32]))
                     .unwrap(),
-                Stored::Stored
-            );
+                Stored::Stored { .. }
+            ));
             assert_eq!(epoch(), 2);
             assert_eq!(
                 flow.forget_master_at("QmScid", read_before).unwrap(),
@@ -1619,7 +1930,10 @@ mod tests {
                 flow.promote_master("QmScid", 2).err(),
                 Some(VaultError::NotFound)
             );
-            assert_eq!(flow.forget_master("QmScid", 0).unwrap(), Forgot::Kept(1));
+            assert_eq!(
+                flow.forget_master_at("QmScid", first).unwrap(),
+                Forgot::Kept(1)
+            );
             assert_eq!(epoch(), 2);
             flow.stage_master("QmScid", 2, Secret::new([6u8; 32]), &StageToken([1; 16]))
                 .unwrap();
@@ -1631,7 +1945,7 @@ mod tests {
                 Forgot::Forgot
             );
             assert_eq!(epoch(), 4);
-            assert_eq!(flow.forget_master("QmScid", 2).unwrap(), Forgot::Forgot);
+            assert_eq!(forget(&flow, "QmScid").unwrap(), Forgot::Forgot);
             assert_eq!(epoch(), 4);
         }
     }
@@ -1643,11 +1957,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         for (vault, passphrase) in generation_vaults(dir.path()) {
             let flow = vault.unlocking(passphrase.map(|p| Secret::new(p.to_string())));
-            assert_eq!(
+            assert!(matches!(
                 flow.store_master("QmScid", 2, Secret::new([6u8; 32]))
                     .unwrap(),
-                Stored::Stored
-            );
+                Stored::Stored { .. }
+            ));
             assert_eq!(
                 flow.store_master("QmScid", 1, Secret::new([5u8; 32]))
                     .unwrap(),
@@ -1663,16 +1977,16 @@ mod tests {
                 unlocked_key(&vault, passphrase),
                 ed25519_signing_key_multikey([6u8; 32])
             );
-            assert_eq!(
+            assert!(matches!(
                 flow.store_master("QmScid", 2, Secret::new([6u8; 32]))
                     .unwrap(),
-                Stored::Stored
-            );
-            assert_eq!(
+                Stored::Stored { .. }
+            ));
+            assert!(matches!(
                 flow.store_master("QmScid", 3, Secret::new([7u8; 32]))
                     .unwrap(),
-                Stored::Stored
-            );
+                Stored::Stored { .. }
+            ));
             assert_eq!(vault.master_index("QmScid").unwrap(), Some(3));
         }
     }
@@ -1703,28 +2017,36 @@ mod tests {
             // A stage at the kept index or past it is promoted.
             flow.stage_master("QmScid", 3, Secret::new([7u8; 32]), &StageToken([1; 16]))
                 .unwrap();
-            assert_eq!(flow.promote_master("QmScid", 3).unwrap(), Stored::Stored);
+            assert!(matches!(
+                flow.promote_master("QmScid", 3).unwrap(),
+                Stored::Stored { .. }
+            ));
             assert_eq!(vault.master_index("QmScid").unwrap(), Some(3));
         }
     }
 
-    /// A refresh that read #0 forgets #0; another app kept #2 since: the forget leaves #2 and
-    /// names it. With the kept key at the index named, it goes.
+    /// A refresh that read the epoch before another app kept #2 forgets nothing and names #2.
+    /// At the epoch the vault is at, the key goes.
     #[test]
-    fn a_forget_with_a_stale_index_keeps_the_newer_key() {
+    fn a_forget_with_a_stale_epoch_keeps_the_newer_key() {
         let dir = tempfile::tempdir().unwrap();
         for (vault, passphrase) in generation_vaults(dir.path()) {
             let flow = vault.unlocking(passphrase.map(|p| Secret::new(p.to_string())));
             flow.store_master("QmScid", 2, Secret::new([6u8; 32]))
                 .unwrap();
-            assert_eq!(flow.forget_master("QmScid", 0).unwrap(), Forgot::Kept(2));
-            assert_eq!(flow.forget_master("QmScid", 3).unwrap(), Forgot::Kept(2));
+            let kept_at = flow.custody_epoch("QmScid").unwrap();
+            for stale in [0, kept_at + 1] {
+                assert_eq!(
+                    flow.forget_master_at("QmScid", stale).unwrap(),
+                    Forgot::Kept(2)
+                );
+            }
             assert_eq!(vault.master_index("QmScid").unwrap(), Some(2));
             assert_eq!(
                 unlocked_key(&vault, passphrase),
                 ed25519_signing_key_multikey([6u8; 32])
             );
-            assert_eq!(flow.forget_master("QmScid", 2).unwrap(), Forgot::Forgot);
+            assert_eq!(forget(&flow, "QmScid").unwrap(), Forgot::Forgot);
             assert!(!vault.holds("QmScid").unwrap());
         }
     }
@@ -1745,7 +2067,7 @@ mod tests {
             .unwrap();
         let flow = vault.unlocking(None);
         assert!(matches!(
-            flow.forget_master("QmScid", 2),
+            forget(&flow, "QmScid"),
             Err(VaultError::Unavailable(_))
         ));
         assert!(matches!(
@@ -1876,13 +2198,13 @@ mod tests {
             PendingIncepts::file(&custody),
             CHEAP,
         );
-        let forgot = this_app.unlocking(None).forget_master("QmScid", 0);
+        let forgot = forget(&this_app.unlocking(None), "QmScid");
         store.join();
         assert_eq!(forgot.unwrap(), Forgot::Forgot);
-        assert_eq!(
+        assert!(matches!(
             installed.lock().unwrap().take().unwrap().unwrap(),
-            Stored::Stored
-        );
+            Stored::Stored { .. }
+        ));
         let vault = placed(&custody, None);
         assert_eq!(vault.master_index("QmScid").unwrap(), Some(1));
         assert_eq!(
@@ -1912,7 +2234,7 @@ mod tests {
 
             // Forgotten and kept again at the same index between the read and the forget.
             let read = flow.custody_epoch("QmScid").unwrap();
-            flow.forget_master("QmScid", 2).unwrap();
+            forget(&flow, "QmScid").unwrap();
             flow.store_master("QmScid", 2, Secret::new([6u8; 32]))
                 .unwrap();
             assert_eq!(
@@ -1950,11 +2272,11 @@ mod tests {
             flow.store_master("QmScid", 0, Secret::new([4u8; 32]))
                 .unwrap();
             let read = flow.custody_epoch("QmScid").unwrap();
-            assert_eq!(
+            assert!(matches!(
                 flow.store_master("QmScid", 0, Secret::new([4u8; 32]))
                     .unwrap(),
-                Stored::Stored
-            );
+                Stored::Stored { .. }
+            ));
             assert_eq!(
                 flow.forget_master_at("QmScid", read).unwrap(),
                 Forgot::Kept(0)
@@ -2043,10 +2365,10 @@ mod tests {
         let forgot = this_app.unlocking(None).forget_master_at("QmScid", read);
         store.join();
         assert_eq!(forgot.unwrap(), Forgot::Forgot);
-        assert_eq!(
+        assert!(matches!(
             delivered.lock().unwrap().take().unwrap().unwrap(),
-            Stored::Stored
-        );
+            Stored::Stored { .. }
+        ));
         let vault = placed(&custody, None);
         assert_eq!(vault.master_index("QmScid").unwrap(), Some(0));
         assert_eq!(
@@ -2107,10 +2429,10 @@ mod tests {
                     .unwrap(),
                 Forgot::Kept(0)
             );
-            assert_eq!(
+            assert!(matches!(
                 vault.unlocking(None).promote_master("QmScid", 1).unwrap(),
-                Stored::Stored
-            );
+                Stored::Stored { .. }
+            ));
         }
         let vault = open();
         assert_eq!(vault.master_index("QmScid").unwrap(), Some(1));
@@ -2288,10 +2610,7 @@ mod tests {
         // The other app's refresh with the log at #1: nothing for a stage ahead of the log, then
         // the kept #0 is behind the log and no key waits in its inbox.
         assert_eq!(
-            other_app
-                .unlocking(None)
-                .forget_master("QmScid", 0)
-                .unwrap(),
+            forget(&other_app.unlocking(None), "QmScid").unwrap(),
             Forgot::Forgot
         );
         assert_eq!(other_app.master_index("QmScid").unwrap(), None);
@@ -2580,7 +2899,7 @@ mod tests {
         let kept = flow.unlock("QmScid", MasterUse::Link, 0).unwrap();
         assert_eq!(kept.signer(0).unwrap().index(), 0);
         drop(kept);
-        // Staging again replaces the staged key, whatever its index and whoever staged it.
+        // Staging a later index replaces the staged key, whoever staged it.
         flow.stage_master("QmScid", 2, Secret::new([6u8; 32]), &theirs)
             .unwrap();
         assert_eq!(locked.staged_index("QmScid").unwrap(), Some(2));
@@ -2627,7 +2946,7 @@ mod tests {
         // be on its way).
         flow.stage_master("QmScid", 3, Secret::new([7u8; 32]), &ours)
             .unwrap();
-        assert_eq!(locked.forget_master("QmScid", 2).unwrap(), Forgot::Forgot);
+        assert_eq!(forget(&locked, "QmScid").unwrap(), Forgot::Forgot);
         assert_eq!(locked.staged_index("QmScid").unwrap(), Some(3));
         assert_eq!(locked.master_index("QmScid").unwrap(), None);
     }
@@ -2646,7 +2965,7 @@ mod tests {
         flow.stage_master("QmScid", 2, Secret::new([6u8; 32]), &StageToken([0xc; 16]))
             .unwrap();
 
-        assert_eq!(locked.forget_master("QmScid", 0).unwrap(), Forgot::Forgot);
+        assert_eq!(forget(&locked, "QmScid").unwrap(), Forgot::Forgot);
         assert_eq!(vault.master_index("QmScid").unwrap(), None);
         assert!(!vault.holds("QmScid").unwrap());
         assert_eq!(vault.staged_index("QmScid").unwrap(), Some(2));
@@ -2812,7 +3131,7 @@ mod tests {
             .store_master("QmA", 0, Secret::new([7u8; 32]))
             .unwrap();
         assert_eq!(
-            first.unlocking(None).forget_master("QmA", 0).unwrap(),
+            forget(&first.unlocking(None), "QmA").unwrap(),
             Forgot::Forgot
         );
         assert_eq!(
@@ -2869,11 +3188,11 @@ mod tests {
         assert_ne!(recovered, read);
         assert_eq!(vault.recover_custody_epoch("QmScid").unwrap(), recovered);
         assert_eq!(vault.custody_epoch("QmScid").unwrap(), recovered);
-        assert_eq!(
+        assert!(matches!(
             flow.store_master("QmScid", 1, Secret::new([5u8; 32]))
                 .unwrap(),
-            Stored::Stored
-        );
+            Stored::Stored { .. }
+        ));
         assert_eq!(
             flow.forget_master_at("QmScid", read).unwrap(),
             Forgot::Kept(1)
@@ -2937,7 +3256,7 @@ mod tests {
         // A staged key is kept custody as well.
         flow.stage_master("QmOther", 1, Secret::new([7u8; 32]), &StageToken([1; 16]))
             .unwrap();
-        flow.forget_master("QmOther", 0).unwrap();
+        forget(&flow, "QmOther").unwrap();
         drop_epoch_entry(dir.path(), "QmOther");
         assert!(vault.custody_epoch("QmOther").is_err());
         assert!(flow.promote_master("QmOther", 1).is_err());
@@ -2953,7 +3272,10 @@ mod tests {
             Forgot::Kept(1)
         );
         vault.recover_custody_epoch("QmOther").unwrap();
-        assert_eq!(flow.promote_master("QmOther", 1).unwrap(), Stored::Stored);
+        assert!(matches!(
+            flow.promote_master("QmOther", 1).unwrap(),
+            Stored::Stored { .. }
+        ));
     }
 
     /// The epoch never wraps back to a value read before.
@@ -3013,7 +3335,10 @@ mod tests {
         let vault = file_vault(dir.path());
         let flow = vault.unlocking(pass("a passphrase of length"));
         assert_eq!(vault.custody_epoch("QmB").unwrap(), staged);
-        assert_eq!(flow.promote_master("QmB", 0).unwrap(), Stored::Stored);
+        assert!(matches!(
+            flow.promote_master("QmB", 0).unwrap(),
+            Stored::Stored { .. }
+        ));
         assert_eq!(vault.custody_epoch("QmB").unwrap(), staged + 1);
         signs_as(&vault, "QmB", [6u8; 32]);
         signs_as(&vault, "QmA", [7u8; 32]);
@@ -3033,9 +3358,15 @@ mod tests {
             .unwrap();
         flow.stage_master("QmB", 0, Secret::new([6u8; 32]), &StageToken([2; 16]))
             .unwrap();
-        assert_eq!(flow.promote_master("QmB", 0).unwrap(), Stored::Stored);
+        assert!(matches!(
+            flow.promote_master("QmB", 0).unwrap(),
+            Stored::Stored { .. }
+        ));
         flow.store_master("QmA", 0, Secret::new([5u8; 32])).unwrap();
-        assert_eq!(flow.promote_master("QmA", 0).unwrap(), Stored::Stored);
+        assert!(matches!(
+            flow.promote_master("QmA", 0).unwrap(),
+            Stored::Stored { .. }
+        ));
         signs_as(&vault, "QmA", [5u8; 32]);
         signs_as(&vault, "QmB", [6u8; 32]);
         let read = vault.custody_epoch("QmB").unwrap();
@@ -3067,7 +3398,10 @@ mod tests {
             assert_eq!(vault.custody_epoch(second).unwrap(), 0);
             flow.stage_master(second, 1, Secret::new([9u8; 32]), &StageToken([3; 16]))
                 .unwrap();
-            assert_eq!(flow.promote_master(second, 1).unwrap(), Stored::Stored);
+            assert!(matches!(
+                flow.promote_master(second, 1).unwrap(),
+                Stored::Stored { .. }
+            ));
             signs_as(&vault, second, [9u8; 32]);
             signs_as(&vault, first, master(first));
             let read = vault.custody_epoch(second).unwrap();
@@ -3206,7 +3540,7 @@ mod tests {
             assert_eq!(seal::sealed_index(&bytes), Some(0));
             assert!(keychain.all_bytes().is_empty());
             let opens_with = match (stored, signed_passphrase) {
-                (Ok(Stored::Stored), Some(passphrase)) => passphrase,
+                (Ok(Stored::Stored { .. }), Some(passphrase)) => passphrase,
                 (Err(VaultError::Cancelled), None) => "the unsigned build's passphrase",
                 (other, _) => panic!("stored {other:?}"),
             };
@@ -3374,7 +3708,10 @@ mod tests {
             let reader = scope.spawn(move || tx.send(read(reading)).unwrap());
             let early = rx.recv_timeout(std::time::Duration::from_millis(300)).ok();
             gate.wait();
-            assert_eq!(stored.join().unwrap().unwrap(), Stored::Stored);
+            assert!(matches!(
+                stored.join().unwrap().unwrap(),
+                Stored::Stored { .. }
+            ));
             reader.join().unwrap();
             let answered = early.or_else(|| rx.recv().ok()).unwrap();
             (early, answered)

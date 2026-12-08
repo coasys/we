@@ -73,8 +73,8 @@ export interface BaseStore {
   did: Accessor<string>;
   /**
    * An identity a step made on this device and could not publish yet, by its DID; empty when none.
-   * Its master key is kept here and it is published again on the next attempt, so a failed step
-   * that left one changed something.
+   * Its master key is kept here, so a failed step that left one changed something. Nothing
+   * publishes it on its own: `makeIdentity` does.
    */
   unpublished: Accessor<string>;
   /** "On this computer, protected by your device login", or what this device keeps instead. */

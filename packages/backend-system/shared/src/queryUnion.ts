@@ -38,7 +38,9 @@ export interface UnionPart {
  * one kind that cannot answer a count from taking every kind off the list.
  *
  * A live read opens once every entity has answered, then follows any of them. A one-shot
- * read in which some entities fail answers with the rest, and fails only when all of them do.
+ * read in which some entities fail answers with the rest, and fails only when all of them do — or
+ * when one is held back because the rules cannot be read, which a live page says as `unavailable`,
+ * with no rows.
  * `offset` is refused: a page of a union needs `offset + limit` rows from every entity, which is a
  * cost to design for rather than to pay silently.
  */
@@ -56,12 +58,18 @@ export function unionByFanOut(parts: readonly UnionPart[]): EntityClass {
     query(dataset: DatasetHandle, opts: QueryOptions): LiveQuery<Page<unknown>> {
       refuseOffset(opts);
       const lives = parts.map((part) => part.Model.query(dataset, optionsFor(part, opts)));
-      return combineLiveQueries(lives, (pages) => ({
-        results: combine(
-          pages.map((page) => page.results),
-          opts,
-        ),
-      }));
+      return combineLiveQueries(lives, (pages): Page<unknown> => {
+        // A part held back holds the union back: the other parts' rows are not the whole of it.
+        const unavailable = pages.find((page) => page.unavailable)?.unavailable;
+        if (unavailable) return { results: [], unavailable };
+        return {
+          results: combine(
+            pages.map((page) => page.results),
+            opts,
+          ),
+          ...(pages.some((page) => page.hasMore) && { hasMore: true }),
+        };
+      });
     },
 
     async findAll(dataset, opts, ctl) {
@@ -69,8 +77,11 @@ export function unionByFanOut(parts: readonly UnionPart[]): EntityClass {
       const settled = await Promise.allSettled(
         parts.map((part) => part.Model.findAll(dataset, optionsFor(part, opts), ctl)),
       );
-      const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
-      if (failed && settled.every((result) => result.status === 'rejected')) throw failed.reason;
+      const failed = settled.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      // By name: `RulesUnavailable` is declared by `@we/entities`, which depends on this package.
+      const held = failed.find((result) => (result.reason as { name?: unknown } | null)?.name === 'RulesUnavailable');
+      if (held) throw held.reason;
+      if (failed.length && failed.length === settled.length) throw failed[0].reason;
       return combine(
         settled.map((result) => (result.status === 'fulfilled' ? result.value : [])),
         opts,

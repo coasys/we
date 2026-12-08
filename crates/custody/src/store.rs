@@ -124,6 +124,16 @@ pub trait SecretStore: Send + Sync {
     /// how it decides.
     fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError>;
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError>;
+    /// [`get`](SecretStore::get), never asking the person: an item that would need an unlock
+    /// to read answers [`VaultError::Unavailable`] rather than putting up a prompt. For a read
+    /// nobody started (a state read's index of a sealed item), which runs with the custody
+    /// folder's lock held: a prompt there would stall every custody process on this computer
+    /// until the person answers it. A store whose `get` never prompts keeps this default; the
+    /// keychain's items say their index in an attribute ([`tag_of`](SecretStore::tag_of)), so
+    /// no index read gets here for one.
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        self.get(name)
+    }
     /// Whether an item is kept under `name`, without reading it: no unlock, no prompt, and the bytes
     /// never leave the store.
     fn contains(&self, name: &str) -> Result<bool, VaultError>;
@@ -923,6 +933,15 @@ mod secret_service_store {
         }
     }
 
+    /// Two items claim one name and neither holds it (`Holder::Tied`).
+    fn tied() -> VaultError {
+        VaultError::Unavailable(
+            "Secret Service: two items of the same name were made in the same second, and \
+             neither holds it; remove one"
+                .into(),
+        )
+    }
+
     /// The default collection, unlocked: asks the person when it is locked.
     fn unlocked<'a>(
         service: &'a SecretService<'static>,
@@ -1024,16 +1043,28 @@ mod secret_service_store {
                 let item = match holder {
                     Holder::None => return Ok(None),
                     Holder::One(at) => &found[at],
-                    Holder::Tied => {
-                        return Err(VaultError::Unavailable(
-                            "Secret Service: two items of the same name were made in the same \
-                             second, and neither holds it; remove one"
-                                .into(),
-                        ))
-                    }
+                    Holder::Tied => return Err(tied()),
                 };
                 // The holder may be locked: asks the person, within the bound.
                 unlocked_item(item, claim)?;
+                Ok(Some(item.get_secret().map_err(unavailable)?))
+            })
+        }
+
+        /// The item [`get`](SecretStore::get) reads, only when it is unlocked already: a locked
+        /// one is never unlocked here, which would put the keyring's prompt up.
+        fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            let name = name.to_string();
+            self.run(move |service, _| {
+                let (found, holder) = holder(service, &name)?;
+                let item = match holder {
+                    Holder::None => return Ok(None),
+                    Holder::One(at) => &found[at],
+                    Holder::Tied => return Err(tied()),
+                };
+                if item.is_locked().map_err(unavailable)? {
+                    return Err(keyring_locked());
+                }
                 Ok(Some(item.get_secret().map_err(unavailable)?))
             })
         }
@@ -1330,6 +1361,7 @@ mod keychain_store {
     use core_foundation::dictionary::CFDictionary;
     use core_foundation::number::CFNumber;
     use core_foundation::string::{CFString, CFStringRef};
+    use security_framework::access_control::{ProtectionMode, SecAccessControl};
     use security_framework::base::Error;
     use security_framework::passwords::{
         delete_generic_password_options, generic_password, set_generic_password_options,
@@ -1381,6 +1413,19 @@ mod keychain_store {
         }
     }
 
+    /// The access an item is added with: the person's presence to read it, and only on this Mac
+    /// while it is unlocked. `AccessControlOptions` alone leaves the protection at
+    /// `kSecAttrAccessibleWhenUnlocked`, which a backup or Migration Assistant carries to another
+    /// Mac: an uncounted copy of a master key. An item added before this keeps its class until
+    /// it is written again.
+    fn this_device_with_presence() -> Result<SecAccessControl, VaultError> {
+        SecAccessControl::create_with_protection(
+            Some(ProtectionMode::AccessibleWhenUnlockedThisDeviceOnly),
+            AccessControlOptions::USER_PRESENCE.bits(),
+        )
+        .map_err(unavailable)
+    }
+
     /// The one item `name` names: this service, that account, in the data-protection keychain. Every
     /// operation goes through it, because a query without `use_protected_keychain` searches the
     /// legacy file keychain and never finds an item written to the data-protection one.
@@ -1404,7 +1449,7 @@ mod keychain_store {
             // change an item's access control, and the new item must carry it.
             remove(name)?;
             let mut options = item(name);
-            options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
+            options.set_access_control(this_device_with_presence()?);
             set_generic_password_options(bytes, options).map_err(unavailable)
         }
 
@@ -1454,7 +1499,7 @@ mod keychain_store {
         fn put_tagged(&self, name: &str, bytes: &[u8], tag: &ItemTag) -> Result<(), VaultError> {
             remove(name)?;
             let mut options = item(name);
-            options.set_access_control_options(AccessControlOptions::USER_PRESENCE);
+            options.set_access_control(this_device_with_presence()?);
             options.set_comment(&tag_comment(tag));
             set_generic_password_options(bytes, options).map_err(unavailable)
         }
@@ -1463,8 +1508,13 @@ mod keychain_store {
             let (status, comment) = probe(name);
             match status {
                 0 => Ok(comment.as_deref().and_then(comment_tag)),
-                // Kept, but even its attributes need the person: it cannot tell.
-                ERR_SEC_INTERACTION_NOT_ALLOWED | ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+                ERR_SEC_ITEM_NOT_FOUND => Ok(None),
+                // Kept, but even its attributes need the person (the keychain is locked): it
+                // cannot tell, which is not "kept with no tag", as [`Self::contains`] says too.
+                // `None` here would have a caller tell the person to delete the key by hand.
+                ERR_SEC_INTERACTION_NOT_ALLOWED => Err(VaultError::Unavailable(
+                    "the keychain is locked; unlock it and try again".into(),
+                )),
                 code => Err(unavailable(Error::from_code(code))),
             }
         }
@@ -1810,6 +1860,13 @@ impl SecretStore for PlacedStore {
         }
     }
 
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        match self.holder(name)? {
+            Some(side) => side.get_unprompted(name),
+            None => Ok(None),
+        }
+    }
+
     fn contains(&self, name: &str) -> Result<bool, VaultError> {
         Ok(self.holder(name)?.is_some())
     }
@@ -2063,6 +2120,13 @@ impl SecretStore for Reconnecting {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
         match self.reach() {
             Ok(connected) => self.on(&connected, |store| store.get(name)),
+            Err(why) => self.unreached(name, why, None),
+        }
+    }
+
+    fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+        match self.reach() {
+            Ok(connected) => self.on(&connected, |store| store.get_unprompted(name)),
             Err(why) => self.unreached(name, why, None),
         }
     }

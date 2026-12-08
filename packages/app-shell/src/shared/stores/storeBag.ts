@@ -2,7 +2,6 @@ import type { RecordInstance, RendererStores } from '@we/backend-shared';
 
 import type { AccountStore } from './AccountStore';
 import type { AppStore } from './AppStore';
-import type { BotStore } from './BotStore';
 import type { BundleStore } from './BundleStore';
 import type { ClockStore } from './ClockStore';
 import type { DatasetStore } from './DatasetStore';
@@ -85,7 +84,6 @@ export interface Stores extends RendererStores {
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;
   deviceStore: DeviceStore;
-  botStore: BotStore;
   record?: RecordActions;
   /** Neutral identity — the current agent (templates read `$me.did`). Backed by `sessionStore.me`;
    *  typed `unknown` so the seam stays backend-agnostic. Host-specific: not part of the data contract. */

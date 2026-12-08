@@ -20,11 +20,14 @@ import {
   seedQueryDataset,
 } from '@we/backend-conformance';
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { manifestEntries, type ReadSources, resolveRead } from '@we/backend-shared';
+import { type EntityClass, manifestEntries, type ReadSources, resolveRead } from '@we/backend-shared';
+import { RulesUnavailable } from '@we/entities';
+import { createLiveQuery } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
 import { createGraphDataHost } from '../src/shared/graphDataHost';
 import { toEntityShape } from '../src/shared/graphEntityShape';
+import { idsOf } from '../src/shared/graphWatch';
 
 const AGENT = 'did:test:somebody';
 const file = readQueryVectors();
@@ -153,4 +156,119 @@ describe('query vectors, through the graph’s read path', () => {
   for (const vector of file.cases) {
     it(queryVectorTitle(vector), async () => runQueryVector(await throughTheGraph(), file, vector));
   }
+});
+
+/*
+  A judged read whose rules are lost answers its live view with an empty page that says why. Taken as
+  an answer, the graph's nodes went as if deleted, with nothing said; through a union, the parts
+  still readable were drawn as the whole. Handed on with no rows, the engine reads again, and that
+  read's rejection is what drops the nodes and reaches the status strip.
+*/
+describe('a graph read whose rows are held back', () => {
+  function judged(rows: { id: string }[]) {
+    const listeners = new Set<() => void>();
+    let held: Error | undefined;
+    const Model: EntityClass = {
+      query: () =>
+        createLiveQuery({
+          read: () => (held ? { results: [], unavailable: held } : { results: rows }),
+          watch: (changed) => {
+            listeners.add(changed);
+            return () => void listeners.delete(changed);
+          },
+        }),
+      findAll: () => (held ? Promise.reject(held) : Promise.resolve(rows)),
+    };
+    const judge = (error: Error | undefined) => {
+      held = error;
+      for (const changed of listeners) changed();
+    };
+    return { Model, judge, watching: () => listeners.size };
+  }
+
+  const open: EntityClass = {
+    query: judged([{ id: 't1' }]).Model.query,
+    findAll: () => Promise.resolve([{ id: 't1' }]),
+  };
+
+  const { $queryAdapter } = createInMemoryBackendPorts(
+    { selfId: () => AGENT },
+    { agent: { id: AGENT, unlocked: true }, datasets: [], entities: { version: '1', entities: {} } },
+  ).dataBindings({
+    currentDataset: () => null,
+    currentDatasetEntities: () => [],
+    profiles: () => [],
+    fetchProfile: () => {},
+  } as never);
+
+  function graph(event: EntityClass) {
+    const sources: ReadSources = {
+      adapter: $queryAdapter,
+      model: (name) => (name === 'Task' ? open : event),
+      union: () => undefined,
+      relations: () => new Set(),
+    };
+    return createGraphDataHost({ sources: () => sources, handle: () => ({}) as never });
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+  describe.each([
+    ['one entity', 'Event', ['e1']],
+    ['a union with a readable part', ['Event', 'Task'], ['e1', 't1']],
+  ])('over %s', (_what, entity, all) => {
+    it.each(['watch', 'watchRead'] as const)('says why through `%s`, and recovers on that watch', async (path) => {
+      const event = judged([{ id: 'e1' }]);
+      const host = graph(event.Model);
+      const request = { entity };
+      const changes: (string[] | undefined)[] = [];
+      const onChange = (rows?: readonly Record<string, unknown>[]) => void changes.push(rows && idsOf(rows).sort());
+      let stop: () => void;
+      if (path === 'watch') {
+        await host.query(request);
+        stop = host.watch(request, onChange);
+      } else {
+        const read = host.watchRead(request, onChange);
+        stop = read.stop;
+        await read.rows;
+      }
+      await settle();
+
+      const lost = new RulesUnavailable();
+      event.judge(lost);
+      await settle();
+      // No rows: neither an empty answer nor the readable part's, and said once.
+      expect(changes).toEqual([undefined]);
+      await expect(host.query(request)).rejects.toBe(lost);
+      expect(event.watching()).toBe(1);
+
+      event.judge(undefined);
+      await settle();
+      expect(changes).toEqual([undefined, all]);
+      stop();
+    });
+
+    it('refuses a first read through a watch', async () => {
+      const event = judged([{ id: 'e1' }]);
+      const lost = new RulesUnavailable();
+      event.judge(lost);
+      const read = graph(event.Model).watchRead({ entity }, () => undefined);
+
+      await expect(read.rows).rejects.toBe(lost);
+      read.stop();
+    });
+  });
+
+  it('reports rules lost between an empty read and its watch', async () => {
+    const event = judged([]);
+    const host = graph(event.Model);
+    await host.query({ entity: 'Event' });
+    event.judge(new RulesUnavailable());
+    const changes: unknown[] = [];
+    const stop = host.watch({ entity: 'Event' }, (rows) => void changes.push(rows));
+    await settle();
+
+    expect(changes).toEqual([undefined]);
+    stop();
+  });
 });

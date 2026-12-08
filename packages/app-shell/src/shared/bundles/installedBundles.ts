@@ -30,7 +30,7 @@ export interface InstalledBundle {
   /** An install from before a bundle could bring several themes. Read with {@link installedThemes}. */
   theme?: string;
   /** Sections, by id — what setting up a space switches on. */
-  sections: string[];
+  views: string[];
   /** Kept whole: a space set up later needs the definitions, and the file is gone by then. */
   recordTypes: BundleRecordType[];
   /** Kept whole for the same reason. Absent on an install from before a bundle could bring them. */
@@ -86,9 +86,9 @@ export function installedEntry(
     from: 'file',
     at: meta.at,
     ...(pieces.app ? { app: pieces.app.id } : {}),
-    templates: [...pieces.shells, ...pieces.sections, ...pieces.pages].map((template) => template.id),
+    templates: [...pieces.spaceTemplates, ...pieces.views, ...pieces.pages].map((template) => template.id),
     ...(pieces.themes.length ? { themes: pieces.themes.map((theme) => theme.id) } : {}),
-    sections: pieces.sections.map((section) => section.id),
+    views: pieces.views.map((view) => view.id),
     recordTypes: pieces.recordTypes,
     ...(pieces.workflows.length ? { workflows: pieces.workflows } : {}),
     ...(Object.keys(pieces.operations).length ? { operations: pieces.operations } : {}),

@@ -57,7 +57,7 @@ describe('errorReason', () => {
 
 describe('errorMessage', () => {
   it('names the installed version and the one WE needs, and links to the WebView in the Play Store', () => {
-    const message = errorMessage(errorReason(WEBVIEW_83));
+    const message = errorMessage(errorReason(WEBVIEW_83), 'Coasys');
     expect(message.title).toBe('Update Android System WebView');
     expect(message.paragraphs.join(' ')).toContain('version 83');
     expect(message.paragraphs.join(' ')).toContain(`version ${MIN_WEBVIEW_MAJOR} or newer`);
@@ -65,7 +65,7 @@ describe('errorMessage', () => {
   });
 
   it('offers to load WE again when the WebView is new enough', () => {
-    const message = errorMessage(errorReason(WEBVIEW_124));
+    const message = errorMessage(errorReason(WEBVIEW_124), 'Coasys');
     expect(message.title).toBe('Coasys didn’t load');
     expect(message.action).toEqual({ label: 'Try again', href: '/' });
   });
@@ -75,10 +75,5 @@ describe('capacitor.config', () => {
   it('holds Capacitor to the same floor, and opens the same page below it', () => {
     expect(config.android?.minWebViewVersion).toBe(MIN_WEBVIEW_MAJOR);
     expect(config.server?.errorPath).toBe(ERROR_PAGE_PATH);
-  });
-
-  it('keeps the app id and name', () => {
-    expect(config.appId).toBe('org.coasys.app');
-    expect(config.appName).toBe('Coasys');
   });
 });

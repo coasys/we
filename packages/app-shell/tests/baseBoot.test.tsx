@@ -177,8 +177,8 @@ describe('deploymentBase', () => {
     version: '1',
     name: 'Test app',
     icon: '',
-    shells: [],
-    sections: [],
+    spaceTemplates: [],
+    views: [],
     pages: [],
     themes: [],
     recordTypes: [],
@@ -281,6 +281,10 @@ describe('BaseBoot', () => {
       requests: [],
       masterWaiting: false,
       encMismatch: false,
+      anotherCopy: false,
+      pending: null,
+      unsent: false,
+      masterLeft: false,
     };
     let state = empty;
     let store!: BaseStore;
@@ -306,6 +310,9 @@ describe('BaseBoot', () => {
     expect(await store.makeIdentity()).toBe('failed');
     await until(() => screen.queryByText(/Couldn’t publish your identity/) !== null);
     expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+    // Nothing publishes it on its own, so the screen names the step that does and promises no other.
+    expect(screen.getByText(/To publish it, choose Create new identity/)).toBeTruthy();
+    expect(screen.queryByText(/tries again/)).toBeNull();
   });
 
   /*
@@ -327,6 +334,10 @@ describe('BaseBoot', () => {
         requests: [],
         masterWaiting: false,
         encMismatch: false,
+        anotherCopy: false,
+        pending: null,
+        unsent: false,
+        masterLeft: false,
       }),
       readAgent: async () => agent,
       local: connector(async () => ({ client: {}, ports: {} }) as never),
@@ -388,6 +399,10 @@ describe('BaseBoot', () => {
       requests: [],
       masterWaiting: false,
       encMismatch: false,
+      anotherCopy: false,
+      pending: null,
+      unsent: false,
+      masterLeft: false,
     };
     let store!: BaseStore;
     const host: BaseHost = {

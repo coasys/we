@@ -22,14 +22,16 @@ import { templateBag, templateSurface } from '@shared/registries/templateBag';
 import { onTemplatePanelsChanged, templatePanels } from '@shared/registries/templatePanels';
 import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
 import { templateScope } from '@solid/registries/templateScope';
-import { EDIT_SURFACE_ATTR } from '@we/schema-shared';
+import { EDIT_SURFACE_ATTR, expandViewSlots } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
-import { createMemo, createSignal, onCleanup } from 'solid-js';
+import { createMemo, createSignal, onCleanup, useContext } from 'solid-js';
 
-import { useStore } from '../stores/useStore';
+import { StoreRegistryContext, useStore } from '../stores/useStore';
 
 export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; dock?: string; instance?: string }) {
   const layoutStore = useStore('layoutStore');
+  // Only for view slots, which a panel drawn outside a space (a test's, the app's) has none of.
+  const spaceStore = useContext(StoreRegistryContext)?.spaceStore;
   // The declaration is a plain array behind a change channel, so a signal is what makes reading it
   // reactive — the same shape `LayoutStore` uses to follow the same registry.
   const [version, setVersion] = createSignal(0);
@@ -61,7 +63,8 @@ export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; 
     if (!found?.node) return undefined;
     // `$part` is expanded here rather than by the renderer, the same way `$slot` is — see
     // `moduleParts.ts`. A panel is the first place an interface reaches for a module's pieces.
-    const expanded = resolveParts(found.node);
+    // A panel may hold a view slot (an inspector), expanded before its parts — see `viewSlots.ts`.
+    const expanded = resolveParts(expandViewSlots(found.node, spaceStore?.slotViewPool?.() ?? []));
     return Array.isArray(expanded) ? expanded[0] : expanded;
   });
 

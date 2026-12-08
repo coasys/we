@@ -692,7 +692,8 @@ fn the_phone_answers_a_request_behind_the_prompt() {
     phone.identity.take_master(false).unwrap().unwrap();
 
     // The laptop forgets its key and asks for one.
-    laptop.vault.forget_master(&scid(&did), 0).unwrap();
+    let epoch = laptop.vault.custody_epoch(&scid(&did)).unwrap();
+    laptop.vault.forget_master_at(&scid(&did), epoch).unwrap();
     let id = world.on(ask_for_master(&laptop.exec, None)).unwrap();
 
     let listed = phone.identity.requests().unwrap();

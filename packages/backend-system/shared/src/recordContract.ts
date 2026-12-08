@@ -299,6 +299,11 @@ export interface TypedEntityQuery<T extends RecordInstance> {
    * unasked differs between backends, so a read that needs `author` or `createdAt` says so.
    */
   properties?: (PropertyKeysOf<T> | 'author' | 'createdAt' | 'updatedAt')[];
+  /**
+   * Fields whose links are read along, each row then carrying them under `__links` with the author of
+   * every link, oldest first. For a read that judges who wrote a value, not only what it is.
+   */
+  links?: PropertyKeysOf<T>[];
   limit?: number;
   offset?: number;
   count?: boolean;

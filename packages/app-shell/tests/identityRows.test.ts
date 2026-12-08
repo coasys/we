@@ -92,141 +92,54 @@ describe('deviceRows', () => {
     expect(rows.map((r) => r.icon)).toEqual(['laptop', 'key', 'key']);
   });
 
-  it('lists no bot key as a device, whatever the private record says, and counts only devices', () => {
-    const NOW = 1_750_000_000;
-    const bot = (keyId: string, expires: number, revokedSeq: number | null = null) => ({
-      keyId,
-      sign: 'z',
-      author: 'did:key:z',
-      thisDevice: false,
-      addedSeq: Number(keyId.slice(1)),
-      unlinkedSeq: null,
-      revokedSeq,
-      bot: { can: ['read'], expires },
-      expires,
-    });
+  it('lists a bot key as a device marked as a bot, by the key log alone, to unlink or revoke like any', () => {
+    const key = { sign: 'z', author: 'did:key:z', thisDevice: false, unlinkedSeq: null, revokedSeq: null };
     const rows = deviceRows(
       [
-        {
-          keyId: 'd1',
-          sign: 'z',
-          author: 'did:key:z',
-          thisDevice: true,
-          addedSeq: 0,
-          unlinkedSeq: null,
-          revokedSeq: null,
-          bot: null,
-          expires: null,
-        },
-        // A bot whose key is valid, one whose key has ended, and one revoked: Bots manages each.
-        bot('d2', NOW + 1000),
-        bot('d3', NOW - 1000),
-        bot('d4', NOW + 1000, 5),
-        // The record calls this one a bot; the key log does not, so it is a device.
-        {
-          keyId: 'd6',
-          sign: 'z',
-          author: 'did:key:z',
-          thisDevice: false,
-          addedSeq: 6,
-          unlinkedSeq: null,
-          revokedSeq: null,
-          bot: null,
-          expires: null,
-        },
+        { ...key, keyId: 'd2', addedSeq: 1, bot: true },
+        // The record calls this one a bot; the key log does not, so it is not marked.
+        { ...key, keyId: 'd3', addedSeq: 2, bot: false },
       ],
       [
         { keyId: 'd2', name: 'Helper', kind: 'desktop-app', holdsMaster: 'no' },
-        { keyId: 'd6', name: 'Box', kind: 'bot', holdsMaster: 'no' },
+        { keyId: 'd3', name: 'Box', kind: 'bot', holdsMaster: 'no' },
       ],
-      [],
-      null,
-      NOW,
     );
-    expect(rows.map((r) => [r.keyId, r.label, r.status, r.valid])).toEqual([
-      ['d1', 'This computer', 'Active', true],
-      ['d6', 'Box', 'Active', true],
+    expect(rows.map((r) => [r.label, r.bot, r.canUnlink, r.canRevoke])).toEqual([
+      ['Helper', true, true, true],
+      ['Box', false, true, true],
     ]);
-  });
-
-  it('says a key whose end has passed is expired, not valid', () => {
-    const NOW = 1_750_000_000;
-    const rows = deviceRows(
-      [
-        {
-          keyId: 'd1',
-          sign: 'z',
-          author: 'did:key:z',
-          thisDevice: true,
-          addedSeq: 0,
-          unlinkedSeq: null,
-          revokedSeq: null,
-          bot: null,
-          expires: null,
-        },
-        {
-          keyId: 'd2',
-          sign: 'z',
-          author: 'did:key:z',
-          thisDevice: false,
-          addedSeq: 1,
-          unlinkedSeq: null,
-          revokedSeq: null,
-          bot: null,
-          expires: NOW - 60,
-        },
-        {
-          keyId: 'd3',
-          sign: 'z',
-          author: 'did:key:z',
-          thisDevice: false,
-          addedSeq: 2,
-          unlinkedSeq: null,
-          revokedSeq: null,
-          bot: null,
-          expires: NOW + 60,
-        },
-      ],
-      [],
-      [],
-      null,
-      NOW,
-    );
-    expect(rows.map((r) => [r.keyId, r.valid, r.revoked])).toEqual([
-      ['d1', true, false],
-      ['d3', true, false],
-      ['d2', false, false],
-    ]);
-    expect(rows[2].status).toMatch(/^Expired on /);
-    expect(rows[1].status).toBe('Active');
-    // Ending it for good in the key log is still offered: an end can be the log's to move.
-    expect(rows[2].canRevoke).toBe(true);
+    expect(rows.map((r) => r.icon)).toEqual(['robot', 'key']);
   });
 
   it('reads a device Active, Unlinked or Revoked, and lets an unlinked one be revoked but not unlinked again', () => {
-    const key = (keyId: string, addedSeq: number, unlinkedSeq: number | null, revokedSeq: number | null) => ({
-      keyId,
-      sign: 'z',
-      author: 'did:key:z',
-      thisDevice: keyId === 'd1',
-      addedSeq,
-      unlinkedSeq,
-      revokedSeq,
-      bot: null,
-      expires: null,
-    });
     const rows = deviceRows([
-      key('d1', 0, null, null),
-      key('d2', 1, 3, null),
-      key('d3', 2, 4, 5),
-      key('d4', 6, null, null),
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      { keyId: 'd2', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 1, unlinkedSeq: 3, revokedSeq: null },
+      { keyId: 'd3', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 2, unlinkedSeq: 4, revokedSeq: 5 },
+      {
+        keyId: 'd4',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: false,
+        addedSeq: 6,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
     ]);
-    expect(rows.map((r) => [r.keyId, r.status, r.valid, r.unlinked, r.revoked, r.canUnlink, r.canRevoke])).toEqual([
-      // This computer can unlink itself (#430); it can never revoke itself.
-      ['d1', 'Active', true, false, false, true, false],
-      ['d4', 'Active', true, false, false, true, true],
-      ['d2', 'Unlinked', false, true, false, false, true],
-      ['d3', 'Revoked', false, true, true, false, false],
+    expect(rows.map((r) => [r.keyId, r.status, r.unlinked, r.revoked, r.canUnlink, r.canRevoke])).toEqual([
+      ['d1', 'Active', false, false, true, false],
+      ['d4', 'Active', false, false, true, true],
+      ['d2', 'Unlinked', true, false, false, true],
+      ['d3', 'Revoked', true, true, false, false],
     ]);
   });
 
@@ -451,6 +364,10 @@ describe('this device, on a phone and on a desktop', () => {
     masterWaiting: false,
     thisDevice,
     encMismatch: false,
+    anotherCopy: false,
+    pending: null,
+    unsent: false,
+    masterLeft: false,
   });
   // The backend is the laptop's (d1), and marks d1 as its own; the phone is d2.
   const keys = [
@@ -478,26 +395,25 @@ describe('this device, on a phone and on a desktop', () => {
     { keyId: 'd1', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'no' as const },
     { keyId: 'd3', name: 'Box', kind: 'server', holdsMaster: 'no' as const },
   ];
-  const NOW = 1_800_000_000;
 
   it('a desktop names nothing of its own, and the backend’s key stays this computer', () => {
     expect(custodyDevice(custody(null))).toBeNull();
     expect(custodyDevice(custody(undefined))).toBeNull();
     expect(custodyDevice(null)).toBeNull();
-    const rows = deviceRows(keys, names, [], null, NOW, custodyDevice(custody(null)));
+    const rows = deviceRows(keys, names, [], null, custodyDevice(custody(null)));
     expect(rows.map((r) => [r.keyId, r.label, r.subtitle, r.icon, r.thisDevice, r.canRevoke])).toEqual([
       ['d1', 'Laptop', 'This computer · added at #0', 'laptop', true, false],
       ['d2', 'Unnamed device', 'added at #1', 'key', false, true],
       ['d3', 'Box', 'added at #2', 'hard-drives', false, true],
     ]);
     // And exactly as before there was a custody device at all.
-    expect(rows).toEqual(deviceRows(keys, names, [], null, NOW));
+    expect(rows).toEqual(deviceRows(keys, names, [], null));
   });
 
   it('a phone is this device, and the computer it reaches is one more device', () => {
     const here = custodyDevice(custody({ keyId: 'd2', kind: 'phone-app', form: 'phone' }));
     expect(here).toEqual({ keyId: 'd2', label: 'This phone', icon: 'device-mobile' });
-    const rows = deviceRows(keys, names, [], null, NOW, here);
+    const rows = deviceRows(keys, names, [], null, here);
     expect(rows.map((r) => [r.keyId, r.label, r.subtitle, r.icon, r.thisDevice, r.canRevoke])).toEqual([
       ['d2', 'This phone', 'added at #1', 'device-mobile', true, false],
       // The laptop: its name and kind, and no mark of this device.
@@ -510,7 +426,6 @@ describe('this device, on a phone and on a desktop', () => {
       [...names, { keyId: 'd2', name: 'Pixel', kind: 'phone-app', holdsMaster: 'yes' as const }],
       [],
       null,
-      NOW,
       here,
     );
     expect(named[0]).toMatchObject({ keyId: 'd2', label: 'Pixel', subtitle: 'This phone · added at #1' });
@@ -518,7 +433,7 @@ describe('this device, on a phone and on a desktop', () => {
 
   it('a phone the log does not list yet marks no key as this device', () => {
     const here = custodyDevice(custody({ keyId: null, kind: 'phone-app', form: 'phone' }));
-    const rows = deviceRows(keys, names, [], null, NOW, here);
+    const rows = deviceRows(keys, names, [], null, here);
     expect(rows.every((r) => !r.thisDevice)).toBe(true);
     expect(rows.map((r) => r.label)).toEqual(['Laptop', 'Unnamed device', 'Box']);
   });
@@ -572,7 +487,7 @@ describe('this device, on a phone and on a desktop', () => {
     const unnamed = [{ keyId: 'd1', name: 'Linux computer', kind: 'desktop-app', holdsMaster: 'yes' as const }];
     const desktop = custodyDevice(custody(null));
     expect(servingDevice(keys, unnamed, desktop).label).toBe('This computer');
-    expect(deviceRows(keys, unnamed, [], null, NOW, desktop)[0]).toMatchObject({
+    expect(deviceRows(keys, unnamed, [], null, desktop)[0]).toMatchObject({
       keyId: 'd1',
       label: 'Linux computer',
       subtitle: 'This computer · added at #0',
@@ -583,7 +498,7 @@ describe('this device, on a phone and on a desktop', () => {
       subtitle: 'Your host · In use',
       icon: 'laptop',
     });
-    const host = deviceRows(keys, unnamed, [], null, NOW, phone).find((r) => r.keyId === 'd1');
+    const host = deviceRows(keys, unnamed, [], null, phone).find((r) => r.keyId === 'd1');
     expect(host).toMatchObject({ label: 'Linux computer', subtitle: 'added at #0' });
   });
 });

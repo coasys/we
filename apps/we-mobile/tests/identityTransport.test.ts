@@ -315,12 +315,14 @@ describe('adding a device by the code it shows', () => {
       hint: 'Desktop',
       canKeep: true,
       ownName: false,
+      bot: false,
     });
     expect(await transport.step({ kind: 'confirm', name: 'Office', keepMaster: true })).toEqual({
       screen: 'linked',
       seq: 4,
       masterSent: true,
       note: null,
+      bot: false,
     });
     expect(calls.find(([m]) => m === 'linkConfirm')?.[1]).toEqual({ link: 'L1', name: 'Office', keepMaster: true });
     await transport.finish();

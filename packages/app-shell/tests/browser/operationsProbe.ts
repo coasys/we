@@ -213,7 +213,7 @@ async function mountDefaults(): Promise<ProbeIds> {
         canAdminister: true,
         modules: [],
         views: [],
-        usesSections: true,
+        usesViews: true,
         templateOverride: '',
         themeOverride: '',
       })),

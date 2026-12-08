@@ -17,7 +17,6 @@ const alias = { '@shared': r('./src/shared'), '@solid': r('./src/frameworks/soli
 const STORE_TESTS = [
   'tests/accountStore.test.ts',
   'tests/appStore.test.ts',
-  'tests/botStore.test.ts',
   'tests/canvasHistory.test.ts',
   'tests/chatStoreOpen.test.ts',
   'tests/clockStore.test.ts',
@@ -41,6 +40,7 @@ const STORE_TESTS = [
   'tests/personAuthors.test.ts',
   'tests/profileIndex.test.ts',
   'tests/profileStore.test.ts',
+  'tests/readJudgement.test.ts',
   'tests/recordCanvas.test.ts',
   'tests/recordConnections.test.ts',
   'tests/recordDrops.test.ts',

@@ -123,3 +123,58 @@ describe('personOf this device and the identity status', () => {
     expect(await createAd4mPersonPort(stub).personOf(DESKTOP)).toBe(DESKTOP);
   });
 });
+
+describe('createAd4mPersonPort.isBot', () => {
+  const BOT_KEY = 'did:key:z6MkBot';
+  /** The person's document lists the laptop as `d1` and the bot as `d2`, marked. */
+  const resolve = vi.fn(async (did: string) => ({
+    didDocument: {
+      id: PERSON,
+      verificationMethod: [
+        { id: '#d1', type: 'Multikey' },
+        { id: '#d2', type: 'Multikey', 'coasys:bot': true },
+      ],
+    },
+    didResolutionMetadata: { 'coasys:keyId': did === BOT_KEY ? 'd2' : 'd1', 'coasys:keyValid': true },
+  }));
+
+  it('says a key the person’s log lists with a bot mark is a bot’s, and a device key is not', async () => {
+    const persons = createAd4mPersonPort({ identity: { resolve } });
+    expect(await persons.isBot(BOT_KEY)).toBe(true);
+    expect(await persons.isBot(LAPTOP)).toBe(false);
+    expect(await persons.personOf(BOT_KEY)).toBe(PERSON);
+  });
+
+  it('says a key no log lists, and anything that is not a device key, is not a bot’s', async () => {
+    const persons = createAd4mPersonPort({ identity: { resolve: resolverFor({}) } });
+    expect(await persons.isBot(LONER)).toBe(false);
+    expect(await persons.isBot(PERSON)).toBe(false);
+  });
+
+  it('does not say a key is not a bot’s when the lookup failed: it rejects, and answers once the lookup succeeds', async () => {
+    let now = 0;
+    const lookup = vi.fn(resolve).mockRejectedValueOnce(new Error('store unreachable'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const persons = createAd4mPersonPort({ identity: { resolve: lookup } }, () => now);
+
+    await expect(persons.isBot(BOT_KEY)).rejects.toThrow(/could not be looked up/);
+    // Within the miss window the failure is remembered, not answered as a definite no.
+    await expect(persons.isBot(BOT_KEY)).rejects.toThrow(/could not be looked up/);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    // `personOf` still answers the key itself, as it always has for a key nothing lists.
+    expect(await persons.personOf(BOT_KEY)).toBe(BOT_KEY);
+
+    now = MISS_TTL_MS;
+    expect(await persons.isBot(BOT_KEY)).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('answers an executor with no identity RPC as a definite no', async () => {
+    const resolveMissing = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('Unknown type: identity.resolve'), { status: 404 }));
+    const persons = createAd4mPersonPort({ identity: { resolve: resolveMissing } });
+    expect(await persons.isBot(BOT_KEY)).toBe(false);
+    resetMissingExecutorMethods();
+  });
+});

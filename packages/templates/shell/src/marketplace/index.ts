@@ -9,7 +9,7 @@ import { viewsRoute } from './routes/ViewsRoute';
 
 const tabs = [
   { key: 'templates', label: 'Templates', path: '/templates' },
-  { key: 'views', label: 'Sections', path: '/views' },
+  { key: 'views', label: 'Views', path: '/views' },
   { key: 'themes', label: 'Themes', path: '/themes' },
   { key: 'blocks', label: 'Blocks', path: '/blocks' },
   { key: 'components', label: 'Components', path: '/components' },

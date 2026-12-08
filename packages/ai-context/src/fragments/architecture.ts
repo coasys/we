@@ -200,7 +200,7 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
 - AD4M wiring (query adapter, SDNA install, agent identity) → \`packages/backend-system/ad4m/src/\`.
 - The feature-module contract → \`packages/module-system/shared/src/module.ts\`; a module → \`packages/module-system/<id>/\`.
 - Data models (Space, blocks) → \`packages/entities/src/\` (see packages/entities/CONVENTIONS.md).
-- A space's sections (views) → \`packages/templates/views/\`; how they resolve →
+- A space's views → \`packages/templates/views/\`; how they resolve →
   \`packages/app-shell/src/shared/viewResolution.ts\` (see docs/architecture/views.md).
 - Graph engine (expanders, layouts, expansion state) → \`packages/graph-system/\` (see its README);
   its data binding lives at \`packages/app-shell/src/frameworks/solid/components/GraphHost.tsx\`, and its reads go
@@ -226,16 +226,16 @@ see docs/architecture/codebase-map.md.
 For how reusable template fragments work and where they are going, see
 docs/architecture/template-fragments.md.
 
-**A template is one of three things.** A *shell* owns a space's chrome, arrangement and route table;
-a *view* renders one section inside one; an *app* is WE's own chrome around every space — the
+**A template is one of three things.** A *space template* owns a space's chrome, arrangement and
+route table; a *view* is one swappable part inside one; an *app* is WE's own chrome around every space — the
 sidebar and the module rail placed as host parts (\`{ type: '$part', props: { id: 'host.sidebar' } }\`)
 beside nodes of its own, with the bands that chrome holds declared in \`meta.frame\` (and how its
 window edges frame the panels docked there in \`meta.edges\`). An app is
 chosen by the agent, never applied as a space's template, and only an app may place a host part.
-\`meta.role\` says which, and absent means shell. A shell
-marks where its sections go with \`{ path: '$views' }\` and the host expands that per space, from
+\`meta.role\` says which (\`'space'\`, \`'view'\`, \`'app'\`), and absent means a space template. A space
+template marks where its views go with \`{ path: '$views' }\` and the host expands that per space, from
 \`Space.enabledViews\` (the community's list, and its order) minus \`SpacePreference.hiddenViews\`
-(each agent's own). Do **not** hardcode a space's sections as routes, and do not write a nav strip
+(each agent's own). Do **not** hardcode a space's views as routes, and do not write a nav strip
 from a literal array — read \`navigation.viewNav\`, which is the same resolved list the routes are
 built from. See docs/architecture/views.md.
 
@@ -261,8 +261,9 @@ adapter, and where backends differ they say so in \`WorkflowPort.capabilities\`.
 that are read back out of the stored definition, never stored themselves.
 
 **Before changing who may write what, read docs/architecture/space-policy.md.** A space's policy is an
-allow-list held in the space as versioned \`Policy\` records, and every write is judged by it at one
-point: the write check in \`@we/entities\`, which every backend asks from its own write path. Never add a
+allow-list held in the space as versioned \`Policy\` records. Every write WE makes is judged by it at one
+point, the write check in \`@we/entities\`, and every record is judged again where it is read, by the
+read check there, since a bot writes straight to the backend; every backend asks both. Never add a
 permission check in a store or a template instead — a caller that forgets is a way round every rule.
 \`can()\` lets a template decide what to offer; the write is judged again when it is made.
 `;

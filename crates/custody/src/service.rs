@@ -6,7 +6,7 @@
 //! of it: only how the step ended, and [`CustodyPublic`].
 //!
 //! The flows are the identity client's (`create`, `link`, `master`, `requests`, `unlink`, `revoke`, and the
-//! private record); the executor is reached over its WebSocket RPC with the admin credential
+//! private record); the executor is reached over its WebSocket RPC with the custody credential
 //! ([`ExecutorAddress`]), never in process, so moving the executor into a child process later
 //! changes nothing here.
 //!
@@ -15,9 +15,15 @@
 //!
 //! A state read asks the vault's plain reads on a separate thread ([`keychain_call`]), one call at a
 //! time, so an unlock prompt does not stop the custody task: a flow still answers Cancel and the
-//! claim's deadline while the read waits. A flow's own unlock, and the master key a read takes while
-//! it unlocks, still call the vault on the custody task: the identity client's vault is synchronous
-//! and its futures are not `Send`. Those calls happen between screens, not while a claim is awaited.
+//! claim's deadline while the read waits. A flow's own unlock still calls the vault on the custody
+//! task: the identity client's vault is synchronous and its futures are not `Send`. Those calls
+//! happen between screens, not while a claim is awaited.
+//!
+//! A state read publishes and pushes nothing, and takes no master key that waits: publishing a
+//! pending identity, sending a master key again and taking a waiting one are steps the person
+//! starts ([`IdentityStep`]). Its one change to the keys is after a rotation, bringing the kept
+//! master key up to the log ([`refresh_stale`]). The one change the main window asks for outside a
+//! step is [`CustodyHandle::forget_unlinked`].
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,8 +33,8 @@ use ad4m_identity_client::executor::IdentityStatus;
 use ad4m_identity_client::flows::create::{resume, CreateFlow, CreateScreen, Created};
 use ad4m_identity_client::flows::link::{Claimed, LinkFlow};
 use ad4m_identity_client::flows::master::{
-    complete_pending_mark, hold_mark, refresh_master, remove_master, retry_pushes, take_master,
-    Refreshed, Taken,
+    complete_pending_mark, complete_taken, hold_mark, refresh_master, remove_master, retry_pushes,
+    take_master, Refreshed, Taken,
 };
 use ad4m_identity_client::flows::requests::{self, Answered};
 use ad4m_identity_client::flows::restore::RestoreFlow;
@@ -46,7 +52,7 @@ use ad4m_identity_client::{
 use ad4m_identity_core::link::{DeviceString, OfferKind, CONFIRM_GRACE_S, OFFER_TTL_S};
 use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster as Holds, Place};
 use ad4m_identity_core::words::{self, Words};
-use ad4m_identity_core::{BotScope, Event, Op, BOT_ACTIONS};
+use ad4m_identity_core::{Event, Op};
 use ad4m_ldk::identity::{DeviceRequest, DeviceRequestBody};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -54,6 +60,7 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use zeroize::Zeroizing;
 
 use crate::enc::CustodyEncKey;
+use crate::pending::Leaving;
 use crate::seal::{self, PassphraseProblem};
 use crate::vault::{DesktopVault, Unlocking};
 
@@ -113,6 +120,8 @@ pub enum IdentityStep {
     ShowCode,
     /// Takes the master key waiting in this device's inbox.
     TakeMaster,
+    /// Send again the master key whose delivery to another device did not go through.
+    RetrySend,
     /// Asks a device that holds the master key to send it here (a `send-master` request).
     AskMaster,
     /// The holder answers a waiting request of another device.
@@ -143,9 +152,8 @@ pub enum IdentityStep {
     /// Forgets this computer's copy of the master key ("Remove master key from this computer?",
     /// on sign out). Refused while it is the only copy.
     RemoveMaster,
-    /// The holder adds a bot: picks what its key may ever do and until when, opens a bot offer
-    /// for the executor that runs the bot to claim (`bot.createAgent`), and confirms the match
-    /// code. The key joins the log with the bot mark and that scope; it never speaks for the person.
+    /// The holder adds a bot: [`IdentityStep::AddDevice`] with a bot offer, which the bot's
+    /// executor claims. Its key joins the log with the bot mark.
     AddBot,
 }
 
@@ -184,12 +192,14 @@ pub enum Screen {
         #[serde(rename = "keyId")]
         key_id: String,
     },
-    /// The offer link to give the new device, and its QR code as SVG.
+    /// The offer link to give the new device, and its QR code as SVG. `bot`, here and on the two
+    /// screens after it: the offer adds a bot.
     Offer {
         link: String,
         #[serde(rename = "qrSvg")]
         qr_svg: String,
         expires: u64,
+        bot: bool,
     },
     /// Both devices show this code; the person confirms here when they match, naming the new
     /// device. `can_keep`: it may keep the master key, so the choice is offered. `own_name`: the
@@ -201,6 +211,7 @@ pub enum Screen {
         can_keep: bool,
         #[serde(rename = "ownName")]
         own_name: bool,
+        bot: bool,
     },
     /// The device was added (`add` published). `master_sent`: the master key is in its inbox.
     /// `note`: what did not happen yet (the master key, the device's name), in words.
@@ -209,6 +220,7 @@ pub enum Screen {
         #[serde(rename = "masterSent")]
         master_sent: bool,
         note: Option<String>,
+        bot: bool,
     },
     /// The holder: paste (or type) the code the new device shows.
     EnterCode { error: Option<String> },
@@ -390,33 +402,11 @@ pub enum Screen {
         key_id: String,
         seq: u64,
     },
+    /// The master key left on the retry list was sent.
+    MasterSent,
     /// An identity made here earlier that the store refused for good: why, and the way out —
     /// discard it ([`StepInput::Discard`]) or cancel.
     PendingRefused { did: String, message: String },
-    /// What the bot's key may ever do (`read`, `write`, `join`) and for how many days, before the
-    /// offer is opened. `error`: why the last choice was refused.
-    BotScope { error: Option<String> },
-    /// The bot offer, as a string to paste where the bot runs (Settings → Bots on that computer,
-    /// or `bot.createAgent`). It works once, until `expires`.
-    BotOffer {
-        offer: String,
-        can: Vec<String>,
-        #[serde(rename = "keyExpires")]
-        key_expires: u64,
-        expires: u64,
-    },
-    /// The bot's executor claimed the offer: it shows this code too. `name`: what it was called
-    /// there.
-    BotMatch { code: String, name: Option<String> },
-    /// The bot's key is in the log (`add` published) as `key_id`, with the bot mark and its scope.
-    /// `note`: what did not happen yet (its name in the record), in words.
-    BotAdded {
-        seq: u64,
-        #[serde(rename = "keyId")]
-        key_id: String,
-        name: String,
-        note: Option<String>,
-    },
     /// The step stopped. Nothing was published unless the message says so.
     Failed { message: String },
 }
@@ -431,13 +421,13 @@ impl Screen {
             | Screen::Revoked { .. }
             | Screen::Joined { .. }
             | Screen::MasterTaken { .. }
+            | Screen::MasterSent
             | Screen::RequestAnswered { .. }
             | Screen::Asked { .. }
             | Screen::Renamed { .. }
             | Screen::MasterReplaced { .. }
             | Screen::Restored { .. }
-            | Screen::MasterRemoved
-            | Screen::BotAdded { .. } => Some(StepOutcome::Done),
+            | Screen::MasterRemoved => Some(StepOutcome::Done),
             Screen::Failed { .. } => Some(StepOutcome::Failed),
             _ => None,
         }
@@ -588,11 +578,6 @@ pub enum StepInput {
     /// On `MasterNotKept` (type the 12 words again) or `RestoreNotLinked` (link this computer
     /// again).
     TryAgain,
-    /// On `BotScope`: the actions the bot's key may ever take, and for how many days.
-    BotScope {
-        can: Vec<String>,
-        days: u32,
-    },
 }
 
 impl std::fmt::Debug for StepInput {
@@ -618,7 +603,6 @@ impl std::fmt::Debug for StepInput {
             StepInput::Remove => "remove",
             StepInput::Discard => "discard",
             StepInput::TryAgain => "try-again",
-            StepInput::BotScope { .. } => "bot-scope",
         };
         f.write_str(name)
     }
@@ -629,17 +613,12 @@ impl std::fmt::Debug for StepInput {
 #[serde(rename_all = "camelCase")]
 pub struct CustodyPublic {
     pub did: Option<String>,
-    /// An identity made on this computer whose publish did not go through yet, by its DID: its
-    /// master key and incept are kept here, and it is published again whenever the state is asked
-    /// or a step runs. `None` once it is published, when there is none, and while the executor does
-    /// not answer (whose it is cannot be told then).
-    pub pending: Option<String>,
     pub holds_master: Option<HoldsMaster>,
     pub unlock: &'static str,
     /// Why no identity step can run on this computer, in words a person reads; `None` when they
     /// can. Set when the executor answers `identity.status` with no identity store, or with one it
     /// trusts no key for, so nothing it publishes could take ([`NO_STORE`]); and when the executor
-    /// answers but this computer's store cannot keep or read the key that opens what is sent to it
+    /// answers but this computer's store cannot read the key that opens what is sent to it
     /// ([`enc_key_unkept`]). `None` while the executor does not answer, since nothing is known
     /// then (a step asks again).
     pub blocked: Option<String>,
@@ -654,12 +633,28 @@ pub struct CustodyPublic {
     pub requests: Vec<RequestView>,
     /// A master key waits in this computer's inbox ("Accept master key").
     pub master_waiting: bool,
+    /// Another device provably holds the current master key ([`crate::keylog::another_copy`]):
+    /// its record entry, its own holder fact and the key log all say so. What the unlink confirm
+    /// warns by: the record's `holdsMaster` alone is any linked device's to write. False when the
+    /// record or the log cannot be read now.
+    pub another_copy: bool,
     /// The key log lets this computer keep the master key but lists an enc key for it that is not
     /// the one kept here ([`CustodyEncKey`]): lost or replaced. Nothing sealed to this computer
     /// opens any more — no master key it is sent, no device list — and that key cannot be made
     /// again, so the person revokes this computer from a device that holds the master key and
     /// links it again ([`ENC_MISMATCH`]).
     pub enc_mismatch: bool,
+    /// The DID of an identity made on this computer whose publish is not confirmed: its master key
+    /// and incept are kept here. A state read does not publish it: [`IdentityStep::Create`] does.
+    /// `None` once it is published, when there is none, and while the executor does not answer
+    /// (whose it is cannot be told then).
+    pub pending: Option<String>,
+    /// This computer holds the master key and its retry list still has a device to send it to
+    /// ([`IdentityStep::RetrySend`]).
+    pub unsent: bool,
+    /// This computer still holds the master key of an identity it unlinked itself from: deleting
+    /// it failed or has not run ([`CustodyHandle::forget_unlinked`]).
+    pub master_left: bool,
 }
 
 /// What the person reads when [`CustodyPublic::enc_mismatch`] is set.
@@ -711,7 +706,7 @@ pub struct RestoreDevice {
     pub lock_out: bool,
 }
 
-/// Where the executor's RPC is, and the admin credential for it. Nothing else of the executor: the
+/// Where the executor's RPC is, and the custody credential for it. Nothing else of the executor: the
 /// identity store it uses, and whether it trusts it, are asked of it (`identity.status`).
 #[derive(Clone)]
 pub struct ExecutorAddress {
@@ -742,6 +737,9 @@ pub enum CustodyError {
     WrongInput,
     #[error("the custody service stopped")]
     Stopped,
+    /// A command that opens no window could not do what it was asked.
+    #[error("{0}")]
+    Failed(String),
 }
 
 /// Where a cancel is answered: `None` once the step ended, else the screen to show instead
@@ -756,7 +754,11 @@ enum Request {
     Step(StepInput, oneshot::Sender<Result<Screen, CustodyError>>),
     Cancel(CancelReply),
     Public(PublicReply),
+    Forget(ForgetReply),
 }
+
+/// Where [`CustodyHandle::forget_unlinked`] is answered.
+type ForgetReply = oneshot::Sender<Result<(), CustodyError>>;
 
 /// The `Send` handle to the custody thread.
 #[derive(Clone)]
@@ -792,8 +794,18 @@ impl CustodyHandle {
         self.ask(Request::Cancel).await.unwrap_or(None)
     }
 
+    /// What the main window may know. It publishes and pushes nothing, and takes no master key that
+    /// waits; after a rotation it brings the kept master key up to the log ([`refresh_stale`]).
     pub async fn public_state(&self) -> Result<CustodyPublic, CustodyError> {
         self.ask(Request::Public).await
+    }
+
+    /// Deletes the master key of an identity this computer has unlinked itself from, and what
+    /// goes with it. The main window calls it before a self-unlink, which notes the key that is
+    /// leaving while the executor still says whose it is; after it, which deletes; and again for
+    /// a delete that failed ([`forget_unlinked_on`]). Opens no window; refused with a step open.
+    pub async fn forget_unlinked(&self) -> Result<(), CustodyError> {
+        self.ask(Request::Forget).await?
     }
 }
 
@@ -847,10 +859,11 @@ async fn reach(address: &ExecutorAddress) -> Result<(WsRpcClient, String), Strin
     Ok((rpc, device_key))
 }
 
-/// `rpc` behind this computer's enc key for `device_key`, kept in the vault's store; the words of
-/// [`enc_key_unkept`] when the store cannot keep or read it. The key is claimed off the custody
-/// task ([`keychain_call`]): the claim can sit inside the keychain's unlock prompt, and the task
-/// must stay free to answer Cancel and the claim deadline meanwhile.
+/// `rpc` behind this computer's enc key for `device_key`, kept in the vault's store and made when
+/// none is; the words of [`enc_key_unkept`] when the store cannot keep or read it. For a step the
+/// person started: a state read makes none ([`public_state_reached`]). The key is claimed off the
+/// custody task ([`keychain_call`]): the claim can sit inside the keychain's unlock prompt, and the
+/// task must stay free to answer Cancel and the claim deadline meanwhile.
 async fn with_enc_key<R: ExecutorRpc>(
     rpc: R,
     device_key: &str,
@@ -860,11 +873,12 @@ async fn with_enc_key<R: ExecutorRpc>(
     let enc = keychain_call(move || CustodyEncKey::for_device(store, &device_key))
         .await
         .map_err(|e| enc_key_unkept(&e))?;
-    Ok(ViaExecutor::new(WithEncKey::new(
-        rpc,
-        Box::new(enc),
-        Box::new(SystemClock),
-    )))
+    Ok(behind(rpc, enc))
+}
+
+/// `rpc` with the calls that need an enc key answered with `enc`.
+fn behind<R: ExecutorRpc>(rpc: R, enc: CustodyEncKey) -> ViaExecutor<WithEncKey<R>> {
+    ViaExecutor::new(WithEncKey::new(rpc, Box::new(enc), Box::new(SystemClock)))
 }
 
 /// What the person reads when this computer's store cannot keep or read its enc key: every step
@@ -966,6 +980,12 @@ fn words_refused(e: &ad4m_identity_core::words::WordsError) -> (String, Option<u
     }
 }
 
+const STAGED_NEWER: &str =
+    "Another app on this computer is replacing your master key. Try again in a moment.";
+
+const CUSTODY_MOVED: &str =
+    "What this computer keeps of your master key changed meanwhile. Try again.";
+
 /// Words a person reads, for each way a flow stops.
 fn failed(e: &ClientError) -> Screen {
     let message = match e {
@@ -981,6 +1001,10 @@ fn failed(e: &ClientError) -> Screen {
         ClientError::Vault(VaultError::Unavailable(why)) => {
             format!("This computer could not keep your master key: {why}")
         }
+        // Another app's rotation staged a later key: nothing of this one was written over it.
+        ClientError::Vault(VaultError::StagedNewer { .. }) => STAGED_NEWER.into(),
+        // Another step or app changed what this computer keeps while this one ran.
+        ClientError::CustodyMoved | ClientError::HolderFactSuperseded => CUSTODY_MOVED.into(),
         ClientError::HasIdentity(did) => format!("This computer already speaks for {did}."),
         ClientError::CreatePending(did) => format!(
             "{did} was made on this computer and is still being finished. Open this step again \
@@ -1067,10 +1091,131 @@ fn a_sentence(mut message: String) -> String {
 /// and every state request is answered once its read ends.
 async fn serve(vault: Arc<DesktopVault>, address: ExecutorAddress, mut rx: Rx) {
     let mut reads = StateReads::new(&vault, &address);
-    while let Some((step, reply)) = idle(&mut reads, &mut rx).await {
-        run_step(step, &mut reads, &mut rx, &mut Some(reply)).await;
+    while let Some(next) = idle(&mut reads, &mut rx).await {
+        match next {
+            Next::Step(step, reply) => run_step(step, &mut reads, &mut rx, &mut Some(reply)).await,
+            Next::Forget(reply) => run_forget(&mut reads, &mut rx, reply).await,
+        }
     }
     reads.finish().await;
+}
+
+/// What the idle service does next.
+enum Next {
+    Step(IdentityStep, oneshot::Sender<Result<Screen, CustodyError>>),
+    Forget(ForgetReply),
+}
+
+/// [`CustodyHandle::forget_unlinked`], with the state read going on beside it and, as with a step
+/// open, no step started meanwhile.
+async fn run_forget(reads: &mut StateReads<'_>, rx: &mut Rx, reply: ForgetReply) {
+    let (vault, address) = (reads.vault, reads.address);
+    let (to_flow, mut flow_rx) = mpsc::unbounded_channel();
+    let forget = async {
+        let done = match reach(address).await {
+            Ok((rpc, _)) => forget_unlinked_on(&ViaExecutor::new(rpc), vault).await,
+            Err(message) => Err(message),
+        };
+        if let Err(message) = &done {
+            log::warn!("custody: the master key is not deleted yet: {message}");
+        }
+        let _ = reply.send(done.map_err(CustodyError::Failed));
+    };
+    beside(reads, rx, to_flow, forget).await;
+    refuse_late(reads, &mut flow_rx);
+}
+
+/// While the executor speaks for an identity, notes this computer's key as one that may be leaving
+/// it ([`Leaving`]); deletes nothing of that identity. For each key noted before whose identity the
+/// executor no longer speaks for, and which that identity's log shows unlinked or revoked: deletes
+/// its master key from this computer ([`DesktopVault::delete_left`]). Asks no unlock.
+///
+/// A delete that fails is answered as the error where the executor speaks for no identity. Where it
+/// speaks for one, the call may be the note before an unlink, which an older identity's key must
+/// not hold up: it is logged, and [`CustodyPublic::master_left`] still says the key is here.
+async fn forget_unlinked_on<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+) -> Result<(), String> {
+    let status = executor.status().await.map_err(|e| e.to_string())?;
+    let spoken = status.did.as_deref().and_then(ad4m_identity_core::scid_of);
+    if let Some(scid) = spoken {
+        let leaving = Leaving {
+            scid: scid.to_string(),
+            device_key: status.device_key.clone(),
+            master: vault.master_id(scid).map_err(|e| e.to_string())?,
+        };
+        vault.note_leaving(&leaving).map_err(|e| e.to_string())?;
+    }
+    let mut failed = None;
+    for left in vault.leaving().map_err(|e| e.to_string())? {
+        if spoken == Some(left.scid.as_str()) {
+            continue;
+        }
+        if let Err(e) = delete_if_ended(executor, vault, left).await {
+            log::warn!("custody: the master key of a left identity is not deleted: {e}");
+            failed = Some(e);
+        }
+    }
+    match failed {
+        Some(e) if spoken.is_none() => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Deletes what is held for `left` ([`DesktopVault::delete_left`]) once its identity's log shows
+/// the key unlinked or revoked; nothing while the log lists it as standing.
+async fn delete_if_ended<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    left: Leaving,
+) -> Result<(), String> {
+    let events = executor
+        .events(&ad4m_identity_core::did_of(&left.scid))
+        .await
+        .map_err(|e| e.to_string())?;
+    if !crate::keylog::key_ended(&events, &left.device_key) {
+        return Ok(());
+    }
+    let vault = vault.clone();
+    // A keychain or Secret Service delete can wait on its own prompt.
+    keychain_call(move || vault.delete_left(&left))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// [`CustodyPublic::master_left`]: a master key still held here for a noted key that left its
+/// identity, and that its note covers ([`DesktopVault::covers`]). Only reads. A store that cannot
+/// say whether it holds the key counts as holding it, so that deleting stays offered.
+async fn master_left<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    spoken: Option<&str>,
+) -> bool {
+    let noted = match vault.leaving() {
+        Ok(noted) => noted,
+        Err(e) => {
+            log::warn!("custody: cannot tell whether a master key is left to delete: {e}");
+            return false;
+        }
+    };
+    for left in noted {
+        if spoken == Some(left.scid.as_str()) || matches!(vault.covers(&left), Ok(false)) {
+            continue;
+        }
+        if matches!(held_sealed_off(vault, &left.scid).await, Ok(None)) {
+            continue;
+        }
+        match executor
+            .events(&ad4m_identity_core::did_of(&left.scid))
+            .await
+        {
+            Ok(events) if crate::keylog::key_ended(&events, &left.device_key) => return true,
+            Ok(_) => {}
+            Err(e) => log::warn!("custody: the key log cannot be read now: {e}"),
+        }
+    }
+    false
 }
 
 /// Runs `step` to its end. The show-code flow takes its state requests into `reads`; every other
@@ -1086,7 +1231,7 @@ async fn run_step(step: IdentityStep, reads: &mut StateReads<'_>, rx: &mut Rx, r
             beside(reads, rx, to_flow, flow).await
         }
         IdentityStep::AddDevice => {
-            let flow = run_link(vault, address, &mut flow_rx, reply);
+            let flow = run_link(vault, address, &mut flow_rx, reply, OfferKind::Node);
             beside(reads, rx, to_flow, flow).await
         }
         IdentityStep::ScanDevice => {
@@ -1095,6 +1240,10 @@ async fn run_step(step: IdentityStep, reads: &mut StateReads<'_>, rx: &mut Rx, r
         }
         IdentityStep::TakeMaster => {
             let flow = run_take_master(vault, address, &mut flow_rx, reply);
+            beside(reads, rx, to_flow, flow).await
+        }
+        IdentityStep::RetrySend => {
+            let flow = run_retry_send(vault, address, &mut flow_rx, reply);
             beside(reads, rx, to_flow, flow).await
         }
         IdentityStep::AskMaster => {
@@ -1129,7 +1278,7 @@ async fn run_step(step: IdentityStep, reads: &mut StateReads<'_>, rx: &mut Rx, r
             beside(reads, rx, to_flow, flow).await
         }
         IdentityStep::AddBot => {
-            let flow = run_add_bot(vault, address, &mut flow_rx, reply);
+            let flow = run_link(vault, address, &mut flow_rx, reply, OfferKind::Bot);
             beside(reads, rx, to_flow, flow).await
         }
     }
@@ -1151,6 +1300,9 @@ fn refuse_late(reads: &mut StateReads<'_>, flow_rx: &mut Rx) {
                 let _ = r.send(None);
             }
             Request::Public(r) => reads.ask(r),
+            Request::Forget(r) => {
+                let _ = r.send(Err(CustodyError::Busy));
+            }
         }
     }
 }
@@ -1187,16 +1339,14 @@ async fn beside(
     }
 }
 
-/// The custody thread between steps: the next `Start` and its reply, the state read beside the wait
+/// The custody thread between steps: what to do next ([`Next`]), the state read beside the wait
 /// ([`StateReads`]); `None` once the app is gone. A step input or a cancel with no step open is
 /// answered at once, never held by a read under way.
-async fn idle(
-    reads: &mut StateReads<'_>,
-    rx: &mut Rx,
-) -> Option<(IdentityStep, oneshot::Sender<Result<Screen, CustodyError>>)> {
+async fn idle(reads: &mut StateReads<'_>, rx: &mut Rx) -> Option<Next> {
     loop {
         match reads.recv(rx).await? {
-            Request::Start(step, reply) => return Some((step, reply)),
+            Request::Start(step, reply) => return Some(Next::Step(step, reply)),
+            Request::Forget(reply) => return Some(Next::Forget(reply)),
             Request::Step(_, reply) => {
                 let _ = reply.send(Err(CustodyError::NoStep));
             }
@@ -1217,19 +1367,6 @@ async fn idle(
 /// account's incept is that account's to finish. An incept this executor can never publish,
 /// because it already speaks for another identity, is forgotten.
 async fn finish_pending<R: ExecutorRpc>(
-    executor: &ViaExecutor<R>,
-    vault: &Arc<DesktopVault>,
-) -> Result<Option<Created>, ClientError> {
-    let _one = FINISHING.lock().await;
-    finish_pending_locked(executor, vault).await
-}
-
-/// One publish of a kept incept at a time: a state read left running beside a step and the step
-/// (Create, a restore) can both finish it, and two publishes of the same incept would make the
-/// store answer the second with a conflict. The later caller finds nothing pending.
-static FINISHING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
-async fn finish_pending_locked<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
 ) -> Result<Option<Created>, ClientError> {
@@ -1293,16 +1430,13 @@ fn refused_for_good(e: &ClientError, did: &str) -> Option<(String, bool)> {
     }
 }
 
-/// [`finish_pending`] for a state read: skipped while a step is finishing the incept itself, so the
-/// read never waits on the step.
+/// [`finish_pending`] for a step that is about something else: a failure is logged, and the step
+/// goes on with what the executor says.
 async fn finish_pending_quietly<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
 ) {
-    let Ok(_one) = FINISHING.try_lock() else {
-        return;
-    };
-    if let Err(e) = finish_pending_locked(executor, vault).await {
+    if let Err(e) = finish_pending(executor, vault).await {
         log::warn!("custody: the pending identity is not finished yet: {e}");
     }
 }
@@ -1315,17 +1449,26 @@ async fn public_state(vault: &Arc<DesktopVault>, address: &ExecutorAddress) -> C
     }
 }
 
-/// [`public_state`] once the executor answers. A store that cannot keep this computer's enc key
-/// is not an executor offline: every step would stop on it, so the person is told why
+/// [`public_state`] once the executor answers. This computer's enc key is looked up, never made
+/// (a step makes it). With none kept, what needs it is not known: no master key is said to wait,
+/// and no device list opens unless the executor's own key opens it. A store that cannot read the
+/// key is not an executor offline: every step would stop on it, so the person is told why
 /// ([`CustodyPublic::blocked`]) in the words a step would show.
 async fn public_state_reached<R: ExecutorRpc>(
     rpc: R,
     device_key: &str,
     vault: &Arc<DesktopVault>,
 ) -> CustodyPublic {
-    match with_enc_key(rpc, device_key, vault).await {
-        Ok(executor) => public_state_on(Some(&executor), vault).await,
-        Err(message) => {
+    let (store, device_key) = (vault.shared_store(), device_key.to_string());
+    // Off the custody task ([`keychain_call`]): the read can sit inside an unlock prompt.
+    match keychain_call(move || CustodyEncKey::kept(store, &device_key)).await {
+        Ok(Some(enc)) => public_state_on(Some(&behind(rpc, enc)), vault).await,
+        Ok(None) => CustodyPublic {
+            master_waiting: false,
+            ..public_state_on(Some(&ViaExecutor::new(rpc)), vault).await
+        },
+        Err(e) => {
+            let message = enc_key_unkept(&e);
             log::warn!("custody: {message}");
             CustodyPublic {
                 blocked: Some(message),
@@ -1341,10 +1484,7 @@ async fn public_state_on<R: ExecutorRpc>(
     vault: &Arc<DesktopVault>,
 ) -> CustodyPublic {
     let status = match executor {
-        Some(executor) => {
-            finish_pending_quietly(executor, vault).await;
-            executor.status().await.ok()
-        }
+        Some(executor) => executor.status().await.ok(),
         None => None,
     };
     let did = status.as_ref().and_then(|s| s.did.clone());
@@ -1352,63 +1492,27 @@ async fn public_state_on<R: ExecutorRpc>(
     let blocked = status
         .as_ref()
         .and_then(|s| (!s.store.as_ref().is_some_and(|s| s.trusted)).then(|| NO_STORE.into()));
-    // Still kept after the attempt above: made here, and not published yet.
-    let pending = status.as_ref().filter(|s| s.did.is_none()).and_then(|s| {
-        match own_pending(vault, &s.device_key) {
-            Ok(incept) => incept.map(|i| ad4m_identity_core::did_of(&i.scid)),
-            Err(e) => {
-                log::warn!("custody: the pending identity cannot be read: {e}");
-                None
-            }
-        }
-    });
     let mut master_waiting = false;
+    let mut another_copy = false;
     let mut devices = Vec::new();
     let mut requests = Vec::new();
     let mut ended_holders = Vec::new();
     let mut enc_mismatch = false;
     if let (Some(executor), Some(did)) = (executor, did.as_deref()) {
-        master_waiting = master_waits(executor).await;
-        // Where the operating system unlocks a new item, the master key waiting is taken as the
-        // app starts and whenever the main window asks: the keychain's own unlock guards it, as
-        // it guards the key made here. A sealed item needs the passphrase, so the person takes
-        // it in the identity window ("Accept master key").
-        let held = match ad4m_identity_core::scid_of(did) {
-            Some(scid) => Some(held_sealed_off(vault, scid).await),
-            None => None,
-        };
-        // The same unlock pushes again what the retry list keeps: a master key given to a device
-        // whose push the app did not see through. `retry_pushes` unlocks only when a push is left.
-        if let Some(Ok(Some(false))) = held {
-            retry_quietly(executor, &vault.unlocking(None), did).await;
-        }
-        // A holder mark owed since a key was kept here.
-        write_owed_mark(executor, vault, &vault.unlocking(None), did).await;
-        // Not held yet: where a new item goes decides. Held: where it rests.
-        let os_unlocks = match held {
-            Some(Ok(None)) => !needs_passphrase_off(vault).await,
-            Some(Ok(Some(sealed))) => !sealed,
-            _ => false,
-        };
-        if master_waiting && os_unlocks {
-            let unlocking = vault.unlocking(None);
-            match take_master(executor, &unlocking, &RANDOM).await {
-                Ok(Some(taken)) => {
-                    let taken = complete_take(executor, &unlocking, taken).await;
-                    log::info!("custody: took master #{} of the identity", taken.index);
-                    log_unfinished_take(&taken);
-                    master_waiting = master_waits(executor).await;
-                }
-                Ok(None) => master_waiting = false,
-                Err(e) => log::warn!("custody: the waiting master key was not taken: {e}"),
-            }
-        }
+        // Only looked at: the person takes it in the identity window ([`IdentityStep::TakeMaster`]),
+        // also where the operating system would unlock without asking.
+        let waits = master_waits(executor).await;
+        master_waiting = waits == Some(true);
+        // A master key a rotation here staged, or one a rotation elsewhere replaced, is brought
+        // forward. A master key that waits in the inbox is not taken here, whatever the store:
+        // the person accepts it. An inbox that cannot be read may hold one, so it counts as
+        // waiting: only a staged key is promoted, and nothing is taken or forgotten.
         refresh_stale(
             executor,
             vault,
             did,
             own_key.as_deref(),
-            master_waiting && !os_unlocks,
+            waits != Some(false),
         )
         .await;
         // A mark still owed after that refresh (a sealed item, whose passphrase only the person
@@ -1419,16 +1523,21 @@ async fn public_state_on<R: ExecutorRpc>(
                 master_waiting = receipt_owed_off(vault, scid, own_key.as_deref()).await;
             }
         }
-        devices = match record::read(executor, &vault.unlocking(None), did).await {
-            Ok(opened) => opened.map(|o| device_names(&o.record)).unwrap_or_default(),
+        let record = match record::read(executor, &vault.unlocking(None), did).await {
+            Ok(opened) => opened.map(|o| o.record),
             Err(e) => {
                 log::warn!("custody: the device list cannot be read now: {e}");
-                Vec::new()
+                None
             }
         };
+        devices = record.as_ref().map(device_names).unwrap_or_default();
         match executor.events(did).await {
             Ok(events) => {
                 ended_holders = crate::keylog::ended_holders(&events);
+                let own = status.as_ref().and_then(|s| s.key_id.as_deref());
+                another_copy = record.as_ref().is_some_and(|record| {
+                    crate::keylog::another_copy(record, &events, own.unwrap_or_default())
+                });
                 enc_mismatch = status
                     .as_ref()
                     .is_some_and(|status| enc_lost(&events, status));
@@ -1471,9 +1580,34 @@ async fn public_state_on<R: ExecutorRpc>(
         // Service's unlock on Linux. One word for every platform, so no caller names one.
         "os"
     };
+    let pending = status
+        .as_ref()
+        .filter(|status| status.did.is_none())
+        .and_then(|status| match own_pending(vault, &status.device_key) {
+            Ok(incept) => incept.map(|incept| ad4m_identity_core::did_of(&incept.scid)),
+            Err(e) => {
+                log::warn!("custody: cannot tell whether an identity is waiting: {e}");
+                None
+            }
+        });
+    // Only a computer that holds the key can send it.
+    let unsent = holds_master.is_some()
+        && did
+            .as_deref()
+            .and_then(ad4m_identity_core::scid_of)
+            .is_some_and(|scid| waiting_pushes(vault, scid));
+    let master_left = match executor {
+        Some(executor) => {
+            let spoken = did.as_deref().and_then(ad4m_identity_core::scid_of);
+            master_left(executor, vault, spoken).await
+        }
+        None => false,
+    };
     CustodyPublic {
-        did,
+        master_left,
         pending,
+        unsent,
+        did,
         holds_master,
         unlock,
         blocked,
@@ -1481,6 +1615,7 @@ async fn public_state_on<R: ExecutorRpc>(
         ended_holders,
         requests,
         master_waiting,
+        another_copy,
         enc_mismatch,
     }
 }
@@ -1489,6 +1624,17 @@ async fn public_state_on<R: ExecutorRpc>(
 /// `status` is the executor's answer through the adapter, whose `deviceEnc` is the custody enc key.
 fn enc_lost(events: &[Event], status: &IdentityStatus) -> bool {
     crate::keylog::enc_mismatch(events, status.key_id.as_deref(), &status.device_enc)
+}
+
+/// Whether the retry list keeps a push of `scid`'s master key.
+fn waiting_pushes(vault: &Arc<DesktopVault>, scid: &str) -> bool {
+    match vault.unlocking(None).pending_pushes() {
+        Ok(pushes) => pushes.iter().any(|p| p.scid == scid),
+        Err(e) => {
+            log::warn!("custody: the retry list cannot be read: {e}");
+            false
+        }
+    }
 }
 
 /// Whether the log lists another enc key for this computer than the one kept here; false when it
@@ -1507,17 +1653,18 @@ async fn enc_lost_now<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
 }
 
 /// Whether a master key waits in this computer's inbox. `identity.inbox` reads the store first,
-/// so a key put there since the executor's last read is seen. False when it cannot be asked.
-async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
+/// so a key put there since the executor's last read is seen. `None` when it cannot be asked: a
+/// caller that would take a key unless one waits must not read that as "none waits".
+async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> Option<bool> {
     match executor.rpc().call("identity.inbox", json!({})).await {
-        Ok(Value::Array(messages)) => messages.iter().any(|m| m["kind"] == "master"),
-        Ok(_) => false,
+        Ok(Value::Array(messages)) => Some(messages.iter().any(|m| m["kind"] == "master")),
+        Ok(_) => Some(false),
         Err(e) => {
             log::warn!(
                 "custody: this computer's inbox cannot be read: {}",
                 e.message
             );
-            false
+            None
         }
     }
 }
@@ -1525,16 +1672,18 @@ async fn master_waits<R: ExecutorRpc>(executor: &ViaExecutor<R>) -> bool {
 /// Where this computer keeps a master key of `did` that a rotation on another device replaced:
 /// takes the current one from the inbox, or forgets the replaced one and asks a holder for the
 /// current one ([`refresh_master`]). Only when the log, read fresh, lists a master after the one
-/// kept here, so a log read behind can never make it forget a current key. `sealed_waits`: the
-/// current key waits in the inbox and needs the passphrase of a sealed item, so "Take the master
-/// key" takes it rather than this. And whenever this computer's custody note (`own_key`'s)
-/// owes the record its mark, so the mark a take or promote left owed is made from the note.
+/// kept here, so a log read behind can never make it forget a current key. `waiting`: a master key
+/// waits in the inbox, which only "Take the master key" takes. Then all that is done here is the
+/// promote of a staged key that is the log's current one, which [`refresh_master`] makes before it
+/// looks at the inbox. With none waiting it also runs whenever this computer's custody note
+/// (`own_key`'s) owes the record its mark, so the mark a take or promote left owed is made from
+/// the note.
 async fn refresh_stale<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
     did: &str,
     own_key: Option<&str>,
-    sealed_waits: bool,
+    waiting: bool,
 ) {
     let Some(scid) = ad4m_identity_core::scid_of(did) else {
         return;
@@ -1550,30 +1699,32 @@ async fn refresh_stale<R: ExecutorRpc>(
     // marks it or clears it ([`Refreshed::Repaired`]) even while the kept key is current. A
     // release owes nothing, and is never re-marked.
     // All three reads wait for the custody folder's lock and ask the store: off the custody task.
+    // Nobody started this read, so none unlocks the store: a locked keyring reads as unknown
+    // and nothing is brought forward until a read that can see the items.
     let (staged, kept, owes) = {
         let (vault, scid) = (Arc::clone(vault), scid.to_string());
         let own_key = own_key.map(str::to_string);
         keychain_call(move || {
             let owes = own_key.is_some_and(|key_id| {
                 matches!(
-                    vault.unlocking(None).custody_note(&scid, &key_id),
+                    vault.unprompted().custody_note(&scid, &key_id),
                     Ok(Some(note)) if note.standing() != Standing::Released
                 )
             });
             (
-                vault.staged_index(&scid).ok().flatten(),
-                vault.master_index(&scid).ok().flatten(),
+                vault.staged_index_unprompted(&scid).ok().flatten(),
+                vault.master_index_unprompted(&scid).ok().flatten(),
                 owes,
             )
         })
         .await
     };
-    if staged.is_none() {
-        // Nothing to bring forward without a kept index that is known: an unknown one is never
-        // taken for a replaced key.
-        let Some(kept) = kept else {
-            return;
-        };
+    // Nothing to bring forward without a staged key or a kept index that is known: an unknown
+    // one is never taken for a replaced key.
+    if staged.is_none() && (waiting || kept.is_none()) {
+        return;
+    }
+    if staged.is_none() || waiting {
         let current = match executor.events(did).await {
             Ok(events) => match ad4m_identity_core::fold(&events) {
                 Ok(chain) => chain.state().masters.len().saturating_sub(1),
@@ -1581,17 +1732,24 @@ async fn refresh_stale<R: ExecutorRpc>(
             },
             Err(e) => return log::warn!("custody: the key log cannot be read now: {e}"),
         };
-        if (kept as usize >= current && !owes) || sealed_waits {
+        let nothing = if waiting {
+            staged.map(|s| s as usize) != Some(current)
+        } else {
+            kept.is_some_and(|k| k as usize >= current) && !owes
+        };
+        if nothing {
             return;
         }
     }
     let kept = kept.map_or_else(|| "unknown".to_string(), |k| format!("#{k}"));
-    match refresh_master(executor, &vault.unlocking(None), did, &CLOCK, &RANDOM).await {
+    // Nobody started this, so no key is opened ([`DesktopVault::unprompted`]): after a promote
+    // the holder mark stays owed for the next step the person starts ([`write_owed_mark`]).
+    match refresh_master(executor, &vault.unprompted(), did, &CLOCK, &RANDOM).await {
         Ok(Refreshed::Current) => {}
         Ok(Refreshed::Promoted { index, record }) => {
             log::info!("custody: kept master #{index}, which a rotation here had staged");
             if let Err(e) = record {
-                log::warn!("custody: the record does not yet say this computer holds it: {e}");
+                log::info!("custody: the record does not yet say this computer holds it: {e}");
             }
         }
         Ok(Refreshed::Taken(taken)) => {
@@ -1611,6 +1769,9 @@ async fn refresh_stale<R: ExecutorRpc>(
         Ok(Refreshed::Asked(id)) => log::info!(
             "custody: forgot the replaced master {kept}, and asked for the current one ({id})"
         ),
+        Ok(Refreshed::Ended) => {
+            log::info!("custody: the identity ended; the master {kept} kept here is forgotten")
+        }
         // The vault cannot tell which master it keeps, or keeps none: nothing forgotten.
         Ok(Refreshed::Unknown) => {
             log::debug!("custody: the kept master's index is unknown; nothing refreshed")
@@ -1713,7 +1874,8 @@ async fn unknown_key(vault: &Arc<DesktopVault>, did: &str) -> Option<Screen> {
 /// not known.
 async fn master_index_off(vault: &Arc<DesktopVault>, scid: &str) -> Option<u32> {
     let (vault, scid) = (Arc::clone(vault), scid.to_string());
-    keychain_call(move || vault.master_index(&scid).ok().flatten()).await
+    // A state read: unknown rather than an unlock prompt ([`DesktopVault::master_index_unprompted`]).
+    keychain_call(move || vault.master_index_unprompted(&scid).ok().flatten()).await
 }
 
 type Reply = Option<oneshot::Sender<Result<Screen, CustodyError>>>;
@@ -1761,6 +1923,9 @@ async fn next_input_or_cancel(
             }
             Some(Request::Cancel(r)) => return Err(Some(r)),
             Some(Request::Start(_, r)) => {
+                let _ = r.send(Err(CustodyError::Busy));
+            }
+            Some(Request::Forget(r)) => {
                 let _ = r.send(Err(CustodyError::Busy));
             }
             Some(Request::Public(r)) => {
@@ -2026,12 +2191,13 @@ async fn run_link(
     address: &ExecutorAddress,
     rx: &mut Rx,
     reply: &mut Reply,
+    kind: OfferKind,
 ) {
     let executor = match connect(address, vault).await {
         Ok(e) => e,
         Err(message) => return answer(reply, Ok(Screen::Failed { message })),
     };
-    link_on(&executor, vault, address, rx, reply, &CLOCK).await
+    link_on(&executor, vault, address, rx, reply, &CLOCK, kind).await
 }
 
 /// [`run_link`] once the executor answers. `clock` is the offer's clock: the claim deadline is the
@@ -2043,6 +2209,7 @@ async fn link_on<R: ExecutorRpc>(
     rx: &mut Rx,
     reply: &mut Reply,
     clock: &dyn Clock,
+    kind: OfferKind,
 ) {
     // The offer names the store the executor uses, and the claiming device publishes through it.
     let store_url = match trusted_store(executor).await {
@@ -2077,14 +2244,7 @@ async fn link_on<R: ExecutorRpc>(
             unlocking = vault.unlocking(Some(p.into_secret()));
         }
         match LinkFlow::open(
-            executor,
-            &unlocking,
-            &did,
-            OfferKind::Node,
-            None,
-            &store_url,
-            clock,
-            &RANDOM,
+            executor, &unlocking, &did, kind, None, &store_url, clock, &RANDOM,
         )
         .await
         {
@@ -2096,12 +2256,14 @@ async fn link_on<R: ExecutorRpc>(
         }
     };
     let link = flow.link();
+    let bot = kind == OfferKind::Bot;
     answer(
         reply,
         Ok(Screen::Offer {
             qr_svg: qr_svg(&link),
             link,
             expires: offer_expiry(clock),
+            bot,
         }),
     );
     follow_link(
@@ -2114,6 +2276,7 @@ async fn link_on<R: ExecutorRpc>(
         address,
         rx,
         reply,
+        bot,
     )
     .await
 }
@@ -2150,7 +2313,7 @@ fn master_note(vault: &dyn ad4m_identity_client::Vault, key_id: &str) -> &'stati
         .pending_pushes()
         .is_ok_and(|pushes| pushes.iter().any(|p| p.key_id == key_id));
     if retried {
-        "The master key wasn't sent yet. It's sent again the next time this computer unlocks."
+        "The master key wasn't sent yet. Send it again in Settings > Devices."
     } else {
         "The master key couldn't be sent. On that device, use Ask for master key."
     }
@@ -2178,6 +2341,7 @@ async fn follow_link<R: ExecutorRpc>(
     address: &ExecutorAddress,
     rx: &mut Rx,
     reply: &mut Reply,
+    bot: bool,
 ) {
     let own_listed = match (own_key, record::read(executor, unlocking, did).await) {
         (Some(key), Ok(opened)) => opened.is_some_and(|o| o.record.devices.contains_key(key)),
@@ -2203,6 +2367,7 @@ async fn follow_link<R: ExecutorRpc>(
                             hint: claim.hint.clone(),
                             can_keep: flow.may_keep(&claim),
                             own_name: !own_listed,
+                            bot,
                         };
                         claimed = Some(claim);
                         answer(reply, Ok(screen));
@@ -2221,15 +2386,15 @@ async fn follow_link<R: ExecutorRpc>(
                 let entry = DeviceEntry {
                     name: given_name(name)
                         .or_else(|| claim.hint.clone())
-                        .unwrap_or_else(|| "Another device".into()),
-                    kind: if app {
-                        DeviceKind::DesktopApp
-                    } else {
-                        DeviceKind::Server
+                        .unwrap_or_else(|| if bot { "A bot" } else { "Another device" }.into()),
+                    kind: match (bot, app) {
+                        (true, _) => DeviceKind::Bot,
+                        (false, true) => DeviceKind::DesktopApp,
+                        (false, false) => DeviceKind::Server,
                     },
-                    place: Some(if app { Place::Computer } else { Place::Server }),
+                    place: (!bot).then_some(if app { Place::Computer } else { Place::Server }),
                     address: None,
-                    runs_executor: true,
+                    runs_executor: !bot,
                     holds_master: Holds::No,
                     master_index: None,
                     vault: None,
@@ -2248,12 +2413,15 @@ async fn follow_link<R: ExecutorRpc>(
                         true,
                         kept_index(vault, did),
                     );
-                    if let Err(e) = record::write(executor, unlocking, did, &changes, &RANDOM).await
-                    {
-                        log::warn!("custody: this computer was not listed in the record: {e}");
-                        notes.push(
-                            "This computer's name wasn't saved. Rename it in Settings > Devices.",
-                        );
+                    match record::write(executor, unlocking, did, &changes, &RANDOM).await {
+                        Ok(_) => owe_unproven(vault, did).await,
+                        Err(e) => {
+                            log::warn!("custody: this computer was not listed in the record: {e}");
+                            notes.push(
+                                "This computer's name wasn't saved. Rename it in Settings > \
+                                 Devices.",
+                            );
+                        }
                     }
                 }
                 if let Err(e) = &linked.record {
@@ -2271,6 +2439,7 @@ async fn follow_link<R: ExecutorRpc>(
                         seq: linked.head.seq,
                         master_sent: matches!(linked.master, Some(Ok(_))),
                         note: (!notes.is_empty()).then(|| notes.join(" ")),
+                        bot,
                     }),
                 );
             }
@@ -2317,8 +2486,9 @@ fn computer_name(os: &str) -> &'static str {
 }
 
 /// The changes that list this computer ([`this_computer`]) under its key id `own`: its entry and,
-/// when its vault says which master it keeps, its own signed word of that. Only that word, never
-/// the entry, gets it a new master key after a rotation and counts it as another copy.
+/// when its vault says which master it keeps, the holder fact its vault proved of that
+/// ([`DesktopVault::holder_fact`]; none proven, none written, see [`owe_unproven`]). Only that
+/// fact, never the entry, gets it a new master key after a rotation and counts it as another copy.
 fn list_own(
     own: String,
     name: Option<String>,
@@ -2343,6 +2513,26 @@ fn kept_index(vault: &DesktopVault, did: &str) -> Option<(u32, VaultId)> {
     let index = vault.master_index(scid).ok().flatten()?;
     let id = vault.vault_id(scid).ok()?;
     Some((index, id))
+}
+
+/// After this computer was listed: where its vault keeps a master key with no proven holder fact
+/// beside it (kept by an earlier build, or its proof failed), the mark is owed, so the next step
+/// that opens the key proves it ([`write_owed_mark`]).
+async fn owe_unproven(vault: &Arc<DesktopVault>, did: &str) {
+    let Some(scid) = ad4m_identity_core::scid_of(did) else {
+        return;
+    };
+    let (vault, scid) = (Arc::clone(vault), scid.to_string());
+    let owed = keychain_call(move || -> Result<(), VaultError> {
+        if vault.master_index(&scid)?.is_some() && vault.holder_fact(&scid)?.is_none() {
+            vault.owe_mark(&scid)?;
+        }
+        Ok(())
+    })
+    .await;
+    if let Err(e) = owed {
+        log::warn!("custody: the holder mark could not be noted as owed: {e}");
+    }
 }
 
 /// What a step that holds the passphrase finishes before its last screen: the pushes on the retry
@@ -2473,6 +2663,7 @@ async fn run_scan(
         address,
         rx,
         reply,
+        false,
     )
     .await
 }
@@ -2540,6 +2731,9 @@ async fn show_code_on<R: ExecutorRpc>(
     if let Err(refused) = trusted_store(executor).await {
         return answer(reply, Ok(refused));
     }
+    // An identity made here and never published is this computer's: it is finished rather than
+    // linked over.
+    finish_pending_quietly(executor, reads.vault).await;
     match executor.status().await {
         Ok(status) => {
             if status.did.is_some() {
@@ -2890,6 +3084,9 @@ async fn follow_claim<R: ExecutorRpc>(
                         })
                     }
                     Some(Request::Public(r)) => reads.ask(r),
+                    Some(Request::Forget(r)) => {
+                        let _ = r.send(Err(CustodyError::Busy));
+                    }
                     Some(Request::Start(_, r)) => {
                         let _ = r.send(Err(CustodyError::Busy));
                     }
@@ -3021,6 +3218,9 @@ async fn accept_or_cancel<R: ExecutorRpc>(
                 None => return Err(None),
                 Some(Request::Cancel(r)) => return Err(Some(r)),
                 Some(Request::Public(r)) => reads.ask(r),
+                Some(Request::Forget(r)) => {
+                    let _ = r.send(Err(CustodyError::Busy));
+                }
                 Some(Request::Start(_, r) | Request::Step(_, r)) => {
                     let _ = r.send(Err(CustodyError::Busy));
                 }
@@ -3180,6 +3380,9 @@ async fn cancel_claim<R: ExecutorRpc>(
     let mut taken = |request, reads: &mut StateReads<'_>| match request {
         Request::Cancel(r) => cancels.push(r),
         Request::Public(r) => reads.ask(r),
+        Request::Forget(r) => {
+            let _ = r.send(Err(CustodyError::Busy));
+        }
         Request::Start(_, r) | Request::Step(_, r) => {
             let _ = r.send(Err(CustodyError::Busy));
         }
@@ -3320,6 +3523,9 @@ async fn next_input_beside(
                 let _ = r.send(Err(CustodyError::Busy));
             }
             Some(Request::Public(r)) => reads.ask(r),
+            Some(Request::Forget(r)) => {
+                let _ = r.send(Err(CustodyError::Busy));
+            }
         }
     }
 }
@@ -3332,6 +3538,9 @@ async fn next_cancel_beside(reads: &mut StateReads<'_>, rx: &mut Rx) -> Option<C
             None => return None,
             Some(Request::Cancel(r)) => return Some(r),
             Some(Request::Public(r)) => reads.ask(r),
+            Some(Request::Forget(r)) => {
+                let _ = r.send(Err(CustodyError::Busy));
+            }
             Some(Request::Start(_, r) | Request::Step(_, r)) => {
                 let _ = r.send(Err(CustodyError::Busy));
             }
@@ -3444,42 +3653,19 @@ async fn new_passphrase(
     }
 }
 
-/// A take whose `holdsMaster` write was refused because the record's recovery key waits for the
-/// new master's attestation ([`Taken::record_pending`]): the master just taken signs the mark
-/// itself, re-attesting the recovery key ([`complete_pending_mark`], one more unlock for
-/// [`MasterUse::Record`]), as `refresh_master` completes its own take. The client acknowledges
-/// only a take whose record says this computer keeps the key, and keeps the message's id to
-/// itself, so once the mark has landed the key is taken again: that stores the same key, finds
-/// the mark and acknowledges. A mark that still did not land leaves the message for a later take,
-/// and stays owed in two places: this computer's custody note keeps the receipt (a later
-/// `refresh_master` repairs from it, [`Refreshed::Repaired`]), and the folder has noted the debt
-/// since the key was kept ([`write_owed_mark`]).
-async fn complete_take<R: ExecutorRpc>(
-    executor: &ViaExecutor<R>,
-    unlocking: &dyn Vault,
-    mut taken: Taken,
-) -> Taken {
-    if !taken.record_pending {
-        return taken;
-    }
-    taken.record = complete_pending_mark(executor, unlocking, &taken.did, &CLOCK, &RANDOM).await;
-    taken.record_pending = taken.record.is_err();
-    if !taken.record_pending {
-        match take_master(executor, unlocking, &RANDOM).await {
-            Ok(again) => taken.ack = again.and_then(|again| again.ack),
-            Err(e) => taken.ack = Some(Err(e)),
-        }
-    }
-    taken
-}
-
 /// Writes the holder mark owed since this computer kept a master key: the vault notes the debt
 /// before each store or promote, so a stop before the record says it loses nothing. Written from
-/// what the vault keeps now, with no master key sent again, and cleared only once the write lands.
-/// This computer's device key signs it, so a sealed key stays shut. A record whose recovery key
-/// waits for the master's attestation takes the master's signature instead
-/// ([`complete_pending_mark`]), tried only where `unlocking` can open the kept key: the operating
-/// system unlocks it, or a step that took the passphrase runs.
+/// what the vault keeps now, with no master key sent again, and cleared only once the write lands
+/// and, for a kept key, the vault keeps the proof of it ([`DesktopVault::holder_fact`]).
+///
+/// This computer's device key signs the mark, so a sealed key stays shut. The master key itself is
+/// wanted for two things ([`complete_pending_mark`]): a record whose recovery key waits for its
+/// attestation, and a kept key with no proven holder fact. Both are tried only where `unlocking`
+/// can open the kept key: the operating system unlocks it, or a step that took the passphrase
+/// runs. Otherwise the mark stays owed.
+///
+/// A kept key with no proof is proved before anything is written: [`hold_mark`] meets and clears
+/// the custody receipt, and without it no later write says that this computer holds the key.
 async fn write_owed_mark<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
     vault: &Arc<DesktopVault>,
@@ -3503,32 +3689,96 @@ async fn write_owed_mark<R: ExecutorRpc>(
                 return Ok(None);
             }
             let sealed = kept.is_some() && vault.needs_passphrase_for(&scid)?;
-            Ok(Some((epoch, kept.is_some(), sealed)))
+            let unproven = kept.is_some() && vault.holder_fact(&scid)?.is_none();
+            Ok(Some((epoch, kept.is_some(), sealed, unproven)))
         })
         .await
     };
-    let (epoch, opens) = match read {
-        Ok(Some((epoch, kept, sealed))) => (epoch, kept && (!sealed || unlocking.has_passphrase())),
+    let (epoch, kept, opens, unproven) = match read {
+        Ok(Some((epoch, kept, sealed, unproven))) => (
+            epoch,
+            kept,
+            kept && (!sealed || unlocking.has_passphrase()),
+            unproven,
+        ),
         Ok(None) => return,
         Err(e) => return log::warn!("custody: the owed holder mark cannot be read now: {e}"),
     };
-    let reader = record::Reader::Executor;
-    let mut written = hold_mark(executor, unlocking, did, &reader, &RANDOM).await;
-    if opens && matches!(written, Err(ClientError::RecoveryNeedsReattest)) {
-        written = complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await;
+    if unproven && !opens {
+        return;
     }
+    let written = if unproven {
+        match complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await {
+            Ok(_) => record_listed_proof(executor, vault, unlocking, did, scid).await,
+            Err(e) => Err(e),
+        }
+    } else {
+        let reader = record::Reader::Executor;
+        match hold_mark(executor, unlocking, did, &reader, &RANDOM).await {
+            Err(ClientError::RecoveryNeedsReattest) if opens => {
+                complete_pending_mark(executor, unlocking, did, &CLOCK, &RANDOM).await
+            }
+            written => written,
+        }
+        .map(|_| ())
+    };
     if let Err(e) = written {
         return log::warn!("custody: the record does not mark this computer yet: {e}");
     }
     let (vault, scid) = (Arc::clone(vault), scid.to_string());
-    if let Err(e) = keychain_call(move || vault.mark_landed(&scid, epoch)).await {
+    let cleared = keychain_call(move || -> Result<(), VaultError> {
+        if kept && vault.holder_fact(&scid)?.is_none() {
+            return Ok(());
+        }
+        vault.mark_landed(&scid, epoch)
+    })
+    .await;
+    if let Err(e) = cleared {
         log::warn!("custody: the written holder mark could not be cleared: {e}");
     }
 }
 
+/// Puts the proof the vault keeps beside an entry that already lists this computer as holding that
+/// master in this vault. A rename lists it so with no proof ([`list_own`]), and with no custody
+/// receipt left [`complete_pending_mark`] proves the fact but leaves the holding as it is listed.
+/// An entry that does not list the holding is left alone: only a receipt says it anew.
+async fn record_listed_proof<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    unlocking: &Unlocking<'_>,
+    did: &str,
+    scid: &str,
+) -> Result<(), ClientError> {
+    let Some(proven) = vault.holder_fact(scid)? else {
+        return Ok(());
+    };
+    let Some(opened) = record::read(executor, unlocking, did).await? else {
+        return Ok(());
+    };
+    let here = vault.vault_id(scid)?;
+    let unwritten = opened
+        .record
+        .devices
+        .get(&proven.key_id)
+        .is_some_and(|own| {
+            own.holds_master == Holds::Yes
+                && own.vault == Some(here)
+                && own.master_index == proven.master_index
+                && own.holder_fact.as_ref().and_then(|fact| fact.master_index)
+                    != proven.master_index
+        });
+    if unwritten {
+        let change = Change::HolderFact {
+            kept: proven.master_index,
+        };
+        record::write(executor, unlocking, did, &[change], &RANDOM).await?;
+    }
+    Ok(())
+}
+
 /// Takes the master key waiting in this computer's inbox into the vault, where this computer
-/// keeps a new item: behind the OS unlock, or sealed under a passphrase set here. Where the OS
-/// unlocks it the key is also taken without this step ([`public_state_on`]).
+/// keeps a new item: behind the OS unlock (which then asks as the OS does), or sealed under a
+/// passphrase set here. Only this step takes it: a state read leaves it waiting.
 async fn run_take_master(
     vault: &Arc<DesktopVault>,
     address: &ExecutorAddress,
@@ -3582,7 +3832,7 @@ async fn take_master_on<R: ExecutorRpc>(
             }),
         );
     };
-    if !master_waits(executor).await {
+    if master_waits(executor).await != Some(true) {
         // A key sealed to an enc key this computer no longer keeps never shows as waiting, and no
         // mark repair helps a computer that cannot open its record.
         if enc_lost_now(executor).await {
@@ -3627,7 +3877,12 @@ async fn take_master_on<R: ExecutorRpc>(
             unlocking = vault.unlocking(Some(p.into_secret()));
         }
         let taken = match take_master(executor, &unlocking, &RANDOM).await {
-            Ok(Some(taken)) => Ok(Some(complete_take(executor, &unlocking, taken).await)),
+            // A take whose mark waits on the record's recovery key is finished with the master
+            // just taken (one more unlock, for [`MasterUse::Record`]).
+            Ok(Some(mut taken)) => {
+                complete_taken(executor, &unlocking, &mut taken, &CLOCK, &RANDOM).await;
+                Ok(Some(taken))
+            }
             other => other,
         };
         let screen = match taken {
@@ -3653,14 +3908,15 @@ async fn take_master_on<R: ExecutorRpc>(
 
 /// Whether this computer owes the record its mark for the master key it keeps: its custody note
 /// (`own_key`'s) is a receipt for the index the vault keeps ([`CustodyNote::landed`]), so a take
-/// or promote here kept the key and its record write was cancelled or failed. No unlock.
+/// or promote here kept the key and its record write was cancelled or failed. No unlock, and no
+/// prompt: the state read asks this ([`DesktopVault::unprompted`]).
 fn receipt_owed(vault: &DesktopVault, scid: &str, own_key: Option<&str>) -> bool {
     let Some(key_id) = own_key else {
         return false;
     };
-    let unlocking = vault.unlocking(None);
-    match unlocking.custody_note(scid, key_id) {
-        Ok(Some(note)) => note.landed(&unlocking, scid).unwrap_or_else(|e| {
+    let unprompted = vault.unprompted();
+    match unprompted.custody_note(scid, key_id) {
+        Ok(Some(note)) => note.landed(&unprompted, scid).unwrap_or_else(|e| {
             log::warn!("custody: cannot tell whether the custody note has landed: {e}");
             false
         }),
@@ -3761,6 +4017,9 @@ async fn repair_mark_on<R: ExecutorRpc>(
                 fingerprint: crate::keylog::fingerprint(&status.device_key),
                 code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key, None),
             },
+            Ok(Refreshed::Ended) => Screen::Failed {
+                message: "This identity has ended. The master key kept here was removed.".into(),
+            },
             Ok(Refreshed::Current | Refreshed::Unknown) => Screen::Failed {
                 message: NO_MASTER_WAITING.into(),
             },
@@ -3774,6 +4033,90 @@ async fn repair_mark_on<R: ExecutorRpc>(
 fn not_listed_yet(e: ClientError) -> String {
     log::warn!("custody: the record does not mark this computer yet: {e}");
     "Your device list shows this after its next change.".to_string()
+}
+
+/// What a step says when the master key it was asked to send again did not go.
+const STILL_UNSENT: &str = "The master key still couldn't be sent. Try again later.";
+
+/// What a step says with an empty retry list.
+const NOTHING_TO_SEND: &str = "No master key is waiting to be sent.";
+
+async fn run_retry_send(
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    let executor = match connect(address, vault).await {
+        Ok(e) => e,
+        Err(message) => return answer(reply, Ok(Screen::Failed { message })),
+    };
+    retry_send_on(&executor, vault, address, rx, reply).await
+}
+
+/// [`run_retry_send`] once the executor answers: unlocks the master key (asking for its passphrase
+/// where it is sealed) and pushes what the retry list keeps.
+async fn retry_send_on<R: ExecutorRpc>(
+    executor: &ViaExecutor<R>,
+    vault: &Arc<DesktopVault>,
+    address: &ExecutorAddress,
+    rx: &mut Rx,
+    reply: &mut Reply,
+) {
+    let refuse = |message: &str| Screen::Failed {
+        message: message.into(),
+    };
+    let (did, _) = match holder_of(executor, vault).await {
+        Ok(holder) => holder,
+        Err(screen) => return answer(reply, Ok(screen)),
+    };
+    let Some(scid) = ad4m_identity_core::scid_of(&did).filter(|scid| waiting_pushes(vault, scid))
+    else {
+        return answer(reply, Ok(refuse(NOTHING_TO_SEND)));
+    };
+    let sealed = match held_sealed(vault, scid) {
+        Ok(Some(sealed)) => sealed,
+        Ok(None) => return answer(reply, Ok(failed(&ClientError::Vault(VaultError::NotFound)))),
+        Err(e) => return answer(reply, Ok(failed(&ClientError::Vault(e)))),
+    };
+    if sealed {
+        answer(reply, Ok(Screen::EnterPassphrase { error: None }));
+    }
+    loop {
+        let mut passphrase = None;
+        if sealed {
+            let Some(input) = next_input(vault, address, rx, reply).await else {
+                return;
+            };
+            let StepInput::Passphrase { passphrase: p, .. } = input else {
+                answer(reply, Err(CustodyError::WrongInput));
+                continue;
+            };
+            passphrase = Some(p.into_secret());
+        }
+        let unlocking = vault.unlocking(passphrase);
+        let screen = match retry_pushes(executor, &unlocking, &did, &CLOCK, &RANDOM).await {
+            Ok(retried) => {
+                if let Some(Err(e)) = &retried.record {
+                    log::warn!("custody: the record was not marked after the pushes: {e}");
+                }
+                let mut screen = Screen::MasterSent;
+                for (key_id, pushed) in &retried.pushes {
+                    if let Err(e) = pushed {
+                        log::warn!("custody: the master key did not reach {key_id}: {e}");
+                        screen = refuse(STILL_UNSENT);
+                    }
+                }
+                screen
+            }
+            Err(ClientError::Vault(VaultError::Cancelled)) if sealed => {
+                answer(reply, Ok(wrong_passphrase()));
+                continue;
+            }
+            Err(e) => failed(&e),
+        };
+        return answer(reply, Ok(screen));
+    }
 }
 
 /// A linked app without the master key asks the identity's other devices for it: a
@@ -3849,6 +4192,11 @@ async fn run_answer(
     answer_on(&executor, vault, address, rx, reply, id).await
 }
 
+/// A `confirm-revoke` request that names this computer's own key: refused, never answered.
+const OWN_KEY_IN_REQUEST: &str = "This request asks to remove this computer's own key, which this \
+     computer cannot do. Nothing was removed. If you didn't expect this request, a device that \
+     made it may be in the wrong hands.";
+
 /// [`run_answer`] once the executor answers.
 async fn answer_on<R: ExecutorRpc>(
     executor: &ViaExecutor<R>,
@@ -3861,7 +4209,7 @@ async fn answer_on<R: ExecutorRpc>(
     if let Err(refused) = trusted_store(executor).await {
         return answer(reply, Ok(refused));
     }
-    let (did, _) = match holder_of(executor, vault).await {
+    let (did, own_key) = match holder_of(executor, vault).await {
         Ok(holder) => holder,
         Err(screen) => return answer(reply, Ok(screen)),
     };
@@ -3901,6 +4249,19 @@ async fn answer_on<R: ExecutorRpc>(
     let (kind, targets) = match &request.body {
         DeviceRequestBody::SendMaster {} => ("send-master", Vec::new()),
         DeviceRequestBody::ConfirmRevoke { key_ids, .. } => {
+            // As a revoke started here refuses this computer's own key ([`open_key_change`]), so
+            // does an answer: ad4m's `answer` does not, and any linked device may post the request.
+            if key_ids
+                .iter()
+                .any(|key_id| Some(key_id) == own_key.as_ref())
+            {
+                return answer(
+                    reply,
+                    Ok(Screen::Failed {
+                        message: OWN_KEY_IN_REQUEST.into(),
+                    }),
+                );
+            }
             let mut targets = Vec::with_capacity(key_ids.len());
             for key_id in key_ids {
                 let Some(logged) = crate::keylog::device(&events, key_id) else {
@@ -4004,7 +4365,9 @@ async fn answer_on<R: ExecutorRpc>(
                             return;
                         };
                         requests::answer_with_words(
-                            executor, &unlocking, &did, &request, &words, &CLOCK, &RANDOM,
+                            executor, &unlocking, &did, &request,
+                            // The request screens ask for no "Missing since" time.
+                            None, &words, &CLOCK, &RANDOM,
                         )
                         .await
                     };
@@ -4231,10 +4594,15 @@ async fn rename_on<R: ExecutorRpc>(
         };
         let screen =
             match record::write(executor, &vault.unlocking(None), &did, &changes, &RANDOM).await {
-                Ok(_) => Screen::Renamed {
-                    key_id: key_id.clone(),
-                    name,
-                },
+                Ok(_) => {
+                    if own_key.as_deref() == Some(key_id.as_str()) {
+                        owe_unproven(vault, &did).await;
+                    }
+                    Screen::Renamed {
+                        key_id: key_id.clone(),
+                        name,
+                    }
+                }
                 Err(e) => failed(&e),
             };
         return answer(reply, Ok(screen));
@@ -4259,6 +4627,9 @@ async fn next_cancel(
         match rx.recv().await {
             None => return None,
             Some(Request::Cancel(r)) => return Some(r),
+            Some(Request::Forget(r)) => {
+                let _ = r.send(Err(CustodyError::Busy));
+            }
             Some(Request::Public(r)) => {
                 let _ = r.send(public_state(vault, address).await);
             }
@@ -4400,7 +4771,8 @@ async fn unlink_on<R: ExecutorRpc>(
                 if let Err(e) = &unlinked.record {
                     log::warn!("custody: the record still lists the unlinked device: {e}");
                 }
-                // The main window's refreshes cannot unlock a sealed key; this unlock can.
+                // Nothing sends a waiting master key without the person, and a state read cannot
+                // unlock a sealed key; this unlock does the pushes and an owed holder mark.
                 finish_owed(executor, vault, &unlocking, &did).await;
                 return answer(
                     reply,
@@ -4419,217 +4791,6 @@ async fn unlink_on<R: ExecutorRpc>(
                 }),
             ),
             Err(e) => return answer(reply, Ok(failed(&e))),
-        }
-    }
-}
-
-// ─── add a bot ─────────────────────────────────────────────────────────────────────
-
-/// The longest a bot's key may live, in days. The key's scope is the ceiling of every grant the
-/// person gives the bot later, and a bot that should run longer is added again.
-pub const BOT_DAYS_MAX: u32 = 365;
-
-/// The scope a [`StepInput::BotScope`] asks for: its actions, each one a bot may take and each
-/// once, in the order read, write, join; and an expiry `days` after `now`. Why not, in words a
-/// person reads, when it is refused.
-pub fn bot_scope(can: &[String], days: u32, now: u64) -> Result<BotScope, String> {
-    if can.iter().any(|a| !BOT_ACTIONS.contains(&a.as_str())) {
-        return Err("A bot can read, write or join, and nothing else.".into());
-    }
-    let can: Vec<String> = BOT_ACTIONS
-        .iter()
-        .filter(|a| can.iter().any(|c| c == *a))
-        .map(|a| a.to_string())
-        .collect();
-    if can.is_empty() {
-        return Err("Choose at least one thing the bot may do.".into());
-    }
-    if days == 0 || days > BOT_DAYS_MAX {
-        return Err(format!("Choose from 1 to {BOT_DAYS_MAX} days."));
-    }
-    Ok(BotScope {
-        can,
-        expires: now + u64::from(days) * 86_400,
-    })
-}
-
-async fn run_add_bot(
-    vault: &Arc<DesktopVault>,
-    address: &ExecutorAddress,
-    rx: &mut Rx,
-    reply: &mut Reply,
-) {
-    let executor = match connect(address, vault).await {
-        Ok(e) => e,
-        Err(message) => return answer(reply, Ok(Screen::Failed { message })),
-    };
-    add_bot_on(&executor, vault, address, rx, reply).await
-}
-
-/// Adds a bot. The person picks its scope first, so nothing is unlocked for a choice that is
-/// refused; then the one unlock of the step, the bot offer (`LinkFlow::open_bot`), the claim of
-/// the executor that runs the bot, the match code, and the `add`. Only the computer that keeps
-/// the master key can: the add is signed by it.
-async fn add_bot_on<R: ExecutorRpc>(
-    executor: &ViaExecutor<R>,
-    vault: &Arc<DesktopVault>,
-    address: &ExecutorAddress,
-    rx: &mut Rx,
-    reply: &mut Reply,
-) {
-    let store_url = match trusted_store(executor).await {
-        Ok(url) => url,
-        Err(refused) => return answer(reply, Ok(refused)),
-    };
-    let (did, _) = match holder_of(executor, vault).await {
-        Ok(holder) => holder,
-        Err(screen) => return answer(reply, Ok(screen)),
-    };
-    // Only the master key signs a bot's key into the log: say so before asking anything.
-    let Some(scid) = ad4m_identity_core::scid_of(&did) else {
-        return answer(reply, Ok(failed(&ClientError::Vault(VaultError::NotFound))));
-    };
-    match vault.holds(scid) {
-        Ok(true) => {}
-        Err(e) => return answer(reply, Ok(failed(&ClientError::Vault(e)))),
-        Ok(false) => return answer(reply, Ok(failed(&ClientError::Vault(VaultError::NotFound)))),
-    }
-    let needs = match passphrase_for(vault, &did) {
-        Ok(needs) => needs,
-        Err(e) => return answer(reply, Ok(failed(&e))),
-    };
-    answer(reply, Ok(Screen::BotScope { error: None }));
-    let scope = loop {
-        let Some(input) = next_input(vault, address, rx, reply).await else {
-            return;
-        };
-        let StepInput::BotScope { can, days } = input else {
-            answer(reply, Err(CustodyError::WrongInput));
-            continue;
-        };
-        match bot_scope(&can, days, CLOCK.now()) {
-            Ok(scope) => break scope,
-            Err(error) => answer(reply, Ok(Screen::BotScope { error: Some(error) })),
-        }
-    };
-
-    let mut unlocking = vault.unlocking(None);
-    if needs {
-        answer(reply, Ok(Screen::EnterPassphrase { error: None }));
-    }
-    let flow = loop {
-        if needs {
-            let Some(input) = next_input(vault, address, rx, reply).await else {
-                return;
-            };
-            let StepInput::Passphrase { passphrase: p, .. } = input else {
-                answer(reply, Err(CustodyError::WrongInput));
-                continue;
-            };
-            unlocking = vault.unlocking(Some(p.into_secret()));
-        }
-        match LinkFlow::open_bot(
-            executor,
-            &unlocking,
-            &did,
-            scope.clone(),
-            &store_url,
-            &CLOCK,
-            &RANDOM,
-        )
-        .await
-        {
-            Ok(flow) => break flow,
-            Err(ClientError::Vault(VaultError::Cancelled)) if needs => {
-                answer(reply, Ok(wrong_passphrase()));
-            }
-            Err(e) => return answer(reply, Ok(failed(&e))),
-        }
-    };
-    answer(
-        reply,
-        Ok(Screen::BotOffer {
-            offer: flow.offer_string(),
-            can: scope.can.clone(),
-            key_expires: scope.expires,
-            expires: offer_expiry(&CLOCK),
-        }),
-    );
-    follow_bot(&flow, vault, address, rx, reply).await
-}
-
-/// The bot offer after it is out: waits for the bot's executor to claim it, shows the match code
-/// that executor shows too, and on the person's yes publishes the `add`. The key's bot mark and
-/// scope are the offer's, which the claim cannot change (`link::verify_claim_view`); the record
-/// lists it as a bot under the name the person gives (else the name it was made with).
-async fn follow_bot<R: ExecutorRpc>(
-    flow: &LinkFlow<'_, R>,
-    vault: &Arc<DesktopVault>,
-    address: &ExecutorAddress,
-    rx: &mut Rx,
-    reply: &mut Reply,
-) {
-    let mut claimed: Option<Claimed> = None;
-    loop {
-        let Some(input) = next_input(vault, address, rx, reply).await else {
-            return;
-        };
-        match input {
-            StepInput::WaitClaim if claimed.is_none() => {
-                let outcome = tokio::select! {
-                    claim = flow.wait_for_claim() => Some(claim),
-                    () = wait_cancel(vault, address, rx) => None,
-                };
-                match outcome {
-                    Some(Ok(claim)) => {
-                        let screen = Screen::BotMatch {
-                            code: claim.match_code.clone(),
-                            name: claim.hint.clone(),
-                        };
-                        claimed = Some(claim);
-                        answer(reply, Ok(screen));
-                    }
-                    Some(Err(e)) => return answer(reply, Ok(failed(&e))),
-                    None => return answer(reply, Err(CustodyError::NoStep)),
-                }
-            }
-            StepInput::Confirm { name, .. } if claimed.is_some() => {
-                let claim = claimed.take().expect("checked above");
-                let name = given_name(name)
-                    .or_else(|| given_name(claim.hint.clone()))
-                    .unwrap_or_else(|| "A bot".into());
-                let entry = DeviceEntry {
-                    name: name.clone(),
-                    kind: DeviceKind::Bot,
-                    place: None,
-                    address: None,
-                    runs_executor: false,
-                    holds_master: Holds::No,
-                    master_index: None,
-                    vault: None,
-                    operator: None,
-                    // A bot holds no master key, so it signs no holder fact.
-                    holder_fact: None,
-                };
-                let linked = match flow.confirm(&claim, entry, false).await {
-                    Ok(linked) => linked,
-                    Err(e) => return answer(reply, Ok(failed(&e))),
-                };
-                let note = linked.record.as_ref().err().map(|e| {
-                    log::warn!("custody: the bot was not listed in the record: {e}");
-                    "Its name was not saved: your devices show it by its key id.".to_string()
-                });
-                return answer(
-                    reply,
-                    Ok(Screen::BotAdded {
-                        seq: linked.head.seq,
-                        key_id: linked.key_id.as_str().to_string(),
-                        name,
-                        note,
-                    }),
-                );
-            }
-            _ => answer(reply, Err(CustodyError::WrongInput)),
         }
     }
 }
@@ -4784,7 +4945,8 @@ async fn revoke_on<R: ExecutorRpc>(
                 if let Err(e) = &revoked.record {
                     log::warn!("custody: the record still lists the revoked device: {e}");
                 }
-                // The main window's refreshes cannot unlock a sealed key; this unlock can.
+                // Nothing sends a waiting master key without the person, and a state read cannot
+                // unlock a sealed key; this unlock does the pushes and an owed holder mark.
                 finish_owed(executor, vault, &unlocking, &did).await;
                 return answer(
                     reply,
@@ -4988,7 +5150,7 @@ fn kept_after_retry(
     let kept = ad4m_identity_core::scid_of(did)
         .ok_or(VaultError::NotFound)
         .and_then(|scid| match unlocking.promote_master(scid, pending.index) {
-            Ok(Stored::Stored) => Ok(pending.index),
+            Ok(Stored::Stored { .. }) => Ok(pending.index),
             Ok(Stored::AlreadyNewer { kept }) => Ok(kept),
             // Nothing staged: another app kept it already, or no key was ever staged.
             Err(VaultError::NotFound) => match unlocking.master_index(scid)? {
@@ -5902,6 +6064,8 @@ mod tests {
         then: RefCell<std::collections::HashMap<&'static str, Vec<(&'static str, Value)>>>,
         /// What a method refuses with, by name, ahead of anything it would answer.
         refusals: RefCell<std::collections::HashMap<&'static str, (u16, &'static str)>>,
+        /// Refusals that end after their first answer ([`FakeExecutor::refuse_once`]).
+        refuse_once: RefCell<std::collections::HashSet<&'static str>>,
         /// How long a method takes to answer, by name.
         delays: RefCell<std::collections::HashMap<&'static str, Duration>>,
         /// Events `identity.publish` took, in order, answered back by `identity.log`.
@@ -5937,6 +6101,7 @@ mod tests {
                 keeps_record: RefCell::new(None),
                 then: RefCell::new(Default::default()),
                 refusals: RefCell::new(Default::default()),
+                refuse_once: RefCell::new(Default::default()),
                 delays: RefCell::new(Default::default()),
                 events: RefCell::new(Vec::new()),
                 offer: RefCell::new(None),
@@ -5987,6 +6152,12 @@ mod tests {
             self.refusals.borrow_mut().insert(method, (code, message));
         }
 
+        /// `method` refuses with `code` and `message` the next time it is called, and only then.
+        fn refuse_once(&self, method: &'static str, code: u16, message: &'static str) {
+            self.refuse(method, code, message);
+            self.refuse_once.borrow_mut().insert(method);
+        }
+
         /// `method` answers only `by` after it is called, from now on.
         fn delay(&self, method: &'static str, by: Duration) {
             self.delays.borrow_mut().insert(method, by);
@@ -6022,9 +6193,13 @@ mod tests {
             for (next, value) in then.into_iter().flatten() {
                 self.canned.borrow_mut().insert(next, value);
             }
-            if let Some((code, message)) = self.refusals.borrow().get(method) {
+            let refused = self.refusals.borrow().get(method).copied();
+            if let Some((code, message)) = refused {
+                if self.refuse_once.borrow_mut().remove(method) {
+                    self.refusals.borrow_mut().remove(method);
+                }
                 return Err(RpcError {
-                    code: *code,
+                    code,
                     message: message.to_string(),
                 });
             }
@@ -6559,7 +6734,7 @@ mod tests {
         pred()
     }
 
-    /// Which answer must arrive while the enc key's claim is still inside its prompt.
+    /// Which answer must arrive while the enc key's look-up is still inside its prompt.
     enum WhileBlocked {
         Cancel,
         Deadline,
@@ -6568,7 +6743,7 @@ mod tests {
     /// One link waiting for its claim, served as the window reaches it ([`beside`] over
     /// [`StateReads`]), while the window's state read waits in the keychain's unlock prompt for the
     /// enc key. `mode` is the answer that has to arrive within a second anyway.
-    async fn blocked_enc_key_claim_while_linked(mode: WhileBlocked) -> Result<(), String> {
+    async fn blocked_enc_key_lookup_while_linked(mode: WhileBlocked) -> Result<(), String> {
         use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
         let block = Block::new();
         let clock = Arc::new(ManualClock(AtomicU64::new(1_700_000_000)));
@@ -6615,7 +6790,7 @@ mod tests {
                             .await
                             .expect("create");
                         let (address, _, _, _, _) = opened();
-                        // The window's state read, as the served path makes it: through the enc key.
+                        // The window's state read, as the served path makes it: the enc key first.
                         let mut reads = StateReads::with_read(&vault, &address, || {
                             Box::pin(public_state_reached(
                                 FakeExecutor::new(),
@@ -6632,6 +6807,7 @@ mod tests {
                             &mut flow_rx,
                             &mut reply,
                             clock.as_ref(),
+                            OfferKind::Node,
                         );
                         beside(&mut reads, &mut rx, to_flow, flow).await;
                         reads.finish().await;
@@ -6713,7 +6889,7 @@ mod tests {
                     Ok(Ok(_)) => Ok(()),
                     Ok(Err(_)) => Err("cancel was dropped".into()),
                     Err(_) => Err(
-                        "cancel did not answer within 1s while the enc key's claim was blocked"
+                        "cancel did not answer within 1s while the enc key's look-up was blocked"
                             .into(),
                     ),
                 }
@@ -6734,16 +6910,16 @@ mod tests {
         }
     }
 
-    /// A window's state read, served beside a link waiting for its claim, whose enc key's claim sits
-    /// in the keychain's unlock prompt: Cancel and the claim deadline are answered meanwhile, and a
-    /// second read waits behind the first instead of opening another prompt. With the claim made on
-    /// the custody task, neither is answered until the prompt ends.
+    /// A window's state read, served beside a link waiting for its claim, whose enc key's look-up
+    /// sits in the keychain's unlock prompt: Cancel and the claim deadline are answered meanwhile,
+    /// and a second read waits behind the first instead of opening another prompt. With the look-up
+    /// made on the custody task, neither is answered until the prompt ends.
     #[tokio::test]
-    async fn a_blocked_enc_key_claim_during_a_link_lets_cancel_and_the_deadline_fire() {
-        blocked_enc_key_claim_while_linked(WhileBlocked::Cancel)
+    async fn a_blocked_enc_key_lookup_during_a_link_lets_cancel_and_the_deadline_fire() {
+        blocked_enc_key_lookup_while_linked(WhileBlocked::Cancel)
             .await
             .unwrap();
-        blocked_enc_key_claim_while_linked(WhileBlocked::Deadline)
+        blocked_enc_key_lookup_while_linked(WhileBlocked::Deadline)
             .await
             .unwrap();
     }
@@ -6851,19 +7027,9 @@ mod tests {
         };
         assert!(message.contains(did.as_str()), "{message}");
 
-        // Finishing it publishes the same incept, with no unlock, and forgets it. A state read and a
-        // step that finish it at the same time publish it once.
-        executor
-            .rpc()
-            .delay("identity.publish", Duration::from_millis(50));
-        let (created, also, ()) = tokio::join!(
-            finish_pending(&executor, &vault),
-            finish_pending(&executor, &vault),
-            finish_pending_quietly(&executor, &vault),
-        );
-        executor.rpc().delays.borrow_mut().clear();
-        assert!(also.unwrap().is_none(), "the second finish found it done");
-        let created = created.unwrap().expect("a pending identity");
+        // Finishing it publishes the same incept, with no unlock, and forgets it.
+        let created = finish_pending(&executor, &vault).await.unwrap();
+        let created = created.expect("a pending identity");
         assert_eq!(created.did, did_of(&scid));
         assert_eq!(created.device_key_id, "d1");
         assert_eq!(executor.rpc().publishes.get(), 1);
@@ -6899,9 +7065,9 @@ mod tests {
         assert!(failed_create.is_err(), "{failed_create:?}");
         let scid = vault.pending_incepts().unwrap()[0].scid.clone();
 
-        // The publish is still refused: no identity yet, but the one made here is named, so the
-        // main window can say it was made rather than that nothing changed.
-        executor.rpc().refuse_publish.set(true);
+        // The publish was refused: no identity yet, but the one made here is named, so the
+        // main window can say it was made rather than that nothing changed. Publishing it is the
+        // person's step (`a_state_read_publishes_no_pending_identity`).
         let public = public_state_on(Some(&executor), &vault).await;
         assert_eq!(public.did, None);
         assert_eq!(public.pending.as_deref(), Some(did_of(&scid).as_str()));
@@ -6911,20 +7077,6 @@ mod tests {
         // With no executor nothing is known, so nothing is claimed.
         let unknown = public_state_on::<FakeExecutor>(None, &vault).await;
         assert_eq!(unknown.pending, None);
-
-        // Once the store takes it, the state asking finishes it: published, nothing pending. A read
-        // that finds `FINISHING` held skips the publish and the main window's next read makes it;
-        // the lock is the process's, so a test running beside this one can hold it: ask again.
-        let mut public = public_state_on(Some(&executor), &vault).await;
-        for _ in 0..100 {
-            if public.did.is_some() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-            public = public_state_on(Some(&executor), &vault).await;
-        }
-        assert_eq!(public.did.as_deref(), Some(did_of(&scid).as_str()));
-        assert_eq!(public.pending, None);
     }
 
     #[tokio::test]
@@ -7022,6 +7174,12 @@ mod tests {
         );
         let step: IdentityStep = serde_json::from_str(r#"{"kind":"add-device"}"#).unwrap();
         assert_eq!(step, IdentityStep::AddDevice);
+        let step: IdentityStep = serde_json::from_str(r#"{"kind":"retry-send"}"#).unwrap();
+        assert_eq!(step, IdentityStep::RetrySend);
+        assert_eq!(
+            serde_json::to_value(Screen::MasterSent).unwrap()["screen"],
+            "master-sent"
+        );
         let screen = serde_json::to_value(Screen::ConfirmWords {
             positions: [3, 11],
             error: None,
@@ -7031,7 +7189,6 @@ mod tests {
         assert_eq!(screen["positions"][1], 11);
         let public = serde_json::to_value(CustodyPublic {
             did: Some("did:scid:coasys:1:Qm".into()),
-            pending: None,
             holds_master: Some(HoldsMaster { index: Some(0) }),
             unlock: "passphrase",
             blocked: Some(NO_STORE.into()),
@@ -7050,9 +7207,17 @@ mod tests {
                 expires: 9,
             }],
             master_waiting: true,
+            another_copy: true,
             enc_mismatch: true,
+            pending: Some("did:scid:coasys:1:Qm".into()),
+            unsent: true,
+            master_left: true,
         })
         .unwrap();
+        assert_eq!(public["pending"], "did:scid:coasys:1:Qm");
+        assert_eq!(public["unsent"], true);
+        assert_eq!(public["masterLeft"], true);
+        assert_eq!(public["anotherCopy"], true);
         assert_eq!(public["devices"][0]["keyId"], "d1");
         assert_eq!(public["devices"][0]["kind"], "desktop-app");
         assert_eq!(public["devices"][0]["holdsMaster"], "offered");
@@ -7109,7 +7274,8 @@ mod tests {
             Screen::Linked {
                 seq: 1,
                 master_sent: false,
-                note: None
+                note: None,
+                bot: false
             }
             .outcome(),
             Some(StepOutcome::Done)
@@ -7242,11 +7408,13 @@ mod tests {
         );
     }
 
-    /// A store that answers everything but the enc key's claim: a Secret Service whose collection
-    /// will not unlock, say.
-    struct NoClaims(crate::store::MemoryStore);
+    /// A store that answers everything but a read or a claim of the enc key: a Secret Service
+    /// whose collection will not unlock, say.
+    struct NoEncKeys(crate::store::MemoryStore);
 
-    impl crate::store::SecretStore for NoClaims {
+    const LOCKED_COLLECTION: &str = "Secret Service: the collection would not unlock";
+
+    impl crate::store::SecretStore for NoEncKeys {
         fn kind(&self) -> crate::store::StoreKind {
             self.0.kind()
         }
@@ -7257,6 +7425,9 @@ mod tests {
             self.0.put(n, b)
         }
         fn get(&self, n: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            if n.starts_with("coasys.custody.enc/") {
+                return Err(VaultError::Unavailable(LOCKED_COLLECTION.into()));
+            }
             self.0.get(n)
         }
         fn contains(&self, n: &str) -> Result<bool, VaultError> {
@@ -7273,9 +7444,7 @@ mod tests {
             _: &str,
             _: &[u8],
         ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
-            Err(VaultError::Unavailable(
-                "Secret Service: the collection would not unlock".into(),
-            ))
+            Err(VaultError::Unavailable(LOCKED_COLLECTION.into()))
         }
     }
 
@@ -7297,7 +7466,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             master_note(&unlocking, "d2"),
-            "The master key wasn't sent yet. It's sent again the next time this computer unlocks."
+            "The master key wasn't sent yet. Send it again in Settings > Devices."
         );
         assert_eq!(
             master_note(&unlocking, "d3"),
@@ -7305,12 +7474,12 @@ mod tests {
         );
     }
 
-    /// An executor that answers while the store cannot keep this computer's enc key is not
+    /// An executor that answers while the store cannot read this computer's enc key is not
     /// offline: the main window is told why nothing can be done, in a step's own words.
     #[tokio::test]
     async fn a_store_that_cannot_keep_the_enc_key_reaches_the_person_not_offline() {
         let vault = Arc::new(DesktopVault::new(
-            Box::new(NoClaims(crate::store::MemoryStore::new())),
+            Box::new(NoEncKeys(crate::store::MemoryStore::new())),
             PendingIncepts::memory(),
         ));
         let fake = FakeExecutor::new();
@@ -7730,10 +7899,20 @@ mod tests {
         listed: Option<String>,
     ) -> (ViaExecutor<WithEncKey<FakeExecutor>>, String) {
         use ad4m_identity_client::EncKey;
+        let device_key = Signer::key(&KeySigner::new(&[4u8; 32], 0))
+            .as_str()
+            .to_string();
+        let custody = CustodyEncKey::for_device(vault.shared_store(), &device_key).unwrap();
+        let enc = listed.unwrap_or_else(|| custody.enc().as_str().to_string());
+        let (fake, scid) = joined_fake(enc);
+        let adapter = WithEncKey::new(fake, Box::new(custody), Box::new(SystemClock));
+        (ViaExecutor::new(adapter), scid)
+    }
+
+    /// [`joined_executor`]'s executor itself, the log listing `d2` with `enc`.
+    fn joined_fake(enc: String) -> (FakeExecutor, String) {
         let d2 = KeySigner::new(&[4u8; 32], 0);
         let device_key = Signer::key(&d2);
-        let custody = CustodyEncKey::for_device(vault.shared_store(), device_key.as_str()).unwrap();
-        let enc = listed.unwrap_or_else(|| custody.enc().as_str().to_string());
         let (events, _) = crate::keylog::tests::log_with_d2_enc(true, enc.clone());
         let scid = events[0].scid.clone();
         let fake = FakeExecutor {
@@ -7759,8 +7938,7 @@ mod tests {
         // An acknowledged message is gone from the store.
         fake.answer("identity.inboxAck", json!({}));
         fake.answer_after("identity.inboxAck", "identity.inboxSealed", json!([]));
-        let adapter = WithEncKey::new(fake, Box::new(custody), Box::new(SystemClock));
-        (ViaExecutor::new(adapter), scid)
+        (fake, scid)
     }
 
     /// A sealed inbox holding master #`index` of the words of `log_with_d2`, as `m1`, sealed to
@@ -8683,7 +8861,7 @@ mod tests {
     ) {
         let mut reads = StateReads::new(vault, address);
         show_code_on(executor, events, &mut reads, rx, reply).await;
-        while let Some((_, start)) = idle(&mut reads, rx).await {
+        while let Some(Next::Step(_, start)) = idle(&mut reads, rx).await {
             let _ = start.send(Ok(Screen::Failed {
                 message: "started".into(),
             }));
@@ -9669,41 +9847,82 @@ mod tests {
         assert!(!vault.holds(&scid).unwrap());
     }
 
-    /// A take whose holder mark cannot be written keeps the mark owed and the message: each later
-    /// state read writes it again, and the message is acknowledged once the record says so.
+    /// A take whose holder mark cannot be written keeps the mark owed and the message. A state
+    /// read writes neither; a later step writes the mark, and taking again acknowledges.
     #[tokio::test]
-    async fn a_holder_mark_that_failed_is_written_again_by_a_later_state_read() {
+    async fn a_holder_mark_that_failed_is_written_by_a_later_step_not_a_state_read() {
         let vault = memory_vault(crate::store::StoreKind::Keychain);
         let (executor, scid) = joined_executor(&vault, None);
         list_d2(&executor);
         let fake = executor.rpc().rpc();
+        let did = did_of(&scid);
 
         fake.refuse("identity.recordPut", 503, "the store is not answering");
-
-        public_state_on(Some(&executor), &vault).await;
-        assert!(vault.holds(&scid).unwrap(), "the key was taken");
-        let first = fake.called("identity.recordPut").len();
-        assert!(first > 0, "the take tried to mark this computer");
-
-        let public = public_state_on(Some(&executor), &vault).await;
-        // Still owed, so offered as "Take the master key", which makes it.
-        assert!(public.master_waiting);
+        let (address, mut rx, mut reply, _window, first) = opened();
+        take_master_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
         assert!(
-            fake.called("identity.recordPut").len() > first,
-            "the mark was dropped after one attempt"
+            matches!(&screen, Screen::MasterTaken { note: Some(note), .. } if note == TAKEN_NOT_LISTED),
+            "{screen:?}"
         );
-        assert!(fake.called("identity.inboxAck").is_empty());
+        assert!(vault.holds(&scid).unwrap(), "the key was taken");
+        assert!(vault.mark_owed(&scid).unwrap());
+        let tried = fake.called("identity.recordPut").len();
+        assert!(tried > 0, "the take tried to mark this computer");
 
         fake.refusals.borrow_mut().remove("identity.recordPut");
         let public = public_state_on(Some(&executor), &vault).await;
-        assert!(!public.master_waiting);
-        let written = record::read(&executor, &vault.unlocking(None), &did_of(&scid))
+        assert!(public.master_waiting);
+        assert_eq!(fake.called("identity.recordPut").len(), tried);
+        assert!(vault.mark_owed(&scid).unwrap());
+
+        finish_owed(&executor, &vault, &vault.unlocking(None), &did).await;
+        assert!(!vault.mark_owed(&scid).unwrap());
+        let written = record::read(&executor, &vault.unlocking(None), &did)
             .await
             .unwrap()
             .unwrap();
         let own = &written.record.devices["d2"];
         assert_eq!((own.holds_master, own.master_index), (Holds::Yes, Some(0)));
+        assert!(fake.called("identity.inboxAck").is_empty());
+
+        let (address, mut rx, mut reply, _window, again) = opened();
+        take_master_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = again.await.unwrap().unwrap();
+        assert!(
+            matches!(&screen, Screen::MasterTaken { note: None, .. }),
+            "{screen:?}"
+        );
         assert_eq!(fake.called("identity.inboxAck").len(), 1);
+        assert!(
+            !public_state_on(Some(&executor), &vault)
+                .await
+                .master_waiting
+        );
+    }
+
+    /// A rotation's staged key sends the state read to bring the kept key up to the log; a master
+    /// key that waits in the inbox still stays there.
+    #[tokio::test]
+    async fn a_state_read_with_a_staged_key_takes_no_waiting_master_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        list_d2(&executor);
+        Vault::stage_master(
+            &vault.unlocking(None),
+            &scid,
+            1,
+            Secret::new([7u8; 32]),
+            &ad4m_identity_client::StageToken([0xa; 16]),
+        )
+        .unwrap();
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
+        assert!(public.master_waiting);
+        assert!(!vault.holds(&scid).unwrap());
+        assert_eq!(vault.staged_index(&scid).unwrap(), Some(1));
+        assert!(executor.rpc().rpc().called("identity.inboxAck").is_empty());
     }
 
     #[tokio::test]
@@ -10043,6 +10262,33 @@ mod tests {
         }
     }
 
+    /// The private half of master `index` of the words of `log_with_d2`.
+    fn test_master_secret(index: u32) -> [u8; 32] {
+        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+        words::master_key(&seed, index).unwrap().to_bytes()
+    }
+
+    /// The holder fact device `key_id` (signing key `[seed; 32]`) wrote of `scid`, proven by master
+    /// `index` it keeps: its `n`th word.
+    fn proven_fact(
+        scid: &str,
+        key_id: &str,
+        seed: u8,
+        index: u32,
+        n: u64,
+    ) -> ad4m_identity_core::record::HolderFact {
+        let kept = Some((index, VaultId([2; 16])));
+        let mut fact = ad4m_identity_core::record::HolderFact::unsigned(scid, key_id, kept, n);
+        let sig = Signer::sign(
+            &KeySigner::new(&[seed; 32], 0),
+            &fact.signing_bytes().unwrap(),
+        );
+        fact.sig = format!("z{}", bs58::encode(sig).into_string());
+        fact.prove(&KeySigner::new(&test_master_secret(index), index))
+            .unwrap();
+        fact
+    }
+
     /// `entry` with the holder fact device `key_id` (signing key `[seed; 32]`) wrote of `scid`: it
     /// keeps master `index`, in a vault that is not this computer's.
     fn by_own_word(
@@ -10052,18 +10298,10 @@ mod tests {
         seed: u8,
         index: u32,
     ) -> DeviceEntry {
-        let vault = VaultId([2; 16]);
-        let mut fact =
-            ad4m_identity_core::record::HolderFact::unsigned(scid, key_id, Some((index, vault)), 1);
-        let sig = Signer::sign(
-            &KeySigner::new(&[seed; 32], 0),
-            &fact.signing_bytes().unwrap(),
-        );
-        fact.sig = format!("z{}", bs58::encode(sig).into_string());
         entry.holds_master = Holds::Yes;
         entry.master_index = Some(index);
-        entry.vault = Some(vault);
-        entry.holder_fact = Some(fact);
+        entry.vault = Some(VaultId([2; 16]));
+        entry.holder_fact = Some(proven_fact(scid, key_id, seed, index, 1));
         entry
     }
 
@@ -10109,7 +10347,7 @@ mod tests {
             let (executor, did) = executor_with(&events, &lying_record());
             executor
                 .rpc()
-                .answer("identity.requests", revoke_request(&did, &["d3", "d1"]));
+                .answer("identity.requests", revoke_request(&did, &["d3", "d2"]));
             let screen = first_answer_screen(&executor).await;
             let Screen::Request {
                 kind,
@@ -10123,7 +10361,7 @@ mod tests {
             };
             assert_eq!((*kind, key_id.as_str()), ("confirm-revoke", "d2"));
             assert_eq!(device, "Laptop");
-            let d1_sign = Signer::key(&KeySigner::new(&[2u8; 32], 0));
+            let d2_sign = Signer::key(&KeySigner::new(&[4u8; 32], 0));
             assert_eq!(
                 *targets,
                 vec![
@@ -10133,11 +10371,11 @@ mod tests {
                         record_name: Some("Printer".into()),
                         may_hold_master: d3_may_keep,
                     },
-                    // The incept's standing key may keep it; the record does not name it.
+                    // The device asking may revoke itself.
                     RevokeTarget {
-                        key_id: "d1".into(),
-                        fingerprint: crate::keylog::fingerprint(d1_sign.as_str()),
-                        record_name: None,
+                        key_id: "d2".into(),
+                        fingerprint: crate::keylog::fingerprint(d2_sign.as_str()),
+                        record_name: Some("Laptop".into()),
                         may_hold_master: true,
                     },
                 ]
@@ -10147,6 +10385,63 @@ mod tests {
             assert_eq!(wire["targets"][0]["recordName"], "Printer");
             assert_eq!(wire["targets"][0]["mayHoldMaster"], d3_may_keep);
         }
+    }
+
+    /// Another copy of the master key, for the unlink confirm, counts only a device that proves it
+    /// holds the current key: its record entry, its own holder fact and the key log. A record entry
+    /// that says `holdsMaster: true` with no holder fact is any linked device's to write, so a device
+    /// in the wrong hands cannot hide that unlinking this computer deletes the only copy.
+    #[tokio::test]
+    async fn another_copy_counts_only_a_device_that_proves_it_holds_the_master_key() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let proven = by_own_word(named("Phone"), &scid, "d2", 4, 0);
+        let mut claimed = named("Phone");
+        claimed.holds_master = Holds::Yes;
+        claimed.master_index = Some(0);
+        let mut behind = proven.clone();
+        behind.master_index = None;
+        for (case, d2, counted) in [
+            ("proven", proven, true),
+            ("only claimed", claimed, false),
+            ("no index", behind, false),
+        ] {
+            let mut record = ad4m_identity_core::record::PrivateRecord::default();
+            record.devices.insert(
+                "d1".into(),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
+            );
+            record.devices.insert("d2".into(), d2);
+            let (executor, _) = executor_with(&events, &record);
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            keep_master(&vault, &scid, 0);
+            let public = public_state_on(Some(&executor), &vault).await;
+            assert_eq!(public.another_copy, counted, "{case}");
+        }
+        // This computer's own entry is never another copy.
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record
+            .devices
+            .insert("d1".into(), by_own_word(named("Laptop"), &scid, "d1", 2, 0));
+        assert!(!crate::keylog::another_copy(&record, &events, "d1"));
+        assert!(crate::keylog::another_copy(&record, &events, "d2"));
+    }
+
+    /// A revoke request that names this computer's own key (`d1`) is refused, as a revoke started
+    /// here is: a device in the wrong hands cannot have this computer revoke itself by asking.
+    #[tokio::test]
+    async fn a_revoke_request_for_this_computers_own_key_is_refused() {
+        let (mut events, _) = crate::keylog::tests::log_with_d2(true);
+        crate::keylog::tests::add_d3(&mut events, true);
+        let (executor, did) = executor_with(&events, &lying_record());
+        executor
+            .rpc()
+            .answer("identity.requests", revoke_request(&did, &["d3", "d1"]));
+        let screen = first_answer_screen(&executor).await;
+        assert!(
+            matches!(&screen, Screen::Failed { message } if message == OWN_KEY_IN_REQUEST),
+            "{screen:?}"
+        );
     }
 
     /// A revoke request for a key the log does not list is refused rather than drawn by a name.
@@ -10297,8 +10592,8 @@ mod tests {
         }
     }
 
-    /// A revoke unlocked with the passphrase pushes again a master key whose delivery failed: the
-    /// main window's refreshes cannot, without the passphrase, so this unlock is the retry's.
+    /// A revoke unlocked with the passphrase pushes again a master key whose delivery failed: no
+    /// state read does, so this unlock is the retry's.
     #[tokio::test]
     async fn a_revoke_under_the_passphrase_retries_a_master_key_push() {
         let (mut events, _) = crate::keylog::tests::log_with_d2(true);
@@ -10461,26 +10756,627 @@ mod tests {
         assert!(public.devices.is_empty());
     }
 
+    /// The state read only reads, also where the operating system would unlock without asking: a
+    /// waiting master key stays in the inbox until the person accepts it.
     #[tokio::test]
-    async fn where_the_os_unlocks_a_new_item_the_state_takes_a_master_key_sealed_to_this_computer()
-    {
+    async fn a_state_read_takes_no_waiting_master_key() {
         let vault = memory_vault(crate::store::StoreKind::Keychain);
         let (executor, scid) = joined_executor(&vault, None);
         list_d2(&executor);
         let public = public_state_on(Some(&executor), &vault).await;
-        assert_eq!(public.holds_master, Some(HoldsMaster { index: Some(0) }));
-        assert_eq!(held_sealed(&vault, &scid).unwrap(), Some(false));
+        assert!(public.master_waiting);
+        assert_eq!(public.holds_master, None);
+        assert!(!vault.holds(&scid).unwrap());
+        let fake = executor.rpc().rpc();
+        assert!(fake.called("identity.inboxAck").is_empty());
+        assert!(fake.called("identity.recordPut").is_empty());
+    }
+
+    /// An inbox read that fails is not "no master key waits": the state read takes nothing and
+    /// forgets nothing, though the log lists a master after the one kept here and the inbox,
+    /// asked again, would hand it over.
+    #[tokio::test]
+    async fn a_state_read_whose_inbox_read_fails_takes_no_master_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        let fake = executor.rpc().rpc();
+        let events: Vec<Event> = fake.canned.borrow()["identity.log"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| Event::from_json(e).unwrap())
+            .collect();
+        let rotated = rotated_unlinking(&events, &[]);
+        let enc = {
+            use ad4m_identity_client::EncKey;
+            let d2 = Signer::key(&KeySigner::new(&[4u8; 32], 0));
+            CustodyEncKey::for_device(vault.shared_store(), d2.as_str())
+                .unwrap()
+                .enc()
+                .as_str()
+                .to_string()
+        };
+        fake.answer("identity.log", log_answer(&rotated));
+        fake.answer("identity.inboxSealed", sealed_master(&rotated, &enc, 1));
+        fake.keep_puts(&rotated);
+        keep_master(&vault, &scid, 0);
+        fake.refuse_once("identity.inboxSealed", 503, "the store is down");
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
         assert!(!public.master_waiting);
-        assert!(!public.enc_mismatch);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(fake.called("identity.inboxSealed").len(), 1);
+        assert!(fake.called("identity.inboxAck").is_empty());
+        assert!(fake.called("identity.postRequest").is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_state_read_pushes_no_master_key_left_on_the_retry_list() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let (executor, _) = executor_with(&events, &lying_record());
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master_and_a_waiting_push(&vault, &scid);
+        public_state_on(Some(&executor), &vault).await;
+        assert!(executor.rpc().called("identity.inboxPut").is_empty());
+        assert!(executor.rpc().called("identity.recordPut").is_empty());
+        assert_eq!(vault.unlocking(None).pending_pushes().unwrap().len(), 1);
+    }
+
+    /// The state read names a pending identity and leaves it; the step the person takes publishes
+    /// it.
+    #[tokio::test]
+    async fn a_state_read_publishes_no_pending_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        let executor = ViaExecutor::new(FakeExecutor::new());
+        let vault = open_vault(dir.path());
+        executor.rpc().refuse_publish.set(true);
+        let _ = confirmed(61)
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
+                &CLOCK,
+                &RANDOM,
+            )
+            .await;
+        let scid = vault.pending_incepts().unwrap()[0].scid.clone();
+        let publishes = executor.rpc().called("identity.publish").len();
+
+        let public = public_state_on(Some(&executor), &vault).await;
+        assert_eq!(public.pending, Some(did_of(&scid)));
+        assert_eq!(public.did, None);
+        assert_eq!(executor.rpc().called("identity.publish").len(), publishes);
+        assert_eq!(vault.pending_incepts().unwrap().len(), 1);
+
+        let screens = run_create_on(&executor, &vault, |_, first| async move { vec![first] }).await;
+        assert!(
+            matches!(&screens[0], Screen::IdentityReady { did, .. } if *did == did_of(&scid)),
+            "{screens:?}"
+        );
+        assert_eq!(public_state_on(Some(&executor), &vault).await.pending, None);
+    }
+
+    #[tokio::test]
+    async fn showing_a_code_finishes_a_pending_identity_rather_than_linking_over_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let executor = ViaExecutor::new(FakeExecutor::new());
+        let vault = open_vault(dir.path());
+        executor.rpc().refuse_publish.set(true);
+        let _ = confirmed(62)
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
+                &CLOCK,
+                &RANDOM,
+            )
+            .await;
+        let (_events_tx, events) = broadcast::channel(8);
+        let (address, mut rx, mut reply, window, first) = opened();
+        drop(window);
+        show_code_alone(&executor, events, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(
+            matches!(&screen, Screen::Failed { message } if message.contains("already has an identity")),
+            "{screen:?}"
+        );
+        assert!(vault.pending_incepts().unwrap().is_empty());
+        assert!(executor.rpc().called("identity.prepareDevice").is_empty());
+    }
+
+    /// Where the operating system unlocks without asking, "Accept master key" takes it at once.
+    #[tokio::test]
+    async fn accepting_the_master_key_where_the_os_unlocks_takes_it_without_asking() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid) = joined_executor(&vault, None);
+        list_d2(&executor);
+        let (address, mut rx, mut reply, window, first) = opened();
+        drop(window);
+        take_master_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        let screen = first.await.unwrap().unwrap();
+        assert!(
+            matches!(&screen, Screen::MasterTaken { note: None, .. }),
+            "{screen:?}"
+        );
+        assert_eq!(held_sealed(&vault, &scid).unwrap(), Some(false));
         // Opened here: the executor was asked only for the sealed text, and to forget it.
         let fake = executor.rpc().rpc();
         assert!(fake.called("identity.takeMaster").is_empty());
-        assert!(fake.called("identity.inbox").is_empty());
         assert!(!fake.called("identity.inboxSealed").is_empty());
         assert_eq!(
             fake.called("identity.inboxAck"),
             vec![json!({ "id": "m1" })]
         );
+    }
+
+    #[tokio::test]
+    async fn sending_again_pushes_the_waiting_master_key_after_the_passphrase() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let (executor, _) = executor_with(&events, &lying_record());
+        executor
+            .rpc()
+            .answer("identity.inboxPut", json!({ "id": "m9", "expires": 99 }));
+        let dir = tempfile::tempdir().unwrap();
+        let vault = open_vault(dir.path());
+        keep_master_and_a_waiting_push(&vault, &scid);
+        assert!(public_state_on(Some(&executor), &vault).await.unsent);
+
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            retry_send_on(&executor, &vault, &address, &mut rx, &mut reply),
+            async {
+                let asked = first.await.unwrap().unwrap();
+                let wrong = window
+                    .step(StepInput::Passphrase {
+                        passphrase: "not it at all".into(),
+                        confirm: None,
+                    })
+                    .await;
+                let sent = window
+                    .step(StepInput::Passphrase {
+                        passphrase: PASSPHRASE.into(),
+                        confirm: None,
+                    })
+                    .await;
+                [asked, wrong, sent]
+            }
+        );
+        assert_eq!(screens[0], Screen::EnterPassphrase { error: None });
+        assert_eq!(screens[1], wrong_passphrase());
+        assert_eq!(screens[2], Screen::MasterSent);
+        let put = executor.rpc().called("identity.inboxPut");
+        assert_eq!(put.len(), 1);
+        assert_eq!(put[0]["address"]["keyId"], "d2");
+        assert!(!public_state_on(Some(&executor), &vault).await.unsent);
+    }
+
+    #[tokio::test]
+    async fn sending_again_says_so_when_the_master_key_still_does_not_go() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let (executor, _) = executor_with(&events, &lying_record());
+        executor
+            .rpc()
+            .refuse("identity.inboxPut", 503, "the store is down");
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master_and_a_waiting_push(&vault, &scid);
+        let (address, mut rx, mut reply, window, first) = opened();
+        drop(window);
+        retry_send_on(&executor, &vault, &address, &mut rx, &mut reply).await;
+        assert_eq!(
+            first.await.unwrap().unwrap(),
+            Screen::Failed {
+                message: STILL_UNSENT.into()
+            }
+        );
+        assert!(public_state_on(Some(&executor), &vault).await.unsent);
+    }
+
+    /// Master #0 of `keylog::tests`'s identity kept here, and its push to `d2` on the retry list.
+    fn keep_master_and_a_waiting_push(vault: &Arc<DesktopVault>, scid: &str) {
+        let master = words::master_key(&words::seed(&words::from_entropy(&[41u8; 16])), 0).unwrap();
+        vault
+            .unlocking(pass())
+            .store_master(scid, 0, Secret::new(master.to_bytes()))
+            .unwrap();
+        vault
+            .unlocking(None)
+            .keep_push(&ad4m_identity_client::PendingPush {
+                scid: scid.to_string(),
+                key_id: "d2".into(),
+            })
+            .unwrap();
+    }
+
+    /// A memory store whose deletes fail while `refusing` is set.
+    /// A Secret Service whose keyring is locked once `locked` is set: a read that would unlock
+    /// it (and put up the keyring's prompt) fails the test; a read that must not ask answers
+    /// that the keyring is locked, as the real store does.
+    struct LockedKeyring {
+        items: crate::store::MemoryStore,
+        locked: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl crate::store::SecretStore for LockedKeyring {
+        fn kind(&self) -> crate::store::StoreKind {
+            crate::store::StoreKind::SecretService
+        }
+        fn kind_of(&self, _name: &str) -> Result<crate::store::StoreKind, VaultError> {
+            Ok(self.kind())
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            self.items.put(name, bytes)
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            assert!(
+                !self.locked.load(std::sync::atomic::Ordering::SeqCst),
+                "{name} was read with the keyring locked: the person would be asked to unlock it"
+            );
+            self.items.get(name)
+        }
+        fn get_unprompted(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            match self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+                true => Err(VaultError::Unavailable("the keyring is locked".into())),
+                false => self.items.get(name),
+            }
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.items.contains(name)
+        }
+        fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError> {
+            self.items.claim_public(name, bytes)
+        }
+        fn delete(&self, name: &str) -> Result<(), VaultError> {
+            self.items.delete(name)
+        }
+        fn claim_secret(
+            &self,
+            name: &str,
+            bytes: &[u8],
+        ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
+            self.items.claim_secret(name, bytes)
+        }
+    }
+
+    /// A state read on Linux with the keyring locked: the index reads of the kept and the staged
+    /// key ask nobody to unlock it (each runs with the custody folder's lock held), and read as
+    /// unknown, so nothing is promoted, taken or forgotten.
+    #[tokio::test]
+    async fn a_state_read_never_unlocks_a_locked_keyring() {
+        let locked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(LockedKeyring {
+                items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::SecretService),
+                locked: locked.clone(),
+            }),
+            PendingIncepts::memory(),
+            CHEAP,
+        ));
+        let events = rotated_log();
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        Vault::store_master(
+            &vault.unlocking(pass()),
+            &scid,
+            0,
+            Secret::new(test_master_secret(0)),
+        )
+        .unwrap();
+        Vault::stage_master(
+            &vault.unlocking(pass()),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xc; 16]),
+        )
+        .unwrap();
+        locked.store(true, std::sync::atomic::Ordering::SeqCst);
+
+        let public = public_state_on(Some(&executor), &vault).await;
+
+        assert_eq!(public.holds_master, Some(HoldsMaster { index: None }));
+        locked.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), Some(1));
+    }
+
+    struct RefusingDelete {
+        items: crate::store::MemoryStore,
+        refusing: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl crate::store::SecretStore for RefusingDelete {
+        fn kind(&self) -> crate::store::StoreKind {
+            crate::store::StoreKind::Keychain
+        }
+        fn kind_of(&self, _name: &str) -> Result<crate::store::StoreKind, VaultError> {
+            Ok(self.kind())
+        }
+        fn put(&self, name: &str, bytes: &[u8]) -> Result<(), VaultError> {
+            self.items.put(name, bytes)
+        }
+        fn get(&self, name: &str) -> Result<Option<Vec<u8>>, VaultError> {
+            self.items.get(name)
+        }
+        fn contains(&self, name: &str) -> Result<bool, VaultError> {
+            self.items.contains(name)
+        }
+        fn delete(&self, name: &str) -> Result<(), VaultError> {
+            if self.refusing.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(VaultError::Unavailable("the keychain is locked".into()));
+            }
+            self.items.delete(name)
+        }
+        fn claim_public(&self, name: &str, bytes: &[u8]) -> Result<bool, VaultError> {
+            self.items.claim_public(name, bytes)
+        }
+        fn claim_secret(
+            &self,
+            name: &str,
+            bytes: &[u8],
+        ) -> Result<zeroize::Zeroizing<Vec<u8>>, VaultError> {
+            self.items.claim_secret(name, bytes)
+        }
+        fn put_tagged(
+            &self,
+            name: &str,
+            bytes: &[u8],
+            tag: &crate::store::ItemTag,
+        ) -> Result<(), VaultError> {
+            self.items.put_tagged(name, bytes, tag)
+        }
+        fn tag_of(&self, name: &str) -> Result<Option<crate::store::ItemTag>, VaultError> {
+            self.items.tag_of(name)
+        }
+        fn rename(&self, from: &str, to: &str) -> Result<(), VaultError> {
+            self.items.rename(from, to)
+        }
+    }
+
+    /// `identity.status` from now on: speaking for `scid` or for no identity, as `device`.
+    fn speaks_as(executor: &ViaExecutor<FakeExecutor>, scid: Option<&str>, device: &str) {
+        executor.rpc().answer(
+            "identity.status",
+            json!({
+                "did": scid.map(did_of),
+                "deviceKey": device,
+                "deviceEnc": ad4m_identity_core::encode_x25519_multikey(&[6u8; 32]),
+                "keyId": scid.map(|_| "d1"),
+                "revoked": null,
+                "head": null,
+                "fork": null,
+                "store": { "url": "https://store.example", "trusted": true },
+            }),
+        );
+    }
+
+    /// A computer that is `d1` of `log_with_d2`'s identity and keeps its master key, its enc key
+    /// and a push still to send. Answers the executor, the identity's SCID, `d1`'s signing key and
+    /// the log.
+    fn keeper_about_to_leave(
+        vault: &Arc<DesktopVault>,
+    ) -> (ViaExecutor<FakeExecutor>, String, String, Vec<Event>) {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let (executor, _) = executor_with(&events, &lying_record());
+        let scid = events[0].scid.clone();
+        let d1 = Signer::key(&KeySigner::new(&[2u8; 32], 0))
+            .as_str()
+            .to_string();
+        speaks_as(&executor, Some(&scid), &d1);
+        keep_master_and_a_waiting_push(vault, &scid);
+        CustodyEncKey::for_device(vault.shared_store(), &d1).unwrap();
+        (executor, scid, d1, events)
+    }
+
+    /// `d1` unlinks itself: the log shows it, and the executor speaks for no identity under a new
+    /// key.
+    fn unlink_lands(executor: &ViaExecutor<FakeExecutor>, mut events: Vec<Event>) {
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        let d1 = KeySigner::new(&[2u8; 32], 0);
+        events.push(ad4m_identity_core::build::unlink_self(&chain, &"d1".into(), &d1).unwrap());
+        executor.rpc().answer("identity.log", log_answer(&events));
+        let new_key = Signer::key(&KeySigner::new(&[12u8; 32], 0));
+        speaks_as(executor, None, new_key.as_str());
+    }
+
+    /// What `vault` holds of the identity: its master key, `d1`'s enc key, pushes to send.
+    fn held_of(vault: &Arc<DesktopVault>, scid: &str, d1: &str) -> (bool, bool, usize) {
+        (
+            vault.holds(scid).unwrap(),
+            vault
+                .store()
+                .contains(&crate::store::enc_item_name(d1).unwrap())
+                .unwrap(),
+            vault.unlocking(None).pending_pushes().unwrap().len(),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_self_unlink_deletes_the_master_key_once_it_has_landed() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        // Before the unlink: the key leaving is noted and everything stays, as it does when the
+        // unlink then fails.
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (true, true, 1));
+        assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+
+        unlink_lands(&executor, events);
+        // The state says the key is still here, and deletes nothing.
+        assert!(public_state_on(Some(&executor), &vault).await.master_left);
+        assert_eq!(held_of(&vault, &scid, &d1), (true, true, 1));
+
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (false, false, 0));
+        assert!(vault.leaving().unwrap().is_empty());
+        assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+    }
+
+    /// A rotation here staged a key and did not promote it (its promote failed) before the
+    /// unlink: the staged key goes with the kept one.
+    #[tokio::test]
+    async fn a_self_unlink_deletes_a_staged_master_key_too() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        Vault::stage_master(
+            &vault.unlocking(None),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xb; 16]),
+        )
+        .unwrap();
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (false, false, 0));
+        assert_eq!(vault.staged_index(&scid).unwrap(), None);
+        assert!(!vault
+            .store()
+            .contains(&crate::store::staged_name(&scid))
+            .unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_master_key_that_cannot_be_deleted_stays_offered_for_deleting() {
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let vault = Arc::new(DesktopVault::new(
+            Box::new(RefusingDelete {
+                items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::Keychain),
+                refusing: refusing.clone(),
+            }),
+            PendingIncepts::memory(),
+        ));
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+
+        let failed = forget_unlinked_on(&executor, &vault).await.unwrap_err();
+        assert!(failed.contains("the keychain is locked"), "{failed}");
+        assert!(vault.holds(&scid).unwrap());
+        assert!(public_state_on(Some(&executor), &vault).await.master_left);
+
+        refusing.store(false, std::sync::atomic::Ordering::SeqCst);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (false, false, 0));
+        assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+    }
+
+    /// The custody folder is shared by every account on the computer: a note whose key the log
+    /// still lists as standing is not a reason to delete, whoever asks.
+    #[tokio::test]
+    async fn a_noted_key_the_log_still_lists_keeps_its_master_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let (executor, scid, d1, _events) = keeper_about_to_leave(&vault);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        // Another account's executor, which speaks for no identity.
+        speaks_as(&executor, None, &d1);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        assert_eq!(held_of(&vault, &scid, &d1), (true, true, 1));
+        assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+    }
+
+    /// Noting the key before an unlink is not held up by an older identity's key that cannot be
+    /// deleted; that one stays listed to delete.
+    #[tokio::test]
+    async fn a_failing_old_delete_does_not_hold_up_noting_the_next_unlink() {
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let vault = Arc::new(DesktopVault::new(
+            Box::new(RefusingDelete {
+                items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::Keychain),
+                refusing,
+            }),
+            PendingIncepts::memory(),
+        ));
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+        forget_unlinked_on(&executor, &vault).await.unwrap_err();
+
+        // Linked to another identity since.
+        speaks_as(&executor, Some(LINKED_SCID), &d1);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        let noted: Vec<String> = vault
+            .leaving()
+            .unwrap()
+            .into_iter()
+            .map(|l| l.scid)
+            .collect();
+        assert_eq!(noted, vec![scid.clone(), LINKED_SCID.to_string()]);
+        assert!(public_state_on(Some(&executor), &vault).await.master_left);
+    }
+
+    /// A leaving note covers the master key kept when it was written. The custody folder is shared:
+    /// where another account links the identity again and keeps its master key before a failed
+    /// delete is tried again, that key is not the note's to delete.
+    #[tokio::test]
+    async fn a_master_key_stored_after_the_leaving_note_is_not_deleted() {
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let vault = Arc::new(DesktopVault::with_kdf(
+            Box::new(RefusingDelete {
+                items: crate::store::MemoryStore::as_kind(crate::store::StoreKind::Keychain),
+                refusing: refusing.clone(),
+            }),
+            PendingIncepts::memory(),
+            CHEAP,
+        ));
+        let (executor, scid, d1, events) = keeper_about_to_leave(&vault);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        unlink_lands(&executor, events);
+        forget_unlinked_on(&executor, &vault).await.unwrap_err();
+
+        vault
+            .unlocking(Some(Secret::new("a passphrase of length".to_string())))
+            .store_master(&scid, 0, Secret::new([41u8; 32]))
+            .unwrap();
+        refusing.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert!(!public_state_on(Some(&executor), &vault).await.master_left);
+        forget_unlinked_on(&executor, &vault).await.unwrap();
+        // The old key's own enc key goes; the master key and what waits to be sent of it stay.
+        assert_eq!(held_of(&vault, &scid, &d1), (true, false, 1));
+        assert!(vault.leaving().unwrap().is_empty());
+    }
+
+    /// The read looks this computer's enc key up and never makes one: on a new or re-keyed
+    /// executor, opening Settings puts nothing in the store. A step makes it.
+    #[tokio::test]
+    async fn a_state_read_makes_no_enc_key() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let fake = FakeExecutor::new();
+        let device_key = Signer::key(&fake.device).as_str().to_string();
+        let item = crate::store::enc_item_name(&device_key).unwrap();
+        let public = public_state_reached(fake, &device_key, &vault).await;
+        assert_eq!(public.blocked, None);
+        assert!(!vault.store().contains(&item).unwrap());
+
+        with_enc_key(FakeExecutor::new(), &device_key, &vault)
+            .await
+            .unwrap();
+        assert!(vault.store().contains(&item).unwrap());
+    }
+
+    /// A key the log lists and the store no longer keeps is still reported lost by a read, which
+    /// does not make another in its place.
+    #[tokio::test]
+    async fn a_state_read_reports_a_lost_enc_key_without_making_another() {
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        let lost = ad4m_identity_core::encode_x25519_multikey(&[5u8; 32]);
+        let (fake, scid) = joined_fake(lost);
+        let device_key = Signer::key(&fake.device).as_str().to_string();
+        let public = public_state_reached(fake, &device_key, &vault).await;
+        assert_eq!(public.did, Some(did_of(&scid)));
+        assert!(public.enc_mismatch);
+        assert!(!public.master_waiting);
+        assert!(public.devices.is_empty());
+        assert!(!vault
+            .store()
+            .contains(&crate::store::enc_item_name(&device_key).unwrap())
+            .unwrap());
     }
 
     #[tokio::test]
@@ -10612,6 +11508,7 @@ mod tests {
             hint: None,
             can_keep: true,
             own_name: true,
+            bot: false,
         })
         .unwrap();
         assert_eq!(
@@ -10903,13 +11800,11 @@ mod tests {
 
     /// Master `index` of the words of `log_with_d2`, kept in `vault`.
     fn keep_master(vault: &DesktopVault, scid: &str, index: u32) {
-        let seed = words::seed(&words::from_entropy(&[41u8; 16]));
-        let key = words::master_key(&seed, index).unwrap();
         Vault::store_master(
             &vault.unlocking(None),
             scid,
             index,
-            Secret::new(key.to_bytes()),
+            Secret::new(test_master_secret(index)),
         )
         .unwrap();
     }
@@ -11281,76 +12176,6 @@ mod tests {
         shows_no_word(&screens, &phrase, &["zzzq"]);
     }
 
-    #[test]
-    fn a_bot_scope_is_the_actions_a_bot_can_take_once_each_until_a_day_in_range() {
-        let can = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>();
-        let scope = bot_scope(&can(&["join", "read", "join"]), 30, 1_000).unwrap();
-        assert_eq!(scope.can, can(&["read", "join"]));
-        assert_eq!(scope.expires, 1_000 + 30 * 86_400);
-        assert_eq!(
-            bot_scope(&can(&["write"]), BOT_DAYS_MAX, 0)
-                .unwrap()
-                .expires,
-            u64::from(BOT_DAYS_MAX) * 86_400
-        );
-        for (list, days, says) in [
-            (can(&[]), 30, "at least one"),
-            (can(&["read", "admin"]), 30, "nothing else"),
-            (can(&["read"]), 0, "from 1 to 365"),
-            (can(&["read"]), BOT_DAYS_MAX + 1, "from 1 to 365"),
-        ] {
-            let refused = bot_scope(&list, days, 0).unwrap_err();
-            assert!(refused.contains(says), "{list:?} {days}: {refused}");
-        }
-    }
-
-    #[test]
-    fn the_add_bot_step_and_its_screens_cross_ipc_in_the_windows_shapes() {
-        let step: IdentityStep = serde_json::from_value(json!({ "kind": "add-bot" })).unwrap();
-        assert!(matches!(step, IdentityStep::AddBot));
-        let input: StepInput =
-            serde_json::from_value(json!({ "kind": "bot-scope", "can": ["read"], "days": 30 }))
-                .unwrap();
-        assert!(matches!(&input, StepInput::BotScope { can, days: 30 } if can == &["read"]));
-        assert_eq!(format!("{input:?}"), "bot-scope");
-        let offer = Screen::BotOffer {
-            offer: "coasys:offer:1:x".into(),
-            can: vec!["read".into()],
-            key_expires: 9,
-            expires: 8,
-        };
-        assert_eq!(
-            serde_json::to_value(&offer).unwrap(),
-            json!({ "screen": "bot-offer", "offer": "coasys:offer:1:x", "can": ["read"], "keyExpires": 9, "expires": 8 })
-        );
-        let added = Screen::BotAdded {
-            seq: 3,
-            key_id: "d3".into(),
-            name: "Test bot".into(),
-            note: None,
-        };
-        assert_eq!(
-            serde_json::to_value(&added).unwrap(),
-            json!({ "screen": "bot-added", "seq": 3, "keyId": "d3", "name": "Test bot", "note": null })
-        );
-        assert_eq!(
-            serde_json::to_value(Screen::BotScope { error: None }).unwrap(),
-            json!({ "screen": "bot-scope", "error": null })
-        );
-        assert_eq!(
-            serde_json::to_value(Screen::BotMatch {
-                code: "123456".into(),
-                name: None
-            })
-            .unwrap(),
-            json!({ "screen": "bot-match", "code": "123456", "name": null })
-        );
-        assert_eq!(added.outcome(), Some(StepOutcome::Done));
-        for open in [offer, Screen::BotScope { error: None }] {
-            assert_eq!(open.outcome(), None, "{open:?}");
-        }
-    }
-
     /// An executor that speaks for the identity of `log_with_d2`, whose master key this vault
     /// keeps, with a head from its store: one that can open an offer.
     fn holder_with_head() -> (Adapted, Arc<DesktopVault>) {
@@ -11372,83 +12197,37 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn adding_a_bot_opens_a_bot_offer_of_the_scope_picked_and_nothing_before() {
+    async fn adding_a_bot_opens_a_bot_offer_through_the_link_of_a_device() {
+        let step: IdentityStep = serde_json::from_value(json!({ "kind": "add-bot" })).unwrap();
+        assert!(matches!(step, IdentityStep::AddBot));
         let (executor, vault) = holder_with_head();
         // The store lists no offer: the wait ends as the offer did.
         executor.rpc().rpc().answer("identity.offers", json!([]));
         let (address, mut rx, mut reply, window, first) = opened();
-        let ex = &executor;
-        let ((), screens) = tokio::join!(
-            add_bot_on(&executor, &vault, &address, &mut rx, &mut reply),
+        let ((), (offer, ended)) = tokio::join!(
+            link_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                &CLOCK,
+                OfferKind::Bot
+            ),
             async {
-                let mut shown = vec![first.await.unwrap().unwrap()];
-                for (can, days) in [(vec![], 30), (vec!["read".to_string()], 0)] {
-                    shown.push(window.step(StepInput::BotScope { can, days }).await);
-                }
-                // Nothing is opened for a scope refused.
-                assert!(ex.rpc().rpc().called("identity.openOffer").is_empty());
-                shown.push(
-                    window
-                        .step(StepInput::BotScope {
-                            can: vec!["write".into(), "read".into()],
-                            days: 30,
-                        })
-                        .await,
-                );
-                shown.push(window.step(StepInput::WaitClaim).await);
-                shown
+                let offer = first.await.unwrap().unwrap();
+                (offer, window.step(StepInput::WaitClaim).await)
             }
         );
         assert!(
-            matches!(&screens[0], Screen::BotScope { error: None }),
-            "{screens:?}"
+            matches!(&offer, Screen::Offer { bot: true, link, .. } if link.contains("coasys:offer:1:")),
+            "{offer:?}"
         );
-        assert!(
-            matches!(&screens[1], Screen::BotScope { error: Some(m) } if m.contains("at least one")),
-            "{screens:?}"
-        );
-        assert!(
-            matches!(&screens[2], Screen::BotScope { error: Some(m) } if m.contains("days")),
-            "{screens:?}"
-        );
-        let Screen::BotOffer {
-            offer,
-            can,
-            key_expires,
-            ..
-        } = &screens[3]
-        else {
-            panic!("{screens:?}");
-        };
-        assert!(offer.starts_with("coasys:offer:1:"), "{offer}");
-        assert_eq!(can, &["read", "write"]);
         let opened = executor.rpc().rpc().called("identity.openOffer");
         assert_eq!(opened.len(), 1);
-        let sent = &opened[0]["signedOffer"]["offer"];
-        assert_eq!(sent["kind"], "bot", "{sent}");
-        assert_eq!(sent["bot"]["can"], json!(["read", "write"]), "{sent}");
-        assert_eq!(sent["bot"]["expires"], json!(key_expires), "{sent}");
-        let Screen::Failed { message } = &screens[4] else {
-            panic!("{screens:?}");
-        };
-        assert!(message.to_lowercase().contains("offer"), "{message}");
+        assert_eq!(opened[0]["signedOffer"]["offer"]["kind"], "bot");
+        assert!(matches!(&ended, Screen::Failed { .. }), "{ended:?}");
         assert_eq!(executor.rpc().rpc().publishes.get(), 0);
-    }
-
-    #[tokio::test]
-    async fn only_the_computer_that_keeps_the_master_key_adds_a_bot() {
-        let executor = linked_executor();
-        let vault = memory_vault(crate::store::StoreKind::Keychain);
-        let (address, mut rx, mut reply, _window, first) = opened();
-        let ((), shown) = tokio::join!(
-            add_bot_on(&executor, &vault, &address, &mut rx, &mut reply),
-            async { first.await.unwrap().unwrap() }
-        );
-        assert!(
-            matches!(&shown, Screen::Failed { message } if message.contains("does not keep your master key")),
-            "{shown:?}"
-        );
-        assert!(executor.rpc().called("identity.openOffer").is_empty());
     }
 
     /// A vault in the keychain (no passphrase) with its custody lists in `dir`, where a file can
@@ -12005,7 +12784,8 @@ mod tests {
                         .await,
                 );
                 ex.rpc().rpc().refuse_after.replace(None);
-                serve_log(ex, before);
+                // With a head, as an executor serves it: the retry reads the head first.
+                ex.rpc().rpc().answer("identity.log", log_answer(before));
                 shown.push(
                     window
                         .step(StepInput::RetryRevoke { since: Some(500) })
@@ -12366,6 +13146,12 @@ mod tests {
             "Saved, but this device could not confirm it. Try again."
         );
         assert_eq!(
+            said(ClientError::Vault(VaultError::StagedNewer { staged: 2 })),
+            STAGED_NEWER
+        );
+        assert_eq!(said(ClientError::CustodyMoved), CUSTODY_MOVED);
+        assert_eq!(said(ClientError::HolderFactSuperseded), CUSTODY_MOVED);
+        assert_eq!(
             said(ClientError::Record(RecordError::StaleHolderFact {
                 key_id: "d2".into(),
                 n: 1,
@@ -12389,21 +13175,44 @@ mod tests {
         }
     }
 
-    /// A rename that lists this computer for the first time says what it holds in its own signed
-    /// word: a rotation sends it the new master key, and another device counts its copy, by that
-    /// word alone.
+    /// A rename that lists this computer for the first time writes the proof its vault keeps of what
+    /// it holds: a rotation sends it the new master key, and another device counts its copy, by that
+    /// proof alone. A key kept with no proof is listed without one and owes it: the next step that
+    /// opens the key proves it, which a sealed key waits for the passphrase to do.
     #[tokio::test]
     async fn naming_this_computer_for_the_first_time_records_its_own_word_of_the_master() {
-        for keeps in [true, false] {
+        use crate::store::StoreKind;
+        const PASS: &str = "a passphrase of length";
+        for (kind, keeps, proven) in [
+            (StoreKind::Keychain, false, false),
+            (StoreKind::Keychain, true, true),
+            (StoreKind::Keychain, true, false),
+            (StoreKind::File, true, false),
+        ] {
+            let sealed = kind == StoreKind::File;
+            let case = format!("sealed {sealed} keeps {keeps} proven {proven}");
             let (events, _) = crate::keylog::tests::log_with_d2(true);
             let scid = events[0].scid.clone();
             let mut record = ad4m_identity_core::record::PrivateRecord::default();
             record.devices.insert("d2".into(), named("Phone"));
             let (executor, did) = executor_with(&events, &record);
             executor.rpc().keep_puts(&events);
-            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            let vault = Arc::new(DesktopVault::with_kdf(
+                Box::new(crate::store::MemoryStore::as_kind(kind)),
+                PendingIncepts::memory(),
+                CHEAP,
+            ));
+            let passphrase = || sealed.then(|| Secret::new(PASS.to_string()));
             if keeps {
-                keep_master(&vault, &scid, 0);
+                let flow = vault.unlocking(passphrase());
+                Vault::store_master(&flow, &scid, 0, Secret::new(test_master_secret(0))).unwrap();
+                let epoch = vault.custody_epoch(&scid).unwrap();
+                if proven {
+                    let fact = proven_fact(&scid, "d1", 2, 0, 1);
+                    assert!(flow.keep_holder_fact(&fact, epoch).unwrap(), "{case}");
+                }
+                // Nothing owed from the store itself: the rename is what notes a missing proof.
+                vault.mark_landed(&scid, epoch).unwrap();
             }
             let (address, mut rx, mut reply, window, first) = opened();
             let ((), screens) = tokio::join!(
@@ -12429,18 +13238,33 @@ mod tests {
             );
 
             assert!(matches!(&screens[1], Screen::Renamed { .. }), "{screens:?}");
-            let opened = record::read(&executor, &vault.unlocking(None), &did)
-                .await
-                .unwrap()
-                .unwrap();
             let chain = ad4m_identity_core::fold(&events).unwrap();
-            let own = &opened.record.devices["d1"];
-            assert_eq!(own.name, "Desk");
-            assert_eq!(own.holder_fact.is_some(), keeps);
-            assert_eq!(
-                ad4m_identity_core::record::held_master(&chain, "d1", own),
-                keeps.then_some(0)
-            );
+            let listed = || async {
+                let opened = record::read(&executor, &vault.unlocking(None), &did)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                opened.record.devices["d1"].clone()
+            };
+            let held =
+                |own: &DeviceEntry| ad4m_identity_core::record::held_master(&chain, "d1", own);
+            let own = listed().await;
+            assert_eq!(own.name, "Desk", "{case}");
+            assert_eq!(held(&own), proven.then_some(0), "{case}");
+            let unproven = keeps && !proven;
+            assert_eq!(vault.mark_owed(&scid).unwrap(), unproven, "{case}");
+            if !unproven {
+                continue;
+            }
+
+            write_owed_mark(&executor, &vault, &vault.unlocking(None), &did).await;
+            if sealed {
+                assert_eq!(held(&listed().await), None, "{case}");
+                assert!(vault.mark_owed(&scid).unwrap(), "{case}");
+                write_owed_mark(&executor, &vault, &vault.unlocking(passphrase()), &did).await;
+            }
+            assert_eq!(held(&listed().await), Some(0), "{case}");
+            assert!(!vault.mark_owed(&scid).unwrap(), "{case}");
         }
     }
 
@@ -13992,6 +14816,48 @@ mod tests {
         refresh.await;
         other_app.join().unwrap();
         assert_eq!(vault.master_index(&scid).unwrap(), Some(0));
+    }
+
+    /// A state read that promotes a rotation's staged key opens no key, so the operating system asks
+    /// the person nothing: no proof is made and no mark written. Both stay owed, and the next step
+    /// the person starts makes them.
+    #[tokio::test]
+    async fn a_state_read_that_promotes_a_key_leaves_its_proof_to_a_step_the_person_starts() {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let rotated = rotated_unlinking(&events, &[]);
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record.devices.insert("d1".into(), named("This computer"));
+        let (executor, did) = executor_with(&rotated, &record);
+        executor.rpc().keep_puts(&rotated);
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        Vault::stage_master(
+            &vault.unlocking(None),
+            &scid,
+            1,
+            Secret::new(test_master_secret(1)),
+            &ad4m_identity_client::StageToken([0xe; 16]),
+        )
+        .unwrap();
+
+        refresh_stale(&executor, &vault, &did, Some("d1"), false).await;
+        assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        assert_eq!(vault.holder_fact(&scid).unwrap(), None);
+        assert!(vault.mark_owed(&scid).unwrap());
+        assert!(executor.rpc().called("identity.recordPut").is_empty());
+
+        write_owed_mark(&executor, &vault, &vault.unlocking(None), &did).await;
+        assert!(!vault.mark_owed(&scid).unwrap());
+        let opened = record::read(&executor, &vault.unlocking(None), &did)
+            .await
+            .unwrap()
+            .unwrap();
+        let chain = ad4m_identity_core::fold(&rotated).unwrap();
+        assert_eq!(
+            ad4m_identity_core::record::held_master(&chain, "d1", &opened.record.devices["d1"]),
+            Some(1)
+        );
     }
 
     #[tokio::test]

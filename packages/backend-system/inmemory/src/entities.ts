@@ -31,7 +31,17 @@ import {
   RecordExistsError,
   writtenJsonValue,
 } from '@we/backend-shared';
-import { checkEntityWrite, getEntityForDataset } from '@we/entities';
+import {
+  checkEntityWrite,
+  countedRecords,
+  firstCounted,
+  getEntityForDataset,
+  isJudgedRead,
+  judgedPage,
+  type RecordReads,
+  watchEntityReads,
+  withJudgedFields,
+} from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { LivePage as Page, LiveQuery } from '@we/query';
 import {
@@ -113,6 +123,50 @@ function toOneId(entity: string, relation: string, value: unknown): string | und
 function writeField(row: Record<string, unknown>, key: string, value: unknown): void {
   if (value === '' || value === null) delete row[key];
   else row[key] = value;
+}
+
+/** One write of a field, as the production backend's `links` read answers it. */
+interface FieldWrite {
+  author: unknown;
+  timestamp: unknown;
+  value: unknown;
+}
+
+/**
+ * Every write of each field of a row, oldest first, by the row's id: the author, the time and the
+ * value of each, where the production backend keeps a link for each. A row nobody has written to since
+ * it was seeded has one, by its `author`, holding what the field holds.
+ */
+const fieldWrites = new WeakMap<object, Map<string, Record<string, FieldWrite[]>>>();
+
+function noteWrites(dataset: object, id: unknown, values: Record<string, unknown>, author: string): void {
+  let rows = fieldWrites.get(dataset);
+  if (!rows) fieldWrites.set(dataset, (rows = new Map<string, Record<string, FieldWrite[]>>()));
+  const writes = rows.get(String(id)) ?? {};
+  const timestamp = new Date().toISOString();
+  for (const [field, value] of Object.entries(values)) (writes[field] ??= []).push({ author, timestamp, value });
+  rows.set(String(id), writes);
+}
+
+/** The rows of the links asked for with a read's `links`: one per write of the field, oldest first. */
+function linksOf(dataset: object, row: Record<string, unknown>, asked: unknown): Record<string, unknown[]> {
+  const writes = fieldWrites.get(dataset)?.get(String(row.id));
+  const names = Array.isArray(asked) ? (asked as string[]) : [];
+  const linkOf = (write: FieldWrite) => ({
+    author: write.author,
+    timestamp: write.timestamp,
+    data: { source: row.id, target: write.value },
+  });
+  return Object.fromEntries(
+    names.map((field) => [
+      field,
+      writes?.[field]
+        ? writes[field].map(linkOf)
+        : row[field] === undefined
+          ? []
+          : [linkOf({ author: row.author, timestamp: row.updatedAt, value: row[field] })],
+    ]),
+  );
 }
 
 /** Writes notify per dataset, so a live query re-runs exactly when its dataset changed. */
@@ -300,6 +354,8 @@ const READ_KEYS = new Set([
   // What every adapter's `lower` emits. Whether a read follows the data is the method called
   // (`query` or `findAll`), so it means nothing here.
   'subscribe',
+  // The links behind each field, with their authors: see `linksOf`.
+  'links',
 ]);
 const RELATION_KEYS = new Set([
   'where',
@@ -445,6 +501,28 @@ export interface EntityClassLike {
  */
 type Satisfies<A extends B, B> = A;
 export type AssertEntityClassSatisfiesContract = Satisfies<EntityClassLike, EntityStatic<RecordInstance>>;
+
+interface HydratedClass {
+  entityName?: string;
+  leaveOut(instance: object, field: string, value: unknown): void;
+}
+
+const classOf = (value: unknown) =>
+  value && typeof value === 'object' ? (value.constructor as unknown as HydratedClass) : undefined;
+
+/**
+ * How a read check takes apart what this backend hydrates: instances, and the plain rows an include
+ * over more than one kind answers with, which name their kind in `__subjectClass`.
+ */
+const reads: RecordReads = {
+  entityOf: (value) =>
+    classOf(value)?.entityName ?? (value as { __subjectClass?: string } | null | undefined)?.__subjectClass,
+  leaveOut: (record, field, value) => {
+    const model = classOf(record);
+    if (model?.entityName) model.leaveOut(record, field, value);
+    else (record as Record<string, unknown>)[field] = value;
+  },
+};
 
 /**
  * Compile a manifest into entity classes backed by in-memory rows.
@@ -783,6 +861,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
               record: copied(row),
             });
             for (const [key, value] of Object.entries(changed)) writeField(row, key, value);
+            noteWrites(dataset, row.id, changed, runtime.selfId() ?? '');
             row.updatedAt = new Date().toISOString();
           }
           for (const [key, ids] of Object.entries(lists)) {
@@ -811,6 +890,13 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           forgetLinksTo(dataset, id);
           notify(dataset);
         });
+      }
+
+      /** See `RecordReads.leaveOut`: the snapshot too, so a save does not unlink what was left out. */
+      static leaveOut(instance: object, field: string, value: unknown): void {
+        (instance as Record<string, unknown>)[field] = value;
+        const read = loaded.get(instance);
+        if (read) read[field] = value;
       }
 
       static hydrate(dataset: DatasetEntry, row: AnyRow): Entity {
@@ -914,6 +1000,8 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           const instance = Entity.hydrate(dataset, row) as Entity & Record<string, unknown>;
           if (narrowed) keepOnly(instance, row);
           if (include) narrowIncluded(instance, row, include);
+          // Not a field: a save never writes it back.
+          if (query.links) Object.defineProperty(instance, '__links', { value: linksOf(dataset, row, query.links) });
           return instance;
         });
       }
@@ -921,12 +1009,19 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       static async findAll(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity[]> {
         const dataset = datasetOf(handle);
         await runtime.readGate?.();
-        return Entity.read(dataset, query);
+        const found = Entity.read(dataset, withJudgedFields(query));
+        return isJudgedRead(query) ? countedRecords(handle, found, reads) : found;
       }
 
       static async findOne(handle: unknown, query: Record<string, unknown> = {}): Promise<Entity | null> {
-        const found = await Entity.findAll(handle, { ...query, limit: 1 });
-        return found[0] ?? null;
+        const dataset = datasetOf(handle);
+        await runtime.readGate?.();
+        if (!isJudgedRead(query)) return Entity.read(dataset, { ...query, limit: 1 })[0] ?? null;
+        return firstCounted(
+          withJudgedFields(query),
+          (sent) => Promise.resolve(Entity.read(dataset, sent)),
+          (found) => countedRecords(handle, found, reads),
+        );
       }
 
       /**
@@ -973,6 +1068,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           refuseExisting(dataset, row.id as string);
           await checkEntityWrite({ dataset: handle, entity: name, kind: 'create', data, record: () => null });
           tableOf(dataset, name).push(row);
+          noteWrites(dataset, row.id, row, runtime.selfId() ?? '');
           notify(dataset);
           writingCreate.add(instance);
           try {
@@ -1121,15 +1217,30 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
        */
       static query(handle: unknown, q: Record<string, unknown> = {}) {
         const dataset = datasetOf(handle);
-        return createLiveQuery({
+        const read = (): Page<Entity> | Promise<Page<Entity>> => {
+          const found = Entity.read(dataset, withJudgedFields(q));
+          return isJudgedRead(q)
+            ? judgedPage(live, async () => ({ results: await countedRecords(handle, found, reads) }))
+            : { results: found };
+        };
+        const live: LiveQuery<Page<Entity>> = createLiveQuery({
+          // Rules that could not be read may be read later, and the view opens then.
+          recovers: isJudgedRead(q),
           read: () => {
             const held = runtime.readGate?.();
-            return held
-              ? held.then(() => ({ results: Entity.read(dataset, q) }))
-              : { results: Entity.read(dataset, q) };
+            return held ? held.then(read) : read();
           },
-          watch: (onChange) => watch(dataset, onChange),
+          // A judged view is read again when the rules change too: no row it holds need have.
+          watch: (onChange) => {
+            const stopRows = watch(dataset, onChange);
+            const stopRules = isJudgedRead(q) ? watchEntityReads(handle, onChange) : undefined;
+            return () => {
+              stopRows();
+              stopRules?.();
+            };
+          },
         });
+        return live;
       }
     }
 

@@ -50,7 +50,7 @@ describe('the record of an install', () => {
       app: 'field-guide--app',
       // Its pages too, so removing the app removes them with it.
       templates: ['field-guide--shell', 'field-guide--species', 'field-guide--about'],
-      sections: ['field-guide--species'],
+      views: ['field-guide--species'],
       themes: ['field-guide--moss'],
       recordTypes: [{ name: 'Species' }],
       display: { spaces: 'ours', template: 'field-guide--shell' },

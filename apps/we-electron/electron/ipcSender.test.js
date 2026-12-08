@@ -133,6 +133,7 @@ describe('the identity window’s channels', () => {
     for (const channel of [
       'identity-open',
       'identity-public-state',
+      'identity-forget-unlinked',
       'servers-list',
       'servers-add',
       'servers-remove',

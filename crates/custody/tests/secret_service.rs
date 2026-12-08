@@ -213,6 +213,11 @@ fn duplicates_already_there_answer_the_first_made_and_none_is_deleted() {
         &store.claim_secret(&name, b"fresh").unwrap()[..],
         b"made first"
     );
+    assert_eq!(
+        store.get_unprompted(&name).unwrap().as_deref(),
+        Some(&b"made first"[..]),
+        "a read that never prompts reads the same item"
+    );
     assert_eq!(items_named(&name), 2, "a claim deletes no item");
     store.delete(&name).unwrap();
 }

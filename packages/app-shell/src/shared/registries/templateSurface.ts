@@ -56,6 +56,7 @@ import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
+  HOST_ONLY_EQUIVALENTS,
   isExpressionToken,
   markReactive,
   parseExpression,
@@ -94,7 +95,6 @@ export const CAPABILITY_GROUPS = {
   clipboard: 'Put text on your clipboard when you ask it to',
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
-  bots: 'See the bots that act for you and what they did, and change, pause or revoke what each may do, and revoke its key',
   spaces: "See which spaces you're in",
 } as const;
 
@@ -167,14 +167,6 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
   'keys',
   'devices',
   /*
-    Chrome only, and never an installed app (see `APP_TIER`). Unlike a device change, a grant change
-    is not confirmed again where the master key is kept: the backend that runs the bot holds the
-    grant and takes it from the person's own session, and the credential of a bot just made is read
-    from the store. So neither a space template nor an app may name it, and revoking is marked
-    destructive.
-  */
-  'bots',
-  /*
     Chrome and installed apps only, an app only where the person agreed at install — and the rule it
     keeps is that a space template sees only the space it is in. The list of spaces a person holds is
     a fact about them across every community: a community's template that could read it could learn
@@ -187,7 +179,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
 
 /**
  * The most an installed app can be granted, for the app it draws around every space and for its
- * pages. WE's chrome less the four groups no app needs and no stranger should hold:
+ * pages. WE's chrome less the three groups no app needs and no stranger should hold:
  *
  * - `runtime-admin`: trusting another agent, importing a database, restarting the network, the AI
  *   endpoint and its key. The backend's own administration, which is WE's Settings page and nobody
@@ -201,8 +193,6 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  *   prompt's state or call its answer could answer its own question. What an app's chrome does need
  *   of the host's — its views, the space's settings, the dialogs for a new space, the module
  *   launchers — is the `shell` contract, in `navigation`.
- * - `bots`: what may act for the person, and where. A grant change is confirmed nowhere else, and
- *   the credential of a bot just made is readable, so it stays on WE's Bots page.
  *
  * A ceiling, not a grant: an app is drawn with this cut down to the groups the person agreed to when
  * they installed it (`bundles/appTier.ts`), so an app that changes after the install asks again
@@ -214,7 +204,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  * the app around it could not name one member of it.
  */
 export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
-  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'chrome-only' && group !== 'bots',
+  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'chrome-only',
 );
 
 /**
@@ -775,6 +765,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewNav: state('navigation'),
     routableViews: WIRING,
     enabledViewIds: state('navigation'),
+    /*
+      A space template's view slots, with the views that fit each and the community's choice: what a
+      switcher beside a slot lists, and what the space's settings offer. Read at the same tier as the
+      nav, for the same reason — choosing what a part of the space shows is navigating it. The pool
+      the host expands slots with is its own.
+    */
+    viewSlots: state('navigation'),
+    slotViewPool: WIRING,
     requiredModules: WIRING,
 
     // ── space-admin ──
@@ -1224,6 +1222,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
     setNavigateFunction: WIRING,
     setCurrentPath: WIRING,
+    setKeptParams: WIRING,
   },
 
   shellStore: {
@@ -1243,8 +1242,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Host wiring too: what a store reads to let go of what a page shows only while it is up.
-    shellPage: WIRING,
     // Where the view up stands, which the policy store reads to know whose settings page is open.
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
@@ -1650,6 +1647,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     forked: state('keys'),
     fork: WIRING,
     custody: state('keys'),
+    pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
     lastOutcome: state('keys'),
@@ -1710,14 +1708,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canRemoveMaster: state('devices'),
     masterWaiting: state('devices'),
     encMismatch: state('devices'),
+    masterUnsent: state('devices'),
+    masterLeft: state('devices'),
+    deletingMaster: state('devices'),
     requests: state('devices'),
     error: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
+    addBot: action('devices'),
     scanDevice: action('devices'),
     showCode: action('devices'),
     takeMaster: action('devices'),
     askMaster: action('devices'),
+    sendMaster: action('devices'),
+    deleteMasterKey: action('devices'),
     answerRequest: action('devices'),
     rename: action('devices'),
     unlink: action('devices'),
@@ -1743,41 +1747,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addServer: action('devices'),
     serveFrom: action('devices'),
     removeServer: action('devices'),
-  },
-  botStore: {
-    available: state('bots'),
-    canAdd: state('bots'),
-    bots: state('bots'),
-    loaded: state('bots'),
-    error: state('bots'),
-    created: state('bots'),
-    createError: state('bots'),
-    creating: state('bots'),
-    selected: state('bots'),
-    editor: state('bots'),
-    conflict: state('bots'),
-    saving: state('bots'),
-    activity: state('bots'),
-    activityLoaded: state('bots'),
-    hasOlder: state('bots'),
-    loadingOlder: state('bots'),
-    refresh: WIRING,
-    addBot: action('bots'),
-    create: action('bots'),
-    dismissCreated: ambient('bots'),
-    select: ambient('bots'),
-    close: ambient('bots'),
-    toggleSpace: ambient('bots'),
-    toggleAction: ambient('bots'),
-    setDays: ambient('bots'),
-    resetDraft: ambient('bots'),
-    saveGrant: action('bots'),
-    pause: action('bots'),
-    resume: action('bots'),
-    revoke: destructive('bots'),
-    keyRevokeError: state('bots'),
-    revoking: state('bots'),
-    loadOlder: ambient('bots'),
   },
 
   /*
@@ -1835,6 +1804,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     startFork: ambient('appearance'),
     startFresh: ambient('appearance'),
+    // A view for a slot, named and made where it is seen — the same act as starting a template.
+    startView: ambient('appearance'),
+    editView: ambient('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),
@@ -1854,11 +1826,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     visualDockEdge: WIRING,
     editorDockSize: WIRING,
     editorDockFloat: WIRING,
-    // The docks' close buttons, by the keys `registries/editorDocks.ts` names.
-    close: WIRING,
-    closeCodePanel: WIRING,
-    closeThemePanel: WIRING,
-    toggleVisualPanel: WIRING,
+    /*
+      The docks' close buttons, by the keys `registries/editorDocks.ts` names. Not wiring: the host
+      writes them into each panel's frame as an `$invoke`, which chrome's bag resolves, so taken out
+      of the bag the editor's panels drew a close that did nothing. `schemas/hostBuilt.ts` exports
+      the frames' close buttons, so the scan of what schemas name sees them.
+    */
+    close: ambient('editor'),
+    closeCodePanel: ambient('editor'),
+    closeThemePanel: ambient('editor'),
+    toggleVisualPanel: ambient('editor'),
   },
 
   /*
@@ -2042,7 +2019,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     chatStore: ['openChat'],
-    editorStore: ['startFork', 'startFresh', 'enterTemplateEditing', 'enterThemeEditing'],
+    editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },
 };
@@ -2081,6 +2058,24 @@ export function contractHome(namespace: string, member: string): string | undefi
   const stores = CONTRACT_HOMES[namespace];
   if (!stores) return undefined;
   return Object.keys(stores).find((store) => stores[store].includes(member));
+}
+
+/**
+ * What a template writes now for a store path that is no longer part of its surface, or undefined
+ * when there is nothing that keeps the member's behaviour.
+ *
+ * A contract member named under its store (`spaceStore.currentSpace.name`) is the same member under
+ * its namespace (`spaceSettings.currentSpace.name`); a member with a neutral equivalent is that
+ * (`HOST_ONLY_EQUIVALENTS`). Anything below the member travels with it, as it does in the bag.
+ */
+export function templateApiEquivalent(path: string): string | undefined {
+  const [store, member, ...rest] = path.split('.');
+  if (!store || !member) return undefined;
+  const tail = rest.length ? `.${rest.join('.')}` : '';
+  const namespace = NAMESPACE_OF.get(store)?.get(member);
+  if (namespace) return `${namespace}.${member}${tail}`;
+  const equivalent = HOST_ONLY_EQUIVALENTS[`${store}.${member}`];
+  return equivalent ? `${equivalent}${tail}` : undefined;
 }
 
 /**

@@ -8,16 +8,16 @@
 import type { Cartridge } from '../cartridge.ts';
 import { fieldGuideApp } from './app.ts';
 import { agents, records, sightingShape, speciesShape } from './model.ts';
-import { mapSection, sightingsSection, speciesSection } from './sections.ts';
-import { fieldGuideShell } from './shell.ts';
+import { fieldGuideSpace } from './space.ts';
+import { mapView, sightingsView, speciesView } from './views.ts';
 
 export const fieldGuide: Cartridge = {
   id: 'field-guide',
   name: 'Field Guide',
   description: 'Species and sightings for a naturalist group, on a map.',
   app: fieldGuideApp,
-  shell: fieldGuideShell,
-  sections: [speciesSection, sightingsSection, mapSection],
+  spaceTemplate: fieldGuideSpace,
+  views: [speciesView, sightingsView, mapView],
   theme: {
     id: 'field-guide-moss',
     name: 'Moss',

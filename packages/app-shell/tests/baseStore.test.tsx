@@ -43,6 +43,10 @@ const view = (over: Partial<IdentityCustodyView> = {}): IdentityCustodyView => (
   requests: [],
   masterWaiting: false,
   encMismatch: false,
+  anotherCopy: false,
+  pending: null,
+  unsent: false,
+  masterLeft: false,
   ...over,
 });
 

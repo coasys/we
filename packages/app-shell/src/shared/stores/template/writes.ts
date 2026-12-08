@@ -398,7 +398,11 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       hasModule: (id) => moduleRegistry.has(id),
     });
     if (!accepted.schema) {
-      console.warn(describeAcceptance(accepted, 'the marketplace').join('\n'));
+      console.warn(
+        describeAcceptance(accepted, 'the marketplace', { name: listing.name || raw.meta?.name, id: listing.id }).join(
+          '\n',
+        ),
+      );
       // A template that declared a module this deployment lacks says so; anything else is broken.
       return {
         refused: missingRequiredModules(raw, (id) => moduleRegistry.has(id)).length

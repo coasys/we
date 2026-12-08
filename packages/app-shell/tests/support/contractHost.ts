@@ -866,7 +866,10 @@ export async function backendFor(world: ContractWorld) {
     const personOf = (did: string) => persons[did] ?? did;
     const myPerson = personOf(world.me);
     const myDevices = Object.keys(persons).filter((did) => persons[did] === myPerson);
-    ports.persons = { personOf: (did) => Promise.resolve(did ? personOf(did) : null) };
+    ports.persons = {
+      personOf: (did) => Promise.resolve(did ? personOf(did) : null),
+      isBot: () => Promise.resolve(false),
+    };
     ports.identity = {
       ...ports.identity,
       status: () => Promise.resolve({ did: myPerson }),

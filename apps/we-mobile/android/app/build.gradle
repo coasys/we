@@ -1,11 +1,26 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
+// The app's id and name are the seed's (`mobile` in we-seed.json, or in the seed WE_SEED names).
+// `cap sync` writes them from capacitor.config.ts into the file read here, beside the web assets.
+// The Kotlin package and `namespace` are the code's own and do not follow the seed.
+def synced = file('src/main/assets/capacitor.config.json')
+if (!synced.isFile()) {
+    throw new GradleException("No ${synced}: run `pnpm exec cap sync android` in apps/we-mobile first.")
+}
+def seeded = new groovy.json.JsonSlurper().parse(synced, 'UTF-8')
+// A string resource reads \, ' and " as markup, and a leading @ or ? as a reference.
+def resourceText = { String value -> value.replaceAll(/([\\'"])/, '\\\\$1').replaceAll(/^([@?])/, '\\\\$1') }
+
 android {
     namespace = "org.coasys.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "org.coasys.app"
+        applicationId seeded.appId
+        resValue "string", "app_name", resourceText(seeded.appName)
+        resValue "string", "title_activity_main", resourceText(seeded.appName)
+        resValue "string", "package_name", seeded.appId
+        resValue "string", "custom_url_scheme", seeded.appId
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -31,6 +46,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        resValues = true
     }
     testOptions {
         unitTests.all {
@@ -66,11 +82,13 @@ android {
         }
     }
     buildTypes {
-        // A test build is its own app, `org.coasys.app.debug`, named "Coasys Dev"
-        // (src/debug/res/values/strings.xml). It installs beside the real app and can never update
-        // it: the public debug key never signs an update that would receive a person's data.
+        // A test build is its own app, `<appId>.debug`, named "<name> Dev". It installs beside
+        // the real app and can never update it: the public debug key never signs an update that
+        // would receive a person's data.
         debug {
             applicationIdSuffix '.debug'
+            resValue "string", "app_name", resourceText("${seeded.appName} Dev")
+            resValue "string", "title_activity_main", resourceText("${seeded.appName} Dev")
         }
         release {
             signingConfig signingConfigs.release

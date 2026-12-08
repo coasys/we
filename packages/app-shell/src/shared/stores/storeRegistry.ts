@@ -15,7 +15,6 @@ import type { Operations } from '../invokeOperation';
 import type { LeaveGuards } from '../leaveGuards';
 import type { AccountStore } from './AccountStore';
 import type { AppStore } from './AppStore';
-import type { BotStore } from './BotStore';
 import type { BundleStore } from './BundleStore';
 import type { ChatStore } from './ChatStore';
 import type { ClockStore } from './ClockStore';
@@ -50,7 +49,6 @@ export interface StoreRegistry {
   clockStore: ClockStore;
   datasetStore: DatasetStore;
   deviceStore: DeviceStore;
-  botStore: BotStore;
   /**
    * Not a store: this composition's editing session (`@we/editor/session`), which the editor's host
    * adapter hands the editor and the renderer reads for whether visual editing is on. A template

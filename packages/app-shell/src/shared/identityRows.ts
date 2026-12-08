@@ -23,8 +23,6 @@ import type {
   KeyLogEvent,
 } from '@we/backend-shared';
 
-import { dateOf } from './dates';
-
 /** One row of Security → Key log. */
 export interface KeyLogRow {
   seq: number;
@@ -62,12 +60,12 @@ export interface DeviceRow {
   subtitle: string;
   icon: string;
   thisDevice: boolean;
+  /** A bot's key, by the key log's mark; never by the private record's `kind`. */
+  bot: boolean;
   /** Unlinked: it signs nothing new, and what it signed before stays valid. */
   unlinked: boolean;
   revoked: boolean;
-  /** Neither revoked, unlinked nor past the end the key log gives it. */
-  valid: boolean;
-  /** "Active", "Unlinked", "Revoked", or "Expired on 3 Dec 2026". */
+  /** "Active", "Unlinked" or "Revoked". */
   status: string;
   /**
    * Whether an unlink may be offered: a key still active. This computer's own may leave too, without
@@ -83,7 +81,7 @@ export interface DeviceRow {
   /** Whether it keeps the master key: yes, no, or sent and not yet taken. */
   holdsMaster: 'yes' | 'no' | 'offered';
   /**
-   * "Has master key", "Master key sent", or empty; for a revoked device that
+   * "Has master key", "Master key sent", or empty; for a revoked or unlinked device that
    * took (or the key log let take) the master key, a warning that its copy is still valid.
    */
   master: string;
@@ -222,7 +220,6 @@ export const DEVICE_ICONS: Record<string, string> = {
   browser: 'browser',
   server: 'hard-drives',
   'community-host': 'hard-drives',
-  // No `bot`: a key the record calls a bot but the key log does not is drawn as the device it is.
 };
 
 const MASTER_WORDS = { yes: 'Has master key', offered: 'Master key sent', no: '' } as const;
@@ -257,38 +254,28 @@ export function deviceName(
   return keyId === thisKeyId ? thisLabel : keyId;
 }
 
-/**
- * The person's devices: active keys first, this computer at the top, then in the order they were
- * added. A bot's key is in the same key log but is not a device: it is left out here and managed
- * under Bots. Only the key log's bot mark (`DeviceKeyView.bot`) says so, never the private record's
- * `kind`, which is a label the person chose. `now` is unix seconds, from the host's clock; without it
- * no key is taken to have ended.
- */
+/** The device list: active keys first, this computer at the top, then in the order they were added. */
 export function deviceRows(
   devices: DeviceKeyView[],
   names: DeviceNameView[] = [],
   endedHolders: string[] = [],
   /** The seq of the key log's last rotation, or `null` when the master key was never replaced. */
   masterReplacedSeq: number | null = null,
-  now?: number,
   /**
    * The device the custody service answers for ({@link custodyDevice}): its key, not the one the
    * backend marks, is this device. `null` leaves the backend's mark.
    */
   here: CustodyDevice | null = null,
 ): DeviceRow[] {
-  const expiredAt = (device: DeviceKeyView) => now !== undefined && device.expires != null && device.expires <= now;
-  const ended = (d: DeviceKeyView) => Number(d.revokedSeq !== null || d.unlinkedSeq !== null || expiredAt(d));
+  const ended = (d: DeviceKeyView) => Number(d.revokedSeq !== null || d.unlinkedSeq !== null);
   const thisLabel = here?.label ?? THIS_COMPUTER;
   const thisIcon = here?.icon ?? 'laptop';
   return devices
-    .filter((device) => !device.bot)
     .map((device) => (here ? { ...device, thisDevice: here.keyId !== null && device.keyId === here.keyId } : device))
     .sort((a, b) => ended(a) - ended(b) || Number(b.thisDevice) - Number(a.thisDevice) || a.addedSeq - b.addedSeq)
     .map((device) => {
       const revoked = device.revokedSeq !== null;
       const unlinked = device.unlinkedSeq !== null;
-      const expired = !revoked && !unlinked && expiredAt(device);
       const record = names.find((n) => n.keyId === device.keyId);
       const name = record?.name ?? '';
       const listed = record?.holdsMaster ?? 'no';
@@ -316,21 +303,15 @@ export function deviceRows(
         label: name || fallback,
         // Where it is in the key log, not its key id (the key log lists that).
         subtitle: [...(name && device.thisDevice ? [thisLabel] : []), `added at #${device.addedSeq}`].join(' · '),
-        icon: (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? thisIcon : 'key'),
+        icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? thisIcon : 'key'),
         thisDevice: device.thisDevice,
+        bot: !!device.bot,
         unlinked,
         revoked,
-        valid: !revoked && !unlinked && !expired,
-        status: revoked
-          ? 'Revoked'
-          : unlinked
-            ? 'Unlinked'
-            : expired
-              ? `Expired on ${dateOf(device.expires as number)}`
-              : 'Active',
-        // Ending an expired key for good is still the key log's to record; this computer's own row
-        // can end itself too (`deviceStore.unlinkThisComputer`) — except a phone's: `identity.unlinkSelf`
-        // unlinks the key of the computer the phone reaches, not the phone's own, so no phone row offers it.
+        status: revoked ? 'Revoked' : unlinked ? 'Unlinked' : 'Active',
+        // This computer's own row can end itself too (`deviceStore.unlinkThisComputer`) — except a
+        // phone's: `identity.unlinkSelf` unlinks the key of the computer the phone reaches, not the
+        // phone's own, so no phone row offers it.
         canUnlink: !revoked && !unlinked && !(here && device.thisDevice),
         canRevoke: !revoked && !device.thisDevice,
         name,

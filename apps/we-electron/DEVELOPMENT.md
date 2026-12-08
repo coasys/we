@@ -91,7 +91,9 @@ The arguments are `executorArgs` in `electron/executorProcess.js`:
   admin credential could read an environment back through the executor (`/proc/<pid>/environ`), and
   the custody guard exists to keep the window away from `identity.inboxSealed`. The executor refuses
   to start (78, not restarted) with `AD4M_CUSTODY_CREDENTIAL` or `AD4M_CUSTODY_CREDENTIAL_FILE` set,
-  so the app strips both from every child's environment (`withoutCustodyCredential`).
+  so the app strips both from every child's environment (`withoutCustodyCredential`). Against an
+  executor the app did not start (`WE_EXTERNAL_AD4M_PORT`), pass the credential that executor was given
+  in `WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL`; without it the app runs with identity off.
 
 What the app does when the executor exits (`afterExecutorExit`):
 
@@ -177,17 +179,20 @@ with the Tauri app, which links the same crate.
   development too, so it shares nothing with the app. It is sandboxed, has its own preload
   (`electron/identityPreload.js`) exposing only its four calls, may not navigate or open windows,
   and has no inspector in a packaged build.
-- **The main window** may only open it on a step (`identity-open`, which resolves with how the step
-  ended) and read public custody state (`identity-public-state`). One identity window at a time:
-  asking again focuses it and starts nothing; closing it mid-step cancels the step. `ipcSender.js`
-  answers each channel for its own window only. No word, passphrase or key reaches the main window.
+- **The main window** may open it on a step (`identity-open`, which resolves with how the step
+  ended), read public custody state (`identity-public-state`; what it may change is in `crates/custody/README.md`) and, around its
+  own unlink of this computer, have custody delete the master key kept here
+  (`identity-forget-unlinked`; custody deletes only once the identity's key log shows this computer's
+  key ended). One identity window at a time: asking again focuses it and starts nothing; closing it
+  mid-step cancels the step. `ipcSender.js` answers each channel for its own window only. No word,
+  passphrase or key reaches the main window.
 - **The steps** it may open are the custody service's (`crates/custody/README.md`, "Devices and the
   master key"): make the identity, add a server by link, scan or paste a new device's code, show
-  this computer's code, take or ask for the master key, answer another device's request, name a
-  device, revoke one (and replace the master key with it), replace the master key with the 12
+  this computer's code, take, ask for or send again the master key, answer another device's request,
+  name a device, revoke one (and replace the master key with it), replace the master key with the 12
   words, restore the identity from them, remove the master key from this computer on log out.
-  `identityWindow.js` refuses any other step, and a step that names a device or
-  a request without one.
+  `identityWindow.js` refuses any other step, and a step that names a device or a request without
+  one.
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
 mainnet seed's store serves the app with no configuration. To use another store, set it in the

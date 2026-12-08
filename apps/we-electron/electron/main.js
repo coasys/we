@@ -73,8 +73,10 @@ const __dirname = dirname(__filename);
 let mainWindow;
 let ad4mPort = null;
 let ad4mToken = null;
-// The custody channel's own credential: the executor and the custody sidecar get it, the window
-// never does (`get-token` hands it `ad4mToken`). The executor's `--custody-channel` admits only it.
+/**
+ * The credential the executor's custody channel admits, and the custody sidecar presents: its own,
+ * never the admin credential the window holds. See `startExecutorOnce`.
+ */
 let custodyToken = null;
 let executorProcess = null;
 /** Set while an account switch is tearing the executor down on purpose. */
@@ -571,7 +573,7 @@ const custodyBinary = () =>
     ? join(process.resourcesPath, 'we-custody')
     : join(__dirname, '..', '..', '..', 'crates', 'custody', 'target', 'release', 'we-custody');
 
-/** Starts the sidecar against the executor on `port`, whose custody credential is `credential`. */
+/** Starts the sidecar against the executor on `port`, whose custody channel admits `credential`. */
 function startCustodyFor(port, credential) {
   if (process.platform === 'win32') return;
   const binary = custodyBinary();
@@ -584,16 +586,11 @@ function startCustodyFor(port, credential) {
     return;
   }
   // A new supervisor per executor start, so the restarts it allows are counted afresh. Its first
-  // start runs here: a sidecar that cannot start (a credential `custodySpawn` refuses) is a missing
-  // sidecar, not a failed app — thrown on, it would end `whenReady` before the window opens.
-  try {
-    custodySupervisor = superviseCustody({
-      start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
-    });
-  } catch (err) {
-    custodySupervisor = null;
-    console.error('[main] The custody sidecar could not start —', err.message, '— identity is off');
-  }
+  // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
+  // supervisor and leaves identity off, a missing sidecar rather than a failed app.
+  custodySupervisor = superviseCustody({
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
+  });
 }
 
 /** Closes the identity window and stops the sidecar: its step cannot outlive the executor it runs against. */
@@ -1024,10 +1021,12 @@ handle('get-dev-link-language-bundle', () => {
 
 // ── Identity channels ────────────────────────────────────────────────────────
 // The main window may open the identity window on a step (answered with how the step ended, never a
-// screen) and read public custody state. Only the identity window runs the flow.
+// screen), read public custody state, and have the master key of an identity this computer left
+// deleted. Only the identity window runs the flow.
 
 handle('identity-open', (_event, step) => identity.open(step));
 handle('identity-public-state', () => identity.publicState());
+handle('identity-forget-unlinked', () => identity.forgetUnlinked());
 
 const handleIdentity = (channel, handler) =>
   handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, channel, handler);

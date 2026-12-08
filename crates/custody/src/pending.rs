@@ -1,8 +1,8 @@
 //! The incepts of identities made on this computer whose publish has not been confirmed.
 //!
 //! `create` keeps master #0 and the co-signed incept before it publishes, and forgets the incept once
-//! the publish answers. If the app stops in between, the incept is what lets the next start finish
-//! the same identity instead of leaving a master key for an identity nobody can find. So it must
+//! the publish answers. If the app stops in between, the incept is what lets the person finish the
+//! same identity later instead of leaving a master key for an identity nobody can find. So it must
 //! survive a restart — and it can sit in a plain file: an incept holds public keys and proofs only,
 //! no secret, which is also why it is not in the OS secret store with the master key.
 //!
@@ -14,9 +14,10 @@
 //! a master key this computer is putting into another device's inbox (the person chose "Keep the
 //! master key on this device" while linking it, or said yes to its request) is listed here before
 //! the put and forgotten once the store answers it (takes it, or refuses it for good: any refusal
-//! but a 5xx or 429), so a push the app did not see through is tried
-//! again at the next start and unlock (`flows::master::retry_pushes`). Each entry is an identity and
-//! a device key id: no secret — every try seals the master key current then.
+//! but a 5xx or 429), so a push the app did not see through is tried again when a step the person
+//! started next unlocks that master key (`flows::master::retry_pushes`; the `retry-send` step does
+//! only that). Each entry is an identity and a device key id: no secret — every try seals the master
+//! key current then.
 //!
 //! The index of the master key kept here is not one of these lists: a list beside the item can
 //! fall behind it (a write that fails after the item's), and a reader that trusts it would forget
@@ -57,6 +58,18 @@
 //! The **vault ids** are not here: an id is kept beside the master key, in the store that keeps
 //! it (`crate::vault`), so a folder reset cannot lose it while the key stays.
 //!
+//! And the **keys leaving this computer** (`<dir>/leaving-keys.json`, [`Leaving`]): noted before a
+//! self-unlink, so that the master key can still be deleted once the executor no longer says which
+//! identity this computer was, also after a delete that failed or a restart. Public ids.
+//!
+//! A note covers the master key kept when it was written, and no later one: the folder is shared, so
+//! another app account can link the same identity and keep its master key before a failed delete is
+//! tried again. Each write of a master key is given a random id first (`<dir>/master-stored.json`,
+//! [`StoredMaster`]), the note records the id current then, and the delete leaves a master key whose
+//! id is another ([`DesktopVault::delete_left`]). Writing a master key and that delete each hold
+//! `<dir>/masters.lock` throughout, across processes: a lock of its own, since a keychain can hold a
+//! write or a delete at its prompt, and the delete changes the lists meanwhile.
+//!
 //! The epochs and the marks are not lists that may empty: what they hold is what a missing one
 //! would undo (a forget at an epoch counted again from nothing, a rolled-back record or log taken
 //! as the first). So none of these files is ever removed once written, an identity's entry in one
@@ -85,13 +98,14 @@
 //! [`Vault::mark_head_used`]: ad4m_identity_client::Vault::mark_head_used
 //! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
 //! [`Vault::custody_note`]: ad4m_identity_client::Vault::custody_note
+//! [`DesktopVault::delete_left`]: crate::vault::DesktopVault::delete_left
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use ad4m_identity_client::{CustodyNote, Head, PendingPush, VaultError};
-use ad4m_identity_core::record::Seen;
+use ad4m_identity_core::record::{HolderFact, Seen};
 use ad4m_identity_core::{event_hash, Event};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -119,6 +133,38 @@ pub const HEAD_USED_FILE_NAME: &str = "head-used.json";
 
 /// The file of signed events not yet seen in a served log, inside the custody folder.
 pub const PUBLISHES_FILE_NAME: &str = "pending-publishes.json";
+
+/// The file of the keys leaving this computer, inside the custody folder.
+pub const LEAVING_FILE_NAME: &str = "leaving-keys.json";
+
+/// An executor's key that is being unlinked from its identity: `scid`'s master key is to be deleted
+/// from this computer once the key log shows `device_key` ended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Leaving {
+    pub scid: String,
+    pub device_key: String,
+    /// The id of the write of the master key kept when this was noted ([`StoredMaster::id`]):
+    /// the only master key this note deletes. `None` where no write was given one.
+    #[serde(default)]
+    pub master: Option<u64>,
+}
+
+/// The file of the id of each identity's master key as last written, inside the custody folder.
+pub const MASTERS_FILE_NAME: &str = "master-stored.json";
+
+/// Which write of `scid`'s master key this computer holds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredMaster {
+    pub scid: String,
+    /// Random, new with every write.
+    pub id: u64,
+}
+
+/// The file of each identity's proven holder fact, inside the custody folder
+/// ([`Exclusive::keep_holder_fact`]). Public data: signatures over what this computer keeps. One
+/// that is gone is only proven again by a step that opens the key.
+pub const FACTS_FILE_NAME: &str = "holder-facts.json";
 
 /// The file in the custody folder that notes which of the files that must not go missing
 /// (the epochs, the high-water marks, the custody notes) have been written.
@@ -336,6 +382,9 @@ pub struct Lists {
     epochs: Vec<Epoch>,
     notes: Vec<Note>,
     owed: Vec<String>,
+    leaving: Vec<Leaving>,
+    masters: Vec<StoredMaster>,
+    facts: Vec<HolderFact>,
 }
 
 /// The custody folder's lock, held exclusively until dropped ([`PendingIncepts::exclusive`]).
@@ -362,6 +411,68 @@ impl Exclusive<'_> {
                 owed.push(scid.to_string());
             }
         })
+    }
+
+    /// Records `stored`, in place of the identity's last. Through the held lock, so a write of the
+    /// master key notes its id between its own check and its put.
+    pub fn keep_master_id(&mut self, stored: &StoredMaster) -> Result<(), VaultError> {
+        let replace = |masters: &mut Vec<StoredMaster>| {
+            masters.retain(|m| m.scid != stored.scid);
+            masters.push(stored.clone());
+        };
+        match (&mut self.lists, self.dir) {
+            (Some(lists), _) => {
+                replace(&mut lists.masters);
+                Ok(())
+            }
+            (None, Some(dir)) => {
+                let mut masters = read(dir, MASTERS_FILE_NAME)?;
+                replace(&mut masters);
+                write(dir, MASTERS_FILE_NAME, &masters)
+            }
+            (None, None) => Err(unavailable("no custody folder")),
+        }
+    }
+
+    /// The holder fact kept for `scid`, whichever key it names.
+    pub fn holder_fact(&self, scid: &str) -> Result<Option<HolderFact>, VaultError> {
+        let facts = match (&self.lists, self.dir) {
+            (Some(lists), _) => lists.facts.clone(),
+            (None, Some(dir)) => read(dir, FACTS_FILE_NAME)?,
+            (None, None) => return Err(unavailable("no custody folder")),
+        };
+        Ok(facts.into_iter().find(|fact| fact.scid == scid))
+    }
+
+    /// Keeps `fact` in place of its identity's last, durably.
+    pub fn keep_holder_fact(&mut self, fact: &HolderFact) -> Result<(), VaultError> {
+        self.change_facts(|facts| {
+            facts.retain(|f| f.scid != fact.scid);
+            facts.push(fact.clone());
+        })
+    }
+
+    /// Forgets the holder fact of `scid`; no error when none is kept.
+    pub fn drop_holder_fact(&mut self, scid: &str) -> Result<(), VaultError> {
+        if self.holder_fact(scid)?.is_none() {
+            return Ok(());
+        }
+        self.change_facts(|facts| facts.retain(|f| f.scid != scid))
+    }
+
+    fn change_facts(&mut self, edit: impl FnOnce(&mut Vec<HolderFact>)) -> Result<(), VaultError> {
+        match (&mut self.lists, self.dir) {
+            (Some(lists), _) => {
+                edit(&mut lists.facts);
+                Ok(())
+            }
+            (None, Some(dir)) => {
+                let mut facts = read(dir, FACTS_FILE_NAME)?;
+                edit(&mut facts);
+                write(dir, FACTS_FILE_NAME, &facts)
+            }
+            (None, None) => Err(unavailable("no custody folder")),
+        }
     }
 
     fn change_owed(&mut self, edit: impl FnOnce(&mut Vec<String>)) -> Result<(), VaultError> {
@@ -532,14 +643,26 @@ fn lost_mark(scid: &str, file: &str) -> VaultError {
 /// The lock every process holds while it reads or changes the file.
 pub const LOCK_NAME: &str = "pending-incepts.lock";
 
+/// The lock held while a master key is written or deleted ([`PendingIncepts::lock_masters`]).
+const MASTERS_LOCK_NAME: &str = "masters.lock";
+
 /// Holds the folder's lock until dropped: shared to read, exclusive to change.
 fn lock_folder(dir: &std::path::Path, exclusive: bool) -> Result<std::fs::File, VaultError> {
+    lock_file(dir, LOCK_NAME, exclusive)
+}
+
+/// Holds the lock file `name` of `dir` until dropped.
+fn lock_file(
+    dir: &std::path::Path,
+    name: &str,
+    exclusive: bool,
+) -> Result<std::fs::File, VaultError> {
     std::fs::create_dir_all(dir).map_err(unavailable)?;
     let file = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(dir.join(LOCK_NAME))
+        .open(dir.join(name))
         .map_err(unavailable)?;
     if exclusive {
         file.lock().map_err(unavailable)?;
@@ -553,8 +676,8 @@ fn lock_folder(dir: &std::path::Path, exclusive: bool) -> Result<std::fs::File, 
 pub enum PendingIncepts {
     /// `<dir>/pending-incepts.json` and `<dir>/pending-pushes.json`: what the app uses.
     File { dir: PathBuf, lock: Mutex<()> },
-    /// Kept only as long as the value (tests).
-    Memory(Mutex<Lists>),
+    /// Kept only as long as the value (tests). Boxed: the lists are far larger than the folder.
+    Memory(Box<Mutex<Lists>>),
 }
 
 fn unavailable(why: impl std::fmt::Display) -> VaultError {
@@ -571,7 +694,7 @@ impl PendingIncepts {
     }
 
     pub fn memory() -> Self {
-        PendingIncepts::Memory(Mutex::new(Lists::default()))
+        PendingIncepts::Memory(Box::default())
     }
 
     /// The kept incepts.
@@ -643,6 +766,51 @@ impl PendingIncepts {
             return Ok(());
         }
         folder.change_owed(|owed| owed.retain(|s| s != scid))
+    }
+
+    /// The keys noted as leaving this computer.
+    pub fn leaving(&self) -> Result<Vec<Leaving>, VaultError> {
+        self.read_one(LEAVING_FILE_NAME, |m| m.leaving.clone())
+    }
+
+    /// Notes `leaving`, in place of an earlier note of the same identity and key.
+    pub fn keep_leaving(&self, leaving: &Leaving) -> Result<(), VaultError> {
+        self.change(
+            LEAVING_FILE_NAME,
+            |m| &mut m.leaving,
+            |noted: &mut Vec<Leaving>| {
+                noted.retain(|n| n.scid != leaving.scid || n.device_key != leaving.device_key);
+                noted.push(leaving.clone());
+            },
+        )
+    }
+
+    /// Forgets the note `left`; nothing to do when it is not noted.
+    pub fn leaving_done(&self, left: &Leaving) -> Result<(), VaultError> {
+        self.change(
+            LEAVING_FILE_NAME,
+            |m| &mut m.leaving,
+            |noted: &mut Vec<Leaving>| noted.retain(|n| n != left),
+        )
+    }
+
+    /// Held until dropped while a master key is written or deleted, across processes, so that a
+    /// delete cannot take a key written after it compared [`master_id`](Self::master_id). `None`
+    /// for a memory store, which no other process shares.
+    pub fn lock_masters(&self) -> Result<Option<std::fs::File>, VaultError> {
+        match self {
+            PendingIncepts::File { dir, .. } => lock_file(dir, MASTERS_LOCK_NAME, true).map(Some),
+            PendingIncepts::Memory(_) => Ok(None),
+        }
+    }
+
+    /// The id of the last write of `scid`'s master key; `None` when no write was given one.
+    pub fn master_id(&self, scid: &str) -> Result<Option<u64>, VaultError> {
+        let stored = self.read_one(MASTERS_FILE_NAME, |m| m.masters.clone())?;
+        Ok(stored
+            .into_iter()
+            .find(|m: &StoredMaster| m.scid == scid)
+            .map(|m| m.id))
     }
 
     /// Keeps `event` until a served log shows it, in the one slot of its identity, not marked
