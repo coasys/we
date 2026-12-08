@@ -7,7 +7,8 @@ WE makes. A record counts if its author's person could have created it, so a bot
 as its owner's. One function (`judge` in `spacePolicy.ts`) answers both. A person's record is judged
 by the rules and roles held at its `createdAt`. A bot's (`PersonPort.isBot`) is judged by its owner's
 standing **now**, since a bot sets its own `createdAt`: once the owner is muted or loses a role,
-everything their bot wrote stops counting, whenever it is dated. A role grant is held to the rule
+everything their bot wrote stops counting, whenever it is dated. Unlinking or revoking the bot's key
+does not make it a device's: the key log keeps the mark. A role grant is held to the rule
 too: one its author could not have made gives no role, to a read, a write or the question who
 administers the space. Each link that sets `RoleGrant.revokedAt` is a revoke of its own, judged by
 its link's author as things stood then; a link with no valid author is not judged at all. See

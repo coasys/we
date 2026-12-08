@@ -19,8 +19,8 @@ description = "Make, restore and rotate-with-words: the identity steps the deskt
 publish = false
 
 [dependencies]
-ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "d4c569f2d4976570e7661e9690fcdd564aae73d8" }
-ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "d4c569f2d4976570e7661e9690fcdd564aae73d8", features = ["build", "words"] }
+ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5" }
+ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "eee8858a05d07a3198476557f9b71f7ee8cb21a5", features = ["build", "words"] }
 serde = { version = "1", features = ["derive"] }
 zeroize = "1.8"
 # Its async lock, which waits under any executor (the desktop's tokio, the phone's `block_on`).

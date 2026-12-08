@@ -160,9 +160,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   `software` (an emulator) the phone asks first ("Keep master key without a secure chip?"),
   and keeps it only if the person agrees. The vault keeps the rules of WE's desktop vault
   (`crates/custody`): each change is decided and written under one lock, the kept key never goes
-  back a generation, a forget is a compare-and-delete on the index or on the **custody epoch**,
-  and the epoch (a counter, never a digest) moves with every store, promote and forget, in the
-  same atomic write of `master-keys.json`. That file also keeps what the phone has accepted of the
+  back a generation, and a forget is a compare-and-delete on the **custody epoch** only. The epoch
+  (a counter, never a digest) moves with every store, promote and forget, and when a removal is
+  reserved (`reserve_removal`, which returns the epoch the forget must match), each in the same
+  atomic write of `master-keys.json`. A key kept after the reservation moves the epoch, so the
+  forget leaves it. The vault keeps one holder fact per identity, beside the key it names: it is
+  written only at the epoch it was read at and for the index the vault keeps
+  (`keep_holder_fact`), it is read only while that key is kept, and a forget removes it with the
+  key. That file also keeps what the phone has accepted of the
   private record (its version, its position, and counters for the attestations and holder facts),
   so a store cannot serve the phone an older device list after a restart; the highest log head the
   master key was used at, which only rises; and each identity's event kept to publish again, marked

@@ -166,7 +166,7 @@ judged where WE reads it. In a workflow, the backend does not count a bot's vote
   function the write check asks, given `<Entity>.create` and the record. A bot's key speaks for its
   owner's person (`PersonPort.personOf`), so the owner's roles are the bot's.
 - **When it is judged.** A person's record, by the rules and roles held at its `createdAt`. A bot's
-  (`PersonPort.isBot`, from the `coasys:bot` mark in the key log), by its owner's roles and the rules
+  (`PersonPort.isBot`, from the bot mark in the key log), by its owner's roles and the rules
   **now**: a bot sets its own `createdAt`, so no time of its records is trusted, and a bot whose owner
   was muted cannot date its next record before the mute. So once an owner loses a role, or is muted,
   everything their bot wrote stops counting, whenever it is dated, and counts again if they get it
@@ -174,6 +174,10 @@ judged where WE reads it. In a workflow, the backend does not count a bot's vote
   says whether a key is a bot's has failed, its records are held like unreadable rules (the read
   rejects with `RulesUnavailable`) and judged again once it succeeds; a key that resolved to no
   person or to a device is a definite "not a bot".
+  **Where the mark is read.** The person's DID document repeats it (`coasys:bot`) only for keys still
+  valid, while the `did:key` of an unlinked or revoked key keeps resolving to the person. For a key
+  the document does not list, the AD4M adapter reads the key log (`identity.log`), whose event that
+  added the key keeps the mark. So unlinking a bot does not turn its records into a device's.
   **The exception:** a bot can still backdate a governance record (`Policy`, `RoleGrant`) into the
   window in which its owner was an admin, because `policyHistory` orders those by `createdAt`.
 - **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged in an `open` space too, so a
@@ -296,6 +300,13 @@ closed names its actions.
   see above.) What is judged of a person's records is the record's own `createdAt`, as its author
   wrote it, and the walk dates a grant, a revoke and a version the same way, so a bot can still choose
   where among them its own rule records fall.
+- **A grant or revoke can be erased.** The walk judges the revoke links it can read, but on AD4M two
+  writes can remove them. `RoleGrant.revokedAt` is a plain property, and its setter removes every
+  existing `we://revoked_at` link before it adds the new one, so another member's write erases an
+  admin's revoke, and the grant counts as held again. The executor also applies a peer's removal of a
+  shared link without an authority check, so a raw `removeLinks` can erase a revoke or the grant
+  itself. Append-only governance records are the fix
+  ([coasys/we#691](https://github.com/coasys/we/issues/691)).
 - **Some reads are not judged:** raw link and reference reads, the in-memory backend's `get<Relation>`,
   and aggregates (a query's `$count` projections and scalar results). The backend counts those without
   reading the records, so judging them would mean reading every child of every row in place of the
