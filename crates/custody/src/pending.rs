@@ -2002,6 +2002,7 @@ mod tests {
                 epoch: 8,
                 token: NoteToken([2; 16]),
                 acquired: false,
+                recovery: None,
                 restores: Some(Box::new(deepest)),
             })),
         }
@@ -2013,6 +2014,7 @@ mod tests {
             epoch: 1,
             token: NoteToken([1; 16]),
             acquired,
+            recovery: None,
             restores: None,
         }
     }
