@@ -64,6 +64,14 @@ describe('raw HTML inside markdown', () => {
 });
 
 describe('the markdown it is there to render', () => {
+  it('reflects headings, which its document styles key on', async () => {
+    const md = el as MarkdownEl & { headings: string };
+    expect(md.getAttribute('headings')).not.toBe('document');
+    md.headings = 'document';
+    await md.updateComplete;
+    expect(md.getAttribute('headings')).toBe('document');
+  });
+
   it('still renders ordinary markdown', async () => {
     const base = await render('# Title\n\nSome **bold** text and a [link](https://we.example).');
 

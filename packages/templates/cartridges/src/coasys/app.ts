@@ -149,6 +149,23 @@ const rail: SchemaNode = railShell({
     type: 'Column',
     props: { width: '100%', gap: '200' },
     children: [
+      /*
+        The spec family, as a map: a page for the people working on the specs, so in the rail only
+        while developer tools are on (Settings), as the shell's own developer pages are. `$if` rather
+        than a hidden row, so a hidden entry is not reachable by keyboard either.
+      */
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'sessionStore.devTools' },
+          then: railItem({
+            icon: 'graph',
+            label: 'Spec family',
+            active: viewing('specs'),
+            onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['specs'] }],
+          }),
+        },
+      },
       railItem({
         icon: 'gear-six',
         label: 'Settings',
