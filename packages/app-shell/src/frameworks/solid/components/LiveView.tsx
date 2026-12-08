@@ -50,6 +50,7 @@ import { RenderSchema } from '@we/schema-solid';
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { useStore } from '../stores/useStore';
+import { CursorTrails } from './CursorTrails';
 
 /**
  * Bumped whenever the set of registered things changes — a module calling `decorate`, a canvas mounting
@@ -383,6 +384,19 @@ export function LiveViewHost() {
           'z-index': 'var(--we-z-index-sticky)',
         }}
       >
+        {/* Behind the cursors: where each has just been. Only an eased mark — a cursor — has a trail. */}
+        <CursorTrails
+          marks={() =>
+            placed()
+              .filter((entry) => entry.mark.ease)
+              .map((entry) => ({
+                id: entry.mark.id,
+                left: entry.at.left,
+                top: entry.at.top,
+                easeMs: entry.mark.easeMs ?? DEFAULT_EASE_MS,
+              }))
+          }
+        />
         {/*
           Keyed by id, which is why this iterates ids rather than the entries.
 
