@@ -30,8 +30,6 @@
  * not when it cannot.
  */
 
-import type { BotPort } from './bots';
-
 /** What the identity backend can do, one switch per part of Settings. */
 export interface IdentityCapabilities {
   /** Change the password the account is unlocked with. */
@@ -56,8 +54,6 @@ export interface IdentityCapabilities {
   linkDevice: boolean;
   /** Choose which device serves this session. */
   switchDevice: boolean;
-  /** Bots with keys of their own, acting for the person within what they were granted. */
-  bots: boolean;
   /** What the person's plan includes and how much of it is used. */
   plan: boolean;
   /** Paying for a plan. */
@@ -76,7 +72,6 @@ export const NO_IDENTITY_CAPABILITIES: IdentityCapabilities = {
   devices: false,
   linkDevice: false,
   switchDevice: false,
-  bots: false,
   plan: false,
   billing: false,
 };
@@ -110,19 +105,26 @@ export interface IdentityPort {
    */
   change?(change: IdentityChange): Promise<IdentityChangeOutcome>;
   /**
-   * The person's bots and their grants. Absent on a backend that runs no bots; a bot's key is added
-   * with `change({ kind: 'add-bot' })`, where the master key is kept.
-   */
-  bots?: BotPort;
-  /**
    * This computer's device key leaves the identity, signed by the key itself: no master key is
    * needed, so no custody window opens. The key is dead here from then on and the agent is signed
    * out. Resolves when it is done; rejects with an `Error` whose message is a plain sentence a
    * person can read (no identity, not listed, already unlinked, not allowed). A backend that cannot
    * do this rejects the same way. When the answer was lost or the backend cannot say whether it
    * happened, it rejects with an `UnlinkUncertainError`: the unlink may have been done.
+   *
+   * A master key kept on this computer is deleted once the unlink lands: an unlinked computer keeps
+   * nothing that can act as the person. When the unlink was done and only that delete failed, it
+   * rejects with a `MasterKeptError`; {@link forgetUnlinked} tries the delete again. Where the key's
+   * keeper cannot be asked first, nothing is unlinked.
    */
   unlinkSelf(): Promise<void>;
+  /**
+   * Deletes the master key of an identity this computer has left, wherever
+   * {@link IdentityCustodyView.masterLeft} says one is still here. Takes nothing from an identity
+   * this computer still speaks for. Rejects with a plain sentence when it cannot. Present with
+   * {@link custody}.
+   */
+  forgetUnlinked?(): Promise<void>;
 
   /*
     Which device serves this session: this computer, or a server the person reached by its address.
@@ -194,11 +196,13 @@ export interface ServingSessionEnded {
 /**
  * A change to the identity, or a step toward one, run where the master key is kept.
  *
- * - `create`: make the identity.
+ * - `create`: make the identity, or finish publishing one made here
+ *   ({@link IdentityCustodyView.pending}).
  * - `add-device`: give a server an offer link.
  * - `scan-device`: add a device by the code it shows.
  * - `show-code`: on a computer of no identity yet, show its code for a device of the identity to add.
  * - `take-master`: keep the master key another device sent here.
+ * - `retry-send`: send again a master key that did not go ({@link IdentityCustodyView.unsent}).
  * - `ask-master`: ask a device that keeps the master key to send it here.
  * - `answer-request`: answer what another device asked (send the master key, revoke devices).
  * - `rename`: name a device, in the private record only its devices read.
@@ -209,8 +213,8 @@ export interface ServingSessionEnded {
  * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
  *   out the devices the person picks.
  * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
- * - `add-bot`: open a bot offer of the scope the person picks there, and add the bot's key once it
- *   claims; the bot is made with `bots.create` from the offer.
+ * - `add-bot`: `add-device` for a bot, which claims the offer itself. Its key joins the log with the
+ *   bot mark.
  */
 export type IdentityChange =
   | { kind: 'create' }
@@ -218,6 +222,7 @@ export type IdentityChange =
   | { kind: 'scan-device' }
   | { kind: 'show-code' }
   | { kind: 'take-master' }
+  | { kind: 'retry-send' }
   | { kind: 'ask-master' }
   | { kind: 'answer-request'; id: string }
   | { kind: 'rename'; keyId: string }
@@ -233,6 +238,14 @@ export class UnlinkUncertainError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'UnlinkUncertainError';
+  }
+}
+
+/** `IdentityPort.unlinkSelf` unlinked this computer, and its master key is still here. */
+export class MasterKeptError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MasterKeptError';
   }
 }
 
@@ -276,12 +289,31 @@ export interface IdentityCustodyView {
    */
   thisDevice?: CustodyDeviceView | null;
   /**
+   * Another active device provably holds the current master key: the private record says so, that
+   * device's own signed holder fact says so, and the key log let it keep the key. The record's
+   * `holdsMaster` alone is any linked device's to write, so a warning that this computer keeps the
+   * only copy reads this, not the rows. `false` when the record or the log cannot be read now.
+   */
+  anotherCopy: boolean;
+  /**
    * The key log lets this computer keep the master key but lists an encryption key for it that this
    * computer no longer has. Nothing sent to it opens any more — no master key, no device list (so
    * `devices` is empty) — until it is revoked from a device that holds the master key and linked
    * again.
    */
   encMismatch: boolean;
+  /**
+   * An identity made here and not published yet, or `null`. Nothing publishes it on its own: the
+   * `create` change does.
+   */
+  pending: string | null;
+  /** A master key meant for another device has not been sent: the `retry-send` change sends it. */
+  unsent: boolean;
+  /**
+   * This computer was unlinked and still keeps that identity's master key:
+   * {@link IdentityPort.forgetUnlinked} deletes it.
+   */
+  masterLeft: boolean;
 }
 
 /** The device a custody service answers for, set apart from the backend it reaches. */
@@ -413,11 +445,8 @@ export interface DeviceKeyView {
   /** The seq of the event that revoked it, or `null` while it is valid. */
   revokedSeq: number | null;
   /**
-   * The key log's bot mark and the scope it gives the key: the key is a bot's, not a device's. This
-   * is the one trusted source for that; the private record's `kind` is the person's own label and
-   * never decides it. `null` or absent for a device key.
+   * The key log's bot mark: the key is a bot's. This is the one trusted source for that; the private
+   * record's `kind` is the person's own label and never decides it.
    */
-  bot?: { can: string[]; expires: number | null } | null;
-  /** When the key ends, unix seconds, as the key log says; `null` or absent for no end. */
-  expires?: number | null;
+  bot?: boolean;
 }

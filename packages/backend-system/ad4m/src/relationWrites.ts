@@ -49,6 +49,7 @@
  * what the batch already wrote, since a record that has not committed holds nothing else.
  */
 import type { Ad4mModel } from '@coasys/ad4m';
+import { storedRead } from '@we/entities';
 
 import { stagedInstance } from './stagedRecords';
 
@@ -117,7 +118,7 @@ async function accessorFor(
   verb: 'set' | 'add' | 'remove',
   batch?: string,
 ): Promise<{ record: Record<string, unknown>; call: RelationAccessor } | null> {
-  const record = stagedInstance(batch, id) ?? (await entity.findOne(dataset, { where: { id } }));
+  const record = stagedInstance(batch, id) ?? (await entity.findOne(dataset, storedRead({ where: { id } })));
   if (!record) return null;
 
   const call = record[accessorName(verb, relation)] as RelationAccessor | undefined;

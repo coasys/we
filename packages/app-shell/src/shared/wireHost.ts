@@ -24,7 +24,14 @@
  * `bindPredictions` is. The hand-overs between stores are plain setters on this composition's own
  * stores, so they need none.
  */
-import { bindLivePool, type EntityWriteCheck, registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
+import {
+  bindLivePool,
+  type EntityReadCheck,
+  type EntityWriteCheck,
+  registerEntityReadCheck,
+  registerEntityWriteCheck,
+  registerIdentityDomain,
+} from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { registerNamedThemes } from '@we/schema-shared';
 
@@ -43,8 +50,8 @@ import { namedThemeLookup } from './stores/ThemeStore';
 /** What the stores returned beside themselves, for the composition to hand over. */
 export interface HostLends {
   space: SpaceStoreLends;
-  /** The policy half of the write check, which the policy store builds. */
-  policy: { policyCheck: EntityWriteCheck };
+  /** The policy half of the write check, and the read check, which the policy store builds. */
+  policy: { policyCheck: EntityWriteCheck; readCheck: EntityReadCheck };
   dataset: { moduleHostServices: ModuleHostServices };
   profile: { moduleHostServices: ModuleHostServices };
   presence: { moduleHostServices: ModuleHostServices };
@@ -168,10 +175,13 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
   /*
     What every backend asks before it writes, made here of the rules a space keeps: its policy (the
     policy store's, which knows who holds what in each space), then the agreement its task states ask
-    for (the space store's). One check, registered once. And how an operation finds the identity
-    domain of the dataset it writes in, which only the space store knows.
+    for (the space store's). One check, registered once. Then what every backend asks of the records it
+    reads, since not every writer is asked before it writes: the same policy, judged by the record's
+    author. And how an operation finds the identity domain of the dataset it writes in, which only
+    the space store knows.
   */
   bound(registerEntityWriteCheck(composeWriteCheck(toasts, [lends.policy.policyCheck, space.agreementCheck])));
+  bound(registerEntityReadCheck(lends.policy.readCheck));
   bound(registerIdentityDomain(space.identityDomain));
 
   /*

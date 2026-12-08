@@ -14,9 +14,6 @@ import 'virtual:we-identity-theme.css';
 import './identity.css';
 
 import {
-  BOT_ACTIONS,
-  BOT_DAYS_DEFAULT,
-  BOT_DAYS_MAX,
   deviceMatchActions,
   deviceMatchNote,
   type DeviceNoun,
@@ -424,7 +421,13 @@ function body(screen: Screen): Child[] {
     case 'offer':
       // The claim can come at any moment: wait for it now.
       waitFor({ kind: 'wait-claim' });
-      return shareable(screen.link, screen.qrSvg, 'QR code for the link', screen.expires, 'Waiting for your device…');
+      return shareable(
+        screen.link,
+        screen.qrSvg,
+        'QR code for the link',
+        screen.expires,
+        screen.bot ? 'Waiting for the bot…' : 'Waiting for your device…',
+      );
     case 'enter-code': {
       const code = textField('Code', '', 'Paste the link from the new device');
       const go = () => step({ kind: 'code', code: code.input.value.trim() }, [code.input]);
@@ -495,7 +498,9 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'match': {
-      const name = textField('Device name', screen.hint ?? '', 'Work laptop');
+      const name = screen.bot
+        ? textField('Bot name', screen.hint ?? '', 'Notes bot')
+        : textField('Device name', screen.hint ?? '', 'Work laptop');
       const own = screen.ownName ? textField('Name for this computer', '', 'Home desktop') : null;
       const keep = screen.canKeep ? el('input', { type: 'checkbox' }) : null;
       const confirm = () =>
@@ -522,11 +527,23 @@ function body(screen: Screen): Child[] {
         el(
           'ul',
           {},
-          el('li', { textContent: 'Post, send messages and edit as you' }),
-          el('li', { textContent: 'Join your spaces' }),
+          ...(screen.bot
+            ? [el('li', { textContent: 'Post, send messages and edit for you, marked as a bot' })]
+            : [
+                el('li', { textContent: 'Post, send messages and edit as you' }),
+                el('li', { textContent: 'Join your spaces' }),
+              ]),
         ),
-        el('p', { className: 'note', textContent: 'Only link a device you own or have with you.' }),
-        el('div', { className: 'row' }, button('Link', confirm, 'primary'), button('Deny', cancel)),
+        el('p', {
+          className: 'note',
+          textContent: screen.bot ? 'Only add a bot you trust.' : 'Only link a device you own or have with you.',
+        }),
+        el(
+          'div',
+          { className: 'row' },
+          button(screen.bot ? 'Add' : 'Link', confirm, 'primary'),
+          button('Deny', cancel),
+        ),
       ];
     }
     case 'request': {
@@ -649,63 +666,6 @@ function body(screen: Screen): Child[] {
           button('Cancel', cancel),
         ),
       ];
-    case 'bot-scope': {
-      const ticks = BOT_ACTIONS.map(({ action, label }) => {
-        const box = el('input', { type: 'checkbox' });
-        box.checked = action === 'read';
-        return { action, box, label };
-      });
-      const days = el('input', { type: 'number', autocomplete: 'off' });
-      days.min = '1';
-      days.max = String(BOT_DAYS_MAX);
-      days.value = String(BOT_DAYS_DEFAULT);
-      const go = () =>
-        step({
-          kind: 'bot-scope',
-          can: ticks.filter((t) => t.box.checked).map((t) => t.action),
-          days: Number(days.value),
-        });
-      return [
-        el('p', { textContent: 'Permissions' }),
-        ...ticks.map((t) => el('label', { className: 'check' }, t.box, t.label)),
-        el('label', {}, `Days (1 to ${BOT_DAYS_MAX})`, days),
-        el('p', {
-          className: 'note',
-          textContent: 'This is the most it can ever do. To change it, add the bot again.',
-        }),
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
-      ];
-    }
-    case 'bot-offer':
-      // The bot can claim at any moment: wait for it now.
-      waitFor({ kind: 'wait-claim' });
-      return [
-        el('div', { className: 'link', textContent: screen.offer }),
-        el(
-          'div',
-          { className: 'row' },
-          button('Copy code', () => void navigator.clipboard?.writeText(screen.offer), 'primary'),
-          button('Cancel', cancel),
-        ),
-        el('p', {
-          className: 'note',
-          textContent: 'Anyone with this code can create a bot for you. Paste it only where your bot runs.',
-        }),
-        countdown(screen.expires, 'Waiting for the bot…'),
-      ];
-    case 'bot-match': {
-      const name = textField('Name', screen.name ?? '', 'Meeting notes bot');
-      const confirm = () => step({ kind: 'confirm', name: typed(name.input) });
-      return [
-        el('div', { className: 'code', textContent: screen.code }),
-        name.label,
-        el('p', { className: 'note', textContent: 'Only add a bot you run yourself.' }),
-        el('div', { className: 'row' }, button('Add', confirm, 'primary'), button('Cancel', cancel)),
-      ];
-    }
-    case 'bot-added':
-      return [];
     case 'master-not-kept':
       // The rotation stands: closing leaves it, and trying again needs the words once more.
       return [
@@ -769,6 +729,7 @@ function body(screen: Screen): Child[] {
     case 'linked':
     case 'unlinked':
     case 'revoked':
+    case 'master-sent':
     case 'request-answered':
     case 'renamed':
     case 'failed':

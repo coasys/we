@@ -6964,160 +6964,6 @@
       "needsArgs": ["activateApp"]
     },
     {
-      "name": "botStore",
-      "state": {
-        "available": {
-          "type": "boolean"
-        },
-        "canAdd": {
-          "type": "boolean"
-        },
-        "bots": {
-          "type": "array",
-          "properties": [
-            "did",
-            "name",
-            "state",
-            "status",
-            "statusTone",
-            "keyLine",
-            "keyTone",
-            "grantLine",
-            "created",
-            "paused",
-            "revoked",
-            "keyValid",
-            "keyStillValid"
-          ]
-        },
-        "loaded": {
-          "type": "boolean"
-        },
-        "error": {
-          "type": "string"
-        },
-        "created": {
-          "type": "object",
-          "properties": ["name", "matchCode", "confirmBy"]
-        },
-        "createError": {
-          "type": "string"
-        },
-        "creating": {
-          "type": "boolean"
-        },
-        "selected": {
-          "type": "object",
-          "properties": [
-            "did",
-            "name",
-            "state",
-            "status",
-            "statusTone",
-            "keyLine",
-            "keyTone",
-            "grantLine",
-            "created",
-            "paused",
-            "revoked",
-            "keyValid",
-            "keyStillValid"
-          ]
-        },
-        "editor": {
-          "type": "object",
-          "properties": ["spaces", "actions", "days", "ends", "problem", "changed"]
-        },
-        "conflict": {
-          "type": "string"
-        },
-        "saving": {
-          "type": "boolean"
-        },
-        "activity": {
-          "type": "array",
-          "properties": ["id", "when", "allowed", "outcome", "what", "reason"]
-        },
-        "activityLoaded": {
-          "type": "boolean"
-        },
-        "hasOlder": {
-          "type": "boolean"
-        },
-        "loadingOlder": {
-          "type": "boolean"
-        },
-        "keyRevokeError": {
-          "type": "string"
-        },
-        "revoking": {
-          "type": "boolean"
-        }
-      },
-      "actions": [
-        "addBot",
-        "create",
-        "dismissCreated",
-        "select",
-        "close",
-        "toggleSpace",
-        "toggleAction",
-        "setDays",
-        "resetDraft",
-        "saveGrant",
-        "pause",
-        "resume",
-        "revoke",
-        "loadOlder"
-      ],
-      "groups": {
-        "activity": "bots",
-        "activityLoaded": "bots",
-        "addBot": "bots",
-        "available": "bots",
-        "bots": "bots",
-        "canAdd": "bots",
-        "close": "bots",
-        "conflict": "bots",
-        "create": "bots",
-        "createError": "bots",
-        "created": "bots",
-        "creating": "bots",
-        "dismissCreated": "bots",
-        "editor": "bots",
-        "error": "bots",
-        "hasOlder": "bots",
-        "keyRevokeError": "bots",
-        "loadOlder": "bots",
-        "loaded": "bots",
-        "loadingOlder": "bots",
-        "pause": "bots",
-        "resetDraft": "bots",
-        "resume": "bots",
-        "revoke": "bots",
-        "revoking": "bots",
-        "saveGrant": "bots",
-        "saving": "bots",
-        "select": "bots",
-        "selected": "bots",
-        "setDays": "bots",
-        "toggleAction": "bots",
-        "toggleSpace": "bots"
-      },
-      "ambient": [
-        "dismissCreated",
-        "select",
-        "close",
-        "toggleSpace",
-        "toggleAction",
-        "setDays",
-        "resetDraft",
-        "loadOlder"
-      ],
-      "destructive": ["revoke"],
-      "needsArgs": ["create", "select", "toggleSpace", "toggleAction", "setDays"]
-    },
-    {
       "name": "bundleStore",
       "state": {
         "pendingInstall": {
@@ -7252,9 +7098,9 @@
             "subtitle",
             "icon",
             "thisDevice",
+            "bot",
             "unlinked",
             "revoked",
-            "valid",
             "status",
             "canUnlink",
             "canRevoke",
@@ -7296,6 +7142,15 @@
           "type": "boolean"
         },
         "encMismatch": {
+          "type": "boolean"
+        },
+        "masterUnsent": {
+          "type": "boolean"
+        },
+        "masterLeft": {
+          "type": "boolean"
+        },
+        "deletingMaster": {
           "type": "boolean"
         },
         "requests": {
@@ -7340,10 +7195,13 @@
       },
       "actions": [
         "addDevice",
+        "addBot",
         "scanDevice",
         "showCode",
         "takeMaster",
         "askMaster",
+        "sendMaster",
+        "deleteMasterKey",
         "answerRequest",
         "rename",
         "unlink",
@@ -7359,6 +7217,7 @@
         "removeServer"
       ],
       "groups": {
+        "addBot": "devices",
         "addDevice": "devices",
         "addServer": "devices",
         "answerRequest": "devices",
@@ -7372,11 +7231,15 @@
         "canSwitch": "devices",
         "cancelUnlink": "devices",
         "confirmingUnlink": "devices",
+        "deleteMasterKey": "devices",
+        "deletingMaster": "devices",
         "deviceNoun": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "encMismatch": "devices",
         "error": "devices",
+        "masterLeft": "devices",
+        "masterUnsent": "devices",
         "masterWaiting": "devices",
         "removeMaster": "devices",
         "removeServer": "devices",
@@ -7386,6 +7249,7 @@
         "restore": "devices",
         "revoke": "devices",
         "scanDevice": "devices",
+        "sendMaster": "devices",
         "serveFrom": "devices",
         "serverAddress": "devices",
         "serverBusy": "devices",
@@ -7424,20 +7288,45 @@
           "type": "boolean"
         }
       },
-      "actions": ["editApp", "forkApp", "confirmPicker", "cancelPicker"],
+      "actions": [
+        "editApp",
+        "forkApp",
+        "startView",
+        "editView",
+        "confirmPicker",
+        "cancelPicker",
+        "close",
+        "closeCodePanel",
+        "closeThemePanel",
+        "toggleVisualPanel"
+      ],
       "groups": {
         "cancelPicker": "editor",
+        "close": "editor",
+        "closeCodePanel": "editor",
+        "closeThemePanel": "editor",
         "confirmPicker": "editor",
         "editApp": "editor",
+        "editView": "appearance",
         "forkApp": "editor",
         "pickerAction": "editor",
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
-        "pickerShowDestination": "editor"
+        "pickerShowDestination": "editor",
+        "startView": "appearance",
+        "toggleVisualPanel": "editor"
       },
-      "ambient": ["cancelPicker"],
-      "needsArgs": ["confirmPicker"]
+      "ambient": [
+        "startView",
+        "editView",
+        "cancelPicker",
+        "close",
+        "closeCodePanel",
+        "closeThemePanel",
+        "toggleVisualPanel"
+      ],
+      "needsArgs": ["startView", "editView", "confirmPicker"]
     },
     {
       "name": "historyStore",
@@ -7475,6 +7364,9 @@
         "custody": {
           "type": "object"
         },
+        "pending": {
+          "type": "boolean"
+        },
         "needsFirstRun": {
           "type": "boolean"
         },
@@ -7502,6 +7394,7 @@
         "lastOutcome": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
+        "pending": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
         "statusLoaded": "keys"
@@ -8326,7 +8219,6 @@
             "devices",
             "linkDevice",
             "switchDevice",
-            "bots",
             "plan",
             "billing"
           ]
@@ -8685,6 +8577,9 @@
         "enabledViewIds": {
           "type": "array"
         },
+        "viewSlots": {
+          "type": "array"
+        },
         "sharingOptions": {
           "type": "array"
         },
@@ -8742,7 +8637,8 @@
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
         "spaceModuleSettings": "space-settings",
-        "starterChoices": "space-admin"
+        "starterChoices": "space-admin",
+        "viewSlots": "navigation"
       },
       "destructive": ["removeSpace"],
       "needsArgs": [

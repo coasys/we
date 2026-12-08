@@ -76,11 +76,6 @@ export function createShellViews(deps: {
    */
   const lastShellPath: Record<string, string> = {};
   /*
-    The page the open overlay is on, without the query: read by `shellPage`. Apart from `viewPath`
-    below, which keeps the query, so that a change of query alone is not a move to another page.
-  */
-  const [standing, setStanding] = distinctSignal<string | null>(reactivity, null);
-  /*
     Where the view up is standing, as its router last reported it (or as it was asked to open): what
     the host reads to know which space's settings page is open. Nothing a template reads.
   */
@@ -133,7 +128,6 @@ export function createShellViews(deps: {
     | 'spaceSettingsFocus'
     | 'takePendingPath'
     | 'rememberShellPath'
-    | 'shellPage'
     | 'viewPath'
     | 'scrollToId'
   > = {
@@ -144,7 +138,6 @@ export function createShellViews(deps: {
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
       setPendingPath(path ?? lastShellPath[id] ?? null);
-      setStanding(null);
       setViewPath(path ?? lastShellPath[id] ?? null);
       setActiveView(id);
     },
@@ -192,10 +185,8 @@ export function createShellViews(deps: {
     rememberShellPath: (path: string) => {
       const id = activeView();
       if (id) lastShellPath[id] = path;
-      setStanding(path.split('?')[0]);
       setViewPath(path);
     },
-    shellPage: () => (activeView() ? standing() : null),
     viewPath,
     scrollToId: (id: string) => {
       platform.document.reveal(id, { block: 'start' });

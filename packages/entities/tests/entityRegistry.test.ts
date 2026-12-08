@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  countedRecords,
   type EntityClass,
   getEntity,
   getEntityForDataset,
@@ -16,6 +17,8 @@ import {
   getRegisteredEntityNames,
   registerDynamicEntities,
   registerEntity,
+  registerEntityReadCheck,
+  RulesUnavailable,
   unregisterEntity,
 } from '../src/entityRegistry';
 
@@ -23,6 +26,29 @@ class FakeNative {}
 class FakeSynth {}
 const Native = FakeNative as unknown as EntityClass;
 const Synth = FakeSynth as unknown as EntityClass;
+
+describe('records judged while the rules cannot be read', () => {
+  const reads = {
+    entityOf: (value: unknown) => (value as { entity?: string } | null)?.entity,
+    leaveOut: (record: object, field: string, value: unknown) =>
+      void ((record as Record<string, unknown>)[field] = value),
+  };
+
+  it('fails the read of them, and leaves them out where they are only included', async () => {
+    // `Space` is never judged; what it includes is.
+    const release = registerEntityReadCheck((_dataset, entity) =>
+      entity === 'Space' ? Promise.resolve(null) : Promise.reject(new RulesUnavailable()),
+    );
+    try {
+      const state = { entity: 'TaskState' };
+      await expect(countedRecords({}, [state], reads)).rejects.toThrow(RulesUnavailable);
+      const space = { entity: 'Space', location: { entity: 'Location' }, taskStates: [state] };
+      expect(await countedRecords({}, [space], reads)).toEqual([{ entity: 'Space', location: null, taskStates: [] }]);
+    } finally {
+      release();
+    }
+  });
+});
 
 describe('global registry', () => {
   it('register → get → unregister round-trips, and getEntity throws on a miss', () => {

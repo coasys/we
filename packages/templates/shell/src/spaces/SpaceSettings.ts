@@ -5,7 +5,7 @@ import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
-import { spaceSectionsSection } from './SpaceSections.ts';
+import { spaceViewsSection } from './SpaceViews.ts';
 import { spaceVocabularySection } from './SpaceVocabulary.ts';
 
 /**
@@ -1546,7 +1546,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         'features',
                         [
                           groupHeading('What this space has', 'Two answers per row: yours, and the community’s.'),
-                          spaceSectionsSection,
+                          spaceViewsSection,
                           modulesSection,
                           groupHeading('Everyone in this space', 'What this space does on its own, for every member.', {
                             $: 'space.canAdminister',

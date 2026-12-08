@@ -52,6 +52,7 @@ import {
   applyThemeVars,
   clearThemeVars,
   EDIT_SURFACE_ATTR,
+  expandViewSlots,
   parseOverrides,
   SPACE_ROUTE_DEPTH,
   surfaceStyles,
@@ -356,8 +357,10 @@ export function TemplateLayout(
    * handed the copy, the chrome around a part stopped following edits.
    */
   const templateWithParts = (): SchemaNode => {
-    const expanded = resolveParts(stores.templateStore.currentTemplate);
-    return (Array.isArray(expanded) ? expanded[0] : expanded) ?? stores.templateStore.currentTemplate;
+    // View slots first, so a view a slot draws gets its parts too — see `viewSlots.ts`.
+    const slotted = expandViewSlots(stores.templateStore.currentTemplate, stores.spaceStore.slotViewPool());
+    const expanded = resolveParts(slotted);
+    return (Array.isArray(expanded) ? expanded[0] : expanded) ?? slotted;
   };
 
   // Taken back on unmount. A template switch unmounts this layout, and without the cleanup the

@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ADMIN_ROLE, administers, cannotRevoke, rolesOf, rolesView } from '../src/shared/spaceRoles';
+import { grantRowsOf } from '../src/shared/stores/policy/roles';
 
 const ANA = 'did:ana';
 const BEN = 'did:ben';
@@ -112,5 +113,69 @@ describe('cannotRevoke', () => {
     expect(cannotRevoke(two, ADMIN_ROLE, ANA)).toBeNull();
     const one = rolesView(roles, [{ id: 'g3', role: 'moderator', agent: ANA }]);
     expect(cannotRevoke(one, 'moderator', ANA)).toBeNull();
+  });
+});
+
+describe('grantRowsOf', () => {
+  const persons: Record<string, string> = { 'did:key:ana': ANA, 'did:key:ben': BEN };
+  const personOf = (did: string) => Promise.resolve(persons[did] ?? did);
+  const grant = (fields: Record<string, unknown>) => ({ id: 'g1', role: 'muted', agent: BEN, ...fields }) as never;
+
+  const link = (author: string, target: string) => ({ author, data: { target } });
+
+  it('reads each link that set revokedAt: who wrote it, as a person, and the moment its value states', async () => {
+    const [row] = await grantRowsOf(
+      [
+        grant({
+          author: 'did:key:ana',
+          revokedAt: '2026-10-10T00:00:00Z',
+          __links: {
+            revokedAt: [
+              link('did:key:ben', 'literal:string:2026-10-09T00%3A00%3A00Z'),
+              link('did:key:ana', '2026-10-10T00:00:00Z'),
+            ],
+          },
+        }),
+      ],
+      personOf,
+    );
+    expect(row.author).toBe(ANA);
+    expect(row.revokedBy).toEqual([
+      { person: BEN, at: '2026-10-09T00:00:00Z' },
+      { person: ANA, at: '2026-10-10T00:00:00Z' },
+    ]);
+  });
+
+  it('lists no revoke when the grant has no such link', async () => {
+    const rows = await grantRowsOf(
+      [
+        grant({ author: 'did:key:ana', __links: { revokedAt: [] } }),
+        grant({ author: 'did:key:ana', revokedAt: '2026-10-10T00:00:00Z' }),
+      ],
+      personOf,
+    );
+    expect(rows.map((row) => row.revokedBy)).toEqual([[], []]);
+  });
+
+  it('names nobody for a link whose signature the executor did not verify', async () => {
+    const [row] = await grantRowsOf(
+      [
+        grant({
+          author: 'did:key:ana',
+          revokedAt: '2026-10-10T00:00:00Z',
+          __links: {
+            revokedAt: [
+              { ...link('did:key:ana', '2026-10-09T00:00:00Z'), proof: { valid: false } },
+              { ...link('did:key:ana', '2026-10-10T00:00:00Z'), proof: { valid: true } },
+            ],
+          },
+        }),
+      ],
+      personOf,
+    );
+    expect(row.revokedBy).toEqual([
+      { person: null, at: '2026-10-09T00:00:00Z' },
+      { person: ANA, at: '2026-10-10T00:00:00Z' },
+    ]);
   });
 });

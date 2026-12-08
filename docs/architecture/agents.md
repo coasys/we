@@ -107,8 +107,10 @@ They need the backend's agent to be able to pause and ask the client, which it c
 Every write an agent makes goes out as the person, with the person's permissions, so letting an agent
 write adds no authority: it only stops narrowing what the agent may do. In WE's own conversation the
 write goes through the same write path as any other, so the space's policy judges it
-([space-policy.md](space-policy.md)). An agent the backend runs writes through the backend's own path,
-so policy has to be enforced there too before such an agent is given records to write.
+([space-policy.md](space-policy.md)). An agent the backend runs, a bot included, writes through the
+backend's own path and never meets the write check. What it creates is judged where WE reads it
+instead, as its owner's person (space-policy.md, "Judged where records are read"); its edits and
+deletes are not judged.
 
 What an agent writes is marked as a model's (`packages/entities/CONVENTIONS.md`, "What a model
 made"). In WE's own conversation the host gives the data tools the conversation's `ModelRun`

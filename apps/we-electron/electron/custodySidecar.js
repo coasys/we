@@ -33,6 +33,7 @@ export function custodySpawn({ binary, executorPort, credential, baseEnv }) {
   // The admin credential is the renderer's, and a custody credential travels on stdin only.
   const env = withoutCustodyCredential(baseEnv);
   delete env.AD4M_ADMIN_CREDENTIAL;
+  delete env.WE_EXTERNAL_AD4M_TOKEN;
   return {
     command: binary,
     args: ['--executor-port', String(executorPort)],
@@ -136,7 +137,8 @@ export function startCustody({
  * or killed from outside — is started again, so identity does not stay off for the rest of the
  * session. Not endlessly: a sidecar that cannot stay up is broken, and a loop would only fill the
  * log, so after `restarts` stops within `windowMs` it is left off. A supervisor stopped on purpose
- * starts nothing again.
+ * starts nothing again. A start that throws (a credential that is not one line, say) leaves it off
+ * too, rather than stopping whatever called it: the app opens with identity off.
  */
 export function superviseCustody({ start, restarts = 3, windowMs = 60_000, now = Date.now, log = console.error }) {
   let current = null;
@@ -144,23 +146,28 @@ export function superviseCustody({ start, restarts = 3, windowMs = 60_000, now =
   let stopped = false;
 
   const run = () => {
-    const started = start({
-      onExit: ({ code, signal }) => {
-        if (stopped || current !== started) return;
-        current = null;
-        const at = now();
-        crashes = crashes.filter((then) => at - then < windowMs);
-        if (crashes.length >= restarts) {
-          log(
-            `[custody] stopped ${restarts + 1} times within ${windowMs / 1000} s (last: code ${code}, signal ${signal}); identity is off until the executor starts again.`,
-          );
-          return;
-        }
-        crashes.push(at);
-        log(`[custody] stopped on its own (code ${code}, signal ${signal}); starting it again.`);
-        run();
-      },
-    });
+    let started = null;
+    try {
+      started = start({
+        onExit: ({ code, signal }) => {
+          if (stopped || current !== started) return;
+          current = null;
+          const at = now();
+          crashes = crashes.filter((then) => at - then < windowMs);
+          if (crashes.length >= restarts) {
+            log(
+              `[custody] stopped ${restarts + 1} times within ${windowMs / 1000} s (last: code ${code}, signal ${signal}); identity is off until the executor starts again.`,
+            );
+            return;
+          }
+          crashes.push(at);
+          log(`[custody] stopped on its own (code ${code}, signal ${signal}); starting it again.`);
+          run();
+        },
+      });
+    } catch (err) {
+      log(`[custody] could not start (${err.message}); identity is off until the executor starts again.`);
+    }
     current = started;
   };
   run();

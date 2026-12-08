@@ -880,7 +880,16 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       // for the visible switch at all — it's only consumed below, in the background.
       // A new read starts below, so whatever was read before — even for this same space — is not it.
       const readIsLatest = entitiesRead.begin();
+      /*
+        Another space's classes are not this one's: left in place until the read below lands, the
+        record catalog offered them as this space's, and a query over its classes (the canvas's)
+        asked this dataset for models it has none of: "Model "AgendaItem" is not available in this
+        dataset" after leaving a space that held Coasys's conversation classes. The same space again
+        keeps its list, so publishing it twice does not empty what is drawn from it.
+      */
+      const otherSpace = currentDataset()?.id !== uuid;
       batch(() => {
+        if (otherSpace) setCurrentDatasetEntities([]);
         setIsWeSpace(weSpace);
         setCurrentDataset(app);
         setEntitiesReadFor(null);

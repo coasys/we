@@ -6,7 +6,6 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { resolveParts } from '@shared/registries/moduleParts';
-import type { BotActivityView, BotView } from '@we/backend-shared';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
 import {
@@ -20,7 +19,8 @@ import {
   timelineMoreAt,
   timelineOrder,
 } from '@we/schema-kit';
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { expandViewSlots } from '@we/schema-shared';
 import {
   discussionSection,
   foldingSectionLabel,
@@ -61,17 +61,7 @@ import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
-import { botsSection } from '../../../templates/shell/src/BotSettingsPages.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
-import {
-  activityRow,
-  BOT_ACTION_LABELS,
-  botRow,
-  draftEnds,
-  draftOf,
-  draftProblem,
-  grantSpaces,
-} from '../../src/shared/botRows';
 import { custodyDevice, deviceRows, servingDevice } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
@@ -2928,88 +2918,6 @@ const feedViewPage = (hasMore = false): Scenario => {
 };
 
 /**
- * Settings → Bots with one bot open: its grant editor, pause and revoke, and its activity log.
- *
- * Every word on the page is the store's, so the rows are worded by the store's own functions from a
- * bot as the port returns it, rather than restated. Test data only: no credential, no match code —
- * the page that shows those once is not this one.
- */
-const botDetail = (): Scenario => {
-  const now = 1_794_096_000;
-  const bot: BotView = {
-    did: 'did:key:z6MkTestBot',
-    name: 'Test bot',
-    owner: 'did:test:owner',
-    createdAt: now - 86_400 * 3,
-    grant: {
-      spaces: ['QmTestShared'],
-      can: ['read', 'write'],
-      expires: null,
-      state: 'active',
-      version: 2,
-      updatedAt: now - 3600,
-    },
-    key: { keyId: 'd3', verdict: 'valid', can: ['read', 'write', 'join'], expires: now + 86_400 * 30 },
-  };
-  const spaces = grantSpaces([
-    { url: 'QmTestShared', name: 'Test garden' },
-    { url: 'QmTestOther', name: 'Test swap' },
-  ]);
-  const draft = draftOf(bot);
-  const entries: BotActivityView[] = [
-    {
-      id: 2,
-      at: now - 600,
-      method: 'records.write',
-      action: 'write',
-      space: 'QmTestShared',
-      reason: 'Test reason',
-      allowed: true,
-      refusal: null,
-    },
-    {
-      id: 1,
-      at: now - 1200,
-      method: 'spaces.join',
-      action: 'join',
-      space: 'QmTestOther',
-      reason: null,
-      allowed: false,
-      refusal: 'not-in-can',
-    },
-  ];
-  return {
-    node: { type: 'Column', props: { gap: '600', width: '100%', p: '600' }, children: [botsSection] },
-    tables: {},
-    stores: {
-      botStore: {
-        selected: botRow(bot),
-        editor: {
-          spaces: spaces.map((s) => ({ id: s.id, name: s.name, checked: draft.spaces.includes(s.id), known: true })),
-          actions: BOT_ACTION_LABELS.map(({ action, label }) => ({
-            action,
-            label,
-            checked: draft.can.includes(action),
-            allowed: bot.key!.can.includes(action),
-          })),
-          days: draft.days,
-          ends: draftEnds(draft, bot.key, now),
-          problem: draftProblem(draft, bot.key),
-          changed: false,
-        },
-        conflict: '',
-        error: '',
-        saving: false,
-        activity: entries.map((e) => activityRow(e, spaces)),
-        activityLoaded: true,
-        hasOlder: false,
-        loadingOlder: false,
-      },
-    },
-  };
-};
-
-/**
  * Settings → Devices on a phone held upright (412px): the rail's 80px and Settings' 12px padding
  * either side leave the page the rest, as in the app. The phone (d2) has been sent the master key
  * and not taken it yet; its host (d1) holds it; a second computer (d3) holds nothing.
@@ -3051,7 +2959,11 @@ const devicesOnPhone = (): Scenario => {
     requests: [],
     masterWaiting: false,
     thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
+    anotherCopy: false,
     encMismatch: false,
+    pending: null,
+    unsent: false,
+    masterLeft: false,
   });
   return {
     node: {
@@ -3071,7 +2983,7 @@ const devicesOnPhone = (): Scenario => {
       sessionStore: { identityCapabilities: { devices: true }, host: null },
       identityStore: { did: 'did:scid:coasys:1:QmTest', error: '', busy: false },
       deviceStore: {
-        devices: deviceRows(keys, names, [], null, 1_800_000_000, here),
+        devices: deviceRows(keys, names, [], null, here),
         devicesLoaded: true,
         serving: servingDevice(keys, names, here),
         deviceNoun: 'phone',
@@ -3197,6 +3109,61 @@ const overlayScroll = (): Scenario => ({
   tables: {},
   stores: {},
 });
+
+/**
+ * Settings → Devices with an unlinked and a revoked device that may still hold the master key: each
+ * row carries the sentence `identityRows` writes for it. The page as Settings draws it, found as
+ * [`devicesEncMismatch`] finds it.
+ */
+const devicesEndedHolders = (): Scenario => {
+  const page = holderOf(
+    settingsTemplate,
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+  );
+  if (!page) throw new Error('Settings has no Devices page');
+  const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({
+    keyId,
+    addedSeq: 1,
+    revokedSeq: ended === 'revoked' ? 3 : null,
+    label: ended === 'active' ? 'This computer' : `Device ${keyId}`,
+    subtitle: `${keyId} · added at #1`,
+    icon: ended === 'active' ? 'laptop' : 'key',
+    thisDevice: ended === 'active',
+    revoked: ended === 'revoked',
+    unlinked: ended === 'unlinked',
+    status: { active: 'Active', unlinked: 'Unlinked', revoked: 'Revoked' }[ended],
+    canRevoke: ended === 'unlinked',
+    name: '',
+    holdsMaster: ended === 'active' ? 'yes' : 'no',
+    master,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', p: '400' }, children: [page] },
+    tables: {},
+    stores: {
+      sessionStore: {
+        host: null,
+        identityCapabilities: { devices: true, linkDevice: true, keyLog: true, masterKey: true },
+      },
+      identityStore: { error: '', did: 'did:scid:coasys:1:QmScid', canChange: true, busy: false },
+      deviceStore: {
+        devices: [
+          row('d1', 'active', 'Has master key'),
+          row('d2', 'unlinked', "May still have your master key. Replace it if you don't have this device any more."),
+          row('d3', 'revoked', 'May still have your master key. Replace it to lock this device out.'),
+        ],
+        devicesLoaded: true,
+        canManage: true,
+        canShowCode: false,
+        canAskMaster: false,
+        masterWaiting: false,
+        encMismatch: false,
+        requests: [],
+        error: '',
+      },
+    },
+  };
+};
 
 /** `[start, end)` of `needle` in `text`, in code points — the unit a stored mark counts in. */
 const cpRange = (text: string, needle: string): { start: number; end: number } => {
@@ -3484,7 +3451,7 @@ const spaceSettingsRows = (): Scenario => {
         // What WE's settings show of the space beside its row: built afresh too, as a memo makes it.
         get spaceFeatures() {
           return {
-            'space-1': { modules: [], views: [], usesSections: true, templateOverride: '', themeOverride: '' },
+            'space-1': { modules: [], views: [], usesViews: true, templateOverride: '', themeOverride: '' },
           };
         },
         mutedDids: [],
@@ -3550,7 +3517,7 @@ const spacePeople = (): Scenario => ({
           location: null,
         },
       ],
-      spaceFeatures: { 'space-1': { modules: [], views: [], usesSections: true } },
+      spaceFeatures: { 'space-1': { modules: [], views: [], usesViews: true } },
       spaceModuleSettings: [],
       myModuleSettings: [],
       agentModuleSettings: [],
@@ -3665,8 +3632,65 @@ const coasysTreeSection = (): Scenario => ({
   tables: {},
 });
 
+/**
+ * A view slot with views to choose from: the template's own, a view the reader chose in the address,
+ * and one the community chose. `pick` says which rung should answer — see `viewSlots.ts`.
+ */
+const viewSlotScenario = (pick: 'own' | 'reader' | 'community' | 'unfit'): Scenario => {
+  const text = (words: SchemaNode['children'], id: string): SchemaNode => ({
+    type: 'we-text',
+    props: { 'data-testid': id },
+    children: words,
+  });
+  const view = (id: string, draws: unknown, body: SchemaNode): { id: string; schema: TemplateSchema } => ({
+    id,
+    schema: {
+      schemaVersion: 1,
+      meta: { name: id, description: '', icon: 'square', role: 'view', draws: draws as never },
+      ...body,
+    } as TemplateSchema,
+  });
+  const views = [
+    // The subject is read, so the binding is proved as well as the choice.
+    view(
+      'flowchart',
+      [{ subject: 'record', entity: 'Workflow' }],
+      text(['Flowchart of ', { $: 'subject.id' }], 'flowchart'),
+    ),
+    view('kanban', [{ subject: 'record', entity: 'Workflow' }], text(['Kanban'], 'kanban')),
+    view('globe', [{ subject: 'space' }], text(['Globe'], 'globe')),
+  ];
+  const slot: SchemaNode = {
+    type: '$viewSlot',
+    props: {
+      id: 'flow',
+      label: 'Flow',
+      accepts: { subject: 'record', entity: 'Workflow' },
+      subject: { $: "{ type: 'record', entity: 'Workflow', id: 'onboarding' }" },
+      default: text(['The template’s own flow page'], 'own'),
+    },
+  };
+  const params: Record<string, string> =
+    pick === 'reader' ? { 'view-flow': 'flowchart' } : pick === 'unfit' ? { 'view-flow': 'globe' } : {};
+  return {
+    node: { type: 'Column', props: { p: '400' }, children: [expandViewSlots(slot, views)] },
+    tables: {},
+    stores: {
+      routeStore: { params, templateSegments: [], setParam: () => {}, navigate: () => {} },
+      spaceStore: {
+        // The reader's case has a community choice too, which the reader's must win over.
+        currentSpace: {
+          id: 'space-1',
+          root: 'root',
+          ...(pick === 'community' || pick === 'reader' ? { slotViews: { flow: 'kanban' } } : {}),
+        },
+        spacePath: '/space/s1',
+      },
+    },
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
-  'bots:detail': botDetail,
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,
@@ -3680,6 +3704,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': coasysFlowsPage,
+  'viewSlot:own': () => viewSlotScenario('own'),
+  'viewSlot:reader': () => viewSlotScenario('reader'),
+  'viewSlot:community': () => viewSlotScenario('community'),
+  'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -3691,6 +3719,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:tree-dna': coasysTreeDna,
   'profile:pages': profilePages,
   'settings:devices-enc-mismatch': devicesEncMismatch,
+  'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
   'shell:settings': shellSettings,

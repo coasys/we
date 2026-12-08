@@ -5,7 +5,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
-export const fieldGuideShell: TemplateSchema & { id: string } = {
+export const fieldGuideSpace: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'field-guide',
   meta: {

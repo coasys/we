@@ -1,10 +1,11 @@
 /**
  * The space's rules: who may do what to its records. A version per `Policy` record, the one in force
- * worked out by `policyInForce`, read live for the space on screen so a rule an admin changed holds
+ * worked out by `policyHistory`, read live for the space on screen so a rule an admin changed holds
  * from the next write, not the next space switch. Part of `PolicyStore` — see `../PolicyStore.ts`.
  */
 import { validatePolicy } from '@we/backend-shared';
-import { type DatasetProxy, Policy } from '@we/entities';
+import { type DatasetProxy, Policy, storedRead } from '@we/entities';
+import type { Setter } from '@we/reactivity';
 import type { SpaceStarter } from '@we/schema-shared';
 
 import { distinctSignal } from '../../distinctSignal';
@@ -12,7 +13,6 @@ import { followLive } from '../../followLive';
 import { perSpace } from '../../perSpace';
 import {
   POLICY_PRESETS,
-  policyInForce,
   type PolicyPreset,
   type PolicyVersion,
   policyView,
@@ -40,12 +40,15 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
   await Policy.create(dataset, { document: POLICY_PRESETS[preset].policy });
 }
 
-/** Every version, with its author as a person. Rejects when they cannot be read: no versions is the open policy. */
+/**
+ * Every version, as stored, with its author as a person: `policyHistory` judges them. Rejects when they
+ * cannot be read: no versions is the open policy.
+ */
 export function readPolicyVersions(
   dataset: DatasetProxy,
   personOf: (did: string) => Promise<string>,
 ): Promise<PolicyVersion[]> {
-  return Policy.findAll(dataset).then((rows) => policyVersionsOf(rows, personOf));
+  return Policy.findAll(dataset, storedRead({})).then((rows) => policyVersionsOf(rows, personOf));
 }
 
 /** The policy records as versions — from a read, or from what a watch pushed. */
@@ -61,7 +64,9 @@ function policyVersionsOf(rows: Policy[], personOf: (did: string) => Promise<str
 }
 
 export interface SpacePolicyDeps extends PolicyContext {
-  roles: Pick<PolicyRoles, 'roleViews' | 'roleRows' | 'grantRows' | 'authorPerson' | 'rolesLoaded' | 'personOf'>;
+  roles: Pick<PolicyRoles, 'roleViews' | 'roleRows' | 'history' | 'authorPerson' | 'rolesLoaded' | 'personOf'>;
+  /** Holds the space on screen's versions for the roles part, which judges grants by them. */
+  setVersions: Setter<PolicyVersion[]>;
 }
 
 export function createSpacePolicy(deps: SpacePolicyDeps) {
@@ -70,16 +75,16 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
   const { personOf } = roles;
 
   // The space's policy versions, as read.
-  const [policyRows, setPolicyRows] = reactivity.signal<PolicyVersion[]>([]);
+  const setPolicyRows = deps.setVersions;
   const [policyLoaded, setPolicyLoaded] = distinctSignal(reactivity, false);
 
   /** Who stands where in the space on screen, as its policy judges it. */
   const currentStanding = (): SpaceStanding => ({
     roles: roles.roleViews(),
     creator: roles.authorPerson() ?? currentSpace()?.author ?? null,
-    history: { roles: roles.roleRows(), grants: roles.grantRows() },
+    history: { roles: roles.roleRows(), grants: roles.history().grants },
   });
-  const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding()));
+  const currentPolicy = memo(() => roles.history().policy);
   const currentPolicyView = memo<SpacePolicyView>(() =>
     policyView(currentPolicy(), currentStanding(), myPerson(session), policyLoaded() && roles.rolesLoaded()),
   );
@@ -113,7 +118,7 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
         // A space made before policies existed has the entity uninstalled; see the roles part.
         if (schemas) await schemas.ensure(dataset, Policy as never).catch(() => undefined);
         // The query's first result is every version, which is what a read would have given.
-        return current() ? Policy.query(dataset, {}) : undefined;
+        return current() ? Policy.query(dataset, storedRead({})) : undefined;
       },
       {
         store: 'PolicyStore',
@@ -131,7 +136,7 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
             setPolicyLoaded(true);
           }),
         /*
-          No page of versions reached `policyRows`: the watch failed to open, or the newest page could
+          No page of versions was held: the watch failed to open, or the newest page could
           not be turned into versions. An empty list is the open policy, which would judge every write,
           so the stored versions are read instead, and the policy is loaded only once that read is in.
           While they cannot be read, the policy stays not loaded: the write check then reads it for

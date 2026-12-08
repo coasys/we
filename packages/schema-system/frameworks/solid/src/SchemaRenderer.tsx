@@ -474,8 +474,11 @@ function runQuery(request: {
       */
       const live = Model.query(dataset, queryOptions);
       live.subscribe((snapshot) => {
-        if (snapshot.status === 'ready' && snapshot.data) take(entity, snapshot.data.results);
-        else if (snapshot.status === 'error') fail(entity, snapshot.error);
+        if (snapshot.status === 'ready' && snapshot.data) {
+          // Rows held back are said as a failed read is, so they are not taken for deleted.
+          if (snapshot.data.unavailable) fail(entity, snapshot.data.unavailable);
+          else take(entity, snapshot.data.results);
+        } else if (snapshot.status === 'error') fail(entity, snapshot.error);
       });
       onCleanup(() => live.dispose());
     }

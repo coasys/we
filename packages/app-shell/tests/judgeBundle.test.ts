@@ -89,7 +89,7 @@ describe('judging a bundle', () => {
     expect(judged.adds).toEqual({
       app: 'Guide',
       spaceTemplates: ['Guide shell'],
-      sections: ['Map'],
+      views: ['Map'],
       pages: [],
       themes: ['Moss'],
       recordTypes: ['Species'],

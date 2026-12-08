@@ -394,7 +394,10 @@ const COUNCIL_RULES = {
     ),
   ],
 };
-/** The garden, made by `maker`, holding `records` beside its own. */
+/**
+ * The garden, made by `maker`, holding `records` beside its own. The grants among them are the
+ * maker's to have written: a grant gives its role only if its author could make it.
+ */
 const governed = (records: WorldRecord[], maker?: string): ContractWorld => ({
   ...COMMUNITY,
   spaces: COMMUNITY.spaces!.map((one) =>
@@ -403,7 +406,7 @@ const governed = (records: WorldRecord[], maker?: string): ContractWorld => ({
           ...one,
           records: [
             ...(one.records ?? []).map((r) => (r.entity === 'Space' && maker ? { ...r, author: maker } : r)),
-            ...records,
+            ...records.map((r) => (r.entity === 'RoleGrant' && maker ? { ...r, author: maker } : r)),
           ],
         }
       : one,
@@ -1797,7 +1800,7 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'navigation.join-agreed',
     contract: 'navigation',
-    note: 'Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.',
+    note: 'Agreed to, joining a space the person holds already goes to it, as navigateToSpace would; going to one of its pages is the template’s next call.',
     world: 'accepts',
     address: '/space/garden',
     observe: [...ADDRESS, 'navigation.spacePath', 'shell.spaces'],
@@ -1969,6 +1972,26 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['shell.activeView'],
     action: 'shell.startFresh',
     args: [],
+  }),
+  c({
+    id: 'shell.start-view',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new view for a slot makes nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.startView',
+    args: [{ id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' } }],
+  }),
+  c({
+    id: 'shell.edit-view',
+    contract: 'shell',
+    note: 'Asking to edit a view the space does not have opens nothing, and changes nothing a template reads.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.editView',
+    args: ['no-such-view'],
   }),
   c({
     id: 'shell.enter-template-editing',
