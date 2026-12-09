@@ -272,6 +272,16 @@ it stays owed `publicState` answers `masterWaiting`, so that `take-master` makes
 note, after asking a sealed item's passphrase. The notes are not secret, and a notes file that was
 written and is gone is an error, never "no note".
 
+A kept key can also be lost with no removal (a wiped store, a reinstall), and the record then still
+counts this computer as a copy. When the vault keeps no key (`keeps_master`, which asks whether the
+item exists and reads none) while the record claims a key for this computer, `publicState` runs
+ad4m's `unlist_lost_master`, which lists it as holding none and does nothing else. It reads no
+inbox, so a master key that waits there, or arrives during the read, is not taken: it waits for
+`take-master`. The claim is ad4m's `claims_master`: the entry says `holdsMaster: true`, or says
+`false` beside this computer's own fact that it keeps one. A store that cannot look says nothing,
+and an item that does not open or says no index is still kept. This needs the computer's enc key
+still kept: without it the record cannot be read.
+
 ## Devices and the master key
 
 The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`
@@ -404,7 +414,8 @@ another app's rotation in flight and stays for its owner. That rule is the ident
 
 **Every write of the slots, and each public read named here, is made under the custody folder's
 lock** (`pending-incepts.lock`, an advisory lock every current build takes): store, stage, promote,
-discard and forget, and the reads `master_index`, `staged_index`, `holds` and `needs_passphrase_for`. Those reads on another
+discard and forget, and the reads `master_index`, `staged_index`, `holds` (also `keeps_master`) and
+`needs_passphrase_for`. Those reads on another
 handle therefore wait out a write under way rather than seeing it half done (the keychain replaces an
 item by delete, then add). The read of the key itself to unlock it takes no folder lock, so one made
 between that delete and add can find nothing. The vault's own steps, which already hold the lock, read

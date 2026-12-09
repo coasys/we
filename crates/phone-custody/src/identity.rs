@@ -20,7 +20,7 @@ use ad4m_identity_client::{
     ViaExecutor, ViaStore,
 };
 use ad4m_identity_core::link::{match_code, may_keep_master};
-use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster};
+use ad4m_identity_core::record::{claims_master, DeviceEntry, DeviceKind, HoldsMaster};
 use ad4m_identity_core::{Event, KelChain};
 use ad4m_ldk::identity::DeviceRequestBody;
 use futures_executor::block_on;
@@ -669,13 +669,22 @@ impl PhoneIdentity {
     }
 
     /// The identity's devices: every device key of the log, named and marked from the record.
+    /// Corrects this phone's own entry on the way, with no prompt: claiming a master key
+    /// ([`claims_master`]) the vault no longer keeps ([`Self::say_none_kept`]), or written as
+    /// something other than a phone ([`Self::say_phone`]).
     pub fn devices(&self) -> Result<Vec<DeviceView>, PhoneKeyError> {
-        let (_, did) = self.parts.member()?;
+        let (scid, did) = self.parts.member()?;
         let exec = self.parts.executor(None)?;
         let status = block_on(exec.status()).map_err(rpc)?;
         let (events, chain) = log_of(&exec, &did)?;
         let mut devices = record_devices(&exec, self.vault.as_ref(), &did)?;
         if let Some(own) = &status.key_id {
+            let claimed = devices
+                .get(own)
+                .is_some_and(|entry| claims_master(&chain, own, entry));
+            if claimed && self.say_none_kept(&exec, &scid, &did) {
+                devices = record_devices(&exec, self.vault.as_ref(), &did)?;
+            }
             if let Some(fixed) = self.say_phone(&exec, &did, own, devices.get(own)) {
                 devices.insert(own.clone(), fixed);
             }
@@ -782,6 +791,25 @@ impl PhoneIdentity {
                 &OsRandom,
             ));
         }
+    }
+
+    /// A master key lost with no removal (the vault's file gone with the app's storage) leaves the
+    /// record counting this phone as a copy: where the vault keeps none ([`Vault::keeps_master`]),
+    /// [`master::unlist_lost_master`] lists this phone as keeping none. Answers whether it wrote.
+    /// It reads no inbox, so a master key that waits there, or arrives during this read, stays for
+    /// [`Self::take_master`] and its prompt. Best effort: what cannot be asked or written now is
+    /// tried again on the next read.
+    fn say_none_kept(&self, exec: &Executor, scid: &str, did: &str) -> bool {
+        matches!(self.vault.keeps_master(scid), Ok(false))
+            && matches!(
+                block_on(master::unlist_lost_master(
+                    exec,
+                    self.vault.as_ref(),
+                    did,
+                    &OsRandom
+                )),
+                Ok(true)
+            )
     }
 
     /// Writes this phone's own entry as a phone app ([`as_phone`]) when the record says otherwise,
