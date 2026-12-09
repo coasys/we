@@ -31,9 +31,15 @@ import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
 import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
+import { TemplateBoundary } from '@solid/components/TemplateBoundary';
 import { injectDSInteropStyles } from '@solid/dsInterop';
 import { askBeforeLeaving } from '@solid/layouts/askBeforeLeaving';
-import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
+import {
+  chromeComponentRegistry,
+  componentRegistry,
+  registerModuleComponents,
+} from '@solid/registries/componentRegistry';
+import { GraphViewOnDemand } from '@solid/registries/moduleComponents';
 import { StoreRegistryContext, useStore } from '@solid/stores/useStore';
 import { buildRoutes } from '@solid/utils/buildRoutes';
 import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
@@ -89,6 +95,10 @@ import { installLayoutCounter, profile } from './instrument';
 import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
 import * as recordForms from './recordFormProbe';
 import { type Scenario, scenarios } from './scenarios';
+
+// The graph module's view, as the module contributes it when the host registers modules: a page that
+// draws a graph, like Coasys's spec map, needs it to be measured at all.
+registerModuleComponents({ GraphView: GraphViewOnDemand });
 
 installLayoutCounter();
 // As the app does, so a scenario rendered against a gated bag is judged by the same tracker.
@@ -249,7 +259,15 @@ function mount(name: string, width: number, scale?: number): void {
         person,
         get children() {
           // View slots expanded as the host expands them, with no view installed: what the template draws.
-          return RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
+          const draw = () =>
+            RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
+          if (!scenario.hostStores) return draw();
+          return createComponent(StoreRegistryContext.Provider, {
+            value: scenario.hostStores as never,
+            get children() {
+              return draw();
+            },
+          });
         },
       }),
     host,
@@ -1923,6 +1941,47 @@ function toastProbe(message: string, actionLabel = '', look?: ToastLook): string
   return id;
 }
 
+/**
+ * `TemplateBoundary` around a child that throws `message`, in a box of a stated size, with an action
+ * beside the retry as an overlay gives it one. The boundary reports what it caught to the console,
+ * which the runner counts as a page error, so that one report is dropped while it mounts.
+ */
+function errorFallbackProbe(message: string, width: number, height: number): void {
+  const root = document.createElement('div');
+  root.id = 'fallback-box';
+  Object.assign(root.style, { width: `${width}px`, height: `${height}px` });
+  // Inside the mount, which is what a screenshot sizes the page to.
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  host.append(root);
+  const action = document.createElement('we-button');
+  action.id = 'fallback-action';
+  action.textContent = 'Close';
+  const Throws = (): never => {
+    throw new Error(message);
+  };
+  const logged = console.error;
+  console.error = (...args: unknown[]) => {
+    if (args[0] !== '[we] the probe failed to render:') logged(...args);
+  };
+  try {
+    const dispose = render(
+      () =>
+        createComponent(TemplateBoundary, {
+          what: 'the probe',
+          action,
+          get children() {
+            return createComponent(Throws, {});
+          },
+        }),
+      root,
+    );
+    probeDisposers.push(dispose, () => root.remove());
+  } finally {
+    console.error = logged;
+  }
+}
+
 /** Where the leave-guard probe's router navigates, once it has mounted. */
 let leaveGuardGo: ((to: string) => void) | undefined;
 
@@ -2015,6 +2074,7 @@ function leaveGuardPath(): string {
   leaveGuardBack,
   leaveGuardPath,
   toastProbe,
+  errorFallbackProbe,
   // Declared operations invoked as the host invokes them, with the real run held — see `operationsProbe`.
   operationsProbe,
   // The three ways of drawing a record form, over one kind, and what a case reads of them.

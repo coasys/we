@@ -451,26 +451,3 @@ describe('json properties', () => {
     warn.mockRestore();
   });
 });
-
-describe('the links behind a field (`links`)', () => {
-  let self = 'did:test:ann';
-  const grants = compileEntities(CORE_MANIFEST, { selfId: () => self }).RoleGrant;
-  const linksOf = async (id: string) => {
-    const [row] = await grants.findAll(dataset, { where: { id }, links: ['revokedAt'] });
-    return (row as unknown as { __links: Record<string, { author: string; data: { target: string } }[]> }).__links;
-  };
-
-  it('returns one link for every write of the field, oldest first, each with its author and value', async () => {
-    self = 'did:test:ann';
-    const grant = await grants.create(dataset, { role: 'muted', agent: 'did:test:ben' });
-    expect((await linksOf(grant.id)).revokedAt).toEqual([]);
-    await grants.update(dataset, grant.id, { revokedAt: '2026-10-10T00:00:00.000Z' });
-    self = 'did:test:ben';
-    await grants.update(dataset, grant.id, { revokedAt: '2026-10-12T00:00:00.000Z' });
-    const links = (await linksOf(grant.id)).revokedAt;
-    expect(links.map((l) => [l.author, l.data.target])).toEqual([
-      ['did:test:ann', '2026-10-10T00:00:00.000Z'],
-      ['did:test:ben', '2026-10-12T00:00:00.000Z'],
-    ]);
-  });
-});

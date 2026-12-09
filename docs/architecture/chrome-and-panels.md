@@ -289,6 +289,14 @@ does not set it. Asking for one panel — a rail launcher, `revealDock` — brin
 closes an overlay in front of them, and a maximised panel that is away stops hiding the sidebar and
 rail, or the way back would go with it.
 
+An overlay scrolls in its surface, not in the box around it. The surface has a definite height and
+is the scroller (`overlaySurfaceStyle` in
+[`overlaySurface.ts`](../../packages/app-shell/src/shared/overlaySurface.ts)); the box clips. A
+surface is a size container, and Chrome 124 counts what overflows a size container as no part of an
+ancestor's scrollable area. The error view that replaces a failed overlay
+([`TemplateBoundary.tsx`](../../packages/app-shell/src/frameworks/solid/components/TemplateBoundary.tsx))
+scrolls on its own for the same reason.
+
 ### Home lanes
 
 A `$panels` outlet is a lane in the template's own flow. A `meta.panels` entry with `home:

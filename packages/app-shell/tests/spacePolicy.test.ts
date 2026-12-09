@@ -13,16 +13,14 @@ import {
   COMMUNITY_POLICY,
   createPolicyCheck,
   describePolicy,
-  governedBy,
   type GovernedSpace,
   OPEN_POLICY,
-  policyHistory,
+  policyInForce,
   policyView,
   presetOf,
-  recordCounts,
   type SpaceStanding,
 } from '../src/shared/spacePolicy';
-import { type RevokeLink, type RoleGrantRow, rolesView } from '../src/shared/spaceRoles';
+import { rolesView } from '../src/shared/spaceRoles';
 
 const standing: SpaceStanding = {
   roles: rolesView(
@@ -121,17 +119,17 @@ describe('actorFacts', () => {
   });
 });
 
-describe('the policy in force', () => {
+describe('policyInForce', () => {
   // Copied, as a stored value would be: a version never shares an object with the code that wrote it.
   const doc = (policy: Policy): unknown => structuredClone(policy);
 
   it('reads as open with no versions, and as the newest version an admin wrote', () => {
-    expect(policyHistory([], standing).policy).toBe(OPEN_POLICY);
+    expect(policyInForce([], standing)).toBe(OPEN_POLICY);
     const versions = [
       { id: 'v1', author: 'did:admin', createdAt: 1, document: doc(COMMUNITY_POLICY) },
       { id: 'v2', author: 'did:admin', createdAt: 2, document: doc(OPEN_POLICY) },
     ];
-    expect(policyHistory(versions, standing).policy).toEqual(OPEN_POLICY);
+    expect(policyInForce(versions, standing)).toEqual(OPEN_POLICY);
   });
 
   it('ignores a version its author was not allowed to write, and one that does not parse', () => {
@@ -140,78 +138,34 @@ describe('the policy in force', () => {
       { id: 'v2', author: 'did:ann', createdAt: 2, document: doc(OPEN_POLICY) },
       { id: 'v3', author: 'did:admin', createdAt: 3, document: 'not a policy' },
     ];
-    expect(policyHistory(versions, standing).policy).toEqual(COMMUNITY_POLICY);
+    expect(policyInForce(versions, standing)).toEqual(COMMUNITY_POLICY);
   });
 
   it('judges a version by the roles held when it was written, so it outlasts its author’s role', () => {
     const grants = [
-      {
-        id: 'g1',
-        role: 'admin',
-        agent: 'did:ann',
-        createdAt: 0,
-        revokedAt: new Date(10).toISOString(),
-        revokedBy: [{ person: 'did:ann', at: new Date(10).toISOString() }],
-      },
+      { id: 'g1', role: 'admin', agent: 'did:ann', createdAt: 0, revokedAt: new Date(10).toISOString() },
       { id: 'g2', role: 'admin', agent: 'did:bob', createdAt: 5 },
     ];
     const history: SpaceStanding = { roles: rolesView([], grants), creator: 'did:ann', history: { roles: [], grants } };
     expect(history.roles[0].holders).toEqual(['did:bob']);
     // Ann wrote it while she was an admin; she no longer is, and it still holds.
     const written = [{ id: 'v1', author: 'did:ann', createdAt: 3, document: doc(COMMUNITY_POLICY) }];
-    expect(policyHistory(written, history).policy).toEqual(COMMUNITY_POLICY);
+    expect(policyInForce(written, history)).toEqual(COMMUNITY_POLICY);
     // One she wrote after stepping down does not count.
     const late = [...written, { id: 'v2', author: 'did:ann', createdAt: 20, document: doc(OPEN_POLICY) }];
-    expect(policyHistory(late, history).policy).toEqual(COMMUNITY_POLICY);
+    expect(policyInForce(late, history)).toEqual(COMMUNITY_POLICY);
   });
 
   it('judges a version by the one before it, so no version can approve itself', () => {
     const anyoneEdits: Policy = { format: 1, permissions: [{ action: 'Policy.edit', by: ['member'] }] };
     const versions = [{ id: 'v1', author: 'did:ann', createdAt: 1, document: doc(anyoneEdits) }];
-    expect(policyHistory(versions, standing).policy).toBe(OPEN_POLICY);
+    expect(policyInForce(versions, standing)).toBe(OPEN_POLICY);
     // Once an admin writes it, it is in force, and then a member's version counts.
     const after = [
       { id: 'v0', author: 'did:admin', createdAt: 0, document: doc(anyoneEdits) },
       { id: 'v1', author: 'did:ann', createdAt: 1, document: doc(COMMUNITY_POLICY) },
     ];
-    expect(policyHistory(after, standing).policy).toEqual(COMMUNITY_POLICY);
-  });
-});
-
-describe('rule records written at one moment', () => {
-  const shows = (versions: Parameters<typeof policyHistory>[0], grants: RoleGrantRow[] = []) => {
-    const standing: SpaceStanding = {
-      roles: rolesView([], grants),
-      creator: 'did:ann',
-      history: { roles: [], grants },
-    };
-    const space = governedBy(policyHistory(versions, standing), standing);
-    return [
-      ...grants.map((grant) => recordCounts(space, 'RoleGrant', { ...grant }, grant.author!)),
-      ...versions.map((version) => recordCounts(space, 'Policy', { ...version }, version.author!)),
-    ];
-  };
-
-  it('shows both grants where the second was written by whom the first made an admin', () => {
-    const grants = [
-      { id: 'g1', role: 'admin', agent: 'did:bob', author: 'did:ann', createdAt: 5 },
-      { id: 'g2', role: 'admin', agent: 'did:cat', author: 'did:bob', createdAt: 5 },
-    ];
-    expect(shows([], grants)).toEqual([true, true]);
-  });
-
-  it('shows both versions where the second was allowed by the first', () => {
-    const anyoneEdits: Policy = { format: 1, permissions: [{ action: 'Policy.edit', by: ['member'] }] };
-    const versions = [
-      { id: 'v1', author: 'did:ann', createdAt: 5, document: structuredClone(anyoneEdits) as unknown },
-      { id: 'v2', author: 'did:bob', createdAt: 5, document: structuredClone(COMMUNITY_POLICY) as unknown },
-    ];
-    expect(shows(versions)).toEqual([true, true]);
-  });
-
-  it('hides what the walk refused', () => {
-    const grants = [{ id: 'g1', role: 'admin', agent: 'did:bob', author: 'did:bob', createdAt: 5 }];
-    expect(shows([], grants)).toEqual([false]);
+    expect(policyInForce(after, standing)).toEqual(COMMUNITY_POLICY);
   });
 });
 
@@ -323,137 +277,5 @@ describe('describePolicy', () => {
       'Members, except anyone muted, may edit tasks, changing only the status.',
     );
     expect(describePolicy(COMMUNITY_POLICY)).toContain('Admins may delete the space.');
-  });
-});
-
-describe('a bot’s records and a grant’s revoke', () => {
-  const OWNER = 'did:owner';
-  const community = [
-    { id: 'v1', author: 'did:admin', createdAt: 1, document: structuredClone(COMMUNITY_POLICY) as unknown },
-  ];
-  /** `did:admin` is made an admin by the space's maker; the owner is muted at 10. */
-  const grants = (extra: Partial<RoleGrantRow> = {}): RoleGrantRow[] => [
-    { id: 'g0', role: 'admin', agent: 'did:admin', author: 'did:ann', createdAt: 0 },
-    { id: 'g1', role: 'muted', agent: OWNER, author: 'did:admin', createdAt: 10, ...extra },
-  ];
-  const space = (rows: RoleGrantRow[]) => {
-    const standing: SpaceStanding = {
-      roles: rolesView([], rows),
-      creator: 'did:ann',
-      history: { roles: [], grants: rows },
-    };
-    return governedBy(policyHistory(community, standing), standing);
-  };
-  const post = (createdAt: number) => ({ id: 'p', author: 'did:key:device', createdAt });
-  /** A link that set `revokedAt`, by `person`, to the moment `ms`. */
-  const revokeBy = (person: string | null, ms: number): RevokeLink => ({ person, at: new Date(ms).toISOString() });
-
-  describe('a record dated before its owner was muted', () => {
-    it('is hidden when a bot wrote it, as the author sets its date', () => {
-      expect(recordCounts(space(grants()), 'CollectionBlock', post(5), OWNER, true)).toBe(false);
-    });
-
-    it('is hidden when a bot wrote it before the first restricted policy, which is not judged as open', () => {
-      expect(recordCounts(space(grants()), 'CollectionBlock', post(0), OWNER, true)).toBe(false);
-    });
-
-    it('is still shown when its owner wrote it', () => {
-      expect(recordCounts(space(grants()), 'CollectionBlock', post(5), OWNER, false)).toBe(true);
-      expect(recordCounts(space(grants()), 'CollectionBlock', post(5), OWNER)).toBe(true);
-    });
-
-    it('is shown when a bot wrote it for an owner who is not muted', () => {
-      expect(
-        recordCounts(
-          space(grants({ revokedBy: [revokeBy('did:admin', 20)] })),
-          'CollectionBlock',
-          post(5),
-          OWNER,
-          true,
-        ),
-      ).toBe(true);
-    });
-  });
-
-  describe('the revoke of a grant', () => {
-    const mutedNow = (rows: RoleGrantRow[]) => {
-      const { grants: counted } = policyHistory(community, {
-        roles: rolesView([], rows),
-        creator: 'did:ann',
-        history: { roles: [], grants: rows },
-      });
-      return rolesView([], counted).find((r) => r.slug === 'muted')?.holders ?? [];
-    };
-
-    it('does not count when its author could not administer the grant: the owner stays muted', () => {
-      expect(mutedNow(grants({ revokedBy: [revokeBy(OWNER, 20)] }))).toEqual([OWNER]);
-    });
-
-    it('is a link at a time: an admin’s revoke stands when the owner writes another link after it', () => {
-      const rows = grants({ revokedBy: [revokeBy('did:admin', 20), revokeBy(OWNER, 25)] });
-      expect(mutedNow(rows)).toEqual([]);
-      expect(recordCounts(space(rows), 'CollectionBlock', post(5), OWNER, true)).toBe(true);
-    });
-
-    it('stands whatever the owner’s later link says, even one dated before the admin’s', () => {
-      expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 20), revokeBy(OWNER, 12)] }))).toEqual([]);
-    });
-
-    it('ends the grant at the first link whose author could administer it, not at an earlier one', () => {
-      const rows = grants({ revokedBy: [revokeBy(OWNER, 12), revokeBy('did:admin', 20)] });
-      const { grants: counted } = policyHistory(community, {
-        roles: rolesView([], rows),
-        creator: 'did:ann',
-        history: { roles: [], grants: rows },
-      });
-      expect(counted.find((g) => g.id === 'g1')?.revokedAt).toBe(new Date(20).toISOString());
-    });
-
-    it('does not count with only unauthorised links, or with none, or with an author unknown', () => {
-      expect(mutedNow(grants({ revokedBy: [revokeBy(OWNER, 20), revokeBy('did:other', 21)] }))).toEqual([OWNER]);
-      expect(mutedNow(grants({ revokedAt: new Date(20).toISOString() }))).toEqual([OWNER]);
-      expect(mutedNow(grants({ revokedBy: [revokeBy(null, 20)] }))).toEqual([OWNER]);
-    });
-
-    it('is never before its grant, whatever moment its link gives', () => {
-      expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 3)] }))).toEqual([]);
-    });
-
-    it('is not judged when its link has no valid author, even where anyone may create a grant', () => {
-      const anyone: Policy = {
-        format: COMMUNITY_POLICY.format,
-        permissions: [{ action: 'RoleGrant.create', by: ['anyone'] }, ...COMMUNITY_POLICY.permissions],
-      };
-      const rows = grants({ revokedBy: [revokeBy(null, 20)] });
-      const { grants: counted } = policyHistory(
-        [{ id: 'v1', author: 'did:admin', createdAt: 1, document: structuredClone(anyone) as unknown }],
-        { roles: rolesView([], rows), creator: 'did:ann', history: { roles: [], grants: rows } },
-      );
-      expect(rolesView([], counted).find((r) => r.slug === 'muted')?.holders).toEqual([OWNER]);
-    });
-
-    it('is judged by the roles held when it was made: an admin who has stepped down does not revoke', () => {
-      const rows = [
-        ...grants({ revokedBy: [revokeBy('did:admin2', 20)] }),
-        {
-          id: 'g2',
-          role: 'admin',
-          agent: 'did:admin2',
-          author: 'did:admin',
-          createdAt: 2,
-          revokedBy: [revokeBy('did:admin', 15)],
-        },
-      ];
-      expect(mutedNow(rows)).toEqual([OWNER]);
-    });
-
-    it('is judged in the walk’s order: a grant and its revoke at one moment', () => {
-      expect(mutedNow(grants({ revokedBy: [revokeBy('did:admin', 10)] }))).toEqual([]);
-    });
-
-    it('makes a bot’s record count again once an admin let its owner go', () => {
-      const rows = grants({ revokedBy: [revokeBy('did:admin', 20)] });
-      expect(recordCounts(space(rows), 'CollectionBlock', post(5), OWNER, true)).toBe(true);
-    });
   });
 });

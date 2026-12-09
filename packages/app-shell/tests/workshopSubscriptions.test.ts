@@ -192,9 +192,8 @@ describe('what the stores follow on the Workshop', () => {
 
     // Every reader asking a question another already asks shares its subscription.
     for (const at of [atBoot, onAnotherSpace]) expect(at.totalSubscriptions).toBeLessThanOrEqual(at.totalReaders);
-    // One of them is the space's own record as stored, which the read check follows for open views.
-    expect(atBoot.totalSubscriptions).toBeLessThanOrEqual(16);
-    expect(onAnotherSpace.totalSubscriptions).toBeLessThanOrEqual(16);
+    expect(atBoot.totalSubscriptions).toBeLessThanOrEqual(15);
+    expect(onAnotherSpace.totalSubscriptions).toBeLessThanOrEqual(15);
     // The person's own records at home: the space on screen's markers, the mute list and the space
     // preferences, one subscription each.
     expect(atBoot.subscriptions.ReadMarker).toBe(1);

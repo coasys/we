@@ -21,30 +21,6 @@ function source<T>(initial: T) {
 }
 
 describe('createLiveQuery', () => {
-  it('with recovers, errors on a failed first read and opens on a later one', async () => {
-    let changed = () => {};
-    let fails = true;
-    const live = createLiveQuery({
-      read: () => {
-        if (fails) throw new Error('not yet');
-        return 1;
-      },
-      watch: (onChange) => {
-        changed = onChange;
-        return () => {};
-      },
-      recovers: true,
-    });
-    await expect(live.first).rejects.toThrow('not yet');
-    expect(live.getSnapshot().status).toBe('error');
-
-    fails = false;
-    changed();
-    await tick();
-    expect(live.getSnapshot()).toMatchObject({ status: 'ready', data: 1 });
-    live.dispose();
-  });
-
   it('is loading, then opens on the first result with initial set', async () => {
     const src = source({ n: 1 });
     const live = createLiveQuery(src);
@@ -240,32 +216,6 @@ describe('combineLiveQueries', () => {
     });
     const live = combineLiveQueries([createLiveQuery(source(1)), bad], ([x, y]) => x + y);
     await expect(live.first).rejects.toThrow('down');
-  });
-
-  it('opens once a part that recovers has, having kept it and the others', async () => {
-    const a = source(1);
-    const b = source(10);
-    let fails = true;
-    const recovering = createLiveQuery({
-      read: () => {
-        if (fails) throw new Error('not yet');
-        return b.read();
-      },
-      watch: b.watch,
-      recovers: true,
-    });
-    const live = combineLiveQueries([createLiveQuery(a), recovering], ([x, y]) => x + y);
-    await expect(live.first).rejects.toThrow('not yet');
-    expect(live.getSnapshot().status).toBe('error');
-
-    fails = false;
-    b.set(20);
-    await tick();
-    expect(live.getSnapshot()).toMatchObject({ status: 'ready', data: 21 });
-    a.set(2);
-    await tick();
-    expect(live.getSnapshot().data).toBe(22);
-    live.dispose();
   });
 
   it('opens on combine([]) with no parts', async () => {

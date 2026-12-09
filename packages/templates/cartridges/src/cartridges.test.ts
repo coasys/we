@@ -388,8 +388,9 @@ describe('the Coasys cartridge', () => {
     // host's password field, and every step of signing in arrives with it.
     expect(JSON.stringify(bundle.bootScreen)).toContain('"id":"host.signIn.form"');
     expect(JSON.stringify(bundle.bootScreen)).toContain('"unlockLabel":"Unlock"');
-    // Its About is a page of its own, which the bundle carries; the Markdown stays as the fallback.
-    expect(bundle.pages?.map((page) => page.id)).toEqual([bundle.brand?.aboutPage]);
+    // Its About is a page of its own, which the bundle carries; the Markdown stays as the fallback. The
+    // map of the spec family is the other.
+    expect(bundle.pages?.map((page) => page.id)).toEqual([bundle.brand?.aboutPage, 'specs']);
     expect(bundle.brand?.about).toBeTruthy();
     const [glowTheme, coasysTheme] = bundleThemes(bundle);
     expect(bundle.app?.meta.themeId).toBe(glowTheme.id);

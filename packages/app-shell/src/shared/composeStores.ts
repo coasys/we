@@ -320,14 +320,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   /*
     After the space store, whose spaces and space on screen it reads: who administers each space, its
-    roles and its rules, the policy half of the write check and the read check. The space store's rows
-    are lent its admin answer (`administration`), since it is built first.
+    roles and its rules, and the policy half of the write check. The space store's rows are lent its
+    admin answer (`administration`), since it is built first.
   */
-  const {
-    store: policyStore,
-    policyCheck,
-    readCheck,
-  } = createPolicyStore({
+  const { store: policyStore, policyCheck } = createPolicyStore({
     reactivity,
     platform,
     toasts,
@@ -422,7 +418,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     lends: {
       space: spaceLends,
-      policy: { policyCheck, readCheck },
+      policy: { policyCheck },
       dataset: datasetLends,
       profile: profileLends,
       presence: presenceLends,
