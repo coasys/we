@@ -1094,6 +1094,13 @@ impl Vault for PhoneVault {
         }
     }
 
+    /// Whether the file has a kept entry for `scid`, whatever its tag or its seed say: a
+    /// tampered or unopenable key is still kept. A file that cannot be read, or was written and
+    /// is gone, is an error ([`PhoneVault::recover_custody_epoch`] starts it again). No prompt.
+    fn keeps_master(&self, scid: &str) -> Result<bool, VaultError> {
+        Ok(self.held(false)?.file.kept.iter().any(|k| k.scid == scid))
+    }
+
     fn stage_master(
         &self,
         scid: &str,
@@ -1692,6 +1699,31 @@ mod tests {
         assert!(!std::fs::read_to_string(dir.path().join(MASTER_FILE_NAME))
             .unwrap()
             .contains(&STANDARD.encode(secret)));
+    }
+
+    // `keeps_master` tells no key from one the vault cannot vouch for, which `master_index` does not;
+    // and a file that cannot be read answers neither.
+    #[test]
+    fn only_a_vault_with_no_entry_keeps_no_master() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!vault(dir.path()).keeps_master("scid1").unwrap());
+        vault(dir.path())
+            .store_master("scid1", 0, Secret::new([3; 32]))
+            .unwrap();
+        assert!(vault(dir.path()).keeps_master("scid1").unwrap());
+        assert!(!vault(dir.path()).keeps_master("scid2").unwrap());
+
+        let mut file = read(dir.path());
+        file["kept"][0]["index"] = 1.into();
+        write(dir.path(), &file);
+        let edited = vault(dir.path());
+        assert_eq!(edited.master_index("scid1").unwrap(), None);
+        assert!(edited.keeps_master("scid1").unwrap());
+
+        std::fs::write(dir.path().join(MASTER_FILE_NAME), b"not a vault").unwrap();
+        assert!(edited.keeps_master("scid1").is_err());
+        std::fs::remove_file(dir.path().join(MASTER_FILE_NAME)).unwrap();
+        assert!(edited.keeps_master("scid1").is_err());
     }
 
     // An entry whose index or key was edited no longer matches its tag: it names no key, and

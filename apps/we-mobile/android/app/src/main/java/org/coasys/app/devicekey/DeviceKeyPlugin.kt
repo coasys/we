@@ -51,6 +51,7 @@ import uniffi.we_phone_custody.StoreConfig
  *
  * The device key and key login:
  *
+ *   pageReady()                     → {ready}   (the loaded document may make the identity page's calls)
  *   status()                        → {keys, identity, pending, protection}
  *   create()                        → {sign, enc, didKey, protection}
  *   join({link, hint?})             → {did, matchCode, progress}
@@ -168,6 +169,16 @@ class DeviceKeyPlugin : Plugin() {
     val made = PhoneIdentity(keys(), StoreHttp.Transport, master, storeConfig())
     identity = made
     return made
+  }
+
+  /**
+   * Whether the identity page would be admitted now. Its script runs before its load has finished and
+   * the call queue has drained, so it asks this before its first call. Asking admits nothing: every
+   * call is still checked by [requireCaller].
+   */
+  @PluginMethod
+  fun pageReady(call: PluginCall) = run(call, Caller.APP) {
+    JSObject().put("ready", document.admit(identityOnly = true) != null)
   }
 
   @PluginMethod
@@ -643,12 +654,12 @@ class DeviceKeyPlugin : Plugin() {
 
   /**
    * Removes and closes the links whose native side ended — expired, errored, cancelled or
-   * linked — whether or not a `linkNext` ever polled the end. One pass over the map on each
-   * plugin call keeps the map to links that are live.
+   * linked — and whose end no `linkNext` read in the time [UnreadEnd] keeps it. A call that reads
+   * an end removes the link itself. One pass over the map on each plugin call.
    */
   private fun sweepLinks() {
     for ((id, held) in links) {
-      if (held.link.ended() && !inUse.contains(id) && links.remove(id, held)) {
+      if (!inUse.contains(id) && held.end.due(held.link.ended()) && links.remove(id, held)) {
         held.link.close()
       }
     }
@@ -865,6 +876,7 @@ class DeviceKeyPlugin : Plugin() {
   /** A link this phone runs, with the claim the other device made on it, once it has. */
   private class Held(val link: HolderLink) {
     @Volatile var claim: LinkStep.Claimed? = null
+    val end = UnreadEnd()
   }
 
   companion object {

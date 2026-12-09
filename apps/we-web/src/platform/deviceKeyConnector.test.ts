@@ -437,6 +437,34 @@ describe('a key session that ends by itself', () => {
     expect(onSessionEnded).not.toHaveBeenCalled();
   });
 
+  // Logout once forgot the executor: the next boot had no key login, the join page refuses a phone
+  // already linked, and nothing else writes the executor again.
+  it('logs in with the key again on the boot after a logout, and still asks the person', async () => {
+    const { createDeviceKeyConnector, KeyLoginRefused } = await import('./deviceKeyConnector');
+    const { readKeyHost, rememberKeyHost } = await import('./keyHost');
+    rememberKeyHost('https://b.example');
+    const signSession = vi.fn(plugin().signSession);
+    const deps = { plugin: () => ({ ...plugin(), signSession }), keyHost: readKeyHost };
+
+    const first = await createDeviceKeyConnector(deps).initialize(ctx);
+    await first.disconnect!();
+    expect(readKeyHost()).toBe('https://b.example');
+
+    const next = await createDeviceKeyConnector(deps).initialize(ctx);
+    expect((next.client as { token?: string }).token).toBe('token-1');
+    // Each sign-in goes through the phone's prompt.
+    expect(signSession).toHaveBeenCalledTimes(2);
+    await next.disconnect!();
+
+    // Cancel at that prompt: back to the connection choice, and the executor is not blamed.
+    signSession.mockRejectedValueOnce(Object.assign(new Error('Cancelled.'), { code: 'Cancelled' }));
+    const cancelled = await createDeviceKeyConnector(deps)
+      .initialize(ctx)
+      .catch((e: unknown) => e);
+    expect(cancelled).toBeInstanceOf(KeyLoginRefused);
+    expect((cancelled as Error).message).toBe('Sign-in cancelled.');
+  });
+
   it('starts WE again, and the boot after one that ended at once skips the key login', async () => {
     const { createDeviceKeyConnector, KeyLoginRefused, startAgain, takeEndedTooSoon, TOO_SOON_MS } =
       await import('./deviceKeyConnector');

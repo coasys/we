@@ -24,8 +24,8 @@ import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
-import { type DeviceKeyPlugin, deviceKeyPlugin } from './deviceKey';
-import { readKeyHost, rememberKeyHost } from './keyHost';
+import { type DeviceKeyError, type DeviceKeyPlugin, deviceKeyPlugin } from './deviceKey';
+import { readKeyHost } from './keyHost';
 import { keepRenewed, type KeySessionApp, loginWithDeviceKey } from './keySession';
 import { browserNav, type PageNav, phoneCustodyHost } from './phoneCustody';
 
@@ -327,6 +327,10 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
       } catch (error) {
         // Offline, or the executor out of reach: said on the boot screen, with a way to try again.
         if (error instanceof KeyLoginUnreachable) throw error;
+        // The person closed the phone's prompt: the executor refused nothing.
+        if ((error as DeviceKeyError | null)?.code === 'Cancelled') {
+          throw new KeyLoginRefused('Sign-in cancelled.', { cause: error });
+        }
         // Not known there, or refused: handed back to the connection choice, with the reason.
         throw new KeyLoginRefused(`${hostOf(url)} didn’t accept this phone’s sign-in (${errorText(error)}).`, {
           cause: error,
@@ -391,13 +395,13 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
           // biometric, and runs each change on its identity page.
           custody: phoneCustodyHost(plugin, deps.nav ?? browserNav),
         }),
-        // Ends the session here and forgets the executor, so the next boot asks rather than
-        // logging straight back in. The device key stays this phone's.
+        // Ends the session here. The executor stays remembered, since only joining writes it and a
+        // joined phone cannot join again. The next boot does not sign in unasked: the phone prompts
+        // for each sign-in, and Cancel there leads to the connection choice.
         disconnect: async () => {
           over = true;
           renewal.stop();
           unwatch();
-          rememberKeyHost(null);
           try {
             await client.agent.logout();
           } catch (error) {

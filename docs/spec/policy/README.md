@@ -94,9 +94,7 @@ given to it.
    written, read from its timestamp. A timestamp is the writer's to choose, so a demoted writer can
    backdate a write. Judging by a write's causal position (what its writer had seen) fixes that, and
    needs the write to name it.
-5. **Reads.** A policy governs writes only. Who may read is the dataset's sharing, not its policy. It
-   is asked again where a record is read, about the write that made it
-   ([Judgement](judgement.md#counting-a-record-where-it-is-read)).
+5. **Reads.** A policy governs writes only. Who may read is the dataset's sharing, not its policy.
 
 ## Pending renames
 
@@ -109,5 +107,5 @@ given to it.
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (the format and
 the judgement), [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts) (presets,
-the policy in force, the write check and the read check).
+the policy in force, the write check).
 Pinned by: [Conformance](conformance.md).

@@ -27,7 +27,7 @@ export type PolicyDatasets = Pick<
 
 export interface PolicyContext {
   reactivity: ReactivityPort;
-  platform: Pick<PlatformPort, 'now' | 'timers'>;
+  platform: Pick<PlatformPort, 'now'>;
   toasts: Pick<Toasts, 'error'>;
   sessionStore: PolicySession;
   datasetStore: PolicyDatasets;

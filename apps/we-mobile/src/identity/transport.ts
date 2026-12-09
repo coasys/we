@@ -47,6 +47,10 @@ export type PhoneStart =
 /** How the page ended, which it hands back to WE. */
 export type PhoneOutcome = 'done' | 'cancelled' | 'failed';
 
+/** How long the page waits for the phone to let it use the device key, and how often it asks. */
+export const PAGE_READY_WAIT_MS = 10_000;
+const PAGE_READY_POLL_MS = 50;
+
 export interface PhoneTransportDeps {
   plugin: DeviceKeyPlugin;
   /** Leaves the page; WE starts again. */
@@ -409,7 +413,21 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     }
   }
 
+  /**
+   * The page's script runs before its load has finished, and the plugin refuses what only this page
+   * may call until then. After [PAGE_READY_WAIT_MS] the call is made anyway, so that the person reads
+   * the plugin's refusal.
+   */
+  async function pageReady(): Promise<void> {
+    for (let waited = 0; waited < PAGE_READY_WAIT_MS && !cancelled; waited += PAGE_READY_POLL_MS) {
+      if ((await plugin.pageReady()).ready) return;
+      await new Promise((resolve) => setTimeout(resolve, PAGE_READY_POLL_MS));
+    }
+  }
+
   async function begin(): Promise<Screen> {
+    await pageReady();
+    if (cancelled) return failed('Cancelled.');
     switch (start.kind) {
       case 'join':
         return joinStart();

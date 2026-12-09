@@ -1,10 +1,10 @@
 /**
  * What `policyStore` offers: who administers a space, its roles and who holds them, the rules in
- * force, and the checks every write and every read are judged by.
+ * force, and the write check every write is judged by.
  *
  * Three parts under `policy/`, each a factory over the reactivity port: the roles of the space on
- * screen (`roles.ts`), its policy (`policy.ts`), and the reading of any space's rules that the
- * admin answer, the write check and the read check use (`writeCheck.ts`). Built after the space store, whose spaces and
+ * screen (`roles.ts`), its policy (`policy.ts`), and the reading of any space's rules that both the
+ * admin answer and the write check use (`writeCheck.ts`). Built after the space store, whose spaces and
  * space on screen it reads; the space store is lent the admin answer for the rows it draws.
  *
  * **What "administers" means** is one function, `administers` in `shared/spaceRoles.ts`: whoever holds
@@ -14,11 +14,11 @@
  * somebody may change the rules themselves is a separate question with its own answer,
  * `can(Policy.edit)`.
  */
-import type { EntityReadCheck, EntityWriteCheck } from '@we/entities';
+import type { EntityWriteCheck } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { oneAtATime } from '../oneAtATime';
-import type { GovernedSpace, PolicyPreset, PolicyVersion, SpacePolicyView } from '../spacePolicy';
+import type { GovernedSpace, PolicyPreset, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
 import { deriveSlug } from '../utils';
 import { createPolicyContext, type PolicyContext } from './policy/context';
@@ -74,11 +74,10 @@ export interface PolicyStoreDeps extends Omit<PolicyContext, 'weSpaceOnScreen'> 
   settingsOpenFor?: Accessor<string | null>;
 }
 
-/** The store, and what the composition registers: the policy half of the write check, and the read check. */
+/** The store, and the policy half of the write check the composition registers. */
 export interface PolicyStoreWithCheck {
   store: PolicyStore;
   policyCheck: EntityWriteCheck;
-  readCheck: EntityReadCheck;
 }
 
 export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
@@ -87,10 +86,8 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
 
   // The admin answer reads the parts below, and the role writes ask it: lent once it is built.
   let administersHere: () => boolean = () => false;
-  // The space on screen's policy versions: read by the policy part, and what grants are judged by.
-  const [versions, setVersions] = reactivity.signal<PolicyVersion[]>([]);
-  const roles = createPolicyRoles({ ...ctx, policyVersions: versions, administersHere: () => administersHere() });
-  const policy = createSpacePolicy({ ...ctx, roles, setVersions });
+  const roles = createPolicyRoles({ ...ctx, administersHere: () => administersHere() });
+  const policy = createSpacePolicy({ ...ctx, roles });
   const governance = createSpaceGovernance({ ...ctx, roles, policy });
   administersHere = governance.canAdministerCurrentSpace;
 
@@ -127,7 +124,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     policy: policy.currentPolicyView,
     setPolicyPreset: (preset) => queue('policy', () => policy.setPolicyPreset(preset)),
   };
-  return { store, policyCheck: governance.policyCheck, readCheck: governance.readCheck };
+  return { store, policyCheck: governance.policyCheck };
 }
 
 /** The space store's half of what the policy store answers, lent once it is built. */

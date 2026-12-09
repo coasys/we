@@ -6,6 +6,7 @@
 import type { DeviceKeyPlugin } from './deviceKey';
 
 const METHODS = [
+  'pageReady',
   'status',
   'create',
   'join',

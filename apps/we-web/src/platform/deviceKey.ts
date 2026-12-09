@@ -255,6 +255,11 @@ export interface IdentityFlowStart extends IdentityFlowStep {
 
 /** The plugin's methods. Every one runs off the phone's main thread. */
 export interface DeviceKeyPlugin {
+  /**
+   * Whether the loaded document may make the calls that are the identity page's alone: false while
+   * that page is still loading.
+   */
+  pageReady(): Promise<{ ready: boolean }>;
   status(): Promise<DeviceKeyStatus>;
   /** Makes the two keys. Refuses (`KeysExist`) when the phone has them already. */
   create(): Promise<DevicePublic & { protection: KeyProtection }>;
@@ -373,6 +378,7 @@ export function deviceKeyPlugin(
   const call = <T>(method: string, options?: unknown): Promise<T> =>
     bridge.nativePromise!(PLUGIN, method, options ?? {}) as Promise<T>;
   return {
+    pageReady: () => call('pageReady'),
     status: () => call('status'),
     create: () => call('create'),
     join: (options) => call('join', options),

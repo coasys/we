@@ -1058,6 +1058,12 @@
           "type": "string",
           "optional": false,
           "default": "''"
+        },
+        {
+          "name": "headings",
+          "type": "'' | 'document'",
+          "optional": false,
+          "default": "''"
         }
       ]
     },
@@ -3724,6 +3730,11 @@
         },
         {
           "name": "onCanvasDoubleClick",
+          "type": "((payload: { x: number; y: number; }) => void)",
+          "optional": true
+        },
+        {
+          "name": "onCanvasClick",
           "type": "((payload: { x: number; y: number; }) => void)",
           "optional": true
         },
@@ -13784,6 +13795,10 @@
         },
         {
           "id": "vocabulary",
+          "category": "seed"
+        },
+        {
+          "id": "static",
           "category": "seed"
         },
         {

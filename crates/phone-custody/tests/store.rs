@@ -8,7 +8,7 @@
 use std::cell::Cell;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{self, channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 
@@ -24,7 +24,7 @@ use ad4m_identity_client::{
     ViaStore,
 };
 use ad4m_identity_core::link::OfferKind;
-use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster, Place};
+use ad4m_identity_core::record::{own_fact, DeviceEntry, DeviceKind, HoldsMaster, Place};
 use ad4m_identity_core::words;
 use async_trait::async_trait;
 use axum::body::Body;
@@ -135,13 +135,22 @@ impl HttpClient for RouterHttp {
 }
 
 /// What a held publish signals when it arrives, and what releases it.
-type HeldAppend = (std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>);
+type HeldAppend = (mpsc::Sender<()>, mpsc::Receiver<()>);
+
+/// A pause in the phone's next read, for another device to act in: `reached` says the phone is
+/// there, and it goes on once `resume` hears back.
+struct Gate {
+    reached: mpsc::Sender<()>,
+    resume: mpsc::Receiver<()>,
+}
 
 /// The phone's transport: blocking, as the app's is. `offline` answers no request;
 /// `refuse_publish` answers no publish of a log's events, as a connection lost at that moment.
 /// `refuse_publish_after` answers none once that many publishes went out (the store refusing the
 /// second of a rotation and its revoke). `appends` keeps the body of each publish that went out.
-/// `inbox_down` answers a put into a device's inbox as a store that is busy.
+/// `inbox_down` answers a put into a device's inbox as a store that is busy. An armed `gate`
+/// closes once, after the phone next reads its inbox or, if it does not, before it next writes
+/// the private record.
 struct PhoneHttp {
     rt: Arc<Runtime>,
     router: Router,
@@ -163,6 +172,17 @@ struct PhoneHttp {
     block_at_refusal: Mutex<Option<std::path::PathBuf>>,
     /// The next publish reaches the store, and its answer is lost on the way back.
     lose_answer: AtomicBool,
+    gate: Mutex<Option<Gate>>,
+}
+
+impl PhoneHttp {
+    fn pass_gate(&self) {
+        let gate = self.gate.lock().unwrap().take();
+        if let Some(gate) = gate {
+            gate.reached.send(()).unwrap();
+            gate.resume.recv().unwrap();
+        }
+    }
 }
 
 impl StoreTransport for PhoneHttp {
@@ -229,6 +249,10 @@ impl StoreTransport for PhoneHttp {
                 body: Vec::new(),
             });
         }
+        let reads_inbox = request.method == "GET" && request.url.contains("/v1/inbox/");
+        if request.method == "PUT" && request.url.contains("/v1/private/") {
+            self.pass_gate();
+        }
         let request = HttpRequest {
             method: request.method,
             url: request.url,
@@ -247,6 +271,9 @@ impl StoreTransport for PhoneHttp {
             return Err(TransportError::Failed {
                 reason: "Software caused connection abort".into(),
             });
+        }
+        if reads_inbox {
+            self.pass_gate();
         }
         Ok(StoreReply {
             status: reply.status,
@@ -419,6 +446,7 @@ fn phone(world: &World, protection: &str) -> Phone {
         append_tries: AtomicUsize::new(0),
         block_at_refusal: Mutex::new(None),
         lose_answer: AtomicBool::new(false),
+        gate: Mutex::new(None),
     });
     let master = MasterKeystore::new(protection);
     let identity = open_identity(&keys, &http, &master);
@@ -1258,6 +1286,165 @@ fn the_phone_writes_itself_as_a_phone_where_it_was_added_as_a_server() {
         .unwrap()
         .unwrap();
     assert_eq!(again.version, version);
+}
+
+// The phone's master-key files are lost while its device key survives, with no removal: the next
+// read of the devices lists this phone as keeping none, so another device no longer counts it as a
+// copy. No prompt; and a tampered file, which still keeps a key, changes nothing.
+#[test]
+fn a_phone_that_lost_its_master_key_stops_being_listed_as_holding_it() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 55);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+    let prompts = phone.master.prompts();
+    let recorded = || {
+        world
+            .on(record::read(&laptop.exec, &laptop.vault, &did))
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(
+        recorded().record.devices["d2"].holds_master,
+        HoldsMaster::Yes
+    );
+
+    // An entry the vault cannot vouch for: which key is unknown, but one is kept.
+    let path = phone.dir.path().join("master-keys.json");
+    let intact = std::fs::read(&path).unwrap();
+    let mut file: serde_json::Value = serde_json::from_slice(&intact).unwrap();
+    file["kept"][0]["index"] = 1.into();
+    std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
+    let version = recorded().version;
+    phone.identity.devices().unwrap();
+    assert_eq!(recorded().version, version);
+
+    // Both of the vault's files gone, as a wiped store leaves them.
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_file(phone.dir.path().join("custody-metadata.json")).unwrap();
+    let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
+    let devices = restarted.devices().unwrap();
+    let me = devices.iter().find(|d| d.this_device).unwrap();
+    assert_eq!(me.holds_master, "no");
+    assert_eq!(
+        recorded().record.devices["d2"].holds_master,
+        HoldsMaster::No
+    );
+    assert_eq!(phone.master.prompts(), prompts);
+
+    // Once it says so, a read writes nothing more.
+    let version = recorded().version;
+    restarted.devices().unwrap();
+    assert_eq!(recorded().version, version);
+}
+
+// A master key that reaches the phone's inbox while the device list is being read, after the
+// read has looked at the vault: the read un-lists the lost key and takes nothing. No prompt, and
+// the key waits for the person's take.
+#[test]
+fn a_master_key_arriving_during_the_read_of_a_lost_one_is_not_taken() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 57);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+    let prompts = phone.master.prompts();
+    std::fs::remove_file(phone.dir.path().join("master-keys.json")).unwrap();
+    std::fs::remove_file(phone.dir.path().join("custody-metadata.json")).unwrap();
+    let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
+
+    let (reached, at_gate) = mpsc::channel();
+    let (go_on, resume) = mpsc::channel();
+    *phone.http.gate.lock().unwrap() = Some(Gate { reached, resume });
+    std::thread::scope(|threads| {
+        let read = threads.spawn(|| restarted.devices().unwrap());
+        at_gate
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("the read neither looked at the inbox nor wrote the record");
+        world
+            .on(send_master(
+                &laptop.exec,
+                &laptop.vault,
+                &did,
+                "d2",
+                &SystemClock,
+                &OsRandom,
+            ))
+            .unwrap();
+        go_on.send(()).unwrap();
+        read.join().unwrap();
+    });
+
+    assert_eq!(phone.master.prompts(), prompts);
+    assert_eq!(restarted.status().unwrap().master_index, None);
+    assert!(restarted.master_waiting().unwrap());
+    let recorded = world
+        .on(record::read(&laptop.exec, &laptop.vault, &did))
+        .unwrap()
+        .unwrap();
+    assert_ne!(recorded.record.devices["d2"].holds_master, HoldsMaster::Yes);
+
+    restarted.take_master(false).unwrap().unwrap();
+    assert_eq!(phone.master.prompts().len(), prompts.len() + 1);
+    assert_eq!(restarted.status().unwrap().master_index, Some(0));
+    assert!(!restarted.master_waiting().unwrap());
+}
+
+// A `false` written by another device leaves the phone's own fact that it keeps a key beside it,
+// so the record still claims one: the read of a wiped phone writes the newer "keeps none" fact.
+#[test]
+fn a_phone_that_lost_its_master_key_ends_its_own_fact_beside_a_false_mark() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 56);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+    let prompts = phone.master.prompts();
+    world
+        .on(record::write(
+            &laptop.exec,
+            &laptop.vault,
+            &did,
+            &[record::Change::HoldsMaster {
+                key_id: "d2".into(),
+                holds: HoldsMaster::No,
+            }],
+            &OsRandom,
+        ))
+        .unwrap();
+    let recorded = || {
+        world
+            .on(record::read(&laptop.exec, &laptop.vault, &did))
+            .unwrap()
+            .unwrap()
+    };
+    let chain = ad4m_identity_core::fold(&world.on(laptop.exec.events(&did)).unwrap()).unwrap();
+    let fact = |entry: &DeviceEntry| {
+        let fact = own_fact(&chain, "d2", entry).expect("the phone's own fact");
+        (fact.holds_master, fact.n)
+    };
+    let before = recorded().record.devices["d2"].clone();
+    assert_eq!(before.holds_master, HoldsMaster::No);
+    let (keeps, n) = fact(&before);
+    assert!(keeps);
+
+    std::fs::remove_file(phone.dir.path().join("master-keys.json")).unwrap();
+    std::fs::remove_file(phone.dir.path().join("custody-metadata.json")).unwrap();
+    let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
+    restarted.devices().unwrap();
+    let (keeps, newer) = fact(&recorded().record.devices["d2"]);
+    assert!(!keeps);
+    assert!(newer > n, "{newer} is not above {n}");
+    assert_eq!(phone.master.prompts(), prompts);
+
+    // Once it says so, a read writes nothing more.
+    let version = recorded().version;
+    restarted.devices().unwrap();
+    assert_eq!(recorded().version, version);
 }
 
 // A link the person cancels while it waits for the claim stops at its next request.
