@@ -32,13 +32,14 @@ import {
   treeArrange,
   treeLayout,
   treeStrip,
+  viewSwitcher,
   vocabularyMap,
   WORKFLOW,
 } from '@we/template-kit';
 
 import { type Crumb, viewBar } from './bar.ts';
 import { BUCKET, bucketOf, CLASS_QUERIES, DNA_AT, dnaCrumbs, dnaFocusOf, editDna, onFocus, onMapModel } from './dna.ts';
-import { DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, withView } from './paths.ts';
+import { DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, viewSlot } from './paths.ts';
 
 /**
  * The space in Canvas mode: whatever the tree has chosen, seen on the map it lives on.
@@ -108,7 +109,7 @@ const SCOPED = `(${CALL}) || (${CALLS}) || (${PERSON}) || (${WORKFLOW_SHOWN})`;
 
 /** The space's canvas — its `canvas` landmark, whose placements are its children. */
 const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
-const CANVAS = { $: CANVAS_EXPR };
+export const CANVAS = { $: CANVAS_EXPR };
 
 /** A record's own page, which a double-click opens. */
 const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
@@ -223,7 +224,7 @@ const CRUMBS: Crumb[] = [
         .map(([g, label]) => `${g}: '${label}'`)
         .join(', ')} }[${GROUP}]`,
     },
-    onClick: [{ $invoke: 'navigation.navigate', args: [{ $: withView(`navigation.spacePath + '/' + (${GROUP})`) }] }],
+    onClick: [{ $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + (${GROUP})` }] }],
     when: `!(${ON_DNA}) && (${GROUP}) != ''`,
   },
   {
@@ -307,126 +308,139 @@ export const canvasPane: SchemaNode = {
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
       { type: '$if', props: { condition: { $: ON_DNA }, then: editDna } },
       { type: '$if', props: { condition: { $: `!(${ON_DNA}) && (${SCOPED})` }, then: othersControl } },
+      viewSwitcher('canvas'),
     ]),
-    {
-      type: 'Column',
-      props: { flex: '1', minHeight: '0', position: 'relative' },
-      children: [
-        {
-          type: 'GraphView',
-          props: {
-            width: '100%',
-            height: '100%',
-            seeds: {
-              source: 'canvas',
-              options: {
-                ...canvasSeedOptions({
-                  canvas: CANVAS,
-                  members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
-                }),
-                /*
+    /*
+      The canvas is a view slot too: another way of drawing the space's canvas — a timeline of it, a
+      map — can take it, handed the canvas as its subject. The Social DNA map stays in the default
+      view, since it is not the canvas. The bar stays the template's.
+    */
+    viewSlot(
+      'canvas',
+      'Canvas',
+      { subject: 'record', entity: 'CollectionBlock', kind: 'canvas' },
+      `{ type: 'record', entity: 'CollectionBlock', kind: 'canvas', id: ${CANVAS_EXPR} }`,
+      {
+        type: 'Column',
+        props: { flex: '1', minHeight: '0', position: 'relative' },
+        children: [
+          {
+            type: 'GraphView',
+            props: {
+              width: '100%',
+              height: '100%',
+              seeds: {
+                source: 'canvas',
+                options: {
+                  ...canvasSeedOptions({
+                    canvas: CANVAS,
+                    members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+                  }),
+                  /*
                   What each card weighs, whenever the tree is shown or the order is a reaction — read
                   early so ordering by one is a re-sort rather than a reload. See `TREE_WEIGH`.
                 */
-                weigh: TREE_WEIGH,
-                // How much each person's voice counts in that weight — re-applied without a read.
-                weights: TREE_WEIGHTS,
-                /*
+                  weigh: TREE_WEIGH,
+                  // How much each person's voice counts in that weight — re-applied without a read.
+                  weights: TREE_WEIGHTS,
+                  /*
                   The models' own declared relations, followed as tree edges in tree mode — what the
                   spine picker's model relations draw. See `TREE_RELATIONS`.
                 */
-                relations: TREE_RELATIONS,
-                // The lens, hiding: the cards it dims, put away instead. See `LENS`.
-                hideWhere: LENS.hideWhere,
+                  relations: TREE_RELATIONS,
+                  // The lens, hiding: the cards it dims, put away instead. See `LENS`.
+                  hideWhere: LENS.hideWhere,
+                },
               },
-            },
-            /*
+              /*
               One expression over one graph, freeform or forest — so switching is a rearrangement of
               the cards already loaded, not a remount. The freeform side is `manual` as it was, parked
               at this canvas's card size. See `treeLayout` in the kit.
             */
-            layout: treeLayout({ card: { width: 200, height: 140 } }),
-            // The canvas's card budget, which the graph's default of 2,000 sat under. See the kit.
-            expansion: { maxNodes: CANVAS_MAX_CARDS },
-            // Back into view when the tree's cards change size — see `TREE_REFRAME`.
-            reframeOn: TREE_REFRAME,
-            // A dot grid, as d12's canvas has: it moves with the canvas, so a pan reads as a pan.
-            backdrop: { pattern: 'dots', gap: 24 },
-            nodeStyle: [
-              { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } },
-              // Each kind in its colour; a card somebody coloured keeps its own, over it.
-              KIND_CARD_RULES,
-              { style: PLACED_CARD_STYLE },
-              /*
+              layout: treeLayout({ card: { width: 200, height: 140 } }),
+              // The canvas's card budget, which the graph's default of 2,000 sat under. See the kit.
+              expansion: { maxNodes: CANVAS_MAX_CARDS },
+              // Back into view when the tree's cards change size — see `TREE_REFRAME`.
+              reframeOn: TREE_REFRAME,
+              // A dot grid, as d12's canvas has: it moves with the canvas, so a pan reads as a pan.
+              backdrop: { pattern: 'dots', gap: 24 },
+              nodeStyle: [
+                { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } },
+                // Each kind in its colour; a card somebody coloured keeps its own, over it.
+                KIND_CARD_RULES,
+                { style: PLACED_CARD_STYLE },
+                /*
                 In the tree every card gets one box — a rank reads as significance, so a size somebody
                 chose while arranging would claim an importance the data does not support. Its colour
                 survives. See `TREE_CARD_STYLE`.
               */
-              { style: TREE_CARD_STYLE },
-              ...SUGGESTION_STYLES,
-              // The focus, after the suggestions: a suggestion out of focus is dimmed with the rest.
-              ...LENS.dimmed,
-            ],
-            /*
+                { style: TREE_CARD_STYLE },
+                ...SUGGESTION_STYLES,
+                // The focus, after the suggestions: a suggestion out of focus is dimmed with the rest.
+                ...LENS.dimmed,
+              ],
+              /*
               The connections the tree is not following, faint — the honest counterpart of placing each
               card under one parent. Freeform the list answers nothing, so the lines are as they were.
               See `TREE_EDGE_RULES`.
             */
-            edgeStyle: [TREE_EDGE_RULES],
-            /*
+              edgeStyle: [TREE_EDGE_RULES],
+              /*
               `arrange-nodes` replaces `drag-node` in the tree rather than joining it — both claim a
               press on a card, and a coordinate is not what a drag there writes. See `TREE_BEHAVIOURS`.
             */
-            behaviours: TREE_BEHAVIOURS,
-            // Not in the tree, which gives every card one box: a resize there would change nothing on
-            // screen, and its handles would sit over the card's reaction badge on the same edge.
-            resizable: { $: `!${TREE_ON}` },
-            /*
+              behaviours: TREE_BEHAVIOURS,
+              // Not in the tree, which gives every card one box: a resize there would change nothing on
+              // screen, and its handles would sit over the card's reaction badge on the same edge.
+              resizable: { $: `!${TREE_ON}` },
+              /*
               `CANVAS_EXPR` parenthesised: it is a ternary itself, and a ternary binds to the right, so
               pasted in bare it answered with the canvas's own `ad4m://` address whenever there was a
               canvas — the workshop's canvas once said a call's id the same way. Drawn as an invitation,
               with the workshop's gradient, since neither sentence is a dead end.
             */
-            empty: {
-              $: `(${CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: what it commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'`,
+              empty: {
+                $: `(${CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: what it commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'`,
+              },
+              emptyIcon: 'squares-four',
+              emptyGradient: 'accent',
+              ...canvasEditing({
+                canvas: CANVAS,
+                treeOn: TREE_ON,
+                // Read old against new in the inspector beside the canvas, as the workshop does.
+                onReview: inspect('event.recordId', { $: 'event.recordType' }),
+              }),
+              // A drag in the tree writes the structure the layout reads, not a coordinate it then
+              // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
+              onNodeArrange: treeArrange(CANVAS),
+              // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
+              onSeedSummary: TREE_VOICE_SUMMARY,
+              onCanvasDoubleClick: askWhatGoesHere(CANVAS),
+              // Out of the canvas onto the record's own page, leaving the canvas mode behind.
+              onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] },
+              // A card opens in the inspector beside the canvas, which selects what the inspector shows.
+              onNodeClick: OPEN_IN_INSPECTOR,
+              focus: { $: 'navigation.params.card' },
             },
-            emptyIcon: 'squares-four',
-            emptyGradient: 'accent',
-            ...canvasEditing({
-              canvas: CANVAS,
-              treeOn: TREE_ON,
-              // Read old against new in the inspector beside the canvas, as the workshop does.
-              onReview: inspect('event.recordId', { $: 'event.recordType' }),
-            }),
-            // A drag in the tree writes the structure the layout reads, not a coordinate it then
-            // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
-            onNodeArrange: treeArrange(CANVAS),
-            // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
-            onSeedSummary: TREE_VOICE_SUMMARY,
-            onCanvasDoubleClick: askWhatGoesHere(CANVAS),
-            onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }] },
-            // A card opens in the inspector beside the canvas, which selects what the inspector shows.
-            onNodeClick: OPEN_IN_INSPECTOR,
-            focus: { $: 'navigation.params.card' },
           },
-        },
-        // Social DNA, over the canvas, which stays mounted beneath so coming back to it is instant.
-        {
-          type: '$if',
-          props: {
-            condition: { $: ON_DNA },
-            then: dnaMap,
+          // Social DNA, over the canvas, which stays mounted beneath so coming back to it is instant.
+          {
+            type: '$if',
+            props: {
+              condition: { $: ON_DNA },
+              then: dnaMap,
+            },
           },
-        },
-        /*
+          /*
           How the canvas is read: the mode, and what the tree is made of. In the canvas's own corner
           rather than a panel, because a panel can be closed and this is the only way out of the
           mode — the viewBar ends above the box this strip is absolute inside, so it wants no `below`.
           Not over the Social DNA map: the tree reads the canvas, which the map covers.
         */
-        { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
-      ],
-    },
+          { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
+        ],
+      },
+    ),
     // The record form the chooser opens on a kind: the kit's held form, for its Back to the chooser.
     heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     newThingChooser(CANVAS),

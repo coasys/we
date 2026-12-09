@@ -55,7 +55,7 @@ exactly.
 ---
 
 Implemented by: [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(`CAPABILITY_GROUPS`, `SPACE_TIER`, `APP_TIER`, `PRE_SIGN_IN_TIER`, `CHROME_TIER`, `buildTemplateBag`),
+(`CAPABILITY_GROUPS`, `SPACE_TIER`, `APP_TIER`, `PRE_SIGN_IN_TIER`, `BASE_TIER`, `CHROME_TIER`, `buildTemplateBag`),
 [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts).
 Pinned by (the refusals): [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 (every member classified; a member outside the tier is absent from the bag; a space action's target

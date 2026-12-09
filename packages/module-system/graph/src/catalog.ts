@@ -146,6 +146,27 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       example: `{ "source": "vocabulary", "options": { "buckets": [{ "key": "signals", "label": "Signal types", "entity": "SignalType" }] } }`,
     },
     {
+      id: 'static',
+      category: 'seed',
+      description:
+        "A graph given whole: the nodes and edges written out in its options, reading no records. For a map of something that is not records — a diagram, a family of documents, the parts of a system. Each node is addressed under its own `type`, so style rules match on `type` and `data` as on any node; an edge whose ends are not both among the nodes is dropped, so an interface can filter the nodes alone. Nothing opens: pair with `layout: manual` and `x`/`y` in each node's data for a fixed drawing, or with a forest or force layout.",
+      options: [
+        {
+          name: 'nodes',
+          type: '{ id: string; label?: string; type?: string; data?: Record<string, string | number | boolean | null>; leaf?: boolean }[]',
+          description:
+            "The nodes. `id` is unique among all the nodes, whatever their `type` (default `static`): an edge names its ends by `id` alone, so a later node with an `id` already used is dropped. It is part of the node's address, so it must stay the same between loads. Only scalar `data` is kept. A click reports it whole as `data`, and as `fields` for a panel to list: without nulls, empty strings and `data:` URLs, and with long values cut to 240 characters.",
+        },
+        {
+          name: 'edges',
+          type: '{ source: string; target: string; type?: string; label?: string; data?: Record<string, string | number | boolean | null> }[]',
+          description:
+            'The edges, by the `id`s of the nodes at their ends. `type` (default `static`) is what a style rule matches.',
+        },
+      ],
+      example: `{ "source": "static", "options": { "nodes": [{ "id": "a", "label": "A", "data": { "x": 0, "y": 0 } }, { "id": "b", "label": "B", "data": { "x": 240, "y": 0 } }], "edges": [{ "source": "a", "target": "b" }] } }`,
+    },
+    {
       id: 'dataset',
       category: 'seed',
       description: 'Seeds a single node for the current space — the starting point for exploring outward.',
@@ -384,8 +405,15 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'heightField', type: 'string', description: 'The same, for height.' },
         { name: 'margin', type: 'number', description: 'Clear space around a parked card. Default 24 with `size`.' },
+        {
+          name: 'unplacedLabel',
+          type: 'string',
+          description:
+            'Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.',
+        },
+        { name: 'unplacedColumns', type: 'number', description: 'How many cards wide that box is. Default 4.' },
       ],
-      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 } } }`,
+      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`,
     },
 
     // ─── Presentation ──────────────────────────────────────────────────────────
@@ -547,7 +575,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'select',
       category: 'behaviour',
       description:
-        'Click to select, shift-click to extend, background to clear. Emits onNodeClick, and onSelectionChange with an empty list when a background click clears it. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
+        'Click to select, shift-click to extend, background to clear. Emits onNodeClick and onEdgeClick; on the background, onSelectionChange with an empty list when it clears one, and onCanvasClick always. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
     },
     {
       id: 'marquee-select',

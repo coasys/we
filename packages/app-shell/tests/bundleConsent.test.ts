@@ -16,7 +16,7 @@ const judged = (over: { groups?: CapabilityGroup[]; modules?: string[]; recordTy
   modules: over.modules ?? ['polls'],
   adds: {
     spaceTemplates: [],
-    sections: [],
+    views: [],
     pages: [],
     themes: [],
     recordTypes: over.recordTypes ?? ['Species'],
@@ -58,8 +58,8 @@ describe('the agreement on the install record', () => {
   const pieces = {
     bundleId: 'field-guide',
     version: '1.0.0',
-    shells: [],
-    sections: [],
+    spaceTemplates: [],
+    views: [],
     pages: [],
     themes: [],
     recordTypes: [],

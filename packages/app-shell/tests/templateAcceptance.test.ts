@@ -7,8 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { CHROME_TIER, inspectTemplateSurface, SPACE_TIER } from '../src/shared/registries/templateSurface';
-import { acceptTemplate, describeRefusal } from '../src/shared/templateAcceptance';
+import {
+  CHROME_TIER,
+  inspectTemplateSurface,
+  SPACE_TIER,
+  templateApiEquivalent,
+} from '../src/shared/registries/templateSurface';
+import { acceptTemplate, describeAcceptance, describeRefusal } from '../src/shared/templateAcceptance';
 
 const meta = { name: 'Test', description: 'A template', icon: 'star' };
 
@@ -237,5 +242,106 @@ describe('a template declaring a module this deployment does not have', () => {
   it('is accepted when it only names the module without declaring it', () => {
     const naming = wellFormed([{ type: 'we-text', children: [{ $: 'modules.polls.open' }] }]);
     expect(acceptTemplate(naming, { origin: 'the marketplace', hasModule: has }).schema).not.toBeNull();
+  });
+});
+
+describe('the console lines a blocked template is reported with', () => {
+  const library = { name: 'My Coasys', id: 'my-coasys' };
+
+  it('names the template, so the one to fix can be found', () => {
+    const accepted = acceptTemplate(
+      wellFormed([{ type: 'we-button', props: { onClick: { $invoke: 'sessionStore.logout' } } }]),
+      { origin: 'your library', grants: SPACE_TIER },
+    );
+    expect(describeAcceptance(accepted, 'your library', library)).toEqual([
+      'Template "My Coasys" (my-coasys) from your library refers to sessionStore.logout, which it is not allowed to use here.',
+    ]);
+  });
+
+  it('names a refused template as the caller knows it, keeping the detail', () => {
+    // A library record named "My Coasys" whose broken schema calls itself "Test".
+    const accepted = acceptTemplate({ type: 'Column', meta, children: 'not a list' }, { origin: 'your library' });
+    const lines = describeAcceptance(accepted, 'your library', library);
+    expect(lines[0]).toBe('Template "My Coasys" (my-coasys) from your library is not a valid schema');
+    expect(lines.slice(1)).toEqual(accepted.refusals.slice(1));
+    expect(lines.length).toBeGreaterThan(1);
+  });
+
+  it('does not throw on a stored record whose name or id is not text', () => {
+    const accepted = acceptTemplate(
+      { type: 'Column', id: 42, meta: { ...meta, name: 7 }, children: 'not a list' },
+      {
+        origin: 'your library',
+      },
+    );
+    expect(() => describeAcceptance(accepted, 'your library', { id: 42, name: 7 } as never)).not.toThrow();
+    expect(describeAcceptance(accepted, 'your library', { id: 42, name: 7 } as never)[0]).toBe(
+      'Template from your library is not a valid schema',
+    );
+  });
+
+  it('falls back to the name the schema gives itself', () => {
+    const accepted = acceptTemplate(
+      wellFormed([{ type: 'we-text', props: { children: { $: 'spaceStore.currentSpace.name' } } }]),
+      {
+        origin: 'a space',
+        grants: CHROME_TIER,
+      },
+    );
+    expect(describeAcceptance(accepted, 'a space')[0]).toMatch(/^Template "Test" from a space refers to/);
+  });
+
+  it('says a raw store path is not part of the template API, and what to write instead', () => {
+    // Chrome grants everything, so the only reason these are blocked is that the surface has no
+    // such member — which is not a permissions problem and should not read as one.
+    const accepted = acceptTemplate(
+      wellFormed([
+        { type: 'we-text', props: { children: { $: 'spaceStore.currentSpace.name' } } },
+        { type: 'we-text', props: { children: { $: 'shellStore.provideAppPages' } } },
+      ]),
+      { origin: 'your library', grants: CHROME_TIER },
+    );
+    expect(accepted.blocked.map((reference) => reference.group)).toEqual([null, null]);
+    expect(describeAcceptance(accepted, 'your library', library)).toEqual([
+      'Template "My Coasys" (my-coasys) from your library refers to spaceStore.currentSpace.name, ' +
+        'shellStore.provideAppPages, which are not part of the template API. ' +
+        'Write instead: spaceStore.currentSpace.name → spaceSettings.currentSpace.name.',
+    ]);
+  });
+
+  it('does not call a member that never existed retired', () => {
+    const accepted = acceptTemplate(
+      wellFormed([{ type: 'we-button', props: { onClick: { $invoke: 'sessionStore.noSuchThing' } } }]),
+      { origin: 'your library', grants: CHROME_TIER },
+    );
+    expect(describeAcceptance(accepted, 'your library', library)).toEqual([
+      'Template "My Coasys" (my-coasys) from your library refers to sessionStore.noSuchThing, which is not part of the template API.',
+    ]);
+  });
+
+  it('finds the equivalent under a contract namespace or in the neutral table', () => {
+    expect(templateApiEquivalent('routeStore.params.view')).toBe('navigation.params.view');
+    expect(templateApiEquivalent('datasetStore.currentDataset.id')).toBe('currentDataset.id');
+    expect(templateApiEquivalent('shellStore.provideAppPages')).toBeUndefined();
+  });
+
+  it('names an operation the app does not have as that, not as a permission', () => {
+    const accepted = acceptTemplate(
+      wellFormed([{ type: 'we-button', props: { onClick: { $invoke: 'ops.core.noSuchThing' } } }]),
+      {
+        origin: 'a space',
+      },
+    );
+    expect(describeAcceptance(accepted, 'a space', { id: 'x' })).toEqual([
+      'Template "x" from a space invokes ops.core.noSuchThing, which is not an operation this app has.',
+    ]);
+  });
+
+  it('names the template in a refusal too', () => {
+    const accepted = acceptTemplate(
+      { type: 'Column', meta, id: 'broken', children: 'not an array' },
+      { origin: 'a space' },
+    );
+    expect(accepted.refusals[0]).toBe('Template "Test" (broken) from a space is not a valid schema');
   });
 });

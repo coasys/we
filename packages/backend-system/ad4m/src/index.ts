@@ -70,7 +70,13 @@ export {
   createAd4mSchemaPort,
 } from './backendPortsAdapter';
 export { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
-export type { Ad4mCustodyHost, Ad4mCustodyState, Ad4mServerHost, Ad4mServing } from './identityPort';
+export {
+  type Ad4mCustodyHost,
+  type Ad4mCustodyState,
+  type Ad4mServerHost,
+  type Ad4mServing,
+  readCustody,
+} from './identityPort';
 export {
   type ConnectRemote,
   type KeySession,
@@ -83,7 +89,12 @@ export {
   tryKeyLogin,
 } from './keySession';
 export { createAd4mPersonPort } from './personPort';
-export { connectToLocalExecutor, createLocalAd4mConnector, type LocalExecutorConnection } from './localExecutor';
+export {
+  connectToLocalExecutor,
+  createLocalAd4mConnector,
+  type LocalExecutorConnection,
+  readLocalAgent,
+} from './localExecutor';
 export { createAd4mTranscriptionPort } from './transcriptionAdapter';
 export {
   AD4M_WORKFLOW_CAPABILITIES,

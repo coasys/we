@@ -412,7 +412,7 @@ export function foreignInterpretationCandidates(
  */
 export function interpretationCandidatesOf(
   core: CatalogCore,
-  shapes: readonly { name: string; manifest: EntityManifest | null }[],
+  shapes: readonly { name: string; manifest: EntityManifest | null; problems?: readonly string[] }[],
   foreign: readonly { name: string; interpretationHint?: string }[],
   registered: readonly string[],
 ): { candidates: string[]; shadowed: string[] } {
@@ -424,7 +424,11 @@ export function interpretationCandidatesOf(
     candidates: [
       ...new Set([
         ...interpretableEntities({ version: '', entities: core.entities }),
-        ...shapes.flatMap((shape) => (shape.manifest ? interpretableEntities(shape.manifest) : [])),
+        // Not one that could not be adopted: the space has no model of it, so nothing could be read
+        // or written as it — the rule `shapeCreatables` and `declaredClasses` keep.
+        ...shapes.flatMap((shape) =>
+          shape.manifest && !shape.problems?.length ? interpretableEntities(shape.manifest) : [],
+        ),
         ...offered,
       ]),
     ],

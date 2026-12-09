@@ -144,10 +144,10 @@ export type TemplatePanel = {
   /**
    * Only while one of these segments is in the path. Absent means every route.
    *
-   * What makes a layout change as somebody moves between sections — a graph wants a transcript
-   * beside it and a task list does not. A section that declares its own `meta.panels` needs none of
-   * this; `route` is for a shell that routes itself, which is how every showcase template works and
-   * which has no sections to hang a declaration on.
+   * What makes a layout change as somebody moves between views — a graph wants a transcript
+   * beside it and a task list does not. A view that declares its own `meta.panels` needs none of
+   * this; `route` is for a space template that routes itself, which is how every showcase template
+   * works and which has no views to hang a declaration on.
    *
    * A list because "these two pages, not the third" is an ordinary thing to want and a single
    * segment could not say it. The alternative people reached for — the same `id` declared twice with
@@ -177,11 +177,29 @@ export type TemplatePanel = {
   open?: boolean;
 };
 
-/** What a record view draws: an entity, and optionally one kind of it. */
-export interface RecordViewDraws {
-  entity: string;
+/** What a view can be handed: the space, a record, or a person. */
+export type SubjectType = 'space' | 'record' | 'agent';
+
+/**
+ * What a view says it draws, and what a view slot hands over — the same shape, so whether one fits
+ * the other is a comparison (see `viewSlots.ts`). `entity` and `kind` narrow a record: a
+ * `CollectionBlock` that is a call is `{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }`.
+ */
+export interface ViewDraws {
+  subject: SubjectType;
+  entity?: string;
   kind?: string;
 }
+
+/**
+ * What a view slot hands its view, read as `subject` in the view's expressions. It always carries an
+ * `id` — the space's, the record's, the person's DID — which is what keeps the view drawn while the
+ * subject stays the same one.
+ */
+export type Subject =
+  | { type: 'space'; id: string }
+  | { type: 'record'; entity: string; id: string; kind?: string }
+  | { type: 'agent'; id: string; did: string };
 
 export type TemplateMeta = {
   name: string;
@@ -212,66 +230,79 @@ export type TemplateMeta = {
    */
   themeIds?: string[];
   /**
-   * The kind of record this view draws, for a view that is a record's own page — a call's tiles and
-   * transcript, a discussion's steps. The record page uses it when nothing more specific is chosen
-   * (see `recordViews.ts`). `kind` narrows an entity that is several things told apart by a field: a
-   * `CollectionBlock` that is a call. The view says what it draws, never the model: UI does not
+   * What this view can be handed — a view slot offers it where one of these fits what the slot
+   * hands over, and the record page uses it for a record nothing more specific claims (see
+   * `recordViews.ts` and `viewSlots.ts`). A view for a call's own page says
+   * `[{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }]`; a globe that reads the whole
+   * space says `[{ subject: 'space' }]`. The view says what it draws, never the model: UI does not
    * travel inside a model every other reader of the space carries.
    */
-  draws?: RecordViewDraws;
+  draws?: ViewDraws[];
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to
    * the id of a view available here. The record page asks this first, before any view that says it
    * draws the type, and falls back to the generic page. Nodes here are the template's own, drawn and
-   * judged with it, and are never sections a space switches on.
+   * judged with it, and are never views a space switches on.
    */
   recordViews?: Record<string, SchemaNode | string>;
   /**
-   * What this template *is* — a whole interface, one section inside one, or the app around them all.
+   * What this template *is* — a space's whole interface, one view inside one, or the app around them.
    *
    * An `'app'` is WE's own chrome as a template: the sidebar, the rail and whatever surrounds every
    * space, placed as host parts (`{ type: '$part', props: { id: 'host.sidebar' } }`) beside nodes of
    * its own. It is chosen by the agent, not by a space, and never applied as a space's template.
    *
-   * A `'shell'` (the default, and what every template was before this existed) owns the space's
-   * chrome, its route table and the arrangement everything sits in. A `'view'` owns a single
-   * section: it renders at one segment under the shell's `$views` marker, and knows nothing about
-   * what surrounds it.
+   * A `'space'` template (the default, and what every template was before roles existed) owns the
+   * space's chrome, its route table and the arrangement everything sits in. A `'view'` is a swappable
+   * part of one: it renders at one segment under the space template's `$views` marker, and knows
+   * nothing about what surrounds it.
    *
    * The distinction earns its place because it decides what a fork costs. A community that wants a
-   * seventh section used to fork the whole shell and drift from upstream forever; with views, the
-   * section is the unit — they install one, or write one, and the shell they share with everybody
-   * else keeps improving underneath them.
+   * seventh view used to fork the whole space template and drift from upstream forever; with views,
+   * the view is the unit — they install one, or write one, and the space template they share with
+   * everybody else keeps improving underneath them.
    *
-   * Optional and defaulted rather than required, so every template that predates this keeps working
-   * unchanged and unannotated: absent means shell, which is what they all are.
+   * Optional and defaulted rather than required: absent means a space template, which is what every
+   * template written before roles is.
    *
    * A `'page'` is a page of an app's own — its About page, a guide — opened above everything as the
    * host's settings and profile are, never as a space's template. Only a bundle brings one, in its
    * `pages`; see `Bundle.pages`.
+   *
+   * A `'base'` is the app before a session: the screens a deployment shows before any backend is
+   * connected — making or linking an identity, choosing where to connect, the device being offline.
+   * Only a bundle brings one, in its `base`, and only the base host draws it, against the session-less
+   * `baseStore`; see `Bundle.base`.
    */
-  role?: 'shell' | 'view' | 'app' | 'page';
+  role?: 'space' | 'view' | 'app' | 'page' | 'base';
   /**
    * For a `'view'`: the URL segment it renders at, and the identity a space enables or disables it
-   * by. Ignored on a shell.
+   * by. Ignored on a space template.
    *
-   * The template's own suggestion, not a fixed address — a space's section list pairs a segment
+   * The template's own suggestion, not a fixed address — a space's view list pairs a segment
    * with a view id, so two views can offer the same default segment and a community can put either
    * one at `/cards` without either template knowing. What it must be is *stable*: it is in the URL,
    * so changing it breaks every link anyone has shared.
    */
   segment?: string;
   /**
-   * For a `'view'`: keep this section mounted when the user navigates to a sibling, rather than
-   * unmounting it. Becomes the route's `keepAlive`. Ignored on a shell.
+   * For a space template: address parameters that say how the reader is looking at the space rather
+   * than what at — a Page or Canvas mode — which the host carries on every navigation inside the
+   * space, so no link has to. A reader's choice for a view slot (`view-<slot>`) is kept without being
+   * named here.
+   */
+  keepParams?: string[];
+  /**
+   * For a `'view'`: keep this view mounted when the user navigates to a sibling, rather than
+   * unmounting it. Becomes the route's `keepAlive`. Ignored on a space template.
    *
    * The expensive-to-rebuild case, and it is narrower than it looks — a Cesium globe, a live map, a
-   * running WebGL scene. Ordinary sections should not set it: a kept-alive view holds its
+   * running WebGL scene. Ordinary views should not set it: a kept-alive view holds its
    * subscriptions open for as long as the space is, which is the cost that buys the instant return.
    */
   keepAlive?: boolean;
   /**
-   * Fixed chrome this shell paints over the content, for floating panels to keep clear of.
+   * Fixed chrome this space template paints over the content, for floating panels to keep clear of.
    *
    * A template that pins a nav strip or a toolbar has the same problem a module's call bar does: a
    * panel snapped to that corner opens underneath it. Modules answer it with `chromeReserve` on
@@ -293,14 +324,24 @@ export type TemplateMeta = {
    *
    * Declared, as `chromeReserve` is, so chrome that grows as somebody opens it does not shove every
    * docked panel across the screen. A band left out is empty; an app declaring no frame keeps WE's
-   * own furniture. Ignored on a shell or a view.
+   * own furniture. Ignored on a space template or a view.
+   *
+   * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
+   * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
+   * band, `{ top: 56 }`. Left out, the frame is the same at every width.
    */
-  frame?: { left?: number; right?: number; top?: number; bottom?: number };
+  frame?: {
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+    narrow?: { left?: number; right?: number; top?: number; bottom?: number };
+  };
   /**
    * For an `'app'`: how a panel pushing the content aside at each window edge is framed, when the
    * panel declares no frame of its own — `'flush'` makes that edge's lanes part of the app around
    * them, as a sidebar is, rather than a stack of windows. An edge left out frames its panels as
-   * windows. See {@link PanelFrame}. Ignored on a shell or a view.
+   * windows. See {@link PanelFrame}. Ignored on a space template or a view.
    */
   edges?: Partial<Record<'left' | 'right' | 'top' | 'bottom', { frame?: PanelFrame }>>;
   /**

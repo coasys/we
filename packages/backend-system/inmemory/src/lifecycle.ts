@@ -26,6 +26,7 @@ import type {
   SchemaPort,
 } from '@we/backend-shared';
 import {
+  AgentExistsError,
   createInMemoryEphemeralPort,
   createLivePool,
   frozenInDev,
@@ -195,7 +196,7 @@ export function createInMemoryAgentSession(opts: InMemoryAgentOptions = {}): Age
      * rather than a silent key replacement.
      */
     signUp(credentials) {
-      if (hasAgent) return Promise.reject(new Error('an agent already exists'));
+      if (hasAgent) return Promise.reject(new AgentExistsError());
       password = credentials.password;
       hasAgent = true;
       unlocked = true;

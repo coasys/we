@@ -56,6 +56,11 @@ WE's app declares `{ left: 80, right: 56 }`, which is what `SIDEBAR_PX` and `CHR
 app with a top bar declares `top`, and the content and the panels clear it; an app with no rail
 declares no `right`, and nothing keeps clear of a rail that is not there.
 
+A window narrower than `sm` (`layoutStore.narrowWindow`) can have its own bands: `meta.frame.narrow`,
+the same four edges, replaces the frame there. On a phone WE's rail and the Coasys app's are a bar
+across the top (railShell's `compact`), so both declare `narrow: { top: 56, … }` with no `left`, and
+the page starts under the bar rather than beside a column.
+
 ## Where a panel is drawn
 
 Five ideas, each answered in one place:
@@ -283,6 +288,14 @@ nothing to restore. Only the deliberate half is `panelsHidden`, which lights the
 does not set it. Asking for one panel — a rail launcher, `revealDock` — brings them all back and
 closes an overlay in front of them, and a maximised panel that is away stops hiding the sidebar and
 rail, or the way back would go with it.
+
+An overlay scrolls in its surface, not in the box around it. The surface has a definite height and
+is the scroller (`overlaySurfaceStyle` in
+[`overlaySurface.ts`](../../packages/app-shell/src/shared/overlaySurface.ts)); the box clips. A
+surface is a size container, and Chrome 124 counts what overflows a size container as no part of an
+ancestor's scrollable area. The error view that replaces a failed overlay
+([`TemplateBoundary.tsx`](../../packages/app-shell/src/frameworks/solid/components/TemplateBoundary.tsx))
+scrolls on its own for the same reason.
 
 ### Home lanes
 
