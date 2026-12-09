@@ -5,8 +5,9 @@
  *
  * Moves WE's pin of @coasys/ad4m and @coasys/ad4m-connect: the root `pnpm.overrides`, which decide
  * what every workspace package installs. Nothing else declares a version (the packages say `*`), so
- * a bump is that and the lockfile — and the custody crate's ad4m revs and its Cargo.lock, which build
- * the desktop app's Rust against the same commit.
+ * a bump is that and the lockfile — and the ad4m revs of the Rust manifests (the Tauri app's, and
+ * the phone app's library, whose Cargo.lock moves too), which build ad4m's custody crates, the
+ * desktop's and the phone's Rust, from the same commit.
  *
  * Two kinds of target (scripts/ad4m-pin.mjs has why):
  *
@@ -43,12 +44,13 @@
  */
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
   AD4M_REPO,
   AD4M_REV,
+  crateOnRev,
   describePin,
   lockfileSnapshots,
   PACKAGES,
@@ -263,11 +265,40 @@ const lockHasIntegrity = () => {
   return listed.length === PACKAGES.length && listed.every((s) => s.integrity === tarballs[s.tarball]);
 };
 
+/*
+  The custody crates (`ad4m-custody`, `ad4m-identity-steps`, `ad4m-phone-custody`) are ad4m's, and
+  WE builds them from the pinned commit, by git rev: the Tauri app's manifest takes `ad4m-custody`
+  and the phone app's library (`apps/we-mobile/rust`) takes `ad4m-phone-custody`; the Electron
+  package builds `ad4m-custody` from the pin as well (`apps/we-electron/scripts/build-custody.mjs`
+  reads it, so nothing there moves). Their revs move with the pin, and the library's lockfile with
+  them; a bump that moved only the JavaScript left the desktop app's Rust on the old ad4m,
+  unnoticed until a release. The Tauri app's `Cargo.toml` is generated from its template, and its
+  ad4m crates are patched to the seed's ad4m checkout, so its lockfile records no git rev: only its
+  manifest is checked.
+*/
+const RUST_CRATES = [
+  { dir: 'apps/we-tauri/src-tauri', manifest: 'Cargo.toml.template', lockfile: null, packages: [] },
+  { dir: 'apps/we-mobile/rust', manifest: 'Cargo.toml', lockfile: 'Cargo.lock', packages: ['ad4m-phone-custody'] },
+];
+
 const same =
   before &&
   before.kind === next.kind &&
   (next.kind === 'snapshot' ? before.commit === next.commit : before.version === next.version);
-if (same && lockHasIntegrity()) {
+// A merge can bring the JavaScript pin in while a crate keeps the old rev, and an interrupted bump
+// can move a manifest and leave its lockfile: done only when every crate's manifest and lockfile are
+// on the commit.
+// A missing lockfile is not on the pin: `cargo update` below creates it.
+const crateFile = (crate, file) => {
+  const path = join(ROOT, crate.dir, file);
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+};
+const crateOnPin = (crate) =>
+  crate.lockfile
+    ? crateOnRev(crateFile(crate, crate.manifest), crateFile(crate, crate.lockfile), to)
+    : [...crateFile(crate, crate.manifest).matchAll(AD4M_REV)].every((m) => m[2] === to);
+const cratesOnPin = () => !to || RUST_CRATES.every(crateOnPin);
+if (same && lockHasIntegrity() && cratesOnPin()) {
   console.log(`Already on ${describePin(next)}.`);
   process.exit(0);
 }
@@ -316,32 +347,32 @@ for (const name of PACKAGES) root.pnpm.overrides[name] = spec(name);
 writeFileSync(rootPath, JSON.stringify(root, null, 2) + '\n');
 console.log(`Pinned ${PACKAGES.join(' and ')} to ${describePin(next)}${commit ? ` (${commit})` : ''}.`);
 
-/*
-  The custody crate builds against the same ad4m, by commit (`crates/custody/tests/boundary.rs`
-  checks the two agree). Its revs move with the pin, and its lockfile with them; a bump that moved
-  only the JavaScript left the desktop app's Rust on the old ad4m, unnoticed until a release.
-*/
-const custodyDir = join(ROOT, 'crates', 'custody');
-const custodyManifest = join(custodyDir, 'Cargo.toml');
-const custodyText = readFileSync(custodyManifest, 'utf8');
 if (!to) {
   console.warn(
-    `\nThe ad4m commit of ${describePin(next)} is unknown, so crates/custody/Cargo.toml still names the old one: move its revs by hand.`,
+    `\nThe ad4m commit of ${describePin(next)} is unknown, so ${RUST_CRATES.map((c) => `${c.dir}/${c.manifest}`).join(', ')} ` +
+      'still name the old one: move their revs by hand.',
   );
-} else if (custodyText.replace(AD4M_REV, `$1${to}$3`) !== custodyText) {
-  writeFileSync(custodyManifest, custodyText.replace(AD4M_REV, `$1${to}$3`));
-  console.log(`Moved crates/custody to ad4m ${to.slice(0, 9)}.`);
-  try {
-    // From the crate's folder, so rustup takes the toolchain its `rust-toolchain.toml` pins.
-    execSync('cargo update -p ad4m-identity-client -p ad4m-identity-core -p ad4m-client -p ad4m-ldk', {
-      cwd: custodyDir,
-      stdio: 'inherit',
-    });
-  } catch {
-    fail(
-      'crates/custody/Cargo.lock could not be updated (is cargo installed?). From crates/custody, run:\n' +
-        '  cargo update -p ad4m-identity-client -p ad4m-identity-core -p ad4m-client -p ad4m-ldk',
-    );
+} else {
+  for (const crate of RUST_CRATES) {
+    const manifest = join(ROOT, crate.dir, crate.manifest);
+    const text = readFileSync(manifest, 'utf8');
+    const next = text.replace(AD4M_REV, `$1${to}$3`);
+    if (next === text) continue;
+    writeFileSync(manifest, next);
+    console.log(`Moved ${crate.dir}/${crate.manifest} to ad4m ${to.slice(0, 9)}.`);
+  }
+  const stale = RUST_CRATES.filter((crate) => crate.lockfile && !crateOnPin(crate));
+  for (const crate of stale) {
+    const update = `cargo update ${crate.packages.map((p) => `-p ${p}`).join(' ')}`;
+    try {
+      // From the crate's folder, so rustup takes the toolchain its `rust-toolchain.toml` pins.
+      execSync(update, { cwd: join(ROOT, crate.dir), stdio: 'inherit' });
+    } catch {
+      fail(
+        `${crate.dir}/${crate.lockfile} could not be updated (is cargo installed?). From ${crate.dir}, run:\n` +
+          `  ${update}`,
+      );
+    }
   }
 }
 

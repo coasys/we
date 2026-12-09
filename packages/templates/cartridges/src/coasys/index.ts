@@ -11,10 +11,12 @@
 import type { Cartridge } from '../cartridge.ts';
 import { coasysAbout } from './about.ts';
 import { coasysApp } from './app.ts';
+import { coasysBase } from './base.ts';
 import { coasysBootScreen } from './boot.ts';
 import { coasysBrand } from './brand.ts';
 import { conversationShapes, conversationTopicWorkflow } from './conversation.ts';
 import { coasysSpace } from './space/template.ts';
+import { specMapPage } from './specMap.ts';
 import { coasysStarter } from './starter.ts';
 import { coasysTheme, glowTheme } from './themes.ts';
 
@@ -25,13 +27,15 @@ export const coasys: Cartridge = {
   app: coasysApp,
   spaceTemplate: coasysSpace,
   views: [],
-  pages: [coasysAbout],
+  pages: [coasysAbout, specMapPage],
   // Nico's look leads: what a new Coasys space and the app wear until somebody chooses.
   theme: glowTheme,
   // Josh's, with a light and a dark side, to switch to in Appearance.
   themes: [coasysTheme],
   brand: coasysBrand,
   bootScreen: coasysBootScreen,
+  // Before a session, on every platform: the first run, where to connect, offline.
+  base: coasysBase,
   // What a call is interpreted into, and how a topic moves: the app's own vocabulary, not WE's.
   shapes: conversationShapes,
   workflows: [conversationTopicWorkflow],

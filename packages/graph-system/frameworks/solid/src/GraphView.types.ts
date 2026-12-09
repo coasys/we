@@ -292,6 +292,13 @@ export interface GraphViewProps {
    * data, "make something here" is a request that can be acted on and "make something" is not.
    */
   onCanvasDoubleClick?: (payload: { x: number; y: number }) => void;
+  /**
+   * The user clicked empty canvas: no card, no line. Requires the `select` behaviour, listed before
+   * `pan-zoom`. What a page puts away on it is its own: an inspector, a highlight. `onSelectionChange`
+   * cannot stand in, since it says nothing when the selection was already empty, as it is after a line
+   * was pressed.
+   */
+  onCanvasClick?: (payload: { x: number; y: number }) => void;
   onSelectionChange?: (ids: string[]) => void;
   /**
    * Fired when a drag ends, with the world position — what a canvas persists.

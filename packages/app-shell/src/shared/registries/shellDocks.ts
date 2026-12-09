@@ -46,6 +46,8 @@ export function registerShellDocks(): void {
     id: SPACE_SETTINGS_DOCK_ID,
     moduleId: SHELL_DOCK_STORE_ID,
     edge: 'spaceSettingsEdge',
+    // What its header and tab say. Without it `dockTitle` falls back to the store id: "Shell".
+    title: 'Space settings',
     /*
       Written out under the `shell` contract, where chrome's bag holds it, rather than as a key on
       the shell store: a contract member is not reachable under its store, so the frame's close

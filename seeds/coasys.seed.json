@@ -11,6 +11,10 @@
     "tauriId": "org.coasys.app",
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
+  "mobile": {
+    "productName": "Coasys",
+    "appId": "org.coasys.app"
+  },
   "bundles": ["coasys"],
   "contentSecurity": {
     "images": ["https://coasys.org"],

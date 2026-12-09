@@ -3,7 +3,7 @@
   "contracts": {
     "navigation": "0.5.0",
     "view-state": "0.2.0",
-    "layout": "0.1.0",
+    "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.4.0",
     "space-settings": "0.3.0",
@@ -7967,6 +7967,25 @@
       "events": {
         "layout": ["layout"]
       }
+    },
+    {
+      "id": "layout.focus-in-lane",
+      "contract": "layout",
+      "note": "Moving focus into a lane is not state: nothing a contract reads changes.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["layout.layoutDirty", "layout.collapsedLanes"],
+      "action": "layout.focusInLane",
+      "args": ["side"],
+      "before": {
+        "layout.layoutDirty": false,
+        "layout.collapsedLanes": []
+      },
+      "after": {
+        "layout.layoutDirty": false,
+        "layout.collapsedLanes": []
+      },
+      "events": {}
     },
     {
       "id": "layout.reset-template-layout",

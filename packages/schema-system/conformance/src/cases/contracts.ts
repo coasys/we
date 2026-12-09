@@ -899,6 +899,15 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['side', false],
   }),
   c({
+    id: 'layout.focus-in-lane',
+    contract: 'layout',
+    note: 'Moving focus into a lane is not state: nothing a contract reads changes.',
+    address: '/space/garden',
+    observe: LAYOUT,
+    action: 'layout.focusInLane',
+    args: ['side'],
+  }),
+  c({
     id: 'layout.reset-template-layout',
     contract: 'layout',
     note: 'Reset puts back every declared panel and unfolds every lane.',

@@ -618,13 +618,19 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * Always the root dataset, never the space — these are mine, and putting them in the shared
    * dataset would tell every other member which modules I muted and which theme I use.
    */
-  async function writeSpacePreference(operation: string, uuid: string, args: Record<string, unknown>): Promise<void> {
+  async function writeSpacePreference(
+    operation: string,
+    uuid: string,
+    args: Record<string, unknown>,
+  ): Promise<boolean> {
     const root = datasetStore.rootDataset();
-    if (!root) return;
+    if (!root) return false;
     try {
       await runCore(operation, { space: uuid, ...args }, root.handle);
+      return true;
     } catch (error) {
       console.error('SpaceStore: could not persist space preference', error);
+      return false;
     }
   }
 

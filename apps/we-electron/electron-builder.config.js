@@ -105,9 +105,7 @@ export default {
  */
 function custodySidecar() {
   if (process.platform === 'win32') return [];
-  return [
-    { from: join(__dirname, '..', '..', 'crates', 'custody', 'target', 'release', 'we-custody'), to: 'we-custody' },
-  ];
+  return [{ from: join(__dirname, '.custody', 'ad4m-custody'), to: 'ad4m-custody' }];
 }
 
 /** The spelling a machine reads — `WE` → `we`, `Coasys` → `coasys`. */

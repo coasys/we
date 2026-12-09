@@ -53,8 +53,11 @@ export interface Appearance {
   spaceFor: (datasetId: string) => SpaceAppearanceRecord | undefined;
   /** This agent's override for the space a dataset holds, following the space before any is lent. */
   overrideFor: (datasetId: string) => SpaceOverride;
-  /** The template a space's override names for this agent, `''` when it names none. */
-  templateFor: (datasetId: string, agentDefault: string) => string;
+  /**
+   * The template a space's override names for this agent, `''` when it names none; `override` for one
+   * just chosen, in place of the one read.
+   */
+  templateFor: (datasetId: string, agentDefault: string, override?: string) => string;
   /**
    * Options for a per-space override picker over the space on screen: "follow the space" and "use my
    * default", each naming what it resolves to, then the choices.
@@ -100,11 +103,11 @@ export function createAppearance(deps: {
     spaceFor: (datasetId) => lent()?.spaceFor(datasetId),
     overrideFor,
 
-    templateFor(datasetId, agentDefault) {
+    templateFor(datasetId, agentDefault, override) {
       const appearance = lent();
       if (!appearance) return '';
       return overrideTemplateId(
-        appearance.overrideFor(datasetId).template,
+        override ?? appearance.overrideFor(datasetId).template,
         appearance.spaceFor(datasetId)?.defaultTemplateId,
         agentDefault,
       );

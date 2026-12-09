@@ -41,7 +41,6 @@ export const storeEntries: StoreEntry[] = [
           'devices',
           'linkDevice',
           'switchDevice',
-          'bots',
           'plan',
           'billing',
         ],
@@ -621,7 +620,7 @@ export const storeEntries: StoreEntry[] = [
       collapsedLanes: { type: 'array' },
       customisingLayout: { type: 'boolean' },
     },
-    actions: ['toggleLane', 'setLaneCollapsed'],
+    actions: ['toggleLane', 'setLaneCollapsed', 'focusInLane'],
   },
   {
     name: 'chatStore',
@@ -704,6 +703,42 @@ export const storeEntries: StoreEntry[] = [
     actions: ['makeIdentity', 'startWithoutIdentity'],
   },
   {
+    name: 'baseStore',
+    state: {
+      stage: { type: 'string' },
+      page: { type: 'string' },
+      hostKind: { type: 'string' },
+      brand: { type: 'object' },
+      executorReason: { type: 'string' },
+      executorStopped: { type: 'boolean' },
+      identityKnown: { type: 'boolean' },
+      did: { type: 'string' },
+      unpublished: { type: 'string' },
+      keepsLine: { type: 'string' },
+      blocked: { type: 'string' },
+      devices: { type: 'array', properties: ['keyId', 'label', 'subtitle', 'icon', 'thisDevice', 'master'] },
+      doors: { type: 'object' },
+      signInFirst: { type: 'string' },
+      connections: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      busy: { type: 'boolean' },
+      lastOutcome: { type: 'string' },
+      error: { type: 'string' },
+      offlineReason: { type: 'string' },
+    },
+    actions: [
+      'makeIdentity',
+      'linkIdentity',
+      'useWords',
+      'signIn',
+      'startNow',
+      'choose',
+      'retry',
+      'showConnections',
+      'openPage',
+      'closePage',
+    ],
+  },
+  {
     name: 'deviceStore',
     state: {
       devices: {
@@ -714,6 +749,7 @@ export const storeEntries: StoreEntry[] = [
           'subtitle',
           'icon',
           'thisDevice',
+          'bot',
           'unlinked',
           'revoked',
           'status',
@@ -726,6 +762,8 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
       devicesLoaded: { type: 'boolean' },
+      serving: { type: 'object', properties: ['label', 'subtitle', 'icon'] },
+      deviceNoun: { type: 'string' },
       canManage: { type: 'boolean' },
       canShowCode: { type: 'boolean' },
       canAskMaster: { type: 'boolean' },
@@ -752,6 +790,7 @@ export const storeEntries: StoreEntry[] = [
     },
     actions: [
       'addDevice',
+      'addBot',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -865,6 +904,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(lane: string): folds a home lane (a `$panels` outlet) away, or brings it back — what a sidebar's collapse button calls. Its sections stay mounted and hidden, so a feed keeps its place. Kept per agent and per template, and undone by resetTemplateLayout",
       setLaneCollapsed:
         '(lane: string, collapsed: boolean): folds a lane away or brings it back, as said rather than flipped',
+      focusInLane:
+        '(lane: string): moves focus into a lane just brought back — its selected row, else its first focusable control. What a full-window thread’s Back calls beside setLaneCollapsed, so the keyboard is left somewhere that is on screen',
       resetTemplateLayout:
         '(): puts every panel of the interface on screen back the way meta.panels declared them, and reopens the ones that were closed. The whole-arrangement counterpart of resetDockToLayout, and the only way back for a closed panel, which has no titlebar to reset itself from. Scoped to the template rather than the route, so a declaration that varies by route is reset once. Pair with layoutDirty',
     },
@@ -1124,7 +1165,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       isGuest:
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
       identityCapabilities:
-        'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, bots, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
+        'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
         'boolean — whether this build has developer features at all: a dev server, or a deploy of work in progress (a preview). The ceiling devTools sits under. Gate the way to the developer switch on this',
       devTools:
@@ -1876,6 +1917,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — a panel is being dragged or resized right now. Suspend transitions while it is true so the edge tracks the cursor',
       panelMaximised:
         "boolean — some panel covers the whole window. The app's own chrome — sidebar, module rail — hides while it is true; a template's fixed chrome should too",
+      narrowWindow:
+        'boolean — the window is narrower than the sm breakpoint (640px): a phone held upright. For what stands outside every surface and so has no surface.tier to read — the app’s own chrome; while it is true the sidebar is a bar across the top whose Menu button switches between it and the page, and meta.frame.narrow replaces the app frame. A template answers to its own surface with smUpProps instead',
+      chromeCovered:
+        'boolean — an element marked data-we-covers-window="window" is the cover in front: something (a phone’s thread) has the WHOLE window, the app’s own chrome with the page. Read beside narrowWindow — the app’s compact bar is not drawn while it is true, and the app frame holds no bands, so the cover has the window it asked for',
       panelFrames:
         "Record<dockId, 'window' | 'flush' | 'none'> — how each panel is framed where it is not a window: its own declared frame, else — pushing the content aside at an edge — that edge's frame as the app template declares it (meta.edges); absent, a window's frame",
       dockPlacement:
@@ -2002,7 +2047,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       keyLogLoaded: 'boolean — the log has been read once',
       forked: 'boolean — the backend found two different logs for this identity',
       custody:
-        "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
+        "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
         'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
       pending:
@@ -2018,13 +2063,67 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
     },
   },
+  baseStore: {
+    state: {
+      stage:
+        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
+      page: "'' | 'devices' | 'security' — a read-only page open over the stage",
+      hostKind: "'computer' | 'phone' | 'browser' — what this device is",
+      brand:
+        '{ name, mark } — the deployment’s name and mark (an image URL) for the header; templateStore is not there before a session',
+      executorReason: 'string — why it failed to start, ready to show; empty otherwise. Offer retry beside it',
+      executorStopped:
+        'boolean — the failure is a backend that ran and then stopped (outside the app, from the tray), not one that never started: say it stopped, and offer to start it again with retry',
+      identityKnown: 'boolean — the identity source answered, so did / keepsLine are facts, not defaults',
+      did: "string — the identity this device speaks for, or empty. Test it (did != '') to know whether there is one; never draw it on an ordinary screen",
+      unpublished:
+        "string — an identity a step made on this device whose publish has not gone through yet (its DID), or empty. Its master key is kept here and nothing publishes it on its own (`makeIdentity` does), so after `lastOutcome == 'failed'` say it was made, not that nothing changed. When it is empty a failed step still may have changed something: say it did not finish, never that nothing changed",
+      keepsLine:
+        "string — 'This computer keeps your master key behind its own sign-in' / '… behind your passphrase' / 'This phone keeps no master key', ready to show",
+      blocked: 'string — why no identity change can be made here, ready to show; empty when one can',
+      devices:
+        "{ keyId, label, subtitle, icon, thisDevice, master }[] — the devices the identity's private record names, read-only before a session: `label` 'This computer' / 'This phone', the record's name, or 'Unnamed device'; `master` 'Has master key', 'Master key sent' or empty",
+      doors:
+        "{ make, link, words } each { open: boolean, note: string } — the three ways in as this device offers them: `open` the door runs a step here, else `note` says why not ('A phone joins an identity made on a computer'). Draw a closed door disabled with its note, never hide it",
+      signInFirst:
+        "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
+      connections:
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (the computer this phone's key signs in to), 'connect' (the browser's AD4M Connect screen, which asks where). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
+      busy: 'boolean — an identity step or a connection is under way',
+      lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
+      error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
+      offlineReason: 'string — why the offline state is up: no network, or the place chosen could not be reached',
+    },
+    actions: {
+      makeIdentity:
+        '(): "Make my identity here" — opens the host’s identity window on making one (the 12 words are shown there, never here); resolves with the outcome, and the stage moves on once the identity exists',
+      linkIdentity:
+        '(): "Link to my identity" — opens the identity window on joining one another device keeps: on a computer it shows this computer’s code, on a phone it opens the join page',
+      useWords:
+        '(): "Use my recovery phrase" — opens the identity window on bringing the identity back from it; the words are typed there only',
+      signIn:
+        '(): "Create account" / "Sign in" — connects to this device’s own backend, whose sign-in screen asks; offer it while signInFirst is set',
+      startNow:
+        '(): "Start now" — no identity on this device for now; remembered here (and inside the session), and offered again from Settings',
+      choose: '(id): connects to one of `connections` and hands the session to the app; remembered for the next boot',
+      retry:
+        '(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline',
+      showConnections: '(): back to the connection choice, from offline or after a first run',
+      openPage: "(page: 'devices' | 'security'): opens a read-only page over the stage",
+      closePage: '(): closes it',
+    },
+  },
   deviceStore: {
     state: {
       devices:
-        "{ keyId, addedSeq, unlinkedSeq, revokedSeq, label, subtitle, icon, thisDevice, unlinked, revoked, status, canUnlink, canRevoke, name, holdsMaster, master, replaceMaster }[] — the device keys of the person's key log, active first and this computer on top, named from the identity's private record (which only its devices read). `label` is the record's name, else 'This computer' or 'Device d2'; `name` the record's name or empty; `status` 'Active', 'Unlinked' (retired: it signs nothing new, and what it signed before stays valid) or 'Revoked' (lost or stolen); `canUnlink` is an active key, this computer's included (it leaves signed by itself, with no master key, after a confirm in the app, and is signed out); `canRevoke` is a key not yet revoked, unlinked or not, that is not this computer's; `holdsMaster` 'yes', 'no' or 'offered' (sent, not yet taken), worded in `master` ('Has master key', 'Master key sent', or empty). A revoked or unlinked key's `holdsMaster` is 'no', but its `master` warns when it took the master key or the key log let it (revoked: 'Still has your master key. Replace it to lock this device out.', 'May still have your master key. Replace it to lock this device out.'; unlinked: 'Still has your master key. Replace it if you don\'t have this device any more.', 'May still have your master key. Replace it if you don\'t have this device any more.'): neither a revoke nor an unlink replaces the master key, so a copy stays valid until the master key is replaced: a rotation at or after the key ended clears the warning. `replaceMaster` is true on a row that warns: offer replaceMaster there, where canReplaceMaster. Draw `master` in a warning tone unless `holdsMaster` is 'yes'",
+        "{ keyId, addedSeq, unlinkedSeq, revokedSeq, label, subtitle, icon, thisDevice, bot, unlinked, revoked, status, canUnlink, canRevoke, name, holdsMaster, master, replaceMaster }[] — the device keys of the person's key log, active first and this computer on top, named from the identity's private record (which only its devices read). `label` is the record's name, else 'This computer' (on a phone 'This phone': the phone's own key is this device, and the computer it reaches is listed like any other) or 'Unnamed device'; `name` the record's name or empty; `bot` is a key the key log marks as a bot's (badge it; it is unlinked and revoked like any other); `status` 'Active', 'Unlinked' (retired: it signs nothing new, and what it signed before stays valid) or 'Revoked' (lost or stolen); `canUnlink` is an active key, this computer's included (it leaves signed by itself, with no master key, after a confirm in the app, and is signed out), and is false on every row on a phone, which cannot unlink a key; `canRevoke` is a key not yet revoked, unlinked or not, that is not this computer's; `holdsMaster` 'yes', 'no' or 'offered' (sent, not yet taken), worded in `master` ('Has master key', 'Master key sent', or empty). A revoked or unlinked key's `holdsMaster` is 'no', but its `master` warns when it took the master key or the key log let it (revoked: 'Still has your master key. Replace it to lock this device out.', 'May still have your master key. Replace it to lock this device out.'; unlinked: 'Still has your master key. Replace it if you don\'t have this device any more.', 'May still have your master key. Replace it if you don\'t have this device any more.'): neither a revoke nor an unlink replaces the master key, so a copy stays valid until the master key is replaced: a rotation at or after the key ended clears the warning. `replaceMaster` is true on a row that warns: offer replaceMaster there, where canReplaceMaster. Draw `master` in a warning tone unless `holdsMaster` is 'yes'",
       devicesLoaded: 'boolean — the list has been read once',
+      serving:
+        "{ label, subtitle, icon } — the device serving this session, for the top of Devices: 'This computer' on the desktop; on a phone, the host it signs in to, by its name in the private record or 'Your host'",
+      deviceNoun:
+        "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + deviceStore.deviceNoun + ' does not keep your master key'",
       canManage:
-        'boolean — Link a device (scanDevice, addDevice), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
+        'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
       canAskMaster:
         'boolean — "Ask for master key" can be offered: a device of the identity that does not keep the master key, has none waiting, and could open one (not encMismatch)',
@@ -2073,6 +2172,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeServer: '(id: string): forgets that server. Not the one serving now',
       addDevice:
         '(): adds a server by an offer link — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again',
+      addBot:
+        '(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome',
       scanDevice:
         '(): "Enter code" — adds a device by the code it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:

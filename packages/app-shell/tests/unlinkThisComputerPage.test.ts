@@ -35,6 +35,7 @@ describe('Devices page while this computer is being unlinked', () => {
     'deviceStore.revoke',
     'deviceStore.scanDevice',
     'deviceStore.addDevice',
+    'deviceStore.addBot',
     'deviceStore.showCode',
     'deviceStore.takeMaster',
     'deviceStore.sendMaster',

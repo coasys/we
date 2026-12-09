@@ -1,35 +1,105 @@
 #!/usr/bin/env node
 /**
- * Builds the custody sidecar (`we-custody`, from `crates/custody`) in release, where main.js looks
- * for it in development and `electron-builder.config.js` copies it from when packaging.
+ * Makes the custody sidecar (`ad4m-custody`, a binary of ad4m's `ad4m-custody` crate) and puts it
+ * at `apps/we-electron/.custody/ad4m-custody`, where main.js looks for it in development and
+ * `electron-builder.config.js` copies it from when packaging.
+ *
+ * The crate lives in ad4m, so it is built from the ad4m commit WE pins (`node scripts/ad4m-pin.mjs
+ * --commit`), the one the executor and the client come from:
+ *
+ * 1. `AD4M_CHECKOUT`, a local ad4m checkout: built in place (`cargo build --release -p
+ *    ad4m-custody` there), for someone working on ad4m. Never cached, and not the pinned commit.
+ * 2. Otherwise `cargo install --git … --rev <pin> ad4m-custody --locked`, into a cache outside both
+ *    repositories, as the executor is: `$XDG_CACHE_HOME/we/ad4m-custody/<commit>/ad4m-custody`
+ *    (`~/.cache/…` without it). Keyed by commit and only ever written whole, by a rename, so a file
+ *    there is that commit's and moving between branches that pin different commits finds each built.
  *
  * Nothing on Windows: the crate has no Windows support, and the app starts there without identity.
  * `--soft` (development) reports a failed build and carries on, so the app still starts, with identity off.
  */
-import { spawnSync } from 'child_process';
-import { resolve } from 'path';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 
-const CRATE = resolve(import.meta.dirname, '..', '..', '..', 'crates', 'custody');
-const soft = process.argv.includes('--soft');
+import { AD4M_REPO, pinCommit, readPin } from '../../../scripts/ad4m-pin.mjs';
 
-if (process.platform === 'win32') {
-  console.log('[build-custody] Windows: no custody sidecar; identity is off.');
-  process.exit(0);
+const BINARY = 'ad4m-custody';
+export const OUT = resolve(import.meta.dirname, '..', '.custody', BINARY);
+
+/** Where the binary of one ad4m commit is cached. */
+export function cachedBinary(commit, env = process.env) {
+  return join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'we', 'ad4m-custody', commit, BINARY);
 }
 
-// From the crate's folder, so rustup takes the toolchain its `rust-toolchain.toml` pins.
-// `--locked`: the binary that ships is built from the dependencies the crate's lockfile names, not
-// whatever newer ones a resolver would pick today.
-const result = spawnSync('cargo', ['build', '--release', '--locked', '--bin', 'we-custody'], {
-  cwd: CRATE,
-  stdio: 'inherit',
-});
-if (result.status === 0) process.exit(0);
-
-const why = result.error ? result.error.message : `cargo exited with ${result.status}`;
-if (soft) {
-  console.warn(`[build-custody] The custody sidecar did not build (${why}); the app starts with identity off.`);
-  process.exit(0);
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { stdio: 'inherit', ...options });
+  if (result.status !== 0) {
+    throw new Error(result.error ? result.error.message : `${command} exited with ${result.status}`);
+  }
 }
-console.error(`[build-custody] The custody sidecar did not build: ${why}`);
-process.exit(1);
+
+/** Builds in a local ad4m checkout and returns the binary. */
+function buildInCheckout(checkout) {
+  const manifest = join(checkout, 'Cargo.toml');
+  if (!existsSync(manifest)) throw new Error(`AD4M_CHECKOUT ${checkout} has no Cargo.toml`);
+  // From the checkout, so rustup takes the toolchain its `rust-toolchain.toml` pins.
+  run('cargo', ['build', '--release', '--locked', '-p', 'ad4m-custody', '--bin', BINARY], { cwd: checkout });
+  return join(process.env.CARGO_TARGET_DIR || join(checkout, 'target'), 'release', BINARY);
+}
+
+/** The pinned commit's binary, built into the cache when it is not there. */
+async function buildPinned() {
+  const commit = await pinCommit(readPin());
+  const cached = cachedBinary(commit);
+  if (existsSync(cached)) return cached;
+  const dir = resolve(cached, '..');
+  mkdirSync(resolve(dir, '..'), { recursive: true });
+  const root = mkdtempSync(`${dir}.tmp-`);
+  try {
+    // `--locked`: the binary that ships is built from the dependencies ad4m's lockfile names, not
+    // whatever newer ones a resolver would pick today.
+    run('cargo', [
+      'install',
+      '--git',
+      `https://github.com/${AD4M_REPO}`,
+      '--rev',
+      commit,
+      BINARY,
+      '--locked',
+      '--root',
+      root,
+    ]);
+    mkdirSync(dir, { recursive: true });
+    renameSync(join(root, 'bin', BINARY), cached);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  return cached;
+}
+
+async function main() {
+  const soft = process.argv.includes('--soft');
+  if (process.platform === 'win32') {
+    console.log('[build-custody] Windows: no custody sidecar; identity is off.');
+    return;
+  }
+  try {
+    const checkout = process.env.AD4M_CHECKOUT;
+    const built = checkout ? buildInCheckout(resolve(checkout)) : await buildPinned();
+    mkdirSync(resolve(OUT, '..'), { recursive: true });
+    copyFileSync(built, OUT);
+    console.log(`[build-custody] ${OUT} (${checkout ? `from ${checkout}` : built})`);
+  } catch (error) {
+    if (soft) {
+      console.warn(
+        `[build-custody] The custody sidecar did not build (${error.message}); the app starts with identity off.`,
+      );
+      return;
+    }
+    console.error(`[build-custody] The custody sidecar did not build: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) await main();

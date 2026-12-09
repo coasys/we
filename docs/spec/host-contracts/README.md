@@ -8,8 +8,8 @@ A template reads and changes records through neutral surfaces every host provide
 [Operations](../operations/README.md)). Some of what a template needs is not records: where the person
 is, what they are looking at and how it is arranged, who else is here, who people are, the space the
 template is drawn in, which template and theme are on screen, the words the space has for its work,
-the kinds of record it holds, and — for an app that draws its own chrome — the host's views and
-dialogs. A **host contract** is a named, versioned description of that host state: a
+the kinds of record it holds, the workflows its records go through ([Workflows](../workflows/README.md)),
+and — for an app that draws its own chrome — the host's views and dialogs. A **host contract** is a named, versioned description of that host state: a
 list of members, each a piece of state a template reads or an action it calls, and the change events
 that say when the state moves.
 

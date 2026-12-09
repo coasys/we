@@ -66,15 +66,17 @@ describe('a device row', () => {
     is a badge.
   */
   describe('the master-key text', () => {
+    type Device = { revoked: boolean; unlinked: boolean; holdsMaster: 'yes' | 'no' | 'offered'; master: string };
     const parts = () => {
       const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
-      const line = name.children!.find((n) => (n as Node).type === '$if') as Node;
+      const lines = name.children!.filter((n) => (n as Node).type === '$if') as Node[];
+      const coloured = (color: string) => lines.find((n) => (n.props!.then as Node).props?.color === color)!;
       const badge = end.children!.find(
         (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
       ) as Node;
-      return { line, badge };
+      return { warningLine: coloured('warning-text'), offeredLine: coloured('text-muted'), badge };
     };
-    const shows = (node: Node, device: { revoked: boolean; unlinked: boolean; master: string }) => {
+    const shows = (node: Node, device: Device) => {
       const env: EvaluationEnv = {
         root: (name) => ({ bound: name === 'device', value: device }),
         call: () => undefined,
@@ -82,28 +84,45 @@ describe('a device row', () => {
       return !!evaluateExpression(parseExpression((node.props?.condition as { $: string }).$), env);
     };
     const warning = 'May still have your master key. Replace it to lock this device out.';
-
-    it('is a line that wraps for a revoked or an unlinked device', () => {
-      const { line, badge } = parts();
+    const wraps = (line: Node) => {
       expect((line.props!.then as Node).type).toBe('we-text');
       expect((line.props!.then as Node).props?.overflowWrap).toBe('normal');
+    };
+
+    it('is a line that wraps for a revoked or an unlinked device', () => {
+      const { warningLine, offeredLine, badge } = parts();
+      wraps(warningLine);
+      // An ended row's `holdsMaster` is `no`, whatever its warning says (`deviceRows`).
       for (const ended of [
-        { revoked: true, unlinked: false, master: warning },
-        { revoked: false, unlinked: true, master: warning },
-        { revoked: true, unlinked: true, master: warning },
+        { revoked: true, unlinked: false, holdsMaster: 'no' as const, master: warning },
+        { revoked: false, unlinked: true, holdsMaster: 'no' as const, master: warning },
+        { revoked: true, unlinked: true, holdsMaster: 'no' as const, master: warning },
       ]) {
-        expect(shows(line, ended), JSON.stringify(ended)).toBe(true);
+        expect(shows(warningLine, ended), JSON.stringify(ended)).toBe(true);
+        expect(shows(offeredLine, ended), JSON.stringify(ended)).toBe(false);
         expect(shows(badge, ended), JSON.stringify(ended)).toBe(false);
       }
     });
 
+    /*
+      "Master key offered, not yet taken" was a warning badge: a sentence in a badge, which at 320px
+      ran out of the card, and a warning for something that is only pending.
+    */
+    it('is a muted line that wraps for a key sent and not yet taken, not a badge', () => {
+      const { warningLine, offeredLine, badge } = parts();
+      wraps(offeredLine);
+      const offered = { revoked: false, unlinked: false, holdsMaster: 'offered' as const, master: 'Master key sent' };
+      expect(shows(offeredLine, offered)).toBe(true);
+      expect(shows(warningLine, offered) || shows(badge, offered)).toBe(false);
+    });
+
     it("is a badge for a valid device's short label, and absent when empty", () => {
-      const { line, badge } = parts();
-      const valid = { revoked: false, unlinked: false, master: 'Has master key' };
-      expect(shows(badge, valid)).toBe(true);
-      expect(shows(line, valid)).toBe(false);
-      const none = { revoked: false, unlinked: true, master: '' };
-      expect(shows(badge, none) || shows(line, none)).toBe(false);
+      const { warningLine, offeredLine, badge } = parts();
+      const holds = { revoked: false, unlinked: false, holdsMaster: 'yes' as const, master: 'Has master key' };
+      expect(shows(badge, holds)).toBe(true);
+      expect(shows(warningLine, holds) || shows(offeredLine, holds)).toBe(false);
+      const none = { revoked: false, unlinked: true, holdsMaster: 'no' as const, master: '' };
+      expect(shows(badge, none) || shows(warningLine, none) || shows(offeredLine, none)).toBe(false);
     });
   });
 });

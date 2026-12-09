@@ -26,6 +26,7 @@ import {
   createIdentityStore,
   type IdentitySession,
   type IdentityStore,
+  START_NOW_HERE_KEY,
   startNowKey,
 } from '../src/shared/stores/IdentityStore';
 import type { ToastButton } from '../src/shared/toasts';
@@ -282,6 +283,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('identityStore', () => {
+    it('takes "Skip for now" given before any account, in the app before a session, as this account\'s too', async () => {
+      platform.storage.setItem(START_NOW_HERE_KEY, '1');
+      setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(identity.needsFirstRun()).toBe(false);
+    });
+
     it('shows the did:scid and the key log, newest first, d1 marked This computer', async () => {
       const b = backend({ did: DID, events: [incept, add], devices });
       setPorts({ identity: b.port });
@@ -528,7 +538,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(stores.devices.devices().map((d) => [d.label, d.canRevoke])).toEqual([
         ['This computer', false],
-        ['Device d2', true],
+        ['Unnamed device', true],
       ]);
       expect(stores.devices.canManage()).toBe(false);
 
@@ -1106,7 +1116,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.canAskMaster()).toBe(false);
       expect(deviceStore.devices().map((d) => [d.label, d.master])).toEqual([
         ['This computer', ''],
-        ['Device d2', ''],
+        ['Unnamed device', ''],
       ]);
     });
 
@@ -1128,7 +1138,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
-      expect(d2.label).toBe('Device d2');
+      expect(d2.label).toBe('Unnamed device');
       expect(d2.master).toBe('May still have your master key. Replace it to lock this device out.');
       expect(d2.replaceMaster).toBe(true);
       // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.
@@ -1284,6 +1294,70 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await deviceStore.removeMaster()).toBe('done');
       await flush();
       expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
+    });
+
+    it('adds a bot in the identity window, and lists its key marked as a bot', async () => {
+      const botKey: DeviceKeyView = {
+        keyId: 'd3',
+        sign: 'z6MkBot',
+        author: 'did:key:z6MkBot',
+        thisDevice: false,
+        addedSeq: 2,
+        unlinkedSeq: null,
+        revokedSeq: null,
+        bot: true,
+      };
+      const { port } = backend({ did: DID, events: [incept, add], devices: [...devices, botKey] });
+      const { identity, changes } = custody(port, () => {}, true);
+      setPorts({ identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.bot])).toEqual([
+        ['d1', false],
+        ['d2', false],
+        ['d3', true],
+      ]);
+
+      expect(await deviceStore.addBot()).toBe('done');
+      expect(changes).toEqual([{ kind: 'add-bot' }]);
+    });
+
+    it('on a phone, marks the phone’s key and not the key of the computer it reaches', async () => {
+      // The backend is the computer's (d1, which it marks as its own); the phone's custody is d2.
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        holdsMaster: true,
+        unlock: 'os',
+        devices: [{ keyId: 'd1', name: 'Desktop', kind: 'desktop-app', holdsMaster: 'no' }],
+        requests: [{ id: 'r1', kind: 'confirm-revoke', by: 'd1', keyIds: ['d2'], expires: 99 }],
+        thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
+      };
+      setPorts({ identity: signing(b.port, { custody: async () => state, change: async () => 'done' }) });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.label, d.icon, d.thisDevice, d.canRevoke])).toEqual([
+        ['d2', 'This phone', 'device-mobile', true, false],
+        ['d1', 'Desktop', 'laptop', false, true],
+      ]);
+      expect(identity.keyLog().map((r) => [r.title, r.detail])).toEqual([
+        ['Added this phone', 'd2 · This phone'],
+        ['Created identity', 'with d1'],
+      ]);
+      expect(deviceStore.requests()[0].title).toBe('Desktop asks to remove This phone');
+      // The phone's identity page cannot unlink a key, so no row offers it. `unlinkSelf` would also retire
+      // the backend's key (d1), not the phone's: neither the confirm nor the call can be reached.
+      expect(deviceStore.devices().map((d) => [d.keyId, d.canUnlink])).toEqual([
+        ['d2', false],
+        ['d1', false],
+      ]);
+      expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+      expect(b.calls).not.toContain('unlinkSelf');
+      expect(deviceStore.confirmingUnlink()).toBe(false);
+      expect(deviceStore.error()).toContain("can't unlink itself");
     });
   });
 

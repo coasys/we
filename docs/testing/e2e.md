@@ -38,10 +38,9 @@ and others) in its header.
 These hold one surface to its contract against a real executor: the AD4M adapter through the
 backend ports, and the desktop custody service through its screens. They use no built app.
 
-| Suite          | Where                                      | Runner · suffix                                | CI                                                 |
-| -------------- | ------------------------------------------ | ---------------------------------------------- | -------------------------------------------------- |
-| `backend-live` | `packages/backend-system/ad4m/tests/live/` | vitest (`vitest.live.config.ts`) · `*.live.ts` | `ad4m-live.yaml`, `live` job                       |
-| `custody-live` | `crates/custody/tests/live.rs`             | cargo, skipped unless `CUSTODY_LIVE=1`         | none: run it by hand when the custody flows change |
+| Suite          | Where                                      | Runner · suffix                                | CI                           |
+| -------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------------- |
+| `backend-live` | `packages/backend-system/ad4m/tests/live/` | vitest (`vitest.live.config.ts`) · `*.live.ts` | `ad4m-live.yaml`, `live` job |
 
 `pnpm e2e backend-live` is `pnpm verify:ad4m`. What each of its files checks, and what a failure means
 for an ad4m bump, is in [ad4m and Deploys](../contributing/ad4m-and-deploys.md#what-pnpm-verifyad4m-checks).
@@ -49,10 +48,8 @@ Its setup (`tests/live/executor.ts`) starts one multi-user executor and signs up
 whole run. `AD4M_LIVE_URL` with `AD4M_LIVE_TOKEN` (and `AD4M_LIVE_MCP_URL`) point it at an executor
 that is already running instead.
 
-`pnpm e2e custody-live` takes its executors from the same chooser as every other live test. It also
-needs an ad4m checkout at the pinned commit (`AD4M_REPO`, default `../ad4m` beside this repository)
-for two things nothing else provides: the identity-store binary and the language directories under
-`tests/js`. The header of `live.rs` lists what to build there.
+The custody service's live test (`ad4m-custody/tests/live.rs`) moved to ad4m with the crate, and runs from
+there (`CUSTODY_LIVE=1`, see its header); WE has no suite for it.
 
 ### Journeys
 
@@ -143,7 +140,6 @@ journey wraps every step this way, and the spaces suite captures every page of t
 | `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                   |
 | `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token. |
 | `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.  |
-| `CUSTODY_LIVE`, `AD4M_REPO`                             | `custody-live`         | Turns the test on, and names the ad4m checkout for the identity store and `tests/js`.                                  |
 | `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                  |
 
 ## Adding a test

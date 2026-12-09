@@ -273,7 +273,8 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     await stored(handles.space, shell('theirs', 'Theirs'));
     await stored(handles.root, shell('mine', 'Mine'));
     const { ctx, setCurrent } = context();
-    const { screen, app, choice } = await built(() => {
+    let lent!: ReturnType<typeof appearanceOf>;
+    const { screen, app, choice, appearance } = await built(() => {
       const library = createTemplateLibrary(ctx);
       const screen = createTemplateScreen({
         ...ctx,
@@ -285,10 +286,9 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
       const app = createTemplateApp({ ...ctx, themes, library, screen });
       const appearance = createAppearance({ reactivity, datasetStore: ctx.datasetStore });
       const choice = createTemplateSpaceChoice({ ...ctx, appearance, library, screen, app });
-      appearance.provideSpaceAppearance(
-        appearanceOf(reactivity, () => [{ uuid: 'space', defaultTemplateId: 'theirs' }]),
-      );
-      return { screen, app, choice };
+      lent = appearanceOf(reactivity, () => [{ uuid: 'space', defaultTemplateId: 'theirs' }]);
+      appearance.provideSpaceAppearance(lent);
+      return { screen, app, choice, appearance };
     });
     setCurrent(space());
     expect(choice.members.spaceTemplatePending()).toBe(true);
@@ -300,6 +300,15 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     await choice.members.setSpaceTemplateOverride('mine');
     expect(screen.onScreen().id).toBe('mine');
     expect(choice.members.templateOverrideOptions().some((option) => option.value === 'mine')).toBe(true);
+
+    // A write can resolve before the live read of the choices has it: what was chosen goes up anyway.
+    appearance.provideSpaceAppearance({ ...lent, setOverride: async () => true });
+    await choice.members.setSpaceTemplateOverride('theirs');
+    expect(screen.onScreen().id).toBe('theirs');
+    // One that was not written changes nothing.
+    appearance.provideSpaceAppearance({ ...lent, setOverride: async () => false });
+    await choice.members.setSpaceTemplateOverride('mine');
+    expect(screen.onScreen().id).toBe('theirs');
   });
 
   it('the sync follows somebody else’s changes only when this agent asks it to', async () => {

@@ -218,6 +218,17 @@ export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
  */
 export const PRE_SIGN_IN_TIER: readonly CapabilityGroup[] = ['session', 'appearance', 'navigation'];
 
+/**
+ * What a bundle's screens for before a session get (`Bundle.base`), whoever wrote them.
+ *
+ * Fixed, as {@link PRE_SIGN_IN_TIER} is and for its reason: they are drawn before anybody has signed
+ * in. `APP_TIER` assumes a session and grants far more than such a screen should have (a space's
+ * administration, the library). So it is the sign-in screen's three, and the two these screens are
+ * for: the identity's recovery words and custody (`keys`), and the identity's devices (`devices`).
+ * `bundles/judgeBundle.ts` judges a base against it and the base host draws it with it.
+ */
+export const BASE_TIER: readonly CapabilityGroup[] = [...PRE_SIGN_IN_TIER, 'keys', 'devices'];
+
 /** Host wiring: never in any template bag, at any tier. */
 const WIRING = 'wiring' as const;
 
@@ -1368,6 +1379,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       chrome-tier: a space's template has no business moving the app's panels around, and its own
       view state is `view-state`.
     */
+    // Read by the sidebar, which opens from a menu button rather than under the pointer on a phone.
+    /*
+      Read by the sidebar, and by an installed app's own rail, which turns into a bar on a phone and
+      stands outside every surface, so it has no `surface.tier` to ask. `view-state` for the same
+      reason `panelMaximised` is below: facts about the window, which an app is not granted
+      `chrome-only` to read. A template inside a surface answers to that, never to the window.
+    */
+    narrowWindow: state('view-state'),
+    // Read by a compact rail, which draws no bar while a cover holds the whole window.
+    chromeCovered: state('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1467,6 +1488,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     collapsedLanes: state('view-state'),
     toggleLane: ambient('view-state'),
     setLaneCollapsed: ambient('view-state'),
+    focusInLane: ambient('view-state'),
     laneWidth: WIRING,
     setLaneWidth: WIRING,
     customisingLayout: state('chrome-only'),
@@ -1635,9 +1657,49 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     makeIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
   },
+  /*
+    The app before a session (`BaseApp`): only ever in the base host's bag, which is built from this
+    store alone. Its identity reads are `keys`, its device list `devices`, where it connects `session`.
+    The doors are actions a press runs: each opens the host's identity window, which asks the person
+    itself. `choose` and `retry` connect or start a backend, so a press too; the pages only show.
+  */
+  baseStore: {
+    stage: state('session'),
+    page: state('session'),
+    hostKind: state('session'),
+    brand: state('session'),
+    executorReason: state('session'),
+    executorStopped: state('session'),
+    identityKnown: state('keys'),
+    did: state('keys'),
+    unpublished: state('keys'),
+    keepsLine: state('keys'),
+    blocked: state('keys'),
+    devices: state('devices'),
+    doors: state('keys'),
+    signInFirst: state('keys'),
+    connections: state('session'),
+    busy: state('session'),
+    lastOutcome: state('keys'),
+    error: state('session'),
+    offlineReason: state('session'),
+    makeIdentity: action('keys'),
+    linkIdentity: action('keys'),
+    useWords: action('keys'),
+    signIn: action('session'),
+    startNow: action('keys'),
+    choose: action('session'),
+    retry: action('session'),
+    showConnections: ambient('session'),
+    openPage: ambient('session'),
+    closePage: ambient('session'),
+    handBack: WIRING,
+  },
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
+    serving: state('devices'),
+    deviceNoun: state('devices'),
     canManage: state('devices'),
     canShowCode: state('devices'),
     canAskMaster: state('devices'),
@@ -1653,6 +1715,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     error: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
+    addBot: action('devices'),
     scanDevice: action('devices'),
     showCode: action('devices'),
     takeMaster: action('devices'),
@@ -1848,7 +1911,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
-    layoutStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
+    layoutStore: [
+      'layoutDirty',
+      'collapsedLanes',
+      'toggleLane',
+      'setLaneCollapsed',
+      'focusInLane',
+      'resetTemplateLayout',
+    ],
   },
   presence: {
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
