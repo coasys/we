@@ -16,7 +16,48 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		AA2000000000000000000001 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000001 /* AppViewController.swift */; };
+		AA2000000000000000000002 /* ActionPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000002 /* ActionPrompt.swift */; };
+		AA2000000000000000000003 /* AesGcmSealer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000003 /* AesGcmSealer.swift */; };
+		AA2000000000000000000004 /* BiometricMasterSealer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000004 /* BiometricMasterSealer.swift */; };
+		AA2000000000000000000005 /* BridgeGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000005 /* BridgeGate.swift */; };
+		AA2000000000000000000006 /* CallerDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000006 /* CallerDocument.swift */; };
+		AA2000000000000000000007 /* CallerNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000007 /* CallerNavigation.swift */; };
+		AA2000000000000000000008 /* CallerPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000008 /* CallerPage.swift */; };
+		AA2000000000000000000009 /* DeviceKeyJson.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000009 /* DeviceKeyJson.swift */; };
+		AA200000000000000000000A /* DeviceKeyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000000A /* DeviceKeyPlugin.swift */; };
+		AA200000000000000000000B /* DeviceUnlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000000B /* DeviceUnlock.swift */; };
+		AA200000000000000000000C /* Dialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000000C /* Dialogs.swift */; };
+		AA200000000000000000000D /* HandedOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000000D /* HandedOut.swift */; };
+		AA200000000000000000000E /* IdentityStepsJson.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000000E /* IdentityStepsJson.swift */; };
+		AA200000000000000000000F /* MatchCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000000F /* MatchCode.swift */; };
+		AA2000000000000000000010 /* PromptHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000010 /* PromptHost.swift */; };
+		AA2000000000000000000011 /* PromptText.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000011 /* PromptText.swift */; };
+		AA2000000000000000000012 /* ScanCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000012 /* ScanCode.swift */; };
+		AA2000000000000000000013 /* ScanViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000013 /* ScanViewController.swift */; };
+		AA2000000000000000000014 /* ScreenCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000014 /* ScreenCover.swift */; };
+		AA2000000000000000000015 /* SeedBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000015 /* SeedBox.swift */; };
+		AA2000000000000000000016 /* SeedKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000016 /* SeedKeyStore.swift */; };
+		AA2000000000000000000017 /* StoreBuildConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000017 /* StoreBuildConfig.swift */; };
+		AA2000000000000000000018 /* StoreHttp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000018 /* StoreHttp.swift */; };
+		AA2000000000000000000019 /* UnreadEnd.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000019 /* UnreadEnd.swift */; };
+		AA200000000000000000001A /* ad4m_phone_custody.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100000000000000000001A /* ad4m_phone_custody.swift */; };
+		AA200000000000000000001B /* WePhoneCustody.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA100000000000000000001B /* WePhoneCustody.xcframework */; };
+		AA2000000000000000000021 /* CallerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000021 /* CallerTests.swift */; };
+		AA2000000000000000000022 /* SealingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000022 /* SealingTests.swift */; };
+		AA2000000000000000000023 /* DeviceKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000023 /* DeviceKeysTests.swift */; };
+		AA2000000000000000000024 /* WebViewGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000024 /* WebViewGateTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA5000000000000000000006 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504EC3031FED79650016851F;
+			remoteInfo = App;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -30,6 +71,38 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		AA1000000000000000000001 /* AppViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewController.swift; sourceTree = "<group>"; };
+		AA1000000000000000000002 /* ActionPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionPrompt.swift; sourceTree = "<group>"; };
+		AA1000000000000000000003 /* AesGcmSealer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AesGcmSealer.swift; sourceTree = "<group>"; };
+		AA1000000000000000000004 /* BiometricMasterSealer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricMasterSealer.swift; sourceTree = "<group>"; };
+		AA1000000000000000000005 /* BridgeGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeGate.swift; sourceTree = "<group>"; };
+		AA1000000000000000000006 /* CallerDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallerDocument.swift; sourceTree = "<group>"; };
+		AA1000000000000000000007 /* CallerNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallerNavigation.swift; sourceTree = "<group>"; };
+		AA1000000000000000000008 /* CallerPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallerPage.swift; sourceTree = "<group>"; };
+		AA1000000000000000000009 /* DeviceKeyJson.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeyJson.swift; sourceTree = "<group>"; };
+		AA100000000000000000000A /* DeviceKeyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeyPlugin.swift; sourceTree = "<group>"; };
+		AA100000000000000000000B /* DeviceUnlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceUnlock.swift; sourceTree = "<group>"; };
+		AA100000000000000000000C /* Dialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dialogs.swift; sourceTree = "<group>"; };
+		AA100000000000000000000D /* HandedOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandedOut.swift; sourceTree = "<group>"; };
+		AA100000000000000000000E /* IdentityStepsJson.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityStepsJson.swift; sourceTree = "<group>"; };
+		AA100000000000000000000F /* MatchCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchCode.swift; sourceTree = "<group>"; };
+		AA1000000000000000000010 /* PromptHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptHost.swift; sourceTree = "<group>"; };
+		AA1000000000000000000011 /* PromptText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptText.swift; sourceTree = "<group>"; };
+		AA1000000000000000000012 /* ScanCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCode.swift; sourceTree = "<group>"; };
+		AA1000000000000000000013 /* ScanViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanViewController.swift; sourceTree = "<group>"; };
+		AA1000000000000000000014 /* ScreenCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCover.swift; sourceTree = "<group>"; };
+		AA1000000000000000000015 /* SeedBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedBox.swift; sourceTree = "<group>"; };
+		AA1000000000000000000016 /* SeedKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedKeyStore.swift; sourceTree = "<group>"; };
+		AA1000000000000000000017 /* StoreBuildConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreBuildConfig.swift; sourceTree = "<group>"; };
+		AA1000000000000000000018 /* StoreHttp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreHttp.swift; sourceTree = "<group>"; };
+		AA1000000000000000000019 /* UnreadEnd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadEnd.swift; sourceTree = "<group>"; };
+		AA100000000000000000001A /* ad4m_phone_custody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ad4m_phone_custody.swift; sourceTree = "<group>"; };
+		AA100000000000000000001B /* WePhoneCustody.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = WePhoneCustody.xcframework; sourceTree = "<group>"; };
+		AA1000000000000000000021 /* CallerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallerTests.swift; sourceTree = "<group>"; };
+		AA1000000000000000000022 /* SealingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealingTests.swift; sourceTree = "<group>"; };
+		AA1000000000000000000023 /* DeviceKeysTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeysTests.swift; sourceTree = "<group>"; };
+		AA1000000000000000000024 /* WebViewGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewGateTests.swift; sourceTree = "<group>"; };
+		AA5000000000000000000002 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -38,6 +111,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				AA200000000000000000001B /* WePhoneCustody.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA5000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -49,6 +130,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				AA3000000000000000000004 /* AppTests */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				AA5000000000000000000002 /* AppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,8 +156,70 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				AA1000000000000000000001 /* AppViewController.swift */,
+				AA3000000000000000000001 /* DeviceKey */,
+				AA3000000000000000000002 /* Generated */,
+				AA3000000000000000000003 /* Frameworks */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		AA3000000000000000000001 /* DeviceKey */ = {
+			isa = PBXGroup;
+			children = (
+				AA1000000000000000000002 /* ActionPrompt.swift */,
+				AA1000000000000000000003 /* AesGcmSealer.swift */,
+				AA1000000000000000000004 /* BiometricMasterSealer.swift */,
+				AA1000000000000000000005 /* BridgeGate.swift */,
+				AA1000000000000000000006 /* CallerDocument.swift */,
+				AA1000000000000000000007 /* CallerNavigation.swift */,
+				AA1000000000000000000008 /* CallerPage.swift */,
+				AA1000000000000000000009 /* DeviceKeyJson.swift */,
+				AA100000000000000000000A /* DeviceKeyPlugin.swift */,
+				AA100000000000000000000B /* DeviceUnlock.swift */,
+				AA100000000000000000000C /* Dialogs.swift */,
+				AA100000000000000000000D /* HandedOut.swift */,
+				AA100000000000000000000E /* IdentityStepsJson.swift */,
+				AA100000000000000000000F /* MatchCode.swift */,
+				AA1000000000000000000010 /* PromptHost.swift */,
+				AA1000000000000000000011 /* PromptText.swift */,
+				AA1000000000000000000012 /* ScanCode.swift */,
+				AA1000000000000000000013 /* ScanViewController.swift */,
+				AA1000000000000000000014 /* ScreenCover.swift */,
+				AA1000000000000000000015 /* SeedBox.swift */,
+				AA1000000000000000000016 /* SeedKeyStore.swift */,
+				AA1000000000000000000017 /* StoreBuildConfig.swift */,
+				AA1000000000000000000018 /* StoreHttp.swift */,
+				AA1000000000000000000019 /* UnreadEnd.swift */,
+			);
+			path = DeviceKey;
+			sourceTree = "<group>";
+		};
+		AA3000000000000000000002 /* Generated */ = {
+			isa = PBXGroup;
+			children = (
+				AA100000000000000000001A /* ad4m_phone_custody.swift */,
+			);
+			path = Generated;
+			sourceTree = "<group>";
+		};
+		AA3000000000000000000003 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				AA100000000000000000001B /* WePhoneCustody.xcframework */,
+			);
+			path = Frameworks;
+			sourceTree = "<group>";
+		};
+		AA3000000000000000000004 /* AppTests */ = {
+			isa = PBXGroup;
+			children = (
+				AA1000000000000000000021 /* CallerTests.swift */,
+				AA1000000000000000000022 /* SealingTests.swift */,
+				AA1000000000000000000023 /* DeviceKeysTests.swift */,
+				AA1000000000000000000024 /* WebViewGateTests.swift */,
+			);
+			path = AppTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -100,6 +245,23 @@
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
 		};
+		AA5000000000000000000001 /* AppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA5000000000000000000007 /* Build configuration list for PBXNativeTarget "AppTests" */;
+			buildPhases = (
+				AA5000000000000000000003 /* Sources */,
+				AA5000000000000000000004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA5000000000000000000005 /* PBXTargetDependency */,
+			);
+			name = AppTests;
+			productName = AppTests;
+			productReference = AA5000000000000000000002 /* AppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -113,6 +275,9 @@
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
 						ProvisioningStyle = Automatic;
+					};
+					AA5000000000000000000001 = {
+						TestTargetID = 504EC3031FED79650016851F;
 					};
 				};
 			};
@@ -133,6 +298,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				AA5000000000000000000001 /* AppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -160,10 +326,55 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				AA2000000000000000000001 /* AppViewController.swift in Sources */,
+				AA2000000000000000000002 /* ActionPrompt.swift in Sources */,
+				AA2000000000000000000003 /* AesGcmSealer.swift in Sources */,
+				AA2000000000000000000004 /* BiometricMasterSealer.swift in Sources */,
+				AA2000000000000000000005 /* BridgeGate.swift in Sources */,
+				AA2000000000000000000006 /* CallerDocument.swift in Sources */,
+				AA2000000000000000000007 /* CallerNavigation.swift in Sources */,
+				AA2000000000000000000008 /* CallerPage.swift in Sources */,
+				AA2000000000000000000009 /* DeviceKeyJson.swift in Sources */,
+				AA200000000000000000000A /* DeviceKeyPlugin.swift in Sources */,
+				AA200000000000000000000B /* DeviceUnlock.swift in Sources */,
+				AA200000000000000000000C /* Dialogs.swift in Sources */,
+				AA200000000000000000000D /* HandedOut.swift in Sources */,
+				AA200000000000000000000E /* IdentityStepsJson.swift in Sources */,
+				AA200000000000000000000F /* MatchCode.swift in Sources */,
+				AA2000000000000000000010 /* PromptHost.swift in Sources */,
+				AA2000000000000000000011 /* PromptText.swift in Sources */,
+				AA2000000000000000000012 /* ScanCode.swift in Sources */,
+				AA2000000000000000000013 /* ScanViewController.swift in Sources */,
+				AA2000000000000000000014 /* ScreenCover.swift in Sources */,
+				AA2000000000000000000015 /* SeedBox.swift in Sources */,
+				AA2000000000000000000016 /* SeedKeyStore.swift in Sources */,
+				AA2000000000000000000017 /* StoreBuildConfig.swift in Sources */,
+				AA2000000000000000000018 /* StoreHttp.swift in Sources */,
+				AA2000000000000000000019 /* UnreadEnd.swift in Sources */,
+				AA200000000000000000001A /* ad4m_phone_custody.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA5000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA2000000000000000000021 /* CallerTests.swift in Sources */,
+				AA2000000000000000000022 /* SealingTests.swift in Sources */,
+				AA2000000000000000000023 /* DeviceKeysTests.swift in Sources */,
+				AA2000000000000000000024 /* WebViewGateTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AA5000000000000000000005 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 504EC3031FED79650016851F /* App */;
+			targetProxy = AA5000000000000000000006 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -338,6 +549,52 @@
 			};
 			name = Release;
 		};
+		AA5000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.coasys.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/App";
+			};
+			name = Debug;
+		};
+		AA5000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.coasys.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/App";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -355,6 +612,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA5000000000000000000007 /* Build configuration list for PBXNativeTarget "AppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA5000000000000000000008 /* Debug */,
+				AA5000000000000000000009 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
