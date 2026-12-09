@@ -9,7 +9,7 @@
  * nothing running in the main renderer can call `identity.inboxSealed` or `identity.claimOffer` with
  * `canKeepMaster`.
  *
- * The sidecar is a fake `we-custody` beside the fake executor (`fixtures/fake-executor.cjs`, which
+ * The sidecar is a fake `ad4m-custody` beside the fake executor (`fixtures/fake-executor.cjs`, which
  * keeps the executor's stdin contract): both record their arguments, environment and first stdin
  * line, and the sidecar answers nothing.
  */
@@ -168,7 +168,7 @@ function invoke(channel, ...args) {
 }
 
 /**
- * A `we-custody` that reads the first line of its stdin (the credential, as the real one does),
+ * An `ad4m-custody` that reads the first line of its stdin (the credential, as the real one does),
  * writes it with what it was started with, then waits for its stdin to close.
  */
 const fakeCustody = (file) => `#!${process.execPath}
@@ -203,8 +203,8 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       const fake = `#!${process.execPath}\n${readFileSync(join(here, 'fixtures', 'fake-executor.cjs'), 'utf8')}`;
       writeFileSync(join(resources, 'ad4m-executor'), fake);
       chmodSync(join(resources, 'ad4m-executor'), 0o755);
-      writeFileSync(join(resources, 'we-custody'), fakeCustody(custodyFile()));
-      chmodSync(join(resources, 'we-custody'), 0o755);
+      writeFileSync(join(resources, 'ad4m-custody'), fakeCustody(custodyFile()));
+      chmodSync(join(resources, 'ad4m-custody'), 0o755);
       writeFileSync(join(dataDir(), 'fake-executor.plan.json'), JSON.stringify({ steps: [] }));
 
       process.resourcesPath = resources;

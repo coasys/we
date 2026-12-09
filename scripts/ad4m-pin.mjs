@@ -117,14 +117,22 @@ export async function pinCommit(pin) {
   return commit;
 }
 
-/** The ad4m dependencies of `crates/custody/Cargo.toml`: the rev is group 2. `bump:ad4m` writes it. */
+/**
+ * The Rust manifests in WE that take ad4m crates by git commit, relative to the repository: the
+ * Tauri app's template (`ad4m-custody`, the custody service it links) and the phone app's Rust
+ * library (`ad4m-phone-custody`). The crates themselves are ad4m's; WE has no Rust crate of its own
+ * that names ad4m. `bump:ad4m` moves the revs in these.
+ */
+export const RUST_MANIFESTS = ['apps/we-tauri/src-tauri/Cargo.toml.template', 'apps/we-mobile/rust/Cargo.toml'];
+
+/** The ad4m dependencies of those manifests: the rev is group 2. `bump:ad4m` writes it. */
 export const AD4M_REV = /(git = "https:\/\/github\.com\/coasys\/ad4m", rev = ")([0-9a-f]+)(")/g;
 
 /**
- * The ad4m commit `crates/custody` builds against, which `bump:ad4m` moves with every pin, or
- * undefined when its ad4m dependencies name none or disagree.
+ * The ad4m commit the Rust manifests build against, which `bump:ad4m` moves with every pin, or
+ * undefined when their ad4m dependencies name none or disagree.
  */
-export function custodyCommit(text = readFileSync(join(ROOT, 'crates', 'custody', 'Cargo.toml'), 'utf8')) {
+export function rustCommit(text = RUST_MANIFESTS.map((path) => readFileSync(join(ROOT, path), 'utf8')).join('\n')) {
   const revs = new Set([...text.matchAll(AD4M_REV)].map((m) => m[2]));
   return revs.size === 1 ? [...revs][0] : undefined;
 }
@@ -146,17 +154,17 @@ export function crateOnRev(manifest, lockfile, commit) {
 /**
  * The commit whose executor WE runs: the pin's commit, as `pinCommit`. A version's commit needs
  * npm, so with npm out of reach (a network error, not an answer) a version falls back to the
- * commit the custody crate builds against. npm stays the authority whenever it answers: an
- * unknown version still fails rather than running the custody crate's commit.
+ * commit the Rust manifests build against. npm stays the authority whenever it answers: an
+ * unknown version still fails rather than running the Rust manifests' commit.
  */
-export async function executorCommit(pin, custody = custodyCommit) {
+export async function executorCommit(pin, rust = rustCommit) {
   try {
     return await pinCommit(pin);
   } catch (error) {
-    const local = !(error instanceof PinError) && custody();
+    const local = !(error instanceof PinError) && rust();
     if (!local) throw error;
     console.warn(
-      `npm is out of reach (${error.message}); running the ad4m commit crates/custody pins, ${local.slice(0, 9)}.`,
+      `npm is out of reach (${error.message}); running the ad4m commit the Rust manifests pin, ${local.slice(0, 9)}.`,
     );
     return local;
   }

@@ -5,7 +5,7 @@
  * log, which it has checked event by event (`fold`) before answering; it never holds the master key.
  *
  * The changes are the custody service's. AD4M leaves the master key to an app: on the desktop it is
- * the `we-custody` sidecar (`crates/custody`), which keeps the key behind the OS unlock, runs each
+ * the `ad4m-custody` sidecar (ad4m's `ad4m-custody` crate), which keeps the key behind the OS unlock, runs each
  * change in a window of its own and calls the executor itself. The one change made from the main
  * window, this computer's unlink of itself, asks the service to delete the master key left behind.
  * The host hands this port a {@link Ad4mCustodyHost} through the connector, so the shell above sees one neutral port and never
@@ -69,7 +69,7 @@ export interface IdentityClientLike {
  * The custody service as a desktop host reaches it: open a change in its own window, and read its
  * public state, which changes nothing. What crosses here is a change's kind and how it ended —
  * never a word, a passphrase or a key. The shape is the sidecar's (`publicState` and
- * `forgetUnlinked` in `crates/custody/src/service.rs`).
+ * `forgetUnlinked` in ad4m's `ad4m-custody/src/service.rs`).
  */
 export interface Ad4mCustodyHost {
   /** Opens the custody service's window on `change`; resolves when the change ends there. */

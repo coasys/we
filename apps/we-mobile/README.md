@@ -55,7 +55,8 @@ and the app opts out of backup and device transfer so it does not leave the phon
 ## The device key and key login
 
 The phone has a key of its own, held by the `DeviceKey` plugin
-(`android/app/src/main/java/org/coasys/app/devicekey/`) over `crates/phone-custody`, a Rust crate
+(`android/app/src/main/java/org/coasys/app/devicekey/`) over ad4m's `ad4m-phone-custody`, a Rust crate
+(`ad4m-phone-custody/` in ad4m, built here through `rust/`)
 built for Android with uniffi bindings:
 
 - **The keys.** An Ed25519 device key (signing) and an X25519 key (for what is sent to the phone
@@ -117,7 +118,7 @@ node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.wait
 node scripts/cdp-eval.mjs "(localStorage.setItem('we-phone/key-host', 'http://127.0.0.1:<port>'), location.reload())"
 ```
 
-`crates/custody/tests/live.rs`'s `a_phone_joins_through_an_offer` is the computer's side of that
+ad4m's `ad4m-custody/tests/live.rs` `a_phone_joins_through_an_offer` is the computer's side of that
 run, against a throwaway store and executor.
 
 ## The identity on the phone
@@ -132,12 +133,12 @@ device key, in the same identity or another. Its operator-only identity calls (`
 key: they read its inbox, open with its enc key and sign with its key. A phone's session is
 neither the operator nor local, and the calls would act for the wrong key anyway. So whatever the
 phone's own key must sign or open, the phone does against the store directly, with a request signed
-in `crates/phone-custody`. What is already signed (events, a signed offer, a master-signed
+in ad4m's `ad4m-phone-custody`. What is already signed (events, a signed offer, a master-signed
 request) could go either way, and goes direct, so one path works whichever host the phone is signed
 in to and a host in another identity is never asked to carry this identity's traffic. The sealed
 record key is unwrapped in Rust with the phone's own enc seed, and never sent to JS or to the host.
 
-- **Through the store.** `crates/phone-custody` runs `ad4m-identity-client`'s flows over a
+- **Through the store.** `ad4m-phone-custody` runs `ad4m-identity-client`'s flows over a
   `ViaStore` built from the phone's own ports (`src/ports.rs`): the store's HTTP is the app's
   (`StoreHttp.kt`, a blocking foreign trait), and the device and enc keys sign and open over the
   sealed seeds. `StoreHttp.kt` holds to the client's `HttpClient` contract: https only (http to the
@@ -159,7 +160,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   unchanged, so a key login never prompts. The master key is kept only at `strongbox` or `tee`. At
   `software` (an emulator) the phone asks first ("Keep master key without a secure chip?"),
   and keeps it only if the person agrees. The vault keeps the rules of WE's desktop vault
-  (`crates/custody`): each change is decided and written under one lock, the kept key never goes
+  (ad4m's `ad4m-custody`): each change is decided and written under one lock, the kept key never goes
   back a generation, and a forget is a compare-and-delete on the **custody epoch** only. The epoch
   (a counter, never a digest) moves with every store, promote and forget, and when a removal is
   reserved (`reserve_removal`, which returns the epoch the forget must match), each in the same
@@ -235,8 +236,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   cannot be read, or is gone while `custody-metadata.json` survives, is an error rather than
   "none".
 
-- **Make, restore and replace.** `crates/phone-custody/src/steps.rs` runs the three 12-word flows
-  over the store with no executor. The steps are `crates/identity-steps`, the crate the desktop's
+- **Make, restore and replace.** ad4m's `ad4m-phone-custody/src/steps.rs` runs the three 12-word flows
+  over the store with no executor. The steps are `ad4m-identity-steps`, the crate the desktop's
   custody service runs too, so both decide and say the same things. Each flow is a step machine on
   a thread of its own. The page drives it through the plugin (`startMake`, `startRestore`,
   `startRotate`, then `identityStep({flow, input})`): each input is answered by one screen (the
@@ -373,8 +374,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     too. The address shown is byte-for-byte the origin Rust signs (`session::origin_of`): scheme and
     host lower-case, `ws(s)` as `http(s)`, the default port dropped; a non-ASCII host, a user, or a
     host that is not a plain name or address is refused on both sides (give an internationalised
-    name in its `xn--` form), and `crates/phone-custody/tests/origin_vectors.json` is read by both a
-    Rust and a JVM test.
+    name in its `xn--` form), and ad4m's `ad4m-phone-custody/tests/origin_vectors.json` is read by both a
+    Rust and a JVM test (`build-android-rust.sh` copies it to `android/app/build/host-lib/` for the JVM one).
   - `scanDevice()` takes no code: the camera reads it inside the plugin, and the page learns only
     that a link is running. A pasted code cannot add a device.
   - The match code is compared natively. The person types the code the other device shows into a
@@ -396,7 +397,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   boot screen's could-not-reach with Try again, never the password screen. Settings on a phone that
   cannot reach its store says so and offers no changes. A revoked phone offers none either.
 
-`crates/custody/tests/live.rs`'s `a_phone_keeps_the_master_key_and_answers_for_it` is the computers'
+ad4m's `ad4m-custody/tests/live.rs` `a_phone_keeps_the_master_key_and_answers_for_it` is the computers'
 side of the emulator run for the identity on the phone. It starts a throwaway store and executor A (with this computer's
 custody service as "Desktop A") and makes an identity, then steps with the phone through files in
 `CUSTODY_PHONE_MASTER_DIR`:
@@ -407,7 +408,7 @@ custody service as "Desktop A") and makes an identity, then steps with the phone
 4. it sends B the master key B asked for, and B takes it.
 
 ```sh
-cd crates/custody
+cd <ad4m>/ad4m-custody
 CUSTODY_LIVE=1 CUSTODY_PHONE_MASTER_DIR=<empty dir> AD4M_REPO=<ad4m> \
   AD4M_EXECUTOR=<copy of ad4m-executor> IDENTITY_STORE_BIN=<copy of identity-store> \
   cargo test --features cheap-kdf --test live a_phone_keeps_the_master_key_and_answers_for_it -- --nocapture
@@ -438,7 +439,7 @@ pnpm build:web                 # www/ = apps/we-web/dist + the error and identit
 pnpm check:floor               # WE's scripts parse on the WebView floor; the error page parses on WebView 83
 pnpm test                      # the floor and the error page's wording
 pnpm exec cap sync android     # www/ and capacitor.config into android/
-scripts/build-android-rust.sh  # crates/phone-custody for the phone, and its Kotlin bindings
+scripts/build-android-rust.sh  # ad4m-phone-custody (via rust/) for the phone, and its Kotlin bindings
 cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 ```
 
@@ -576,34 +577,34 @@ WebView version, not an Android version. `minSdk` stays 30.
 
 ## Files
 
-| Path                                                                            | What it is                                                                                                    |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `capacitor.config.ts`                                                           | App id and name, `server.errorPath`, `android.minWebViewVersion`                                              |
-| `src/webViewFloor.ts`                                                           | The floor, the error page's path, and which of its two messages a phone sees                                  |
-| `src/error/`                                                                    | The error page: plain DOM, built for WebView 83                                                               |
-| `scripts/assemble-web.mjs`                                                      | Builds `www/` from `apps/we-web/dist`, the error page and the identity page                                   |
-| `scripts/builtFor.mjs`                                                          | Whether that build is for this app's seed: a build for another is refused                                     |
-| `scripts/check-floor.mjs`                                                       | The script half of the floor, checked                                                                         |
-| `scripts/cdp-eval.mjs`                                                          | Evaluates an expression in the app's WebView over DevTools                                                    |
-| `tests/webViewFloor.test.ts`                                                    | The floor, the messages, and that the Capacitor config uses both                                              |
-| `scripts/build-android-rust.sh`                                                 | `crates/phone-custody` for arm64-v8a and x86_64, its Kotlin bindings, and the host library the JVM tests load |
-| `android/app/src/main/java/org/coasys/app/devicekey/`                           | The `DeviceKey` plugin: the Keystore key, the AES-GCM sealer, the store's HTTP                                |
-| `…/devicekey/MasterKeystoreKey.kt`, `BiometricMasterSealer.kt`                  | The master key's Keystore key, and its sealer behind one biometric prompt per use                             |
-| `…/devicekey/CallerPage.kt`, `MatchCode.kt`, `ActionPrompt.kt`, `PromptText.kt` | Which page may call, the native match-code compare, and the prompts that name each action                     |
-| `…/devicekey/StoreHttp.kt`                                                      | The identity store's HTTP, to the client's `HttpClient` contract                                              |
-| `…/devicekey/ScanActivity.kt`                                                   | The camera: CameraX and ML Kit's bundled barcode scanner                                                      |
-| `…/devicekey/IdentityStepsJson.kt`                                              | The make, restore and replace flows' screens and inputs, as the page's JSON                                   |
-| `src/identity/`                                                                 | The phone's identity page: the shared identity window over the plugin                                         |
-| `tests/identityTransport.test.ts`                                               | The identity page's transport over a fake plugin                                                              |
-| `android/app/src/test/…/DeviceKeysJvmTest.kt`                                   | The plugin's Kotlin over the real Rust library, on the JVM                                                    |
-| `android/app/src/test/…/CallerGuardJvmTest.kt`                                  | The calling-page rule, the match-code compare and the prompt wording, on the JVM                              |
-| `android/app/src/test/…/PhoneIdentityJvmTest.kt`, `ScanCodeJvmTest.kt`          | The identity flows over a real store's ports, and the scanner's code parsing, on the JVM                      |
-| `android/app/src/test/…/IdentityStepsJvmTest.kt`                                | The make flow through the plugin's handle, and the steps' JSON, on the JVM                                    |
-| `android/app/src/test/…/UnreadEndJvmTest.kt`                                    | How long an ended device link keeps its unread result, on the JVM                                             |
-| `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                    |
-| `../../crates/phone-custody/`                                                   | The keys, the claim and the session statements, in Rust                                                       |
-| `../../crates/phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`    | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints    |
-| `../../crates/phone-custody/src/steps.rs`                                       | Make, restore and replace with the words                                                                      |
-| `../../crates/identity-steps/`                                                  | The steps of make, restore and replace, and the publish driver, shared with the desktop's `crates/custody`    |
-| `../we-web/src/platform/deviceKey*.ts`, `keySession.ts`, `keyHost.ts`           | The plugin's TS surface, key login and renewal, the key host                                                  |
-| `../we-web/src/platform/phoneCustody.ts`                                        | Settings' custody host on the phone: the plugin's reads, changes sent to the identity page                    |
+| Path                                                                            | What it is                                                                                                                |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `capacitor.config.ts`                                                           | App id and name, `server.errorPath`, `android.minWebViewVersion`                                                          |
+| `src/webViewFloor.ts`                                                           | The floor, the error page's path, and which of its two messages a phone sees                                              |
+| `src/error/`                                                                    | The error page: plain DOM, built for WebView 83                                                                           |
+| `scripts/assemble-web.mjs`                                                      | Builds `www/` from `apps/we-web/dist`, the error page and the identity page                                               |
+| `scripts/builtFor.mjs`                                                          | Whether that build is for this app's seed: a build for another is refused                                                 |
+| `scripts/check-floor.mjs`                                                       | The script half of the floor, checked                                                                                     |
+| `scripts/cdp-eval.mjs`                                                          | Evaluates an expression in the app's WebView over DevTools                                                                |
+| `tests/webViewFloor.test.ts`                                                    | The floor, the messages, and that the Capacitor config uses both                                                          |
+| `scripts/build-android-rust.sh`                                                 | `ad4m-phone-custody` (via `rust/`) for arm64-v8a and x86_64, its Kotlin bindings, and the host library the JVM tests load |
+| `android/app/src/main/java/org/coasys/app/devicekey/`                           | The `DeviceKey` plugin: the Keystore key, the AES-GCM sealer, the store's HTTP                                            |
+| `…/devicekey/MasterKeystoreKey.kt`, `BiometricMasterSealer.kt`                  | The master key's Keystore key, and its sealer behind one biometric prompt per use                                         |
+| `…/devicekey/CallerPage.kt`, `MatchCode.kt`, `ActionPrompt.kt`, `PromptText.kt` | Which page may call, the native match-code compare, and the prompts that name each action                                 |
+| `…/devicekey/StoreHttp.kt`                                                      | The identity store's HTTP, to the client's `HttpClient` contract                                                          |
+| `…/devicekey/ScanActivity.kt`                                                   | The camera: CameraX and ML Kit's bundled barcode scanner                                                                  |
+| `…/devicekey/IdentityStepsJson.kt`                                              | The make, restore and replace flows' screens and inputs, as the page's JSON                                               |
+| `src/identity/`                                                                 | The phone's identity page: the shared identity window over the plugin                                                     |
+| `tests/identityTransport.test.ts`                                               | The identity page's transport over a fake plugin                                                                          |
+| `android/app/src/test/…/DeviceKeysJvmTest.kt`                                   | The plugin's Kotlin over the real Rust library, on the JVM                                                                |
+| `android/app/src/test/…/CallerGuardJvmTest.kt`                                  | The calling-page rule, the match-code compare and the prompt wording, on the JVM                                          |
+| `android/app/src/test/…/PhoneIdentityJvmTest.kt`, `ScanCodeJvmTest.kt`          | The identity flows over a real store's ports, and the scanner's code parsing, on the JVM                                  |
+| `android/app/src/test/…/IdentityStepsJvmTest.kt`                                | The make flow through the plugin's handle, and the steps' JSON, on the JVM                                                |
+| `android/app/src/test/…/UnreadEndJvmTest.kt`                                    | How long an ended device link keeps its unread result, on the JVM                                                         |
+| `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                                |
+| `rust/`                                                                         | The cdylib wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                         |
+| ad4m `ad4m-phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`       | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints                |
+| ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and replace with the words                                                                                  |
+| ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and replace, and the publish driver, shared with the desktop's `ad4m-custody`                  |
+| `../we-web/src/platform/deviceKey*.ts`, `keySession.ts`, `keyHost.ts`           | The plugin's TS surface, key login and renewal, the key host                                                              |
+| `../we-web/src/platform/phoneCustody.ts`                                        | Settings' custody host on the phone: the plugin's reads, changes sent to the identity page                                |

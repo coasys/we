@@ -491,7 +491,7 @@ describe('this device, on a phone and on a desktop', () => {
   });
 
   it('a computer the person did not name: its record name everywhere, "This computer" only on itself', () => {
-    // `crates/custody` writes an unnamed computer by what it is ("Linux computer"), never as
+    // ad4m's `ad4m-custody` writes an unnamed computer by what it is ("Linux computer"), never as
     // "This computer", which every other device would then show as theirs.
     const unnamed = [{ keyId: 'd1', name: 'Linux computer', kind: 'desktop-app', holdsMaster: 'yes' as const }];
     const desktop = custodyDevice(custody(null));

@@ -1,12 +1,11 @@
-//! The Tauri shell's build settings that keep the web inspector out of a packaged build. The app
-//! crate is not compiled in CI, so these read its manifest template (`apps/we-tauri/src-tauri`)
-//! from here.
+//! The Tauri shell's build settings that keep the web inspector out of a packaged build. They read
+//! this app's manifest template and `package.json`.
 
 use std::path::PathBuf;
 
-/// `apps/we-tauri`, from this crate at `crates/custody`.
+/// `apps/we-tauri`, from this crate at `apps/we-tauri/src-tauri`.
 fn tauri_app() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/we-tauri")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
 fn template() -> String {

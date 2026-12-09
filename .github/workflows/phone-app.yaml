@@ -1,9 +1,8 @@
 # The phone app (apps/we-mobile): WE's web build in a Capacitor shell. Builds the web app, assembles
 # the phone's web directory from it, checks it against the phone's WebView floor, and builds the
-# Android debug APK, with the DeviceKey plugin's Rust half (crates/phone-custody) built for the
-# phone and tested on the runner, and its Kotlin half's JVM tests over that same Rust. See
-# apps/we-mobile/README.md. The identity steps the phone runs (crates/identity-steps, a path
-# dependency of the phone's crate) are linted and tested here too, as the phone builds them.
+# Android debug APK, with the DeviceKey plugin's Rust half (ad4m's `ad4m-phone-custody`, built from
+# the ad4m commit WE pins through apps/we-mobile/rust) built for the phone, and its Kotlin half's JVM
+# tests over that same Rust. See apps/we-mobile/README.md. The Rust crates' own tests run in ad4m's CI.
 #
 # Android only. The iOS project is kept in the tree and `cap sync ios` works, but building it needs a
 # macOS runner and signing to say anything a reader can rely on, so it is not claimed here.
@@ -17,8 +16,6 @@ on:
     branches: [dev]
     paths:
       - apps/we-mobile/**
-      - crates/phone-custody/**
-      - crates/identity-steps/**
       - apps/we-web/**
       - seeds/coasys.seed.json
       - scripts/seed*
@@ -30,8 +27,6 @@ on:
   pull_request:
     paths:
       - apps/we-mobile/**
-      - crates/phone-custody/**
-      - crates/identity-steps/**
       - apps/we-web/**
       - seeds/coasys.seed.json
       - scripts/seed*
@@ -84,11 +79,11 @@ jobs:
         working-directory: apps/we-mobile
         run: pnpm test
 
-      # The DeviceKey plugin's crate: its own tests and lints, then the Android libraries and the
-      # Kotlin bindings (scripts/build-android-rust.sh). rustup reads the channel from the crate's
-      # rust-toolchain.toml; the runner image's NDK is at $ANDROID_NDK_HOME.
-      - name: Install the crate's toolchain and cargo-ndk
-        working-directory: crates/phone-custody
+      # The DeviceKey plugin's Rust: the Android libraries and the Kotlin bindings
+      # (scripts/build-android-rust.sh), from ad4m's crate at the pinned commit. rustup reads the
+      # channel from rust-toolchain.toml; the runner image's NDK is at $ANDROID_NDK_HOME.
+      - name: Install the toolchain and cargo-ndk
+        working-directory: apps/we-mobile/rust
         run: |
           rustup toolchain install
           cargo install cargo-ndk --version 4.1.2 --locked
@@ -99,23 +94,9 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            crates/phone-custody/target
-          key: phone-custody-${{ runner.os }}-${{ hashFiles('crates/phone-custody/Cargo.lock', 'crates/phone-custody/rust-toolchain.toml') }}
+            apps/we-mobile/rust/target
+          key: phone-custody-${{ runner.os }}-${{ hashFiles('apps/we-mobile/rust/Cargo.lock', 'apps/we-mobile/rust/rust-toolchain.toml') }}
           restore-keys: phone-custody-${{ runner.os }}-
-
-      - name: Test the crate
-        working-directory: crates/phone-custody
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-
-      - name: Test the identity steps
-        working-directory: crates/identity-steps
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
 
       - name: Build the crate for Android, and its Kotlin bindings
         working-directory: apps/we-mobile
@@ -128,8 +109,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            crates/phone-custody/target
-          key: phone-custody-${{ runner.os }}-${{ hashFiles('crates/phone-custody/Cargo.lock', 'crates/phone-custody/rust-toolchain.toml') }}
+            apps/we-mobile/rust/target
+          key: phone-custody-${{ runner.os }}-${{ hashFiles('apps/we-mobile/rust/Cargo.lock', 'apps/we-mobile/rust/rust-toolchain.toml') }}
 
       - name: Copy the web directory into the Android project
         working-directory: apps/we-mobile

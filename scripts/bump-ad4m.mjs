@@ -5,9 +5,9 @@
  *
  * Moves WE's pin of @coasys/ad4m and @coasys/ad4m-connect: the root `pnpm.overrides`, which decide
  * what every workspace package installs. Nothing else declares a version (the packages say `*`), so
- * a bump is that and the lockfile — and the ad4m revs and Cargo.lock of the Rust crates (custody,
- * identity-steps, phone-custody), which build the desktop's and the phone's Rust against the same
- * commit.
+ * a bump is that and the lockfile — and the ad4m revs of the Rust manifests (the Tauri app's, and
+ * the phone app's library, whose Cargo.lock moves too), which build ad4m's custody crates, the
+ * desktop's and the phone's Rust, from the same commit.
  *
  * Two kinds of target (scripts/ad4m-pin.mjs has why):
  *
@@ -44,7 +44,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -266,21 +266,19 @@ const lockHasIntegrity = () => {
 };
 
 /*
-  The Rust crates build against the same ad4m, by commit: the desktop's custody crate
-  (`crates/custody/tests/boundary.rs` checks it agrees with the pin), the identity steps it shares
-  with the phone, and the phone's (`crates/identity-steps/tests/boundary.rs` checks all three name
-  one rev, or the ad4m types the steps take would not be the types the others pass). Their revs
-  move with the pin, and their lockfiles with them; a bump that moved only the JavaScript left the
-  desktop app's Rust on the old ad4m, unnoticed until a release. Every manifest moves before any
-  lockfile is updated: custody and the phone resolve the identity steps by path.
+  The custody crates (`ad4m-custody`, `ad4m-identity-steps`, `ad4m-phone-custody`) are ad4m's, and
+  WE builds them from the pinned commit, by git rev: the Tauri app's manifest takes `ad4m-custody`
+  and the phone app's library (`apps/we-mobile/rust`) takes `ad4m-phone-custody`; the Electron
+  package builds `ad4m-custody` from the pin as well (`apps/we-electron/scripts/build-custody.mjs`
+  reads it, so nothing there moves). Their revs move with the pin, and the library's lockfile with
+  them; a bump that moved only the JavaScript left the desktop app's Rust on the old ad4m,
+  unnoticed until a release. The Tauri app's `Cargo.toml` is generated from its template, and its
+  ad4m crates are patched to the seed's ad4m checkout, so its lockfile records no git rev: only its
+  manifest is checked.
 */
 const RUST_CRATES = [
-  { dir: 'identity-steps', packages: ['ad4m-identity-client', 'ad4m-identity-core'] },
-  { dir: 'custody', packages: ['ad4m-identity-client', 'ad4m-identity-core', 'ad4m-client', 'ad4m-ldk'] },
-  {
-    dir: 'phone-custody',
-    packages: ['ad4m-identity-client', 'ad4m-identity-core', 'ad4m-hash-chain', 'ad4m-ldk', 'identity-store'],
-  },
+  { dir: 'apps/we-tauri/src-tauri', manifest: 'Cargo.toml.template', lockfile: null, packages: [] },
+  { dir: 'apps/we-mobile/rust', manifest: 'Cargo.toml', lockfile: 'Cargo.lock', packages: ['ad4m-phone-custody'] },
 ];
 
 const same =
@@ -290,9 +288,16 @@ const same =
 // A merge can bring the JavaScript pin in while a crate keeps the old rev, and an interrupted bump
 // can move a manifest and leave its lockfile: done only when every crate's manifest and lockfile are
 // on the commit.
-const crateFile = (crate, file) => readFileSync(join(ROOT, 'crates', crate.dir, file), 'utf8');
-const cratesOnPin = () =>
-  !to || RUST_CRATES.every((crate) => crateOnRev(crateFile(crate, 'Cargo.toml'), crateFile(crate, 'Cargo.lock'), to));
+// A missing lockfile is not on the pin: `cargo update` below creates it.
+const crateFile = (crate, file) => {
+  const path = join(ROOT, crate.dir, file);
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+};
+const crateOnPin = (crate) =>
+  crate.lockfile
+    ? crateOnRev(crateFile(crate, crate.manifest), crateFile(crate, crate.lockfile), to)
+    : [...crateFile(crate, crate.manifest).matchAll(AD4M_REV)].every((m) => m[2] === to);
+const cratesOnPin = () => !to || RUST_CRATES.every(crateOnPin);
 if (same && lockHasIntegrity() && cratesOnPin()) {
   console.log(`Already on ${describePin(next)}.`);
   process.exit(0);
@@ -344,29 +349,27 @@ console.log(`Pinned ${PACKAGES.join(' and ')} to ${describePin(next)}${commit ? 
 
 if (!to) {
   console.warn(
-    `\nThe ad4m commit of ${describePin(next)} is unknown, so ${RUST_CRATES.map((c) => `crates/${c.dir}`).join(', ')} ` +
+    `\nThe ad4m commit of ${describePin(next)} is unknown, so ${RUST_CRATES.map((c) => `${c.dir}/${c.manifest}`).join(', ')} ` +
       'still name the old one: move their revs by hand.',
   );
 } else {
   for (const crate of RUST_CRATES) {
-    const manifest = join(ROOT, 'crates', crate.dir, 'Cargo.toml');
+    const manifest = join(ROOT, crate.dir, crate.manifest);
     const text = readFileSync(manifest, 'utf8');
     const next = text.replace(AD4M_REV, `$1${to}$3`);
     if (next === text) continue;
     writeFileSync(manifest, next);
-    console.log(`Moved crates/${crate.dir} to ad4m ${to.slice(0, 9)}.`);
+    console.log(`Moved ${crate.dir}/${crate.manifest} to ad4m ${to.slice(0, 9)}.`);
   }
-  // Every lockfile once any is behind: custody and the phone resolve the identity steps by path, so
-  // a move there reaches their lockfiles with their own manifests unchanged.
-  const stale = cratesOnPin() ? [] : RUST_CRATES;
+  const stale = RUST_CRATES.filter((crate) => crate.lockfile && !crateOnPin(crate));
   for (const crate of stale) {
     const update = `cargo update ${crate.packages.map((p) => `-p ${p}`).join(' ')}`;
     try {
       // From the crate's folder, so rustup takes the toolchain its `rust-toolchain.toml` pins.
-      execSync(update, { cwd: join(ROOT, 'crates', crate.dir), stdio: 'inherit' });
+      execSync(update, { cwd: join(ROOT, crate.dir), stdio: 'inherit' });
     } catch {
       fail(
-        `crates/${crate.dir}/Cargo.lock could not be updated (is cargo installed?). From crates/${crate.dir}, run:\n` +
+        `${crate.dir}/${crate.lockfile} could not be updated (is cargo installed?). From ${crate.dir}, run:\n` +
           `  ${update}`,
       );
     }

@@ -260,7 +260,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // An identity store for the executor other than its network's: `AD4M_IDENTITY_STORE_URL` and
     // `AD4M_IDENTITY_STORE_KEYS` (comma-separated), the names the executor's own CLI reads. A
-    // build carries them when they are set while it is compiled (`crates/custody/README.md`, "The
+    // build carries them when they are set while it is compiled (ad4m's `ad4m-custody/README.md`, "The
     // identity store"); the same variables at run time override that. They are only passed on:
     // with neither set the executor uses the store its network seed names, and what it uses and
     // whether it trusts it the custody service asks of it (`identity.status`), never of these.
@@ -281,17 +281,17 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     .filter(|keys| !keys.is_empty());
 
     // The custody service: the person's master key, behind the OS unlock, in this process but never
-    // in the executor's code (it is its own crate, `crates/custody`, and reaches the executor over RPC with
+    // in the executor's code (it is its own crate, ad4m's `ad4m-custody`, and reaches the executor over RPC with
     // the custody credential only, never the admin credential the window holds). The sealed file is the fallback for Linux without a Secret Service,
     // and for a macOS build without the keychain entitlement.
     // The same folder keeps the incept of an identity made here until its publish is confirmed.
-    let custody_dir = we_custody::host::custody_dir(&home);
-    let custody = we_custody::spawn(
-        we_custody::DesktopVault::new(
-            we_custody::store::system_store(custody_dir.clone()),
-            we_custody::PendingIncepts::file(custody_dir),
+    let custody_dir = ad4m_custody::host::custody_dir(&home);
+    let custody = ad4m_custody::spawn(
+        ad4m_custody::DesktopVault::new(
+            ad4m_custody::store::system_store(custody_dir.clone()),
+            ad4m_custody::PendingIncepts::file(custody_dir),
         ),
-        we_custody::ExecutorAddress {
+        ad4m_custody::ExecutorAddress {
             url: format!("http://127.0.0.1:{executor_port}"),
             credential: std::sync::Arc::from(custody_credential.as_str()),
         },

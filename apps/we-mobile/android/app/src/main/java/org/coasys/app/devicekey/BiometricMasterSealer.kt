@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
-import uniffi.we_phone_custody.MasterSealException
-import uniffi.we_phone_custody.MasterSealer
+import uniffi.ad4m_phone_custody.MasterSealException
+import uniffi.ad4m_phone_custody.MasterSealer
 
 /**
  * Seals and opens a master key's seed under [MasterKeystoreKey], one `BiometricPrompt` per use.
