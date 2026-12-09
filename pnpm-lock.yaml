@@ -9,10 +9,7 @@ overrides:
   '@coasys/ad4m-connect': 0.13.1-staging.27
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
-  plist: '>=3.1.1'
-  '@capacitor/cli>plist': ^3.1.1
-  simple-plist>plist: ^3.1.1
-  native-run>plist: ^3.1.1
+  plist: ^3.1.1
   app-builder-lib: '>=26.15.0'
   brace-expansion@<1.1.18: '>=1.1.18'
   brace-expansion@>=4.0.0 <5.0.9: '>=5.0.9'
@@ -6340,10 +6337,6 @@ packages:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
     engines: {node: '>=10.4.0'}
 
-  plist@5.0.0:
-    resolution: {integrity: sha512-20N+g1DvMm/DFRbsvER7tT4wDryq0WunK7VMkDaiJcKNapAnUMkTsAnacFYf8n420F4Hf6/hefgmJRkMb1M0fg==}
-    engines: {node: '>=18'}
-
   postcss-cli@12.0.0:
     resolution: {integrity: sha512-57J2u1NuXuqGXftaK9JFEr/J3vtLzWpdN+RHs8GeeKUlvX7PU18VQJA57t0Rzf4CmbSfQApCwJIPrSFanQu5tQ==}
     engines: {node: '>=22'}
@@ -8025,7 +8018,7 @@ snapshots:
       fs-extra: 10.1.0
       isbinaryfile: 4.0.10
       minimist: 1.2.8
-      plist: 5.0.0
+      plist: 3.1.1
     transitivePeerDependencies:
       - supports-color
 
@@ -8048,7 +8041,7 @@ snapshots:
       dir-compare: 4.2.0
       fs-extra: 11.4.1
       minimatch: 9.0.9
-      plist: 5.0.0
+      plist: 3.1.1
     transitivePeerDependencies:
       - supports-color
 
@@ -9224,7 +9217,7 @@ snapshots:
       lazy-val: 1.0.5
       minimatch: 10.2.6
       pkijs: 3.4.3
-      plist: 5.0.0
+      plist: 3.1.1
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
@@ -11303,11 +11296,6 @@ snapshots:
     dependencies:
       '@xmldom/xmldom': 0.9.12
       base64-js: 1.5.1
-      xmlbuilder: 15.1.1
-
-  plist@5.0.0:
-    dependencies:
-      '@xmldom/xmldom': 0.9.12
       xmlbuilder: 15.1.1
 
   postcss-cli@12.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1):
