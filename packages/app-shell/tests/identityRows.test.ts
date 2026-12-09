@@ -431,6 +431,15 @@ describe('this device, on a phone and on a desktop', () => {
     expect(named[0]).toMatchObject({ keyId: 'd2', label: 'Pixel', subtitle: 'This phone · added at #1' });
   });
 
+  it('a phone offers Unlink on no row: its identity page cannot unlink a key', () => {
+    for (const keyId of ['d2', null]) {
+      const here = custodyDevice(custody({ keyId, kind: 'phone-app', form: 'phone' }));
+      expect(deviceRows(keys, names, [], null, here).map((r) => r.canUnlink)).toEqual([false, false, false]);
+    }
+    // A computer still offers it, its own key included.
+    expect(deviceRows(keys, names, [], null).map((r) => r.canUnlink)).toEqual([true, true, true]);
+  });
+
   it('a phone the log does not list yet marks no key as this device', () => {
     const here = custodyDevice(custody({ keyId: null, kind: 'phone-app', form: 'phone' }));
     const rows = deviceRows(keys, names, [], null, here);

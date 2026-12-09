@@ -182,7 +182,12 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
 
   It goes back (`?back=`) when the change ends. The join screen asks for the offer link and for the
   executor the phone signs in to (`we-phone/key-host`). The page is held to WE's WebView floor, not
-  the error page's: only WE opens it.
+  the error page's: only WE opens it. Its script runs before its load has finished, so it asks
+  `pageReady` until the plugin will take its calls (see below), for ten seconds at most.
+
+  Logging out keeps `we-phone/key-host`: only a join writes it, and a joined phone cannot join
+  again. The next boot asks for the key sign-in's confirmation, and Cancel there leads to the
+  connection choice, which offers that executor again beside AD4M Connect.
 
 - **What the phone can do.**
   - Join by an offer link, scanned or pasted.
@@ -193,6 +198,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     to show its own device code to a computer; it shows one only to be added by another phone.
   - Send the master key to a device that asked, and answer a revoke request.
   - Rename and revoke devices.
+
+  It cannot unlink a key, so Devices on a phone offers no Unlink.
 
   Devices in Settings shows which devices hold the master key. The phone's own key is "This
   phone": the custody host names it (`thisDevice` in its state), since the device list comes from
@@ -259,8 +266,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     joins, takes or asks for the master key, or opens the camera is accepted **only from the
     identity page** (`/mobile/identity.html`, `IDENTITY_PAGE` in `phoneCustody.ts`); any other page
     is refused with `NotAllowed`. That page runs no template, module or store code.
-  - Reads of public state (`status`, `identityStatus`, `devices`, `requests`, `masterWaiting`) and
-    `signSession` are open to the app's other pages, because Settings and the key login at boot
+  - Reads of public state (`pageReady`, `status`, `identityStatus`, `devices`, `requests`,
+    `masterWaiting`) and `signSession` are open to the app's other pages, because Settings and the key login at boot
     run there. `signSession` is the one signing call that is, and it is confirmed by the person each
     time (title and description: the full address). Because the prompt is shown for every signing, a session renewal asks
     too. The address shown is byte-for-byte the origin Rust signs (`session::origin_of`): scheme and
@@ -490,6 +497,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `android/app/src/test/…/DeviceKeysJvmTest.kt`                                   | The plugin's Kotlin over the real Rust library, on the JVM                                                    |
 | `android/app/src/test/…/CallerGuardJvmTest.kt`                                  | The calling-page rule, the match-code compare and the prompt wording, on the JVM                              |
 | `android/app/src/test/…/PhoneIdentityJvmTest.kt`, `ScanCodeJvmTest.kt`          | The identity flows over a real store's ports, and the scanner's code parsing, on the JVM                      |
+| `android/app/src/test/…/UnreadEndJvmTest.kt`                                    | How long an ended device link keeps its unread result, on the JVM                                             |
 | `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                    |
 | `../../crates/phone-custody/`                                                   | The keys, the claim and the session statements, in Rust                                                       |
 | `../../crates/phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`    | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints    |
