@@ -397,6 +397,9 @@ export function LiveViewHost() {
                 left: entry.at.left,
                 top: entry.at.top,
                 easeMs: entry.mark.easeMs ?? DEFAULT_EASE_MS,
+                // A peer's cursor is keyed by the id its colour is seeded from; this agent's own
+                // pointer takes the theme's accent instead.
+                person: entry.mark.trailOnly ? undefined : entry.mark.id,
               }))
           }
         />

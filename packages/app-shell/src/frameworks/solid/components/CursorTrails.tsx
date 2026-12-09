@@ -1,27 +1,21 @@
 /**
- * A soft trail behind each peer's cursor: where their pointer has just been, fading.
+ * The trail behind each cursor: a small network of nodes where the pointer has just been, linking,
+ * drifting apart and fading, over a soft glow. What it is and how it moves is `trailNetwork.ts`; this
+ * draws it.
  *
- * Drawn in the live layer's own space — percentages of the content box, the same coordinates the
- * cursors are placed in — so a trail moves with the page exactly as its cursor does. Only for marks
- * that ease (a cursor); a pin on a record has nowhere it came from.
+ * Drawn on one canvas over the live layer's content box — the space the cursors are placed in, as
+ * percentages of it — so a trail moves with the page exactly as its cursor does. Only for marks that
+ * ease (a cursor); a pin on a record has nowhere it came from.
  *
- * The cursor itself glides to each new position over its ease time, in CSS, so the newest point is
- * held back by that time and the trail meets the cursor where it is drawn rather than running ahead
- * to where it is going. Its own animation loop runs only while some trail has points, and nothing is
+ * Coloured like the logo: the theme's accent gradient, ±25° around the accent hue, for this agent's
+ * own pointer; the same sweep around a peer's own hue for theirs, so a trail says whose it is the way
+ * their cursor and avatar do. Its animation loop runs only while some trail shows, and nothing is
  * drawn for somebody who asked for less motion.
  */
-import { createEffect, createSignal, For, Index, onCleanup } from 'solid-js';
+import { seededHue } from '@we/primitives/seeded-color';
+import { createEffect, onCleanup, onMount } from 'solid-js';
 
-/** How long a point stays on the trail, after the cursor has passed it. */
-const TRAIL_MS = 450;
-/** The most points one trail keeps — ~12 a second arrive, so this is well past the fade. */
-const MAX_POINTS = 24;
-
-interface Point {
-  x: number;
-  y: number;
-  t: number;
-}
+import { advance, aim, createTrail, GLOW_MS, gradientAt, LINK_PX, linksOf, nodesAt, type Trail } from './trailNetwork';
 
 export interface TrailMark {
   id: string;
@@ -29,100 +23,159 @@ export interface TrailMark {
   left: string;
   top: string;
   easeMs: number;
+  /**
+   * Whose colour the trail takes: the id a cursor seeds its hue from. Absent for this agent's own
+   * pointer, which takes the theme's accent, as the logo does.
+   */
+  person?: string;
 }
+
+/** How many colours along the gradient each trail is drawn with. */
+const STOPS = 9;
 
 const percent = (value: string): number | undefined => {
   const match = /^(-?[\d.]+)%$/.exec(value.trim());
   return match ? Number(match[1]) : undefined;
 };
 
+/**
+ * The gradient's colour at each of `STOPS`, resolved by the browser from the theme's own variables,
+ * since a canvas cannot read `var()`. The logo's stops are these, at lightness 500
+ * (`--we-gradient-accent`).
+ */
+function resolveStops(probe: HTMLElement, person: string | undefined): string[] {
+  const hue = person === undefined ? 'var(--we-color-accent-hue)' : String(seededHue(person));
+  const chroma = 'calc(min(var(--we-color-saturation) * 0.0035, 0.18) * 0.8)';
+  return Array.from({ length: STOPS }, (_, i) => {
+    probe.style.color = `oklch(var(--we-color-lightness-500) ${chroma} calc(${hue} - 25 + ${(50 * i) / (STOPS - 1)}))`;
+    return getComputedStyle(probe).color;
+  });
+}
+
+interface Entry {
+  trail: Trail;
+  stops: string[];
+  person?: string;
+}
+
 export function CursorTrails(props: { marks: () => TrailMark[] }) {
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const trails = new Map<string, { points: Point[]; easeMs: number }>();
-  const [now, setNow] = createSignal(performance.now());
+  const trails = new Map<string, Entry>();
+  let canvas!: HTMLCanvasElement;
+  let probe!: HTMLSpanElement;
+  let width = 0;
+  let height = 0;
   let frame = 0;
 
-  const tick = () => {
-    const at = performance.now();
-    for (const [id, trail] of trails) {
-      trail.points = trail.points.filter((p) => p.t > at - trail.easeMs - TRAIL_MS);
-      if (trail.points.length === 0) trails.delete(id);
+  const stopFor = (stops: string[], fresh: number) => stops[Math.round(gradientAt(fresh) * (STOPS - 1))];
+
+  function draw(now: number): void {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const ratio = globalThis.devicePixelRatio || 1;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.lineCap = 'round';
+    for (const { trail, stops } of trails.values()) {
+      // The glow, under everything: the last moment of the path, blurred.
+      ctx.save();
+      ctx.filter = 'blur(5px)';
+      for (let i = 1; i < trail.path.length; i++) {
+        const fresh = 1 - (now - trail.path[i].t) / GLOW_MS;
+        ctx.globalAlpha = 0.22 * fresh;
+        ctx.strokeStyle = stopFor(stops, fresh);
+        ctx.lineWidth = 3 + 9 * fresh;
+        ctx.beginPath();
+        ctx.moveTo(trail.path[i - 1].x, trail.path[i - 1].y);
+        ctx.lineTo(trail.path[i].x, trail.path[i].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const nodes = nodesAt(trail, now);
+      ctx.lineWidth = 0.8;
+      for (const [a, b, d] of linksOf(nodes)) {
+        const fresh = Math.min(a.fresh, b.fresh);
+        ctx.globalAlpha = fresh * (0.1 + 0.75 * (1 - d / LINK_PX));
+        ctx.strokeStyle = stopFor(stops, fresh);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      for (const node of nodes) {
+        ctx.globalAlpha = Math.min(1, 0.2 + node.fresh);
+        ctx.fillStyle = stopFor(stops, node.fresh);
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.size * (0.6 + 1.4 * node.fresh), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    setNow(at);
-    frame = trails.size ? requestAnimationFrame(tick) : 0;
+    ctx.globalAlpha = 1;
+  }
+
+  const tick = () => {
+    const now = performance.now();
+    let showing = false;
+    for (const { trail } of trails.values()) if (advance(trail, now)) showing = true;
+    draw(now);
+    frame = showing ? requestAnimationFrame(tick) : 0;
   };
 
   createEffect(() => {
+    const marks = props.marks();
     if (reduced) return;
-    const at = performance.now();
+    const now = performance.now();
     const present = new Set<string>();
-    for (const mark of props.marks()) {
+    for (const mark of marks) {
       const x = percent(mark.left);
       const y = percent(mark.top);
       if (x === undefined || y === undefined) continue;
       present.add(mark.id);
-      const trail = trails.get(mark.id) ?? { points: [], easeMs: mark.easeMs };
-      trail.easeMs = mark.easeMs;
-      const last = trail.points[trail.points.length - 1];
-      if (!last || last.x !== x || last.y !== y) trail.points.push({ x, y, t: at });
-      if (trail.points.length > MAX_POINTS) trail.points.splice(0, trail.points.length - MAX_POINTS);
-      trails.set(mark.id, trail);
+      let entry = trails.get(mark.id);
+      if (!entry || entry.person !== mark.person) {
+        entry = {
+          trail: createTrail(mark.id, mark.easeMs),
+          stops: resolveStops(probe, mark.person),
+          person: mark.person,
+        };
+        trails.set(mark.id, entry);
+      }
+      entry.trail.easeMs = mark.easeMs;
+      aim(entry.trail, (x / 100) * width, (y / 100) * height, now);
     }
-    // A peer who has gone takes their trail with them.
+    // Somebody who has gone takes their trail with them.
     for (const id of trails.keys()) if (!present.has(id)) trails.delete(id);
-    if (trails.size && !frame) frame = requestAnimationFrame(tick);
+    if (!frame) frame = requestAnimationFrame(tick);
+  });
+
+  onMount(() => {
+    const fit = () => {
+      const box = canvas.getBoundingClientRect();
+      const ratio = globalThis.devicePixelRatio || 1;
+      width = box.width;
+      height = box.height;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(canvas);
+    onCleanup(() => observer.disconnect());
   });
   onCleanup(() => cancelAnimationFrame(frame));
 
-  /** One trail's segments as drawn at `at`: each with the opacity of its age. */
-  const segments = (id: string, at: number) => {
-    const trail = trails.get(id);
-    if (!trail) return [];
-    const shown = trail.points.filter((p) => p.t <= at - trail.easeMs);
-    // Where the cursor is drawn right now: part-way from the last point shown to the next.
-    const next = trail.points.find((p) => p.t > at - trail.easeMs);
-    const last = shown[shown.length - 1];
-    if (last && next && trail.easeMs > 0) {
-      const k = Math.min(1, Math.max(0, (at - next.t) / trail.easeMs));
-      shown.push({ x: last.x + (next.x - last.x) * k, y: last.y + (next.y - last.y) * k, t: at - trail.easeMs });
-    }
-    const out: { x1: number; y1: number; x2: number; y2: number; opacity: number }[] = [];
-    for (let i = 1; i < shown.length; i++) {
-      const age = at - trail.easeMs - shown[i].t;
-      const opacity = Math.max(0, 1 - age / TRAIL_MS) * 0.45;
-      if (opacity > 0.01) out.push({ x1: shown[i - 1].x, y1: shown[i - 1].y, x2: shown[i].x, y2: shown[i].y, opacity });
-    }
-    return out;
-  };
-
   return (
-    <svg
-      data-testid="live-cursor-trails"
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      style={{ position: 'absolute', inset: '0', width: '100%', height: '100%', overflow: 'visible' }}
-      aria-hidden="true"
-    >
-      <For each={props.marks().map((m) => m.id)}>
-        {(id) => (
-          // By position, so a frame updates the lines already drawn rather than making new ones.
-          <Index each={segments(id, now())}>
-            {(segment) => (
-              <line
-                x1={segment().x1}
-                y1={segment().y1}
-                x2={segment().x2}
-                y2={segment().y2}
-                stroke="var(--we-role-text-muted)"
-                stroke-width="3"
-                stroke-linecap="round"
-                vector-effect="non-scaling-stroke"
-                opacity={segment().opacity}
-              />
-            )}
-          </Index>
-        )}
-      </For>
-    </svg>
+    <>
+      <canvas
+        ref={canvas}
+        data-testid="live-cursor-trails"
+        style={{ position: 'absolute', inset: '0', width: '100%', height: '100%' }}
+        aria-hidden="true"
+      />
+      {/* Where the theme's colours are resolved for the canvas; never seen. */}
+      <span ref={probe} style={{ display: 'none' }} aria-hidden="true" />
+    </>
   );
 }
