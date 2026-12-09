@@ -105,7 +105,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     A failed read of the `Space` record refuses too: it does not say the dataset is not a space, so
     only the directories, which are exempt, and a dataset not known as a space that holds another
     app's schema and none of WE's (`isSpaceAwaitingRecord` false: the read fails there for want of
-    the `Space` shape) are left unjudged by one. A schema check that fails refuses. A read that answers with no
+    the `Space` shape) are left unjudged by one. A schema check that fails, or no schema port, refuses. A read that answers with no
     `Space` record does not say it either: for a known space, or a joined dataset that is not another
     app's (`isSpaceAwaitingRecord`), it is the record still syncing, and it is refused as still
     arriving. A joined space may be unlisted and off screen all that time, with its content already
@@ -124,7 +124,9 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       Space.findAll(ds.handle, { where }).catch(async (error: unknown) => {
         if (isDirectory(ds)) return [];
         // Another app's dataset has no `Space` shape, so the read fails there: it is not a space.
-        if (!knownSpace(ds) && !(await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle))) return [];
+        // With no schema port nothing is confirmed foreign.
+        const schemas = session.backendPorts()?.schemas;
+        if (schemas && !knownSpace(ds) && !(await isSpaceAwaitingRecord(schemas, ds.handle))) return [];
         throw error;
       }) as Promise<Space[]>;
     let selves = await read(spaceSelfWhere(ds));

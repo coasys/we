@@ -428,6 +428,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
       refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
     });
+    // With no backend ports nothing is confirmed foreign: refused too.
+    foreign[0].mockResolvedValue(false);
+    const noSchemas = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    noSchemas.mockRestore();
     failing.mockRestore();
     foreign.forEach((spy) => spy.mockRestore());
   });
