@@ -55,7 +55,6 @@ async function boot() {
       asked.push(did);
       return persons.personOf(did);
     },
-    isBot: persons.isBot,
   };
   const { host, dispose } = compose(env, ports);
   disposers.push(() => {

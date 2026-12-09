@@ -63,7 +63,7 @@ export const knowledgeMap = (opts: KnowledgeMapOptions): SchemaNode => ({
       { when: { unresolved: true }, style: { color: 'neutral-200' } },
     ],
     edgeStyle: [{ style: { curve: 'arc', arrow: 'target' } }],
-    behaviours: ['pan-zoom', 'select', 'expand-on-double-click', { type: 'drag-node' }],
+    behaviours: ['select', 'pan-zoom', 'expand-on-double-click', { type: 'drag-node' }],
     height: '100%',
   },
 });
@@ -114,7 +114,7 @@ export const staticDiagram: SchemaNode = {
     },
     layout: { type: 'tree', options: { direction: 'right' } },
     nodeStyle: [{ style: { shape: 'rect', size: 22, color: 'accent-500' } }],
-    behaviours: ['pan-zoom', 'select'],
+    behaviours: ['select', 'pan-zoom'],
     height: '100%',
   },
 };

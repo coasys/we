@@ -15,9 +15,8 @@
  * the links that judgement accepts when a model is queried (the log position a link names, when it
  * first received the link, a revoke's `since`), and marks a reference whose author it cannot confirm
  * with an `AuthorVerdict` (`cantCheck` or `flagged`; see `Referrer`). WE's role and policy judgement
- * (`spacePolicy.ts`, `spaceRoles.ts`), at the write and at the read, takes a record's person from here
- * and does not read that verdict: it relies on the executor's filtering of queried records, and a
- * flagged reference is only drawn with a quiet mark.
+ * (`spacePolicy.ts`, `spaceRoles.ts`) does not read that verdict: it relies on the executor's filtering
+ * of queried records, and a flagged reference is only drawn with a quiet mark.
  *
  * A backend that cannot tell a person from the key that signs for them leaves the port out, and every
  * key is its own person ({@link SELF_PERSONS}). That is correct, not a fallback: there, a person *is*
@@ -36,19 +35,9 @@ export interface PersonPort {
    * Returns `null` only for an empty id.
    */
   personOf(did: string): Promise<string | null>;
-  /**
-   * Whether `did` is a bot's key — one the person's key log lists with a bot mark — rather than one of
-   * their devices. A record a bot wrote has no time its judge can trust (the bot sets its own
-   * `createdAt`), so WE judges it by the person's standing now. A bot's key stays one after it is
-   * unlinked or revoked, including to a caller that first asks then. A backend with no bots answers
-   * `false`. Rejects when the answer could not be had (a lookup that failed): that is not "no", and the
-   * caller holds the record until it can ask again.
-   */
-  isBot(did: string): Promise<boolean>;
 }
 
 /** Every key its own person: the answer for a backend that has no notion of a person beyond a key. */
 export const SELF_PERSONS: PersonPort = {
   personOf: (did) => Promise.resolve(did || null),
-  isBot: () => Promise.resolve(false),
 };

@@ -3,21 +3,19 @@
  * to them only whoever administers it may make. Part of `PolicyStore` — see `../PolicyStore.ts`.
  *
  * Read live rather than once: somebody made an admin by another member is owed the controls that come
- * with it now. What the records mean is `shared/spaceRoles.ts`; which grants count is
- * `policyHistory` (`shared/spacePolicy.ts`), so a grant its author could not make gives nobody a role.
+ * with it now. What the records mean is `shared/spaceRoles.ts`.
  *
  * Everything compares persons rather than signing keys — so a role granted to somebody covers every
  * device they speak from. Who I am is the session's one answer (`me.person`, read with `ownDids`);
  * anybody else's key goes through the backend's `PersonPort`.
  */
 import { isRecordExists, SELF_PERSONS } from '@we/backend-shared';
-import { type DatasetProxy, deriveIdentityId, Role, RoleGrant, settledIdentityDomain, storedRead } from '@we/entities';
+import { type DatasetProxy, deriveIdentityId, Role, RoleGrant, settledIdentityDomain } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import { perSpace } from '../../perSpace';
-import { policyHistory, type PolicyVersion } from '../../spacePolicy';
 import {
   ADMIN_ROLE,
   ADMIN_ROLE_RECORD,
@@ -32,55 +30,15 @@ import { deriveSlug } from '../../utils';
 import type { LiveRows } from '../space/types';
 import type { PolicyContext, PolicySession } from './context';
 
-/**
- * The grant records as the store holds them, with the links that set `revokedAt` read along: a revoke
- * is judged by whoever wrote them (see `policyHistory`).
- */
-export const STORED_GRANTS = storedRead<{ links: ['revokedAt'] }>({ links: ['revokedAt'] });
-
-/** What a `revokedAt` link's target says: the moment, from a string literal or as written. */
-const valueOfTarget = (target: string): string => {
-  const literal = /^literal:(?:\/\/)?string:/.exec(target);
-  if (!literal) return target;
-  try {
-    return decodeURIComponent(target.slice(literal[0].length));
-  } catch {
-    return target;
-  }
-};
-
-interface RevokeRow {
-  author?: string;
-  data?: { target?: string };
-  /** The executor's signature verdict; a link whose signature does not verify names nobody. */
-  proof?: { valid?: boolean };
-}
-
-/**
- * The grant records as read with {@link STORED_GRANTS}, each with its author as a person, and, for
- * each link that set `revokedAt`, who wrote it and the moment its value states (`revokedBy`, oldest
- * first), which is what `policyHistory` judges a revoke by.
- */
-export const grantRowsOf = (grants: RoleGrant[], personOf: (did: string) => Promise<string>): Promise<RoleGrantRow[]> =>
-  Promise.all(
-    grants.map(async (g) => {
-      const links = (g as { __links?: Record<string, RevokeRow[]> }).__links?.revokedAt ?? [];
-      return {
-        id: g.id,
-        role: g.role,
-        agent: g.agent,
-        author: g.author ? await personOf(g.author) : undefined,
-        createdAt: g.createdAt as RoleGrantRow['createdAt'],
-        revokedAt: g.revokedAt,
-        revokedBy: await Promise.all(
-          links.map(async (l) => ({
-            person: l.author && l.proof?.valid !== false ? await personOf(l.author) : null,
-            at: valueOfTarget(l.data?.target ?? ''),
-          })),
-        ),
-      };
-    }),
-  );
+/** The grant records as the store holds them. */
+export const grantRowsOf = (grants: RoleGrant[]): RoleGrantRow[] =>
+  grants.map((g) => ({
+    id: g.id,
+    role: g.role,
+    agent: g.agent,
+    createdAt: g.createdAt as RoleGrantRow['createdAt'],
+    revokedAt: g.revokedAt,
+  }));
 
 /**
  * Who the viewer is, as a person: the session's own answer (`me.person`, from the one read of who this
@@ -130,9 +88,7 @@ async function createRoleRecord(dataset: DatasetProxy, fields: { slug: string; n
 export async function writeAdminGrant(session: Pick<PolicySession, 'me'>, dataset: DatasetProxy) {
   const me = myPerson(session);
   if (!me) return;
-  // As stored, here and below: a write asks what the space holds, whatever is shown of it.
-  const held = storedRead({ where: { slug: ADMIN_ROLE } });
-  const existing = (await Role.findAll(dataset, held).catch(() => [])) as Role[];
+  const existing = (await Role.findAll(dataset, { where: { slug: ADMIN_ROLE } }).catch(() => [])) as Role[];
   if (!existing.length) await createRoleRecord(dataset, { ...ADMIN_ROLE_RECORD });
   await RoleGrant.create(dataset, { role: ADMIN_ROLE, agent: me });
 }
@@ -140,8 +96,6 @@ export async function writeAdminGrant(session: Pick<PolicySession, 'me'>, datase
 export interface PolicyRolesDeps extends PolicyContext {
   /** Whether this agent administers the space on screen — the store's one answer, for the role writes. */
   administersHere: Accessor<boolean>;
-  /** The space on screen's policy versions, read by the policy part: which grants count depends on them. */
-  policyVersions: Accessor<PolicyVersion[]>;
 }
 
 export function createPolicyRoles(deps: PolicyRolesDeps) {
@@ -155,15 +109,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
   /** Who made the space on screen, as a person — see `PersonPort`. */
   const [authorPerson, setAuthorPerson] = distinctSignal<string | null>(reactivity, null);
 
-  /** The space on screen's rules and role grants over time, as far as they count. */
-  const history = memo(() =>
-    policyHistory(deps.policyVersions(), {
-      roles: rolesView(roleRows(), grantRows()),
-      creator: authorPerson() ?? currentSpace()?.author ?? null,
-      history: { roles: roleRows(), grants: grantRows() },
-    }),
-  );
-  const roleViews = memo<RoleView[]>(() => rolesView(roleRows(), history().grants));
+  const roleViews = memo<RoleView[]>(() => rolesView(roleRows(), grantRows()));
   const personOf = (did: string) => personFor(session, did);
 
   reactivity.effect(() => {
@@ -183,15 +129,10 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     store: 'PolicyStore',
     what: 'the space’s roles',
     space: weSpaceOnScreen,
-    read: (dataset) =>
-      Promise.all([
-        Role.findAll(dataset),
-        // As stored: `policyHistory` judges which grants count.
-        RoleGrant.findAll(dataset, STORED_GRANTS).then((grants) => grantRowsOf(grants, personOf)),
-      ]),
+    read: (dataset) => Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]),
     apply: ([roles, grants]) => {
       applyRoles(roles);
-      setGrantRows(grants);
+      applyGrants(grants);
     },
     empty: () => {
       setRoleRows([]);
@@ -206,6 +147,11 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
   /** The space's role records, as the store holds them — from a read, or from what a watch pushed. */
   function applyRoles(roles: Role[]): void {
     setRoleRows(roles.map((r) => ({ id: r.id, slug: r.slug, name: r.name, description: r.description })));
+  }
+
+  /** The space's grants, likewise. */
+  function applyGrants(grants: RoleGrant[]): void {
+    setGrantRows(grantRowsOf(grants));
   }
 
   rolesHere.each(({ handle: dataset }) => {
@@ -234,38 +180,24 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       so its first result is the read, and a change is applied from it, the other half left as it is.
       A half is in once its watch opened, or once it was read after its watch failed to open.
     */
-    const followHalf = <T, V>(
-      query: () => LiveRows<T>,
-      read: () => Promise<T[]>,
-      map: (rows: T[]) => V | Promise<V>,
-      apply: (value: V) => void,
-    ) =>
+    const followHalf = <T>(query: () => LiveRows<T>, read: () => Promise<T[]>, apply: (rows: T[]) => void) =>
       followLive(
         reactivity,
         async (current) => {
           await installed;
           return current() ? query() : undefined;
         },
-        {
-          store: 'PolicyStore',
-          what: 'the space’s roles',
-          map,
-          apply,
-          stored: { read: async () => map(await read()) },
-          settled: half,
-        },
+        { store: 'PolicyStore', what: 'the space’s roles', apply, stored: { read }, settled: half },
       );
     followHalf(
       () => Role.query(dataset, {}) as LiveRows<Role>,
       () => Role.findAll(dataset),
-      (rows) => rows,
       applyRoles,
     );
     followHalf(
-      () => RoleGrant.query(dataset, STORED_GRANTS) as LiveRows<RoleGrant>,
-      () => RoleGrant.findAll(dataset, STORED_GRANTS),
-      (rows) => grantRowsOf(rows, personOf),
-      setGrantRows,
+      () => RoleGrant.query(dataset, {}) as LiveRows<RoleGrant>,
+      () => RoleGrant.findAll(dataset),
+      applyGrants,
     );
   });
 
@@ -288,7 +220,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     const p = administeredDataset('name its roles');
     const slug = deriveSlug(name);
     if (!slug) return;
-    if (((await Role.findAll(p, storedRead({ where: { slug } })).catch(() => [])) as Role[]).length) {
+    if (((await Role.findAll(p, { where: { slug } }).catch(() => [])) as Role[]).length) {
       toasts.error('This space already has one called that.');
       return;
     }
@@ -303,7 +235,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       ...(updates?.description !== undefined ? { description: updates.description.trim() } : {}),
     };
     if (!Object.keys(fields).length) return;
-    for (const record of (await Role.findAll(p, storedRead({ where: { slug } })).catch(() => [])) as Role[]) {
+    for (const record of (await Role.findAll(p, { where: { slug } }).catch(() => [])) as Role[]) {
       await Role.update(p, record.id, fields);
     }
     await reloadRoles();
@@ -334,8 +266,7 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     }
     // Marked rather than deleted: the policy's history is judged by who held what when. See `RoleGrant`.
     const revokedAt = new Date(platform.now()).toISOString();
-    // The grants held, as the walk judges them: a `revokedAt` nobody could rightly write ends nothing.
-    for (const grant of history().grants.filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
+    for (const grant of grantRows().filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
       await RoleGrant.update(p, grant.id, { revokedAt });
     }
     await reloadRoles();
@@ -344,7 +275,6 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
   return {
     roleRows,
     grantRows,
-    history,
     roleViews,
     rolesLoaded,
     authorPerson,
