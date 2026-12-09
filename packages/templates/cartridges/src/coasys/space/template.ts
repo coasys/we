@@ -28,6 +28,16 @@ import { callPage, spaceRoutes } from './views.ts';
  * tree, the whole width, and its close puts the tree back (`PanelLane`'s `foldEmpty`).
  */
 
+/** The call the inspected card was found in, as the card names it. */
+const FOUND_IN = 'first(local.card).extractedFrom.id ?? first(local.card).extractedFrom';
+
+/**
+ * The canvas the inspected card is on: a call's own for what was found in it, which the space's canvas
+ * draws only inside the call's node, and otherwise the space's. Read from the card rather than from the
+ * call view, whose state the panel cannot see.
+ */
+const CARD_CANVAS = { $: `local.inspectorCalls.find(c, c.id == (${FOUND_IN})).id ?? (${CANVAS.$})` };
+
 /** Put the inspector away: nothing chosen, and its panel closed. */
 const CLOSE_INSPECTOR = [
   { $invoke: 'navigation.setParam', args: ['card', ''] },
@@ -88,12 +98,25 @@ export const coasysSpace: TemplateSchema & { id: string } = {
               empty: 'Choose something in the tree, or on the canvas, to look inside it.',
               close: CLOSE_INSPECTOR,
               workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
-              // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
-              deleteRecords: canvasDelete(CANVAS),
+              // The delete of the canvas the card is on, so its undo forgets the card (the tree view's own
+              // undo is the page's).
+              deleteRecords: canvasDelete(CARD_CANVAS),
             });
-            // The landmarks bound in the panel's own scope, so that delete can name the canvas; only the
-            // canvas pane bound them, and from here the key read as `canvas:` with no canvas.
-            return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
+            /*
+              What that delete reads, bound in the panel's own scope: the landmarks, which only the canvas
+              pane bound, so that from here the key read as `canvas:` with no canvas; the space's calls; and
+              where the card was found, which a class declaring no such relation answers only when asked.
+            */
+            const card = panel.$queries!.card;
+            return {
+              ...panel,
+              $queries: {
+                ...panel.$queries,
+                ...landmarksQuery(),
+                inspectorCalls: { entity: 'CollectionBlock', where: { kind: 'call' }, select: ['title'] },
+                card: { ...card, include: { ...card.include, extractedFrom: { select: ['id'] } } },
+              },
+            };
           })(),
         ),
         title: 'Inspector',

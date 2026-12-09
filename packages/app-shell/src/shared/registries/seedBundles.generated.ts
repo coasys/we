@@ -3800,7 +3800,11 @@ export const seedBundles: Bundle[] = [
                         entity: { $: 'navigation.params.cardType' },
                         where: { id: { $: 'navigation.params.card' } },
                         limit: 1,
-                        include: { signals: true, $replies: { from: 'thread', count: true, where: { kind: 'reply' } } },
+                        include: {
+                          signals: true,
+                          $replies: { from: 'thread', count: true, where: { kind: 'reply' } },
+                          extractedFrom: { select: ['id'] },
+                        },
                         when: { $: 'navigation.params.card' },
                       },
                       relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } },
@@ -3842,6 +3846,7 @@ export const seedBundles: Bundle[] = [
                       },
                       signalTypes: { entity: 'SignalType', subscribe: true },
                       spaceLandmarks: { entity: 'SpaceLandmark' },
+                      inspectorCalls: { entity: 'CollectionBlock', where: { kind: 'call' }, select: ['title'] },
                     },
                     children: [
                       {
@@ -3937,7 +3942,7 @@ export const seedBundles: Bundle[] = [
                                                 $: '{ records: [{ recordId: navigation.params.card, recordType: navigation.params.cardType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                               },
                                               {
-                                                $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
+                                                $: "{ history: 'canvas:' + (local.inspectorCalls.find(c, c.id == (first(local.card).extractedFrom.id ?? first(local.card).extractedFrom)).id ?? (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')), label: 'delete' }",
                                               },
                                             ],
                                           },

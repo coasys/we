@@ -848,6 +848,33 @@ describe('the Coasys cartridge', () => {
         expect(view().onDeleteSelection[0].$if.then.$invoke).toBe('ops.core.deleteRecords');
       });
 
+      // A delete forgets the undo of the canvas the card is on: left behind, "undo move card" would
+      // move the placement of a card nobody can see.
+      it('forgets the undo of the canvas a card is on when the inspector deletes it', () => {
+        const panels = coasysSpace.meta.panels as { id: string; node?: SchemaNode }[];
+        const inspector = panels.find((p) => p.id === INSPECTOR_PANEL)!.node!;
+        const asking = findNode(inspector, (n) => !!(n as SchemaNode).$queries?.card) as SchemaNode;
+        const queries = asking.$queries as Props;
+        const button = findNode(inspector, (n) => (n.props as Props | undefined)?.label === 'Delete this record')!;
+        const underKey = (card: Record<string, unknown>) =>
+          onFeed(closed, {
+            local: { card: [card], inspectorCalls: [{ id: 'call-1' }], spaceLandmarks: feedCanvas },
+          })((button.props as Props).onClick.args[1]);
+        const onCallCanvas = onFeed({ at: '', id: 'call-1' })(view().onDeleteSelection[0].$if.then.args[1]);
+
+        // Found in a call, so on that call's canvas — with its view open or not.
+        expect(underKey({ extractedFrom: { id: 'call-1' } })).toEqual(onCallCanvas);
+        expect(underKey({ extractedFrom: 'call-1' })).toEqual(onCallCanvas);
+        // Made by hand, or found in what was typed into the Feed: a card of the Feed canvas.
+        const onSpaceCanvas = { history: 'canvas:space-canvas', label: 'delete' };
+        expect(underKey({})).toEqual(onSpaceCanvas);
+        expect(underKey({ extractedFrom: { id: 'space-root' } })).toEqual(onSpaceCanvas);
+
+        // What the key is read from is asked for.
+        expect(queries.card.include.extractedFrom).toEqual({ select: ['id'] });
+        expect(queries.inspectorCalls).toMatchObject({ entity: 'CollectionBlock', where: { kind: 'call' } });
+      });
+
       // Page and Canvas swap the whole pane, and the call somebody opened is theirs to find again.
       it('stays open across a switch of mode', () => {
         expect((canvasPane.$localState as Record<string, { persist?: string }>).callView.persist).toBe(
