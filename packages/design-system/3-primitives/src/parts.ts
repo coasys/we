@@ -47,6 +47,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-location-picker': ['base', 'popover', 'map-container', 'footer'],
   'we-markdown': ['base'],
   'we-menu': ['base'],
+  'we-network-field': ['base'],
   'we-menu-group': ['base', 'summary', 'title', 'content'],
   'we-menu-item': ['base'],
   'we-modal': ['backdrop', 'base', 'content', 'close-button'],

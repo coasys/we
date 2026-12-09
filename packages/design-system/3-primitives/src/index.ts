@@ -31,6 +31,7 @@ import './primitives/menu';
 import './primitives/menu-group';
 import './primitives/menu-item';
 import './primitives/modal';
+import './primitives/network-field';
 import './primitives/number-input';
 import './primitives/pagination';
 import './primitives/popover';

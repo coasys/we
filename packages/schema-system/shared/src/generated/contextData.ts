@@ -418,6 +418,12 @@ export const contextData: ContextData = {
       ],
     },
     {
+      tagName: 'we-network-field',
+      className: 'NetworkField',
+      superclass: 'DesignSystemElement',
+      ownProps: [{ name: 'pulse', type: 'boolean', optional: false, default: 'false' }],
+    },
+    {
       tagName: 'we-number',
       className: 'WeNumber',
       description: 'Displays a number, optionally abbreviated (1 200 → 1.2K, 1 500 000 → 1.5M).',
