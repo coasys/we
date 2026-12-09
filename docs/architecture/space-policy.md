@@ -75,7 +75,9 @@ refuses the write as `unreadable`, since no roles would leave the space with no 
 creator's word. So does a dataset whose own `Space` record cannot be read: a failed read does not say
 it is not a space, and a space just joined may not be listed yet. Only the global discovery space and
 the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
-cannot be read.
+cannot be read. Nor is another app's dataset that is not known as a space: it holds its own schema
+and none of WE's (`isSpaceAwaitingRecord`), so the read fails there for want of the `Space` shape.
+A schema check that fails refuses.
 
 Nor does a read that answers with no `Space` record say it. For a space this agent already holds, or
 a joined dataset, the record has not synced yet: the space is **still arriving**, so writes are
