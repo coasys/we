@@ -1,11 +1,13 @@
 /**
  * Where each in-call control is allowed to appear — across everything this build ships, not one module.
  *
- * Josh's round on #487 named three homes, each of them the only one:
+ * Josh's round on #487 named the homes, each of them the only one. Sharing your pointer has since
+ * moved, because cursors are now on from arrival and the way to stop them must show outside a call:
  *
- * - **Sharing your pointer and taking the wheel** are lines in the call bar's More menu, which the
- *   live module reaches through the call's `call-menu` anchor. Nowhere else — not the bar's row, not
- *   another anchor, not the module rail.
+ * - **Sharing your pointer** is a switch on the module rail, in a call or out of one. Nowhere else —
+ *   not the bar's row, not its More menu.
+ * - **Taking the wheel** is a line in the call bar's More menu, which the live module reaches through
+ *   the call's `call-menu` anchor. Nowhere else — not the bar's row, not another anchor, not the rail.
  * - **The route a call takes and its quality** are words in Call settings. The bar once carried a
  *   broadcast glyph and a quality toggle beside the gear; nothing outside the popover may again.
  * - **Fake participants** exist only behind the Test people switch: with it off the section is
@@ -53,24 +55,31 @@ const shippedTrees = (): [string, unknown][] => [
 describe('sharing your pointer and taking the wheel', () => {
   const POINTER_OR_WHEEL = /toggleCursors|toggleWheel|takeWheel|Share your pointer|Take the wheel/;
 
-  it('is offered by no rail launcher, from any module', () => {
-    for (const module of modules) {
-      for (const launcher of module.contributes?.launchers ?? []) {
-        expect(
-          JSON.stringify(launcher),
-          `${module.manifest.id} launcher ${launcher.key} offers the pointer or the wheel`,
-        ).not.toMatch(POINTER_OR_WHEEL);
-      }
-    }
+  const POINTER = /toggleCursors|Share your pointer/;
+  const WHEEL = /toggleWheel|takeWheel|Take the wheel/;
+
+  it('offers the pointer from one rail launcher, and the wheel from none', () => {
+    const homes = modules.flatMap((module) =>
+      (module.contributes?.launchers ?? []).flatMap((launcher) => {
+        const json = JSON.stringify(launcher);
+        expect(json, `${module.manifest.id} launcher ${launcher.key} offers the wheel`).not.toMatch(WHEEL);
+        return POINTER.test(json) ? [`${module.manifest.id} → ${launcher.key}`] : [];
+      }),
+    );
+    expect(homes).toEqual(['live → cursors']);
   });
 
-  it('reaches a call only through the More menu’s anchor', () => {
+  it('reaches a call only through the More menu’s anchor, and only with the wheel', () => {
     const homes = modules.flatMap((module) =>
       (module.contributes?.slots ?? [])
         .filter((slot) => POINTER_OR_WHEEL.test(JSON.stringify(slot.node)))
         .map((slot) => `${module.manifest.id} → ${slot.anchor}`),
     );
-    expect(homes).toEqual(['live → call-menu', 'live → call-menu']);
+    expect(homes).toEqual(['live → call-menu']);
+    const slot = modules
+      .flatMap((module) => module.contributes?.slots ?? [])
+      .find((entry) => WHEEL.test(JSON.stringify(entry.node)));
+    expect(JSON.stringify(slot?.node)).not.toMatch(POINTER);
   });
 
   it('is in no panel, and placed by no template, view or bundle', () => {

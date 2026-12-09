@@ -5100,14 +5100,17 @@ export const contextData: ContextData = {
       ],
       parts: [{ name: 'cursorToggle' }, { name: 'wheelButton' }, { name: 'driverStrip' }],
       panels: [],
-      launchers: [{ key: 'live:follow', label: 'Follow the driver' }],
+      launchers: [
+        { key: 'live:cursors', label: 'Share your pointer' },
+        { key: 'live:follow', label: 'Follow the driver' },
+      ],
       settings: [
         {
           key: 'cursors',
           label: 'Live cursors',
-          description: 'Let people here see each other’s pointers.',
+          description: 'Let people here see each other’s pointers. On when you arrive in a space.',
           type: 'boolean',
-          levels: ['deployment', 'space', 'agent-in-space'],
+          levels: ['deployment', 'agent', 'space', 'agent-in-space'],
         },
         {
           key: 'driving',

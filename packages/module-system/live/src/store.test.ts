@@ -35,6 +35,12 @@ function setup(
     reportsResults?: boolean;
     /** Collect the store's effects rather than running each once, so a test can re-fire them. */
     effects?: (() => void)[];
+    /**
+     * Leave cursors as arriving leaves them: on. Without it the store starts as if the person had
+     * switched them off by hand, with what that sent forgotten, which is the state most tests here are
+     * about: they switch cursors on and look at what follows.
+     */
+    startOn?: boolean;
   } = {},
 ) {
   const wire = fakeEphemeral({ self: ME });
@@ -77,6 +83,12 @@ function setup(
   });
 
   const store = buildStore(liveModule, deps) as unknown as LiveStore;
+  if (!options.startOn && store.cursorsOn()) {
+    store.toggleCursors();
+    wire.sent().length = 0;
+    presence.published.length = 0;
+    presence.cleared.length = 0;
+  }
   return { store, wire, presence, view, notified, identities };
 }
 
@@ -212,6 +224,39 @@ describe('what a fresh store leaves running', () => {
     view.move(WORLD);
     expect(started).toEqual([]);
     spy.mockRestore();
+  });
+});
+
+describe('arriving in a space', () => {
+  /*
+    Cursors start on: who is here already shows in the space's people, so a pointer tells them little
+    more, and a feature nobody knows to switch on is never seen. The rail's switch says so and stops it.
+  */
+  it('switches cursors on, and tells the people here', () => {
+    const { store, presence } = setup({ startOn: true });
+    expect(store.cursorsOn()).toBe(true);
+    expect(presence.published).toContainEqual({ type: 'live', cursors: true });
+  });
+
+  it('leaves them off where the space or the person has switched them off', () => {
+    const { store, presence } = setup({ startOn: true, settings: { cursors: false } });
+    expect(store.cursorsOn()).toBe(false);
+    expect(presence.published).toEqual([]);
+  });
+
+  it('stops at once when the switch-off arrives after them', () => {
+    // Settings are read after the space is, so "allowed until told otherwise" is the order of events.
+    const effects: (() => void)[] = [];
+    const settings: Record<string, boolean> = {};
+    const { store, presence, wire } = setup({ startOn: true, effects, settings });
+    expect(store.cursorsOn()).toBe(true);
+
+    settings.cursors = false;
+    for (const fn of effects) fn();
+
+    expect(store.cursorsOn()).toBe(false);
+    expect(presence.cleared).toContainEqual({ type: 'live', id: undefined });
+    expect(published(wire).at(-1)).toMatchObject({ kind: 'cursor', at: null });
   });
 });
 
@@ -546,14 +591,15 @@ describe('the wheel', () => {
 
 describe('when the call ends', () => {
   /*
-    The switches for sharing the pointer and taking the wheel live in the call's More menu, which is
-    gone once the call is. Left on past it, neither could be turned off from anywhere.
+    The switch for taking the wheel lives in the call's More menu, which is gone once the call is. Left
+    on past it, the wheel could not be released from anywhere. Cursors are not the call's: their switch
+    is on the rail, and they stay as they were.
   */
   const joinCall = (presence: ReturnType<typeof fakePresence>) => presence.publish(ME, { type: 'call', id: 'call:1' });
 
-  it('stops sharing the pointer and gives up the wheel, since nothing left on screen could', () => {
+  it('gives up the wheel, since nothing left on screen could, and leaves cursors on', () => {
     const effects: (() => void)[] = [];
-    const { store, presence, wire } = setup({ effects });
+    const { store, presence } = setup({ effects });
     joinCall(presence);
     for (const fn of effects) fn();
     store.toggleCursors();
@@ -564,11 +610,10 @@ describe('when the call ends', () => {
     presence.kernel.clearActivity('call', 'call:1');
     for (const fn of effects) fn();
 
-    expect(store.cursorsOn()).toBe(false);
+    expect(store.cursorsOn()).toBe(true);
     expect(store.driving()).toBe(false);
-    expect(presence.cleared).toContainEqual({ type: 'live', id: undefined });
     expect(presence.cleared).toContainEqual({ type: 'driving', id: undefined });
-    expect(published(wire).at(-1)).toMatchObject({ kind: 'cursor', at: null });
+    expect(presence.cleared).not.toContainEqual({ type: 'live', id: undefined });
   });
 
   it('leaves them alone where there never was a call to end', () => {

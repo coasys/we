@@ -81,6 +81,11 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   /** This agent's own switch, per session. Never persisted — see `toggleCursors`. */
   const [cursorsOn, setCursorsOn] = signal(false);
   /**
+   * The person switched cursors off this session. Cursors start on in each space they arrive in (see
+   * `startCursors`) unless they have said "not now", which then holds until they switch them back on.
+   */
+  let offByHand = false;
+  /**
    * Bumped whenever a peer's cursor moves or expires, so the marks are re-read.
    *
    * `deps.signal`'s setter takes a **value**, not an updater — it is the smallest shape every framework
@@ -354,6 +359,21 @@ export function createLiveStore(deps: ModuleStoreDeps) {
       stopResults();
       scope.dispose();
     };
+    startCursors();
+  }
+
+  /**
+   * Cursors on, on arriving in a space: who is here already shows in the space's people, so a pointer
+   * tells them little more, and a feature nobody knows to switch on is never seen. The rail's switch
+   * says that it is on and turns it off. Not where the space or the person has switched cursors off,
+   * and not after the person turned them off this session.
+   */
+  function startCursors(): void {
+    if (offByHand || !cursorsAllowed()) return;
+    if (!cursorsOn()) setCursorsOn(true);
+    // Announced in each space arrived in, even where they were already on in the last one: it is what
+    // tells the people here to start publishing theirs.
+    setActivity({ type: 'live', cursors: true });
   }
 
   /**
@@ -701,6 +721,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     }
     ensureAttached();
     const next = !cursorsOn();
+    offByHand = !next;
     setCursorsOn(next);
     setProblem('');
     if (next) {
@@ -710,7 +731,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     }
   };
 
-  /** The off half of `toggleCursors`, also taken when the call ends. */
+  /** The off half of `toggleCursors`, also taken when the space switches cursors off. */
   function stopCursors(): void {
     setCursorsOn(false);
     presence?.clearActivity('live');
@@ -887,10 +908,10 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   });
 
   /*
-    The call ends, and sharing the pointer and holding the wheel end with it. Both switches live in the
-    call's More menu, which goes with the call — left on, nothing on screen could turn them off again.
-    Only on the way out of a call: a store that never saw one leaves them as they are. Following is
-    untouched, since the rail still offers it.
+    The call ends, and holding the wheel ends with it: its switch lives in the call's More menu, which
+    goes with the call — left on, nothing on screen could release it. Only on the way out of a call: a
+    store that never saw one leaves it as it is. Cursors are untouched, since they are not the call's
+    (their switch is on the rail), and so is following, which the rail offers too.
   */
   let wasInCall = false;
   effect?.(() => {
@@ -898,8 +919,16 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     const ended = wasInCall && !inCallNow;
     wasInCall = inCallNow;
     if (!ended) return;
-    if (cursorsOn()) stopCursors();
     if (driving()) releaseWheel();
+  });
+
+  /*
+    A space or a person that switches cursors off is obeyed at once, including when the setting arrives
+    after cursors started on: settings are read after the space is, so "allowed until told otherwise"
+    is the order things happen in, and this is what makes it safe.
+  */
+  effect?.(() => {
+    if (!cursorsAllowed() && cursorsOn()) stopCursors();
   });
 
   onDispose?.(() => {

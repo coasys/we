@@ -52,14 +52,15 @@ const slots = () => liveModule.contributes?.slots ?? [];
 const into = (anchor: string) => slots().filter((slot) => slot.anchor === anchor);
 
 describe('what this module puts in the call bar', () => {
-  it('puts the pointer switch and the wheel behind the More menu, as menu items', () => {
+  it('puts the wheel behind the More menu, as a menu item', () => {
     /*
-      They are the less-used actions the bar now keeps out of the row — "share your pointer" and the
-      wheel — so they go where the call module opened for them: `call-menu`, the region inside its
-      More menu. Contributed as `we-menu-item`s rather than buttons, which is what a menu can hold.
+      A less-used action the bar keeps out of the row, so it goes where the call module opened for it:
+      `call-menu`, the region inside its More menu. Contributed as a `we-menu-item` rather than a button,
+      which is what a menu can hold.
     */
     const items = into('call-menu');
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(1);
+    expect(JSON.stringify(items[0].node)).toMatch(/toggleWheel/);
     for (const { node } of items) {
       expect(walk(node).some((child) => child.type === 'we-menu-item')).toBe(true);
     }
@@ -106,38 +107,41 @@ describe('what this module puts in the call bar', () => {
     expect(lineage(node, number)?.some((step) => step.type === 'we-tooltip')).toBe(false);
   });
 
-  it('names the counter with the same glyph as the pointer line in the menu', () => {
+  it('names the counter with the same glyph as the pointer switch on the rail', () => {
     /*
-      The identical `−  N  +` next to it is what makes this necessary, and matching the More menu's
-      "Share your pointer" line is what makes the two readable as the same feature rather than as two
+      The identical `−  N  +` next to it is what makes this necessary, and matching the rail's
+      "Share your pointer" switch is what makes the two readable as the same feature rather than as two
       unrelated dev toys.
     */
-    const line = walk(into('call-menu')[0].node).find((node) => node.type === 'we-icon');
+    const launcher = (liveModule.contributes?.launchers ?? []).find((entry) => entry.key === 'cursors');
     const glyph = walk(into('call-dev')[0].node).find(
       (node) => node.type === 'we-icon' && props(node).name !== 'minus' && props(node).name !== 'plus',
     );
-    expect(props(glyph).name).toBe(props(line).name);
+    expect(props(glyph).name).toBe(launcher?.icon);
   });
 });
 
 /**
- * Sharing your pointer and taking the wheel live in one place: the call bar's More menu (Josh, #487).
- *
- * They were also rail launchers, so the same two controls showed twice on screen during a call. The
- * rail keeps "Follow the driver", which is a different act and has no other home outside a call.
+ * Sharing your pointer is a rail switch, in or out of a call: cursors are on when you arrive, so the
+ * way to stop them has to be on screen whenever they are. Taking the wheel only means something during
+ * a call, so it stays in the call's More menu. Each has one home, so neither shows twice.
  */
-describe('one home for the pointer and the wheel', () => {
-  it('offers neither as a rail launcher', () => {
+describe('one home each for the pointer and the wheel', () => {
+  it('offers the pointer switch on the rail, before following the driver', () => {
     const keys = (liveModule.contributes?.launchers ?? []).map((launcher) => launcher.key);
-    expect(keys).not.toContain('cursors');
+    expect(keys.indexOf('cursors')).toBeGreaterThanOrEqual(0);
+    expect(keys.indexOf('cursors')).toBeLessThan(keys.indexOf('follow'));
     expect(keys).not.toContain('wheel');
-    expect(JSON.stringify(liveModule.contributes?.launchers ?? [])).not.toMatch(/Share your pointer|Take the wheel/);
   });
 
-  it('contributes both only to the More menu anchor', () => {
-    const anchors = (liveModule.contributes?.slots ?? [])
-      .filter((slot) => /toggleCursors|toggleWheel/.test(JSON.stringify(slot.node)))
+  it('contributes the pointer switch nowhere else, and the wheel only to the More menu', () => {
+    const cursors = (liveModule.contributes?.slots ?? []).filter((slot) =>
+      /toggleCursors/.test(JSON.stringify(slot.node)),
+    );
+    expect(cursors).toEqual([]);
+    const wheel = (liveModule.contributes?.slots ?? [])
+      .filter((slot) => /toggleWheel/.test(JSON.stringify(slot.node)))
       .map((slot) => slot.anchor);
-    expect(anchors).toEqual(['call-menu', 'call-menu']);
+    expect(wheel).toEqual(['call-menu']);
   });
 });

@@ -268,7 +268,7 @@ Needs: kernels presence, ephemeral, view.
   - toggleWheel — Take the wheel, or give it up — whichever this press means.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
-- Settings: `cursors` (boolean; deployment, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving
+- Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving
 - Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s

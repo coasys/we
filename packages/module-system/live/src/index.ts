@@ -32,15 +32,7 @@
 import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module-shared';
 
 import { devCursorsAvailable } from './devCursors';
-import {
-  cursorMenuItem,
-  cursorToggle,
-  driverStrip,
-  fakeCursorControls,
-  problemStrip,
-  wheelButton,
-  wheelMenuItem,
-} from './Live.schema';
+import { cursorToggle, driverStrip, fakeCursorControls, problemStrip, wheelButton, wheelMenuItem } from './Live.schema';
 import { createLiveStore } from './store';
 
 export { CURSOR_TTL_MS, cursorIntervalMs, LIVE_PROTOCOL_VERSION, parseLiveMessage, VIEW_REPEAT_MS } from './protocol';
@@ -106,13 +98,12 @@ export const liveModule: ModuleDefinition = defineModule({
      */
     slots: [
       /*
-        Lines in the bar's More menu rather than squares in its row — `call-menu`, not
-        `call-controls`. Sharing a pointer and taking the wheel are set-and-leave controls, which is
-        the split the call module draws between the two anchors, and a menu can only hold what a
-        menu holds: `we-menu-item`s, contributed as such rather than asking the call to translate a
-        button it cannot read.
+        A line in the bar's More menu rather than a square in its row — `call-menu`, not
+        `call-controls`. Taking the wheel is a set-and-leave control, which is the split the call
+        module draws between the two anchors, and a menu can only hold what a menu holds:
+        `we-menu-item`s, contributed as such rather than asking the call to translate a button it
+        cannot read. Sharing your pointer is on the rail instead (below).
       */
-      { anchor: 'call-menu', node: cursorMenuItem, order: 20 },
       { anchor: 'call-menu', node: wheelMenuItem, order: 21 },
       { anchor: 'call-status', node: driverStrip, order: 10 },
       { anchor: 'call-status', node: problemStrip, order: 11 },
@@ -131,13 +122,27 @@ export const liveModule: ModuleDefinition = defineModule({
     ],
 
     /**
-     * The rail keeps one live button: following whoever is driving.
+     * The rail's live buttons: sharing your pointer, and following whoever is driving.
      *
-     * Sharing your pointer and taking the wheel were rail launchers too, and so showed twice on screen
-     * during a call — on the rail and in the bar's More menu. They have one home now, the menu (see the
-     * `call-menu` slots above), which also means they are reached only while a call is running.
+     * Sharing your pointer lives here rather than in the call bar's More menu, because cursors are on
+     * whenever somebody is in a space, call or not: a switch only a call shows could not be reached the
+     * rest of the time. It is in one place, so it still shows once during a call. Taking the wheel
+     * stays in the More menu, since leading other people's screens is something done in a call.
      */
     launchers: [
+      /*
+        On by default (see the `cursors` setting), so this is mostly the way to say "not now", and it
+        shows whether your pointer is being seen: that is what keeps on-by-default honest.
+      */
+      {
+        key: 'cursors',
+        icon: 'cursor-click',
+        label: 'Share your pointer',
+        activeLabel: 'Stop sharing your pointer',
+        action: 'toggleCursors',
+        activeWhen: 'cursorsOn',
+        availableWhen: 'canShareCursors',
+      },
       /*
         Somebody else is driving, so what is on offer is following them.
 
@@ -174,7 +179,7 @@ export const liveModule: ModuleDefinition = defineModule({
       {
         key: 'cursors',
         label: 'Live cursors',
-        description: 'Let people here see each other’s pointers.',
+        description: 'Let people here see each other’s pointers. On when you arrive in a space.',
         type: 'boolean',
         default: true,
         /*
@@ -185,7 +190,8 @@ export const liveModule: ModuleDefinition = defineModule({
           with them is not overridable by the community.
         */
         resolution: 'restrict',
-        levels: ['deployment', 'space', 'agent-in-space'],
+        // `agent` too: a person who wants nothing to do with them says so once, not in every space.
+        levels: ['deployment', 'agent', 'space', 'agent-in-space'],
       },
       {
         key: 'driving',
