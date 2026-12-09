@@ -567,11 +567,12 @@ const rendererDir = () => (app.isPackaged ? join(process.resourcesPath, 'app', '
 let custodySupervisor = null;
 const custody = () => custodySupervisor?.current() ?? null;
 
-/** The `we-custody` binary: beside the executor when packaged, the crate's release build otherwise. */
+/**
+ * The `ad4m-custody` binary: beside the executor when packaged, the one `scripts/build-custody.mjs`
+ * left in `.custody/` otherwise.
+ */
 const custodyBinary = () =>
-  app.isPackaged
-    ? join(process.resourcesPath, 'we-custody')
-    : join(__dirname, '..', '..', '..', 'crates', 'custody', 'target', 'release', 'we-custody');
+  app.isPackaged ? join(process.resourcesPath, 'ad4m-custody') : join(__dirname, '..', '.custody', 'ad4m-custody');
 
 /** Starts the sidecar against the executor on `port`, whose custody channel admits `credential`. */
 function startCustodyFor(port, credential) {
@@ -581,7 +582,7 @@ function startCustodyFor(port, credential) {
     console.error(
       '[main] No custody sidecar at',
       binary,
-      '— identity is off. Build it: cargo build --release in crates/custody',
+      '— identity is off. Build it: node scripts/build-custody.mjs in apps/we-electron',
     );
     return;
   }

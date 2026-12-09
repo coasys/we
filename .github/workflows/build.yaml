@@ -326,15 +326,15 @@ jobs:
       #
       # Formatting is a property of the source text, not of a dependency graph, so it needs neither.
       # This also keeps the check honest about its own scope — it is exactly the tracked `.rs` files of
-      # the Tauri app, `build.rs` included, and of `crates/` (the custody crate both desktop apps
-      # use), and never the gitignored `src/generated/` output.
+      # the Tauri app, `build.rs` included, and of the phone app's Rust library (`apps/we-mobile/rust`),
+      # and never the gitignored `src/generated/` output.
       #
       # The file list comes from git rather than a glob so it cannot silently pick up `target/` or
       # generated sources, and the count is asserted because an empty list would make this pass
       # vacuously — the failure mode a formatting gate is most likely to have.
       - name: Check formatting
         run: |
-          FILES="$(git ls-files -- apps/we-tauri/src-tauri crates | grep '\.rs$')"
+          FILES="$(git ls-files -- apps/we-tauri/src-tauri apps/we-mobile/rust | grep '\.rs$')"
           COUNT="$(printf '%s\n' "$FILES" | grep -c . || true)"
           if [ "$COUNT" -lt 1 ]; then
             echo "::error::no Rust sources found to format-check"
@@ -343,122 +343,9 @@ jobs:
           echo "Checking $COUNT files"
           printf '%s\n' "$FILES" | xargs rustfmt --check --edition 2021
 
-  # The custody crate (`crates/custody`): the person's master key and the identity flows, which the
-  # desktop app ships as a sidecar. Unlike the Tauri app above, it resolves on its own — it names
-  # ad4m by git commit, not by a sibling checkout — so it is built and tested here, on both
-  # platforms it ships on: a crate that only the release workflow compiled had its tests run nowhere,
-  # and its macOS build never.
-  #
-  # The tests that need an executor or a real keychain skip themselves unless asked (`CUSTODY_LIVE`,
-  # `CUSTODY_SECRET_SERVICE`); the Secret Service ones are asked for on Linux, in a D-Bus session and
-  # keyring of their own. `tests/boundary.rs` checks the crate builds against the ad4m commit
-  # `package.json` pins, so a bump that moves one without the other fails here.
-  custody:
-    name: Custody crate (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: crates/custody
-    steps:
-      - uses: actions/checkout@v7
-
-      # rustup reads the channel from the crate's `rust-toolchain.toml`.
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-
-      - name: Restore the cargo cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            crates/custody/target
-          key: custody-${{ runner.os }}-${{ hashFiles('crates/custody/Cargo.lock', 'crates/custody/rust-toolchain.toml') }}
-          restore-keys: custody-${{ runner.os }}-
-
-      - name: Test
-        run: cargo test --locked
-
-      - name: Test against a real Secret Service
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update >/dev/null
-          sudo apt-get install -y --no-install-recommends gnome-keyring dbus-daemon libglib2.0-bin >/dev/null
-          export XDG_RUNTIME_DIR="$(mktemp -d)"
-          # The daemon forks and returns before it owns org.freedesktop.secrets, so a test that
-          # connected at once met a bus name without an owner (zbus NoReply, we#610). Wait for the
-          # name to have an owner, and fail with the daemon's own output when it never does.
-          dbus-run-session -- sh -c 'K=$(mktemp -d);
-            printf secret | HOME=$K XDG_DATA_HOME=$K gnome-keyring-daemon --unlock --components=secrets >"$K/daemon.log" 2>&1 &&
-            gdbus wait --session --timeout 30 org.freedesktop.secrets ||
-              { echo "Secret Service never appeared"; cat "$K/daemon.log"; exit 1; };
-            CUSTODY_SECRET_SERVICE=1 cargo test --locked --test secret_service --test secret_service_wipe'
-
-      # The release build the Electron package ships, so a failure shows here rather than at a tag.
-      - name: Build the sidecar
-        run: cargo build --release --locked --bin we-custody
-
-      - name: Save the cargo cache
-        if: github.ref == 'refs/heads/dev'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            crates/custody/target
-          key: custody-${{ runner.os }}-${{ hashFiles('crates/custody/Cargo.lock', 'crates/custody/rust-toolchain.toml') }}
-
-  # The identity steps (`crates/identity-steps`): making, restoring and replacing the master key
-  # from the 12 words, which the custody crate above and the phone's crate (`phone-app.yaml`) both
-  # run. Each of those builds it as a path dependency, under its own lockfile; this checks the crate
-  # by its own, with its lints, and `tests/boundary.rs` checks the three crates name one ad4m commit.
-  identity-steps:
-    name: Identity steps crate
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: crates/identity-steps
-    steps:
-      - uses: actions/checkout@v7
-
-      # rustup reads the channel from the crate's `rust-toolchain.toml`.
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-
-      - name: Restore the cargo cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            crates/identity-steps/target
-          key: identity-steps-${{ runner.os }}-${{ hashFiles('crates/identity-steps/Cargo.lock', 'crates/identity-steps/rust-toolchain.toml') }}
-          restore-keys: identity-steps-${{ runner.os }}-
-
-      - name: Lint
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-
-      - name: Test
-        run: cargo test --locked
-
-      - name: Build
-        run: cargo build --locked
-
-      - name: Save the cargo cache
-        if: github.ref == 'refs/heads/dev'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            crates/identity-steps/target
-          key: identity-steps-${{ runner.os }}-${{ hashFiles('crates/identity-steps/Cargo.lock', 'crates/identity-steps/rust-toolchain.toml') }}
+  # The custody crates (`ad4m-custody`, `ad4m-identity-steps`, `ad4m-phone-custody`) live in the ad4m
+  # repository, and their tests run in ad4m's CI. WE builds them from the commit it pins: the
+  # Electron package (`apps/we-electron/scripts/build-custody.mjs`), the Tauri app and the phone app.
 
   schemas:
     name: Validate schemas

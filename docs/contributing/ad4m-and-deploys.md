@@ -177,8 +177,11 @@ PR instead, as above: the feature and the ad4m it depends on are one change.
 
 It rewrites the root `pnpm.overrides` (and nothing else), runs `pnpm install`, writes a snapshot's
 integrity into the lockfile, and prints the ad4m commits since the old pin for the PR description.
-It moves the Rust crates (`crates/custody`, `identity-steps`, `phone-custody`) to the same commit,
-and updates all their lockfiles while any manifest or lockfile is behind it.
+It moves the Rust manifests that take ad4m's crates (`ad4m-custody` for the Tauri app, `ad4m-phone-custody` for the
+phone app, in `apps/we-tauri/src-tauri/Cargo.toml.template` and `apps/we-mobile/rust/Cargo.toml`) to the same commit,
+and updates the phone crate's lockfile while its manifest or lockfile is behind it. Electron has no manifest:
+`apps/we-electron/scripts/build-custody.mjs` builds `ad4m-custody` from the pinned commit into
+`~/.cache/we/ad4m-custody/<commit>/` (set `AD4M_CHECKOUT` to build from a local ad4m checkout instead).
 The bot runs it with `--if-newer` (a target it cannot move to yet ends the run quietly),
 `--lockfile-only` (updates `pnpm-lock.yaml` without installing) and `--pr-body <file>`.
 
@@ -294,7 +297,7 @@ The pinned one is the executor ad4m's CI built for that commit (the same files a
 a cache outside the repositories, one directory per commit:
 `~/.cache/we/ad4m-executor/<commit>/ad4m-executor` (under `$XDG_CACHE_HOME` when that is set).
 A version pin's commit is its npm `gitHead`. With npm out of reach, the resolver runs the commit
-that `crates/custody/Cargo.toml` names, which `pnpm bump:ad4m` writes with every pin, so a cached
+that the Rust manifests (`apps/we-mobile/rust/Cargo.toml`, `apps/we-tauri/src-tauri/Cargo.toml.template`) name, which `pnpm bump:ad4m` writes with every pin, so a cached
 executor still starts offline. An unknown version still fails.
 Keyed by commit, a file there is that commit's executor, so nothing has to be checked: switching to
 a branch that pins another commit finds it, or downloads it once, and every WE checkout on the

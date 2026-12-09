@@ -30,7 +30,7 @@ export const identityProblem: SchemaNode = {
 /**
  * This computer lost the key that opens what is sent to it (`deviceStore.encMismatch`): no master key
  * and no device names reach it, so the only way on is to revoke it and link it again. The words are
- * the custody service's own (`ENC_MISMATCH` in `crates/custody/src/service.rs`), so the identity
+ * the custody service's own (`ENC_MISMATCH` in ad4m's `ad4m-custody/src/service.rs`), so the identity
  * window and this page say the same thing.
  */
 export const encMismatchWarning: SchemaNode = {

@@ -4,12 +4,12 @@ import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import org.json.JSONArray
 import org.json.JSONObject
-import uniffi.we_phone_custody.PhoneInput
-import uniffi.we_phone_custody.PhoneScreen
-import uniffi.we_phone_custody.RestoreDeviceView
+import uniffi.ad4m_phone_custody.PhoneInput
+import uniffi.ad4m_phone_custody.PhoneScreen
+import uniffi.ad4m_phone_custody.RestoreDeviceView
 
 /**
- * The identity steps' screens and inputs (`crates/phone-custody/src/steps.rs`) as the JSON the
+ * The identity steps' screens and inputs (ad4m's `ad4m-phone-custody/src/steps.rs`) as the JSON the
  * phone's screens send and read. A screen is `{screen: "<name>", …}`, an input is
  * `{input: "<name>", …}`; the names are the Rust variants' in kebab case.
  *

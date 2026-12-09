@@ -4,3 +4,6 @@ node_modules/
 # The DeviceKey plugin's Rust library and its Kotlin bindings, built by scripts/build-android-rust.sh.
 /android/app/src/main/jniLibs/
 /android/app/src/main/java/uniffi/
+# The phone app's Rust library build (apps/we-mobile/rust).
+/rust/target/
+/rust/.cargo/

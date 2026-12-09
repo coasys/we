@@ -53,8 +53,9 @@ android {
             // The JVM unit tests run the DeviceKey plugin's real Rust: the host build that
             // scripts/build-android-rust.sh leaves here.
             systemProperty 'jna.library.path', file('build/host-lib').absolutePath
-            // The origin vectors the Rust crate's tests read too (crates/phone-custody/tests).
-            systemProperty 'origin.vectors', file('../../../../crates/phone-custody/tests/origin_vectors.json').absolutePath
+            // The origin vectors the Rust crate's tests read too (ad4m's ad4m-phone-custody/tests),
+            // copied beside the host build by the same script.
+            systemProperty 'origin.vectors', file('build/host-lib/origin_vectors.json').absolutePath
         }
     }
     signingConfigs {

@@ -1,16 +1,18 @@
 //! The capability is required: the app's manifest lists every command, so none is callable without a capability; the
 //! identity window's capability grants the flow commands and nothing of the core API; the main
 //! window's grants its own commands, two event calls and nothing more, and none of the flow
-//! commands. Each handler's own label check is `window::require`, tested in
-//! the crate; this checks the files the Tauri build reads agree with it.
+//! commands. Each handler's own label check is `window::require`, tested in ad4m's `ad4m-custody`;
+//! this checks that the files the Tauri build reads agree with the labels that crate declares
+//! (`ad4m_custody::window::COMMANDS`, at the commit this app pins). They live here, not in ad4m,
+//! because they read this app's files.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use we_custody::window::{COMMANDS, IDENTITY, MAIN};
+use ad4m_custody::window::{COMMANDS, DEV_HOST, IDENTITY, MAIN};
 
 fn app_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/we-tauri/src-tauri")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
 fn capability(file: &str) -> (Vec<String>, BTreeSet<String>) {
@@ -244,4 +246,14 @@ fn the_config_declares_no_capability() {
         conf["app"]["security"].get("capabilities").is_none(),
         "tauri.conf.json: app.security.capabilities"
     );
+}
+
+/// The window module lets the main window show the dev server's page only when `tauri dev` serves
+/// it, at `DEV_HOST`; this is the address the config's `devUrl` names.
+#[test]
+fn the_dev_host_is_the_one_tauri_dev_serves_from() {
+    let conf: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(app_dir().join("tauri.conf.json")).unwrap())
+            .unwrap();
+    assert_eq!(conf["build"]["devUrl"], format!("http://{DEV_HOST}"));
 }

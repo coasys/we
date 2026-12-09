@@ -1,6 +1,6 @@
 /**
  * The phone's custody service, as WE's Settings reaches it: the `DeviceKey` plugin, which keeps the
- * master key behind the biometric (`crates/phone-custody`).
+ * master key behind the biometric (ad4m's `ad4m-phone-custody`).
  *
  * The reads are the plugin's, from the store: who this phone is, the devices and who keeps the
  * master key, the requests it can answer, and whether a master key waits for it. A change runs on
@@ -55,7 +55,7 @@ function messageOf(error: unknown): string {
   return typeof error === 'string' ? error : 'no details';
 }
 
-/** The kind the private record gives a phone (`crates/phone-custody`). */
+/** The kind the private record gives a phone (ad4m's `ad4m-phone-custody`). */
 export const PHONE_KIND = 'phone-app';
 
 /** The custody service over the phone's plugin. */
@@ -92,7 +92,7 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
     async publicState(): Promise<Ad4mCustodyState> {
       // This device is the phone, whatever the executor it reaches calls its own key: Settings
       // marks the phone's key "This phone", and the executor's computer is one more device.
-      // The phone's key path keeps no custody enc key of the desktop's kind (`crates/phone-custody`
+      // The phone's key path keeps no custody enc key of the desktop's kind (ad4m's `ad4m-phone-custody`
       // opens what is sealed to the phone with the phone's own key), so it can never lose one.
       const encMismatch = false;
       let status;

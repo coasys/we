@@ -31,13 +31,13 @@ object PromptText {
    */
   /**
      * The origin a session is signed for: the same string Rust signs (`session::origin_of` in
-     * `crates/phone-custody`), by the same steps, so what the person reads is what is signed.
+     * ad4m's `ad4m-phone-custody`), by the same steps, so what the person reads is what is signed.
      * `scheme://host` or `scheme://host:port`: `ws`/`wss` as `http`/`https`, the scheme and host
      * lower-case, the scheme's default port left out. Null, and the call refused, never shortened, if
      * it is no http(s)/ws(s) address, names a user, has a non-ASCII host (an internationalised name
      * must be given in its punycode `xn--` form: converting it here would show one name and sign
      * another), a host that is not a plain name or address, a port that is not 1 to 65535 without a
-     * leading zero, or a host longer than [MAX_HOST]. `crates/phone-custody/tests/origin_vectors.json`
+     * leading zero, or a host longer than [MAX_HOST]. ad4m's `ad4m-phone-custody/tests/origin_vectors.json`
      * holds the two implementations to the same answers.
      */
     fun originOf(url: String): String? {

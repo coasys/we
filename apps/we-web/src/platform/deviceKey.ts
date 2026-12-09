@@ -2,7 +2,7 @@
  * The phone app's `DeviceKey` plugin, as WE's web build reaches it.
  *
  * The plugin is native code in `apps/we-mobile` (Kotlin, over the Rust crate
- * `crates/phone-custody`): it makes and keeps the phone's device key and enc key, their seeds sealed
+ * ad4m's `ad4m-phone-custody`): it makes and keeps the phone's device key and enc key, their seeds sealed
  * by the Android Keystore, and signs with the device key. Nothing it returns is secret: public keys,
  * the identity it joined, and signed statements. This module is only its typed surface and the
  * bridge to it; it imports nothing, so WE's web build carries no Capacitor dependency, and in a
@@ -195,7 +195,7 @@ export interface RestoreDeviceView {
 
 /**
  * What a make, restore or replace shows next (`IdentityStepsJson.kt`, from `PhoneScreen` in
- * `crates/phone-custody/src/steps.rs`). `show-words` carries the 12 new words: the page shows them
+ * ad4m's `ad4m-phone-custody/src/steps.rs`). `show-words` carries the 12 new words: the page shows them
  * with the window secure and keeps no copy past the screen.
  */
 export type IdentityScreen =

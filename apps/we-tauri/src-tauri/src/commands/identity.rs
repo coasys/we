@@ -1,9 +1,9 @@
-//! The identity window's commands over the custody service in `we-custody`.
+//! The identity window's commands over the custody service in `ad4m-custody`.
 //!
 //! The main window may call `identity_open`, `identity_public_state` and
 //! `identity_forget_unlinked` and nothing else here; the identity window calls the `identity_flow_*`
 //! commands and nothing else at all. The capabilities say so (`capabilities/*.json`), and every handler checks its caller's label too
-//! (`we_custody::window::require`), so a capability mistake fails closed.
+//! (`ad4m_custody::window::require`), so a capability mistake fails closed.
 //!
 //! What crosses to the main window: that a step ended, and how (`identity-step-done`). Never a
 //! screen — the words and the offer link stay in the identity window.
@@ -14,8 +14,8 @@ use serde_json::{json, Value};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent,
 };
-use we_custody::window::{self as rule, IDENTITY, MAIN};
-use we_custody::{CustodyHandle, CustodyPublic, IdentityStep, Screen, StepInput, StepOutcome};
+use ad4m_custody::window::{self as rule, IDENTITY, MAIN};
+use ad4m_custody::{CustodyHandle, CustodyPublic, IdentityStep, Screen, StepInput, StepOutcome};
 
 /// The custody service, the step the main window asked for, and how it ended.
 pub struct IdentityState {

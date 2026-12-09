@@ -43,9 +43,10 @@ ad4m-client = { path = "{{AD4M_CLIENT_PATH}}" }
 tokio = { version = "1", features = ["full"] }
 warp = "0.3"
 ad4m-executor = { path = "{{AD4M_EXECUTOR_PATH}}" }
-# The master-key custody service and its identity flows. Its own crate, so nothing of it
-# links the executor; see crates/custody/Cargo.toml and the `[patch]` below.
-we-custody = { path = "../../../crates/custody" }
+# The master-key custody service and its identity flows: ad4m's `ad4m-custody`, from the ad4m
+# commit WE pins (`node scripts/ad4m-pin.mjs --commit`; `pnpm bump:ad4m` moves this rev). Its own
+# crate, so nothing of it links the executor; see the `[patch]` below.
+ad4m-custody = { git = "https://github.com/coasys/ad4m", rev = "e5f3a353783eadde6bdd71136a8ca704264cf014" }
 uuid = { version = "0.8", features = ["v4"] }
 dirs = "5"
 
@@ -89,10 +90,10 @@ tauri = { version = "2", features = ["tray-icon", "test"] }
 #
 # When ad4m's block changes, copy it here wholesale — additions AND removals — rather than merging.
 [patch.crates-io]
-# lair 0.7.1 with rusqlite bumped ^0.37 → ^0.40, so its libsqlite3-sys matches deno_cache's ^0.38.
-lair_keystore = { git = "https://github.com/coasys/lair.git", branch = "0.7.1-coasys-rusqlite-0.40" }
-lair_keystore_api = { git = "https://github.com/coasys/lair.git", branch = "0.7.1-coasys-rusqlite-0.40" }
-hc_seed_bundle = { git = "https://github.com/coasys/lair.git", branch = "0.7.1-coasys-rusqlite-0.40" }
+# lair 0.9.0 with rusqlite bumped ^0.37 → ^0.40, so its libsqlite3-sys matches deno_cache's ^0.38.
+lair_keystore = { git = "https://github.com/coasys/lair.git", branch = "0.9.0-coasys-rusqlite-0.40" }
+lair_keystore_api = { git = "https://github.com/coasys/lair.git", branch = "0.9.0-coasys-rusqlite-0.40" }
+hc_seed_bundle = { git = "https://github.com/coasys/lair.git", branch = "0.9.0-coasys-rusqlite-0.40" }
 # sqlx built against libsqlite3-sys 0.38, for the same single-owner reason.
 sqlx = { git = "https://github.com/coasys/sqlx.git", branch = "sqlite-libsqlite3-sys-0.38-compat" }
 sqlx-core = { git = "https://github.com/coasys/sqlx.git", branch = "sqlite-libsqlite3-sys-0.38-compat" }
@@ -102,10 +103,11 @@ sqlx-mysql = { git = "https://github.com/coasys/sqlx.git", branch = "sqlite-libs
 sqlx-postgres = { git = "https://github.com/coasys/sqlx.git", branch = "sqlite-libsqlite3-sys-0.38-compat" }
 sqlx-sqlite = { git = "https://github.com/coasys/sqlx.git", branch = "sqlite-libsqlite3-sys-0.38-compat" }
 
-# The custody crate names ad4m by git commit, so it builds and tests on its own (crates/custody/Cargo.toml).
-# In the app the executor comes from the seed's ad4m checkout, so the custody crate's ad4m crates do
-# too: one ad4m in the binary, the checkout the seed names (it must be at the commit WE pins).
+# `ad4m-custody` is a git dependency at the pinned commit. In the app the executor comes from the
+# seed's ad4m checkout, so the ad4m crates the custody crate takes do too: one ad4m in the binary,
+# the checkout the seed names (it must be at the commit WE pins).
 [patch."https://github.com/coasys/ad4m"]
+ad4m-custody = { path = "{{AD4M_CLIENT_PATH}}/../ad4m-custody" }
 ad4m-identity-client = { path = "{{AD4M_CLIENT_PATH}}/../ad4m-identity-client" }
 ad4m-identity-core = { path = "{{AD4M_CLIENT_PATH}}/../ad4m-identity-core" }
 ad4m-client = { path = "{{AD4M_CLIENT_PATH}}" }

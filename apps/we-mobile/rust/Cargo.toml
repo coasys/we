@@ -1,0 +1,46 @@
+# The phone app's Rust library: ad4m's `ad4m-phone-custody` (the device keys, sealed by the platform,
+# and the identity steps the DeviceKey plugin calls through uniffi), taken from the ad4m commit WE
+# pins (`node scripts/ad4m-pin.mjs --commit`; `pnpm bump:ad4m` moves this rev and `Cargo.lock`).
+#
+# ad4m's crate is a `cdylib`, but cargo builds a dependency's `lib` only, never its `cdylib`, and
+# cargo-ndk builds what is in the folder it runs from. So this crate is the cdylib: it holds
+# nothing but a re-export, and the `libwe_phone_library.so` it writes is the one the Kotlin
+# bindings (`uniffi.ad4m_phone_custody`) load through JNA, as `uniffi.toml` says. (Its name is
+# not `ad4m_phone_custody`, which would write the very file the dependency does.) Its
+# `uniffi-bindgen` is built from the same uniffi, so the generator and the scaffolding agree.
+[package]
+name = "we-phone-library"
+version = "0.1.0"
+edition = "2021"
+description = "The phone app's Rust library: ad4m-phone-custody as a cdylib for Android"
+publish = false
+
+[lib]
+name = "we_phone_library"
+crate-type = ["cdylib"]
+
+[features]
+default = []
+# `uniffi-bindgen`, run on the build host to write the Kotlin bindings.
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[dependencies]
+# For a local ad4m checkout, override with
+#   [patch."https://github.com/coasys/ad4m"]
+#   ad4m-phone-custody = { path = "<ad4m>/ad4m-phone-custody" }
+# (`AD4M_CHECKOUT=<ad4m> apps/we-mobile/scripts/build-android-rust.sh` does that; the ad4m crates
+# the phone crate takes are path dependencies inside the checkout).
+ad4m-phone-custody = { git = "https://github.com/coasys/ad4m", rev = "e5f3a353783eadde6bdd71136a8ca704264cf014" }
+uniffi = "0.32"
+
+[profile.release]
+# The `.so` ships inside the APK twice (arm64 and x86_64): small and stripped.
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

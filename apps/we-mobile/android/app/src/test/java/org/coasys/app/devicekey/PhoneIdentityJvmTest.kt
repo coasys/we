@@ -21,22 +21,22 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import uniffi.we_phone_custody.ClaimProgress
-import uniffi.we_phone_custody.DeviceKeys
-import uniffi.we_phone_custody.Header
-import uniffi.we_phone_custody.MasterSealException
-import uniffi.we_phone_custody.MasterSealer
-import uniffi.we_phone_custody.PhoneIdentity
-import uniffi.we_phone_custody.PhoneKeyException
-import uniffi.we_phone_custody.StoreConfig
-import uniffi.we_phone_custody.StoreRequest
-import uniffi.we_phone_custody.TransportException
+import uniffi.ad4m_phone_custody.ClaimProgress
+import uniffi.ad4m_phone_custody.DeviceKeys
+import uniffi.ad4m_phone_custody.Header
+import uniffi.ad4m_phone_custody.MasterSealException
+import uniffi.ad4m_phone_custody.MasterSealer
+import uniffi.ad4m_phone_custody.PhoneIdentity
+import uniffi.ad4m_phone_custody.PhoneKeyException
+import uniffi.ad4m_phone_custody.StoreConfig
+import uniffi.ad4m_phone_custody.StoreRequest
+import uniffi.ad4m_phone_custody.TransportException
 
 /**
  * The Kotlin half of the identity through the store, on the JVM: [StoreHttp.Transport], the `StoreTransport` the Rust side's
- * `ViaStore` speaks through, against a real HTTP server, and the real `we_phone_custody` library's
+ * `ViaStore` speaks through, against a real HTTP server, and the real `ad4m_phone_custody` library's
  * `PhoneIdentity` over it. The whole flows (take, ask, answer, link) run against a real identity
- * store in `crates/phone-custody/tests/store.rs`; here is what the app adds: the bytes, headers
+ * store in ad4m's `ad4m-phone-custody/tests/store.rs`; here is what the app adds: the bytes, headers
  * and statuses the transport carries, and what a store that is down or failing becomes on the
  * way back up (`Unavailable`, which the page shows as offline, never as a refusal).
  */

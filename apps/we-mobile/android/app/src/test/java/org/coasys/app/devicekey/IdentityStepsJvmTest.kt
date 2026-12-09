@@ -13,20 +13,20 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import uniffi.we_phone_custody.DeviceKeys
-import uniffi.we_phone_custody.PhoneIdentity
-import uniffi.we_phone_custody.PhoneInput
-import uniffi.we_phone_custody.PhoneKeyException
-import uniffi.we_phone_custody.PhoneScreen
-import uniffi.we_phone_custody.RestoreDeviceView
-import uniffi.we_phone_custody.StoreConfig
+import uniffi.ad4m_phone_custody.DeviceKeys
+import uniffi.ad4m_phone_custody.PhoneIdentity
+import uniffi.ad4m_phone_custody.PhoneInput
+import uniffi.ad4m_phone_custody.PhoneKeyException
+import uniffi.ad4m_phone_custody.PhoneScreen
+import uniffi.ad4m_phone_custody.RestoreDeviceView
+import uniffi.ad4m_phone_custody.StoreConfig
 
 /**
  * The identity steps' Kotlin half on the JVM: the JSON the page sends and reads
- * ([IdentityStepsJson]), and the real `we_phone_custody` library's make flow driven through the
+ * ([IdentityStepsJson]), and the real `ad4m_phone_custody` library's make flow driven through the
  * same uniffi handle the plugin holds, against a store that does not answer. The flows themselves
  * (make, restore, replace, a pending publish) run against a real identity store in
- * `crates/phone-custody/tests/store.rs`.
+ * ad4m's `ad4m-phone-custody/tests/store.rs`.
  */
 class IdentityStepsJvmTest {
   private lateinit var dir: File

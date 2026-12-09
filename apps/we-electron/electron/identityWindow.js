@@ -50,7 +50,7 @@ export function identityFile(url, dir) {
   return file;
 }
 
-/** The steps the main window may ask for, as `we_custody::IdentityStep` reads them. */
+/** The steps the main window may ask for, as `ad4m_custody::IdentityStep` reads them. */
 function isIdentityStep(step) {
   if (PLAIN_STEPS.has(step?.kind)) return true;
   if (step?.kind === 'answer-request') return typeof step.id === 'string';

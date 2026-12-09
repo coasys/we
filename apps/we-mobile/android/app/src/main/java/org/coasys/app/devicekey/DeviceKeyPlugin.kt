@@ -22,29 +22,29 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import org.coasys.app.BuildConfig
 import org.json.JSONObject
-import uniffi.we_phone_custody.AnswerView
-import uniffi.we_phone_custody.AskedView
-import uniffi.we_phone_custody.ClaimProgress
-import uniffi.we_phone_custody.DeviceKeys
-import uniffi.we_phone_custody.DevicePublic
-import uniffi.we_phone_custody.DeviceView
-import uniffi.we_phone_custody.HolderLink
-import uniffi.we_phone_custody.IdentitySteps
-import uniffi.we_phone_custody.IdentityView
-import uniffi.we_phone_custody.KeyStatus
-import uniffi.we_phone_custody.LinkStep
-import uniffi.we_phone_custody.MasterTaken
-import uniffi.we_phone_custody.PhoneIdentity
-import uniffi.we_phone_custody.PhoneKeyException
-import uniffi.we_phone_custody.RequestView
-import uniffi.we_phone_custody.SealException
-import uniffi.we_phone_custody.SessionPurpose
-import uniffi.we_phone_custody.SessionRequest
-import uniffi.we_phone_custody.StoreConfig
+import uniffi.ad4m_phone_custody.AnswerView
+import uniffi.ad4m_phone_custody.AskedView
+import uniffi.ad4m_phone_custody.ClaimProgress
+import uniffi.ad4m_phone_custody.DeviceKeys
+import uniffi.ad4m_phone_custody.DevicePublic
+import uniffi.ad4m_phone_custody.DeviceView
+import uniffi.ad4m_phone_custody.HolderLink
+import uniffi.ad4m_phone_custody.IdentitySteps
+import uniffi.ad4m_phone_custody.IdentityView
+import uniffi.ad4m_phone_custody.KeyStatus
+import uniffi.ad4m_phone_custody.LinkStep
+import uniffi.ad4m_phone_custody.MasterTaken
+import uniffi.ad4m_phone_custody.PhoneIdentity
+import uniffi.ad4m_phone_custody.PhoneKeyException
+import uniffi.ad4m_phone_custody.RequestView
+import uniffi.ad4m_phone_custody.SealException
+import uniffi.ad4m_phone_custody.SessionPurpose
+import uniffi.ad4m_phone_custody.SessionRequest
+import uniffi.ad4m_phone_custody.StoreConfig
 
 /**
  * `DeviceKey`: the phone's device key, enc key and (when it holds one) master key, to WE's web
- * build. The keys are made and kept by `crates/phone-custody` (Rust, through uniffi): the device
+ * build. The keys are made and kept by ad4m's `ad4m-phone-custody` (Rust, through uniffi): the device
  * seeds sealed by the Keystore key [KeystoreKey], a master seed by the biometric-gated
  * [MasterKeystoreKey]. Only public keys, the identity's DID, signed statements, match codes and
  * progress come back; nothing here takes or returns a secret.
@@ -78,7 +78,7 @@ import uniffi.we_phone_custody.StoreConfig
  * get to the store, behind one more prompt; they prompt for it only when such a send is left.
  *
  * Make, restore and replace the master key on the phone, with no computer (a step machine each,
- * `crates/phone-custody/src/steps.rs`; the screens and inputs are [IdentityStepsJson]'s):
+ * ad4m's `ad4m-phone-custody/src/steps.rs`; the screens and inputs are [IdentityStepsJson]'s):
  *
  *   startMake()                     → {flow, screen}   (first screen: show-words, or make-stopped for one made before and not published)
  *   startRestore()                  → {flow, screen}   (first screen: enter-words, purpose "restore")

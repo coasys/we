@@ -337,7 +337,7 @@ class CallerGuardJvmTest {
 
   @Test
   fun thePromptShowsExactlyWhatRustSigns() {
-    // The vectors Rust's session::origin_of is tested against (crates/phone-custody/tests).
+    // The vectors Rust's session::origin_of is tested against (ad4m's ad4m-phone-custody/tests).
     val file = JSONObject(File(System.getProperty("origin.vectors")!!).readText(Charsets.UTF_8))
     val vectors = file.getJSONArray("vectors")
     assertTrue(vectors.length() > 30)

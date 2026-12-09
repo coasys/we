@@ -1,11 +1,11 @@
 //! The main window, and what keeps the app running while it is hidden.
 //!
 //! - **Navigation.** The window stays on the app's own pages; a frame may load what the policy's
-//!   `frame-src` lets it load (`we_custody::window::main_may_navigate`, and
+//!   `frame-src` lets it load (`ad4m_custody::window::main_may_navigate`, and
 //!   [`navigation_frame_sources`] for where that applies).
 //! - **New windows.** The window opens none. A request for one (`window.open`, a link with
 //!   `target="_blank"`) opens an `https` address in the OS browser and refuses every other address
-//!   (`we_custody::window::opens_in_browser`).
+//!   (`ad4m_custody::window::opens_in_browser`).
 //! - **Close.** Closing the window hides it. The app and its executor keep running, so the computer
 //!   keeps syncing. The tray icon's menu shows the window again and quits the app, and starting the
 //!   app again shows it (the single-instance plugin, in `lib.rs`). On Linux the window hides only
@@ -19,7 +19,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::NewWindowResponse;
 use tauri::{App, AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder, WindowEvent};
-use we_custody::window::{self as rule, MAIN};
+use ad4m_custody::window::{self as rule, MAIN};
 
 const MENU_OPEN: &str = "open";
 const MENU_QUIT: &str = "quit";
@@ -270,7 +270,7 @@ fn may_leave_dock<'a>(windows: impl IntoIterator<Item = (&'a str, bool)>, going:
 #[cfg(test)]
 mod tests {
     use super::{may_leave_dock, navigation_frame_sources};
-    use we_custody::window::{IDENTITY, MAIN};
+    use ad4m_custody::window::{IDENTITY, MAIN};
 
     #[test]
     fn the_app_stays_in_the_dock_while_another_window_is_visible() {
