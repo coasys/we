@@ -716,6 +716,13 @@ impl Vault for Unlocking<'_> {
         }
     }
 
+    /// Whether the kept slot has an item, asked of the store without reading it
+    /// ([`DesktopVault::holds`]): no unlock and no prompt, through either vault. A sealed item
+    /// that does not open, or says no index, is still kept; a store that cannot look is an error.
+    fn keeps_master(&self, scid: &str) -> Result<bool, VaultError> {
+        self.vault.holds(scid)
+    }
+
     /// The staged slot (`coasys.identity.staged/<scid>`), in the store the kept item is in and
     /// sealed as it is, under this flow's passphrase. `owner` goes with it as the index does: in
     /// a sealed item's header under the tag, in a keychain item's comment written in the same
@@ -1380,6 +1387,12 @@ mod tests {
         }
         let name = item_name("QmScid");
         let lock = tempfile::tempdir().unwrap();
+        // Nor is its key taken to be lost: a store that cannot look answers an error.
+        let unanswering = DesktopVault::new(
+            Box::new(Unanswering(StoreKind::Keychain)),
+            PendingIncepts::memory(),
+        );
+        assert!(unavailable(unanswering.unprompted().keeps_master("QmScid")));
         fn refused(store: &dyn SecretStore, name: &str) {
             assert!(unavailable(store.get(name)));
             assert!(unavailable(store.contains(name)));
@@ -1432,6 +1445,7 @@ mod tests {
                 );
                 refused(vault.store(), &name);
                 assert!(vault.holds("QmScid").is_err());
+                assert!(vault.unprompted().keeps_master("QmScid").is_err());
                 assert!(vault.needs_passphrase_for("QmScid").is_err());
             }
             std::fs::set_permissions(&custody, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -1659,6 +1673,7 @@ mod tests {
             CHEAP,
         );
         assert!(!vault.holds("QmScid").unwrap());
+        assert!(!vault.unprompted().keeps_master("QmScid").unwrap());
         // Sealed under a passphrase only the flow that stored it had.
         vault
             .unlocking(pass("a passphrase of length"))
@@ -1666,6 +1681,27 @@ mod tests {
             .unwrap();
         assert!(vault.holds("QmScid").unwrap());
         assert!(!vault.holds("QmOther").unwrap());
+        assert!(vault.unprompted().keeps_master("QmScid").unwrap());
+        assert!(!vault.unprompted().keeps_master("QmOther").unwrap());
+    }
+
+    /// A key that does not open is still kept: an item that says no index and unlocks to nothing
+    /// answers [`Vault::keeps_master`] `true`, where [`Vault::master_index`] cannot tell it from
+    /// no key. Gone from the store, it is `false`.
+    #[test]
+    fn an_item_that_does_not_open_is_still_kept() {
+        let store = Arc::new(MemoryStore::as_kind(StoreKind::File));
+        let vault =
+            DesktopVault::with_kdf(Box::new(store.clone()), PendingIncepts::memory(), CHEAP);
+        store
+            .put(&item_name("QmScid"), b"not a sealed key")
+            .unwrap();
+        let flow = vault.unlocking(pass("a passphrase of length"));
+        assert_eq!(flow.master_index("QmScid").unwrap(), None);
+        assert!(flow.unlock("QmScid", MasterUse::Link, 10).is_err());
+        assert!(flow.keeps_master("QmScid").unwrap());
+        store.delete(&item_name("QmScid")).unwrap();
+        assert!(!flow.keeps_master("QmScid").unwrap());
     }
 
     /// The vault the flows are given, over the custody folder at `dir`.
