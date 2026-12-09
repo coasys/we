@@ -68,8 +68,9 @@ export type TemplateSwitcherItem = {
    */
   editable: boolean;
   /**
-   * The record types it declares it draws — the keys of its `meta.recordViews` and its `meta.draws.entity`. Empty
-   * for most. Its schema is not read, so a type it draws only through a `query` block there is not listed.
+   * The record types it declares it draws — the keys of its `meta.recordViews` and the `entity` of each entry in its
+   * `meta.draws`. Empty for most. Its schema is not read, so a type it draws only through a `query` block there is
+   * not listed.
    */
   renders: string[];
 };

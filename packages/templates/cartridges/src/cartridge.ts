@@ -5,9 +5,9 @@
  * needs, before any install flow, consent screen or file format is designed around it. Everything in
  * one is something the host already understands as data:
  *
- * - a **shell** template (chrome, routes, the `$views` outlet),
- * - **sections**: view templates (`meta.role: 'view'`), installed as the space's own `Template`
- *   records, which is how a runtime-installed section already arrives,
+ * - a **space template** (chrome, routes, the `$views` outlet),
+ * - **views** (`meta.role: 'view'`), installed as the space's own `Template` records, which is how
+ *   a runtime-installed view already arrives,
  * - a **theme**: the parameter object a theme is,
  * - **shapes**: the kinds of record the app is about, in the format the model wizard writes,
  * - the **modules** it needs the host to have (it cannot bring any),
@@ -42,8 +42,8 @@ export interface Cartridge {
   description: string;
   /** The chrome around every space, when the app brings its own rather than WE's. */
   app?: TemplateSchema & { id: string };
-  shell: TemplateSchema & { id: string };
-  sections: Array<TemplateSchema & { id: string }>;
+  spaceTemplate: TemplateSchema & { id: string };
+  views: Array<TemplateSchema & { id: string }>;
   theme: FixtureTheme;
   /** More themes the app offers beside `theme`, which stays its default. */
   themes?: BundleTheme[];
@@ -53,6 +53,11 @@ export interface Cartridge {
   brand?: BundleBrand;
   /** Its own sign-in screen, around the host's password field. */
   bootScreen?: SchemaNode;
+  /**
+   * The app before a session (`meta.role: 'base'`): the first run, the connection choice and the
+   * offline state, drawn by the base host against `baseStore` before any backend is connected.
+   */
+  base?: TemplateSchema & { id: string };
   shapes: FixtureShape[];
   /** The workflows the app's records move through, installed with its shapes when a space is set up. */
   workflows?: BundleWorkflow[];
@@ -84,14 +89,14 @@ export interface Cartridge {
 export function toFixture(cartridge: Cartridge): Fixture {
   return {
     id: cartridge.id,
-    templateId: cartridge.shell.id,
-    space: { ...cartridge.sample.space, enabledViews: cartridge.sections.map((section) => section.id) },
+    templateId: cartridge.spaceTemplate.id,
+    space: { ...cartridge.sample.space, enabledViews: cartridge.views.map((section) => section.id) },
     agents: cartridge.sample.agents,
     signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
     records: cartridge.sample.records,
-    templates: [cartridge.shell, ...cartridge.sections] as Fixture['templates'],
+    templates: [cartridge.spaceTemplate, ...cartridge.views] as Fixture['templates'],
     theme: cartridge.theme,
     modules: cartridge.modules,
     route: cartridge.sample.route,
@@ -154,15 +159,15 @@ export function shape(
  */
 export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
   const piece = (id: string) => (id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id);
-  const shellId = piece(cartridge.shell.id) === cartridge.id ? 'shell' : piece(cartridge.shell.id);
+  const shellId = piece(cartridge.spaceTemplate.id) === cartridge.id ? 'shell' : piece(cartridge.spaceTemplate.id);
   const shell = {
-    ...cartridge.shell,
+    ...cartridge.spaceTemplate,
     id: shellId,
     meta: {
-      ...cartridge.shell.meta,
+      ...cartridge.spaceTemplate.meta,
       requires: {
-        ...cartridge.shell.meta.requires,
-        modules: [...new Set([...(cartridge.shell.meta.requires?.modules ?? []), ...cartridge.modules])],
+        ...cartridge.spaceTemplate.meta.requires,
+        modules: [...new Set([...(cartridge.spaceTemplate.meta.requires?.modules ?? []), ...cartridge.modules])],
       },
     },
   };
@@ -187,12 +192,12 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     version,
     name: cartridge.name,
     description: cartridge.description,
-    icon: cartridge.shell.meta.icon ?? 'app-window',
+    icon: cartridge.spaceTemplate.meta.icon ?? 'app-window',
     author: { name: 'WE' },
     ...(app ? { app } : {}),
     templates: [
       { ...shell, meta: { ...shell.meta, themeId: theme.id, ...themeIds } },
-      ...cartridge.sections.map((section) => ({ ...section, id: piece(section.id) })),
+      ...cartridge.views.map((section) => ({ ...section, id: piece(section.id) })),
     ],
     ...(cartridge.pages?.length ? { pages: cartridge.pages } : {}),
     ...(extra.length ? { themes: [theme, ...extra] } : { theme }),
@@ -206,6 +211,16 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     display: cartridge.display === 'ours' ? { spaces: 'ours', template: shellId } : { spaces: 'theirs' },
     ...(cartridge.brand ? { brand: cartridge.brand } : {}),
     ...(cartridge.bootScreen ? { bootScreen: cartridge.bootScreen } : {}),
+    // In the app's theme, as the app is: the screens before a session are the same app.
+    ...(cartridge.base
+      ? {
+          base: {
+            ...cartridge.base,
+            id: piece(cartridge.base.id),
+            meta: { ...cartridge.base.meta, themeId: theme.id },
+          },
+        }
+      : {}),
     ...(cartridge.starters?.length ? { starters: cartridge.starters } : {}),
   };
 }

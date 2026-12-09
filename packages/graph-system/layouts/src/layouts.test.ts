@@ -418,6 +418,86 @@ describe('manual layout', () => {
   });
 });
 
+describe('manual layout with a box for unplaced cards', () => {
+  const card = { width: 180, height: 135 };
+  const boxed = (extra: Record<string, unknown> = {}) =>
+    manualLayout({ size: card, margin: 20, unplacedLabel: 'Not placed yet', ...extra });
+
+  it('puts unplaced cards in a labelled box to the right of the placed ones, with a count', () => {
+    const result = boxed().init(input([node('placed', { x: 0, y: 0 }), node('a'), node('b')]));
+    const [region] = result.regions ?? [];
+
+    expect(region).toMatchObject({ id: 'manual:unplaced', label: 'Not placed yet · 2' });
+    // Clear of the placed card, which ends at x = 90.
+    expect(region.bounds.minX).toBeGreaterThan(90);
+    for (const id of ['a', 'b']) {
+      const at = result.positions.get(id)!;
+      expect(at.x).toBeGreaterThan(region.bounds.minX);
+      expect(at.x).toBeLessThan(region.bounds.maxX);
+      expect(at.y).toBeGreaterThan(region.bounds.minY);
+      expect(at.y).toBeLessThan(region.bounds.maxY);
+    }
+    // Level with the top of the content.
+    expect(region.bounds.minY).toBeLessThanOrEqual(-card.height / 2);
+  });
+
+  it('is in the same place wherever the reader is looking', () => {
+    // The tray followed the camera, so the same cards sat somewhere different after every pan.
+    const nodes = () => [node('placed', { x: 0, y: 0 }), node('a')];
+    const here = boxed().init(input(nodes(), [], { visible: { x: 0, y: 0, width: 800, height: 600 } }));
+    const there = boxed().init(input(nodes(), [], { visible: { x: 9000, y: 9000, width: 800, height: 600 } }));
+
+    expect(there.positions.get('a')).toEqual(here.positions.get('a'));
+  });
+
+  it('parks afresh rather than keeping where another layout drew a card', () => {
+    // Switching out of the tree would otherwise leave every unplaced card where the tree put it.
+    const previous = new Map([['a', { x: -5000, y: -5000 }]]);
+    const result = boxed().init(input([node('placed', { x: 0, y: 0 }), node('a')], [], { previous }));
+
+    expect(result.positions.get('a')!.x).toBeGreaterThan(0);
+  });
+
+  it('moves with the content, so a card placed further right does not land in it', () => {
+    const layout = boxed();
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
+    const after = layout.init(
+      input([node('placed', { x: 0, y: 0 }), node('far', { x: 2000, y: 0 }), node('a')], [], {
+        previous: before.positions,
+      }),
+    );
+
+    expect(after.positions.get('a')!.x).toBeGreaterThan(2000 + card.width / 2);
+  });
+
+  it('wraps at its column count and never overlaps two cards', () => {
+    const nodes = ['a', 'b', 'c', 'd', 'e'].map((id) => node(id));
+    const result = boxed({ unplacedColumns: 2 }).init(input(nodes));
+    const at = nodes.map((n) => result.positions.get(n.id)!);
+
+    expect(new Set(at.map((p) => p.x)).size).toBe(2);
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i + 1; j < at.length; j++) {
+        const apart = Math.abs(at[i].x - at[j].x) >= card.width || Math.abs(at[i].y - at[j].y) >= card.height;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
+  it('draws no box once every card is placed', () => {
+    const result = boxed().init(input([node('a', { x: 1, y: 2 })]));
+    expect(result.regions).toBeUndefined();
+  });
+
+  it('keeps the tray when no label is given', () => {
+    const visible = { x: 4000, y: 2000, width: 800, height: 600 };
+    const result = manualLayout({ size: card }).init(input([node('a')], [], { visible }));
+
+    expect(result.regions).toBeUndefined();
+    expect(result.positions.get('a')!.x).toBeGreaterThanOrEqual(visible.x);
+  });
+});
+
 describe('pinning across deterministic layouts', () => {
   it('leaves a user-pinned node where it was put', () => {
     const previous = new Map([['a', { x: 999, y: 999, fixed: true }]]);

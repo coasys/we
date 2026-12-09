@@ -17,6 +17,7 @@
  * - {@link vocabularyPlugins} — what a space has defined, in buckets: its words, its models, its workflows.
  * - {@link socialDnaSeed} — a space's flows, models and templates, and how each depends on the others.
  * - {@link querySeed} / {@link schemaSeed} / {@link datasetSeed} / {@link canvasSeed} — where a graph starts.
+ * - {@link staticSeed} — a graph given whole in its options, for a map of something other than records.
  */
 export { collectionExpander } from './collection';
 export type { CollectionExpanderOptions } from './collection';
@@ -90,6 +91,7 @@ export {
 */
 export { type PlacementRow, placementsFor, resolvePlacement } from './placements';
 export { datasetSeed, querySeed, schemaSeed } from './seeds';
+export { STATIC_TYPE, type StaticEdge, type StaticNode, staticSeed, type StaticSeedOptions } from './static';
 export type { QuerySeedOptions, SchemaSeedOptions } from './seeds';
 
 import { canvasSeed } from './canvas';
@@ -101,6 +103,7 @@ import { INSTANCES_TYPE, schemaExpander } from './schema';
 import { schemaPropertiesExpander } from './schemaProperties';
 import { datasetSeed, querySeed, schemaSeed } from './seeds';
 import { socialDnaSeed } from './socialDna';
+import { staticSeed } from './static';
 import { vocabularyPlugins } from './vocabulary';
 
 /**
@@ -133,6 +136,7 @@ export function defaultExpanders(options: { reified?: ReifiedEdgeMap } = {}) {
       canvasSeed(),
       vocabulary.seed,
       socialDnaSeed(),
+      staticSeed(),
     ],
   };
 }

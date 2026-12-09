@@ -22,9 +22,11 @@
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { firstScreenDrawn } from '@shared/firstScreen';
 import { createLeaveGuards } from '@shared/leaveGuards';
+import { overlaySurfaceStyle } from '@shared/overlaySurface';
 import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
+import { provideTemplateSurface } from '@shared/registries/templateBag';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
 import {
   buildTemplateBag,
@@ -51,6 +53,7 @@ import {
   applyThemeVars,
   clearThemeVars,
   EDIT_SURFACE_ATTR,
+  expandViewSlots,
   parseOverrides,
   SPACE_ROUTE_DEPTH,
   surfaceStyles,
@@ -205,29 +208,12 @@ function ShellOverlayInner(props: {
       root={(props) => (
         <ShellRouterRoot store={shellRouteStore} leaveGuards={overlayLeaveGuards}>
           {/*
-            `height: 100%`, because this surface is the one host site that adds a box.
-
-            The other three attach to an element that was already there and already sized. This one
-            sits between the overlay's scroll container and the view's root node, and every shell
-            view's root sizes itself with `minHeight: '100%'` — so the box has to pass a *definite*
-            height through or that percentage has nothing to resolve against.
-
-            Left at `auto` it resolved differently per engine: Chrome resolves a percentage through
-            an auto-height ancestor and looked correct, Firefox follows CSS2.1 and treats it as
-            indefinite, so profile and settings collapsed to their content height and the space
-            template showed through underneath. `min-height: 100%` here does *not* fix it — the box
-            is still auto-height, so the child's percentage is still indefinite. Measured in Chrome
-            150 and Firefox 152.
-
-            `height` rather than `min-height` costs nothing when the view is taller than the
-            viewport: overflow is visible, so a long settings page still overflows this box and
-            scrolls the overlay above it.
+            This surface is the one host site that adds a box: the other three attach to an element
+            that was already there and already sized. It sits between the overlay's box and the
+            view's root node, and it is the overlay's scroller too, at `height: 100%` (see
+            `overlaySurfaceStyle` for why it must be both).
           */}
-          <div
-            {...overlaySurface.outerAttrs}
-            style={{ ...surfaceStyles(), height: '100%' }}
-            ref={overlaySurface.outerRef}
-          >
+          <div {...overlaySurface.outerAttrs} style={overlaySurfaceStyle()} ref={overlaySurface.outerRef}>
             <div {...overlaySurface.tierAttrs} ref={overlaySurface.tierRef} />
             {/* The overlay's routes measure against the overlay, as its own chrome does — see `RouteSurface`. */}
             <RouteSurface.Provider value={overlaySurface.surface}>
@@ -372,8 +358,10 @@ export function TemplateLayout(
    * handed the copy, the chrome around a part stopped following edits.
    */
   const templateWithParts = (): SchemaNode => {
-    const expanded = resolveParts(stores.templateStore.currentTemplate);
-    return (Array.isArray(expanded) ? expanded[0] : expanded) ?? stores.templateStore.currentTemplate;
+    // View slots first, so a view a slot draws gets its parts too — see `viewSlots.ts`.
+    const slotted = expandViewSlots(stores.templateStore.currentTemplate, stores.spaceStore.slotViewPool());
+    const expanded = resolveParts(slotted);
+    return (Array.isArray(expanded) ? expanded[0] : expanded) ?? slotted;
   };
 
   // Taken back on unmount. A template switch unmounts this layout, and without the cleanup the
@@ -435,6 +423,8 @@ export function TemplateLayout(
     entirely correct, and never adapt.
   */
   const templateSurface = createSurface();
+  // Lent for the render sites this owner never reaches — a panel body draws under `PanelHost`'s.
+  onCleanup(provideTemplateSurface(templateSurface.surface));
 
   createEffect(() => {
     const td = stores.themeStore.activeTemplateTheme();
@@ -679,13 +669,9 @@ export function TemplateLayout(
                 width="100%"
                 height="100%"
                 zIndex={11}
-                overflow="auto"
-                // Reserve the scrollbar gutter permanently. Without this, any shell view whose
-                // content crosses the viewport height gains and loses its scrollbar as content
-                // changes, and every reflow shifts the whole page horizontally. Most visible in the
-                // benchmark runner, which swaps between routes of wildly different heights, but it
-                // affects any shell view with variable-length content.
-                scrollbarGutter="stable"
+                // The view scrolls in its surface, not here: a size container's overflow is no part
+                // of this box's scrollable area. See `overlaySurfaceStyle`.
+                overflow="hidden"
               >
                 {/* A fault in settings or the marketplace must not take the space behind it down. */}
                 <TemplateBoundary

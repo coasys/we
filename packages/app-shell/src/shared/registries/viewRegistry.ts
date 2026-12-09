@@ -24,13 +24,13 @@
  */
 import { bundledViews } from './bundledViews.generated';
 import { withDerivedIdsAll } from './derivedIds';
-import { seedBundleSections } from './seedBundles';
+import { seedBundleViews } from './seedBundles';
 
 /**
  * With the ids each view's nodes have in every build — see `derivedIds.ts`. And with the sections of
  * every bundle the seed builds in, available to any space that turns them on.
  */
-export const viewRegistry = withDerivedIdsAll({ ...bundledViews, ...seedBundleSections });
+export const viewRegistry = withDerivedIdsAll({ ...bundledViews, ...seedBundleViews });
 
 export type ViewId = keyof typeof viewRegistry;
 

@@ -31,7 +31,7 @@ import { seedBundleAppId, seedBundlePages, seedBundlePieces } from '@shared/regi
 import { slotRegistry } from '@shared/registries/slotRegistry';
 import { getSeed } from '@shared/seedRegistry';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
-import { templateThemeIds } from '@we/schema-shared';
+import { bundlePieceId, templateThemeIds } from '@we/schema-shared';
 
 import { type CapabilityGroup, CHROME_TIER, PRE_SIGN_IN_TIER } from '../../registries/templateSurface';
 import { leaveSafeMode } from '../../safeMode';
@@ -169,11 +169,20 @@ export function createTemplateApp(deps: TemplateAppDeps) {
       aboutPage: own?.aboutPage ?? '',
     };
   });
+  /*
+    A page by the id it is kept under — a bundle's pieces are kept under `<bundle>--<piece>` — or by the
+    id the app in use gave it in its own bundle. The second is how an app opens its own pages:
+    `shell.openView('specs')` from the Coasys app's rail. Its author wrote `specs`, and could not
+    write the kept id without knowing how a host keys a bundle's pieces, which is the host's business.
+    Only the app in use's own bundle, so one app cannot open another's page by a bare name.
+  */
   const bundlePage = (id: string): TemplateSchema | undefined => {
     if (safe.on) return undefined;
-    return (
-      seedBundlePages[id] ?? allTemplates().find((t) => t.id === id && isPage(t) && !t._fromSpace && !!t.source?.bundle)
-    );
+    const kept = (key: string) =>
+      seedBundlePages[key] ??
+      allTemplates().find((t) => t.id === key && isPage(t) && !t._fromSpace && !!t.source?.bundle);
+    const own = appTemplate().source?.bundle;
+    return kept(id) ?? (own ? kept(bundlePieceId(own, id)) : undefined);
   };
 
   /**

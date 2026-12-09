@@ -161,6 +161,15 @@ export interface Bundle {
    */
   bootScreen?: SchemaNode;
   /**
+   * The app before a session (`meta.role: 'base'`): what the deployment draws before any backend is
+   * connected — the first run, the phone joining an identity, the choice of where to connect, the
+   * offline state, and the identity's devices and security read without a session. Drawn by the base
+   * host against `baseStore` alone, at the tier of a screen with no session (`BASE_TIER`), and only for a bundle the seed builds in: an
+   * installed bundle is installed into a session, which by then exists. Every secret step it starts
+   * opens the host's own identity window; it never collects a word or a key itself.
+   */
+  base?: TemplateSchema & { id: string };
+  /**
    * What the app draws at a space's address while the space cannot be drawn — one this person has
    * not joined, or a dataset another app made that is not a WE space yet — in place of WE's. Drawn
    * as the app is, with what the install granted it; it places WE's own parts for the two cases
@@ -259,7 +268,7 @@ export function readBundle(
   if (input.author !== undefined && !isObject(input.author)) problem('author', 'author must be an object');
 
   const ids = new Set<string>();
-  const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'any') => {
+  const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'base' | 'any') => {
     if (!isObject(value)) return problem(path, 'Not a template');
     const id = value.id;
     if (typeof id !== 'string' || !ID.test(id))
@@ -270,6 +279,10 @@ export function readBundle(
     if (!isObject(meta)) return problem(`${path}.meta`, 'A template needs meta');
     if (role === 'app' && meta.role !== 'app') problem(`${path}.meta.role`, 'The app must have role "app"');
     if (role === 'page' && meta.role !== 'page') problem(`${path}.meta.role`, 'A page must have role "page"');
+    if (role === 'base' && meta.role !== 'base')
+      problem(`${path}.meta.role`, 'The app before a session must have role "base"');
+    if (role !== 'base' && meta.role === 'base')
+      problem(`${path}.meta.role`, 'The app before a session goes in "base", nowhere else');
     if (role === 'any' && meta.role === 'app')
       problem(`${path}.meta.role`, 'An app goes in "app", not among the templates');
     if (role === 'any' && meta.role === 'page')
@@ -277,6 +290,7 @@ export function readBundle(
   };
 
   if (input.app !== undefined) checkTemplate(input.app, 'app', 'app');
+  if (input.base !== undefined) checkTemplate(input.base, 'base', 'base');
   if (input.templates !== undefined) {
     if (!Array.isArray(input.templates)) problem('templates', 'templates must be a list');
     else input.templates.forEach((template, index) => checkTemplate(template, `templates.${index}`, 'any'));

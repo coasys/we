@@ -121,6 +121,27 @@ export interface LayoutStore {
    * and the Escape key.
    */
   panelMaximised: Accessor<boolean>;
+  /**
+   * Whether the window is narrower than `NARROW_WINDOW_PX` (the `sm` breakpoint) — a phone held
+   * upright. Read by the app's own chrome, which sits outside every surface and so has no
+   * `surface.tier` to ask: below it the sidebar opens from a menu button rather than under the
+   * pointer, because on a touch screen the pointer arrives with every tap and never leaves.
+   */
+  narrowWindow: Accessor<boolean>;
+  /**
+   * True while the element in front covers the *whole* window — the app's own chrome with the page
+   * (`data-we-covers-window="window"`, a phone's thread). The chrome reads it to take itself away,
+   * since nothing it draws can reach over the cover: the frame holds no bands while it is true
+   * (`declareAppFrame`), so the surface the cover stands in spans the window, and a compact rail's
+   * bar is not drawn. See `windowCover.ts`.
+   */
+  chromeCovered: Accessor<boolean>;
+  /**
+   * Move focus into a lane that has just come back — its selected row where there is one, else its
+   * first control. What a covering view's way back calls after `setLaneCollapsed`: the press had
+   * focus inside the cover, which letting go would leave nowhere.
+   */
+  focusInLane: (lane: string) => void;
   /** Remember a dock's current size, so the drag that follows is measured from it. */
   beginDockResize: (id: string) => void;
   /**
@@ -530,8 +551,12 @@ export interface LayoutStore {
   provideTemplateSaver: (saver: TemplateSaver) => void;
   /** The frame the app in use declares around the window's content (`meta.frame`). */
   appFrame: Accessor<AppFrame>;
-  /** Declare it — the template provider, for the app on screen. Wiring. */
-  declareAppFrame: (declared: Partial<AppFrame> | undefined) => void;
+  /**
+   * Declare it — the template provider, for the app on screen. `narrow` and `covered` are the
+   * window's: below `sm` an app's `frame.narrow` replaces its frame, and a cover asking for the
+   * whole window leaves it no bands at all. Wiring.
+   */
+  declareAppFrame: ReturnType<typeof createAppFrame>['declareAppFrame'];
   /** How the app's window edges frame the panels docked there (`meta.edges`). */
   appEdgeFrames: Accessor<EdgeFrames>;
   /** Declare them — the template provider, for the app on screen. Wiring. */
@@ -561,6 +586,14 @@ export interface LayoutStoreDeps {
   platform: Pick<PlatformPort, 'storage' | 'viewport' | 'listen' | 'frame' | 'document' | 'timers' | 'now' | 'elapsed'>;
   /** Which view is up, and putting it away: an overlay puts the panels away, and a move closes it. */
   shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
+  /** What the host watches of the page for this store — see {@link LayoutHostState}. */
+  host: LayoutHostState;
+}
+
+/** The layout state a host holds because it takes a page to know it. */
+export interface LayoutHostState {
+  /** A cover in front asks for the whole window (`frameworks/solid/windowCover.ts`). */
+  chromeCovered: Accessor<boolean>;
 }
 
 /**
@@ -602,5 +635,6 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
     panelInstancesById: instances.panelInstances,
     registerHomeLane: outlets.registerHomeLane,
     narrowViewport,
+    chromeCovered: deps.host.chromeCovered,
   };
 }

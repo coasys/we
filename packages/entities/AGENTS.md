@@ -309,6 +309,7 @@ Space extends WeNode:
   - defaultThemeId: string [we://default_theme_id]
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
+  - slotViews: json [we://slot_views]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
@@ -765,6 +766,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: slug: string (required) — The reaction’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
   Returns: nothing
   Writes: edits a SignalType
+
+- ops.core.setSlotView — Choose the view a view slot shows in this space when a reader has chosen none, for every member; an empty view goes back to the template’s own.
+  Params: space: string (required) — The space record’s id.; slot: string (required) — The slot’s id, or `<slot>:<Entity>[:<kind>]` for a slot that takes any record.; view: string (required) — The view’s id; empty clears the choice.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
 
 - ops.core.setSpaceDefaultTemplate — Choose the template members see when they open the space.
   Params: space: string (required) — The space record’s id.; template: string (required) — The template’s id, as the host lists it; empty leaves the choice to each member’s own default.

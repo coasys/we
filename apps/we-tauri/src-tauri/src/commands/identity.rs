@@ -1,21 +1,21 @@
-//! The identity window's commands over the custody service in `we-custody`.
+//! The identity window's commands over the custody service in `ad4m-custody`.
 //!
-//! The main window may call `identity_open` and `identity_public_state` and nothing else here; the
-//! identity window calls the `identity_flow_*` commands and nothing else at all. The capabilities
-//! say so (`capabilities/*.json`), and every handler checks its caller's label too
-//! (`we_custody::window::require`), so a capability mistake fails closed.
+//! The main window may call `identity_open`, `identity_public_state` and
+//! `identity_forget_unlinked` and nothing else here; the identity window calls the `identity_flow_*`
+//! commands and nothing else at all. The capabilities say so (`capabilities/*.json`), and every handler checks its caller's label too
+//! (`ad4m_custody::window::require`), so a capability mistake fails closed.
 //!
 //! What crosses to the main window: that a step ended, and how (`identity-step-done`). Never a
 //! screen — the words and the offer link stay in the identity window.
 
 use std::sync::{Arc, Mutex};
 
+use ad4m_custody::window::{self as rule, IDENTITY, MAIN};
+use ad4m_custody::{CustodyHandle, CustodyPublic, IdentityStep, Screen, StepInput, StepOutcome};
 use serde_json::{json, Value};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent,
 };
-use we_custody::window::{self as rule, IDENTITY, MAIN};
-use we_custody::{CustodyHandle, CustodyPublic, IdentityStep, Screen, StepInput, StepOutcome};
 
 /// The custody service, the step the main window asked for, and how it ended.
 pub struct IdentityState {
@@ -42,6 +42,17 @@ fn step_kind(step: &Option<IdentityStep>) -> &'static str {
     match step {
         Some(IdentityStep::Create) => "create",
         Some(IdentityStep::AddDevice) => "add-device",
+        Some(IdentityStep::ScanDevice) => "scan-device",
+        Some(IdentityStep::ShowCode) => "show-code",
+        Some(IdentityStep::TakeMaster) => "take-master",
+        Some(IdentityStep::RetrySend) => "retry-send",
+        Some(IdentityStep::AskMaster) => "ask-master",
+        Some(IdentityStep::ReplaceMaster) => "replace-master",
+        Some(IdentityStep::Restore) => "restore",
+        Some(IdentityStep::RemoveMaster) => "remove-master",
+        Some(IdentityStep::AddBot) => "add-bot",
+        Some(IdentityStep::AnswerRequest { .. }) => "answer-request",
+        Some(IdentityStep::Rename { .. }) => "rename",
         Some(IdentityStep::Unlink { .. }) => "unlink",
         Some(IdentityStep::Revoke { .. }) => "revoke",
         None => "",
@@ -140,6 +151,21 @@ pub async fn identity_public_state(
         .map_err(|e| e.to_string())
 }
 
+/// Deletes the master key of an identity this computer unlinked itself from
+/// ([`CustodyHandle::forget_unlinked`]).
+#[tauri::command]
+pub async fn identity_forget_unlinked(
+    window: Window,
+    state: State<'_, IdentityState>,
+) -> Result<(), String> {
+    check("identity_forget_unlinked", &window)?;
+    state
+        .custody
+        .forget_unlinked()
+        .await
+        .map_err(|e| e.to_string())
+}
+
 fn remember(state: &IdentityState, screen: &Screen) {
     if let Some(outcome) = screen.outcome() {
         if let Ok(mut slot) = state.outcome.lock() {
@@ -178,15 +204,21 @@ pub async fn identity_flow_step(
     Ok(screen)
 }
 
-/// Cancels the step and closes the window.
+/// Cancels the step and closes the window, once custody says the step ended. A step that could not
+/// be ended (a new device that had already joined, a cancel the executor did not confirm) answers
+/// the screen to show instead, and the window stays.
 #[tauri::command]
 pub async fn identity_flow_cancel(
     window: Window,
     state: State<'_, IdentityState>,
-) -> Result<(), String> {
+) -> Result<Option<Screen>, String> {
     check("identity_flow_cancel", &window)?;
-    state.custody.cancel().await;
-    window.close().map_err(|e| e.to_string())
+    if let Some(screen) = state.custody.cancel().await {
+        remember(&state, &screen);
+        return Ok(Some(screen));
+    }
+    window.close().map_err(|e| e.to_string())?;
+    Ok(None)
 }
 
 /// Closes the window after the step's last screen.

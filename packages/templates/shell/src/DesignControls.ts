@@ -140,6 +140,8 @@ function nameDialog(opts: {
   initialName: SchemaProp;
   initialIcon: SchemaProp;
   showDestination: SchemaProp;
+  /** Where it is saved unless the person chooses otherwise: `personal` (the default) or `space`. */
+  initialDestination?: SchemaProp;
   confirmLabel: SchemaProp;
   confirm: (args: { name: SchemaProp; icon: SchemaProp; destination: SchemaProp }) => Record<string, unknown>;
 }): SchemaNode {
@@ -153,7 +155,7 @@ function nameDialog(opts: {
         $localState: {
           name: { type: 'string', initial: opts.initialName },
           icon: { type: 'string', initial: opts.initialIcon },
-          destination: { type: 'string', initial: 'personal' },
+          destination: { type: 'string', initial: opts.initialDestination ?? 'personal' },
           saving: { type: 'boolean', initial: false },
         },
         children: [
@@ -486,11 +488,15 @@ export function templatePicker(): SchemaNode {
 export const templateNameDialog: SchemaNode = nameDialog({
   open: { $: 'editorStore.pickerOpen' },
   close: { $invoke: 'editorStore.cancelPicker' },
-  title: { $: "editorStore.pickerAction == 'fresh' ? 'New template' : 'Fork template'" },
+  title: {
+    $: "editorStore.pickerAction == 'view' ? 'New view' : editorStore.pickerAction == 'fresh' ? 'New template' : 'Fork template'",
+  },
   initialName: { $: 'editorStore.pickerDefaultName' },
   initialIcon: { $: 'editorStore.pickerDefaultIcon' },
   showDestination: { $: 'editorStore.pickerShowDestination' },
-  confirmLabel: { $: "editorStore.pickerAction == 'fresh' ? 'Create' : 'Fork'" },
+  // A view is made for the space by default, so its members can choose it at once.
+  initialDestination: { $: "editorStore.pickerAction == 'view' ? 'space' : 'personal'" },
+  confirmLabel: { $: "editorStore.pickerAction == 'fork' ? 'Fork' : 'Create'" },
   confirm: ({ name, icon, destination }) => ({
     $invoke: 'editorStore.confirmPicker',
     args: [name, icon, destination],

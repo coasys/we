@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode } from '@we/schema-shared';
-import { emptyNote, FLOWS_LOCALS, workflowModals } from '@we/template-kit';
+import { emptyNote, FLOWS_LOCALS, viewSwitcher, workflowModals } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import {
@@ -23,7 +23,7 @@ import {
 } from './dna.ts';
 import { dnaGraph } from './dnaGraph.ts';
 import { detail, glyph, grid, tile } from './groups.ts';
-import { dnaPage, inspect } from './paths.ts';
+import { dnaPage, inspect, SPACE_SUBJECT, viewSlot } from './paths.ts';
 
 /**
  * Social DNA as a page — what the tree's Social DNA rows open in Page mode, as every other group row
@@ -137,8 +137,9 @@ export const dnaRoute: RouteSchema = {
   // `picked` is the node of the graph being edited, as `<node type>|<name>`.
   $localState: { ...FLOWS_LOCALS, picked: { type: 'string', initial: '' } },
   children: [
-    viewBar(dnaCrumbs(), 'dna', [editDna]),
-    {
+    viewBar(dnaCrumbs(), 'dna', [editDna, viewSwitcher('dna')]),
+    // The graph and the class pages are the slot's default; another view of the space can take it.
+    viewSlot('dna', 'Social DNA', { subject: 'space' }, SPACE_SUBJECT, {
       type: '$if',
       props: {
         condition: { $: `${DNA_AT} == 'all'` },
@@ -149,7 +150,7 @@ export const dnaRoute: RouteSchema = {
           children: [classPage, policySection],
         },
       },
-    },
+    }),
     ...workflowModals,
   ],
 };

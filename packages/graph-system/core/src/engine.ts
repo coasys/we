@@ -2598,6 +2598,7 @@ export class GraphEngine {
     shape?: CardShape;
     outline?: readonly (readonly [number, number])[];
     z?: number;
+    passive?: boolean;
   } {
     // Resolved through `nodeVisual` — the same function the renderer paints from — rather than read
     // off the raw style rules. Deriving it separately is how a card ended up with an 18px hit spot in
@@ -2608,7 +2609,10 @@ export class GraphEngine {
     // and a hit area that moved when a metric finished computing would be worse than a stale one.
     const visual = this.resolvedVisual(rawNode, NO_METRICS);
     // Stacking travels with the hit area so picking agrees with what is drawn in front.
-    const z = visual.z !== undefined ? { z: visual.z } : {};
+    const z = {
+      ...(visual.z !== undefined ? { z: visual.z } : {}),
+      ...(visual.passive ? { passive: true } : {}),
+    };
     if (visual.shape === 'card' && visual.width && visual.height) {
       // The outline comes with the box. Picking stays on the box deliberately — a forgiving hit area
       // is right, and a triangle whose corners could not be clicked would be a worse trade than a
@@ -3281,7 +3285,7 @@ export class GraphEngine {
         the right answer and worth saying out loud: a card nobody can see must not end up in a
         selection they are about to delete.
       */
-      within: (bounds) => this.index.within(bounds),
+      within: (bounds) => this.index.within(bounds, true),
       selectEdge: (id) => this.selectEdge(id),
       emit: (event) => this.emit(event),
     };

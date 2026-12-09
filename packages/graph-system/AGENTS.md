@@ -57,6 +57,10 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - known: { name, label?, icon? }[] — What to call a model that is drawn only as a reference, and the icon it takes.
   - add: { flows?: string; models?: string; templates?: string } — Bands that end in a `dna-add` card, and what each says. Act on a press with onNodeClick; `data.name` is the band.
   - Example: `{ "source": "social-dna", "options": { "models": [{ "name": "Question" }], "flows": [{ "name": "TaskStates", "entities": ["TaskBlock"], "field": "status", "steps": [{ "name": "todo", "label": "To do" }] }] } }`
+- `static` — A graph given whole: the nodes and edges written out in its options, reading no records. For a map of something that is not records — a diagram, a family of documents, the parts of a system. Each node is addressed under its own `type`, so style rules match on `type` and `data` as on any node; an edge whose ends are not both among the nodes is dropped, so an interface can filter the nodes alone. Nothing opens: pair with `layout: manual` and `x`/`y` in each node's data for a fixed drawing, or with a forest or force layout.
+  - nodes: { id: string; label?: string; type?: string; data?: Record<string, string | number | boolean | null>; leaf?: boolean }[] — The nodes. `id` is unique among all the nodes, whatever their `type` (default `static`): an edge names its ends by `id` alone, so a later node with an `id` already used is dropped. It is part of the node's address, so it must stay the same between loads. Only scalar `data` is kept. A click reports it whole as `data`, and as `fields` for a panel to list: without nulls, empty strings and `data:` URLs, and with long values cut to 240 characters.
+  - edges: { source: string; target: string; type?: string; label?: string; data?: Record<string, string | number | boolean | null> }[] — The edges, by the `id`s of the nodes at their ends. `type` (default `static`) is what a style rule matches.
+  - Example: `{ "source": "static", "options": { "nodes": [{ "id": "a", "label": "A", "data": { "x": 0, "y": 0 } }, { "id": "b", "label": "B", "data": { "x": 240, "y": 0 } }], "edges": [{ "source": "a", "target": "b" }] } }`
 - `dataset` — Seeds a single node for the current space — the starting point for exploring outward.
   - label: string — What the node is called. Defaults to the space name.
   - Example: `{ "source": "dataset", "options": { "label": "This space" } }`
@@ -138,7 +142,9 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - widthField: string — Node data field holding a resized card’s own width, so parking keeps clear of it.
   - heightField: string — The same, for height.
   - margin: number — Clear space around a parked card. Default 24 with `size`.
-  - Example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 } } }`
+  - unplacedLabel: string — Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.
+  - unplacedColumns: number — How many cards wide that box is. Default 4.
+  - Example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`
 
 **style**
 
@@ -196,7 +202,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
 
 - `pan-zoom` — Drag the background to pan, wheel to zoom about the pointer. **List it last.** It claims a press on empty canvas, and dispatch stops at the first behaviour that claims — so anything after it never sees a background press. Listed before `select`, clicking empty canvas silently stops clearing the selection.
   - Example: `"behaviours": ["select", "expand-on-double-click", "pan-zoom"]`
-- `select` — Click to select, shift-click to extend, background to clear. Emits onNodeClick, and onSelectionChange with an empty list when a background click clears it. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.
+- `select` — Click to select, shift-click to extend, background to clear. Emits onNodeClick and onEdgeClick; on the background, onSelectionChange with an empty list when it clears one, and onCanvasClick always. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.
 - `marquee-select` — Drag a rectangle over empty canvas to select everything it touches, marking each card as the rectangle reaches it. Additive rather than a mode: it takes a background press only when Shift or Ctrl/Cmd is held, or when `armed` is set, so a plain drag still pans. List it BEFORE pan-zoom, which is the background fallback and would otherwise claim the press first. Selecting touches rather than encloses, so a card wider than the view can still be caught. Holding the modifier adds to whatever is already selected.
   - armed: boolean — Whether a plain background drag sweeps rather than pans. Default false. Arm it from a control the user can see — a touchscreen has no modifier keys.
   - Example: `"behaviours": [{ "type": "marquee-select", "options": { "armed": { "$": "local.selecting" } } }, "select", { "type": "drag-node", "options": { "pin": true } }, "pan-zoom"]`

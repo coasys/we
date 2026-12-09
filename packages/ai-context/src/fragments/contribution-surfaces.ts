@@ -42,8 +42,8 @@ The spine of every one of these decisions is a single rule, from \`packages/temp
 | The intent | The surface |
 |---|---|
 | Change how a space looks | **Theme** |
-| Change what one section of a space *is* | **View** |
-| Change a space's whole chrome, arrangement and route table | **Shell template** |
+| Change what one swappable part of a space *is* | **View** |
+| Change a space's whole chrome, arrangement and route table | **Space template** |
 | Reuse an arrangement across templates | **Fragment** |
 | A visual element a library already ships — a chart, a rating, a map | **Foreign element** (seed \`elements\`) |
 | Stateless UI needing measurement, focus or a browser API | **Primitive** (Lit) or **component** (Solid) |
@@ -91,7 +91,7 @@ the seed's list is correct code that never appears.
 | Surface | Lives in | Rules | Register | Verify |
 |---|---|---|---|---|
 | Theme | \`design-system/2-themes/src/presets.ts\` (+ \`src/<name>/\` for CSS) | \`THEME_AUTHORING.md\`, \`docs/architecture/theming.md\` | \`themeRegistry.ts\` | \`--filter @we/themes test\` |
-| Shell template | \`templates/showcase/src/\` | \`docs/architecture/views.md\` | seed \`templates\` + \`--filter @we/app-shell generate-templates\` | \`validate:schemas\`, \`role-audit\` |
+| Space template | \`templates/showcase/src/\` | \`docs/architecture/views.md\` | seed \`templates\` + \`--filter @we/app-shell generate-templates\` | \`validate:schemas\`, \`role-audit\` |
 | View | \`templates/views/src/views/\` | \`docs/architecture/views.md\` | \`CATALOGUE\` in \`generateViewRegistry.mjs\` + seed \`views\` + \`generate-views\` | \`validate:schemas\` |
 | Portable fragment | \`schema-system/kit/src/\` | \`templates/kit/CONVENTIONS.md\` | export from \`index.ts\` | \`--filter @we/template-kit test\` |
 | WE-domain fragment | \`templates/kit/src/we/\` | \`templates/kit/CONVENTIONS.md\` | export from \`index.ts\` | \`--filter @we/template-kit test\` |

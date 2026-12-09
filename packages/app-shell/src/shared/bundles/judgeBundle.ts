@@ -6,8 +6,9 @@
  * the screen is where somebody decides whether to trust a stranger's app.
  *
  * Each template is judged at the tier it will be drawn with: the app around every space and its pages
- * at the app tier, the most an install can grant; its sign-in screen at the fixed tier every sign-in
- * screen gets, since consent cannot be read before anybody has signed in; and space templates and
+ * at the app tier, the most an install can grant; its sign-in screen and its screens for before a
+ * session at the fixed tier each of those gets, since consent cannot be read before anybody has
+ * signed in; and space templates and
  * sections at the space tier, the tier every space's template has. So "what it will be able to do" is
  * the union of what each piece can reach where it lands. WE's own parts an app places (`host.*`) are
  * not the app's and count for nothing here: they are drawn with WE's grants.
@@ -29,6 +30,7 @@ import {
 import { operationSurface } from '../registries/operationGroups';
 import {
   APP_TIER,
+  BASE_TIER,
   type CapabilityGroup,
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
@@ -63,7 +65,7 @@ export interface BundleJudgement {
   adds: {
     app?: string;
     spaceTemplates: string[];
-    sections: string[];
+    views: string[];
     /** Its own pages — an About page, a guide. */
     pages: string[];
     themes: string[];
@@ -76,6 +78,8 @@ export interface BundleJudgement {
     brand?: string;
     /** Whether it draws its own sign-in screen. */
     bootScreen?: boolean;
+    /** Whether it brings screens for before a session (`Bundle.base`). */
+    base?: boolean;
     /** Whether it draws its own space gate. */
     spaceGate?: boolean;
   };
@@ -128,6 +132,80 @@ export function modulesNamedBy(schema: unknown): string[] {
   return [...found];
 }
 
+/**
+ * A bundle's operations by the name its own templates call them: not registered until it is
+ * installed, so one is classified from the file, by the same effect summary the registry would read.
+ */
+function ownOperationLookup(bundle: Pick<Bundle, 'id' | 'operations'>) {
+  return (name: string) =>
+    name.startsWith(`${bundle.id}.`) ? bundle.operations?.[name.slice(bundle.id.length + 1)] : getOperation(name);
+}
+
+/** One of a bundle's templates, accepted at the tier it will be drawn with. */
+function acceptPiece(
+  bundle: Pick<Bundle, 'id' | 'name' | 'operations'>,
+  template: TemplateSchema,
+  grants: readonly CapabilityGroup[],
+  hasModule?: (id: string) => boolean,
+) {
+  const lookup = ownOperationLookup(bundle);
+  return acceptTemplate(template, {
+    origin: `the bundle "${bundle.name}"`,
+    grants,
+    operation: (name) => {
+      if (!name.startsWith(`${bundle.id}.`)) return undefined;
+      const definition = lookup(name);
+      return definition ? operationSurface(effectSummary(definition, { operations: lookup })) : undefined;
+    },
+    hasModule,
+  });
+}
+
+/**
+ * The screens a bundle carries for before anybody has signed in, each as a template with the fixed
+ * tier it is drawn at, whoever wrote it. A sign-in screen gets `PRE_SIGN_IN_TIER`; the app before a
+ * session gets `BASE_TIER`. The base reaches `baseStore` alone — there is no session for anything
+ * else to be about — and is drawn only where the seed builds the bundle in, so an installed one
+ * changes nothing until a deployment ships it; it is judged all the same, so what the person agrees
+ * to is the whole of what the file holds.
+ */
+function preSessionScreens(bundle: Pick<Bundle, 'bootScreen' | 'base' | 'name'>) {
+  const screens: Array<{
+    part: 'bootScreen' | 'base';
+    label: string;
+    template: TemplateSchema;
+    grants: readonly CapabilityGroup[];
+  }> = [];
+  if (bundle.bootScreen)
+    screens.push({
+      part: 'bootScreen',
+      label: 'Its sign-in screen',
+      template: bootScreenTemplate(bundle),
+      grants: PRE_SIGN_IN_TIER,
+    });
+  if (bundle.base)
+    screens.push({ part: 'base', label: 'Its screens before sign-in', template: bundle.base, grants: BASE_TIER });
+  return screens;
+}
+
+/**
+ * What {@link judgeBundle} finds wrong with the screens from before a session, screen by screen, for
+ * `pnpm validate:schemas`: a deployment that edits its own JSON meets no install screen to say that
+ * a reference will resolve to nothing. Each problem is one sentence, naming what it is about.
+ */
+export function preSessionIssues(bundle: Bundle): Array<{ part: 'bootScreen' | 'base'; problem: string }> {
+  return preSessionScreens(bundle).flatMap(({ part, template, grants }) => {
+    const accepted = acceptPiece(bundle, template, grants);
+    return [
+      ...accepted.refusals,
+      ...accepted.blocked.map(
+        (reference) => `${reference.path} is past the tier this screen is drawn with (${grants.join(', ')})`,
+      ),
+      ...accepted.refusedElements.map((tag) => `<${tag}> is an element a template may not mount`),
+    ].map((problem) => ({ part, problem }));
+  });
+}
+
 export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgement {
   const refusals: string[] = [];
   const groups = new Set<CapabilityGroup>();
@@ -136,26 +214,11 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
   /** Every member outside every host contract a piece names. */
   const hostOnly = new Set<string>();
 
-  /*
-    Its own operations are not registered until it is installed, so a template of its invoking one
-    is classified here, from the same effect summary the registry would read.
-  */
   const ownOperations = bundle.operations ?? {};
-  const ownLookup = (name: string) =>
-    name.startsWith(`${bundle.id}.`) ? ownOperations[name.slice(bundle.id.length + 1)] : getOperation(name);
-  const ownSurface = (name: string) => {
-    if (!name.startsWith(`${bundle.id}.`)) return undefined;
-    const definition = ownLookup(name);
-    return definition ? operationSurface(effectSummary(definition, { operations: ownLookup })) : undefined;
-  };
+  const ownLookup = ownOperationLookup(bundle);
 
   const judge = (template: TemplateSchema, grants: readonly CapabilityGroup[], label: string) => {
-    const accepted = acceptTemplate(template, {
-      origin: `the bundle "${bundle.name}"`,
-      grants,
-      operation: ownSurface,
-      hasModule: (id) => deps.hasModule(id),
-    });
+    const accepted = acceptPiece(bundle, template, grants, (id) => deps.hasModule(id));
     if (!accepted.schema) {
       refusals.push(
         `${label} is not a template this app can draw — ${accepted.refusals.slice(1, 2).join('') || 'its structure is invalid'}`,
@@ -169,29 +232,26 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     for (const use of hostOnlyUses(accepted.schema, WE_HOST_ONLY_MEMBERS)) hostOnly.add(use.member);
   };
 
-  const shells = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
-  const sections = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
+  const spaceTemplatesIn = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
+  const viewsIn = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
   if (bundle.app) judge(bundle.app, APP_TIER, `Its app "${bundle.app.meta?.name ?? bundle.app.id}"`);
   /*
-    A sign-in screen is drawn before anybody has signed in, at the fixed pre-sign-in tier — judged as
-    a template of its own so what it reaches counts towards what the person is agreeing to. It must place the host's
-    `CredentialField`: a screen with no password field of the host's could only collect a password
-    in a field of its own, which signs nobody in (see `protected-pieces.md`).
+    The screens from before anybody has signed in, each at its fixed tier. A sign-in screen must also
+    place the host's `CredentialField`: a screen with no password field of the host's could only
+    collect a password in a field of its own, which signs nobody in (see `protected-pieces.md`).
   */
-  if (bundle.bootScreen) {
-    judge(bootScreenTemplate(bundle), PRE_SIGN_IN_TIER, 'Its sign-in screen');
-    if (!placesCredentialField(bundle.bootScreen))
-      refusals.push(
-        "Its sign-in screen has no password field — neither the host's (CredentialField) nor WE's sign-in form (host.signIn.form)",
-      );
-  }
+  for (const screen of preSessionScreens(bundle)) judge(screen.template, screen.grants, screen.label);
+  if (bundle.bootScreen && !placesCredentialField(bundle.bootScreen))
+    refusals.push(
+      "Its sign-in screen has no password field — neither the host's (CredentialField) nor WE's sign-in form (host.signIn.form)",
+    );
   /*
     What stands at a space's address while the space cannot be drawn: the app's own, drawn as the app
     is and judged at its tier. Its steps are WE's parts, drawn with WE's own grants whatever it places
     around them.
   */
   if (bundle.spaceGate) judge(spaceGateTemplate(bundle), APP_TIER, 'Its space gate');
-  for (const template of [...shells, ...sections])
+  for (const template of [...spaceTemplatesIn, ...viewsIn])
     judge(template, SPACE_TIER, `"${template.meta?.name ?? template.id}"`);
   // A page is the app's own, drawn above everything as the app is: the same tier.
   for (const page of bundle.pages ?? []) judge(page, APP_TIER, `Its page "${page.meta?.name ?? page.id}"`);
@@ -244,8 +304,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     refusals,
     adds: {
       ...(bundle.app ? { app: bundle.app.meta?.name ?? bundle.name } : {}),
-      spaceTemplates: shells.map((t) => t.meta?.name ?? t.id),
-      sections: sections.map((t) => t.meta?.name ?? t.id),
+      spaceTemplates: spaceTemplatesIn.map((t) => t.meta?.name ?? t.id),
+      views: viewsIn.map((t) => t.meta?.name ?? t.id),
       pages: (bundle.pages ?? []).map((t) => t.meta?.name ?? t.id),
       themes: bundleThemes(bundle).map((theme) => theme.name),
       recordTypes: recordNames,
@@ -253,6 +313,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       workflows: (bundle.workflows ?? []).map((workflow) => workflow.name),
       ...(bundle.brand ? { brand: bundle.brand.name } : {}),
       ...(bundle.bootScreen ? { bootScreen: true } : {}),
+      ...(bundle.base ? { base: true } : {}),
       ...(bundle.spaceGate ? { spaceGate: true } : {}),
     },
     capabilities: describeCapabilities([...groups]),

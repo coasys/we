@@ -68,7 +68,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'navigation',
     namespace: 'navigation',
-    version: '0.4.0',
+    version: '0.5.0',
     title: 'Navigation',
     description:
       'The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.',
@@ -190,8 +190,8 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         args: [{ name: 'link', type: 'string' }],
         description:
-          'Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success.',
-        events: ['space'],
+          'Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and gone to as `navigateToSpace` goes to a space — unless the address already names it, which is kept with its page and query. Going to one of its pages is `navigateToSpace` with a view, which a template chains on the join’s success.',
+        events: ['address', 'space'],
       },
     ],
     events: [
@@ -423,7 +423,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'layout',
     namespace: 'layout',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Layout',
     description:
       'How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.',
@@ -465,6 +465,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description: 'Folds a lane away or brings it back, as said rather than flipped.',
         ambient: true,
         events: ['layout'],
+      },
+      {
+        path: 'layout.focusInLane',
+        kind: 'action',
+        group: 'view-state',
+        args: [{ name: 'lane', type: 'string' }],
+        description:
+          'Moves focus into a lane just brought back: its selected row, else its first control. What the way back from a view covering the lane calls after `setLaneCollapsed`, so the keyboard is left on screen. Nothing a contract reads changes.',
+        ambient: true,
+        events: [],
       },
       {
         path: 'layout.resetTemplateLayout',
@@ -1487,7 +1497,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'shell',
     namespace: 'shell',
-    version: '0.4.0',
+    version: '0.5.0',
     title: 'Shell',
     description:
       'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
@@ -1650,6 +1660,26 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         args: [],
         description:
           'Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.startView',
+        kind: 'action',
+        group: 'appearance',
+        ambient: true,
+        args: [{ name: 'slot', type: '{ id, label, accepts }' }],
+        description:
+          'Opens the host’s own dialog for naming a new view for a view slot — a row of the slots the space template marks. Once named, the view is made drawing what the slot hands over, shown in the slot for this reader and edited there. Opening it makes nothing.',
+        events: [],
+      },
+      {
+        path: 'shell.editView',
+        kind: 'action',
+        group: 'appearance',
+        ambient: true,
+        args: [{ name: 'id', type: 'string' }],
+        description:
+          'Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.',
         events: [],
       },
       {

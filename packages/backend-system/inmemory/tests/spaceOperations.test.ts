@@ -252,6 +252,14 @@ describe('the space’s settings', () => {
     expect((await stored()).enabledViews).toEqual(['cards', 'future']);
   });
 
+  it('chooses a view for a slot, keeps the other slots, and clears back to the template’s own', async () => {
+    await run('setSlotView', { space: space.id, slot: 'flow', view: 'flowchart' });
+    await run('setSlotView', { space: space.id, slot: 'record:CollectionBlock:call', view: 'call-room' });
+    expect((await stored()).slotViews).toEqual({ flow: 'flowchart', 'record:CollectionBlock:call': 'call-room' });
+    await run('setSlotView', { space: space.id, slot: 'flow', view: '' });
+    expect((await stored()).slotViews).toEqual({ 'record:CollectionBlock:call': 'call-room' });
+  });
+
   it('archives a workflow once, and brings it back', async () => {
     await run('setWorkflowArchived', { space: space.id, workflow: 'review', archived: true });
     await run('setWorkflowArchived', { space: space.id, workflow: 'review', archived: true });

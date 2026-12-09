@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createRouterState, navigationTarget } from '../src/shared/stores/routerState';
+import { createRouterState, navigationTarget, withKeptParams } from '../src/shared/stores/routerState';
 import { reactivityPorts } from './support/engines';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -79,5 +79,28 @@ describe('the address a navigation asks for', () => {
       fresh: true,
       routerOptions: undefined,
     });
+  });
+});
+
+describe('the parameters a space keeps', () => {
+  const here = '/space/abc/workflows';
+
+  it('carries a kept parameter and every view slot choice to another page of the same space', () => {
+    expect(
+      withKeptParams('/space/abc/person?did=x', here, { view: 'canvas', 'view-flow': 'chart', card: '1' }, ['view']),
+    ).toBe('/space/abc/person?did=x&view=canvas&view-flow=chart');
+  });
+
+  it('leaves a parameter the target names itself, even empty', () => {
+    expect(withKeptParams('/space/abc/?view=', here, { view: 'canvas' }, ['view'])).toBe('/space/abc/?view=');
+  });
+
+  it('keeps nothing on the way out of the space', () => {
+    expect(withKeptParams('/space/other/', here, { view: 'canvas' }, ['view'])).toBe('/space/other/');
+    expect(withKeptParams('/settings', here, { view: 'canvas' }, ['view'])).toBe('/settings');
+  });
+
+  it('returns the path as it is when there is nothing to keep', () => {
+    expect(withKeptParams('/space/abc/dna', here, { card: '1' }, ['view'])).toBe('/space/abc/dna');
   });
 });
