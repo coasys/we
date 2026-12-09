@@ -7,6 +7,9 @@
  * The crate lives in ad4m, so it is built from the ad4m commit WE pins (`node scripts/ad4m-pin.mjs
  * --commit`), the one the executor and the client come from:
  *
+ * 0. `AD4M_CUSTODY`, a path to an `ad4m-custody` already built (a relative one is from the repository
+ *    root): copied as it is. ad4m's release builds set it, to the binary of the same run as the
+ *    executor.
  * 1. `AD4M_CHECKOUT`, a local ad4m checkout: built in place (`cargo build --release -p
  *    ad4m-custody` there), for someone working on ad4m. Never cached, and not the pinned commit.
  * 2. Otherwise `cargo install --git … --rev <pin> ad4m-custody --locked`, into a cache outside both
@@ -22,7 +25,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } 
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { AD4M_REPO, pinCommit, readPin } from '../../../scripts/ad4m-pin.mjs';
+import { AD4M_REPO, pinCommit, readPin, ROOT } from '../../../scripts/ad4m-pin.mjs';
 
 const BINARY = 'ad4m-custody';
 export const OUT = resolve(import.meta.dirname, '..', '.custody', BINARY);
@@ -37,6 +40,13 @@ function run(command, args, options = {}) {
   if (result.status !== 0) {
     throw new Error(result.error ? result.error.message : `${command} exited with ${result.status}`);
   }
+}
+
+/** The binary `AD4M_CUSTODY` names; throws when nothing is there. */
+export function prebuiltBinary(path, root = ROOT) {
+  const binary = resolve(root, path);
+  if (!existsSync(binary)) throw new Error(`AD4M_CUSTODY names ${binary}, and there is nothing there`);
+  return binary;
 }
 
 /** Builds in a local ad4m checkout and returns the binary. */
@@ -85,11 +95,15 @@ async function main() {
     return;
   }
   try {
-    const checkout = process.env.AD4M_CHECKOUT;
-    const built = checkout ? buildInCheckout(resolve(checkout)) : await buildPinned();
+    const { AD4M_CUSTODY: prebuilt, AD4M_CHECKOUT: checkout } = process.env;
+    const built = prebuilt
+      ? prebuiltBinary(prebuilt)
+      : checkout
+        ? buildInCheckout(resolve(checkout))
+        : await buildPinned();
     mkdirSync(resolve(OUT, '..'), { recursive: true });
     copyFileSync(built, OUT);
-    console.log(`[build-custody] ${OUT} (${checkout ? `from ${checkout}` : built})`);
+    console.log(`[build-custody] ${OUT} (${checkout && !prebuilt ? `from ${checkout}` : built})`);
   } catch (error) {
     if (soft) {
       console.warn(

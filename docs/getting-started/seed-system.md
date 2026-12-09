@@ -55,8 +55,8 @@ A seed says which deployment this is. Whether a build has **developer features**
 is a separate question, and it is the build's: the showcase templates that are
 not ready to ship, the pretend people on a canvas, the synthetic participants in
 a call, and Settings → Developer. They are in a build Vite serves, and in a build
-made with `WE_DEV_FEATURES=true`, which Netlify sets for the `dev` branch and pull
-request previews. A production build does not contain them at all.
+made with `WE_DEV_FEATURES=true`, which pull request previews set (ad4m's release workflows decide it
+for staging and production). A production build does not contain them at all.
 
 So a seed can list a template marked `dev` and a production build of that seed
 still leaves it out. Separate dev and production seeds were considered and

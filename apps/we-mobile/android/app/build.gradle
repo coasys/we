@@ -23,8 +23,10 @@ android {
         resValue "string", "custom_url_scheme", seeded.appId
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // A release's number and name, from the environment of the job that builds it; 1 and "1.0"
+        // without them. Android installs an update only over a lower or equal versionCode.
+        versionCode((System.getenv('WE_VERSION_CODE') ?: '1').toInteger())
+        versionName System.getenv('WE_VERSION_NAME') ?: '1.0'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // The ABIs scripts/build-android-rust.sh builds the DeviceKey plugin's Rust for:

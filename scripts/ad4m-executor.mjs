@@ -11,7 +11,7 @@
  * executor is now chosen here, once, for the Electron app, the live tests and the workspace setup,
  * in this order:
  *
- * 1. `AD4M_EXECUTOR`, a path. CI's packaging sets it to the binary its executor action fetched.
+ * 1. `AD4M_EXECUTOR`, a path. ad4m's build sets it to the executor it built from its own commit.
  * 2. The seed's `ad4m.executorPath`. A seed names one only to run a build of its own — someone
  *    working on ad4m pointing at their checkout's `target/release/ad4m-executor`.
  * 3. Otherwise the pinned commit's executor, in a cache outside both repositories:

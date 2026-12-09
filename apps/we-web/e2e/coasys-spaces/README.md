@@ -256,7 +256,7 @@ the real tier a model endpoint on its runner (see the PR for the model and its c
 The job's `test` step does not pass a speech server, so its transcript comes from the stub server
 unless `COASYS_SPACES_TRANSCRIPTION_BASE_URL` is set in the job's environment. The stub tier needs
 no model: it runs locally, and on WE's pin in the `spaces` job of
-`.github/workflows/ad4m-live.yaml`.
+ad4m's CI (it builds the executor itself and runs WE's live tests against it).
 
 ## Selectors
 

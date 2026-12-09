@@ -17,7 +17,8 @@
 #
 # Outputs are build products, ignored by git. Run it before `./gradlew assembleDebug`.
 # Needs: rustup, cargo-ndk, and ANDROID_NDK_HOME (or ANDROID_HOME with an NDK in it).
-# Set ANDROID_ABIS to build fewer than both ABIs (e.g. `ANDROID_ABIS=x86_64`).
+# Set ANDROID_ABIS to build fewer than both ABIs (e.g. `ANDROID_ABIS=x86_64`). CARGO_TARGET_DIR moves
+# the build folder, as for any cargo build.
 set -euo pipefail
 
 app="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,6 +26,13 @@ crate="$app/rust"
 jni="$app/android/app/src/main/jniLibs"
 kotlin_out="$app/android/app/src/main/java"
 host_lib="$app/android/app/build/host-lib"
+target="${CARGO_TARGET_DIR:-$crate/target}"
+# A relative one is from where the script was run; cargo below runs from the crate's folder.
+case "$target" in
+  /*) ;;
+  *) target="$PWD/$target" ;;
+esac
+export CARGO_TARGET_DIR="$target"
 
 cargo_args=()
 if [ -n "${AD4M_CHECKOUT:-}" ]; then
@@ -66,13 +74,13 @@ case "$(uname -s)" in
 esac
 rm -rf "$kotlin_out/uniffi"
 cargo run "${cargo_args[@]}" --quiet --features bindgen --bin uniffi-bindgen -- generate \
-  --library "$crate/target/debug/$lib_file" \
+  --library "$target/debug/$lib_file" \
   --language kotlin \
   --config "$crate/uniffi.toml" \
   --no-format \
   --out-dir "$kotlin_out"
 mkdir -p "$host_lib"
-cp "$crate/target/debug/$lib_file" "$host_lib/"
+cp "$target/debug/$lib_file" "$host_lib/"
 
 # The origin vectors live with the crate's tests, in whichever ad4m checkout cargo took it from.
 phone_manifest="$(cargo metadata "${cargo_args[@]}" --format-version 1 |

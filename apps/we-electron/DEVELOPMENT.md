@@ -39,28 +39,21 @@ The production build creates:
 - DMG and ZIP for macOS
 - Can be configured for Windows (NSIS)
 
-### Builds from CI
+### Release builds
 
-`.github/workflows/electron-package.yaml` runs when a release is tagged (`v0.1.0-alpha.1`, pushed
-to `main` after `dev` is merged into it). It builds the executor from the commit the pinned
-`@coasys/ad4m` was published from, packages the app, and publishes both as a GitHub release. The tag
-must match the `version` in the root `package.json`, or the run stops before building anything.
+ad4m builds and releases the desktop app, from the WE commit its `we/` submodule is pinned to (see
+[ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). Nothing in this repository packages
+or publishes it, and `electron-builder.config.js` sets `publish: null` so a build in any CI uploads
+nothing.
 
-It does not run on merges or pull requests. To package a branch, run the workflow manually from the
-Actions tab: pick the branch, and optionally set `ad4m_ref` to build the executor from another AD4M
-branch or commit. A manual run publishes nothing; download its builds from the run's **Artifacts**
-section (signed-in GitHub account required). They are kept for 14 days.
+Two binaries go into the package, and a build can be handed both:
 
-Releases are Linux only for now. The executor cannot be compiled on macOS at the moment, because a
-dependency downloads a prebuilt ONNX Runtime that is no longer published for macOS. A manual run can
-still include macOS (the `mac` input) once that is fixed.
+| Variable        | The binary                           | Without it                                                                          |
+| --------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR` | the executor                         | the seed's, or the pinned commit's download                                         |
+| `AD4M_CUSTODY`  | the custody service (`ad4m-custody`) | built from `AD4M_CHECKOUT`, or from the pinned commit (`scripts/build-custody.mjs`) |
 
-The macOS build is **unsigned**, so a downloaded copy is quarantined and macOS reports it as
-damaged. Clear the quarantine flag after moving the app to Applications:
-
-```bash
-xattr -cr /Applications/WE.app
-```
+A relative path is taken from the repository root.
 
 ## The executor: how the app runs it
 

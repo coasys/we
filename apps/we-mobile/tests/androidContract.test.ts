@@ -208,3 +208,11 @@ describe('who may call the identity plugin', () => {
     expect(plugin).toMatch(/MatchCode\.matches\(claim\.code, typed\)/);
   });
 });
+
+describe('a release build', () => {
+  // ad4m's release workflows build the APK from outside this repository, and number it there.
+  it('takes its version from the environment, and keeps 1 and "1.0" without it', () => {
+    expect(appBuild).toContain("versionCode((System.getenv('WE_VERSION_CODE') ?: '1').toInteger())");
+    expect(appBuild).toContain("versionName System.getenv('WE_VERSION_NAME') ?: '1.0'");
+  });
+});

@@ -36,8 +36,9 @@ project, which nothing builds, still states the id and name itself.
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
 
-Android is built and checked in CI (`.github/workflows/phone-app.yaml`). The iOS project is in the
-tree, and `cap sync ios` works, but nothing builds it.
+ad4m builds and releases the Android and iOS apps, from the WE commit its submodule is pinned to (see
+[ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). This repository's CI runs the
+package's tests and builds no app, so build it here (below) to check a native change.
 
 ## How the phone connects
 
@@ -443,7 +444,7 @@ scripts/build-android-rust.sh  # ad4m-phone-custody (via rust/) for the phone, a
 cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 ```
 
-The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build, CI's included, is
+The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
 keeps its data. A debug build is its own app, the seed's id with `.debug` (`org.coasys.app.debug`),
 named "Coasys Dev": it installs beside the release app and never over it.
@@ -465,6 +466,10 @@ properties (`~/.gradle/gradle.properties` or `-P`):
 
 A release build with any of them missing fails before it builds, and never falls back to the debug
 key. Keep the release keystore and its passwords out of the repo and out of CI logs.
+
+`WE_VERSION_CODE` and `WE_VERSION_NAME` in the environment set the APK's `versionCode` and
+`versionName` (`1` and `1.0` without them). `CARGO_TARGET_DIR` moves where `build-android-rust.sh`
+compiles, and `AD4M_CHECKOUT` makes it build the custody crate from that ad4m checkout.
 
 Gradle needs JDK 21 and an Android
 SDK (`JAVA_HOME`, `ANDROID_HOME`). The Rust half needs rustup (the crate's `rust-toolchain.toml`
