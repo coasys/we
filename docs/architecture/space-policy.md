@@ -141,7 +141,9 @@ through the record, which is an edit.) For the same reason, setting a relation's
   space's roles have not been read, which a settings page says rather than guessing — and
   `canAdministerCurrentSpace`, which templates read as `spaceSettings.canAdministerCurrentSpace`. The
   write check the composition registers is the policy store's, then the space store's agreement
-  rule.
+  rule. The `id` of `canAdministerSpace(id)` is the local dataset id. A joined space's record is
+  found through the dataset's shared address (`isSpaceSelf`), never by the record's `uuid`: that is
+  the creator's id for the record, and it differs from a joiner's dataset id.
 - **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
