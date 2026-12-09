@@ -23,7 +23,7 @@ use ad4m_identity_client::{
     ViaStore,
 };
 use ad4m_identity_core::link::OfferKind;
-use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster, Place};
+use ad4m_identity_core::record::{own_fact, DeviceEntry, DeviceKind, HoldsMaster, Place};
 use ad4m_identity_core::words;
 use async_trait::async_trait;
 use axum::body::Body;
@@ -1169,6 +1169,112 @@ fn the_phone_writes_itself_as_a_phone_where_it_was_added_as_a_server() {
         .unwrap()
         .unwrap();
     assert_eq!(again.version, version);
+}
+
+// The phone's master-key files are lost while its device key survives, with no removal: the next
+// read of the devices lists this phone as keeping none, so another device no longer counts it as a
+// copy. No prompt; and a tampered file, which still keeps a key, changes nothing.
+#[test]
+fn a_phone_that_lost_its_master_key_stops_being_listed_as_holding_it() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 55);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+    let prompts = phone.master.prompts();
+    let recorded = || {
+        world
+            .on(record::read(&laptop.exec, &laptop.vault, &did))
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(
+        recorded().record.devices["d2"].holds_master,
+        HoldsMaster::Yes
+    );
+
+    // An entry the vault cannot vouch for: which key is unknown, but one is kept.
+    let path = phone.dir.path().join("master-keys.json");
+    let intact = std::fs::read(&path).unwrap();
+    let mut file: serde_json::Value = serde_json::from_slice(&intact).unwrap();
+    file["kept"][0]["index"] = 1.into();
+    std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
+    let version = recorded().version;
+    phone.identity.devices().unwrap();
+    assert_eq!(recorded().version, version);
+
+    // Both of the vault's files gone, as a wiped store leaves them.
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_file(phone.dir.path().join("custody-metadata.json")).unwrap();
+    let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
+    let devices = restarted.devices().unwrap();
+    let me = devices.iter().find(|d| d.this_device).unwrap();
+    assert_eq!(me.holds_master, "no");
+    assert_eq!(
+        recorded().record.devices["d2"].holds_master,
+        HoldsMaster::No
+    );
+    assert_eq!(phone.master.prompts(), prompts);
+
+    // Once it says so, a read writes nothing more.
+    let version = recorded().version;
+    restarted.devices().unwrap();
+    assert_eq!(recorded().version, version);
+}
+
+// A `false` written by another device leaves the phone's own fact that it keeps a key beside it,
+// so the record still claims one: the read of a wiped phone writes the newer "keeps none" fact.
+#[test]
+fn a_phone_that_lost_its_master_key_ends_its_own_fact_beside_a_false_mark() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 56);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+    let prompts = phone.master.prompts();
+    world
+        .on(record::write(
+            &laptop.exec,
+            &laptop.vault,
+            &did,
+            &[record::Change::HoldsMaster {
+                key_id: "d2".into(),
+                holds: HoldsMaster::No,
+            }],
+            &OsRandom,
+        ))
+        .unwrap();
+    let recorded = || {
+        world
+            .on(record::read(&laptop.exec, &laptop.vault, &did))
+            .unwrap()
+            .unwrap()
+    };
+    let chain = ad4m_identity_core::fold(&world.on(laptop.exec.events(&did)).unwrap()).unwrap();
+    let fact = |entry: &DeviceEntry| {
+        let fact = own_fact(&chain, "d2", entry).expect("the phone's own fact");
+        (fact.holds_master, fact.n)
+    };
+    let before = recorded().record.devices["d2"].clone();
+    assert_eq!(before.holds_master, HoldsMaster::No);
+    let (keeps, n) = fact(&before);
+    assert!(keeps);
+
+    std::fs::remove_file(phone.dir.path().join("master-keys.json")).unwrap();
+    std::fs::remove_file(phone.dir.path().join("custody-metadata.json")).unwrap();
+    let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
+    restarted.devices().unwrap();
+    let (keeps, newer) = fact(&recorded().record.devices["d2"]);
+    assert!(!keeps);
+    assert!(newer > n, "{newer} is not above {n}");
+    assert_eq!(phone.master.prompts(), prompts);
+
+    // Once it says so, a read writes nothing more.
+    let version = recorded().version;
+    restarted.devices().unwrap();
+    assert_eq!(recorded().version, version);
 }
 
 // A link the person cancels while it waits for the claim stops at its next request.

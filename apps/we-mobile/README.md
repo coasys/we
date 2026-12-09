@@ -196,6 +196,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   (`PhoneIdentity::devices`), only over the version it read, so a change another device made since
   is never overwritten.
 
+  The same read corrects what the record says the phone holds. A master key lost with no removal
+  (the vault's files gone while the device key survives) would otherwise stay counted as a copy: where
+  the vault keeps none (`keeps_master`), the record claims a key for this phone and no master key
+  waits, the read runs ad4m's `refresh_master`, which lists it as holding none. The claim is ad4m's
+  `claims_master`: the entry says `holdsMaster: true`, or says `false` beside the phone's own fact
+  that it keeps one. No prompt. A master-key file that cannot be read, or is gone while
+  `custody-metadata.json` survives, is an error rather than "none".
+
 - **Who may call the plugin.** WE runs installed modules and cartridges in the same origin as its
   own pages, so "a call from this app" says nothing about who made it. The plugin binds the
   principal to the **document**, not to an address: `CallerDocument.kt` records which document is
