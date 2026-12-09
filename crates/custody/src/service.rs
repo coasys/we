@@ -152,6 +152,9 @@ pub enum IdentityStep {
     /// Forgets this computer's copy of the master key ("Remove master key from this computer?",
     /// on sign out). Refused while it is the only copy.
     RemoveMaster,
+    /// The holder adds a bot: [`IdentityStep::AddDevice`] with a bot offer, which the bot's
+    /// executor claims. Its key joins the log with the bot mark.
+    AddBot,
 }
 
 /// A key a `confirm-revoke` request asks to revoke, as the key log lists it: the key id and its
@@ -189,12 +192,14 @@ pub enum Screen {
         #[serde(rename = "keyId")]
         key_id: String,
     },
-    /// The offer link to give the new device, and its QR code as SVG.
+    /// The offer link to give the new device, and its QR code as SVG. `bot`, here and on the two
+    /// screens after it: the offer adds a bot.
     Offer {
         link: String,
         #[serde(rename = "qrSvg")]
         qr_svg: String,
         expires: u64,
+        bot: bool,
     },
     /// Both devices show this code; the person confirms here when they match, naming the new
     /// device. `can_keep`: it may keep the master key, so the choice is offered. `own_name`: the
@@ -206,6 +211,7 @@ pub enum Screen {
         can_keep: bool,
         #[serde(rename = "ownName")]
         own_name: bool,
+        bot: bool,
     },
     /// The device was added (`add` published). `master_sent`: the master key is in its inbox.
     /// `note`: what did not happen yet (the master key, the device's name), in words.
@@ -214,6 +220,7 @@ pub enum Screen {
         #[serde(rename = "masterSent")]
         master_sent: bool,
         note: Option<String>,
+        bot: bool,
     },
     /// The holder: paste (or type) the code the new device shows.
     EnterCode { error: Option<String> },
@@ -1202,7 +1209,7 @@ async fn run_step(step: IdentityStep, reads: &mut StateReads<'_>, rx: &mut Rx, r
             beside(reads, rx, to_flow, flow).await
         }
         IdentityStep::AddDevice => {
-            let flow = run_link(vault, address, &mut flow_rx, reply);
+            let flow = run_link(vault, address, &mut flow_rx, reply, OfferKind::Node);
             beside(reads, rx, to_flow, flow).await
         }
         IdentityStep::ScanDevice => {
@@ -1246,6 +1253,10 @@ async fn run_step(step: IdentityStep, reads: &mut StateReads<'_>, rx: &mut Rx, r
         }
         IdentityStep::RemoveMaster => {
             let flow = run_remove_master(vault, address, &mut flow_rx, reply);
+            beside(reads, rx, to_flow, flow).await
+        }
+        IdentityStep::AddBot => {
+            let flow = run_link(vault, address, &mut flow_rx, reply, OfferKind::Bot);
             beside(reads, rx, to_flow, flow).await
         }
     }
@@ -2114,12 +2125,13 @@ async fn run_link(
     address: &ExecutorAddress,
     rx: &mut Rx,
     reply: &mut Reply,
+    kind: OfferKind,
 ) {
     let executor = match connect(address, vault).await {
         Ok(e) => e,
         Err(message) => return answer(reply, Ok(Screen::Failed { message })),
     };
-    link_on(&executor, vault, address, rx, reply, &CLOCK).await
+    link_on(&executor, vault, address, rx, reply, &CLOCK, kind).await
 }
 
 /// [`run_link`] once the executor answers. `clock` is the offer's clock: the claim deadline is the
@@ -2131,6 +2143,7 @@ async fn link_on<R: ExecutorRpc>(
     rx: &mut Rx,
     reply: &mut Reply,
     clock: &dyn Clock,
+    kind: OfferKind,
 ) {
     // The offer names the store the executor uses, and the claiming device publishes through it.
     let store_url = match trusted_store(executor).await {
@@ -2165,14 +2178,7 @@ async fn link_on<R: ExecutorRpc>(
             unlocking = vault.unlocking(Some(p.into_secret()));
         }
         match LinkFlow::open(
-            executor,
-            &unlocking,
-            &did,
-            OfferKind::Node,
-            None,
-            &store_url,
-            clock,
-            &RANDOM,
+            executor, &unlocking, &did, kind, None, &store_url, clock, &RANDOM,
         )
         .await
         {
@@ -2184,12 +2190,14 @@ async fn link_on<R: ExecutorRpc>(
         }
     };
     let link = flow.link();
+    let bot = kind == OfferKind::Bot;
     answer(
         reply,
         Ok(Screen::Offer {
             qr_svg: qr_svg(&link),
             link,
             expires: offer_expiry(clock),
+            bot,
         }),
     );
     follow_link(
@@ -2202,6 +2210,7 @@ async fn link_on<R: ExecutorRpc>(
         address,
         rx,
         reply,
+        bot,
     )
     .await
 }
@@ -2261,6 +2270,7 @@ async fn follow_link<R: ExecutorRpc>(
     address: &ExecutorAddress,
     rx: &mut Rx,
     reply: &mut Reply,
+    bot: bool,
 ) {
     let own_listed = match (own_key, record::read(executor, unlocking, did).await) {
         (Some(key), Ok(opened)) => opened.is_some_and(|o| o.record.devices.contains_key(key)),
@@ -2286,6 +2296,7 @@ async fn follow_link<R: ExecutorRpc>(
                             hint: claim.hint.clone(),
                             can_keep: flow.may_keep(&claim),
                             own_name: !own_listed,
+                            bot,
                         };
                         claimed = Some(claim);
                         answer(reply, Ok(screen));
@@ -2304,15 +2315,15 @@ async fn follow_link<R: ExecutorRpc>(
                 let entry = DeviceEntry {
                     name: given_name(name)
                         .or_else(|| claim.hint.clone())
-                        .unwrap_or_else(|| "Another device".into()),
-                    kind: if app {
-                        DeviceKind::DesktopApp
-                    } else {
-                        DeviceKind::Server
+                        .unwrap_or_else(|| if bot { "A bot" } else { "Another device" }.into()),
+                    kind: match (bot, app) {
+                        (true, _) => DeviceKind::Bot,
+                        (false, true) => DeviceKind::DesktopApp,
+                        (false, false) => DeviceKind::Server,
                     },
-                    place: Some(if app { Place::Computer } else { Place::Server }),
+                    place: (!bot).then_some(if app { Place::Computer } else { Place::Server }),
                     address: None,
-                    runs_executor: true,
+                    runs_executor: !bot,
                     holds_master: Holds::No,
                     master_index: None,
                     operator: None,
@@ -2356,6 +2367,7 @@ async fn follow_link<R: ExecutorRpc>(
                         seq: linked.head.seq,
                         master_sent: matches!(linked.master, Some(Ok(_))),
                         note: (!notes.is_empty()).then(|| notes.join(" ")),
+                        bot,
                     }),
                 );
             }
@@ -2553,6 +2565,7 @@ async fn run_scan(
         address,
         rx,
         reply,
+        false,
     )
     .await
 }
@@ -6489,6 +6502,7 @@ mod tests {
                             &mut flow_rx,
                             &mut reply,
                             clock.as_ref(),
+                            OfferKind::Node,
                         );
                         beside(&mut reads, &mut rx, to_flow, flow).await;
                         reads.finish().await;
@@ -6905,7 +6919,8 @@ mod tests {
             Screen::Linked {
                 seq: 1,
                 master_sent: false,
-                note: None
+                note: None,
+                bot: false
             }
             .outcome(),
             Some(StepOutcome::Done)
@@ -11077,6 +11092,7 @@ mod tests {
             hint: None,
             can_keep: true,
             own_name: true,
+            bot: false,
         })
         .unwrap();
         assert_eq!(
@@ -11671,6 +11687,60 @@ mod tests {
         ad4m_identity_core::fold(&log).unwrap();
         assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
         shows_no_word(&screens, &phrase, &["zzzq"]);
+    }
+
+    /// An executor that speaks for the identity of `log_with_d2`, whose master key this vault
+    /// keeps, with a head from its store: one that can open an offer.
+    fn holder_with_head() -> (Adapted, Arc<DesktopVault>) {
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let executor = executor_of(&events);
+        executor.rpc().rpc().answer(
+            "identity.log",
+            json!({
+                "did": did_of(&scid),
+                "events": events,
+                "head": { "scid": scid, "seq": events.len() - 1, "hash": "h", "time": 0, "store": "did:key:zStore", "sig": "s" },
+                "fork": null,
+            }),
+        );
+        let vault = memory_vault(crate::store::StoreKind::Keychain);
+        keep_master(&vault, &scid, 0);
+        (executor, vault)
+    }
+
+    #[tokio::test]
+    async fn adding_a_bot_opens_a_bot_offer_through_the_link_of_a_device() {
+        let step: IdentityStep = serde_json::from_value(json!({ "kind": "add-bot" })).unwrap();
+        assert!(matches!(step, IdentityStep::AddBot));
+        let (executor, vault) = holder_with_head();
+        // The store lists no offer: the wait ends as the offer did.
+        executor.rpc().rpc().answer("identity.offers", json!([]));
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), (offer, ended)) = tokio::join!(
+            link_on(
+                &executor,
+                &vault,
+                &address,
+                &mut rx,
+                &mut reply,
+                &CLOCK,
+                OfferKind::Bot
+            ),
+            async {
+                let offer = first.await.unwrap().unwrap();
+                (offer, window.step(StepInput::WaitClaim).await)
+            }
+        );
+        assert!(
+            matches!(&offer, Screen::Offer { bot: true, link, .. } if link.contains("coasys:offer:1:")),
+            "{offer:?}"
+        );
+        let opened = executor.rpc().rpc().called("identity.openOffer");
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0]["signedOffer"]["offer"]["kind"], "bot");
+        assert!(matches!(&ended, Screen::Failed { .. }), "{ended:?}");
+        assert_eq!(executor.rpc().rpc().publishes.get(), 0);
     }
 
     /// A vault in the keychain (no passphrase) with its custody lists in `dir`, where a file can

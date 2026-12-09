@@ -131,6 +131,8 @@ export interface DeviceStore {
   refresh: () => Promise<void>;
   /** Adds a server to the identity, by an offer link it is given. */
   addDevice: () => Promise<IdentityChangeOutcome>;
+  /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
+  addBot: () => Promise<IdentityChangeOutcome>;
   /** Adds a device by the code it shows ("Enter code"). */
   scanDevice: () => Promise<IdentityChangeOutcome>;
   /** Shows this computer's code, for a device of the identity to add it. */
@@ -514,6 +516,7 @@ export function createDeviceStore({
     error,
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
+    addBot: () => step(() => identity.open({ kind: 'add-bot' })),
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),

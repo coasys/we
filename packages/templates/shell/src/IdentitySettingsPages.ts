@@ -347,6 +347,13 @@ const deviceRow: SchemaNode = listRow(
       },
     },
     {
+      type: '$if',
+      props: {
+        condition: { $: 'device.bot' },
+        then: { type: 'we-badge', props: { tone: 'neutral', size: 'sm' }, children: ['Bot'] },
+      },
+    },
+    {
       type: 'we-badge',
       props: { tone: { $: "device.revoked ? 'danger' : device.unlinked ? 'neutral' : 'success'" }, size: 'sm' },
       children: [{ $: 'device.status' }],
@@ -495,8 +502,8 @@ const stepButton = (label: string, invoke: string, variant = 'solid', args: unkn
 });
 
 /**
- * "Link a device", where this computer can sign one in: by the code a device shows, or a host by a
- * link this computer gives it.
+ * "Link a device", where this computer can sign one in: by the code a device shows, or a host or a
+ * bot by a link this computer gives it.
  */
 export const addDeviceButton: SchemaNode = {
   type: '$if',
@@ -508,6 +515,7 @@ export const addDeviceButton: SchemaNode = {
       children: [
         stepButton('Enter code', 'deviceStore.scanDevice'),
         stepButton('Link a host', 'deviceStore.addDevice', 'soft'),
+        stepButton('Add a bot', 'deviceStore.addBot', 'soft'),
       ],
     },
   },

@@ -385,7 +385,13 @@ function body(screen: Screen): Child[] {
     case 'offer':
       // The claim can come at any moment: wait for it now.
       waitFor({ kind: 'wait-claim' });
-      return shareable(screen.link, screen.qrSvg, 'QR code for the link', screen.expires, 'Waiting for your device…');
+      return shareable(
+        screen.link,
+        screen.qrSvg,
+        'QR code for the link',
+        screen.expires,
+        screen.bot ? 'Waiting for the bot…' : 'Waiting for your device…',
+      );
     case 'enter-code': {
       const code = textField('Code', '', 'Paste the link from the new device');
       const go = () => step({ kind: 'code', code: code.input.value.trim() }, [code.input]);
@@ -424,7 +430,9 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'match': {
-      const name = textField('Device name', screen.hint ?? '', 'Work laptop');
+      const name = screen.bot
+        ? textField('Bot name', screen.hint ?? '', 'Notes bot')
+        : textField('Device name', screen.hint ?? '', 'Work laptop');
       const own = screen.ownName ? textField('Name for this computer', '', 'Home desktop') : null;
       const keep = screen.canKeep ? el('input', { type: 'checkbox' }) : null;
       const confirm = () =>
@@ -451,11 +459,23 @@ function body(screen: Screen): Child[] {
         el(
           'ul',
           {},
-          el('li', { textContent: 'Post, send messages and edit as you' }),
-          el('li', { textContent: 'Join your spaces' }),
+          ...(screen.bot
+            ? [el('li', { textContent: 'Post, send messages and edit for you, marked as a bot' })]
+            : [
+                el('li', { textContent: 'Post, send messages and edit as you' }),
+                el('li', { textContent: 'Join your spaces' }),
+              ]),
         ),
-        el('p', { className: 'note', textContent: 'Only link a device you own or have with you.' }),
-        el('div', { className: 'row' }, button('Link', confirm, 'primary'), button('Deny', cancel)),
+        el('p', {
+          className: 'note',
+          textContent: screen.bot ? 'Only add a bot you trust.' : 'Only link a device you own or have with you.',
+        }),
+        el(
+          'div',
+          { className: 'row' },
+          button(screen.bot ? 'Add' : 'Link', confirm, 'primary'),
+          button('Deny', cancel),
+        ),
       ];
     }
     case 'request': {

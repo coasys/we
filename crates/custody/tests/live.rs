@@ -671,6 +671,7 @@ async fn make_link_and_revoke_through_the_custody_service() {
         hint,
         can_keep,
         own_name,
+        bot: false,
     } = matched
     else {
         panic!("no match: {matched:?}")
@@ -693,7 +694,8 @@ async fn make_link_and_revoke_through_the_custody_service() {
             Screen::Linked {
                 seq: 1,
                 master_sent: false,
-                note: None
+                note: None,
+                bot: false
             }
         ),
         "{linked:?}"

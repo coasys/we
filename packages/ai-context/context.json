@@ -7127,6 +7127,7 @@
             "subtitle",
             "icon",
             "thisDevice",
+            "bot",
             "unlinked",
             "revoked",
             "status",
@@ -7216,6 +7217,7 @@
       },
       "actions": [
         "addDevice",
+        "addBot",
         "scanDevice",
         "showCode",
         "takeMaster",
@@ -7237,6 +7239,7 @@
         "removeServer"
       ],
       "groups": {
+        "addBot": "devices",
         "addDevice": "devices",
         "addServer": "devices",
         "answerRequest": "devices",
@@ -8220,7 +8223,6 @@
             "devices",
             "linkDevice",
             "switchDevice",
-            "bots",
             "plan",
             "billing"
           ]

@@ -1285,6 +1285,33 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
     });
+
+    it('adds a bot in the identity window, and lists its key marked as a bot', async () => {
+      const botKey: DeviceKeyView = {
+        keyId: 'd3',
+        sign: 'z6MkBot',
+        author: 'did:key:z6MkBot',
+        thisDevice: false,
+        addedSeq: 2,
+        unlinkedSeq: null,
+        revokedSeq: null,
+        bot: true,
+      };
+      const { port } = backend({ did: DID, events: [incept, add], devices: [...devices, botKey] });
+      const { identity, changes } = custody(port, () => {}, true);
+      setPorts({ identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.bot])).toEqual([
+        ['d1', false],
+        ['d2', false],
+        ['d3', true],
+      ]);
+
+      expect(await deviceStore.addBot()).toBe('done');
+      expect(changes).toEqual([{ kind: 'add-bot' }]);
+    });
   });
 
   describe('which device serves you', () => {

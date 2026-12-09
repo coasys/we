@@ -54,8 +54,6 @@ export interface IdentityCapabilities {
   linkDevice: boolean;
   /** Choose which device serves this session. */
   switchDevice: boolean;
-  /** Bots with keys of their own, acting for the person within what they were granted. */
-  bots: boolean;
   /** What the person's plan includes and how much of it is used. */
   plan: boolean;
   /** Paying for a plan. */
@@ -74,7 +72,6 @@ export const NO_IDENTITY_CAPABILITIES: IdentityCapabilities = {
   devices: false,
   linkDevice: false,
   switchDevice: false,
-  bots: false,
   plan: false,
   billing: false,
 };
@@ -216,6 +213,8 @@ export interface ServingSessionEnded {
  * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
  *   out the devices the person picks.
  * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
+ * - `add-bot`: `add-device` for a bot, which claims the offer itself. Its key joins the log with the
+ *   bot mark.
  */
 export type IdentityChange =
   | { kind: 'create' }
@@ -231,7 +230,8 @@ export type IdentityChange =
   | { kind: 'revoke'; keyId: string }
   | { kind: 'replace-master' }
   | { kind: 'restore' }
-  | { kind: 'remove-master' };
+  | { kind: 'remove-master' }
+  | { kind: 'add-bot' };
 
 /** `IdentityPort.unlinkSelf` could not tell whether the unlink happened: ask the status again. */
 export class UnlinkUncertainError extends Error {
@@ -406,7 +406,7 @@ export interface KeyLogView {
   fork: KeyLogFork | null;
 }
 
-/** One device key of the person. */
+/** One key of the person's key log: a device's, or a bot's (`bot` set). */
 export interface DeviceKeyView {
   keyId: string;
   /** The key, a multikey. */
@@ -424,4 +424,9 @@ export interface DeviceKeyView {
   unlinkedSeq: number | null;
   /** The seq of the event that revoked it, or `null` while it is valid. */
   revokedSeq: number | null;
+  /**
+   * The key log's bot mark: the key is a bot's. This is the one trusted source for that; the private
+   * record's `kind` is the person's own label and never decides it.
+   */
+  bot?: boolean;
 }

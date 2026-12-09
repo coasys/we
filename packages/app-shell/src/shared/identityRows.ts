@@ -50,6 +50,8 @@ export interface DeviceRow {
   subtitle: string;
   icon: string;
   thisDevice: boolean;
+  /** A bot's key, by the key log's mark; never by the private record's `kind`. */
+  bot: boolean;
   /** Unlinked: it signs nothing new, and what it signed before stays valid. */
   unlinked: boolean;
   revoked: boolean;
@@ -162,7 +164,6 @@ const DEVICE_ICONS: Record<string, string> = {
   browser: 'browser',
   server: 'hard-drives',
   'community-host': 'hard-drives',
-  bot: 'robot',
 };
 
 const MASTER_WORDS = { yes: 'Has master key', offered: 'Master key sent', no: '' } as const;
@@ -237,8 +238,9 @@ export function deviceRows(
           device.keyId,
           `added at #${device.addedSeq}`,
         ].join(' · '),
-        icon: (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? 'laptop' : 'key'),
+        icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? 'laptop' : 'key'),
         thisDevice: device.thisDevice,
+        bot: !!device.bot,
         unlinked,
         revoked,
         status: revoked ? 'Revoked' : unlinked ? 'Unlinked' : 'Active',

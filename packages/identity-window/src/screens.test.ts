@@ -114,7 +114,7 @@ describe('the identity window', () => {
   });
 
   it('names the device on the approve card when it gave a hint', () => {
-    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false };
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false };
     expect(heading({ ...match, hint: 'server b' }).title).toBe('Link server b?');
     expect(heading({ ...match, hint: null }).title).toBe('Link this device?');
   });
@@ -165,11 +165,12 @@ describe('the identity window', () => {
     expect(heading({ screen: 'joined', did: 'did:scid:coasys:1:Qm', keyId: 'd2' }).lead).toContain(
       "doesn't have the master key",
     );
-    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note: 'Its name is not saved yet.' }).lead;
+    const note = 'Its name is not saved yet.';
+    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note, bot: false }).lead;
     expect(linked).toContain('entry #3');
     expect(linked).toContain('It gets the master key the next time it unlocks.');
     expect(linked).toContain('Its name is not saved yet.');
-    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null }).lead).toBe(
+    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null, bot: false }).lead).toBe(
       "It's entry #3 in your key log.",
     );
   });
@@ -530,7 +531,7 @@ describe('the identity window', () => {
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'unlinked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'show-words', words: [] })).toBe(false);
-    expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0 })).toBe(false);
+    expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0, bot: false })).toBe(false);
     for (const last of [
       { screen: 'joined' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd2' },
       { screen: 'master-taken' as const, did: 'did:scid:coasys:1:Qm', note: null },
@@ -561,6 +562,16 @@ describe('the identity window', () => {
     ]) {
       expect(isLast(waiting), waiting.screen).toBe(false);
     }
+  });
+
+  it('adds a bot on the screens that link a device, in words about a bot', () => {
+    const offer: Screen = { screen: 'offer', link: 'l', qrSvg: '', expires: 0, bot: true };
+    expect(heading(offer).title).toBe('Add a bot');
+    expect(heading(offer).lead).toContain('give it to your bot');
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: true };
+    expect(heading({ ...match, hint: 'Notes bot' }).title).toBe('Add Notes bot?');
+    expect(heading({ ...match, hint: null }).title).toBe('Add this bot?');
+    expect(heading({ screen: 'linked', seq: 4, masterSent: false, note: null, bot: true }).title).toBe('Bot added');
   });
 
   it('names no app: the host titles the window, so a WE build and a Coasys build say their own name', () => {

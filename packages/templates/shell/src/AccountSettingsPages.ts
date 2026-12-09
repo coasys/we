@@ -397,7 +397,7 @@ export const devicesPage: SchemaNode = {
       icon: 'qr-code',
       title: 'Link a device',
       description:
-        'Enter the code the new device shows, or send a link to a host. Then check that the code matches on both.',
+        'Enter the code the new device shows, or send a link to a host or a bot. Then check that the code matches on both.',
       preview: [actions('Link a device')],
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
@@ -469,21 +469,3 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
     ],
   };
 }
-
-// ─── Bots ───────────────────────────────────────────────────────────────────────
-
-export const botsPage: SchemaNode = {
-  type: 'Column',
-  props: { gap: '400' },
-  children: [
-    heading('Bots', 'Bots act for you with keys of their own, inside what you grant them.'),
-    comingSoon({
-      available: can('bots'),
-      icon: 'robot',
-      title: 'Your bots',
-      description:
-        'Each bot signs as itself, never as you, in the spaces you let it into — with an AI budget you set, and a log of what it did.',
-      preview: [actions('Connect a bot')],
-    }),
-  ],
-};

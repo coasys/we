@@ -288,6 +288,7 @@ export function readDevices(value: unknown): DeviceKeyView[] {
       addedSeq: count(device.addedSeq) ?? 0,
       unlinkedSeq: count(device.unlinkedSeq),
       revokedSeq: count(device.revokedSeq),
+      bot: device.bot === true,
     };
   });
 }

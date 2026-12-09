@@ -81,6 +81,26 @@ describe('deviceRows', () => {
     expect(rows.map((r) => r.icon)).toEqual(['laptop', 'key', 'key']);
   });
 
+  it('lists a bot key as a device marked as a bot, by the key log alone, to unlink or revoke like any', () => {
+    const key = { sign: 'z', author: 'did:key:z', thisDevice: false, unlinkedSeq: null, revokedSeq: null };
+    const rows = deviceRows(
+      [
+        { ...key, keyId: 'd2', addedSeq: 1, bot: true },
+        // The record calls this one a bot; the key log does not, so it is not marked.
+        { ...key, keyId: 'd3', addedSeq: 2, bot: false },
+      ],
+      [
+        { keyId: 'd2', name: 'Helper', kind: 'desktop-app', holdsMaster: 'no' },
+        { keyId: 'd3', name: 'Box', kind: 'bot', holdsMaster: 'no' },
+      ],
+    );
+    expect(rows.map((r) => [r.label, r.bot, r.canUnlink, r.canRevoke])).toEqual([
+      ['Helper', true, true, true],
+      ['Box', false, true, true],
+    ]);
+    expect(rows.map((r) => r.icon)).toEqual(['robot', 'key']);
+  });
+
   it('reads a device Active, Unlinked or Revoked, and lets an unlinked one be revoked but not unlinked again', () => {
     const rows = deviceRows([
       {

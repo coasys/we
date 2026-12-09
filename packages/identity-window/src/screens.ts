@@ -17,9 +17,10 @@ export type Screen =
   | { screen: 'set-passphrase'; error: string | null }
   | { screen: 'enter-passphrase'; error: string | null }
   | { screen: 'identity-ready'; did: string; keyId: string }
-  | { screen: 'offer'; link: string; qrSvg: string; expires: number }
-  | { screen: 'match'; code: string; hint: string | null; canKeep: boolean; ownName: boolean }
-  | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null }
+  /** `bot`, here and on the two screens after it: the offer adds a bot. */
+  | { screen: 'offer'; link: string; qrSvg: string; expires: number; bot: boolean }
+  | { screen: 'match'; code: string; hint: string | null; canKeep: boolean; ownName: boolean; bot: boolean }
+  | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null; bot: boolean }
   | { screen: 'enter-code'; error: string | null }
   | { screen: 'code-sent'; expires: number }
   | { screen: 'device-code'; code: string; qrSvg: string; expires: number }
@@ -239,18 +240,28 @@ export function heading(screen: Screen): { title: string; lead: string } {
         lead: 'This computer is your first device.',
       };
     case 'offer':
-      return {
-        title: 'Link a device',
-        lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run `ad4m-executor claim` with the link.',
-      };
+      return screen.bot
+        ? {
+            title: 'Add a bot',
+            lead: 'Copy the link and give it to your bot. For a bot on its own host, run ad4m-executor claim with the link.',
+          }
+        : {
+            title: 'Link a device',
+            lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run ad4m-executor claim with the link.',
+          };
     case 'match':
-      return {
-        title: screen.hint ? `Link ${screen.hint}?` : 'Link this device?',
-        lead: 'Check that the code matches on both devices.',
-      };
+      return screen.bot
+        ? {
+            title: screen.hint ? `Add ${screen.hint}?` : 'Add this bot?',
+            lead: 'Check that the code matches the one your bot shows.',
+          }
+        : {
+            title: screen.hint ? `Link ${screen.hint}?` : 'Link this device?',
+            lead: 'Check that the code matches on both devices.',
+          };
     case 'linked':
       return {
-        title: 'Device linked',
+        title: screen.bot ? 'Bot added' : 'Device linked',
         lead: [
           `It's entry #${screen.seq} in your key log.`,
           ...(screen.masterSent ? ['It gets the master key the next time it unlocks.'] : []),

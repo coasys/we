@@ -10,7 +10,6 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 
 import {
-  botsPage,
   devicesPage,
   logOutAction,
   planPage,
@@ -1564,7 +1563,6 @@ export const settingsTemplate: TemplateSchema = {
         ]),
       ]),
     },
-    { path: '/bots', ...page([botsPage]) },
     { path: '/connections', ...page([runtimeError, connectedApps]) },
     // This app — how it looks and what it does here.
     // How things look — and only that. What you run is its own page, below.
@@ -1631,8 +1629,8 @@ export const settingsTemplate: TemplateSchema = {
                   navItem('Devices', 'devices', '/devices'),
                   /*
                     The models the backend on this device runs — language and transcription — which
-                    every app connected to it uses, and bots run on; so beside them, not under This
-                    app. Feature-detected, as before.
+                    every app connected to it uses; so beside Devices, not under This app.
+                    Feature-detected, as before.
                   */
                   {
                     type: '$if',
@@ -1641,7 +1639,6 @@ export const settingsTemplate: TemplateSchema = {
                       then: navItem('AI models', 'sparkle', '/ai'),
                     },
                   },
-                  navItem('Bots', 'robot', '/bots'),
                   // Feature-detected: a backend that administers no apps has nothing to show here.
                   {
                     type: '$if',

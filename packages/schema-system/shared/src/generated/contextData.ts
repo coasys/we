@@ -2859,6 +2859,7 @@ export const contextData: ContextData = {
             'subtitle',
             'icon',
             'thisDevice',
+            'bot',
             'unlinked',
             'revoked',
             'status',
@@ -2897,6 +2898,7 @@ export const contextData: ContextData = {
       },
       actions: [
         'addDevice',
+        'addBot',
         'scanDevice',
         'showCode',
         'takeMaster',
@@ -2918,6 +2920,7 @@ export const contextData: ContextData = {
         'removeServer',
       ],
       groups: {
+        addBot: 'devices',
         addDevice: 'devices',
         addServer: 'devices',
         answerRequest: 'devices',
@@ -3659,7 +3662,6 @@ export const contextData: ContextData = {
             'devices',
             'linkDevice',
             'switchDevice',
-            'bots',
             'plan',
             'billing',
           ],

@@ -103,6 +103,9 @@ A dataset whose policy versions, roles or grants could not be read refuses every
 `unreadable`, and does not read as having no policy: "no versions" means the open policy, so a failed
 read must not count as none. A write waits until the rules can be read.
 
+The same holds for a joined space whose `Space` record has not arrived: its other records may be
+here first, and an empty answer does not say the dataset is not a space.
+
 ---
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (`evaluate`,

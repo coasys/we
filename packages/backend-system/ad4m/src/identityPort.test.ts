@@ -103,8 +103,7 @@ describe('the AD4M identity port', () => {
           {
             keyId: 'd1',
             sign: 'z6MkOne',
-            bot: null,
-            expires: null,
+            bot: false,
             addedSeq: 0,
             unlinkedSeq: null,
             revokedSeq: null,
@@ -113,8 +112,7 @@ describe('the AD4M identity port', () => {
           {
             keyId: 'd2',
             sign: 'z6MkTwo',
-            bot: null,
-            expires: null,
+            bot: false,
             addedSeq: 1,
             unlinkedSeq: 2,
             revokedSeq: 3,
@@ -136,6 +134,22 @@ describe('the AD4M identity port', () => {
     ]);
     // Each device carries the DID its links are authored under, so the shell never builds one.
     expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
+  });
+
+  it('keeps the bot mark the key log gives a key', async () => {
+    const key = { addedSeq: 0, unlinkedSeq: null, revokedSeq: null, thisDevice: false };
+    const port = createAd4mIdentityPort(
+      client({
+        devices: [
+          { ...key, keyId: 'd1', sign: 'z6MkOne', bot: false },
+          { ...key, keyId: 'd2', sign: 'z6MkBot', bot: true },
+        ] satisfies DeviceView[],
+      }),
+    );
+    expect((await port.devices!()).map((d) => [d.keyId, d.bot])).toEqual([
+      ['d1', false],
+      ['d2', true],
+    ]);
   });
 
   it('turns the key log and devices on against an executor that answers', async () => {
