@@ -2,7 +2,7 @@
  * The phone's identity page: the shared window's screens made from the DeviceKey plugin's calls,
  * against a plugin that answers as the Kotlin one does.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   DeviceKeyPlugin,
@@ -19,6 +19,7 @@ import {
   executorUrl,
   NO_HARDWARE_PROTECTION,
   ON_A_COMPUTER,
+  PAGE_READY_WAIT_MS,
   pageStart,
   type PhoneOutcome,
   phoneTransport,
@@ -57,6 +58,8 @@ const thisPhone: PhoneDeviceView = {
 
 const emptyStatus: DeviceKeyStatus = { keys: null, identity: null, pending: null, protection: 'none' };
 
+const OPEN_GATE: Record<string, unknown> = { pageReady: { ready: true } };
+
 /**
  * A plugin whose answers the test gives: each method answers from `answers` (a value, a function of
  * the call's options, or a list taken in order), and every call is recorded.
@@ -67,7 +70,8 @@ function plugin(answers: Partial<Record<keyof DeviceKeyPlugin, unknown>>, calls:
     get(_, method: string) {
       return async (options?: unknown) => {
         calls.push([method, options]);
-        let answer = answers[method as keyof DeviceKeyPlugin];
+        // The page gate is open unless the test says otherwise.
+        let answer = method in answers ? answers[method as keyof DeviceKeyPlugin] : OPEN_GATE[method];
         if (Array.isArray(answer)) {
           if (!queues.has(method)) queues.set(method, [...answer]);
           answer = queues.get(method)!.shift();
@@ -85,6 +89,64 @@ function left(): { outcomes: PhoneOutcome[]; leave: (o: PhoneOutcome) => void } 
   const outcomes: PhoneOutcome[] = [];
   return { outcomes, leave: (o) => outcomes.push(o) };
 }
+
+describe('before the phone lets the identity page use the device key', () => {
+  /** The Kotlin gate: shut until the page's load has committed, finished and drained. */
+  function gated(opensAt: number, calls: Calls) {
+    let asked = 0;
+    const open = () => asked >= opensAt;
+    return plugin(
+      {
+        pageReady: () => {
+          asked += 1;
+          return { ready: open() };
+        },
+        takeMaster: () =>
+          open()
+            ? { taken: { did: 'did:scid:coasys:1:abc', index: 0, note: null } }
+            : refusal('NotAllowed', "This page can't use the device key."),
+      },
+      calls,
+    );
+  }
+
+  it('waits for the gate before the first call that needs the identity page', async () => {
+    const calls: Calls = [];
+    const transport = phoneTransport({ kind: 'take-master' }, { plugin: gated(3, calls), leave: left().leave });
+
+    expect(await transport.start()).toMatchObject({ screen: 'master-taken' });
+    expect(calls.map(([m]) => m)).toEqual(['pageReady', 'pageReady', 'pageReady', 'takeMaster']);
+  });
+
+  it('stops waiting after a while, and shows the phone’s own refusal', async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: Calls = [];
+      const transport = phoneTransport(
+        { kind: 'take-master' },
+        { plugin: gated(Number.POSITIVE_INFINITY, calls), leave: left().leave },
+      );
+      const screen = transport.start();
+      await vi.advanceTimersByTimeAsync(PAGE_READY_WAIT_MS + 1_000);
+      expect(await screen).toEqual({ screen: 'failed', message: "This page can't use the device key." });
+      expect(calls.filter(([m]) => m === 'takeMaster')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does nothing more once the person has cancelled', async () => {
+    const calls: Calls = [];
+    const transport = phoneTransport(
+      { kind: 'take-master' },
+      { plugin: gated(Number.POSITIVE_INFINITY, calls), leave: left().leave },
+    );
+    const screen = transport.start();
+    await transport.cancel();
+    expect(await screen).toEqual({ screen: 'failed', message: 'Cancelled.' });
+    expect(calls.map(([m]) => m)).not.toContain('takeMaster');
+  });
+});
 
 describe('joining an identity on the phone', () => {
   it('makes the keys, asks for the offer and the executor, keeps the executor, and waits to be added', async () => {
@@ -118,7 +180,7 @@ describe('joining an identity on the phone', () => {
     );
 
     expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null, host: '' });
-    expect(calls.map(([m]) => m)).toEqual(['status', 'create']);
+    expect(calls.map(([m]) => m)).toEqual(['pageReady', 'status', 'create']);
 
     const noHost = await transport.step({
       kind: 'offer',

@@ -28,7 +28,7 @@ import { capabilitiesFromToken, createAd4mBackendPorts } from '@we/backend-ad4m'
 import weSeed from '@we/seed-file';
 
 import { type DeviceKeyPlugin, deviceKeyPlugin } from './deviceKey';
-import { joinDeclined, readKeyHost, rememberKeyHost } from './keyHost';
+import { joinDeclined, readKeyHost } from './keyHost';
 import { keepRenewed, type KeySessionApp, loginWithDeviceKey } from './keySession';
 import { browserNav, identityPageUrl, type PageNav, phoneCustodyHost } from './phoneCustody';
 
@@ -297,6 +297,8 @@ export function createDeviceKeyConnector(
   fallback: BackendConnector,
   deps: DeviceKeyConnectorDeps = defaultDeps,
 ): BackendConnector {
+  // A browser or a desktop shell: the caller gets `fallback` itself, and can tell that it did.
+  if (!deps.plugin()) return fallback;
   return {
     async initialize(ctx): Promise<BackendInitResult> {
       if ((deps.skipKeyLogin ?? takeEndedTooSoon)()) {
@@ -399,12 +401,12 @@ export function createDeviceKeyConnector(
           // biometric, and runs each change on its identity page.
           custody: phoneCustodyHost(plugin, deps.nav ?? browserNav),
         }),
-        // Ends the session here and forgets the executor, so the next boot asks rather than
-        // logging straight back in. The device key stays this phone's.
+        // Ends the session here. The executor stays remembered, since only joining writes it and a
+        // joined phone cannot join again. The next boot does not sign in unasked: the phone prompts
+        // for each sign-in, and Cancel there leads to the connect screen.
         disconnect: async () => {
           over = true;
           renewal.stop();
-          rememberKeyHost(null);
           try {
             await client.agent.logout();
           } catch (error) {

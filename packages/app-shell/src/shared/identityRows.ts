@@ -69,9 +69,9 @@ export interface DeviceRow {
   status: string;
   /**
    * Whether an unlink may be offered: a key still active. This computer's own may leave too, without
-   * the master key (`identity.unlinkSelf`); it is then signed out. Not a phone's own row: the
-   * backend's `unlinkSelf` retires the key of the computer it reaches, so there the phone's unlink is
-   * the custody window's.
+   * the master key (`identity.unlinkSelf`); it is then signed out. Never on a phone: its identity
+   * page cannot unlink a key, and the backend's `unlinkSelf` retires the key of the computer it
+   * reaches, not the phone's.
    */
   canUnlink: boolean;
   /** Whether a revoke may be offered: a key not yet revoked, unlinked or not, that is not this computer's. */
@@ -309,7 +309,7 @@ export function deviceRows(
         // This computer's own row can end itself too (`deviceStore.unlinkThisComputer`) — except a
         // phone's: `identity.unlinkSelf` unlinks the key of the computer the phone reaches, not the
         // phone's own, so no phone row offers it.
-        canUnlink: !revoked && !unlinked && !(here && device.thisDevice),
+        canUnlink: !revoked && !unlinked && deviceNoun(here) !== 'phone' && !(here && device.thisDevice),
         canRevoke: !revoked && !device.thisDevice,
         name,
         holdsMaster,

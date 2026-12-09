@@ -455,6 +455,42 @@ describe('a key session that ends by itself', () => {
     expect(onSessionEnded).not.toHaveBeenCalled();
   });
 
+  // Logout once forgot the executor: the next boot had no key login, the join page refuses a phone
+  // already linked, and nothing else writes the executor again.
+  it('logs in with the key again on the boot after a logout, and still asks the person', async () => {
+    const { createDeviceKeyConnector } = await import('./deviceKeyConnector');
+    const { readKeyHost, rememberKeyHost } = await import('./keyHost');
+    rememberKeyHost('https://b.example');
+    const signSession = vi.fn(plugin().signSession);
+    const deps = { plugin: () => ({ ...plugin(), signSession }), keyHost: readKeyHost };
+    const ordinary = { initialize: vi.fn(async () => ({ client: 'fallback' }) as never) };
+
+    const first = await createDeviceKeyConnector(ordinary, deps).initialize(ctx);
+    await first.disconnect!();
+
+    const next = await createDeviceKeyConnector(ordinary, deps).initialize(ctx);
+    expect((next.client as { token?: string }).token).toBe('token-1');
+    expect(ordinary.initialize).not.toHaveBeenCalled();
+    // Each sign-in goes through the phone's prompt.
+    expect(signSession).toHaveBeenCalledTimes(2);
+    await next.disconnect!();
+
+    // Cancel at that prompt, and the connect screen is there.
+    signSession.mockRejectedValueOnce(Object.assign(new Error('Cancelled.'), { code: 'Cancelled' }));
+    const cancelled = await createDeviceKeyConnector(ordinary, deps).initialize(ctx);
+    expect(cancelled.client).toBe('fallback');
+  });
+
+  // `index.tsx` reserves the corner for ad4m-connect's button by comparing the connector it got with
+  // the ordinary one, so a browser has to get that one back and not a wrapper of it.
+  it('is the ordinary connector itself where there is no DeviceKey plugin', async () => {
+    const { createDeviceKeyConnector } = await import('./deviceKeyConnector');
+    const ordinary = { initialize: vi.fn(async () => ({}) as never) };
+    expect(createDeviceKeyConnector(ordinary, { plugin: () => null, keyHost: () => null })).toBe(ordinary);
+    // As `index.tsx` calls it, with no Capacitor bridge in the page.
+    expect(createDeviceKeyConnector(ordinary)).toBe(ordinary);
+  });
+
   it('starts WE again, and the boot after one that ended at once skips the key login', async () => {
     const { createDeviceKeyConnector, startAgain, takeEndedTooSoon, TOO_SOON_MS } =
       await import('./deviceKeyConnector');

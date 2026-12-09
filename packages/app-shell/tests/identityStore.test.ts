@@ -1338,11 +1338,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ['Created identity', 'with d1'],
       ]);
       expect(deviceStore.requests()[0].title).toBe('Desktop asks to remove This phone');
-      // `unlinkSelf` would retire the backend's key (d1), not the phone's: the phone's row offers no unlink,
-      // and neither the confirm nor the call can be reached.
+      // The phone's identity page cannot unlink a key, so no row offers it. `unlinkSelf` would also retire
+      // the backend's key (d1), not the phone's: neither the confirm nor the call can be reached.
       expect(deviceStore.devices().map((d) => [d.keyId, d.canUnlink])).toEqual([
         ['d2', false],
-        ['d1', true],
+        ['d1', false],
       ]);
       expect(await deviceStore.unlinkThisComputer()).toBe('failed');
       expect(b.calls).not.toContain('unlinkSelf');
