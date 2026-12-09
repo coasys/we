@@ -15,11 +15,11 @@
 //! The window is made here rather than from `tauri.conf.json` (where it is `create: false`), because
 //! only a window made in code can have a navigation and a new-window handler.
 
+use ad4m_custody::window::{self as rule, MAIN};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::NewWindowResponse;
 use tauri::{App, AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder, WindowEvent};
-use ad4m_custody::window::{self as rule, MAIN};
 
 const MENU_OPEN: &str = "open";
 const MENU_QUIT: &str = "quit";

@@ -10,12 +10,12 @@
 
 use std::sync::{Arc, Mutex};
 
+use ad4m_custody::window::{self as rule, IDENTITY, MAIN};
+use ad4m_custody::{CustodyHandle, CustodyPublic, IdentityStep, Screen, StepInput, StepOutcome};
 use serde_json::{json, Value};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent,
 };
-use ad4m_custody::window::{self as rule, IDENTITY, MAIN};
-use ad4m_custody::{CustodyHandle, CustodyPublic, IdentityStep, Screen, StepInput, StepOutcome};
 
 /// The custody service, the step the main window asked for, and how it ended.
 pub struct IdentityState {
