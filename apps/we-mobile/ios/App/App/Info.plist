@@ -22,6 +22,19 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Confirm it's you before this phone signs in, links a device or uses your master key.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan the QR code shown on your other device.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>AD4MIdentityStoreURL</key>
+	<string>$(AD4M_IDENTITY_STORE_URL)</string>
+	<key>AD4MIdentityStoreKeys</key>
+	<string>$(AD4M_IDENTITY_STORE_KEYS)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

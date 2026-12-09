@@ -7,3 +7,8 @@ node_modules/
 # The phone app's Rust library build (apps/we-mobile/rust).
 /rust/target/
 /rust/.cargo/
+
+# The iOS plugin's Rust library, its Swift bindings and the test vectors, built by scripts/build-ios-rust.sh.
+/ios/App/Frameworks/
+/ios/App/App/Generated/
+/ios/App/AppTests/Generated/
