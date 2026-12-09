@@ -15,7 +15,8 @@ file in Settings.
 | `assets/BricolageGrotesque-latin.woff2` | Glow's typeface (SIL OFL 1.1), carried in its `fontFaces` as a `data:` URL                                      |
 | `app.ts`                                | The chrome around every space: one rail, no module rail                                                         |
 | `firstRun.ts`                           | "Welcome to Coasys": make your identity here, or start without one                                              |
-| `space/shell.ts`                        | A space as one tree and one view, on a home lane                                                                |
+| `base.ts`                               | Before a session: the first run's three doors, where to connect, offline, Devices and Security                  |
+| `space/template.ts`                     | A space as one tree and one view, on a home lane                                                                |
 | `space/tree.ts`                         | The tree: the Feed, calls, running flows, people, Social DNA, themes                                            |
 | `space/dna.ts`                          | Social DNA, named once: Models (the space's and other apps' classes), WE's, flows, the focus, crumbs            |
 | `space/vocabulary.ts`                   | WE's vocabulary classes as Social DNA shows them — labels, glyphs, the store list two of them are read from     |
@@ -62,11 +63,16 @@ was not found in it, a person what they did not make, a workflow what is not goi
 or, for anything of Social DNA, the vocabulary map with that lit. The two maps stay apart: the canvas
 is what the space holds, arranged by people; the vocabulary is what it has defined, laid out by itself.
 
-The mode is `?view=canvas`, which every navigation the space makes carries (`withView` in
-`space/paths.ts`), so it stays on while somebody moves around the tree. The canvas is drawn beside the
+The mode is `?view=canvas`, which the space template names in `meta.keepParams`, so the host carries
+it on every navigation inside the space and it stays on while somebody moves around the tree. The canvas is drawn beside the
 pages rather than as a route, so a change of focus restyles it rather than drawing it again. The focus
 rules and the vocabulary map are the kit's (`focusDim`, `focusDimWhere`, `vocabularyMap`), shared with the
 workshop.
+
+On the space's canvas each interpreted call is one closed node saying what was found in it. What was
+found is drawn in a view of its own, a second graph in a frame over the canvas, where the call is the
+canvas: its cards are placed under the call record. The view opens from the node's corner button, or by
+itself for the call in focus, and the space's canvas does not move when it opens, closes or grows.
 
 ## What is drawn and what waits
 

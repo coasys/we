@@ -17,10 +17,10 @@ import { marketplaceList } from '@we/template-kit';
 export const viewsRoute: SchemaNode = marketplaceList({
   entity: 'Template',
   as: 'template',
-  label: 'sections',
+  label: 'views',
   where: { role: 'view' },
   emptyIcon: 'squares-four',
-  emptyBody: 'Be the first to publish a section to the marketplace.',
+  emptyBody: 'Be the first to publish a view to the marketplace.',
   sortable: true,
   include: { screenshots: true },
   card: {

@@ -103,8 +103,14 @@ const DEFAULT_CARD_HEIGHT = 120;
 
 export type * from './GraphView.types';
 
-/** Sensible without being opinionated: look around, select things, open things. */
-const DEFAULT_BEHAVIOURS = ['pan-zoom', 'select', 'expand-on-double-click'];
+/**
+ * Sensible without being opinionated: look around, select things, open things.
+ *
+ * `select` before `pan-zoom`, which claims a press on anything that is not a card. Behind it, `select`
+ * never saw a press on a line or the background, so `onEdgeClick` could not fire and a background
+ * click cleared nothing. `select` claims no press, so the pan still starts. Exported for its test.
+ */
+export const DEFAULT_BEHAVIOURS = ['select', 'pan-zoom', 'expand-on-double-click'];
 
 /**
  * A route, as an SVG path.
@@ -693,6 +699,9 @@ export function GraphView(props: GraphViewProps) {
         case 'canvasDoubleClick':
           props.onCanvasDoubleClick?.({ x: event.at.x, y: event.at.y });
           break;
+        case 'canvasClick':
+          props.onCanvasClick?.({ x: event.at.x, y: event.at.y });
+          break;
         case 'selectionChange':
           // Not while `focus` is selecting: the interface asked for this selection, and hearing it
           // back is an echo — a harmful one when a line is chosen, since clearing the node selection
@@ -1169,16 +1178,42 @@ export function GraphView(props: GraphViewProps) {
     const clear = engine.viewport.visibleRect();
     if (!clear.width || !clear.height) return;
     const screen = engine.viewport.toScreen(world);
-    const inside =
-      screen.x >= clear.x + REVEAL_MARGIN &&
-      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
-      screen.y >= clear.y + REVEAL_MARGIN &&
-      screen.y <= clear.y + clear.height - REVEAL_MARGIN;
-    if (inside && !centre) return;
+    if (comfortablyInside(world) && !centre) return;
     const dx = clear.x + clear.width / 2 - screen.x;
     const dy = clear.y + clear.height / 2 - screen.y;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
     engine.behaviourContext().pan(dx, dy);
+  }
+
+  /** Whether a point is on screen with room around it: what `revealPoint` leaves alone. */
+  function comfortablyInside(world: Point): boolean {
+    const clear = engine.viewport.visibleRect();
+    if (!clear.width || !clear.height) return false;
+    const screen = engine.viewport.toScreen(world);
+    return (
+      screen.x >= clear.x + REVEAL_MARGIN &&
+      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
+      screen.y >= clear.y + REVEAL_MARGIN &&
+      screen.y <= clear.y + clear.height - REVEAL_MARGIN
+    );
+  }
+
+  /**
+   * The focus, if it is in view now: what a resize has to keep in view, and whether centred.
+   *
+   * A focus is revealed once, against the size the graph had then. Selecting a card often narrows the
+   * graph a moment later (an inspector opens beside it), and a card that was comfortably inside the
+   * old width can be outside the new one. Only a focus that *was* in view is brought back, so one the
+   * person has panned away from stays where they put it. A centred card is followed already (see
+   * `follow`); a centred line is not, so it is centred again here.
+   */
+  function focusInView(): { at: Point; centre: boolean } | undefined {
+    if (!applied) return undefined;
+    const target = focusTarget(applied);
+    if (!target || target.kind === 'folded') return undefined;
+    const centre = !!props.focusCentre;
+    if (centre && target.kind === 'node') return undefined;
+    return comfortablyInside(target.at) ? { at: target.at, centre } : undefined;
   }
 
   /**
@@ -1433,7 +1468,9 @@ export function GraphView(props: GraphViewProps) {
     const observer = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
       if (!box) return;
+      const kept = focusInView();
       engine.resize(box.width, box.height);
+      if (kept) revealPoint(kept.at, kept.centre);
       setViewportVersion((n) => n + 1);
     });
     observer.observe(surface);
@@ -3773,7 +3810,9 @@ export function GraphView(props: GraphViewProps) {
                   fill="none"
                   stroke={color(entry.visual.color, 'neutral-300')}
                   stroke-width={entry.visual.width}
-                  stroke-opacity={entry.visual.opacity ?? 1}
+                  // The element's opacity, not the stroke's: an arrowhead is a marker, drawn apart from
+                  // the stroke, and a faded line with a whole arrowhead still pointed somewhere.
+                  opacity={entry.visual.opacity ?? 1}
                   stroke-dasharray={entry.visual.dashed ? '4 4' : undefined}
                   // SVG's own answer to "keep this stroke a constant width whatever the transform".
                   vector-effect={entry.visual.scaleWithZoom ? undefined : 'non-scaling-stroke'}
@@ -4278,6 +4317,10 @@ export function GraphView(props: GraphViewProps) {
                       'we-graph__card--cut': nodeClip(entry.visual) !== 'none' && !entry.visual.morph,
                       'we-graph__card--morphing': !!entry.visual.morph,
                       'we-graph__card--flow': nodeFlow(entry.visual).left !== 'none',
+                      'we-graph__card--centred': entry.visual.labelAlign === 'center',
+                      'we-graph__card--unfaded': entry.visual.fade === false,
+                      // A card with no fill is text on the board, and a shadow would draw the box it does not have.
+                      'we-graph__card--clear': entry.visual.color === 'transparent',
                     }}
                   >
                     <div class="we-graph__card-shape">
@@ -4312,7 +4355,15 @@ export function GraphView(props: GraphViewProps) {
                           </Show>
                           <Show
                             when={contentMayMount(entry) && cardContent(entry.visual)}
-                            fallback={<span class="we-graph__card-text">{entry.visual.label}</span>}
+                            fallback={
+                              <span class="we-graph__card-text">
+                                {/* Inline, so the label wraps beside it and under it like a word. */}
+                                <Show when={entry.visual.icon}>
+                                  <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
+                                </Show>
+                                <span class="we-graph__card-label">{entry.visual.label}</span>
+                              </span>
+                            }
                           >
                             {(Content) => <Dynamic component={Content()} node={entry.node} />}
                           </Show>

@@ -16,6 +16,7 @@
  * - {@link schemaPropertiesExpander} — a type node opened into what it *is*: its fields, and a Records node.
  * - {@link vocabularyPlugins} — what a space has defined, in buckets: its words, its models, its workflows.
  * - {@link querySeed} / {@link schemaSeed} / {@link datasetSeed} / {@link canvasSeed} — where a graph starts.
+ * - {@link staticSeed} — a graph given whole in its options, for a map of something other than records.
  */
 export { collectionExpander } from './collection';
 export type { CollectionExpanderOptions } from './collection';
@@ -79,6 +80,7 @@ export {
 */
 export { type PlacementRow, placementsFor, resolvePlacement } from './placements';
 export { datasetSeed, querySeed, schemaSeed } from './seeds';
+export { STATIC_TYPE, type StaticEdge, type StaticNode, staticSeed, type StaticSeedOptions } from './static';
 export type { QuerySeedOptions, SchemaSeedOptions } from './seeds';
 
 import { canvasSeed } from './canvas';
@@ -89,6 +91,7 @@ import type { ReifiedEdgeMap } from './reified';
 import { INSTANCES_TYPE, schemaExpander } from './schema';
 import { schemaPropertiesExpander } from './schemaProperties';
 import { datasetSeed, querySeed, schemaSeed } from './seeds';
+import { staticSeed } from './static';
 import { vocabularyPlugins } from './vocabulary';
 
 /**
@@ -114,6 +117,13 @@ export function defaultExpanders(options: { reified?: ReifiedEdgeMap } = {}) {
       vocabulary.expander,
       vocabulary.records,
     ],
-    seeds: [querySeed({ reified: options.reified }), schemaSeed(), datasetSeed(), canvasSeed(), vocabulary.seed],
+    seeds: [
+      querySeed({ reified: options.reified }),
+      schemaSeed(),
+      datasetSeed(),
+      canvasSeed(),
+      vocabulary.seed,
+      staticSeed(),
+    ],
   };
 }

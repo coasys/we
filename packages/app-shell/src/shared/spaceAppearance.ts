@@ -36,8 +36,11 @@ export interface SpaceAppearance {
   spaceFor: (datasetId: string) => SpaceAppearanceRecord | undefined;
   /** This agent's override for the space a dataset holds. */
   overrideFor: (datasetId: string) => SpaceOverride;
-  /** Write one half of it — private to this agent, never written into the space. */
-  setOverride: (datasetId: string, which: keyof SpaceOverride, id: string) => Promise<void>;
+  /**
+   * Write one half of it — private to this agent, never written into the space — and answer whether it
+   * was written. {@link SpaceAppearance.overrideFor} may not show it yet when this resolves.
+   */
+  setOverride: (datasetId: string, which: keyof SpaceOverride, id: string) => Promise<boolean>;
 }
 
 /**

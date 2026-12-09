@@ -6,6 +6,7 @@
  */
 import type {
   DeviceKeyView,
+  DeviceNameView,
   IdentityChange,
   IdentityChangeOutcome,
   IdentityCustodyView,
@@ -15,7 +16,7 @@ import type {
   ServingSessionEnded,
   ServingView,
 } from '@we/backend-shared';
-import { NO_IDENTITY_CAPABILITIES } from '@we/backend-shared';
+import { MasterKeptError, NO_IDENTITY_CAPABILITIES, UnlinkUncertainError } from '@we/backend-shared';
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,12 +26,19 @@ import {
   createIdentityStore,
   type IdentitySession,
   type IdentityStore,
+  START_NOW_HERE_KEY,
   startNowKey,
 } from '../src/shared/stores/IdentityStore';
 import type { ToastButton } from '../src/shared/toasts';
 import { reactivityPorts } from './support/engines';
 
 const DID = 'did:scid:coasys:1:QmScid';
+const RETIRED_DID = 'did:key:z6MkRetired';
+const NEW_DID = 'did:key:z6MkRekeyed';
+/** What `agent.me` answers: the executor's re-key changes it. */
+const agent = { did: RETIRED_DID };
+/** What the session's `refreshMe` throws, when the test has reading the agent again fail. */
+let refreshMeFails: Error | null = null;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 const status = (did: string | null) => ({
@@ -38,6 +46,7 @@ const status = (did: string | null) => ({
   deviceKey: 'z6MkOne',
   keyId: did ? 'd1' : null,
   revoked: null,
+  unlinked: null,
   head: null,
   fork: null,
   storeBehind: null,
@@ -81,7 +90,15 @@ const devices: DeviceKeyView[] = [
 ];
 
 /** A backend whose identity is whatever the test says, and which counts what it was asked. */
-function backend(state: { did: string | null; events: KeyLogView['events']; devices: DeviceKeyView[] }) {
+function backend(state: {
+  did: string | null;
+  events: KeyLogView['events'];
+  devices: DeviceKeyView[];
+  /** What `unlinkSelf` rejects with, when the test has the executor refuse. */
+  refuse?: Error;
+  /** `unlinkSelf` answers once this settles, when the test holds it in flight. */
+  gate?: Promise<void>;
+}) {
   const calls: string[] = [];
   const port: IdentityPort = {
     capabilities: () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true, devices: true }),
@@ -97,11 +114,34 @@ function backend(state: { did: string | null; events: KeyLogView['events']; devi
       calls.push('devices');
       return state.devices;
     },
+    async unlinkSelf() {
+      calls.push('unlinkSelf');
+      await state.gate;
+      if (state.refuse) throw state.refuse;
+      // The executor re-keys the agent: this computer speaks for no identity from then on, and
+      // `agent.me` answers the new DID.
+      state.did = null;
+      agent.did = NEW_DID;
+    },
   };
   return { port, calls, state };
 }
 
-const NO_CUSTODY: IdentityCustodyView = { did: null, holdsMaster: false, unlock: 'passphrase', blocked: null };
+const NO_CUSTODY: IdentityCustodyView = {
+  did: null,
+  holdsMaster: false,
+  unlock: 'passphrase',
+  blocked: null,
+  devices: [],
+  endedHolders: [],
+  requests: [],
+  masterWaiting: false,
+  anotherCopy: false,
+  encMismatch: false,
+  pending: null,
+  unsent: false,
+  masterLeft: false,
+};
 
 /** The port able to sign changes: `custody` and `change` answered by the test. */
 function signing(
@@ -152,6 +192,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
   let setPorts: Setter<{ identity?: IdentityPort } | null>;
   let setBootState: Setter<string>;
+  let me: Accessor<{ did: string }>;
+  let setMe: Setter<{ did: string }>;
   let sessionStub: IdentitySession;
   let refreshMe: ReturnType<typeof vi.fn<() => Promise<void>>>;
   /** What the session does on its own: reads who this device speaks for once it can, and forgets it on another backend. */
@@ -178,16 +220,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     const [ports, writePorts] = reactivity.signal<{ identity?: IdentityPort } | null>(null);
     const [bootState, writeBootState] = reactivity.signal('ready');
+    [me, setMe] = reactivity.signal<{ did: string }>({ did: RETIRED_DID });
     setPorts = writePorts;
     setBootState = writeBootState;
     /*
       The session's half, as `SessionStore` does it: the status is read with `me` (boot's `refreshMe`,
       before anything is drawn, and every `refreshMe` after), kept, and forgotten on another backend.
-      A reply from a backend the session has left is dropped.
+      A reply from a backend the session has left is dropped. `me` is read again too, since an unlink
+      re-keys the agent.
     */
     const [identityStatus, setIdentityStatus] = reactivity.signal<IdentityStatusView | null>(null);
     const [identityStatusError, setIdentityStatusError] = reactivity.signal('');
     refreshMe = vi.fn(async () => {
+      if (refreshMeFails) throw refreshMeFails;
+      setMe({ did: agent.did });
       const identity = reactivity.untrack(ports)?.identity;
       if (!identity?.status) return;
       try {
@@ -223,17 +269,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         keyLog: true,
         devices: true,
         linkDevice: !!ports()?.identity?.change,
+        recoveryWords: !!ports()?.identity?.change,
         switchDevice: !!ports()?.identity?.serving,
       }),
     };
     toasts = recordToasts();
     platform = createTestPlatform();
+    agent.did = RETIRED_DID;
+    refreshMeFails = null;
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
   describe('identityStore', () => {
+    it('takes "Skip for now" given before any account, in the app before a session, as this account\'s too', async () => {
+      platform.storage.setItem(START_NOW_HERE_KEY, '1');
+      setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(identity.needsFirstRun()).toBe(false);
+    });
+
     it('shows the did:scid and the key log, newest first, d1 marked This computer', async () => {
       const b = backend({ did: DID, events: [incept, add], devices });
       setPorts({ identity: b.port });
@@ -381,6 +439,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.devices()).toHaveLength(2);
 
       const broken: IdentityPort = {
+        unlinkSelf: async () => {},
         capabilities: () => NO_IDENTITY_CAPABILITIES,
         status: async () => {
           throw new Error('no answer');
@@ -399,6 +458,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('drops a reply from a backend the session has already left', async () => {
       let answer!: (value: ReturnType<typeof status>) => void;
       const slow: IdentityPort = {
+        unlinkSelf: async () => {},
         capabilities: () => NO_IDENTITY_CAPABILITIES,
         status: () => new Promise((resolve) => (answer = resolve)),
       };
@@ -478,7 +538,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(stores.devices.devices().map((d) => [d.label, d.canRevoke])).toEqual([
         ['This computer', false],
-        ['Device d2', true],
+        ['Unnamed device', true],
       ]);
       expect(stores.devices.canManage()).toBe(false);
 
@@ -582,6 +642,722 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.did()).toBe(other);
       expect(identity.keyLog()).toHaveLength(2);
       expect(deviceStore.devices()).toHaveLength(2);
+    });
+
+    it('unlink asks for that key and the device reads Unlinked', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const c = custody(
+        b.port,
+        (change) => {
+          if (change.kind === 'unlink') {
+            b.state.events = [
+              ...b.state.events,
+              { seq: 2, op: 'unlink', hash: 'QmHash2', added: [], unlinked: [change.keyId], revoked: [] },
+            ];
+            b.state.devices = b.state.devices.map((d) => (d.keyId === change.keyId ? { ...d, unlinkedSeq: 2 } : d));
+          }
+        },
+        true,
+      );
+      setPorts({ identity: c.identity });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(await deviceStore.unlink('d2')).toBe('done');
+      await flush();
+      await flush();
+      expect(c.changes).toEqual([{ kind: 'unlink', keyId: 'd2' }]);
+      expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
+        unlinked: true,
+        revoked: false,
+        status: 'Unlinked',
+      });
+      expect(identity.keyLog()[0].title).toBe('Unlinked d2');
+    });
+
+    describe('unlinking this computer', () => {
+      const named = (d2Master: 'yes' | 'no' | 'offered') => [
+        { keyId: 'd1', name: '', kind: 'desktop-app', holdsMaster: 'yes' as const },
+        { keyId: 'd2', name: '', kind: 'server', holdsMaster: d2Master },
+      ];
+      /**
+       * This computer's own port: no master key needed, `unlinkSelf` answered by the backend. The
+       * custody service proves another copy (`anotherCopy`) when the record says `d2` keeps the key,
+       * unless the test says otherwise.
+       */
+      function setup(holds: boolean, d2Master: 'yes' | 'no' | 'offered' = 'no', anotherCopy = d2Master === 'yes') {
+        const b = backend({ did: DID, events: [incept, add], devices });
+        const c = custody(b.port, () => {}, holds);
+        const view = c.identity.custody!;
+        c.identity.custody = async () => ({
+          ...(await view()),
+          holdsMaster: holds,
+          devices: named(d2Master),
+          anotherCopy,
+        });
+        setPorts({ identity: c.identity });
+        return { b, c, ...mount() };
+      }
+
+      it('confirms in the app first: no custody window, no call, until the person agrees', async () => {
+        const { b, c, devices: deviceStore } = setup(false);
+        await flush();
+        await flush();
+        expect(deviceStore.canManage()).toBe(false);
+        expect(deviceStore.devices().map((d) => [d.keyId, d.thisDevice, d.canUnlink])).toEqual([
+          ['d1', true, true],
+          ['d2', false, true],
+        ]);
+        expect(deviceStore.confirmingUnlink()).toBe(false);
+        expect(await deviceStore.unlink('d1')).toBe('cancelled');
+        expect(deviceStore.confirmingUnlink()).toBe(true);
+        expect(c.changes).toEqual([]);
+        expect(b.calls).not.toContain('unlinkSelf');
+        deviceStore.cancelUnlink();
+        expect(deviceStore.confirmingUnlink()).toBe(false);
+        expect(b.calls).not.toContain('unlinkSelf');
+      });
+
+      it('calls the port on confirm, with no custody window, then reads the status again, which shows no identity here', async () => {
+        const { b, c, identity, devices: deviceStore } = setup(false);
+        await flush();
+        await flush();
+        await deviceStore.unlink('d1');
+        const reads = b.calls.filter((call) => call === 'status').length;
+        expect(await deviceStore.unlinkThisComputer()).toBe('done');
+        await flush();
+        expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
+        expect(c.changes).toEqual([]);
+        expect(deviceStore.confirmingUnlink()).toBe(false);
+        expect(b.calls.filter((call) => call === 'status').length).toBeGreaterThan(reads);
+        expect(identity.did()).toBe('');
+        expect(identity.keyId()).toBe('');
+        expect(deviceStore.devices()).toEqual([]);
+        expect(deviceStore.error()).toBe('');
+      });
+
+      it("reads the session's own agent again, so the shell holds the new DID and not the retired one", async () => {
+        const { devices: deviceStore } = setup(false);
+        await flush();
+        await flush();
+        expect(me().did).toBe(RETIRED_DID);
+        await deviceStore.unlink('d1');
+        expect(await deviceStore.unlinkThisComputer()).toBe('done');
+        expect(me().did).toBe(NEW_DID);
+      });
+
+      it('warns that no master key is left when this computer keeps it and no other active device does', async () => {
+        const { devices: deviceStore } = setup(true, 'no');
+        await flush();
+        await flush();
+        expect(deviceStore.unlinkLeavesNoMaster()).toBe(true);
+      });
+
+      // The record says `offered` from the send until the other device accepts, and goes on saying it
+      // after an unaccepted offer expires: either way that device may hold nothing.
+      it.each(['is still waiting to be accepted', 'expired unaccepted'])(
+        'warns when the master key sent to the other device %s',
+        async () => {
+          const { devices: deviceStore } = setup(true, 'offered');
+          await flush();
+          await flush();
+          expect(deviceStore.unlinkLeavesNoMaster()).toBe(true);
+        },
+      );
+
+      it.each([
+        ['another device keeps it', true, 'yes'],
+        ['this computer does not keep it', false, 'no'],
+      ] as const)('does not warn about the master key when %s', async (_why, holds, d2) => {
+        const { devices: deviceStore } = setup(holds, d2);
+        await flush();
+        await flush();
+        expect(deviceStore.unlinkLeavesNoMaster()).toBe(false);
+      });
+
+      // The record's `holdsMaster` is any linked device's to write: a device in the wrong hands can say it
+      // keeps the key. Only the custody service's proven count (record, holder fact, key log) stops the
+      // warning; it also leaves out a device that is unlinked or revoked.
+      it('warns when the record says another device keeps the master key but the custody service cannot prove it', async () => {
+        const { devices: deviceStore } = setup(true, 'yes', false);
+        await flush();
+        await flush();
+        expect(deviceStore.unlinkLeavesNoMaster()).toBe(true);
+      });
+
+      it('says why the executor refused, in the error slot, and stays linked', async () => {
+        const { b, identity, devices: deviceStore } = setup(false);
+        b.state.refuse = new Error('This computer is already unlinked.');
+        await flush();
+        await flush();
+        await deviceStore.unlink('d1');
+        expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+        expect(deviceStore.error()).toBe('This computer is already unlinked.');
+        expect(deviceStore.confirmingUnlink()).toBe(false);
+        expect(identity.did()).toBe(DID);
+        expect(me().did).toBe(RETIRED_DID);
+      });
+
+      it('says an unlink with no definite answer may have happened, reads the status again, and can be tried again', async () => {
+        const { b, identity, devices: deviceStore } = setup(false);
+        b.state.refuse = new UnlinkUncertainError('This computer may already be unlinked. Check again, or try again.');
+        await flush();
+        await flush();
+        await deviceStore.unlink('d1');
+        const reads = b.calls.filter((call) => call === 'status').length;
+        expect(await deviceStore.unlinkThisComputer()).toBe('uncertain');
+        expect(deviceStore.error()).toBe('This computer may already be unlinked. Check again, or try again.');
+        expect(b.calls.filter((call) => call === 'status').length).toBeGreaterThan(reads);
+        expect(deviceStore.unlinking()).toBe(false);
+        // The status still lists this computer: the row offers the unlink again.
+        expect(identity.did()).toBe(DID);
+        expect(deviceStore.devices().find((d) => d.thisDevice)?.canUnlink).toBe(true);
+        await deviceStore.unlink('d1');
+        expect(deviceStore.confirmingUnlink()).toBe(true);
+        b.state.refuse = undefined;
+        expect(await deviceStore.unlinkThisComputer()).toBe('done');
+        expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(2);
+      });
+
+      it('is done, and says so, when only deleting the master key failed after the unlink', async () => {
+        const { b, c, identity, devices: deviceStore } = setup(true);
+        const view = c.identity.custody!;
+        let left = false;
+        c.identity.custody = async () => ({ ...(await view()), masterLeft: left });
+        c.identity.unlinkSelf = async () => {
+          b.state.did = null;
+          left = true;
+          throw new MasterKeptError("This computer is unlinked, but its master key couldn't be deleted.");
+        };
+        await flush();
+        await flush();
+        await deviceStore.unlink('d1');
+        expect(await deviceStore.unlinkThisComputer()).toBe('done');
+        await flush();
+        expect(identity.did()).toBe('');
+        expect(deviceStore.masterLeft()).toBe(true);
+        expect(deviceStore.error()).toBe("This computer is unlinked, but its master key couldn't be deleted.");
+      });
+
+      it('frees the device buttons when reading again after the unlink throws', async () => {
+        const { devices: deviceStore } = setup(false);
+        await flush();
+        await flush();
+        await deviceStore.unlink('d1');
+        refreshMeFails = new Error('the agent could not be read');
+        await expect(deviceStore.unlinkThisComputer()).rejects.toThrow('the agent could not be read');
+        expect(deviceStore.unlinking()).toBe(false);
+        expect(deviceStore.confirmingUnlink()).toBe(false);
+      });
+
+      describe('while the unlink is in flight', () => {
+        function inFlight() {
+          const s = setup(false);
+          let release!: () => void;
+          s.b.state.gate = new Promise<void>((resolve) => (release = resolve));
+          return { ...s, release };
+        }
+
+        it('sends one call for a repeated confirm, and keeps the confirm up until it settles', async () => {
+          const { b, devices: deviceStore, release } = inFlight();
+          await flush();
+          await flush();
+          await deviceStore.unlink('d1');
+          const first = deviceStore.unlinkThisComputer();
+          expect(deviceStore.unlinking()).toBe(true);
+          expect(deviceStore.confirmingUnlink()).toBe(true);
+          expect(await deviceStore.unlinkThisComputer()).toBe('cancelled');
+          await flush();
+          expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
+          release();
+          expect(await first).toBe('done');
+          expect(deviceStore.unlinking()).toBe(false);
+          expect(deviceStore.confirmingUnlink()).toBe(false);
+          expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
+        });
+
+        it('opens no identity step (replace the master key, restore, remove it) until it settles', async () => {
+          const { devices: deviceStore, release } = inFlight();
+          await flush();
+          await flush();
+          await deviceStore.unlink('d1');
+          const first = deviceStore.unlinkThisComputer();
+          expect(await deviceStore.replaceMaster()).toBe('cancelled');
+          expect(await deviceStore.restore()).toBe('cancelled');
+          expect(await deviceStore.removeMaster()).toBe('cancelled');
+          release();
+          expect(await first).toBe('done');
+        });
+
+        it('cannot be raised again, and cancelling after the submit does nothing', async () => {
+          const { b, devices: deviceStore, release } = inFlight();
+          await flush();
+          await flush();
+          await deviceStore.unlink('d1');
+          const first = deviceStore.unlinkThisComputer();
+          deviceStore.cancelUnlink();
+          expect(deviceStore.confirmingUnlink()).toBe(true);
+          expect(await deviceStore.unlink('d1')).toBe('cancelled');
+          expect(deviceStore.confirmingUnlink()).toBe(true);
+          release();
+          await first;
+          expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
+        });
+      });
+    });
+
+    describe('what waits for the person', () => {
+      /** A computer whose custody view is `waiting`, with a recorded delete of the left master key. */
+      function waiting(view: Partial<IdentityCustodyView>, fails: Error[] = []) {
+        const b = backend({ did: null, events: [], devices: [] });
+        const c = custody(b.port, () => {});
+        let state = { ...NO_CUSTODY, ...view };
+        const deletes: number[] = [];
+        c.identity.custody = async () => state;
+        c.identity.forgetUnlinked = async () => {
+          deletes.push(deletes.length);
+          await flush();
+          const failure = fails.shift();
+          if (failure) throw failure;
+          state = { ...state, masterLeft: false };
+        };
+        setPorts({ identity: c.identity });
+        return { c, deletes, ...mount() };
+      }
+
+      it('says an identity made here is not published, and finishes it only when asked', async () => {
+        const { c, identity } = waiting({ pending: DID, holdsMaster: true });
+        await flush();
+        await flush();
+        expect(identity.pending()).toBe(true);
+        await identity.refresh();
+        expect(c.changes).toEqual([]);
+        await identity.makeIdentity();
+        expect(c.changes).toEqual([{ kind: 'create' }]);
+      });
+
+      it('says a master key was not sent, and sends it only when asked', async () => {
+        const { c, devices: deviceStore } = waiting({ unsent: true });
+        await flush();
+        await flush();
+        expect(deviceStore.masterUnsent()).toBe(true);
+        await deviceStore.refresh();
+        expect(c.changes).toEqual([]);
+        expect(await deviceStore.sendMaster()).toBe('done');
+        expect(c.changes).toEqual([{ kind: 'retry-send' }]);
+      });
+
+      it('deletes a master key left behind when asked, once for a repeated press, and reads again', async () => {
+        const { c, deletes, devices: deviceStore } = waiting({ masterLeft: true });
+        await flush();
+        await flush();
+        expect(deviceStore.masterLeft()).toBe(true);
+        expect(deletes).toHaveLength(0);
+        const first = deviceStore.deleteMasterKey();
+        expect(deviceStore.deletingMaster()).toBe(true);
+        expect(await deviceStore.deleteMasterKey()).toBe('cancelled');
+        expect(await first).toBe('done');
+        expect(deletes).toHaveLength(1);
+        expect(deviceStore.deletingMaster()).toBe(false);
+        expect(deviceStore.masterLeft()).toBe(false);
+        expect(c.changes).toEqual([]);
+      });
+
+      it('says why the delete failed, and keeps offering it', async () => {
+        const { devices: deviceStore } = waiting({ masterLeft: true }, [
+          new Error("The master key couldn't be deleted. Try again."),
+        ]);
+        await flush();
+        await flush();
+        expect(await deviceStore.deleteMasterKey()).toBe('failed');
+        expect(deviceStore.error()).toBe("The master key couldn't be deleted. Try again.");
+        expect(deviceStore.masterLeft()).toBe(true);
+        expect(deviceStore.deletingMaster()).toBe(false);
+        expect(await deviceStore.deleteMasterKey()).toBe('done');
+        expect(deviceStore.error()).toBe('');
+      });
+    });
+
+    it('reads this computer unlinked from the status, as it reads it revoked, and offers no master key request then', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const linked = b.port.status!;
+      b.port.status = async () => ({ ...(await linked()), unlinked: 2 });
+      setPorts({ identity: custody(b.port, () => {}, false).identity });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(identity.thisDeviceUnlinked()).toBe(true);
+      expect(identity.thisDeviceRevoked()).toBe(false);
+      expect(deviceStore.canAskMaster()).toBe(false);
+    });
+
+    it('unlinking another device leaves this computer linked', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const c = custody(b.port, () => {}, true);
+      setPorts({ identity: c.identity });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(await deviceStore.unlink('d2')).toBe('done');
+      await flush();
+      await flush();
+      expect(identity.did()).toBe(DID);
+      expect(identity.keyId()).toBe('d1');
+    });
+
+    it('names each device from the private record, says who keeps the master key, and lists requests', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        holdsMaster: true,
+        unlock: 'os',
+        devices: [
+          { keyId: 'd1', name: 'Desktop', kind: 'desktop-app', holdsMaster: 'yes' },
+          { keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'offered' },
+        ],
+        requests: [{ id: 'r1', kind: 'send-master', by: 'd2', keyIds: [], expires: 99 }],
+      };
+      const changes: IdentityChange[] = [];
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => state,
+          async change(change) {
+            changes.push(change);
+            return 'done';
+          },
+        }),
+      });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.label, d.master])).toEqual([
+        ['Desktop', 'Has master key'],
+        ['Laptop', 'Master key sent'],
+      ]);
+      expect(deviceStore.requests()).toEqual([
+        {
+          id: 'r1',
+          kind: 'send-master',
+          title: 'Laptop asks for the master key',
+          detail: 'It could then add and remove devices.',
+        },
+      ]);
+      expect(deviceStore.canAskMaster()).toBe(false);
+
+      await deviceStore.answerRequest('r1');
+      await deviceStore.rename('d2');
+      await deviceStore.scanDevice();
+      expect(changes).toEqual([
+        { kind: 'answer-request', id: 'r1' },
+        { kind: 'rename', keyId: 'd2' },
+        { kind: 'scan-device' },
+      ]);
+    });
+
+    it('on a linked device without the master key: no requests, ask for the key, and take it once sent', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      let state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: null,
+        unlock: 'os',
+        // Requests are the holder's to answer; a device without the key does not list them.
+        requests: [{ id: 'r1', kind: 'send-master', by: 'd2', keyIds: [], expires: 99 }],
+      };
+      const changes: IdentityChange[] = [];
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => state,
+          async change(change) {
+            changes.push(change);
+            if (change.kind === 'ask-master') state = { ...state, masterWaiting: true };
+            if (change.kind === 'take-master') state = { ...state, did: DID, holdsMaster: true, masterWaiting: false };
+            return 'done';
+          },
+        }),
+      });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.canManage()).toBe(false);
+      expect(deviceStore.requests()).toEqual([]);
+      expect(deviceStore.canShowCode()).toBe(false);
+      expect(deviceStore.canAskMaster()).toBe(true);
+
+      await deviceStore.askMaster();
+      expect(deviceStore.masterWaiting()).toBe(true);
+      expect(deviceStore.canAskMaster()).toBe(false);
+      await deviceStore.takeMaster();
+      expect(changes).toEqual([{ kind: 'ask-master' }, { kind: 'take-master' }]);
+      expect(deviceStore.masterWaiting()).toBe(false);
+      expect(deviceStore.canManage()).toBe(true);
+      expect(deviceStore.requests().map((r) => r.id)).toEqual(['r1']);
+    });
+
+    it('on a computer that lost its enc key: says so, offers no master key step, and claims no names', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        unlock: 'os',
+        // Neither can open here; a stale record or a waiting master key must not be offered as if it could.
+        devices: [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' }],
+        masterWaiting: true,
+        encMismatch: true,
+      };
+      setPorts({
+        identity: signing(b.port, { custody: async () => state, change: async () => 'done' }),
+      });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.encMismatch()).toBe(true);
+      expect(deviceStore.masterWaiting()).toBe(false);
+      expect(deviceStore.canAskMaster()).toBe(false);
+      expect(deviceStore.devices().map((d) => [d.label, d.master])).toEqual([
+        ['This computer', ''],
+        ['Unnamed device', ''],
+      ]);
+    });
+
+    it('on a computer that lost its enc key: still warns of a revoked holder from the key log, and offers the words', async () => {
+      const revokedD2 = devices.map((d) => (d.keyId === 'd2' ? { ...d, revokedSeq: 2 } : d));
+      const revoke = { seq: 2, op: 'revoke', hash: 'QmHash2', added: [], unlinked: [], revoked: ['d2'] };
+      const b = backend({ did: DID, events: [incept, add, revoke], devices: revokedD2 });
+      const state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        unlock: 'os',
+        // The record's word that d2 took the master key cannot be read here; the key log's can.
+        devices: [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' }],
+        endedHolders: ['d2'],
+        encMismatch: true,
+      };
+      setPorts({ identity: signing(b.port, { custody: async () => state, change: async () => 'done' }) });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
+      expect(d2.label).toBe('Unnamed device');
+      expect(d2.master).toBe('May still have your master key. Replace it to lock this device out.');
+      expect(d2.replaceMaster).toBe(true);
+      // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.
+      expect(deviceStore.canReplaceMaster()).toBe(true);
+      expect(deviceStore.canAskMaster()).toBe(false);
+    });
+
+    it('offers "Show code" on a computer of no identity, and reads the identity once it joined', async () => {
+      const b = backend({ did: null, events: [], devices: [] });
+      const changes: IdentityChange[] = [];
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => ({ ...NO_CUSTODY, unlock: 'os' }),
+          async change(change) {
+            changes.push(change);
+            b.state.did = DID;
+            b.state.events = [incept, add];
+            b.state.devices = devices;
+            return 'done';
+          },
+        }),
+      });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.canShowCode()).toBe(true);
+      expect(await deviceStore.showCode()).toBe('done');
+      await flush();
+      expect(changes).toEqual([{ kind: 'show-code' }]);
+      expect(identity.did()).toBe(DID);
+      expect(deviceStore.canShowCode()).toBe(false);
+    });
+
+    it('offers "Restore with recovery phrase" beside "Show code", and reads the identity it restored', async () => {
+      const b = backend({ did: null, events: [], devices: [] });
+      const changes: IdentityChange[] = [];
+      let state: IdentityCustodyView = { ...NO_CUSTODY, unlock: 'os' };
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => state,
+          async change(change) {
+            changes.push(change);
+            b.state.did = DID;
+            b.state.events = [incept, add];
+            b.state.devices = devices;
+            state = { ...state, did: DID, holdsMaster: true };
+            return 'done';
+          },
+        }),
+      });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.canRestore()).toBe(true);
+      expect(deviceStore.canShowCode()).toBe(true);
+      // Nothing to replace or remove before there is an identity here.
+      expect(deviceStore.canReplaceMaster()).toBe(false);
+      expect(deviceStore.canRemoveMaster()).toBe(false);
+      expect(await deviceStore.restore()).toBe('done');
+      await flush();
+      expect(changes).toEqual([{ kind: 'restore' }]);
+      expect(identity.did()).toBe(DID);
+      expect(deviceStore.canRestore()).toBe(false);
+      // The only copy of the master key is here: sign out does not offer to remove it.
+      expect(deviceStore.canRemoveMaster()).toBe(false);
+    });
+
+    it('offers to remove the master key on sign out only where another active device keeps it', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      let laptop: DeviceNameView['holdsMaster'] = 'offered';
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => ({
+            ...NO_CUSTODY,
+            did: DID,
+            holdsMaster: true,
+            unlock: 'os',
+            devices: [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: laptop }],
+          }),
+          change: async () => 'done',
+        }),
+      });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      // Sent and not yet taken: this is still the only copy the custody service counts.
+      expect(deviceStore.canRemoveMaster()).toBe(false);
+      laptop = 'yes';
+      await identity.refresh();
+      expect(deviceStore.canRemoveMaster()).toBe(true);
+      // A holder that is no longer linked keeps no copy the identity can use.
+      b.state.devices = devices.map((d) => (d.keyId === 'd2' ? { ...d, unlinkedSeq: 2 } : d));
+      await deviceStore.refresh();
+      await identity.refresh();
+      expect(deviceStore.canRemoveMaster()).toBe(false);
+    });
+
+    it('offers no words without a custody service to take them', async () => {
+      setPorts({ identity: backend({ did: null, events: [], devices: [] }).port });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.canRestore()).toBe(false);
+      expect(deviceStore.canReplaceMaster()).toBe(false);
+    });
+
+    it('replaces the master key on a device that does not keep it, and the revoked holder stops warning', async () => {
+      const revokedD2 = devices.map((d) => (d.keyId === 'd2' ? { ...d, revokedSeq: 2 } : d));
+      const revoke = { seq: 2, op: 'revoke', hash: 'QmHash2', added: [], unlinked: [], revoked: ['d2'] };
+      const b = backend({ did: DID, events: [incept, add, revoke], devices: revokedD2 });
+      let state: IdentityCustodyView = { ...NO_CUSTODY, did: DID, unlock: 'os', endedHolders: ['d2'] };
+      const changes: IdentityChange[] = [];
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => state,
+          async change(change) {
+            changes.push(change);
+            if (change.kind === 'replace-master') {
+              b.state.events = [
+                ...b.state.events,
+                { seq: 3, op: 'rotate', hash: 'QmHash3', added: [], unlinked: [], revoked: [] },
+              ];
+              // The record may still list the old holder: the rotation, not the record, settles it.
+              state = {
+                ...state,
+                holdsMaster: true,
+                endedHolders: [],
+                devices: [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' }],
+              };
+            }
+            if (change.kind === 'remove-master') state = { ...state, holdsMaster: false };
+            return 'done';
+          },
+        }),
+      });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      const d2 = () => deviceStore.devices().find((d) => d.keyId === 'd2')!;
+      expect(d2().master).toContain('Replace it to lock this device out');
+      expect(d2().replaceMaster).toBe(true);
+      // Not keeping the master key is the point: the lost device kept it.
+      expect(deviceStore.canManage()).toBe(false);
+      expect(deviceStore.canReplaceMaster()).toBe(true);
+      expect(deviceStore.canRemoveMaster()).toBe(false);
+
+      expect(await deviceStore.replaceMaster()).toBe('done');
+      await flush();
+      await flush();
+      expect(d2()).toMatchObject({ master: '', replaceMaster: false });
+      // The revoked laptop keeps no copy the identity can use, so the new key here is the only one.
+      expect(deviceStore.canRemoveMaster()).toBe(false);
+      expect(await deviceStore.removeMaster()).toBe('done');
+      await flush();
+      expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
+    });
+
+    it('adds a bot in the identity window, and lists its key marked as a bot', async () => {
+      const botKey: DeviceKeyView = {
+        keyId: 'd3',
+        sign: 'z6MkBot',
+        author: 'did:key:z6MkBot',
+        thisDevice: false,
+        addedSeq: 2,
+        unlinkedSeq: null,
+        revokedSeq: null,
+        bot: true,
+      };
+      const { port } = backend({ did: DID, events: [incept, add], devices: [...devices, botKey] });
+      const { identity, changes } = custody(port, () => {}, true);
+      setPorts({ identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.bot])).toEqual([
+        ['d1', false],
+        ['d2', false],
+        ['d3', true],
+      ]);
+
+      expect(await deviceStore.addBot()).toBe('done');
+      expect(changes).toEqual([{ kind: 'add-bot' }]);
+    });
+
+    it('on a phone, marks the phone’s key and not the key of the computer it reaches', async () => {
+      // The backend is the computer's (d1, which it marks as its own); the phone's custody is d2.
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        holdsMaster: true,
+        unlock: 'os',
+        devices: [{ keyId: 'd1', name: 'Desktop', kind: 'desktop-app', holdsMaster: 'no' }],
+        requests: [{ id: 'r1', kind: 'confirm-revoke', by: 'd1', keyIds: ['d2'], expires: 99 }],
+        thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
+      };
+      setPorts({ identity: signing(b.port, { custody: async () => state, change: async () => 'done' }) });
+      const { identity, devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.devices().map((d) => [d.keyId, d.label, d.icon, d.thisDevice, d.canRevoke])).toEqual([
+        ['d2', 'This phone', 'device-mobile', true, false],
+        ['d1', 'Desktop', 'laptop', false, true],
+      ]);
+      expect(identity.keyLog().map((r) => [r.title, r.detail])).toEqual([
+        ['Added this phone', 'd2 · This phone'],
+        ['Created identity', 'with d1'],
+      ]);
+      expect(deviceStore.requests()[0].title).toBe('Desktop asks to remove This phone');
+      // The phone's identity page cannot unlink a key, so no row offers it. `unlinkSelf` would also retire
+      // the backend's key (d1), not the phone's: neither the confirm nor the call can be reached.
+      expect(deviceStore.devices().map((d) => [d.keyId, d.canUnlink])).toEqual([
+        ['d2', false],
+        ['d1', false],
+      ]);
+      expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+      expect(b.calls).not.toContain('unlinkSelf');
+      expect(deviceStore.confirmingUnlink()).toBe(false);
+      expect(deviceStore.error()).toContain("can't unlink itself");
     });
   });
 

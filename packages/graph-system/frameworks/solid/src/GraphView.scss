@@ -591,6 +591,11 @@
   overflow: hidden;
 }
 
+// A card with no fill — a heading on the board — casts no shadow either.
+.we-graph__card--clear > .we-graph__card-shape {
+  box-shadow: none;
+}
+
 /*
   Text that flows to a cut shape.
 
@@ -815,6 +820,60 @@
 
   // A label written on several lines keeps them — a workflow's step, its rules under its name.
   white-space: pre-line;
+}
+
+.we-graph__card-icon {
+  /*
+    A word's size and colour, on the first line: the label's own, set by `--node-label-size`. Through
+    the icon's own variable, since it sizes itself from it; a width and height on the element left the
+    glyph at the icon's default size, taller than the line, which pushed the label down and out of the
+    card.
+  */
+  --icon-size: 1.2em;
+
+  display: inline-block;
+
+  // Its middle on the middle of the capitals beside it, which sit about a third of an em above the
+  // baseline: half its own height less that, below the baseline.
+  vertical-align: -0.25em;
+  margin-inline-end: 0.4em;
+
+  // The label's ink, quieter, so the words lead and the icon marks the kind.
+  opacity: 0.65;
+}
+
+// A card that is a name: the label in the middle, by the middle of its capitals rather than of its line
+// box, which carries room for descenders below and reads as sitting high. `text-box` trims the line to
+// cap height and baseline; where a browser lacks it, the flex centring alone is close.
+.we-graph__card--centred {
+  .we-graph__card-scale {
+    display: flex;
+    align-items: center;
+  }
+
+  .we-graph__card-text {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    overflow: visible;
+  }
+
+  .we-graph__card-icon {
+    // A box as tall as its glyph. As an inline block it held a line of text's room below the glyph, so
+    // centring the box set the glyph a quarter of its height above the capitals beside it.
+    display: flex;
+    flex-shrink: 0;
+    margin-inline-end: 0;
+  }
+
+  .we-graph__card-label {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+// See `NodeStyle.fade`.
+.we-graph__card--unfaded .we-graph__card-content--overflows::after {
+  display: none;
 }
 
 .we-graph__more--card {

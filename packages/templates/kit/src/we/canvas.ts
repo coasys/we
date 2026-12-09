@@ -207,8 +207,8 @@ export interface CanvasEditingOptions {
   treeOn?: string;
   /**
    * A canvas that only arranges what it holds, as one call's graph does: nothing is dropped in or
-   * carried off, no line is routed by hand, and a selection is deleted by `ops.core.deleteRecords`.
-   * Every gesture it offers is a contract's, so a portable template can draw it beside another canvas.
+   * carried off, and no line is routed by hand. Every gesture it offers is a contract's, so a portable
+   * template can draw it beside another canvas.
    */
   contained?: boolean;
 }
@@ -251,6 +251,36 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
   };
 }
 
+/**
+ * Deleting records on a canvas, for everyone, as one act: `ops.core.deleteRecords`, destructive, so
+ * the host asks once for the whole selection rather than a dialog per card. `records` is an
+ * expression for a list of `{ recordId, recordType }`.
+ *
+ * Under the canvas's undo key. A delete is not undoable, and a run that deletes what it cannot put
+ * back forgets the key it was asked to record under, since an older entry there names a card that is
+ * gone. Deleted any other way (`record.delete`), the canvas's undo kept its entries, and "undo move
+ * card" moved the placement of a card nobody could see. So every delete a canvas offers goes through
+ * here, the inspector's beside it included (`InspectorPanelOptions.deleteRecords`). While the canvas
+ * is read as a tree, undo is the record store's own stack, which its `deleteRecords` forgets instead.
+ */
+export function canvasDelete(canvas: SchemaProp, treeOn?: string): (records: string) => SchemaProp {
+  const key = canvasUndoKey(canvas);
+  return (records) => {
+    const keyed = {
+      $invoke: 'ops.core.deleteRecords',
+      args: [
+        {
+          $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
+        },
+        { $: `{ history: ${key}, label: 'delete' }` },
+      ],
+    };
+    if (!treeOn) return keyed;
+    const store = { $invoke: 'recordStore.deleteRecords', args: [{ $: records }] };
+    return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
+  };
+}
+
 /** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and their titles for its key. */
 const CONNECT_NOW =
   '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }';
@@ -270,17 +300,10 @@ export function canvasEditing({
   const C = expressionOf(canvas);
   const KEY = canvasUndoKey(canvas);
   const undo = canvasUndo(canvas, treeOn);
+  const deleteNow = canvasDelete(canvas, treeOn);
   /** A card's look, previewed while a control moves and written once it settles, under one key per card and field. */
   const STYLE_FIELDS_OF = (nodes: string, field: string, value: string) =>
     `{ canvas: ${C}, nodes: ${nodes}, fields: put({}, ${field}, ${value} ? ${value} : null) }`;
-  /** Deletes the records named, asking once for all of them. */
-  const remove = (records: string): SchemaProp =>
-    contained
-      ? {
-          $invoke: 'ops.core.deleteRecords',
-          args: [{ $: `{ records: ${records}.map(r, { entity: r.recordType, id: r.recordId }) }` }],
-        }
-      : { $invoke: 'recordStore.deleteRecords', args: [{ $: records }] };
   return {
     /*
       A line drawn between two cards is a `Relationship` written at once, with no form in front of it:
@@ -356,20 +379,20 @@ export function canvasEditing({
           carry: true,
         }),
     /*
-      Delete on whatever is selected. Cards in one act, which asks once for the whole selection
-      rather than a dialog per card; a line the same way, so it vanishes on the press.
+      Delete on whatever is selected — see `deleteNow`. A line the same way, so it vanishes on the
+      press.
     */
     onDeleteSelection: [
       {
         $if: {
           condition: { $: 'count(event.records)' },
-          then: remove('event.records'),
+          then: deleteNow('event.records'),
         },
       },
       {
         $if: {
           condition: { $: "event.kind == 'edge' && event.recordId" },
-          then: remove('[{ recordId: event.recordId, recordType: event.recordType }]'),
+          then: deleteNow('[{ recordId: event.recordId, recordType: event.recordType }]'),
         },
       },
     ],
@@ -388,7 +411,7 @@ export function canvasEditing({
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: remove('event.records'),
+          then: deleteNow('event.records'),
         },
       },
       // Previewed as the colour is browsed and written once on Apply — never a write per card per frame.
@@ -490,11 +513,16 @@ export function canvasEditing({
           then: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.recordId' }] },
         },
       },
-      // Through `record.delete`, guarded by the host's own confirmation like every destructive call.
+      /*
+        Under the canvas's undo key, as a selection's delete is (`canvasDelete`). Always the keyed
+        delete, even while the canvas is read as a tree: a card's menu never forgot the tree's undo
+        (it was `record.delete`), and the store's delete is a WE-only member the template would
+        otherwise use once more.
+      */
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'record.delete', args: [{ $: 'event.recordType' }, { $: 'event.recordId' }] },
+          then: canvasDelete(canvas)('[{ recordId: event.recordId, recordType: event.recordType }]'),
         },
       },
       // The three presentation controls: a moving control previews without writing; a settled one writes.

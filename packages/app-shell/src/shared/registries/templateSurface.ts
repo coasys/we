@@ -56,6 +56,7 @@ import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
+  HOST_ONLY_EQUIVALENTS,
   isExpressionToken,
   markReactive,
   parseExpression,
@@ -216,6 +217,17 @@ export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
  * The form at its centre is WE's own part, drawn with the chrome bag.
  */
 export const PRE_SIGN_IN_TIER: readonly CapabilityGroup[] = ['session', 'appearance', 'navigation'];
+
+/**
+ * What a bundle's screens for before a session get (`Bundle.base`), whoever wrote them.
+ *
+ * Fixed, as {@link PRE_SIGN_IN_TIER} is and for its reason: they are drawn before anybody has signed
+ * in. `APP_TIER` assumes a session and grants far more than such a screen should have (a space's
+ * administration, the library). So it is the sign-in screen's three, and the two these screens are
+ * for: the identity's recovery words and custody (`keys`), and the identity's devices (`devices`).
+ * `bundles/judgeBundle.ts` judges a base against it and the base host draws it with it.
+ */
+export const BASE_TIER: readonly CapabilityGroup[] = [...PRE_SIGN_IN_TIER, 'keys', 'devices'];
 
 /** Host wiring: never in any template bag, at any tier. */
 const WIRING = 'wiring' as const;
@@ -753,6 +765,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewNav: state('navigation'),
     routableViews: WIRING,
     enabledViewIds: state('navigation'),
+    /*
+      A space template's view slots, with the views that fit each and the community's choice: what a
+      switcher beside a slot lists, and what the space's settings offer. Read at the same tier as the
+      nav, for the same reason — choosing what a part of the space shows is navigating it. The pool
+      the host expands slots with is its own.
+    */
+    viewSlots: state('navigation'),
+    slotViewPool: WIRING,
     requiredModules: WIRING,
 
     // ── space-admin ──
@@ -1202,6 +1222,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
     setNavigateFunction: WIRING,
     setCurrentPath: WIRING,
+    setKeptParams: WIRING,
   },
 
   shellStore: {
@@ -1358,6 +1379,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       chrome-tier: a space's template has no business moving the app's panels around, and its own
       view state is `view-state`.
     */
+    // Read by the sidebar, which opens from a menu button rather than under the pointer on a phone.
+    /*
+      Read by the sidebar, and by an installed app's own rail, which turns into a bar on a phone and
+      stands outside every surface, so it has no `surface.tier` to ask. `view-state` for the same
+      reason `panelMaximised` is below: facts about the window, which an app is not granted
+      `chrome-only` to read. A template inside a surface answers to that, never to the window.
+    */
+    narrowWindow: state('view-state'),
+    // Read by a compact rail, which draws no bar while a cover holds the whole window.
+    chromeCovered: state('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1457,6 +1488,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     collapsedLanes: state('view-state'),
     toggleLane: ambient('view-state'),
     setLaneCollapsed: ambient('view-state'),
+    focusInLane: ambient('view-state'),
     laneWidth: WIRING,
     setLaneWidth: WIRING,
     customisingLayout: state('chrome-only'),
@@ -1607,11 +1639,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     statusLoaded: state('keys'),
     did: state('keys'),
     keyId: WIRING,
+    // The device store reads these two; no schema names them.
+    thisDeviceRevoked: WIRING,
+    thisDeviceUnlinked: WIRING,
     keyLog: state('keys'),
     keyLogLoaded: state('keys'),
     forked: state('keys'),
     fork: WIRING,
     custody: state('keys'),
+    pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
     lastOutcome: state('keys'),
@@ -1621,15 +1657,83 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     makeIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
   },
+  /*
+    The app before a session (`BaseApp`): only ever in the base host's bag, which is built from this
+    store alone. Its identity reads are `keys`, its device list `devices`, where it connects `session`.
+    The doors are actions a press runs: each opens the host's identity window, which asks the person
+    itself. `choose` and `retry` connect or start a backend, so a press too; the pages only show.
+  */
+  baseStore: {
+    stage: state('session'),
+    page: state('session'),
+    hostKind: state('session'),
+    brand: state('session'),
+    executorReason: state('session'),
+    executorStopped: state('session'),
+    identityKnown: state('keys'),
+    did: state('keys'),
+    unpublished: state('keys'),
+    keepsLine: state('keys'),
+    blocked: state('keys'),
+    devices: state('devices'),
+    doors: state('keys'),
+    signInFirst: state('keys'),
+    connections: state('session'),
+    busy: state('session'),
+    lastOutcome: state('keys'),
+    error: state('session'),
+    offlineReason: state('session'),
+    makeIdentity: action('keys'),
+    linkIdentity: action('keys'),
+    useWords: action('keys'),
+    signIn: action('session'),
+    startNow: action('keys'),
+    choose: action('session'),
+    retry: action('session'),
+    showConnections: ambient('session'),
+    openPage: ambient('session'),
+    closePage: ambient('session'),
+    handBack: WIRING,
+  },
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
+    serving: state('devices'),
+    deviceNoun: state('devices'),
     canManage: state('devices'),
+    canShowCode: state('devices'),
+    canAskMaster: state('devices'),
+    canReplaceMaster: state('devices'),
+    canRestore: state('devices'),
+    canRemoveMaster: state('devices'),
+    masterWaiting: state('devices'),
+    encMismatch: state('devices'),
+    masterUnsent: state('devices'),
+    masterLeft: state('devices'),
+    deletingMaster: state('devices'),
+    requests: state('devices'),
     error: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
+    addBot: action('devices'),
+    scanDevice: action('devices'),
+    showCode: action('devices'),
+    takeMaster: action('devices'),
+    askMaster: action('devices'),
+    sendMaster: action('devices'),
+    deleteMasterKey: action('devices'),
+    answerRequest: action('devices'),
+    rename: action('devices'),
     unlink: action('devices'),
+    confirmingUnlink: state('devices'),
+    unlinkLeavesNoMaster: state('devices'),
+    unlinking: state('devices'),
+    cancelUnlink: ambient('devices'),
+    unlinkThisComputer: action('devices'),
     revoke: action('devices'),
+    replaceMaster: action('devices'),
+    restore: action('devices'),
+    removeMaster: action('devices'),
     canSwitch: state('devices'),
     servers: state('devices'),
     servingRole: WIRING,
@@ -1700,6 +1804,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     startFork: ambient('appearance'),
     startFresh: ambient('appearance'),
+    // A view for a slot, named and made where it is seen — the same act as starting a template.
+    startView: ambient('appearance'),
+    editView: ambient('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),
@@ -1719,11 +1826,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     visualDockEdge: WIRING,
     editorDockSize: WIRING,
     editorDockFloat: WIRING,
-    // The docks' close buttons, by the keys `registries/editorDocks.ts` names.
-    close: WIRING,
-    closeCodePanel: WIRING,
-    closeThemePanel: WIRING,
-    toggleVisualPanel: WIRING,
+    /*
+      The docks' close buttons, by the keys `registries/editorDocks.ts` names. Not wiring: the host
+      writes them into each panel's frame as an `$invoke`, which chrome's bag resolves, so taken out
+      of the bag the editor's panels drew a close that did nothing. `schemas/hostBuilt.ts` exports
+      the frames' close buttons, so the scan of what schemas name sees them.
+    */
+    close: ambient('editor'),
+    closeCodePanel: ambient('editor'),
+    closeThemePanel: ambient('editor'),
+    toggleVisualPanel: ambient('editor'),
   },
 
   /*
@@ -1799,7 +1911,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
-    layoutStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
+    layoutStore: [
+      'layoutDirty',
+      'collapsedLanes',
+      'toggleLane',
+      'setLaneCollapsed',
+      'focusInLane',
+      'resetTemplateLayout',
+    ],
   },
   presence: {
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
@@ -1900,7 +2019,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     chatStore: ['openChat'],
-    editorStore: ['startFork', 'startFresh', 'enterTemplateEditing', 'enterThemeEditing'],
+    editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },
 };
@@ -1939,6 +2058,24 @@ export function contractHome(namespace: string, member: string): string | undefi
   const stores = CONTRACT_HOMES[namespace];
   if (!stores) return undefined;
   return Object.keys(stores).find((store) => stores[store].includes(member));
+}
+
+/**
+ * What a template writes now for a store path that is no longer part of its surface, or undefined
+ * when there is nothing that keeps the member's behaviour.
+ *
+ * A contract member named under its store (`spaceStore.currentSpace.name`) is the same member under
+ * its namespace (`spaceSettings.currentSpace.name`); a member with a neutral equivalent is that
+ * (`HOST_ONLY_EQUIVALENTS`). Anything below the member travels with it, as it does in the bag.
+ */
+export function templateApiEquivalent(path: string): string | undefined {
+  const [store, member, ...rest] = path.split('.');
+  if (!store || !member) return undefined;
+  const tail = rest.length ? `.${rest.join('.')}` : '';
+  const namespace = NAMESPACE_OF.get(store)?.get(member);
+  if (namespace) return `${namespace}.${member}${tail}`;
+  const equivalent = HOST_ONLY_EQUIVALENTS[`${store}.${member}`];
+  return equivalent ? `${equivalent}${tail}` : undefined;
 }
 
 /**

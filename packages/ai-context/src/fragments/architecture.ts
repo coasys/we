@@ -42,7 +42,8 @@ ceiling on what every template above can express. A deployment is described by a
 WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta-ontology.
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (\`@we/app-shell\`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
-(the ad4m runtime; \`@coasys/ad4m\` + \`ad4m-connect\`) that holds perspectives and syncs
+(the ad4m runtime, reached with \`@coasys/ad4m\`; the browser signs in to a remote one through
+\`ad4m-connect\`) that holds perspectives and syncs
 neighbourhoods. Stores (\`sessionStore\`, \`datasetStore\`, \`spaceStore\`, …) expose reactive state to schemas.
 
 AD4M is reached through the **backend contract** rather than directly: \`@we/backend-shared\` declares
@@ -113,7 +114,7 @@ export const packageArchitecture = `
 | \`@we/drag\` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | \`@we/entities\` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | \`@we/app-shell\` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| \`@we/identity-window\` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (\`crates/custody\`) | Vanilla DOM |
+| \`@we/identity-window\` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (ad4m's \`ad4m-custody\`) | Vanilla DOM |
 | \`@we/ai-context\` | packages/ai-context | Generates the AGENTS.md files and the in-app schema reference from code + fragments | Build tool |
 | \`@we/e2e\` | packages/e2e | What every live test shares: a fresh multi-user executor and its accounts, a build served under the production CSP, Chrome, waits and failure artifacts (docs/testing/e2e.md) | Test tool |
 | \`@we/agent-tools\` | packages/agent-tools | What a model can do with WE: templates and themes as tools for any host, a space's records and WE's conventions for a conversation WE runs itself, and a single-file bundle for agent hosts | **Agnostic** |
@@ -124,6 +125,15 @@ Each supplies two things: a \`PlatformAdapter\` (where am I running) and a \`Bac
 address, the window and the document, and their timers, clocks and ids, which they reach through
 \`platform\` rather than the browser's or the runtime's globals; a browser host spreads
 \`createBrowserPlatform()\` into it.
+A host boots with no backend at all: \`BaseBoot\` draws the seed's \`base\` template (first run, where
+to connect, offline) against \`baseStore\` alone, then mounts \`App\` in the same page with the
+connector for the place chosen. A \`BaseHost\` says, per device, where the identity is and what can be
+connected to: the web app's platform layer has the browser's and the phone's, and the desktop entries
+use the shell's \`desktopBaseHost\`. No app imports another app. See "Before a session" in
+docs/architecture/apps-as-data.md.
+The phone app (\`apps/we-mobile\`, Capacitor, \`org.coasys.app\`) is not a fourth host: it ships
+\`apps/we-web\`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
+old to run WE (\`android.minWebViewVersion\`). Its README says how to build it and where the floor came from.
 
 **Dependency direction:** \`templates → shell → backend-shared ← backend-ad4m\`, and
 \`modules → shell → backend-shared\`. Dependencies point inward toward the contract packages; there are
@@ -190,7 +200,7 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
 - AD4M wiring (query adapter, SDNA install, agent identity) → \`packages/backend-system/ad4m/src/\`.
 - The feature-module contract → \`packages/module-system/shared/src/module.ts\`; a module → \`packages/module-system/<id>/\`.
 - Data models (Space, blocks) → \`packages/entities/src/\` (see packages/entities/CONVENTIONS.md).
-- A space's sections (views) → \`packages/templates/views/\`; how they resolve →
+- A space's views → \`packages/templates/views/\`; how they resolve →
   \`packages/app-shell/src/shared/viewResolution.ts\` (see docs/architecture/views.md).
 - Graph engine (expanders, layouts, expansion state) → \`packages/graph-system/\` (see its README);
   its data binding lives at \`packages/app-shell/src/frameworks/solid/components/GraphHost.tsx\`, and its reads go
@@ -216,16 +226,16 @@ see docs/architecture/codebase-map.md.
 For how reusable template fragments work and where they are going, see
 docs/architecture/template-fragments.md.
 
-**A template is one of three things.** A *shell* owns a space's chrome, arrangement and route table;
-a *view* renders one section inside one; an *app* is WE's own chrome around every space — the
+**A template is one of three things.** A *space template* owns a space's chrome, arrangement and
+route table; a *view* is one swappable part inside one; an *app* is WE's own chrome around every space — the
 sidebar and the module rail placed as host parts (\`{ type: '$part', props: { id: 'host.sidebar' } }\`)
 beside nodes of its own, with the bands that chrome holds declared in \`meta.frame\` (and how its
 window edges frame the panels docked there in \`meta.edges\`). An app is
 chosen by the agent, never applied as a space's template, and only an app may place a host part.
-\`meta.role\` says which, and absent means shell. A shell
-marks where its sections go with \`{ path: '$views' }\` and the host expands that per space, from
+\`meta.role\` says which (\`'space'\`, \`'view'\`, \`'app'\`), and absent means a space template. A space
+template marks where its views go with \`{ path: '$views' }\` and the host expands that per space, from
 \`Space.enabledViews\` (the community's list, and its order) minus \`SpacePreference.hiddenViews\`
-(each agent's own). Do **not** hardcode a space's sections as routes, and do not write a nav strip
+(each agent's own). Do **not** hardcode a space's views as routes, and do not write a nav strip
 from a literal array — read \`navigation.viewNav\`, which is the same resolved list the routes are
 built from. See docs/architecture/views.md.
 
