@@ -214,6 +214,8 @@ Supports selected and active states; `tone: 'danger'` marks a destructive item.
   Props: size: 'sm' | 'md' | 'lg' | 'fullscreen' = 'md', hideclosebutton: boolean = false, close: () => void
 - we-move-handle (LayoutElement)
   Props: step: number = 24, dragging: boolean = false, label: string = 'Move'
+- we-network-field (DesignSystemElement)
+  Props: pulse: boolean = false
 - we-number (DesignSystemElement) — Displays a number, optionally abbreviated (1 200 → 1.2K, 1 500 000 → 1.5M).
   Props: value: number = 0, shorten: boolean = false, precision: number = 1, locale: string = 'en', formattedValue: string
 - we-number-input (DesignSystemElement)

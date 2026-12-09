@@ -35,6 +35,7 @@ export const DESIGN_SYSTEM_ELEMENTS: readonly string[] = [
   'we-menu-item',
   'we-modal',
   'we-move-handle',
+  'we-network-field',
   'we-number',
   'we-number-input',
   'we-pagination',
