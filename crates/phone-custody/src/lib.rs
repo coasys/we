@@ -30,9 +30,11 @@ mod holder;
 mod identity;
 mod ports;
 mod session;
+mod steps;
 mod vault;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ed25519_dalek::SigningKey;
@@ -42,10 +44,11 @@ pub use claim::{ClaimProgress, PreparedClaim};
 pub use holder::{HolderLink, LinkStep};
 pub use identity::{
     AnswerView, AskedView, DeviceView, IdentityView, MasterTaken, PhoneIdentity, RequestView,
-    StoreConfig,
+    StoreConfig, REMOVED,
 };
 pub use ports::{Header, StoreReply, StoreRequest, StoreTransport, TransportError};
 pub use session::{SessionPurpose, SessionRequest};
+pub use steps::{IdentitySteps, PhoneInput, PhoneScreen, RestoreDeviceView};
 pub use vault::{MasterSealError, MasterSealer};
 
 use file::KeyFile;
@@ -146,6 +149,9 @@ pub enum PhoneKeyError {
     /// The offer, ticket or request ended (expired, cancelled, answered elsewhere).
     #[error("{reason}")]
     Ended { reason: String },
+    /// The input does not answer the screen shown (identity steps): the flow stays where it was.
+    #[error("that does not answer the screen shown")]
+    WrongInput,
 }
 
 impl From<SealError> for PhoneKeyError {
@@ -210,6 +216,21 @@ pub struct DeviceKeys {
     path: PathBuf,
     sealer: Arc<dyn Sealer>,
     file: Mutex<Option<KeyFile>>,
+    /// Set while a [`KeyPromise`] lives.
+    promised: AtomicBool,
+}
+
+/// This phone's key, promised to one restore: held from the restore's last check, before it
+/// publishes its rotation, until the flow ends. Between those the phone can be in no log while
+/// the rotation stands (a revoke or an enrolment waiting for another try), and the store takes a
+/// key into one log only, so no make, publish of a kept identity, other restore or join may take
+/// it meanwhile. Dropped with the flow, however it ends.
+pub(crate) struct KeyPromise(Arc<DeviceKeys>);
+
+impl Drop for KeyPromise {
+    fn drop(&mut self) {
+        self.0.promised.store(false, Ordering::SeqCst);
+    }
 }
 
 /// Calls [`Sealer::wipe`] when dropped: after a seed is copied out, whether or not what follows
@@ -234,6 +255,7 @@ impl DeviceKeys {
             path,
             sealer,
             file: Mutex::new(file),
+            promised: AtomicBool::new(false),
         }))
     }
 
@@ -289,6 +311,9 @@ impl DeviceKeys {
         if let Some(member) = file.membership() {
             return Err(PhoneKeyError::AlreadyJoined { did: member.did });
         }
+        // Under the key file's lock, as a promise is made: a claim is either kept before the
+        // restore looks for one, or refused here.
+        self.check_key_not_promised()?;
         let offer = claim::parse_offer(&link)?;
         let sign = self.signing_key(file)?;
         let (prepared, pending) = claim::prepare(&offer, &sign, &file.enc, hint)?;
@@ -336,6 +361,24 @@ pub(crate) struct DeviceParts {
 }
 
 impl DeviceKeys {
+    /// `Refused` while a restore holds this phone's key ([`KeyPromise`]).
+    pub(crate) fn check_key_not_promised(&self) -> Result<(), PhoneKeyError> {
+        if self.promised.load(Ordering::SeqCst) {
+            return Err(PhoneKeyError::Refused {
+                reason: "A restore on this phone isn't finished. Finish or cancel it first.".into(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Promises this phone's key to a restore; `Refused` while another holds it.
+    pub(crate) fn promise_key(self: &Arc<Self>) -> Result<KeyPromise, PhoneKeyError> {
+        let _file = self.lock();
+        self.check_key_not_promised()?;
+        self.promised.store(true, Ordering::SeqCst);
+        Ok(KeyPromise(self.clone()))
+    }
+
     pub(crate) fn parts(&self) -> Result<DeviceParts, PhoneKeyError> {
         let guard = self.lock();
         let file = guard.as_ref().ok_or(PhoneKeyError::NoKeys)?;
@@ -349,6 +392,38 @@ impl DeviceKeys {
 
     pub(crate) fn sealer(&self) -> Arc<dyn Sealer> {
         self.sealer.clone()
+    }
+
+    /// Records `scid` as the identity this phone is in, after this phone made or restored it
+    /// (a claim records its own through [`DeviceKeys::claim_answer`]). `store` is where its log
+    /// is. The same identity again changes nothing; another refuses `AlreadyJoined`, since a
+    /// phone is in one identity. A pending claim is dropped: the phone is in an identity now.
+    pub(crate) fn record_identity(
+        &self,
+        scid: &str,
+        seq: Option<u64>,
+        store: &str,
+    ) -> Result<(), PhoneKeyError> {
+        let mut guard = self.lock();
+        let file = guard.as_mut().ok_or(PhoneKeyError::NoKeys)?;
+        if let Some(joined) = &file.identity {
+            if joined.scid == scid {
+                return Ok(());
+            }
+            return Err(PhoneKeyError::AlreadyJoined {
+                did: ad4m_identity_core::did_of(&joined.scid),
+            });
+        }
+        let mut next = file.clone();
+        next.identity = Some(file::Joined {
+            scid: scid.to_string(),
+            seq,
+            store: Some(store.to_string()),
+        });
+        next.pending = None;
+        file::write(&self.path, &next)?;
+        *file = next;
+        Ok(())
     }
 
     /// The directory the key file is in: the master-key file sits beside it.

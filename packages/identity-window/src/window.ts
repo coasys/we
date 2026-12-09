@@ -16,12 +16,16 @@ import './identity.css';
 import brand from 'virtual:we-identity-brand';
 
 import {
+  blankThen,
+  canDateRevocation,
   deviceMatchActions,
   deviceMatchNote,
   type DeviceNoun,
   heading,
   isLast,
   oneAtATime,
+  type PageFrames,
+  painted,
   refusedField,
   remaining,
   type Screen,
@@ -43,11 +47,13 @@ export interface IdentityTransport {
   /**
    * Ends the step and closes the window: `null`. A step that could not be ended (a new device that had
    * already joined, a cancel the identity service did not confirm) answers the screen to show instead,
-   * and the window stays.
+   * and the window stays. The window's screen is blank before this is called, and `drawn` resolves
+   * once a frame shows it so (never while the page is hidden): the step is ended at once, and only
+   * what would show the screen to others (a screenshot) waits for `drawn`.
    */
-  cancel(): Promise<Screen | null>;
-  /** Closes the window after the step's last screen. */
-  finish(): Promise<void>;
+  cancel(drawn: Promise<void>): Promise<Screen | null>;
+  /** Closes the window after the step's last screen. As [`cancel`](IdentityTransport.cancel) for `drawn`. */
+  finish(drawn: Promise<void>): Promise<void>;
   /**
    * Reads a QR code with the device's camera: the text of one that starts with `prefix`, or `null`
    * when the person closed the camera. Rejects with why the camera could not be used. Absent where
@@ -150,7 +156,33 @@ function errorSlot(
     },
   };
 }
-/** Marked at each screen drawn and each step sent: a wait's answer is drawn only while it holds. */
+
+/**
+ * What a form that revokes shows and sends for "since when": the picker, filled for the devices
+ * `drawnFor`, its label (`field`) and error line (`problem`), and `read` for the devices sent. A
+ * device that cannot date a revocation has no picker: `problem` is the service's `error` alone, and
+ * the time is always now.
+ */
+function sinceForm(
+  drawnFor: string[],
+  error: string | null,
+): { field: Child[]; problem: Child[]; read: (keyIds: string[]) => number | undefined | null } {
+  if (!canDateRevocation(host.deviceNoun ?? 'computer')) {
+    return { field: [], problem: errorLine(error), read: () => undefined };
+  }
+  const since = sincePicker(devicesKey(drawnFor));
+  const problem = errorSlot(since.input, error);
+  return {
+    field: [since.label],
+    problem: [problem.line],
+    read: (keyIds) => pickedSince(since.input, devicesKey(keyIds), () => problem.show(HALF_TIME)),
+  };
+}
+
+/**
+ * Marked at each screen drawn, each step sent and each cancel: a step's or a wait's answer is drawn
+ * only while it holds.
+ */
 const turn = screenTurns();
 
 type Child = Node | string;
@@ -182,30 +214,64 @@ function secretField(label: string): { label: HTMLLabelElement; input: HTMLInput
   return { label: el('label', {}, label, input), input };
 }
 
-/** Runs a call, draws the screen it answers, and clears the fields it read. */
-async function run(call: () => Promise<Screen>, clear: HTMLInputElement[] = []) {
+/**
+ * Runs a call, draws the screen it answers, and clears the fields it read. The buttons are off while
+ * it runs, but those in `live`. An answer that comes after a cancel is not drawn.
+ */
+async function run(call: () => Promise<Screen>, clear: HTMLInputElement[] = [], live: HTMLButtonElement[] = []) {
   turn.mark();
-  for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
+  for (const b of Array.from(root.querySelectorAll('button'))) if (!live.includes(b)) b.disabled = true;
+  const current = turn.hold();
   try {
-    draw(await call());
+    const screen = await call();
+    if (current()) draw(screen);
   } catch (error) {
-    draw({ screen: 'failed', message: String(error) });
+    if (current()) draw({ screen: 'failed', message: String(error) });
   } finally {
     for (const input of clear) input.value = '';
   }
 }
 
-const step = (input: StepInput, clear: HTMLInputElement[] = []) => run(() => host.step(input), clear);
+const step = (input: StepInput, clear: HTMLInputElement[] = [], live: HTMLButtonElement[] = []) =>
+  run(() => host.step(input), clear, live);
 /*
   Cancel and Done close the window through the host. Where the host cannot be reached (its custody
   service has stopped), the window says so and closes itself, rather than leaving a button that does
   nothing and a window the person has to close by hand. A cancel that could not end the step answers
   the screen to show instead, and the window stays on it. While a cancel is out the window's buttons
-  are off, and a second click answers the cancel already sent rather than sending another.
+  are off, and a second click answers the cancel already sent rather than sending another. A cancel
+  ends the turn of the step that runs: its answer, if one comes, is not drawn.
+
+  Both blank the screen first and call the host at once, with the promise of a frame that shows it
+  blank: the phone's host ends the step straight away and lets screenshots in again only after that
+  frame, for the words must not be on the screen then.
 */
-async function leave(call: () => Promise<Screen | null | void>) {
+function blank() {
+  if (offerTimer !== undefined) {
+    window.clearInterval(offerTimer);
+    offerTimer = undefined;
+  }
+  forgetWords();
+  root.replaceChildren();
+}
+
+/** The page's frames, for [`painted`]: a blank screen counts as shown only while the page is. */
+const page: PageFrames = {
+  hidden: () => document.visibilityState === 'hidden',
+  shown(then) {
+    const seen = () => {
+      if (document.visibilityState === 'hidden') return;
+      document.removeEventListener('visibilitychange', seen);
+      then();
+    };
+    document.addEventListener('visibilitychange', seen);
+  },
+  frame: (then) => void requestAnimationFrame(() => then()),
+};
+
+async function leave(call: (drawn: Promise<void>) => Promise<Screen | null | void>) {
   try {
-    const instead = await call();
+    const instead = await blankThen(blank, () => painted(page), call);
     if (instead) draw(instead);
   } catch (error) {
     draw({ screen: 'failed', message: String(error) });
@@ -215,9 +281,9 @@ async function leave(call: () => Promise<Screen | null | void>) {
 const cancel = oneAtATime(() => {
   turn.mark();
   for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
-  return leave(() => host.cancel());
+  return leave((drawn) => host.cancel(drawn));
 });
-const finish = () => void leave(() => host.finish());
+const finish = () => void leave((drawn) => host.finish(drawn));
 
 function textField(label: string, value = '', placeholder = ''): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'text', autocomplete: 'off', placeholder });
@@ -583,14 +649,13 @@ function body(screen: Screen): Child[] {
     }
     case 'revoke-confirm': {
       const p = screen.passphrase ? secretField('Passphrase') : null;
-      const since = sincePicker(devicesKey([screen.keyId]));
-      const problem = errorSlot(since.input, screen.error);
+      const since = sinceForm([screen.keyId], screen.error);
       const rotate = el('input', { type: 'checkbox' });
       rotate.checked = screen.rotate;
       // With "Also replace master key" the rotation comes first and the revoke follows it, from the
       // same time: the picker stays.
       const go = () => {
-        const at = pickedSince(since.input, devicesKey([screen.keyId]), () => problem.show(HALF_TIME));
+        const at = since.read([screen.keyId]);
         if (at === null) return;
         void step(
           {
@@ -605,17 +670,16 @@ function body(screen: Screen): Child[] {
       // What replacing the master key adds, said only while it is ticked: unticked, no phrase is asked.
       const rotateNote = el('p', {
         className: 'note',
-        textContent:
-          "Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked from the time above after your master key is replaced.",
+        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked ${since.field.length ? 'from the time above ' : ''}after your master key is replaced.`,
       });
       rotateNote.hidden = !rotate.checked;
       rotate.addEventListener('change', () => (rotateNote.hidden = !rotate.checked));
       return [
-        since.label,
+        ...since.field,
         el('label', { className: 'check' }, rotate, 'Also replace master key'),
         rotateNote,
         ...(p ? [p.label] : []),
-        problem.line,
+        ...since.problem,
         el('div', { className: 'row' }, button('Revoke', go, 'danger'), button('Cancel', cancel)),
       ];
     }
@@ -634,13 +698,16 @@ function body(screen: Screen): Child[] {
         box.checked = d.lockOut;
         return { keyId: d.keyId, box, label: d.name || d.keyId };
       });
-      const name = textField('Name for this computer', '', 'Home desktop');
+      const noun = host.deviceNoun ?? 'computer';
+      const name = textField(`Name for this ${noun}`, '', noun === 'phone' ? 'My phone' : 'Home desktop');
       // Drawn for the devices ticked to start with, which is how the service sends the screen again.
-      const since = sincePicker(devicesKey(screen.devices.filter((d) => d.lockOut).map((d) => d.keyId)));
-      const problem = errorSlot(since.input, null);
+      const since = sinceForm(
+        screen.devices.filter((d) => d.lockOut).map((d) => d.keyId),
+        null,
+      );
       const go = () => {
         const keyIds = ticks.filter((t) => t.box.checked).map((t) => t.keyId);
-        const at = pickedSince(since.input, devicesKey(keyIds), () => problem.show(HALF_TIME));
+        const at = since.read(keyIds);
         if (at === null) return;
         void step({
           kind: 'lock-out',
@@ -649,12 +716,12 @@ function body(screen: Screen): Child[] {
           ...(at === undefined ? {} : { since: at }),
         });
       };
+      // No DID here: the person knows the identity by its devices, and sees a DID only where it is made.
       return [
-        el('div', { className: 'link', textContent: screen.did }),
         ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Remove ${t.label}`)),
-        since.label,
+        ...since.field,
         name.label,
-        problem.line,
+        ...since.problem,
         el('div', { className: 'row' }, button('Restore', go, 'primary'), button('Cancel', cancel)),
       ];
     }
@@ -680,22 +747,20 @@ function body(screen: Screen): Child[] {
       ];
     case 'rotated-not-revoked': {
       // The rotation stands: closing leaves it; trying again publishes only the revoke.
-      const since = sincePicker(devicesKey(screen.keyIds));
-      const problem = errorSlot(since.input, null);
+      const since = sinceForm(screen.keyIds, null);
       const go = () => {
-        const at = pickedSince(since.input, devicesKey(screen.keyIds), () => problem.show(HALF_TIME));
+        const at = since.read(screen.keyIds);
         if (at === null) return;
         void step({ kind: 'retry-revoke', ...(at === undefined ? {} : { since: at }) });
       };
       return [
-        since.label,
-        problem.line,
+        ...since.field,
+        ...since.problem,
         el('div', { className: 'row' }, button('Revoke now', go, 'primary'), button('Close', cancel)),
       ];
     }
     case 'restore-not-linked':
       return [
-        el('div', { className: 'link', textContent: screen.did }),
         el(
           'div',
           { className: 'row' },
@@ -703,8 +768,28 @@ function body(screen: Screen): Child[] {
           button('Close', cancel),
         ),
       ];
+    case 'name-device': {
+      const name = textField('Name', screen.name);
+      // This step publishes to the store, which can be slow to answer: Cancel stays live while it
+      // runs, and reaches the flow's cancel.
+      const stop = button('Cancel', cancel);
+      const go = () => step({ kind: 'name-device', name: typed(name.input) }, [], [stop]);
+      return [name.label, el('div', { className: 'row' }, button('Continue', go, 'primary'), stop)];
+    }
+    case 'make-stopped': {
+      // Closing leaves a pending identity pending: it is published when the app next opens. The publish
+      // tried again can be slow to answer too, so Close stays live while it runs.
+      const close = button('Close', cancel);
+      return [
+        el(
+          'div',
+          { className: 'row' },
+          button('Try again', () => step({ kind: 'try-again' }, [], [close]), 'primary'),
+          close,
+        ),
+      ];
+    }
     case 'restored':
-      return [el('div', { className: 'link', textContent: screen.did })];
     case 'master-replaced':
     case 'master-removed':
       return [];

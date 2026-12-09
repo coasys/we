@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  crateOnRev,
   custodyCommit,
   executorCommit,
   lockfileSnapshots,
@@ -141,6 +142,30 @@ describe('the commit the custody crate builds against', () => {
 
   it('is unknown with no ad4m dependency', () => {
     assert.equal(custodyCommit('serde = "1"'), undefined);
+  });
+});
+
+describe('whether a Rust crate is on a commit', () => {
+  const manifest = (rev) => `ad4m-ldk = { git = "https://github.com/coasys/ad4m", rev = "${rev}" }`;
+  const source = (rev) => `source = "git+https://github.com/coasys/ad4m?rev=${rev}#${rev}"`;
+
+  it('is, when the manifest and every ad4m source in its lockfile name it', () => {
+    assert.equal(crateOnRev(manifest(SHA), [source(SHA), source(SHA)].join('\n'), SHA), true);
+  });
+
+  it('is not while the manifest names another', () => {
+    assert.equal(crateOnRev(manifest(OTHER), source(SHA), SHA), false);
+  });
+
+  // A crate that resolves another by path takes that crate's revs: its own manifest can be on the
+  // commit, or not move at all, while its lockfile still holds the old one.
+  it('is not while the lockfile still resolves another', () => {
+    assert.equal(crateOnRev(manifest(SHA), source(OTHER), SHA), false);
+    assert.equal(crateOnRev(manifest(SHA), [source(SHA), source(OTHER)].join('\n'), SHA), false);
+  });
+
+  it('is not with a lockfile that resolves no ad4m at all', () => {
+    assert.equal(crateOnRev(manifest(SHA), 'name = "serde"', SHA), false);
   });
 });
 

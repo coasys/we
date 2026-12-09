@@ -78,9 +78,9 @@ pub trait StoreTransport: Send + Sync {
     fn send(&self, request: StoreRequest) -> Result<StoreReply, TransportError>;
 }
 
-/// [`StoreTransport`] as `ViaStore`'s `HttpClient`. With a `cancelled` flag (a holder's link),
-/// every request after the flag is set fails without being sent, so a flow waiting on the store
-/// stops at its next request.
+/// [`StoreTransport`] as `ViaStore`'s `HttpClient`. With a `cancelled` flag (a holder's link, a
+/// make), every request after the flag is set fails without being sent, so a flow waiting on the
+/// store stops at its next request.
 pub struct Transport {
     inner: Arc<dyn StoreTransport>,
     cancelled: Option<Arc<AtomicBool>>,

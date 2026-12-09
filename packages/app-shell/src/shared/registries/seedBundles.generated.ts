@@ -40557,17 +40557,13 @@ export const seedBundles: Bundle[] = [
                       type: 'Column',
                       props: { gap: '200' },
                       children: [
-                        {
-                          type: 'we-text',
-                          props: { variant: 'heading-xl', tag: 'h1' },
-                          children: [{ $: "baseStore.hostKind == 'phone' ? 'Link this phone' : 'Set up Coasys'" }],
-                        },
+                        { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Set up Coasys'] },
                         {
                           type: 'we-text',
                           props: { color: 'text-muted' },
                           children: [
                             {
-                              $: "baseStore.hostKind == 'phone' ? 'You need a computer that has your master key.' : baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : 'Choose how to start.'",
+                              $: "baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
                             },
                           ],
                         },
@@ -40685,7 +40681,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.make.open ? 'Your master key stays on this computer.' : baseStore.doors.make.note",
+                                                  $: "baseStore.doors.make.open ? (baseStore.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : baseStore.doors.make.note",
                                                 },
                                               ],
                                             },

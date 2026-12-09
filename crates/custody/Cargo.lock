@@ -2769,6 +2769,19 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "unicode-normalization",
+ "we-identity-steps",
+ "zeroize",
+]
+
+[[package]]
+name = "we-identity-steps"
+version = "0.1.0"
+dependencies = [
+ "ad4m-identity-client",
+ "ad4m-identity-core",
+ "futures-util",
+ "log",
+ "serde",
  "zeroize",
 ]
 

@@ -37,6 +37,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { coasysApp } from './coasys/app.ts';
+import { coasysBase } from './coasys/base.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { canvasPane } from './coasys/space/canvas.ts';
 import {
@@ -1886,6 +1887,16 @@ describe('the account avatar', () => {
     const text = JSON.stringify(coasysApp);
     expect(text).toContain('"hash":{"$":"last(identity.ownDids) ?? me.did"}');
     expect(text).not.toContain('"hash":{"$":"me.did"}');
+  });
+});
+
+describe('the Coasys first run on a phone', () => {
+  // A phone enters the code another device shows, and only a computer shows one: a phone that keeps
+  // the master key reads the new device's code instead.
+  it('sends the person to a computer for the code to enter', () => {
+    const json = JSON.stringify(coasysBase);
+    expect(json).toContain('Enter the code from a computer that has your master key.');
+    expect(json).not.toContain('Enter the code from a device');
   });
 });
 
