@@ -334,6 +334,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
     });
     expect(h.toasts.said).toEqual(['error: This space is still arriving. Try again in a moment.']);
+    // With no backend ports to tell another app's dataset, still arriving too.
+    const noPorts = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
+    });
+    noPorts.mockRestore();
 
     // Its creator's record arrives: the same write is now judged by the space's policy, which allows it.
     await h.as(SOMEBODY, () => Space.create(handle, { uuid: 'ds-theirs', name: 'Scratch', url: 'scratch' }));
