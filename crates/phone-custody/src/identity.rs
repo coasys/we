@@ -795,21 +795,21 @@ impl PhoneIdentity {
 
     /// A master key lost with no removal (the vault's file gone with the app's storage) leaves the
     /// record counting this phone as a copy: where the vault keeps none ([`Vault::keeps_master`]),
-    /// [`master::refresh_master`] lists this phone as keeping none. Answers whether it ran. Not
-    /// while a master key waits, which the refresh would take behind a prompt, and a read raises
-    /// none. Best effort: what cannot be asked or written now is tried again on the next read.
+    /// [`master::unlist_lost_master`] lists this phone as keeping none. Answers whether it wrote.
+    /// It reads no inbox, so a master key that waits there, or arrives during this read, stays for
+    /// [`Self::take_master`] and its prompt. Best effort: what cannot be asked or written now is
+    /// tried again on the next read.
     fn say_none_kept(&self, exec: &Executor, scid: &str, did: &str) -> bool {
-        if !matches!(self.vault.keeps_master(scid), Ok(false)) {
-            return false;
-        }
-        block_on(async {
-            if !exec.waiting_masters().await.is_ok_and(|ids| ids.is_empty()) {
-                return false;
-            }
-            master::refresh_master(exec, self.vault.as_ref(), did, &SystemClock, &OsRandom)
-                .await
-                .is_ok()
-        })
+        matches!(self.vault.keeps_master(scid), Ok(false))
+            && matches!(
+                block_on(master::unlist_lost_master(
+                    exec,
+                    self.vault.as_ref(),
+                    did,
+                    &OsRandom
+                )),
+                Ok(true)
+            )
     }
 
     /// Writes this phone's own entry as a phone app ([`as_phone`]) when the record says otherwise,

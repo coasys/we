@@ -8,7 +8,7 @@
 use std::cell::Cell;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::task::Poll;
 
 use ad4m_identity_client::flows::create::{CreateFlow, CreateScreen};
@@ -133,14 +133,34 @@ impl HttpClient for RouterHttp {
     }
 }
 
+/// A pause in the phone's next read, for another device to act in: `reached` says the phone is
+/// there, and it goes on once `resume` hears back.
+struct Gate {
+    reached: mpsc::Sender<()>,
+    resume: mpsc::Receiver<()>,
+}
+
 /// The phone's transport: blocking, as the app's is. `offline` answers no request;
-/// `inbox_down` answers a put into a device's inbox as a store that is busy.
+/// `inbox_down` answers a put into a device's inbox as a store that is busy. An armed `gate`
+/// closes once, after the phone next reads its inbox or, if it does not, before it next writes
+/// the private record.
 struct PhoneHttp {
     rt: Arc<Runtime>,
     router: Router,
     offline: AtomicBool,
     inbox_down: AtomicBool,
     sent: AtomicUsize,
+    gate: Mutex<Option<Gate>>,
+}
+
+impl PhoneHttp {
+    fn pass_gate(&self) {
+        let gate = self.gate.lock().unwrap().take();
+        if let Some(gate) = gate {
+            gate.reached.send(()).unwrap();
+            gate.resume.recv().unwrap();
+        }
+    }
 }
 
 impl StoreTransport for PhoneHttp {
@@ -161,6 +181,10 @@ impl StoreTransport for PhoneHttp {
                 body: Vec::new(),
             });
         }
+        let reads_inbox = request.method == "GET" && request.url.contains("/v1/inbox/");
+        if request.method == "PUT" && request.url.contains("/v1/private/") {
+            self.pass_gate();
+        }
         let request = HttpRequest {
             method: request.method,
             url: request.url,
@@ -175,6 +199,9 @@ impl StoreTransport for PhoneHttp {
             .rt
             .block_on(route(&self.router, request))
             .map_err(|e| TransportError::Failed { reason: e.0 })?;
+        if reads_inbox {
+            self.pass_gate();
+        }
         Ok(StoreReply {
             status: reply.status,
             headers: reply
@@ -330,6 +357,7 @@ fn phone(world: &World, protection: &str) -> Phone {
         offline: AtomicBool::new(false),
         inbox_down: AtomicBool::new(false),
         sent: AtomicUsize::new(0),
+        gate: Mutex::new(None),
     });
     let master = MasterKeystore::new(protection);
     let identity = open_identity(&keys, &http, &master);
@@ -1221,6 +1249,59 @@ fn a_phone_that_lost_its_master_key_stops_being_listed_as_holding_it() {
     let version = recorded().version;
     restarted.devices().unwrap();
     assert_eq!(recorded().version, version);
+}
+
+// A master key that reaches the phone's inbox while the device list is being read, after the
+// read has looked at the vault: the read un-lists the lost key and takes nothing. No prompt, and
+// the key waits for the person's take.
+#[test]
+fn a_master_key_arriving_during_the_read_of_a_lost_one_is_not_taken() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 57);
+    let phone = phone(&world, "strongbox");
+    join(&world, &laptop, &phone, &did, true);
+    phone.identity.take_master(false).unwrap().unwrap();
+    let prompts = phone.master.prompts();
+    std::fs::remove_file(phone.dir.path().join("master-keys.json")).unwrap();
+    std::fs::remove_file(phone.dir.path().join("custody-metadata.json")).unwrap();
+    let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
+
+    let (reached, at_gate) = mpsc::channel();
+    let (go_on, resume) = mpsc::channel();
+    *phone.http.gate.lock().unwrap() = Some(Gate { reached, resume });
+    std::thread::scope(|threads| {
+        let read = threads.spawn(|| restarted.devices().unwrap());
+        at_gate
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("the read neither looked at the inbox nor wrote the record");
+        world
+            .on(send_master(
+                &laptop.exec,
+                &laptop.vault,
+                &did,
+                "d2",
+                &SystemClock,
+                &OsRandom,
+            ))
+            .unwrap();
+        go_on.send(()).unwrap();
+        read.join().unwrap();
+    });
+
+    assert_eq!(phone.master.prompts(), prompts);
+    assert_eq!(restarted.status().unwrap().master_index, None);
+    assert!(restarted.master_waiting().unwrap());
+    let recorded = world
+        .on(record::read(&laptop.exec, &laptop.vault, &did))
+        .unwrap()
+        .unwrap();
+    assert_ne!(recorded.record.devices["d2"].holds_master, HoldsMaster::Yes);
+
+    restarted.take_master(false).unwrap().unwrap();
+    assert_eq!(phone.master.prompts().len(), prompts.len() + 1);
+    assert_eq!(restarted.status().unwrap().master_index, Some(0));
+    assert!(!restarted.master_waiting().unwrap());
 }
 
 // A `false` written by another device leaves the phone's own fact that it keeps a key beside it,

@@ -274,12 +274,13 @@ written and is gone is an error, never "no note".
 
 A kept key can also be lost with no removal (a wiped store, a reinstall), and the record then still
 counts this computer as a copy. When the vault keeps no key (`keeps_master`, which asks whether the
-item exists and reads none) while the record claims a key for this computer and no master key
-waits, `publicState` runs `refresh_master`, which lists it as holding none. The claim is ad4m's
-`claims_master`: the entry says `holdsMaster: true`, or says `false` beside this computer's own
-fact that it keeps one. A store that cannot look says nothing, and an item that does not open or
-says no index is still kept. This needs the computer's enc key still kept: without it the refresh
-stops before the record.
+item exists and reads none) while the record claims a key for this computer, `publicState` runs
+ad4m's `unlist_lost_master`, which lists it as holding none and does nothing else. It reads no
+inbox, so a master key that waits there, or arrives during the read, is not taken: it waits for
+`take-master`. The claim is ad4m's `claims_master`: the entry says `holdsMaster: true`, or says
+`false` beside this computer's own fact that it keeps one. A store that cannot look says nothing,
+and an item that does not open or says no index is still kept. This needs the computer's enc key
+still kept: without it the record cannot be read.
 
 ## Devices and the master key
 
