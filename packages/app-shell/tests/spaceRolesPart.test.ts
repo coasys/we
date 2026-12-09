@@ -334,6 +334,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
     });
     expect(h.toasts.said).toEqual(['error: This space is still arriving. Try again in a moment.']);
+    // With no backend ports to tell another app's dataset, still arriving too.
+    const noPorts = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
+    });
+    noPorts.mockRestore();
 
     // Its creator's record arrives: the same write is now judged by the space's policy, which allows it.
     await h.as(SOMEBODY, () => Space.create(handle, { uuid: 'ds-theirs', name: 'Scratch', url: 'scratch' }));
@@ -409,6 +415,34 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
     failing.mockRestore();
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+  });
+
+  it('judges no write to another app’s dataset, whose Space read fails for want of the shape', async () => {
+    const built = await build();
+    const { h } = built;
+    await enter(built, 'ds-p');
+    const handle = (await h.datasets.get('ds-x')).handle;
+    const schemas = h.ctx.sessionStore.backendPorts()!.schemas!;
+    const foreign = [
+      vi.spyOn(schemas, 'hasCoreSchema').mockResolvedValue(false),
+      vi.spyOn(schemas, 'hasAnySchema').mockResolvedValue(true),
+    ];
+    const failing = failRead('Space');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    // A schema check that fails cannot tell it from a space: refused.
+    foreign[0].mockRejectedValue(new Error('backend unreachable'));
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    // With no backend ports nothing is confirmed foreign: refused too.
+    foreign[0].mockResolvedValue(false);
+    const noSchemas = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    noSchemas.mockRestore();
+    failing.mockRestore();
+    foreign.forEach((spy) => spy.mockRestore());
   });
 
   it('forgets the last space’s roles on leaving it', async () => {

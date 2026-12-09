@@ -75,13 +75,16 @@ refuses the write as `unreadable`, since no roles would leave the space with no 
 creator's word. So does a dataset whose own `Space` record cannot be read: a failed read does not say
 it is not a space, and a space just joined may not be listed yet. Only the global discovery space and
 the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
-cannot be read.
+cannot be read. Nor is another app's dataset that is not known as a space: it holds its own schema
+and none of WE's (`isSpaceAwaitingRecord`), so the read fails there for want of the `Space` shape.
+A schema check that fails, or a session with no schema port, refuses.
 
 Nor does a read that answers with no `Space` record say it. For a space this agent already holds, or
 a joined dataset, the record has not synced yet: the space is **still arriving**, so writes are
 refused until the record has. A directory, a dataset made here and not shared, and another app's
 dataset (one holding its own schema and none of WE's, `isSpaceAwaitingRecord`) are not spaces waiting
-for a record, and are not judged. Neither is the dataset on screen that opened as another app's while
+for a record, and are not judged. A dataset counts as another app's only when the schema check
+answers so: one that fails, or no schema port to ask, counts as still arriving. Neither is the dataset on screen that opened as another app's while
 it is being made a space: it holds WE's schema by then, and the writes that make it one are checked
 before its record can be read.
 
