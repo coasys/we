@@ -147,8 +147,6 @@ export function readAcross<T>(open: (part: AcrossPartSpec) => LiveQuery<LivePage
     held.stop = handle.subscribe((snapshot) => {
       if (held.handle !== handle) return;
       if (snapshot.status === 'ready' && snapshot.data) {
-        // Rows held back are a part that could not be read, not an empty one.
-        if (snapshot.data.unavailable) return fail(held, handle, snapshot.data.unavailable);
         held.rows = snapshot.data.results;
         held.listed = true;
         held.failed = undefined;

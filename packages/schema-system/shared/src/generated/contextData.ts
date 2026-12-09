@@ -361,6 +361,7 @@ export const contextData: ContextData = {
       ownProps: [
         { name: 'content', type: 'string', optional: false, default: "''" },
         { name: 'markdownGap', type: 'string', optional: false, default: "''" },
+        { name: 'headings', type: "'' | 'document'", optional: false, default: "''" },
       ],
     },
     {

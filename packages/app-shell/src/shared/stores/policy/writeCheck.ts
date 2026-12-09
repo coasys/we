@@ -1,33 +1,21 @@
 /**
- * Who administers a space, and the checks every write and every read are judged by. Part of
- * `PolicyStore` — see `../PolicyStore.ts`.
+ * Who administers a space, and the write check every write is judged by. Part of `PolicyStore` —
+ * see `../PolicyStore.ts`.
  *
- * All read a space's rules the same way: the space on screen from its live reads, any other space
+ * Both read a space's rules the same way: the space on screen from its live reads, any other space
  * when something needs it, kept a few seconds. "Administers" has one meaning wherever it is asked —
  * `administers` in `shared/spaceRoles.ts`: whoever holds `admin`, or whoever made the space while
  * nobody does — applied only to roles that have been read. A space whose rules have not been read
  * this session has no answer yet, rather than a guess.
  */
-import { isPolicyRefusal, SELF_PERSONS } from '@we/backend-shared';
-import {
-  type DatasetProxy,
-  type EntityReadCheck,
-  type EntityWriteCheck,
-  Policy,
-  Role,
-  RoleGrant,
-  Space,
-  storedRead,
-} from '@we/entities';
-import type { LiveQuery } from '@we/query';
+import { isPolicyRefusal } from '@we/backend-shared';
+import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, Space } from '@we/entities';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import {
   createPolicyCheck,
-  createPolicyReadCheck,
-  governedBy,
   type GovernedSpace,
-  policyHistory,
+  policyInForce,
   SpaceArriving,
   type SpaceStanding,
 } from '../../spacePolicy';
@@ -36,7 +24,7 @@ import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } 
 import { isSystemDataset } from '../../systemDatasets';
 import type { PolicyContext } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
-import { grantRowsOf, myPerson, type PolicyRoles, STORED_GRANTS } from './roles';
+import { grantRowsOf, myPerson, type PolicyRoles } from './roles';
 
 /** Spaces other than the one on screen are remembered this long — see `governedElsewhere`. */
 export const GOVERNED_TTL_MS = 5_000;
@@ -63,8 +51,8 @@ export function composeWriteCheck(
 }
 
 export interface SpaceGovernanceDeps extends PolicyContext {
-  roles: Pick<PolicyRoles, 'roleViews' | 'history' | 'rolesLoaded' | 'authorPerson' | 'personOf'>;
-  policy: Pick<SpacePolicy, 'policyLoaded' | 'currentStanding'>;
+  roles: Pick<PolicyRoles, 'roleViews' | 'rolesLoaded' | 'authorPerson' | 'personOf'>;
+  policy: Pick<SpacePolicy, 'policyLoaded' | 'currentStanding' | 'currentPolicy'>;
 }
 
 export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
@@ -147,33 +135,25 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       return null;
     }
     const [roleRecords, grants, versions] = await Promise.all([
-      // As stored: these are what records are judged by, the rule records included.
-      Role.findAll(ds.handle, storedRead({})),
-      RoleGrant.findAll(ds.handle, STORED_GRANTS),
+      Role.findAll(ds.handle) as Promise<Role[]>,
+      RoleGrant.findAll(ds.handle) as Promise<RoleGrant[]>,
       readPolicyVersions(ds.handle, personOf),
     ]);
-    const grantRows = await grantRowsOf(grants, personOf);
+    const grantRows = grantRowsOf(grants);
     const standing: SpaceStanding = {
       roles: rolesView(roleRecords, grantRows),
       creator: self.author ? await personOf(self.author) : null,
       history: { roles: roleRecords, grants: grantRows },
     };
-    return governedBy(policyHistory(versions, standing), standing);
-  }
-
-  /** The dataset a handle names, when it is one that can be a space: not one of the agent's own. */
-  function spaceDataset(handle: unknown) {
-    const ds = datasetOfWrite(handle);
-    if (!ds || isSystemDataset(ds.name) || datasetStore.systemDatasetUuids().includes(ds.id)) return null;
-    return ds;
+    return { ...standing, policy: policyInForce(versions, standing) };
   }
 
   /** The space a dataset is, with its rules — `null` for anything that is not a space. */
   async function governedSpace(handle: unknown): Promise<GovernedSpace | null> {
-    const ds = spaceDataset(handle);
-    if (!ds) return null;
+    const ds = datasetOfWrite(handle);
+    if (!ds || isSystemDataset(ds.name) || datasetStore.systemDatasetUuids().includes(ds.id)) return null;
     if (ds.id === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded() && currentSpace()) {
-      return governedBy(roles.history(), policy.currentStanding());
+      return { ...policy.currentStanding(), policy: policy.currentPolicy() };
     }
     const cached = governedElsewhere.get(ds.id);
     if (cached && platform.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
@@ -191,7 +171,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
 
   /*
     The latest answer to "do I administer it?" for each space read this session that is not on screen,
-    by dataset id. Drawn, never used to judge: the write and read checks read through `governedSpace`
+    by dataset id. Drawn, never used to judge a write: the write check reads through `governedSpace`
     and its few seconds. Whatever offers a space's settings asks again when it opens, so a stale
     answer lasts no longer than one visit.
   */
@@ -218,7 +198,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * been read this session.
    *
    * **A UI affordance, not enforcement.** This decides whether to *offer* the controls; the policy,
-   * judged at the write check and the read check, is what protects.
+   * judged at the write check, is what protects.
    *
    * A personal space has nobody else to answer to. The space on screen answers from its live roles,
    * and by who made it until they have been read, so its creator's controls are there at first
@@ -254,121 +234,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     space: governedSpace,
   });
 
-  /*
-    Reads are far more frequent than writes, so a dataset that is not a space is remembered as that
-    for the same few seconds, here and not for writes: a read it leaves unjudged hides nothing.
-  */
-  const notSpaces = new WeakMap<object, number>();
-  /*
-    Live views being judged, by dataset id, and what tells them to judge again: no record they hold
-    need change for what it counts as to change. A space's rules are followed as stored while any view
-    of it is open, so rules that arrive or change, here or from another device, reach it.
-  */
-  interface Watched {
-    listeners: Set<() => void>;
-    changed: () => void;
-    stop: () => void;
-    /** The timer of a read of the rules that is already due — see `rereadRules`. */
-    retry?: unknown;
-  }
-  const watched = new Map<string, Watched>();
-
-  function followRules(ds: { id: string; handle: DatasetProxy }): Watched {
-    const listeners = new Set<() => void>();
-    const changed = () => {
-      governedElsewhere.delete(ds.id);
-      notSpaces.delete(ds.handle as object);
-      for (const listener of [...listeners]) listener();
-    };
-    // The questions the policy store asks of the space on screen, so one subscription each there. The
-    // space's own record is followed on screen too: a view may stay open once the space is left.
-    const queries: LiveQuery<unknown>[] = [
-      Policy.query(ds.handle, storedRead({})),
-      RoleGrant.query(ds.handle, STORED_GRANTS),
-      Space.query(ds.handle, storedRead({})),
-    ];
-    // Once when all have answered, rather than once each, and then on every change.
-    const unheard = new Set<unknown>(queries);
-    for (const query of queries) {
-      query.subscribe((snapshot) => {
-        if (snapshot.status === 'loading') return;
-        unheard.delete(query);
-        if (!unheard.size) changed();
-      });
-    }
-    const entry: Watched = {
-      listeners,
-      changed,
-      stop: () => {
-        if (entry.retry !== undefined) platform.timers.clearTimeout(entry.retry);
-        queries.forEach((query) => query.dispose());
-      },
-    };
-    return entry;
-  }
-  reactivity.onCleanup(() => {
-    for (const entry of watched.values()) entry.stop();
-    watched.clear();
-  });
-
-  function watchRules(handle: unknown, onChange: () => void): () => void {
-    const ds = untrack(() => spaceDataset(handle));
-    if (!ds) return () => {};
-    let entry = watched.get(ds.id);
-    if (!entry) watched.set(ds.id, (entry = followRules(ds)));
-    const { listeners, stop } = entry;
-    listeners.add(onChange);
-    return () => {
-      if (!listeners.delete(onChange) || listeners.size) return;
-      watched.delete(ds.id);
-      stop();
-    };
-  }
-
-  /*
-    A read of the rules that failed may succeed later with nothing new to follow, so the views holding
-    records back for it are told to ask again, once the failed answer would no longer be remembered.
-  */
-  function rereadRules(handle: unknown): void {
-    const ds = untrack(() => spaceDataset(handle));
-    const entry = ds && watched.get(ds.id);
-    if (!entry || entry.retry !== undefined) return;
-    entry.retry = platform.timers.setTimeout(() => {
-      entry.retry = undefined;
-      entry.changed();
-    }, GOVERNED_TTL_MS);
-  }
-
-  /*
-    The space on screen is judged by the store's live reads, which take in a change after the queries
-    above have heard it, so its views are told again once they have.
-  */
-  reactivity.effect(() => {
-    policy.policyLoaded();
-    roles.rolesLoaded();
-    roles.history();
-    roles.authorPerson();
-    const uuid = currentSpace() && datasetStore.currentDataset()?.id;
-    if (uuid) untrack(() => watched.get(uuid)?.changed());
-  });
-
-  const judgedBy = createPolicyReadCheck({
-    personOf,
-    isBot: (did) => (session.backendPorts()?.persons ?? SELF_PERSONS).isBot(did),
-    unreadable: rereadRules,
-    space: async (handle) => {
-      const key = handle as object;
-      const asked = notSpaces.get(key);
-      if (asked !== undefined && platform.now() - asked < GOVERNED_TTL_MS) return null;
-      // A read made inside a computation must not make it follow the store's own signals.
-      const space = await untrack(() => governedSpace(handle));
-      if (!space) notSpaces.set(key, platform.now());
-      return space;
-    },
-  });
-  const readCheck: EntityReadCheck = Object.assign(judgedBy, { watch: watchRules });
-
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck, readCheck };
+  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

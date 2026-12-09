@@ -202,7 +202,7 @@ development only.
 - we-location-picker (DesignSystemElement)
   Props: latitude?: number | undefined, longitude?: number | undefined, placeholder: string = 'Set location…', disabled: boolean = false, reverseGeocode: boolean = true
 - we-markdown (DesignSystemElement)
-  Props: content: string = '', markdownGap: string = ''
+  Props: content: string = '', markdownGap: string = '', headings: '' | 'document' = ''
 - we-menu (DesignSystemElement) — Vertical list container for menu items inside a popover.
 Not a standalone selector — wrap in we-popover for dropdown behavior.
 - we-menu-group (LayoutElement)

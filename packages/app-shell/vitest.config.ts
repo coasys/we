@@ -39,7 +39,6 @@ const STORE_TESTS = [
   'tests/personAuthors.test.ts',
   'tests/profileIndex.test.ts',
   'tests/profileStore.test.ts',
-  'tests/readJudgement.test.ts',
   'tests/recordCanvas.test.ts',
   'tests/recordConnections.test.ts',
   'tests/recordDrops.test.ts',
