@@ -92,7 +92,8 @@ function rebuildBundlesOnChange(server) {
   const inside = (file, dir) => file === dir || file.startsWith(dir + sep);
   const isSource = (file) =>
     CARTRIDGE_SOURCES.some((dir) => inside(file, dir)) &&
-    /\.(ts|tsx|json|svg)$/.test(file) &&
+    // `.md`: a bundle may read prose from a file of its own, such as the Coasys spec map's topics.
+    /\.(ts|tsx|json|svg|md)$/.test(file) &&
     !file.includes(`${sep}node_modules${sep}`) &&
     !/\.test\.tsx?$/.test(file);
   const isBundle = (file) => dirname(file) === BUNDLES_DIR && file.endsWith('.bundle.json');

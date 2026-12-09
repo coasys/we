@@ -4333,8 +4333,7 @@
                 "role": "admin",
                 "agent": "did:example:me",
                 "revokedAt": "2026-01-01T00:00:00.000Z"
-              },
-              "author": "did:example:ada"
+              }
             },
             {
               "entity": "RoleGrant",
@@ -4342,8 +4341,7 @@
               "fields": {
                 "role": "admin",
                 "agent": "did:example:ada"
-              },
-              "author": "did:example:ada"
+              }
             }
           ]
         },
@@ -4567,8 +4565,7 @@
               "fields": {
                 "role": "admin",
                 "agent": "did:example:me"
-              },
-              "author": "did:example:ada"
+              }
             },
             {
               "entity": "Policy",
@@ -4808,8 +4805,7 @@
               "fields": {
                 "role": "admin",
                 "agent": "did:example:me"
-              },
-              "author": "did:example:ada"
+              }
             },
             {
               "entity": "Role",
@@ -5112,8 +5108,7 @@
               "fields": {
                 "role": "admin",
                 "agent": "did:example:ada"
-              },
-              "author": "did:example:ada"
+              }
             },
             {
               "entity": "Role",
@@ -5129,8 +5124,7 @@
               "fields": {
                 "role": "council",
                 "agent": "did:example:me"
-              },
-              "author": "did:example:ada"
+              }
             },
             {
               "entity": "Policy",
@@ -5426,8 +5420,7 @@
               "fields": {
                 "role": "admin",
                 "agent": "did:example:me"
-              },
-              "author": "did:example:ada"
+              }
             },
             {
               "entity": "Policy",

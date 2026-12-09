@@ -146,13 +146,6 @@ describe('handing the new answer over', () => {
     // Short of the count, but everything the read asked for.
     expect(wholeAnswer({ results: rows, totalCount: 5 }, 2)).toBe(rows);
   });
-
-  it('does not take a page with more behind it and no count for the whole', () => {
-    const rows = [{ id: 'a' }, { id: 'b' }];
-    expect(wholeAnswer({ results: rows, hasMore: true }, undefined)).toBeUndefined();
-    expect(wholeAnswer({ results: rows, hasMore: true }, 10)).toBeUndefined();
-    expect(wholeAnswer({ results: rows, hasMore: true }, 2)).toBe(rows);
-  });
 });
 
 describe('readThroughWatch', () => {
@@ -209,20 +202,6 @@ describe('readThroughWatch', () => {
     live.fail(new Error('refused'));
 
     expect(await rows).toEqual([{ id: 'from-findAll' }]);
-  });
-
-  it('asks the ordinary way when the first page is held back, which says why', async () => {
-    // A reader joining a shared question whose rules can no longer be read.
-    const held = new Error('hidden');
-    const page = { results: [], unavailable: held };
-    const subscription: LiveRead<Row> = {
-      first: Promise.resolve(page),
-      subscribe: () => () => undefined,
-      dispose: vi.fn(),
-    };
-    const opts = options({ complete: () => Promise.reject(held) });
-
-    await expect(readThroughWatch(subscription, opts.value).rows).rejects.toBe(held);
   });
 
   it('reports a change after the first page, and stops when told', async () => {

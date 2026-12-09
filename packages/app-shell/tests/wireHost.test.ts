@@ -175,7 +175,7 @@ describe('every hand-over, made by the composition', () => {
         stores,
         lends: {
           space: lends,
-          policy: { policyCheck: () => {}, readCheck: () => Promise.resolve(null) },
+          policy: { policyCheck: () => {} },
           dataset: none,
           profile: none,
           presence: none,

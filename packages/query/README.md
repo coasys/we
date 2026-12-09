@@ -34,14 +34,13 @@ describes a read, and the one route into a backend (`routeQuery`) is beside it.
 - `LiveQuery` and its builders — what a live read returns: one handle with `first` (the first result),
   `subscribe` (called at once with the current snapshot once the query is no longer loading, then on
   each change), `getSnapshot` and `dispose`. A snapshot says `initial` for the value the handle opened
-  on, and results come as a `LivePage` (`{ results, totalCount?, hasMore?, unavailable? }`). A backend
-  with no live query of its own builds one with `createLiveQuery` (a read plus a way to hear changes),
-  `combineLiveQueries` (several into one) or `mapLiveQuery` (a result passed through a function);
-  `createLiveView` is a handle its holder feeds, one reader's view of something shared. The conformance
-  suite holds every backend to the same behaviour: a first result, `initial` only on that one, a
-  snapshot for a later change, and no updates after `dispose`. A failed open is final for a handle a
-  backend opened itself; a mapped or combined one, one made to recover, and a view from a backend's
-  pool of live reads (`@we/backend-shared`'s `livePool`) may go from `error` to `ready`.
+  on, and results come as a `LivePage` (`{ results, totalCount? }`). A backend with no live query of
+  its own builds one with `createLiveQuery` (a read plus a way to hear changes), `combineLiveQueries`
+  (several into one) or `mapLiveQuery` (a result passed through a function); `createLiveView` is a
+  handle its holder feeds, one reader's view of something shared. The conformance suite
+  holds every backend to the same behaviour: a first result, `initial` only on that one, a snapshot for
+  a later change, and no updates after `dispose`. A failed open is final for a handle; a view from a
+  backend's pool of live reads (`@we/backend-shared`'s `livePool`) may recover from `error` to `ready`.
 - `canonicalJson` — a value as JSON with every object's keys sorted, a Map or a Set by its contents:
   the text a question is known by when two readers share one subscription.
 

@@ -1,11 +1,11 @@
 # Space policy
 
 A space's **policy** says who may do what to its records. It is held in the space, so it survives a
-template switch, a fork and an export. It is judged twice, by the same rule: every write made through
-WE at the one point every such write passes, and every record where WE reads it.
+template switch, a fork and an export, and every write made through WE is judged by it at the one
+point every such write passes.
 
 The format and the evaluator are in `packages/backend-system/shared/src/policy.ts`. What the host adds
-(presets, the version in force, the write and read checks) is in `packages/app-shell/src/shared/spacePolicy.ts`.
+(presets, the version in force, the write check) is in `packages/app-shell/src/shared/spacePolicy.ts`.
 
 ## What a policy says
 
@@ -50,7 +50,7 @@ are ordinary permissions, and **no wildcard reaches them, or anything else on `P
 ## Where it is stored
 
 Each version is a `Policy` record holding the whole document. Changing the rules writes a new
-version. The one in force is worked out by `policyHistory`:
+version. The one in force is worked out by `policyInForce`:
 
 - The walk starts from the `open` preset, which is what a space with no versions reads as.
 - Each version, oldest first, counts only if **the version in force when it was written** allowed its
@@ -59,19 +59,6 @@ version. The one in force is worked out by `policyHistory`:
   after they step down, and granting somebody a role does not bring back a version they wrote before
   they held it. That is why revoking a role marks the grant (`RoleGrant.revokedAt`) rather than
   deleting it: the history is what the judgement reads.
-- A role grant counts the same way: only if its author could make it under the rules and roles then.
-  A grant written straight to the backend by somebody who may not hand out roles gives nobody a role.
-- **So does the revoke of one.** `revokedAt` is read with the links that set it (`RoleGrant.revokedBy`:
-  the author and the moment the value states, for each, oldest first). Each link is a revoke of its
-  own, taken in the walk after the grant it ends, at that moment and never before the grant, and
-  judged by its own author under the rules and roles then. The grant ends at the first that could
-  have created it; a later link, or one by somebody who could not, changes nothing. So a bot cannot
-  lift its owner's `muted`, nor cancel an admin's revoke by writing another link, and a grant
-  none of whose revoke links counts stays held. Both backends return the links, so there is no
-  fallback that counts a revoke unattributed. A link whose signature the executor did not verify
-  (`proof.valid` false) names no author, so it counts as nobody's: it is not a revoke event at all,
-  whatever the policy lets `anyone` create. `revokeRole` ends the grants the walk holds, not the
-  rows whose `revokedAt` is empty, so an admin can revoke a grant someone wrote a bogus `revokedAt` on.
 - A version that does not parse is skipped. Within one, a permission that does not parse is dropped,
   which can only ever allow less.
 
@@ -88,15 +75,18 @@ refuses the write as `unreadable`, since no roles would leave the space with no 
 creator's word. So does a dataset whose own `Space` record cannot be read: a failed read does not say
 it is not a space, and a space just joined may not be listed yet. Only the global discovery space and
 the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
-cannot be read.
+cannot be read. Nor is another app's dataset that is not known as a space: it holds its own schema
+and none of WE's (`isSpaceAwaitingRecord`), so the read fails there for want of the `Space` shape.
+A schema check that fails, or a session with no schema port, refuses.
 
 Nor does a read that answers with no `Space` record say it. For a space this agent already holds, or
 a joined dataset, the record has not synced yet: the space is **still arriving**, so writes are
-refused and what has arrived is held back until the record has. A directory, a dataset made here and
-not shared, and another app's dataset (one holding its own schema and none of WE's,
-`isSpaceAwaitingRecord`) are not spaces waiting for a record, and are not judged. Neither is the
-dataset on screen that opened as another app's while it is being made a space: it holds WE's schema by
-then, and the writes that make it one are checked before its record can be read.
+refused until the record has. A directory, a dataset made here and not shared, and another app's
+dataset (one holding its own schema and none of WE's, `isSpaceAwaitingRecord`) are not spaces waiting
+for a record, and are not judged. A dataset counts as another app's only when the schema check
+answers so: one that fails, or no schema port to ask, counts as still arriving. Neither is the dataset on screen that opened as another app's while
+it is being made a space: it holds WE's schema by then, and the writes that make it one are checked
+before its record can be read.
 
 ## Where it is enforced
 
@@ -155,66 +145,6 @@ through the record, which is an edit.) For the same reason, setting a relation's
 - **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
-
-## Judged where records are read
-
-The write check covers what WE writes. A bot (a device key of its owner's that the key log marks as a
-bot's) writes through the backend itself, as does anything else holding a key, so each record is also
-judged where WE reads it. In a workflow, the backend does not count a bot's vote as its owner's.
-
-- **The rule.** A record counts if its author's **person** could have created it: `judge`, the
-  function the write check asks, given `<Entity>.create` and the record. A bot's key speaks for its
-  owner's person (`PersonPort.personOf`), so the owner's roles are the bot's.
-- **When it is judged.** A person's record, by the rules and roles held at its `createdAt`. A bot's
-  (`PersonPort.isBot`, from the bot mark in the key log), by its owner's roles and the rules
-  **now**: a bot sets its own `createdAt`, so no time of its records is trusted, and a bot whose owner
-  was muted cannot date its next record before the mute. So once an owner loses a role, or is muted,
-  everything their bot wrote stops counting, whenever it is dated, and counts again if they get it
-  back. What the owner wrote themselves still counts as of when it was written. While the lookup that
-  says whether a key is a bot's has failed, its records are held like unreadable rules (the read
-  rejects with `RulesUnavailable`) and judged again once it succeeds; a key that resolved to no
-  person or to a device is a definite "not a bot".
-  **Where the mark is read.** The person's DID document repeats it (`coasys:bot`) only for keys still
-  valid, while the `did:key` of an unlinked or revoked key keeps resolving to the person. For a key
-  the document does not list, the AD4M adapter reads the key log (`identity.log`), whose event that
-  added the key keeps the mark. So unlinking a bot does not turn its records into a device's.
-  **The exception:** a bot can still backdate a governance record (`Policy`, `RoleGrant`) into the
-  window in which its owner was an admin, because `policyHistory` orders those by `createdAt`.
-- **The rules' own records** (`Policy`, `Role`, `RoleGrant`) are judged in an `open` space too, so a
-  screen does not show a role or a grant somebody may not write. What builds the rules reads them
-  **as stored** (`storedRead`), unjudged: `policyHistory` walks those rows oldest first (at one
-  moment grants before versions, then by id) and decides which count, as above. A version or a grant
-  is shown where that walk counted it, so two written at one moment are told apart as the walk tells
-  them, and neither approves itself. A `Role`, and a record the walk has not seen, is judged as any
-  other.
-- **Not judged:** `Space`, which says there are rules to read; a record with no author; a dataset
-  that is not a space; and, but for the rules' own records, a space whose rules have all been open.
-- **While the rules cannot be read**, or the space is still arriving, no record is shown, as no write
-  passes, and the reader is told: a read rejects with `RulesUnavailable`, and a live view not yet
-  answered is `error`, which a screen reports as it does any failed read. Live views judge again when
-  the rules arrive, and ask again after a few seconds where nothing arrives to say they can be read.
-  A view that had already answered has no error to give, so it empties until then, its page saying
-  why (`unavailable`), which a screen reports in the same way: held back is not deleted. A read over
-  several entities carries that through, with none of its other rows, and one whose part failed to
-  open stays open for it; asked once, it rejects rather than answering with the rest. A graph takes
-  such a page as no answer: it reads again, and shows that read's rejection. A record included under
-  one that counts is left out, rather than failing the read of that one.
-- **Where.** `@we/entities` holds one **read check** (`registerEntityReadCheck`), registered beside the
-  write check (`createPolicyReadCheck`). The backends ask it of `findAll`, `findOne`, `count` and live
-  queries, and of the records included under one that counts (`backend-ad4m/src/readChecks.ts`, the
-  in-memory entities). Reading the record a write is about to reach is not judged.
-- **When the rules change.** A live view is judged again, with no record of its own changing: a mute
-  that syncs after a record it predates takes that record away. The check tells the backends
-  (`EntityReadCheck.watch`), following each space's `Space`, `Policy` and `RoleGrant` records while a
-  view of it is open, on screen or not.
-- **Totals.** Where the page is the whole result, its total counts the records that count. A page of a
-  longer judged result has no total (`totalCount` is absent, as for a query that asked for none):
-  working one out would read every matching record on every change. It says there is more instead
-  (`hasMore`), so it is not taken for the whole result.
-- **Cost.** In an open space, only the rules' own records. Otherwise one `personOf` per author, which
-  the person port caches, and the rules as the write check holds them: live for the space on screen,
-  kept a few seconds for any other. A count reads the records it counts. A change to the rules runs a
-  space's open live queries again.
 
 ## Operations and the write check
 
@@ -293,36 +223,24 @@ closed names its actions.
 
 ## What it does not do yet
 
-- **Nothing is private.** A policy has no read permission: whatever counts is visible to everybody in
-  the space, and what does not count is only left out by WE. Another app reading the space sees it.
-- **Only a record's creation is judged where it is read.** A bot's edit, delete, or relation add or
-  remove on a record that already exists is not. (A revocation written onto a grant is, by the walk:
-  see above.) What is judged of a person's records is the record's own `createdAt`, as its author
-  wrote it, and the walk dates a grant, a revoke and a version the same way, so a bot can still choose
-  where among them its own rule records fall.
-- **A grant or revoke can be erased.** The walk judges the revoke links it can read, but on AD4M two
-  writes can remove them. `RoleGrant.revokedAt` is a plain property, and its setter removes every
+- **Reads are not governed.** Everything in a space is visible to everybody in it.
+- **A grant or revoke can be erased.** A revoke is the grant's `revokedAt`, and on AD4M two writes
+  can remove it. `RoleGrant.revokedAt` is a plain property, and its setter removes every
   existing `we://revoked_at` link before it adds the new one, so another member's write erases an
   admin's revoke, and the grant counts as held again. The executor also applies a peer's removal of a
   shared link without an authority check, so a raw `removeLinks` can erase a revoke or the grant
   itself. Append-only governance records are the fix
   ([coasys/we#691](https://github.com/coasys/we/issues/691)).
-- **Some reads are not judged:** raw link and reference reads, the in-memory backend's `get<Relation>`,
-  and aggregates (a query's `$count` projections and scalar results). The backend counts those without
-  reading the records, so judging them would mean reading every child of every row in place of the
-  count. So a reaction count includes a reaction that would be left out of the list of them, and the
-  check that keeps a connection from being removed while something is under it counts a child nobody is
-  shown. A page with records left out comes back short, and the rules of a space not on screen can be
-  a few seconds old to a read that is not live.
 - **Approvals and evidence** belong to workflows (see [workflows.md](./workflows.md)), not to
   permissions. A permission that needs several people to agree, or a record to exist first, is later.
-  So is a workflow transition as an action the policy names.
+  So is a workflow transition as an action the policy names. In a workflow, the backend does not count
+  a bot's vote as its owner's.
 - **Membership is open.** Everybody who has joined is a member, and joining is by link. A permission
   to join comes first after this.
 - **Judged by the writer's own app.** The check runs in the app making the write, so it holds where
-  every member uses a version of WE that has it. A write made by other software straight to the
-  space's data, or by a version from before policies, is not judged as it is made: only what it
-  creates is judged, where WE reads it.
+  every member uses a version of WE that has it. Writes that skip WE (MCP, scripts, other software, a
+  version from before policies) are not checked by WE, so a role grant written that way gives its
+  role; the executor will check writes ([ad4m#2163](https://github.com/coasys/ad4m/issues/2163)).
 - **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
   this device speaks for (the same read `identity.ownDids` and the identity store come from), and
   never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.
