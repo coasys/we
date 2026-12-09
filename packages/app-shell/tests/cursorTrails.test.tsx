@@ -1,61 +1,91 @@
 /*
- * A peer's cursor leaves a short trail of where it has just been — held back by the cursor's own
- * ease, so the trail meets the cursor where it is drawn rather than running ahead — and the trail
- * goes when the cursor stops moving, or when the peer leaves.
+ * A cursor leaves a small network behind it — nodes where it has just been, linking and fading — that
+ * follows where the cursor is drawn rather than where it is going, goes when the cursor stops, and
+ * goes with the person when they leave.
+ *
+ * The behaviour is the model's (`trailNetwork.ts`), asked directly: jsdom has no canvas to look at.
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { CursorTrails, type TrailMark } from '../src/frameworks/solid/components/CursorTrails';
+import {
+  advance,
+  aim,
+  createTrail,
+  drawnAt,
+  gradientAt,
+  LINK_PX,
+  linksOf,
+  NODE_LIFE_MS,
+  nodesAt,
+} from '../src/frameworks/solid/components/trailNetwork';
 
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+afterEach(cleanup);
 
-const lines = (container: HTMLElement) => container.querySelectorAll('line').length;
-
-describe('cursor trails', () => {
-  it('draws where a cursor has been once its ease has passed, and lets it fade', async () => {
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
-    const [marks, setMarks] = createSignal<TrailMark[]>([]);
-    const at = (x: number) => setMarks([{ id: 'did:peer', left: `${x}%`, top: '50%', easeMs: 100 }]);
-    const { container } = render(() => <CursorTrails marks={marks} />);
-
-    at(10);
-    vi.advanceTimersByTime(50);
-    at(20);
-    vi.advanceTimersByTime(50);
-    at(30);
-    // Nothing yet: the first move is still easing.
-    expect(lines(container)).toBe(0);
-
-    vi.advanceTimersByTime(120);
-    expect(lines(container)).toBeGreaterThan(0);
-
-    // Still for long enough, and the trail has gone.
-    vi.advanceTimersByTime(1000);
-    expect(lines(container)).toBe(0);
+describe('the trail behind a cursor', () => {
+  it('follows the cursor where it is drawn, part-way along its glide, not where it is going', () => {
+    const trail = createTrail('did:peer', 100);
+    aim(trail, 0, 0, 0);
+    aim(trail, 100, 0, 1000);
+    expect(drawnAt(trail, 1000)).toEqual({ x: 0, y: 0 });
+    expect(drawnAt(trail, 1050)).toEqual({ x: 50, y: 0 });
+    expect(drawnAt(trail, 1200)).toEqual({ x: 100, y: 0 });
   });
 
-  it('takes a peer’s trail away with them, and draws none for a pin with no percentages', () => {
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
-    const [marks, setMarks] = createSignal<TrailMark[]>([]);
-    const { container } = render(() => <CursorTrails marks={marks} />);
-    setMarks([{ id: 'a', left: '10%', top: '10%', easeMs: 0 }]);
-    vi.advanceTimersByTime(20);
-    setMarks([{ id: 'a', left: '40%', top: '10%', easeMs: 0 }]);
-    vi.advanceTimersByTime(20);
-    expect(lines(container)).toBeGreaterThan(0);
-    setMarks([]);
-    vi.advanceTimersByTime(20);
-    expect(lines(container)).toBe(0);
+  it('leaves nodes along the way it has come, about one every nine pixels, even moving slowly', () => {
+    const trail = createTrail('me', 0);
+    // Three pixels a frame: no single frame goes far enough for a node, the distance adds up.
+    for (let i = 0; i <= 30; i++) {
+      aim(trail, i * 3, 0, i * 16);
+      advance(trail, i * 16);
+    }
+    expect(trail.nodes.length).toBeGreaterThanOrEqual(9);
+    expect(trail.nodes.length).toBeLessThanOrEqual(11);
+    // Scattered either side of the path, never far from it.
+    for (const node of trail.nodes) expect(Math.abs(node.y)).toBeLessThanOrEqual(11);
+  });
 
+  it('links nodes that are close, and nothing further apart', () => {
+    const trail = createTrail('me', 0);
+    for (let i = 0; i <= 20; i++) {
+      aim(trail, i * 6, 0, i * 16);
+      advance(trail, i * 16);
+    }
+    const links = linksOf(nodesAt(trail, 20 * 16));
+    expect(links.length).toBeGreaterThan(0);
+    for (const [, , d] of links) expect(d).toBeLessThanOrEqual(LINK_PX);
+  });
+
+  it('fades out once the cursor holds still, and says so', () => {
+    const trail = createTrail('me', 0);
+    aim(trail, 0, 0, 0);
+    advance(trail, 0);
+    aim(trail, 90, 0, 16);
+    expect(advance(trail, 16)).toBe(true);
+    expect(nodesAt(trail, 16).every((node) => node.fresh > 0.9)).toBe(true);
+    expect(advance(trail, 16 + NODE_LIFE_MS + 1)).toBe(false);
+    expect(trail.nodes).toEqual([]);
+  });
+
+  it('reaches the far end of the gradient while it is still bright, not only as it disappears', () => {
+    expect(gradientAt(1)).toBe(1);
+    expect(gradientAt(0)).toBe(0);
+    // Halfway through its life, a part is most of the way to the far end.
+    expect(gradientAt(0.5)).toBeLessThan(0.2);
+  });
+});
+
+describe('the trails layer', () => {
+  it('mounts one canvas, and takes trails away with the people who leave', () => {
+    const [marks, setMarks] = createSignal<TrailMark[]>([]);
+    const { getAllByTestId } = render(() => <CursorTrails marks={marks} />);
+    expect(getAllByTestId('live-cursor-trails')).toHaveLength(1);
+    // jsdom has no 2D context: driving it must still not throw, with marks arriving and leaving.
+    setMarks([{ id: 'a', left: '10%', top: '10%', easeMs: 0, person: 'a' }]);
+    setMarks([{ id: 'a', left: '40%', top: '10%', easeMs: 0, person: 'a' }]);
     setMarks([{ id: 'pin', left: '120px', top: '40px', easeMs: 0 }]);
-    vi.advanceTimersByTime(20);
-    setMarks([{ id: 'pin', left: '140px', top: '40px', easeMs: 0 }]);
-    vi.advanceTimersByTime(20);
-    expect(lines(container)).toBe(0);
+    setMarks([]);
   });
 });

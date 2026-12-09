@@ -18,7 +18,14 @@ const primitiveEntries = Object.fromEntries(
 export default defineConfig({
   // `top-layer` on its own so the host can hold the top layer without importing every primitive —
   // its state lives on the window, so this copy and the one inside `index` agree. See top-layer.ts.
-  entry: { index: 'src/index.ts', 'top-layer': 'src/shared/top-layer.ts', ...primitiveEntries },
+  // `seeded-color` likewise: the hue a person's avatar and cursor share, for a host that draws in their
+  // colour (a cursor's trail) without registering every element.
+  entry: {
+    index: 'src/index.ts',
+    'top-layer': 'src/shared/top-layer.ts',
+    'seeded-color': 'src/shared/seededColor.ts',
+    ...primitiveEntries,
+  },
   format: ['esm'],
   dts: false,
   sourcemap: true,
