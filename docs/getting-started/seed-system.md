@@ -355,6 +355,22 @@ Give a second deployment its own `ad4m.dataPath` as well: two builds bundle thei
 own executors, and two executors at different versions must not write one
 database. `validate:seed` warns when a seed names a product but not a data path.
 
+### `mobile`
+
+What the Android phone app (`apps/we-mobile`) is called and installed as, fixed
+when the app is built.
+
+- `productName` — the name under the icon and on the app's error page. Defaults
+  to `desktop.productName`, else `WE`.
+- `appId` — the whole Android application id, with no runtime appended. Android
+  installs an update only over the same id. Defaults to `io.weco.we`;
+  `desktop.appId` is not used.
+
+A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
+and sync the phone app with the same `WE_SEED`. `we-seed.json` and
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`. The Kotlin
+package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
+
 ### `electron`
 
 Desktop packaging knobs: `appDistPath`, and `basePort` for the local HTTP

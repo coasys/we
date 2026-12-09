@@ -89,13 +89,13 @@ impl EncKey for CustodyEncKey {
     fn open(
         &self,
         address: &InboxAddress,
+        r: Option<&str>,
         sealed: &str,
     ) -> Result<InboxPayload, EncOpenError<InboxError>> {
         let secret = self.secret().map_err(EncOpenError::Unavailable)?;
-        // Every message the custody key opens is to a joined address, which binds no device
-        // string's `r`.
-        ad4m_identity_core::inbox::open(&secret, address, None, sealed)
-            .map_err(EncOpenError::Sealed)
+        // `r` is the device string's secret for a pre-join address and `None` for a joined one:
+        // the seal binds it, so a pre-join message never opens without the right one.
+        ad4m_identity_core::inbox::open(&secret, address, r, sealed).map_err(EncOpenError::Sealed)
     }
 
     fn unwrap_record_key(
@@ -240,20 +240,41 @@ mod tests {
         )
         .unwrap();
         let sealed = seal(&key.enc(), &address, None, &payload, &mut rand_core::OsRng).unwrap();
-        let opened = key.open(&address, &sealed).unwrap();
+        let opened = key.open(&address, None, &sealed).unwrap();
         assert!(matches!(opened.body, InboxBody::Master { index: 0, .. }));
 
         // Sealed to another key: not for this computer.
         let other = CustodyEncKey::for_device(store.clone(), OTHER_DEVICE).unwrap();
         assert!(matches!(
-            other.open(&address, &sealed),
+            other.open(&address, None, &sealed),
             Err(EncOpenError::Sealed(_))
         ));
+
+        // A pre-join message opens only with the `r` its sender sealed it with.
+        let ticket_address = InboxAddress::Pre("device-address".into());
+        // `r` is 16 bytes in base58btc, as a device string carries it.
+        let r = bs58::encode([5u8; 16]).into_string();
+        let another = bs58::encode([6u8; 16]).into_string();
+        let held = seal(
+            &key.enc(),
+            &ticket_address,
+            Some(&r),
+            &payload,
+            &mut rand_core::OsRng,
+        )
+        .unwrap();
+        assert!(key.open(&ticket_address, Some(&r), &held).is_ok());
+        for wrong in [None, Some(another.as_str())] {
+            assert!(matches!(
+                key.open(&ticket_address, wrong, &held),
+                Err(EncOpenError::Sealed(_))
+            ));
+        }
 
         // The item gone: the message stays unopened rather than taken for someone else's.
         store.delete(&enc_item_name(DEVICE).unwrap()).unwrap();
         assert!(matches!(
-            key.open(&address, &sealed),
+            key.open(&address, None, &sealed),
             Err(EncOpenError::Unavailable(_))
         ));
         // Replaced by another key under the same name: the same.
@@ -261,7 +282,7 @@ mod tests {
             .put(&enc_item_name(DEVICE).unwrap(), &[9u8; 32])
             .unwrap();
         assert!(matches!(
-            key.open(&address, &sealed),
+            key.open(&address, None, &sealed),
             Err(EncOpenError::Unavailable(_))
         ));
     }

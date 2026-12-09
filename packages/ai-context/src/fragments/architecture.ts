@@ -124,6 +124,9 @@ Each supplies two things: a \`PlatformAdapter\` (where am I running) and a \`Bac
 address, the window and the document, and their timers, clocks and ids, which they reach through
 \`platform\` rather than the browser's or the runtime's globals; a browser host spreads
 \`createBrowserPlatform()\` into it.
+The phone app (\`apps/we-mobile\`, Capacitor, \`org.coasys.app\`) is not a fourth host: it ships
+\`apps/we-web\`'s build unchanged inside a native WebView, with only a page of its own for a WebView too
+old to run WE (\`android.minWebViewVersion\`). Its README says how to build it and where the floor came from.
 
 **Dependency direction:** \`templates → shell → backend-shared ← backend-ad4m\`, and
 \`modules → shell → backend-shared\`. Dependencies point inward toward the contract packages; there are

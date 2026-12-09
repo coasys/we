@@ -1368,6 +1368,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       chrome-tier: a space's template has no business moving the app's panels around, and its own
       view state is `view-state`.
     */
+    // Read by the sidebar, which opens from a menu button rather than under the pointer on a phone.
+    // Chrome-only: a template answers to its own surface, never to the window.
+    narrowWindow: state('chrome-only'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1638,6 +1641,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
+    serving: state('devices'),
+    deviceNoun: state('devices'),
     canManage: state('devices'),
     canShowCode: state('devices'),
     canAskMaster: state('devices'),

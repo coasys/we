@@ -10,8 +10,18 @@
  * identity's private record, which only its devices read (`IdentityCustodyView.devices`). A key the
  * record does not name is "This computer" when it is this computer's, otherwise its id in the log
  * (`d2`), which is what the person sees in the log too.
+ *
+ * Which key is this device's is the backend's to say (`DeviceKeyView.thisDevice`), except where the
+ * custody service answers for a device of its own (`IdentityCustodyView.thisDevice`): a phone that
+ * reaches a computer's backend is "This phone", and the computer is one more device.
  */
-import type { DeviceKeyView, DeviceNameView, DeviceRequestView, KeyLogEvent } from '@we/backend-shared';
+import type {
+  DeviceKeyView,
+  DeviceNameView,
+  DeviceRequestView,
+  IdentityCustodyView,
+  KeyLogEvent,
+} from '@we/backend-shared';
 
 /** One row of Security → Key log. */
 export interface KeyLogRow {
@@ -59,7 +69,9 @@ export interface DeviceRow {
   status: string;
   /**
    * Whether an unlink may be offered: a key still active. This computer's own may leave too, without
-   * the master key (`identity.unlinkSelf`); it is then signed out.
+   * the master key (`identity.unlinkSelf`); it is then signed out. Never on a phone: its identity
+   * page cannot unlink a key, and the backend's `unlinkSelf` retires the key of the computer it
+   * reaches, not the phone's.
    */
   canUnlink: boolean;
   /** Whether a revoke may be offered: a key not yet revoked, unlinked or not, that is not this computer's. */
@@ -88,6 +100,40 @@ export interface RequestRow {
 }
 
 export const THIS_COMPUTER = 'This computer';
+export const THIS_PHONE = 'This phone';
+
+/** The device the custody service answers for, where it is not the backend's: its key and name. */
+export interface CustodyDevice {
+  /** Its id in the key log; `null` before the log lists it, when no key is this device's. */
+  keyId: string | null;
+  /** "This phone". */
+  label: string;
+  /** What its row shows when the record gives no kind. */
+  icon: string;
+}
+
+/**
+ * The device the custody service answers for, named; `null` where the custody service runs beside
+ * the backend (the desktop), whose own key the backend marks.
+ */
+export function custodyDevice(custody: IdentityCustodyView | null | undefined): CustodyDevice | null {
+  const device = custody?.thisDevice;
+  if (!device) return null;
+  const phone = device.form === 'phone';
+  return {
+    keyId: device.keyId,
+    label: phone ? THIS_PHONE : THIS_COMPUTER,
+    icon: DEVICE_ICONS[device.kind] ?? 'laptop',
+  };
+}
+
+/**
+ * What this device is, for the sentences about it: "phone" where the custody service answers for a
+ * phone, "computer" on the desktop — "No master key on this phone".
+ */
+export function deviceNoun(here: CustodyDevice | null): 'phone' | 'computer' {
+  return here?.label === THIS_PHONE ? 'phone' : 'computer';
+}
 
 /** "QmZkabc…xyz7rWd" → "QmZk…7rWd". */
 export function shortHash(hash: string | null | undefined): string {
@@ -103,16 +149,20 @@ export function shortDid(did: string | null | undefined): string {
 }
 
 /** The log's rows, newest first, as the design orders them. */
-export function keyLogRows(events: KeyLogEvent[], thisKeyId: string | null): KeyLogRow[] {
-  const name = (id: string) => (id === thisKeyId ? THIS_COMPUTER.toLowerCase() : id);
+export function keyLogRows(
+  events: KeyLogEvent[],
+  thisKeyId: string | null,
+  /** What this device is called: "This phone" on a phone ({@link custodyDevice}). */
+  thisLabel: string = THIS_COMPUTER,
+): KeyLogRow[] {
+  const name = (id: string) => (id === thisKeyId ? thisLabel.toLowerCase() : id);
   return events
     .slice()
     .sort((a, b) => b.seq - a.seq)
     .map((event) => {
       const keys = [...event.added.map((k) => k.id), ...event.unlinked, ...event.revoked];
       const thisComputer = !!thisKeyId && keys.includes(thisKeyId);
-      const listed = (ids: string[]) =>
-        ids.map((id) => (id === thisKeyId ? `${id} · ${THIS_COMPUTER}` : id)).join(', ');
+      const listed = (ids: string[]) => ids.map((id) => (id === thisKeyId ? `${id} · ${thisLabel}` : id)).join(', ');
       let icon = 'circle';
       let title = `${event.op.charAt(0).toUpperCase()}${event.op.slice(1)}`;
       let detail = listed(keys);
@@ -187,10 +237,15 @@ const ENDED_MASTER_WORDS = {
 } as const;
 
 /** What the private record calls `keyId`, or how the log alone would name it. */
-export function deviceName(keyId: string, names: DeviceNameView[], thisKeyId: string | null = null): string {
+export function deviceName(
+  keyId: string,
+  names: DeviceNameView[],
+  thisKeyId: string | null = null,
+  thisLabel: string = THIS_COMPUTER,
+): string {
   const named = names.find((n) => n.keyId === keyId)?.name;
   if (named) return named;
-  return keyId === thisKeyId ? THIS_COMPUTER : keyId;
+  return keyId === thisKeyId ? thisLabel : keyId;
 }
 
 /** The device list: active keys first, this computer at the top, then in the order they were added. */
@@ -200,10 +255,17 @@ export function deviceRows(
   endedHolders: string[] = [],
   /** The seq of the key log's last rotation, or `null` when the master key was never replaced. */
   masterReplacedSeq: number | null = null,
+  /**
+   * The device the custody service answers for ({@link custodyDevice}): its key, not the one the
+   * backend marks, is this device. `null` leaves the backend's mark.
+   */
+  here: CustodyDevice | null = null,
 ): DeviceRow[] {
   const ended = (d: DeviceKeyView) => Number(d.revokedSeq !== null || d.unlinkedSeq !== null);
+  const thisLabel = here?.label ?? THIS_COMPUTER;
+  const thisIcon = here?.icon ?? 'laptop';
   return devices
-    .slice()
+    .map((device) => (here ? { ...device, thisDevice: here.keyId !== null && device.keyId === here.keyId } : device))
     .sort((a, b) => ended(a) - ended(b) || Number(b.thisDevice) - Number(a.thisDevice) || a.addedSeq - b.addedSeq)
     .map((device) => {
       const revoked = device.revokedSeq !== null;
@@ -226,7 +288,7 @@ export function deviceRows(
             : endedHolders.includes(device.keyId)
               ? words.may
               : '';
-      const fallback = device.thisDevice ? THIS_COMPUTER : `Device ${device.keyId}`;
+      const fallback = device.thisDevice ? thisLabel : `Device ${device.keyId}`;
       return {
         keyId: device.keyId,
         addedSeq: device.addedSeq,
@@ -234,17 +296,20 @@ export function deviceRows(
         revokedSeq: device.revokedSeq,
         label: name || fallback,
         subtitle: [
-          ...(name && device.thisDevice ? [THIS_COMPUTER] : []),
+          ...(name && device.thisDevice ? [thisLabel] : []),
           device.keyId,
           `added at #${device.addedSeq}`,
         ].join(' · '),
-        icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? 'laptop' : 'key'),
+        icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? thisIcon : 'key'),
         thisDevice: device.thisDevice,
         bot: !!device.bot,
         unlinked,
         revoked,
         status: revoked ? 'Revoked' : unlinked ? 'Unlinked' : 'Active',
-        canUnlink: !revoked && !unlinked,
+        // This computer's own row can end itself too (`deviceStore.unlinkThisComputer`) — except a
+        // phone's: `identity.unlinkSelf` unlinks the key of the computer the phone reaches, not the
+        // phone's own, so no phone row offers it.
+        canUnlink: !revoked && !unlinked && deviceNoun(here) !== 'phone' && !(here && device.thisDevice),
         canRevoke: !revoked && !device.thisDevice,
         name,
         holdsMaster,
@@ -252,6 +317,39 @@ export function deviceRows(
         replaceMaster: endedMaster !== '',
       };
     });
+}
+
+/** The device serving this session: the top card of Settings → Devices. */
+export interface ServingDevice {
+  /** "This computer" on the desktop; on a phone the host's name from the record, else "Your host". */
+  label: string;
+  subtitle: string;
+  icon: string;
+}
+
+export const YOUR_HOST = 'Your host';
+const IN_USE = 'In use';
+
+/**
+ * The device serving this session. On the desktop it is this computer. Where the custody service
+ * answers for a device apart from the backend (`here`, a phone), the session is served by the
+ * backend the phone signs in to: the key the backend marks as its own, named and drawn from the
+ * private record when the record has it.
+ */
+export function servingDevice(
+  devices: DeviceKeyView[],
+  names: DeviceNameView[] = [],
+  here: CustodyDevice | null = null,
+): ServingDevice {
+  if (!here) return { label: THIS_COMPUTER, subtitle: IN_USE, icon: 'desktop' };
+  const host = devices.find((device) => device.thisDevice && !device.bot);
+  const record = host ? names.find((n) => n.keyId === host.keyId) : undefined;
+  const name = record?.name ?? '';
+  return {
+    label: name || YOUR_HOST,
+    subtitle: name ? `${YOUR_HOST} · ${IN_USE}` : IN_USE,
+    icon: (record && DEVICE_ICONS[record.kind]) || 'hard-drives',
+  };
 }
 
 /** The seq of the last rotation in `events`, or `null` when the master key was never replaced. */
@@ -267,9 +365,10 @@ export function requestRows(
   requests: DeviceRequestView[],
   names: DeviceNameView[],
   thisKeyId: string | null = null,
+  thisLabel: string = THIS_COMPUTER,
 ): RequestRow[] {
   return requests.map((request) => {
-    const device = deviceName(request.by, names, thisKeyId);
+    const device = deviceName(request.by, names, thisKeyId, thisLabel);
     if (request.kind === 'send-master') {
       return {
         id: request.id,
@@ -278,7 +377,7 @@ export function requestRows(
         detail: 'It could then add and remove devices.',
       };
     }
-    const keys = request.keyIds.map((k) => deviceName(k, names, thisKeyId)).join(', ');
+    const keys = request.keyIds.map((k) => deviceName(k, names, thisKeyId, thisLabel)).join(', ');
     return {
       id: request.id,
       kind: request.kind,

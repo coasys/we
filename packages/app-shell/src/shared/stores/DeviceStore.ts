@@ -30,7 +30,17 @@ import {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type DeviceRow, deviceRows, lastRotation, type RequestRow, requestRows } from '../identityRows';
+import {
+  custodyDevice,
+  deviceNoun,
+  type DeviceRow,
+  deviceRows,
+  lastRotation,
+  type RequestRow,
+  requestRows,
+  type ServingDevice,
+  servingDevice,
+} from '../identityRows';
 import type { Toasts } from '../toasts';
 import type { IdentitySession, IdentityStore } from './IdentityStore';
 
@@ -77,6 +87,13 @@ export interface DeviceStore {
   /** The device keys, valid first, this computer at the top. */
   devices: Accessor<DeviceRow[]>;
   devicesLoaded: Accessor<boolean>;
+  /**
+   * The device serving this session, for the top of Devices: "This computer" on the desktop; on a
+   * phone, the host it signs in to, by its name in the record or "Your host".
+   */
+  serving: Accessor<ServingDevice>;
+  /** What this device is, for the sentences about it: "phone" on a phone, "computer" on the desktop. */
+  deviceNoun: Accessor<'phone' | 'computer'>;
   /**
    * Linking, naming, unlinking, revoking and answering requests can be offered: this computer keeps the master
    * key of the identity.
@@ -305,8 +322,10 @@ export function createDeviceStore({
   const encMismatch = () => !!identity.custody()?.encMismatch;
   // The record's names cannot have been read here then: whatever came is not this computer's to show.
   const names = () => (encMismatch() ? [] : (identity.custody()?.devices ?? []));
+  // A phone's custody service answers for the phone, not for the computer it reaches.
+  const here = memo(() => custodyDevice(identity.custody()));
   const rows = memo(() =>
-    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog())),
+    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog()), here()),
   );
   // The words go to the custody service, which the `recoveryWords` capability says is here.
   const words = () => session.identityCapabilities().recoveryWords && identity.canChange();
@@ -333,6 +352,12 @@ export function createDeviceStore({
       return 'failed';
     }
     if (unlinking()) return 'cancelled';
+    // `unlinkSelf` retires the key of the backend reached, which on a phone is another device's.
+    if (here()) {
+      setConfirmingUnlink(false);
+      setError("This phone can't unlink itself from here.");
+      return 'failed';
+    }
     setUnlinking(true);
     setError('');
     let outcome: UnlinkOutcome = 'done';
@@ -494,6 +519,8 @@ export function createDeviceStore({
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
+    serving: memo(() => servingDevice(raw(), names(), here())),
+    deviceNoun: () => deviceNoun(here()),
     canManage,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>
@@ -511,7 +538,14 @@ export function createDeviceStore({
     masterWaiting,
     encMismatch,
     requests: memo(() =>
-      canManage() ? requestRows(identity.custody()?.requests ?? [], names(), identity.keyId() || null) : [],
+      canManage()
+        ? requestRows(
+            identity.custody()?.requests ?? [],
+            names(),
+            here() ? here()!.keyId : identity.keyId() || null,
+            here()?.label,
+          )
+        : [],
     ),
     error,
     refresh,
@@ -529,7 +563,7 @@ export function createDeviceStore({
     answerRequest: (id: string) => step(() => identity.open({ kind: 'answer-request', id })),
     rename: (keyId: string) => step(() => identity.open({ kind: 'rename', keyId })),
     unlink: async (keyId: string) => {
-      if (rows().some((d) => d.keyId === keyId && d.thisDevice)) {
+      if (!here() && rows().some((d) => d.keyId === keyId && d.thisDevice)) {
         // Not again while it runs: the confirm is already up, and one unlink is all there is.
         if (!unlinking()) setConfirmingUnlink(true);
         return 'cancelled';

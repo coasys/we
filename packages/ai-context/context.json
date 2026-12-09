@@ -7142,6 +7142,13 @@
         "devicesLoaded": {
           "type": "boolean"
         },
+        "serving": {
+          "type": "object",
+          "properties": ["label", "subtitle", "icon"]
+        },
+        "deviceNoun": {
+          "type": "string"
+        },
         "canManage": {
           "type": "boolean"
         },
@@ -7255,6 +7262,7 @@
         "confirmingUnlink": "devices",
         "deleteMasterKey": "devices",
         "deletingMaster": "devices",
+        "deviceNoun": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "encMismatch": "devices",
@@ -7276,6 +7284,7 @@
         "serverBusy": "devices",
         "serverError": "devices",
         "servers": "devices",
+        "serving": "devices",
         "servingProblem": "devices",
         "sessionEnded": "devices",
         "setServerAddress": "devices",
@@ -7438,6 +7447,9 @@
         "panelMaximised": {
           "type": "boolean"
         },
+        "narrowWindow": {
+          "type": "boolean"
+        },
         "dockPlacement": {
           "type": "object"
         },
@@ -7523,6 +7535,7 @@
         "moveDock": "chrome-only",
         "moveTab": "chrome-only",
         "movingDock": "chrome-only",
+        "narrowWindow": "chrome-only",
         "panelFrames": "chrome-only",
         "panelMaximised": "view-state",
         "panelSupplied": "chrome-only",

@@ -22,6 +22,7 @@ import {
   type FloatPlacement,
   laneable,
   laneSectionsOf,
+  NARROW_WINDOW_PX,
   NO_INSET,
   occupiedById,
   panelFramesOf,
@@ -162,6 +163,7 @@ export function createLayoutDocks(deps: {
     them all follow an app template that changes its chrome, without each memo having to know.
   */
   const viewport = memo((): Viewport => ({ ...viewportSize(), frame: appFrame() }));
+  const narrowWindow = memo(() => viewportSize().width < NARROW_WINDOW_PX);
   /**
    * The panel that has just joined or left a seat — see `settling` on `DockGeometry`.
    *
@@ -985,6 +987,7 @@ export function createLayoutDocks(deps: {
 
   const members: Pick<
     LayoutStore,
+    | 'narrowWindow'
     | 'provideModuleGate'
     | 'dockGeometry'
     | 'contentInset'
@@ -1011,6 +1014,7 @@ export function createLayoutDocks(deps: {
     | 'revealDock'
     | 'toggleDockDisplace'
   > = {
+    narrowWindow,
     provideModuleGate: setModuleGate,
     // As the page draws it — see `dockStyle.ts`.
     dockGeometry: memo(() => dockStyles(dockBoxes())),

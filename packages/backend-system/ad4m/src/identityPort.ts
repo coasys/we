@@ -76,10 +76,17 @@ export interface Ad4mCustodyHost {
   open(change: IdentityChange): Promise<IdentityChangeOutcome>;
   publicState(): Promise<Ad4mCustodyState>;
   /**
-   * While this computer speaks for an identity, notes its key; deletes the master key of an
-   * identity that a noted key has since left. Rejects when it cannot do either.
+   * Whether the host takes the 12 words back, to replace the master key or restore the identity.
+   * Absent means it does, as the desktop custody service does; a phone, which takes no words, says
+   * `false`, and the screens then offer neither.
    */
-  forgetUnlinked(): Promise<void>;
+  takesWords?: boolean;
+  /**
+   * While this computer speaks for an identity, notes its key; deletes the master key of an
+   * identity that a noted key has since left. Rejects when it cannot do either. Absent on a host
+   * whose device never leaves the identity from WE: a phone, which cannot unlink itself here.
+   */
+  forgetUnlinked?(): Promise<void>;
 }
 
 /** The custody service's public state, as it answers `publicState`. */
@@ -104,6 +111,11 @@ export interface Ad4mCustodyState {
   masterWaiting?: boolean;
   /** Another device proves it holds the current master key. Absent from a custody service that predates it. */
   anotherCopy?: boolean;
+  /**
+   * The device this custody service answers for, where it is not the executor's: a phone's own key
+   * and kind. Absent on the desktop, where the custody service and the executor share a computer.
+   */
+  thisDevice?: { keyId: string | null; kind: string } | null;
   /**
    * The key log lists an enc key for this computer other than the one the custody service keeps.
    * Absent from a custody service that predates it.
@@ -150,6 +162,9 @@ type Raw = Record<string, unknown>;
 const record = (value: unknown): Raw => (value && typeof value === 'object' ? (value as Raw) : {});
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 const count = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+
+/** The private record's kind for the phone app's device. */
+const PHONE_APP = 'phone-app';
 
 function readHead(value: unknown): KeyLogHead | null {
   if (!value || typeof value !== 'object') return null;
@@ -229,12 +244,20 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     endedHolders: Array.isArray(value.endedHolders) ? value.endedHolders.map(String) : [],
     requests,
     masterWaiting: value.masterWaiting === true,
+    thisDevice: readCustodyDevice(value.thisDevice),
     anotherCopy: value.anotherCopy === true,
     encMismatch: value.encMismatch === true,
     pending: text(value.pending),
     unsent: value.unsent === true,
     masterLeft: value.masterLeft === true,
   };
+}
+
+function readCustodyDevice(value: unknown): IdentityCustodyView['thisDevice'] {
+  if (!value || typeof value !== 'object') return null;
+  const device = record(value);
+  const kind = text(device.kind) ?? '';
+  return { keyId: text(device.keyId), kind, form: kind === PHONE_APP ? 'phone' : 'computer' };
 }
 
 export function readIdentityStatus(value: unknown): IdentityStatusView {
@@ -344,7 +367,7 @@ export function createAd4mIdentityPort(
         keyLog: true,
         devices: true,
         masterKey: !!custody,
-        recoveryWords: !!custody,
+        recoveryWords: !!custody && custody.takesWords !== false,
         linkDevice: !!custody,
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.
@@ -369,7 +392,7 @@ export function createAd4mIdentityPort(
       // Asked while this computer still speaks for the identity: the custody service notes which
       // key is leaving, and nothing can tell it which afterwards.
       try {
-        await custody?.forgetUnlinked();
+        await custody?.forgetUnlinked?.();
       } catch {
         throw new Error("This computer wasn't unlinked. Close the identity window if it's open, then try again.");
       }
@@ -379,11 +402,11 @@ export function createAd4mIdentityPort(
         const refusal = unlinkSelfRefusal(error);
         // It may have happened, so the delete is asked for: the key log decides. What the person is
         // told is that the unlink is not certain, whatever the delete does.
-        if (refusal instanceof UnlinkUncertainError) await custody?.forgetUnlinked().catch(() => {});
+        if (refusal instanceof UnlinkUncertainError) await custody?.forgetUnlinked?.().catch(() => {});
         throw refusal;
       }
       try {
-        await custody?.forgetUnlinked();
+        await custody?.forgetUnlinked?.();
       } catch {
         throw new MasterKeptError("This computer is unlinked, but its master key couldn't be deleted.");
       }
@@ -401,13 +424,15 @@ export function createAd4mIdentityPort(
   if (custody) {
     port.custody = async () => readCustody(await custody.publicState());
     port.change = (change) => custody.open(change);
-    port.forgetUnlinked = async () => {
-      try {
-        await custody.forgetUnlinked();
-      } catch {
-        throw new Error("The master key couldn't be deleted. Try again.");
-      }
-    };
+    if (custody.forgetUnlinked) {
+      port.forgetUnlinked = async () => {
+        try {
+          await custody.forgetUnlinked?.();
+        } catch {
+          throw new Error("The master key couldn't be deleted. Try again.");
+        }
+      };
+    }
   }
   if (serving) Object.assign(port, servingMembers(serving));
   return port;
