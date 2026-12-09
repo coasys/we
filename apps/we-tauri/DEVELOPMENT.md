@@ -115,6 +115,9 @@ shared with the Electron app, which runs the same crate as a sidecar.
 Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-window`)
 over the `identity_flow_*` commands, built from `identity/` by `vite.identity.config.ts` into
 `dist/identity/` under a strict CSP, with its own capability (`src-tauri/capabilities/identity.json`).
+It wears the deployment's app as the app's screens before a session do — its theme, name and mark,
+read from the seed's bundles (`seedBase` in `scripts/seed-vite.mjs`) and worked into static CSS at
+build time.
 The main window may open it on a step, read public custody state
 (`identity_open`, `identity_public_state`), and, around its own unlink of this computer, have custody
 delete the master key kept here (`identity_forget_unlinked`). `build.rs` declares every command in an

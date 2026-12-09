@@ -123,6 +123,9 @@ const SOLID_TESTS = [
   'tests/spaceSettingsTab.test.ts',
   // Draws an editor edit through the real renderer and counts which components mount again.
   'tests/editorRedraw.test.tsx',
+  // The app before a session: memos over a host of fakes, and the hand-off rendering WE's app.
+  'tests/baseStore.test.tsx',
+  'tests/baseBoot.test.tsx',
   'tests/shellOverlayRemount.test.tsx',
   // Not a component test, but it drives real `we-iframe` elements with shadow roots and real
   // `MessageEvent`s — the DOM is what is under test.
@@ -137,6 +140,9 @@ const SOLID_TESTS = [
   // Imports the shell's own schemas, which reach Solid modules that refuse to load outside a
   // browser environment. Nothing here renders — the DOM is a condition of the import, not the test.
   'tests/tierFit.test.ts',
+  // Asks `deploymentBase` its answer, which imports the base app's Solid components: the DOM is a
+  // condition of the import, as for tierFit.
+  'tests/seedBase.test.ts',
   // Renders a card's faces through the real renderer, components and host functions.
   'tests/cardPeopleLive.test.tsx',
   // Renders a route through the real router and renderer, reading the surface its layout provides.
@@ -150,6 +156,8 @@ const SOLID_TESTS = [
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',
+  // A space's own panel covering its tree on a phone: a lane's styles following the window's width.
+  'tests/spacePanelPhone.test.tsx',
   'tests/edgeLanes.test.tsx',
   'tests/panelInstances.test.tsx',
   // Mounts the chat twice over the issued nonce — only the browser build's effects reach the
@@ -175,6 +183,8 @@ const SOLID_TESTS = [
   // The subject is the mount itself: the body element must stay the same node while other panel
   // records come and go — only the browser build tracks the per-id memo finely enough to prove it.
   'tests/panelBodyRemount.test.tsx',
+  // The template's surface reaching a panel body: render context is what the test mounts.
+  'tests/panelBodySurface.test.tsx',
   // A panel drawn once and moved between places: needs the browser build's reactivity, as the lanes do.
   'tests/panelHost.test.tsx',
   // Mounts the real RecordStore over a stand-in data layer to drive a canvas's undo round trip.

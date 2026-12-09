@@ -646,8 +646,10 @@ pub struct CustodyPublic {
     /// again, so the person revokes this computer from a device that holds the master key and
     /// links it again ([`ENC_MISMATCH`]).
     pub enc_mismatch: bool,
-    /// The DID of an identity made on this computer whose publish is not confirmed. A state read
-    /// does not publish it: [`IdentityStep::Create`] does.
+    /// The DID of an identity made on this computer whose publish is not confirmed: its master key
+    /// and incept are kept here. A state read does not publish it: [`IdentityStep::Create`] does.
+    /// `None` once it is published, when there is none, and while the executor does not answer
+    /// (whose it is cannot be told then).
     pub pending: Option<String>,
     /// This computer holds the master key and its retry list still has a device to send it to
     /// ([`IdentityStep::RetrySend`]).
@@ -929,6 +931,12 @@ const LOST_EPOCH: &str = "This computer lost track of changes to its master key,
      Devices and choose Replace master key, or Restore with recovery phrase if this computer \
      isn't linked.";
 
+/// A step stopped because the keyring this computer keeps keys in is locked
+/// ([`crate::store::is_keyring_locked`]): it asked to be unlocked and nobody answered in time, or
+/// the person dismissed the prompt. The store stops waiting, so custody is never held by a prompt.
+const KEYRING_LOCKED_WORDS: &str = "Your keyring is locked. Unlock it when your desktop asks \
+     for its password, or in Passwords and Keys, then try again. Nothing was changed.";
+
 /// Why a master key is not removed from this computer.
 const ONLY_COPY: &str = "This computer has the only copy of your master key. Send it to another \
      device before you remove it here. Nothing was removed.";
@@ -991,6 +999,7 @@ fn failed(e: &ClientError) -> Screen {
             "This computer does not keep your master key.".into()
         }
         ClientError::Vault(e) if crate::pending::is_lost_epoch(e) => LOST_EPOCH.into(),
+        ClientError::Vault(e) if crate::store::is_keyring_locked(e) => KEYRING_LOCKED_WORDS.into(),
         ClientError::Vault(VaultError::Unavailable(why)) => {
             format!("This computer could not keep your master key: {why}")
         }
@@ -1062,7 +1071,20 @@ fn failed(e: &ClientError) -> Screen {
         ),
         other => other.to_string(),
     };
-    Screen::Failed { message }
+    Screen::Failed {
+        message: a_sentence(message),
+    }
+}
+
+/// `message`, ending as a sentence: the executor's and the vault's own answers are quoted as they
+/// come, without a stop, and another sentence may follow (`unfinished`).
+fn a_sentence(mut message: String) -> String {
+    let trimmed = message.trim_end().len();
+    message.truncate(trimmed);
+    if !message.ends_with(['.', '!', '?']) {
+        message.push('.');
+    }
+    message
 }
 
 /// The custody thread: one step at a time, and the main window's state read beside whatever runs
@@ -5313,6 +5335,9 @@ fn after_publish(e: &ClientError) -> String {
             "The new master key went missing on this computer.".into()
         }
         ClientError::Vault(e) if crate::pending::is_lost_epoch(e) => LOST_EPOCH.into(),
+        ClientError::Vault(e) if crate::store::is_keyring_locked(e) => {
+            "Your keyring is locked. Unlock it when your desktop asks for its password.".into()
+        }
         ClientError::Vault(VaultError::Unavailable(why)) => format!("Key storage error: {why}"),
         ClientError::LogBusy => "Another device kept changing your key log.".into(),
         ClientError::OfferEnded(state) => {
@@ -7081,6 +7106,38 @@ mod tests {
         let calls = executor.rpc().calls.get();
         assert!(finish_pending(&executor, &vault).await.unwrap().is_none());
         assert_eq!(executor.rpc().calls.get(), calls);
+    }
+
+    #[tokio::test]
+    async fn the_public_state_names_an_identity_made_here_and_not_published_yet() {
+        let dir = tempfile::tempdir().unwrap();
+        let executor = ViaExecutor::new(FakeExecutor::new());
+        executor.rpc().refuse_publish.set(true);
+        let vault = open_vault(dir.path());
+        let failed_create = confirmed(24)
+            .finish(
+                &executor,
+                &vault.unlocking(pass()),
+                this_computer(None, true, Some((0, VaultId([1; 16])))),
+                &CLOCK,
+                &RANDOM,
+            )
+            .await;
+        assert!(failed_create.is_err(), "{failed_create:?}");
+        let scid = vault.pending_incepts().unwrap()[0].scid.clone();
+
+        // The publish was refused: no identity yet, but the one made here is named, so the
+        // main window can say it was made rather than that nothing changed. Publishing it is the
+        // person's step (`a_state_read_publishes_no_pending_identity`).
+        let public = public_state_on(Some(&executor), &vault).await;
+        assert_eq!(public.did, None);
+        assert_eq!(public.pending.as_deref(), Some(did_of(&scid).as_str()));
+        let wire = serde_json::to_value(&public).unwrap();
+        assert_eq!(wire["pending"], json!(did_of(&scid)));
+
+        // With no executor nothing is known, so nothing is claimed.
+        let unknown = public_state_on::<FakeExecutor>(None, &vault).await;
+        assert_eq!(unknown.pending, None);
     }
 
     #[tokio::test]
@@ -11738,6 +11795,36 @@ mod tests {
     }
 
     #[test]
+    fn a_foreign_answer_ends_its_sentence_before_the_next_one() {
+        // As the executor answers an agent language with no identity log (seen on a real computer).
+        let answer = ClientError::Rpc(RpcError {
+            code: 503,
+            message: "unavailable: the agent language does not serve identity-append".into(),
+        });
+        let Screen::Failed { message } = unfinished(&answer) else {
+            unreachable!()
+        };
+        assert!(
+            message.contains("does not serve identity-append. Try again in a moment"),
+            "{message}"
+        );
+        let Screen::Failed { message } = failed(&answer) else {
+            unreachable!()
+        };
+        assert!(message.ends_with("identity-append."), "{message}");
+
+        // An answer that ends its own sentence keeps the one stop it has.
+        let stopped = ClientError::Rpc(RpcError {
+            code: 500,
+            message: "The log is full!".into(),
+        });
+        let Screen::Failed { message } = failed(&stopped) else {
+            unreachable!()
+        };
+        assert!(message.ends_with("answered: The log is full!"), "{message}");
+    }
+
+    #[test]
     fn a_count_refusal_says_word_for_one_and_words_for_more() {
         let count = |typed: &str| words_refused(&words::parse(typed).unwrap_err()).0;
         assert_eq!(
@@ -13278,6 +13365,27 @@ mod tests {
             let reason = after_publish(e);
             assert!(!reason.contains("Nothing"), "{e:?}: {reason}");
         }
+    }
+
+    /*
+      Found on a real desktop: a locked login keyring held custody with no limit. The store now
+      stops waiting and says the keyring is locked; the person reads what that means and what to
+      do, never the store's own words.
+    */
+    #[test]
+    fn a_locked_keyring_says_so_and_what_to_do() {
+        let locked = ClientError::Vault(crate::store::keyring_locked());
+        let Screen::Failed { message } = failed(&locked) else {
+            panic!("failed() answers Failed");
+        };
+        assert_eq!(message, KEYRING_LOCKED_WORDS);
+        assert!(message.contains("keyring is locked") && message.contains("Nothing was changed"));
+        assert!(!message.contains("Secret Service"), "{message}");
+        let after = after_publish(&locked);
+        assert!(
+            after.contains("keyring is locked") && !after.contains("Nothing"),
+            "{after}"
+        );
     }
 
     #[tokio::test]

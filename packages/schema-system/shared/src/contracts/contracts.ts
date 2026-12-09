@@ -423,7 +423,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'layout',
     namespace: 'layout',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Layout',
     description:
       'How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.',
@@ -465,6 +465,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description: 'Folds a lane away or brings it back, as said rather than flipped.',
         ambient: true,
         events: ['layout'],
+      },
+      {
+        path: 'layout.focusInLane',
+        kind: 'action',
+        group: 'view-state',
+        args: [{ name: 'lane', type: 'string' }],
+        description:
+          'Moves focus into a lane just brought back: its selected row, else its first control. What the way back from a view covering the lane calls after `setLaneCollapsed`, so the keyboard is left on screen. Nothing a contract reads changes.',
+        ambient: true,
+        events: [],
       },
       {
         path: 'layout.resetTemplateLayout',

@@ -8,8 +8,8 @@
  *
  * The log lists keys, not names. The names, the kinds and who keeps the master key are in the
  * identity's private record, which only its devices read (`IdentityCustodyView.devices`). A key the
- * record does not name is "This computer" when it is this computer's, otherwise its id in the log
- * (`d2`), which is what the person sees in the log too.
+ * record does not name is "This computer" when it is this computer's, otherwise "Unnamed device";
+ * its id in the log (`d2`) is for the row's subtitle and the key log.
  *
  * Which key is this device's is the backend's to say (`DeviceKeyView.thisDevice`), except where the
  * custody service answers for a device of its own (`IdentityCustodyView.thisDevice`): a phone that
@@ -54,7 +54,7 @@ export interface DeviceRow {
   unlinkedSeq: number | null;
   /** The seq of the event that revoked it, or `null` while it is valid. */
   revokedSeq: number | null;
-  /** "This computer", or "Device d2". */
+  /** "This computer", the record's name, or "Unnamed device". */
   label: string;
   /** "d1 · added at #0" */
   subtitle: string;
@@ -135,6 +135,12 @@ export function deviceNoun(here: CustodyDevice | null): 'phone' | 'computer' {
   return here?.label === THIS_PHONE ? 'phone' : 'computer';
 }
 
+/**
+ * A device nobody has named yet. Never its key id: an identifier is for the key log and the identity
+ * window's checks, not for the rows a person reads every day.
+ */
+export const UNNAMED_DEVICE = 'Unnamed device';
+
 /** "QmZkabc…xyz7rWd" → "QmZk…7rWd". */
 export function shortHash(hash: string | null | undefined): string {
   if (!hash) return '';
@@ -208,7 +214,7 @@ export function keyLogRows(
     });
 }
 
-const DEVICE_ICONS: Record<string, string> = {
+export const DEVICE_ICONS: Record<string, string> = {
   'desktop-app': 'laptop',
   'phone-app': 'device-mobile',
   browser: 'browser',
@@ -288,18 +294,15 @@ export function deviceRows(
             : endedHolders.includes(device.keyId)
               ? words.may
               : '';
-      const fallback = device.thisDevice ? thisLabel : `Device ${device.keyId}`;
+      const fallback = device.thisDevice ? thisLabel : UNNAMED_DEVICE;
       return {
         keyId: device.keyId,
         addedSeq: device.addedSeq,
         unlinkedSeq: device.unlinkedSeq,
         revokedSeq: device.revokedSeq,
         label: name || fallback,
-        subtitle: [
-          ...(name && device.thisDevice ? [thisLabel] : []),
-          device.keyId,
-          `added at #${device.addedSeq}`,
-        ].join(' · '),
+        // Where it is in the key log, not its key id (the key log lists that).
+        subtitle: [...(name && device.thisDevice ? [thisLabel] : []), `added at #${device.addedSeq}`].join(' · '),
         icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? thisIcon : 'key'),
         thisDevice: device.thisDevice,
         bot: !!device.bot,

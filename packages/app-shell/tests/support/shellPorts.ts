@@ -81,11 +81,14 @@ export function buildShell(
   const prompts = deps.prompts ?? createHostPrompts(reactivity);
   const dispose = reactivity.root(() => {
     shell = createShellStore({ reactivity, platform, prompts });
-    layout = createLayoutStore({ reactivity, platform, shellStore: shell });
+    layout = createLayoutStore({ reactivity, platform, shellStore: shell, host: NO_COVER });
     reactivity.onCleanup(registerHostDockStore(SHELL_DOCK_STORE_ID, shell as unknown as Record<string, unknown>));
   });
   return { store: { ...shell, ...layout }, shell, layout, platform, host: layout, dispose };
 }
+
+/** No cover in a test's window unless the test says so. */
+const NO_COVER = { chromeCovered: () => false };
 
 /** Each part built on its own, in the order the store composes them — for the parts' own tests. */
 export function buildParts(
@@ -129,6 +132,6 @@ export function shellAndLayout(
   deps: Omit<ShellStoreDeps, 'reactivity' | 'platform'> & { platform: BuiltShell['platform'] },
 ): ShellStore & LayoutStore {
   const shell = createShellStore({ reactivity, platform: deps.platform, prompts: deps.prompts });
-  const layout = createLayoutStore({ reactivity, platform: deps.platform, shellStore: shell });
+  const layout = createLayoutStore({ reactivity, platform: deps.platform, shellStore: shell, host: NO_COVER });
   return { ...shell, ...layout };
 }
