@@ -21,7 +21,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(where: 'centred' | 'docked' = 'centred') {
+interface Trace {
+  shown: () => boolean;
+  has: (id: string) => boolean;
+  copyReply: (id: string) => Promise<boolean>;
+  copyConversation: (id: string) => Promise<boolean>;
+}
+
+function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace } = {}) {
   const [centred, setCentred] = createSignal(true);
   const [listening, setListening] = createSignal<'off' | 'starting' | 'on'>('off');
   let followed: ((next: AgentConversationMessage[]) => void) | undefined;
@@ -38,6 +45,7 @@ function mount(where: 'centred' | 'docked' = 'centred') {
       delete: async () => {},
     },
     assistantCentred: centred,
+    ...(options.trace ? { trace: options.trace } : {}),
     assistantAvailable: () => true,
     canListen: () => true,
     listening,
@@ -149,5 +157,40 @@ describe('the centred assistant', () => {
     expect(shell()!.closest('[inert]')).not.toBeNull();
     vi.advanceTimersByTime(1000);
     expect(shell()).toBeNull();
+  });
+});
+
+describe('the trace, a developer feature', () => {
+  const trace = (shown: boolean): Trace => ({
+    shown: () => shown,
+    has: (id) => id === 'a',
+    copyReply: vi.fn(async () => true),
+    copyConversation: vi.fn(async () => true),
+  });
+  const copyButtons = (container: HTMLElement) => container.querySelectorAll('[data-testid="assistant-copy-trace"]');
+
+  it('offers to copy a finished reply it kept, and the whole conversation, while developer tools are on', async () => {
+    const t = trace(true);
+    const { container, reply } = mount('docked', { trace: t });
+    await settle();
+    reply('running');
+    expect(copyButtons(container)).toHaveLength(0);
+    reply('done');
+    expect(copyButtons(container)).toHaveLength(1);
+    (copyButtons(container)[0] as HTMLElement).click();
+    expect(t.copyReply).toHaveBeenCalledWith('a');
+    (container.querySelector('[data-testid="assistant-copy-traces"]') as HTMLElement).click();
+    expect(t.copyConversation).toHaveBeenCalledWith('c1');
+  });
+
+  it('offers nothing while developer tools are off, or in a build without the trace', async () => {
+    for (const options of [{ trace: trace(false) }, {}]) {
+      const { container, reply, unmount } = mount('docked', options);
+      await settle();
+      reply('done');
+      expect(copyButtons(container)).toHaveLength(0);
+      expect(container.querySelector('[data-testid="assistant-copy-traces"]')).toBeNull();
+      unmount();
+    }
   });
 });

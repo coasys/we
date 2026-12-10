@@ -80,6 +80,7 @@ import {
   startReply,
   updateReply,
 } from '../assistant/assistantConversation';
+import type { AssistantTrace, ReplyRecorder, TracedSpace } from '../assistant/assistantTrace';
 import { describeUndo, type ReplyChange, undoChanges } from '../assistant/undo';
 import type { Operations } from '../invokeOperation';
 import type { PlatformTimers } from '../platform/port';
@@ -179,6 +180,23 @@ export interface AssistantStore {
   startListening: () => Promise<void>;
   /** Stop listening, and send what was heard. */
   stopListening: () => Promise<void>;
+  /**
+   * What each reply this client ran did, in full, to copy out — a developer feature
+   * (`assistantTrace.ts`). Absent in a build without developer features.
+   */
+  trace?: AssistantTraceCopy;
+}
+
+/** The trace as a surface offers it: whether to, and copying a reply or a conversation out. */
+export interface AssistantTraceCopy {
+  /** Whether the copy buttons show: the developer tools are on. */
+  shown: Accessor<boolean>;
+  /** Whether a reply, by its message id, was kept — only replies this client ran are. */
+  has(message: string): boolean;
+  /** Copy one reply's trace. Answers whether it got to the clipboard. */
+  copyReply(message: string): Promise<boolean>;
+  /** Copy every kept reply of a conversation, with the model's instructions. */
+  copyConversation(conversation: string): Promise<boolean>;
 }
 
 /** What the assistant needs of the space on screen. */
@@ -243,6 +261,15 @@ export interface AssistantStoreDeps {
    * marketplace to share in can change. Absent, or answering nothing: not offered.
    */
   share?: () => ShareToolsetOptions | undefined;
+  /** Keep each reply in full, for a developer to read (`assistantTrace.ts`). Absent: nothing is kept. */
+  trace?: {
+    keep: AssistantTrace;
+    /** Which model answers, as settings name it. */
+    modelName: () => Promise<string | undefined>;
+    /** Whether the copy buttons show. */
+    shown: () => boolean;
+    copyText: (text: string) => Promise<boolean>;
+  };
 }
 
 /** The space's flows, as the assistant's host reaches them. */
@@ -493,6 +520,26 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       { role: 'user', text: spoken ? `(spoken) ${request}` : request },
     ];
     const may = await permissions(ds.id, dataset);
+    const where = (): TracedSpace => ({
+      id: ds.id,
+      name: untrack(space.name),
+      isNew: untrack(space.isNew),
+      templateRecordId: untrack(space.templateRecordId),
+    });
+    const recorder: ReplyRecorder | undefined = deps.trace?.keep.start({
+      message: started.message,
+      conversation: ref.id,
+      request,
+      spoken,
+      before: where(),
+      may,
+      turns,
+    });
+    if (recorder && deps.trace)
+      void deps.trace
+        .modelName()
+        .then((name) => name && recorder.model(name))
+        .catch(() => undefined);
     // The space's look as it was, kept when a reply gives the space one of its own.
     const looks: ReplyChange[] = [];
     const createTheme: ThemeCreateOptions['createTheme'] | undefined = deps.createTheme
@@ -543,7 +590,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     let result: AgentConversationResult;
     try {
       result = await runAssistant({
-        converse,
+        converse: recorder ? recorder.converse(converse) : converse,
         space: {
           name: untrack(space.name),
           templateRecordId,
@@ -582,6 +629,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         confirm,
         signal: live.controller.signal,
         onStep: (index, step) => {
+          recorder?.step(index, step);
           live.steps[index] = step;
           notify(ref.id);
           if (step.outcome !== 'running') save({ steps: [...live.steps] });
@@ -604,6 +652,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     }
     answer?.(false);
     picked?.(null);
+    recorder?.finish(result, where());
     if (result.actions.length) actions.set(started.message, result.actions);
     const changes: ReplyChange[] = [...looks, ...result.wrote];
     const models = result.toolCalls
@@ -799,5 +848,16 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     listenError,
     startListening,
     stopListening,
+    ...(deps.trace ? { trace: traceCopy(deps.trace) } : {}),
+  };
+}
+
+function traceCopy(trace: NonNullable<AssistantStoreDeps['trace']>): AssistantTraceCopy {
+  const copy = (text: string | null) => (text ? trace.copyText(text) : Promise.resolve(false));
+  return {
+    shown: trace.shown,
+    has: (message) => trace.keep.has(message),
+    copyReply: (message) => copy(trace.keep.reply(message)),
+    copyConversation: (conversation) => copy(trace.keep.conversation(conversation)),
   };
 }
