@@ -1205,7 +1205,15 @@ export default function TemplateProvider() {
     // the address as it stands, which is the link that brought somebody in.
     if (loadingSpaceData()) return LOADING_SPACE_DATA;
     if (templateStore.choosingSpaceTemplate()) return CHOOSING_SPACE_TEMPLATE;
-    const id = templateSchema.id || 'empty';
+    /*
+      The root's own state and queries are in the key too. A node whose `$localState` or `$queries`
+      change is mounted afresh (`findMutations`), since what it holds is set up when it mounts, and the
+      root is mounted by this router's layout: remounting the root alone left the router's outlet
+      behind, and keeping it mounted left a query added at the root reading nothing until the space
+      was opened again. Remounting the router with it is what a template switch already does.
+    */
+    const root = templateSchema as { $localState?: unknown; $queries?: unknown };
+    const id = `${templateSchema.id || 'empty'}:${JSON.stringify([root.$localState ?? null, root.$queries ?? null])}`;
     if (!hasViewsMarker(templateSchema.routes ?? [])) return id;
     const table = spaceStore
       .routableViews()
