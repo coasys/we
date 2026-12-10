@@ -96,6 +96,8 @@ function OwnTrail() {
   );
 }
 
+const pieces = (message: AgentConversationMessage) =>
+  replyPieces(message.text, message.role === 'assistant' ? (message.steps ?? []) : []);
 const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefined);
 const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
@@ -208,10 +210,16 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
           alignSelf={message().role === 'user' ? 'flex-end' : 'flex-start'}
         >
           {/* What it said and what it did, in the order it did them. */}
-          <Index each={replyPieces(message().text, message().role === 'assistant' ? (message().steps ?? []) : [])}>
-            {(piece) => (
+          <Index each={pieces(message())}>
+            {(piece, index) => (
               <Show when={stepsOf(piece())} fallback={<we-markdown content={textOf(piece())} markdownGap="400" />}>
-                {(steps) => <AgentSteps steps={steps()} running={message().status === 'running'} />}
+                {/* Current only while nothing has been said after them: then the reply has moved on. */}
+                {(steps) => (
+                  <AgentSteps
+                    steps={steps()}
+                    running={message().status === 'running' && index === pieces(message()).length - 1}
+                  />
+                )}
               </Show>
             )}
           </Index>
