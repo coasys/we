@@ -37,11 +37,27 @@ function selectorOf(pointing: Pointing): string | undefined {
   return POINT_SELECTORS[pointing.what.target];
 }
 
+/**
+ * The element drawn for `el`: itself, or the first drawn element under it. A template node's mark is
+ * on its wrapper, which is `display: contents` and has no box of its own, so what is drawn is under
+ * it, a wrapper or two down where nodes nest. Measured on the wrapper, every node read as not on screen.
+ */
+function drawn(el: Element, depth = 3): Element | null {
+  const box = el.getBoundingClientRect();
+  if (box.width > 0 && box.height > 0) return el;
+  if (depth === 0) return null;
+  for (const child of el.children) {
+    const found = drawn(child, depth - 1);
+    if (found) return found;
+  }
+  return null;
+}
+
 /** The first match that is drawn: a node used twice is lit where it can be seen. */
-function find(selector: string): HTMLElement | null {
-  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
-    const box = el.getBoundingClientRect();
-    if (box.width > 0 && box.height > 0) return el;
+function find(selector: string): Element | null {
+  for (const el of document.querySelectorAll(selector)) {
+    const shown = drawn(el);
+    if (shown) return shown;
   }
   return null;
 }
@@ -57,7 +73,7 @@ export function AssistantSpotlight() {
     const selector = selectorOf(pointing);
     const began = performance.now();
     let frame = 0;
-    let target: HTMLElement | null = null;
+    let target: Element | null = null;
     let reported = false;
     const track = () => {
       target = target?.isConnected ? target : selector ? find(selector) : null;
