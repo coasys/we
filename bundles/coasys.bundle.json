@@ -1330,7 +1330,8 @@
                         "r": "600",
                         "image": { "$": "spaceSettings.currentSpace.avatar" },
                         "initials": { "$": "spaceSettings.currentSpace.name" },
-                        "hash": { "$": "spaceSettings.currentSpace.uuid" }
+                        "hash": { "$": "spaceSettings.currentSpace.uuid" },
+                        "flexShrink": "0"
                       }
                     },
                     {

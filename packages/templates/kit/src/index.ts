@@ -160,6 +160,8 @@ export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
 export { GUEST_LOGOUT_FLAG, railAccount, railAddSpace } from './we/accountRail.ts';
+export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
+export type { SpaceFaceOptions } from './we/spaceFace.ts';
 export type { RailAccountOptions } from './we/accountRail.ts';
 export { typePicker, typePickerLists } from './we/typePicker.ts';
 export type { TypePickerOptions } from './we/typePicker.ts';
