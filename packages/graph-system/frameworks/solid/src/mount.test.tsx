@@ -114,6 +114,16 @@ describe('GraphView focus', () => {
   const selectedLabels = (host: HTMLElement) =>
     [...host.querySelectorAll('.we-graph__node--selected')].map((el) => el.textContent?.trim());
 
+  // What something outside the graph tells one node from another by; titles repeat.
+  it('says on each node which one it is', async () => {
+    const host = mount({ seeds: literal, layout: { type: 'manual' } });
+    await until(() => host.querySelectorAll('.we-graph__node').length === 2);
+
+    expect([...host.querySelectorAll<HTMLElement>('.we-graph__node')].map((el) => el.dataset.id).sort()).toEqual(
+      literal.nodes.map((n) => n.id).sort(),
+    );
+  });
+
   it('selects the node standing for a record id, by the id alone', async () => {
     // A record id rather than an address, because the id is what a template holds — nothing in the
     // expression language could build `we-graph://entity/<dataset>/<type>/<id>`.
@@ -486,10 +496,10 @@ describe('GraphView folding', () => {
       nodeStyle: [{ style: { shape: 'card', width: 160, height: 60 } }],
       onNodeFold: () => undefined,
     });
-    await until(() => host.querySelector('.we-graph__corner-caret') !== null);
+    await until(() => host.querySelector('.we-graph__corner') !== null);
 
-    expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
-    expect(propOf(host, '.we-graph__corner-caret we-button', 'label')).toBe('Fold');
+    expect(host.querySelectorAll('.we-graph__corner')).toHaveLength(1);
+    expect(propOf(host, '.we-graph__corner we-button', 'label')).toBe('Fold');
     expect(host.querySelector('.we-graph__actions')).toBeNull();
   });
 
@@ -830,6 +840,108 @@ describe('the chrome over a selection of several', () => {
       { recordId: 't1', recordType: 'TaskBlock' },
       { recordId: 't2', recordType: 'TaskBlock' },
     ]);
+  });
+});
+
+/**
+ * A card standing for others — a cluster at a record's own address, as the canvas seed draws a call.
+ */
+describe('a card standing for others', () => {
+  const group = {
+    id: entityAddress('ds', 'CollectionBlock', 'call1'),
+    kind: 'cluster' as const,
+    type: 'origin',
+    label: 'Call',
+    data: { x: 0, y: 0 },
+  };
+  const card = {
+    id: entityAddress('ds', 'TaskBlock', 't1'),
+    kind: 'entity' as const,
+    type: 'TaskBlock',
+    label: 't1',
+    data: { x: 200, y: 0 },
+  };
+  const open = { id: 'open', icon: 'arrows-out', title: 'Open', corner: true, when: { kind: 'cluster' } };
+
+  async function until(check: () => boolean, tries = 50): Promise<void> {
+    for (let i = 0; i < tries && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+  }
+
+  async function drawn(props: Parameters<typeof GraphView>[0] = {}) {
+    const host = mount({
+      seeds: { literal: true as const, nodes: [group, card], edges: [] },
+      layout: { type: 'manual' },
+      nodeStyle: [{ style: { shape: 'card', width: 60, height: 40 } }],
+      ...props,
+    });
+    await until(() => host.querySelectorAll('.we-graph__node').length > 1);
+    return host;
+  }
+
+  const labelsIn = (host: HTMLElement, selector: string) =>
+    [...host.querySelectorAll(`${selector} we-button`)].map((el) => (el as HTMLElement & { label?: string }).label);
+
+  const pressDelete = (host: HTMLElement) =>
+    host
+      .querySelector('.we-graph__surface')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+
+  it('is not named by a delete press, which would delete the record it stands for', async () => {
+    const seen: unknown[] = [];
+    const host = await drawn({ focus: 'call1', onDeleteSelection: (payload) => seen.push(payload) });
+    await until(() => host.querySelectorAll('.we-graph__node--selected').length > 0);
+
+    pressDelete(host);
+
+    expect(seen).toEqual([{ count: 1, kind: 'node' }]);
+  });
+
+  it('is left out of what a selection of several is acted on with, by key and by toolbar', async () => {
+    const seen: { records?: unknown[] }[] = [];
+    const host = await drawn({
+      behaviours: [{ type: 'marquee-select', options: { armed: true } }, 'select', 'pan-zoom'],
+      selectionActions: [{ id: 'delete', icon: 'trash', title: 'Delete' }],
+      onSelectionAction: (payload) => seen.push(payload),
+      onDeleteSelection: (payload) => seen.push(payload),
+    });
+    const surface = host.querySelector('.we-graph__surface') as HTMLElement;
+    const pointer = (type: string, x: number, y: number, buttons = 1) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, buttons });
+    surface.dispatchEvent(pointer('pointerdown', -80, -60));
+    surface.dispatchEvent(pointer('pointermove', 260, 60));
+    surface.dispatchEvent(pointer('pointerup', 260, 60, 0));
+    await until(() => host.querySelectorAll('.we-graph__node--selected').length > 1);
+
+    pressDelete(host);
+    (host.querySelector('.we-graph__actions we-button') as HTMLElement).click();
+
+    const onlyTheCard = [{ recordId: 't1', recordType: 'TaskBlock' }];
+    expect(seen.map((payload) => payload.records)).toEqual([onlyTheCard, onlyTheCard]);
+  });
+
+  it('carries a corner action on the card itself, selected or not, and not in its bar', async () => {
+    const seen: unknown[] = [];
+    const host = await drawn({ nodeActions: [open], onNodeAction: (payload) => seen.push(payload) });
+    await until(() => host.querySelector('.we-graph__corner') !== null);
+
+    expect(labelsIn(host, '.we-graph__corner')).toEqual(['Open']);
+    expect(host.querySelector('.we-graph__actions')).toBeNull();
+    (host.querySelector('.we-graph__corner we-button') as HTMLElement).click();
+    expect(seen).toEqual([
+      { action: 'open', id: group.id, x: 0, y: 0, recordId: 'call1', recordType: 'CollectionBlock' },
+    ]);
+  });
+
+  it('keeps a corner action in the bar of a shape with no corner', async () => {
+    const host = await drawn({
+      nodeStyle: [{ style: { shape: 'circle' } }],
+      nodeActions: [open],
+      focus: 'call1',
+    });
+    await until(() => host.querySelector('.we-graph__actions') !== null);
+
+    expect(labelsIn(host, '.we-graph__actions')).toEqual(['Open']);
+    expect(host.querySelector('.we-graph__corner')).toBeNull();
   });
 });
 

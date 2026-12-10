@@ -894,13 +894,15 @@
 }
 
 /*
-  A card's caret, where it is the card's only control — see `caretInCorner`. Inside the card's top-right
-  corner, above its content, taking its own presses like the badge below.
+  What a card holds in its corner: its caret, where that is its only control (see `caretInCorner`), and
+  any `corner` actions. Inside the card's top-right corner, above its content, taking its own presses
+  like the badge below.
 */
-.we-graph__corner-caret {
+.we-graph__corner {
   position: absolute;
   top: var(--we-space-100);
   right: var(--we-space-100);
+  display: flex;
   z-index: 2;
   pointer-events: auto;
 }

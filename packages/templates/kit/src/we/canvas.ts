@@ -205,6 +205,12 @@ export interface CanvasEditingOptions {
    * store's (`arrangeOnTree`) and kept in its own undo, so undo there presses that one.
    */
   treeOn?: string;
+  /**
+   * A canvas that only arranges what it holds, as one call's graph does: nothing is dropped in or
+   * carried off, and no line is routed by hand. Every gesture it offers is a contract's, so a portable
+   * template can draw it beside another canvas.
+   */
+  contained?: boolean;
 }
 
 /** A schema value as an expression's text: an expression's own, or a literal quoted. */
@@ -283,7 +289,14 @@ const CONNECT_NOW =
 const STYLE_FIELDS = "['color', 'cardShape', 'contentScale']";
 
 /** Every gesture that changes the canvas or what is on it — see the module comment. */
-export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour = [], treeOn }: CanvasEditingOptions) {
+export function canvasEditing({
+  canvas,
+  onReview,
+  afterConnect = [],
+  afterColour = [],
+  treeOn,
+  contained,
+}: CanvasEditingOptions) {
   const C = expressionOf(canvas);
   const KEY = canvasUndoKey(canvas);
   const undo = canvasUndo(canvas, treeOn);
@@ -333,32 +346,39 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
     },
     /*
       A size, with the position that travels with it: resizing from one edge holds the other still,
-      which moves the centre a card is drawn from.
+      which moves the centre a card is drawn from. A card nobody has placed is placed by it, as by a
+      drop — `styleCards` would refuse it.
     */
     onNodeResize: {
       $if: {
         condition: { $: 'event.recordId && event.width && event.height' },
         then: {
-          $invoke: 'ops.core.styleCards',
+          $invoke: 'ops.core.placeCard',
           args: [
             {
-              $: `{ canvas: ${C}, nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }`,
+              $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }`,
             },
             { $: `{ history: ${KEY}, label: 'resize card' }` },
           ],
         },
       },
     },
-    /*
-      Routing a line by hand: which side of a card an end attaches to, and the points it is bent
-      through. Both land on an `EdgeRoute` parented to this canvas — how a claim is drawn is a fact
-      about a view. Dropping an end on another card re-attaches the line, which changes the claim.
-    */
-    onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [canvas, { $: 'event' }] },
-    onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
-    onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [canvas, { $: 'event' }] },
-    // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
-    onDrop: { $invoke: 'recordStore.dropOnCanvas', args: [canvas, { $: 'event' }] },
+    ...(contained
+      ? {}
+      : {
+          /*
+            Routing a line by hand: which side of a card an end attaches to, and the points it is bent
+            through. Both land on an `EdgeRoute` parented to this canvas — how a claim is drawn is a fact
+            about a view. Dropping an end on another card re-attaches the line, which changes the claim.
+          */
+          onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [canvas, { $: 'event' }] },
+          // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
+          onDrop: { $invoke: 'recordStore.dropOnCanvas', args: [canvas, { $: 'event' }] },
+          // Cards can be carried off the canvas — into the Pocket, and from there into any other space.
+          carry: true,
+        }),
     /*
       Delete on whatever is selected — see `deleteNow`. A line the same way, so it vanishes on the
       press.
@@ -383,8 +403,6 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
     */
     onUndo: undo.undo,
     onRedo: undo.redo,
-    // Cards can be carried off the canvas — into the Pocket, and from there into any other space.
-    carry: true,
     // What a selection of several offers: recolour them, or delete them.
     selectionActions: [
       { id: 'color', control: 'color', title: 'Colour', value: { from: 'data.canvasColor' } },
@@ -431,6 +449,8 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
       looks — colour, shape, content size, as host controls reading the placement — and Delete, which a
       suggestion does not: discarding resolves a suggestion, deleting would leave its staged overlay
       behind. `{ exists: false }` because the seed writes `pending` only on the cards it applies to.
+      A node standing for a group of cards (`kind: 'cluster'`, see the seed's `group`) offers neither
+      content size nor Delete: it draws no content, and Delete would delete the record behind it.
     */
     nodeActions: [
       { id: 'accept', icon: 'check', title: 'Accept', when: { 'data.pending': true }, tone: 'positive' },
@@ -455,9 +475,15 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
         control: 'scale',
         title: 'Content size',
         value: { from: 'data.canvasContentScale' },
-        when: { 'data.pending': { exists: false } },
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
       },
-      { id: 'delete', icon: 'trash', title: 'Delete', when: { 'data.pending': { exists: false } }, tone: 'danger' },
+      {
+        id: 'delete',
+        icon: 'trash',
+        title: 'Delete',
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+        tone: 'danger',
+      },
     ],
     onNodeAction: [
       { $if: { condition: { $: "event.action == 'review'" }, then: onReview } },
