@@ -42,6 +42,13 @@ its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
 `WE_SEED=… pnpm --filter @we/brand generate-icons` after changing it.
 
+`mobile.icon` is the same kind of SVG for the phone app, and falls back to
+`desktop.icon`. `@we/brand` renders it on every build, for every seed, into
+`apps/we-mobile/android/app/seed-res/` (ignored by git), which the Android
+build reads as the app's launcher icon: the adaptive icon's foreground, with
+the tile at 80% of it so every launcher mask shows the tile and not its corners.
+The launch screen is Android's own, which draws that icon.
+
 The registries generated from a seed (`*.generated.ts` in the shell) and the
 desktop icons are checked in for WE's own seed. For another seed they are
 written under a `.seed-build/<name>/` directory beside the package that makes
@@ -365,10 +372,13 @@ when the app is built.
 - `appId` — the whole Android application id, with no runtime appended. Android
   installs an update only over the same id. Defaults to `io.weco.we`;
   `desktop.appId` is not used.
+- `icon` — the launcher icon, an SVG as `desktop.icon` (see above). Defaults to
+  `desktop.icon`, else WE's own icon.
 
 A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
 and sync the phone app with the same `WE_SEED`. `we-seed.json` and
-`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`. The Kotlin
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`, and the Coasys
+icon (`mobile.icon` in `we-seed.json`, `desktop.icon` in the Coasys seed). The Kotlin
 package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 
 ### `electron`

@@ -7,7 +7,8 @@
   },
   "mobile": {
     "productName": "Coasys",
-    "appId": "org.coasys.app"
+    "appId": "org.coasys.app",
+    "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "bundles": ["coasys"],
   "contentSecurity": {
