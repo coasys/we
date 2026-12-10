@@ -1,19 +1,22 @@
 /**
- * The space's assistant — its conversation and the field to talk to it in.
+ * The space's assistant — its conversation and the field to talk to it in, over a moving field.
  *
- * Drawn in two places by the same body: in the middle of a new space, where the conversation is the
- * whole of what there is (`AssistantCentred`), and as a dock at an edge once the space has a layout
- * of its own to look at. The store decides which (`assistantCentred`); this draws either.
+ * Drawn in two places by the same body, and looking the same in both: over the whole of a new space,
+ * where the conversation is all there is (`AssistantCentred`), and as a panel at the right edge once
+ * the space has a layout of its own to look at. The store decides which (`assistantCentred`); this
+ * draws either. Its top (the space's name, who is here, the call) is the schema it is given as
+ * children, so it moves with the conversation rather than staying behind in the template.
  *
  * Reads the conversation through `assistantStore.conversations`, the port the AI chat reads a
  * node's conversations through, and draws a reply the way the chat does: its steps as they happen,
  * then its words. Beneath a reply, the ways to what it made ("Show me") and its Undo; above the
  * field, a question the reply is waiting on, or the options it has put in front of the person.
- * Beside the field, a mic: what is said shows above it as it is heard, and goes after a pause.
+ * In the field, a mic: what is said shows under it as it is heard, and goes after a pause.
  */
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
 import { AgentSteps, Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
+import type { JSX } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { useStore } from '../../stores/useStore';
@@ -23,7 +26,7 @@ import { askBefore, replyRunning, unfinishedWords } from '../chat/chatState';
 const FIRST_QUESTION = 'What would you like to use this space for?';
 const LATER_QUESTION = 'What would you like to change?';
 
-export function AssistantPanel(props: { centred?: boolean }) {
+export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
   const port = assistant.conversations;
 
@@ -91,7 +94,7 @@ export function AssistantPanel(props: { centred?: boolean }) {
     await port.delete(current);
   }
 
-  /* ── Pieces both layouts draw ─────────────────────────────────────────── */
+  /* ── Pieces ────────────────────────────────────────────────────────────── */
 
   const messageList = () => (
     <For each={messages()}>
@@ -248,32 +251,6 @@ export function AssistantPanel(props: { centred?: boolean }) {
     </>
   );
 
-  const heardRow = () => (
-    <>
-      {/* What the mic has heard and not yet sent, with how loud it is hearing. */}
-      <Show when={assistant.listening() !== 'off' || assistant.heard()}>
-        <Row px="300" pt="200" gap="200" ay="center" flexShrink="0" data-testid="assistant-heard">
-          <div
-            aria-hidden="true"
-            style={{
-              width: '8px',
-              height: '8px',
-              'border-radius': '50%',
-              'flex-shrink': '0',
-              background: 'var(--we-role-focus)',
-              opacity: String(0.35 + 0.65 * assistant.listenLevel()),
-              transform: `scale(${1 + assistant.listenLevel()})`,
-              transition: 'transform 80ms linear, opacity 80ms linear',
-            }}
-          />
-          <we-text fontSize="200" color={assistant.heard() ? 'text' : 'text-muted'}>
-            {assistant.heard() || (assistant.listening() === 'starting' ? 'Starting the mic…' : 'Listening…')}
-          </we-text>
-        </Row>
-      </Show>
-    </>
-  );
-
   const problemLines = () => (
     <>
       <Show when={assistant.listenError()}>
@@ -309,145 +286,61 @@ export function AssistantPanel(props: { centred?: boolean }) {
           : '');
 
   return (
-    <Show
-      when={props.centred}
-      fallback={
-        <Column width="100%" height="100%" bg="surface" data-testid="assistant-panel">
-          <Row ax="between" ay="center" gap="200" px="300" py="200" flexShrink="0">
-            <Row ay="center" gap="200" minWidth="0">
-              <we-icon name="magic-wand" size="sm" color="accent-text" />
-              <we-text fontSize="300" fontWeight="600" truncate>
-                Assistant
-              </we-text>
-            </Row>
-            <Row ay="center" gap="100">
-              <Show when={messages().length > 0}>
-                <we-tooltip content="Start the conversation over" placement="bottom">
-                  <we-button variant="bare" size="sm" aria-label="Start over" onClick={() => void startOver()}>
-                    <we-icon name="arrow-counter-clockwise" size="sm" />
-                  </we-button>
-                </we-tooltip>
-              </Show>
-            </Row>
-          </Row>
-
-          <Column flex="1" minHeight="0" overflowY="auto" p="300" gap="300">
-            <Show when={!assistant.assistantAvailable()}>
-              <we-text fontSize="200" color="text-muted">
-                The assistant needs a language model, and this node has none that can hold a conversation. One can be
-                added in the app's settings.
-              </we-text>
-            </Show>
-            <Show when={messages().length === 0 && assistant.assistantAvailable()}>
-              <Column ax="center" ay="center" gap="300" flex="1" p="400">
-                <we-text prop:fontSize={props.centred ? '600' : '400'} fontWeight="600" textAlign="center">
-                  {assistant.assistantCentred() ? FIRST_QUESTION : LATER_QUESTION}
-                </we-text>
-                <we-text fontSize="200" color="text-muted" textAlign="center">
-                  Say it in your own words. It builds as you talk, and you see each step.
-                </we-text>
-              </Column>
-            </Show>
-            {messageList()}
-            <div ref={end} style={{ 'scroll-margin-block-end': 'var(--we-space-300, 12px)' }} />
-          </Column>
-
-          {confirmCard()}
-          {choicesCard()}
-          {heardRow()}
-          {problemLines()}
-          <Show when={assistant.assistantAvailable()}>
-            <Row px="300" py="300" gap="200" ay="center" flexShrink="0">
-              <we-input
-                data-testid="assistant-input"
-                style={{ flex: '1' }}
-                value={draft()}
-                placeholder={messages().length ? 'Ask for a change…' : 'Describe what it’s for…'}
-                on:input={(e: CustomEvent<string>) => setDraft(e.detail)}
-                on:keydown={(e: CustomEvent<{ key: string; isComposing?: boolean }>) => {
-                  if (e.detail?.key === 'Enter' && !e.detail.isComposing && !running()) void send();
-                }}
-              />
-              <Show when={assistant.canListen()}>
-                <we-tooltip
-                  content={assistant.listening() === 'off' ? 'Talk instead of typing' : 'Stop listening'}
-                  placement="top"
-                >
-                  <we-button
-                    size="sm"
-                    variant={assistant.listening() === 'off' ? 'ghost' : 'soft'}
-                    aria-label={assistant.listening() === 'off' ? 'Talk' : 'Stop listening'}
-                    aria-pressed={assistant.listening() !== 'off'}
-                    data-testid="assistant-mic"
-                    disabled={assistant.listening() === 'starting'}
-                    onClick={() =>
-                      void (assistant.listening() === 'off' ? assistant.startListening() : assistant.stopListening())
-                    }
-                  >
-                    <we-icon name={assistant.listening() === 'off' ? 'microphone' : 'microphone-slash'} size="sm" />
-                  </we-button>
-                </we-tooltip>
-              </Show>
-              <Show
-                when={running()}
-                fallback={
-                  <we-button size="sm" aria-label="Send" onClick={() => void send()} disabled={draft().trim() === ''}>
-                    <we-icon name="paper-plane-tilt" size="sm" />
-                  </we-button>
-                }
-              >
-                <we-button
-                  size="sm"
-                  variant="soft"
-                  aria-label="Stop"
-                  onClick={() => {
-                    const current = ref();
-                    if (current) void port.cancel(current);
-                  }}
-                >
-                  <we-icon name="stop" size="sm" />
-                </we-button>
-              </Show>
-            </Row>
-          </Show>
-        </Column>
-      }
-    >
-      {/*
-        Centred: no card and no title bar, just the question and the field to answer it in, over a
-        field that moves with the pointer and carries waves while the assistant thinks. The space is
-        empty, so there is nothing for a card to separate it from.
-      */}
+    /*
+      No card and no title bar: the space's top, then the question and the field to answer it in, over
+      a field that moves with the pointer and carries waves while the assistant thinks. Over the whole
+      of a new space, where there is nothing for a card to separate it from, and the same in its
+      panel, which is that screen moved aside.
+    */
+    <Column position="relative" width="100%" height="100%" bg="page" data-testid="assistant-panel">
+      <Column position="absolute" top="0" left="0" width="100%" height="100%">
+        <we-network-field pulse={running()} flex="1" data-testid="assistant-field" />
+      </Column>
+      <Row
+        position="relative"
+        ay="center"
+        gap="200"
+        pl="400"
+        // Over the whole space, the chrome rail floats over its right edge; in the panel, beside it.
+        pr={props.centred ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '400'}
+        py="300"
+        flexShrink="0"
+        pointerEvents="auto"
+        data-testid="assistant-top"
+      >
+        <Row flex="1" minWidth="0">
+          {props.children}
+        </Row>
+      </Row>
       <Column
         position="relative"
-        width="100%"
-        height="100%"
+        flex="1"
+        minHeight="0"
         ax="center"
         ay="center"
-        p="400"
-        data-testid="assistant-panel"
+        px={props.centred ? '400' : '300'}
+        pb="400"
       >
-        <Column position="absolute" top="0" left="0" width="100%" height="100%">
-          <we-network-field pulse={running()} flex="1" data-testid="assistant-field" />
-        </Column>
         <Column
-          position="relative"
           width="100%"
           maxWidth="560px"
+          // In the panel a running conversation takes the height there is; in the middle, it sits
+          // centred under the question with room around it.
+          height={!props.centred && messages().length > 0 ? '100%' : undefined}
           maxHeight="100%"
           ax="center"
-          gap="400"
+          gap={props.centred ? '400' : '300'}
           pointerEvents="auto"
         >
-          <Row width="100%" ax="end" gap="100">
-            <Show when={messages().length > 0}>
+          <Show when={messages().length > 0}>
+            <Row width="100%" ax="end" gap="100" flexShrink="0">
               <we-tooltip content="Start the conversation over" placement="bottom">
                 <we-button variant="bare" size="sm" aria-label="Start over" onClick={() => void startOver()}>
                   <we-icon name="arrow-counter-clockwise" size="sm" />
                 </we-button>
               </we-tooltip>
-            </Show>
-          </Row>
+            </Row>
+          </Show>
           <Show when={!assistant.assistantAvailable()}>
             <we-text fontSize="200" color="text-muted" textAlign="center">
               The assistant needs a language model, and this node has none that can hold a conversation. One can be
@@ -455,14 +348,16 @@ export function AssistantPanel(props: { centred?: boolean }) {
             </we-text>
           </Show>
           <Show when={messages().length === 0 && assistant.assistantAvailable()}>
-            <we-text fontSize="600" fontWeight="600" textAlign="center">
+            <we-text prop:fontSize={props.centred ? '600' : '500'} fontWeight="600" textAlign="center">
               {assistant.assistantCentred() ? FIRST_QUESTION : LATER_QUESTION}
             </we-text>
           </Show>
           <Show when={messages().length > 0}>
             <Column
               width="100%"
-              maxHeight="50vh"
+              maxHeight={props.centred ? '50vh' : undefined}
+              flex={props.centred ? undefined : '1'}
+              minHeight="0"
               overflowY="auto"
               gap="300"
               p="300"
@@ -489,6 +384,7 @@ export function AssistantPanel(props: { centred?: boolean }) {
               r="pill"
               bg="surface"
               shadow="200"
+              flexShrink="0"
               border={`1px solid ${tokenVar('color', 'border')}`}
               focusProps={{ border: '1px solid var(--we-ring-color)' }}
             >
@@ -560,7 +456,7 @@ export function AssistantPanel(props: { centred?: boolean }) {
               </Show>
             </Row>
           </Show>
-          <Row ay="center" gap="200" minHeight="20px" data-testid="assistant-heard">
+          <Row ay="center" gap="200" minHeight="20px" flexShrink="0" data-testid="assistant-heard">
             <Show when={assistant.listening() !== 'off'}>
               <div
                 aria-hidden="true"
@@ -583,19 +479,20 @@ export function AssistantPanel(props: { centred?: boolean }) {
           {problemLines()}
         </Column>
       </Column>
-    </Show>
+    </Column>
   );
 }
 
 /**
- * The assistant in the middle of a new space, over the whole of it: the question, the field to answer
- * in, and the moving field behind them. Everything around it stays usable — people, the call, the
- * settings — so only the question and the field take the pointer.
+ * The assistant over the whole of a new space: what it is given to draw (the panel, and the space's
+ * top in it), filling the space's area. The space's area rather than the window: the host draws this
+ * over the template and under the app's own pages, so settings open over it as over any space.
  *
- * When the space has a layout of its own and the assistant docks, this fades rather than vanishing,
- * so the moment reads as the conversation moving aside for what it built.
+ * When the space has a layout of its own and the assistant docks, this does not vanish: it closes
+ * from its left edge toward the panel opening at the right, while the space's area narrows to make
+ * room, so the moment reads as the whole screen moving into the panel beside what it built.
  */
-export function AssistantCentred() {
+export function AssistantCentred(props: { children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
   const [shown, setShown] = createSignal(assistant.assistantCentred());
   const [leaving, setLeaving] = createSignal(false);
@@ -617,28 +514,28 @@ export function AssistantCentred() {
   );
   return (
     <Show when={shown()}>
-      {/* `inert` while it fades, so nothing on its way out takes a click meant for the space. */}
+      {/* `inert` while it goes, so nothing on its way out takes a click meant for the space. */}
       <div ref={(el) => createEffect(() => el.toggleAttribute('inert', leaving()))} style={{ display: 'contents' }}>
         <Column
-          position="fixed"
+          position="absolute"
           top="0"
           left="0"
-          width="100vw"
-          height="100vh"
-          pointerEvents="none"
-          zIndex="20"
+          width="100%"
+          height="100%"
           opacity={leaving() ? 0 : 1}
-          transition={`opacity ${LEAVE_MS}ms ease`}
+          transition={`clip-path ${LEAVE_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${LEAVE_MS}ms ease-in`}
+          // No design-system prop for a clip: it is what makes the screen close toward the panel.
+          styles={{ 'clip-path': leaving() ? 'inset(0 0 0 100%)' : 'inset(0 0 0 0)' }}
           data-testid="assistant-centred"
         >
-          <AssistantPanel centred />
+          {props.children}
         </Column>
       </div>
     </Show>
   );
 }
 
-/** How long the centred assistant takes to fade once it docks. */
-const LEAVE_MS = 900;
+/** How long the assistant over the whole space takes to close into its panel. */
+const LEAVE_MS = 500;
 
 export default AssistantPanel;
