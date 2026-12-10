@@ -135,11 +135,12 @@ const hintEntityRow: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      // Shrinks before the button does: a narrow panel elides the name rather than break it mid-word.
+      props: { gap: '200', ay: 'center', flex: '1 1 auto', minWidth: '0' },
       children: [
         { type: 'we-icon', props: { name: 'package', color: 'text-muted' } },
-        { type: 'we-text', children: [{ $: 'entity.entity' }] },
-        { type: 'we-badge', props: { size: 'xs' }, children: ['Built-in'] },
+        // No "Built-in" badge: the list's heading says it, and the name needs the width.
+        { type: 'we-text', props: { truncate: true, minWidth: '0' }, children: [{ $: 'entity.entity' }] },
       ],
     },
     {
