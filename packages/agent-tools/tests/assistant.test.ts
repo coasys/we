@@ -73,10 +73,9 @@ describe('flows and rules', () => {
         read: () => Promise.resolve({ policy: { format: 1, permissions: [] }, sentences: [], roles: [] }),
         update: () => Promise.resolve(),
       },
-      setup: true,
     }).flatMap((t) => t.tools);
 
-  it('are offered to someone who administers the space, and the rules still ask while it is set up', () => {
+  it('are offered to someone who administers the space, and the rules still ask', () => {
     const tools = offered(all);
     expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['flow_save', 'policy_update']));
     expect(tools.find((t) => t.name === 'flow_save')?.confirm).toBeUndefined();
