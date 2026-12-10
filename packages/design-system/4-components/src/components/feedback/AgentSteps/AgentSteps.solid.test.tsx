@@ -62,10 +62,16 @@ describe('the steps disclosure', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('shows one step as it is, with no count to unfold', () => {
+  it('shows the one step a running reply has taken, with no count to unfold', () => {
     mount([{ tool: 'instance_query', outcome: 'running' }], true);
     expect(host!.querySelector('we-button')).toBeNull();
     expect(host!.querySelectorAll('we-text')).toHaveLength(1);
+  });
+
+  it('folds steps the reply has moved on from to their count, even one', () => {
+    mount([{ tool: 'instance_query', outcome: 'ok' }], false);
+    const texts = [...host!.querySelectorAll('we-text')];
+    expect(texts.map((t) => t.textContent)).toEqual(['1 step']);
   });
 });
 
@@ -84,5 +90,19 @@ describe('a running reply', () => {
     // The count, then only the step that is running.
     expect(texts).toHaveLength(2);
     expect(texts[1]!.hasAttribute('shine') || (texts[1] as unknown as { shine?: boolean }).shine).toBeTruthy();
+  });
+
+  // A call takes a fraction of a second and the thinking after it ten: the light stays on the latest.
+  it('keeps the latest lit while the reply thinks after it', () => {
+    mount(
+      [
+        { tool: 'instance_query', outcome: 'ok' },
+        { tool: 'instance_create', outcome: 'ok' },
+      ],
+      true,
+    );
+    const lit = [...host!.querySelectorAll('we-text')].filter((t) => (t as unknown as { shine?: boolean }).shine);
+    expect(lit.map((t) => t.textContent)).toHaveLength(1);
+    expect(lit[0]!.textContent).toContain('Created a record');
   });
 });

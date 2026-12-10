@@ -186,7 +186,7 @@ const styles = css`
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: we-text-shine 1.8s linear infinite;
+    animation: we-text-shine 2.8s linear infinite;
   }
 
   @keyframes we-text-shine {
