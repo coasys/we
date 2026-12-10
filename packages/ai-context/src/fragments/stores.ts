@@ -1105,7 +1105,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {
       assistantOpen: "boolean — the space's assistant is open. A template reads it as shell.assistantOpen",
       assistantCentred:
-        'boolean — the assistant stands in the middle of the screen: the space is new and nothing has been built. It moves to an edge once something is',
+        'boolean — the assistant covers the whole space: the space is new and nothing has been built. It moves into a panel at the right edge once something is',
       assistantAvailable: 'boolean — the node has a language model the assistant can hold a conversation through',
     },
     actions: {

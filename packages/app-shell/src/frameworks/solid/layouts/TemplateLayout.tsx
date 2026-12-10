@@ -25,6 +25,7 @@ import { createLeaveGuards } from '@shared/leaveGuards';
 import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
+import { slotRegistry, SPACE_COVER_ANCHOR } from '@shared/registries/slotRegistry';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
 import {
   buildTemplateBag,
@@ -61,7 +62,7 @@ import { lazy } from 'solid-js';
 const EditorOverlay = lazy(() => import('@we/editor').then((m) => ({ default: m.EditorOverlay })));
 import { createSurface, RenderSchema } from '@we/schema-solid';
 import type { ParentProps } from 'solid-js';
-import { createEffect, createMemo, onCleanup, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, For, onCleanup, Show, untrack } from 'solid-js';
 
 import { useStore } from '../stores/useStore';
 import { buildRoutes, RouteSurface } from '../utils/buildRoutes';
@@ -656,6 +657,32 @@ export function TemplateLayout(
             </Show>
           </TemplateBoundary>
         </Column>
+
+        {/*
+          What the host draws over the space (`SPACE_COVER_ANCHOR`): the new space's assistant. In
+          the space's area rather than the window, above the template and below the shell overlay
+          further down, so settings, a profile or the marketplace open over it exactly as they open
+          over the space, and an app on screen in the space's place hides it with the template. Not
+          while the gate stands in for the template: there is no space here to be over.
+
+          Takes no pointer itself; what is drawn here takes it where it needs it.
+        */}
+        <Show when={!props.gate}>
+          <Column
+            position="absolute"
+            top="0"
+            left="0"
+            width="100%"
+            height="100%"
+            zIndex={2}
+            pointerEvents="none"
+            visibility={stores.appStore.activeAppId() ? 'hidden' : 'visible'}
+          >
+            <For each={untrack(() => slotRegistry.nodesFor(SPACE_COVER_ANCHOR))}>
+              {(node) => <RenderSchema node={node} stores={props.chromeStores} registry={chromeComponentRegistry} />}
+            </For>
+          </Column>
+        </Show>
 
         {/* The visual editor's annotations. Portalled to a layer of its own above the panels, since
             the template draws inside panels as well as here — see EditorOverlay. Fetched with the

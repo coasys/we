@@ -50,7 +50,8 @@ import type { ModuleStore } from './store';
  * routes while the space cannot be drawn (`core:spaceGate`). Nothing contributed there is drawn but
  * that one entry.
  */
-export type CoreSlotAnchor = 'overlay' | 'dock-left' | 'dock-right' | 'dock-bottom' | 'banner' | 'space-route';
+export type CoreSlotAnchor =
+  'overlay' | 'dock-left' | 'dock-right' | 'dock-bottom' | 'banner' | 'space-route' | 'space-cover';
 
 /**
  * Whose decision a module is, and therefore where its data lives and where its chrome appears.

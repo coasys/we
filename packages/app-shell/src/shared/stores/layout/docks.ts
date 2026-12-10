@@ -1173,7 +1173,20 @@ export function createLayoutDocks(deps: {
         edges: appEdgeFrames(),
         requests: dockRequests().map((request) => ({ ...request, placement: placementOf(request) })),
         laneFrames: laneFrames(),
-        declared: Object.fromEntries(Object.entries(declarationFor()).map(([id, declared]) => [id, declared.frame])),
+        // The host's own default for a panel of its own first, so a template's declaration overrides it.
+        declared: {
+          ...Object.fromEntries(
+            dockRegistry
+              .ordered()
+              .filter((entry) => entry.frame)
+              .map((entry) => [entry.id, entry.frame]),
+          ),
+          ...Object.fromEntries(
+            Object.entries(declarationFor())
+              .filter(([, declared]) => declared.frame)
+              .map(([id, declared]) => [id, declared.frame]),
+          ),
+        },
       }),
     ),
     panelsHidden: panelsHiddenByUser,
