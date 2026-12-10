@@ -57,6 +57,8 @@ export function startRoute(fixture: Fixture): string {
 interface PreviewFlow {
   definition: WorkflowDefinition;
   runs: { record: string; at: string }[];
+  /** TEST-ONLY: a CSS colour per state name; flow definitions carry none. */
+  stateColors?: Record<string, string>;
 }
 
 export const inMemoryConnector: BackendConnector = {
@@ -118,6 +120,10 @@ export const inMemoryConnector: BackendConnector = {
     // Flow runs the fixture asks for (`previewFlows`): the in-memory port can hold a run, the fixture
     // format has no place for one, so the preview reads them off the raw JSON. Cards show them as rows.
     const flows = (fixture as unknown as { previewFlows?: PreviewFlow[] }).previewFlows ?? [];
+    (window as unknown as Record<string, unknown>).__previewStateColors = Object.assign(
+      {},
+      ...flows.map((flow) => flow.stateColors ?? {}),
+    );
     for (const flow of flows) {
       await ports.workflows.install(dataset.handle, flow.definition);
       for (const run of flow.runs)

@@ -36442,6 +36442,7 @@
         ],
         "hint": "A card is drafted, reviewed and signed off"
       },
+      "stateColors": { "Draft": "#9ca3af", "In_review": "#f59e0b", "Done": "#22c55e" },
       "runs": [
         {
           "record": "card-budget",

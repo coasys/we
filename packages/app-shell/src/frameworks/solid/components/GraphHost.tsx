@@ -186,6 +186,8 @@ function RecordCard(props: { node: GraphNode }) {
   const spaceStore = useStore('spaceStore');
   const workflowStore = useStore('workflowStore');
 
+  const previewStateColor = (slug: string) =>
+    ((window as unknown as { __previewStateColors?: Record<string, string> }).__previewStateColors ?? {})[slug] ?? '';
   // TEST-ONLY wiring (combined preview, not for merge): #653's flow rows fed from the workflow store.
   const flowInput = createMemo(() => {
     const id = parseAddress(props.node.id)?.id;
@@ -195,7 +197,9 @@ function RecordCard(props: { node: GraphNode }) {
       flows: chips.map((chip) => ({
         flow: chip.workflow,
         name: chip.label,
-        states: chip.state ? [{ slug: chip.state, name: chip.stateLabel || chip.state, fill: '' }] : [],
+        states: chip.state
+          ? [{ slug: chip.state, name: chip.stateLabel || chip.state, fill: previewStateColor(chip.state) }]
+          : [],
       })),
     };
   });
