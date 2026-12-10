@@ -14,9 +14,11 @@
  * In the field, a mic: what is said shows under it as it is heard, and goes after a pause.
  */
 import { allMarks, currentPointer, liveView, onLiveViewChanged } from '@shared/liveView';
+import type { Choice } from '@we/agent-tools';
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
 import { AgentSteps, Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
+import type { SchemaNode } from '@we/schema-shared';
 import type { JSX } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -25,6 +27,7 @@ import type { LayoutEditing } from '../../../../shared/assistant/screenActions';
 import { useStore } from '../../stores/useStore';
 import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
 import { CursorTrails, type TrailMark } from '../CursorTrails';
+import { TemplatePreview } from '../TemplatePreview';
 
 /*
   The hand-over from the centred assistant to its panel, shared by the two places one body is drawn.
@@ -104,6 +107,7 @@ const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
+  const templateStore = useStore('templateStore');
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
@@ -320,12 +324,35 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
     </>
   );
 
+  /*
+    What a card draws above its words: a layout as it would look, or the page as it is in a theme. A
+    card with neither is words on a button.
+  */
+  const pictureOf = (choice: Choice): Picture | undefined => {
+    if (choice.layout) return { template: choice.layout.template, node: choice.layout.node };
+    const page = choice.theme ? pageOf(templateStore.currentTemplate) : undefined;
+    return page && choice.theme
+      ? { template: templateStore.currentTemplate, node: page, theme: choice.theme }
+      : undefined;
+  };
+
   const choicesCard = () => (
     <>
       {/* Options the running reply waits on: hovering one shows it, a press picks it. */}
       <Show when={assistant.pendingChoice()}>
         {(offer) => (
-          <Column gap="200" p="300" m="300" r="400" bg="surface-raised" flexShrink="0" data-testid="assistant-choices">
+          <Column
+            gap="200"
+            p="300"
+            my="300"
+            r="400"
+            bg="surface-raised"
+            flexShrink="0"
+            // As wide as the conversation: cards of short words would otherwise shrink round them,
+            // and a drawing in a narrow card is too small to read.
+            width="100%"
+            data-testid="assistant-choices"
+          >
             <we-text fontSize="200" fontWeight="600">
               {offer().question}
             </we-text>
@@ -339,27 +366,24 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
                     onFocusIn={() => assistant.previewChoice(index())}
                     onFocusOut={() => assistant.previewChoice(null)}
                   >
-                    <we-button
-                      variant="soft"
-                      data-testid="assistant-choice"
-                      onClick={() => assistant.pickChoice(index())}
+                    <Show
+                      when={pictureOf(choice)}
+                      fallback={
+                        <we-button
+                          variant="soft"
+                          data-testid="assistant-choice"
+                          onClick={() => assistant.pickChoice(index())}
+                        >
+                          <ChoiceWords choice={choice} />
+                        </we-button>
+                      }
                     >
-                      <Column gap="100" ax="start" py="100" width="100%">
-                        <Row gap="200" ay="center">
-                          <Show when={choice.theme}>
-                            <we-icon name="palette" size="sm" />
-                          </Show>
-                          <we-text fontSize="200" fontWeight="600">
-                            {choice.label}
-                          </we-text>
-                        </Row>
-                        <Show when={choice.description}>
-                          <we-text fontSize="100" color="text-muted" textAlign="left">
-                            {choice.description}
-                          </we-text>
-                        </Show>
-                      </Column>
-                    </we-button>
+                      {(picture) => (
+                        <PictureCard picture={picture()} onPick={() => assistant.pickChoice(index())}>
+                          <ChoiceWords choice={choice} />
+                        </PictureCard>
+                      )}
+                    </Show>
                   </div>
                 )}
               </For>
@@ -854,5 +878,78 @@ function LayoutSwitch(props: { layout: LayoutEditing }) {
         </we-button>
       </we-tooltip>
     </Row>
+  );
+}
+
+/** What a picture card draws: a node of a template, in a theme or the one on screen. */
+interface Picture {
+  template: SchemaNode;
+  node: string;
+  theme?: string;
+}
+
+/** The page a theme card draws: the template's first route, which is what a space opens on. */
+function pageOf(template: SchemaNode): string | undefined {
+  const routes = (template as { routes?: { id?: string }[] }).routes;
+  return routes?.[0]?.id;
+}
+
+/** A card's label and sentence, with a palette beside a theme's. */
+function ChoiceWords(props: { choice: Choice }) {
+  return (
+    <Column gap="100" ax="start" py="100" width="100%">
+      <Row gap="200" ay="center">
+        <Show when={props.choice.theme}>
+          <we-icon name="palette" size="sm" />
+        </Show>
+        <we-text fontSize="200" fontWeight="600">
+          {props.choice.label}
+        </we-text>
+      </Row>
+      <Show when={props.choice.description}>
+        <we-text fontSize="100" color="text-muted" textAlign="left">
+          {props.choice.description}
+        </we-text>
+      </Show>
+    </Column>
+  );
+}
+
+/**
+ * A card that shows what it is: the drawing on the page's ground, its words under it. Pressed like a
+ * button, by pointer or key; the drawing itself is inert, so the card is the one control.
+ */
+function PictureCard(props: { picture: Picture; onPick: () => void; children: JSX.Element }) {
+  const [hover, setHover] = createSignal(false);
+  return (
+    <Column
+      role="button"
+      tabIndex={0}
+      data-testid="assistant-choice"
+      gap="100"
+      p="200"
+      r="400"
+      cursor="pointer"
+      bg={hover() ? 'surface-raised' : 'surface'}
+      border={`1px solid ${tokenVar('color', hover() ? 'border-strong' : 'border')}`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={() => props.onPick()}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        props.onPick();
+      }}
+    >
+      <Column width="100%" bg="page" r="300" overflow="hidden" border={`1px solid ${tokenVar('color', 'border')}`}>
+        <TemplatePreview
+          template={props.picture.template}
+          node={props.picture.node}
+          {...(props.picture.theme ? { theme: props.picture.theme } : {})}
+          maxHeight={160}
+        />
+      </Column>
+      <Column px="100">{props.children}</Column>
+    </Column>
   );
 }
