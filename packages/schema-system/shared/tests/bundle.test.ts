@@ -94,8 +94,42 @@ describe('reading a bundle', () => {
   });
 
   it('refuses a bundle with nothing to install', () => {
-    const { app: _app, templates: _templates, theme: _theme, display: _display, ...empty } = minimal();
+    const {
+      app: _app,
+      templates: _templates,
+      theme: _theme,
+      display: _display,
+      recordTypes: _types,
+      ...empty
+    } = minimal();
     expect(paths(empty)).toContain('');
+  });
+});
+
+describe('one thing kept from a space', () => {
+  const { app: _app, templates: _templates, theme: _theme, display: _display, recordTypes, ...bare } = minimal();
+
+  it('may be only a kind of record, or only a flow', () => {
+    expect(paths({ ...bare, recordTypes })).toEqual([]);
+    const flow = {
+      name: 'Review',
+      entities: ['Species'],
+      states: [{ name: 'new' }, { name: 'done' }],
+      transitions: [{ from: 'new', to: 'done', name: 'Finish' }],
+    };
+    expect(paths({ ...bare, workflows: [flow] })).toEqual([]);
+  });
+
+  it('may be only a space’s rules, which must be rules', () => {
+    const policy = {
+      format: 1,
+      permissions: [
+        { action: '*', by: ['member'] },
+        { action: 'Policy.edit', by: [{ role: 'admin' }] },
+      ],
+    };
+    expect(readBundle({ ...bare, policy }).problems).toEqual([]);
+    expect(paths({ ...bare, policy: 'everyone may do anything' })).toContain('policy');
   });
 });
 

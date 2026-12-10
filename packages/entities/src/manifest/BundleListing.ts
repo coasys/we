@@ -22,6 +22,11 @@ export const BundleListing: CoreEntityDef = {
       version: { type: 'number', predicate: 'we://version', default: 1 },
       /** The bundle's own id: what an install is recognised by, and an update matched with. */
       bundleId: { type: 'string', predicate: 'we://bundle_id', default: '' },
+      /**
+       * What the bundle brings, for a shelf to list it under: `''` for an app, or the one thing kept from
+       * a space — `recordType`, `workflow` or `policy` — when it brings only that.
+       */
+      kind: { type: 'string', predicate: 'we://bundle_kind', default: '' },
       /** The bundle file, as JSON — what `readBundle` reads when it is installed. */
       bundle: { type: 'string', predicate: 'we://bundle_file', format: 'file', default: null },
     },

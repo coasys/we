@@ -75,6 +75,7 @@ BundleListing extends WeNode:
   - slug: string [we://slug]
   - version: number = 1 [we://version]
   - bundleId: string [we://bundle_id]
+  - kind: string [we://bundle_kind]
   - bundle: string = null [we://bundle_file]
   Relations:
   - screenshots: HasMany → ImageBlock [we://screenshot]

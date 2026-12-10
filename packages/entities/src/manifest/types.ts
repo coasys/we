@@ -70,6 +70,7 @@ export interface BundleListingRecord extends WeNodeRecord {
   slug: string;
   version: number;
   bundleId: string;
+  kind: string;
   bundle: string | null;
   screenshots: string[];
   addScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
