@@ -122,9 +122,25 @@ export function CursorTrails(props: { marks: () => TrailMark[] }) {
     frame = showing ? requestAnimationFrame(tick) : 0;
   };
 
+  /** The canvas's size, in the layer's pixels, which a mark's percentages are turned into. */
+  const fit = () => {
+    const box = canvas.getBoundingClientRect();
+    const ratio = globalThis.devicePixelRatio || 1;
+    width = box.width;
+    height = box.height;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  };
+
   createEffect(() => {
     const marks = props.marks();
     if (reduced) return;
+    /*
+      Measured before the first aim, not only on mount. The layer is mounted when the first cursor
+      appears — the pointer coming into the space — and this effect runs before `onMount`, so a
+      width still 0 put that first point at the top left and drew a dash from there to the pointer.
+    */
+    if (!width || !height) fit();
     const now = performance.now();
     const present = new Set<string>();
     for (const mark of marks) {
@@ -150,14 +166,6 @@ export function CursorTrails(props: { marks: () => TrailMark[] }) {
   });
 
   onMount(() => {
-    const fit = () => {
-      const box = canvas.getBoundingClientRect();
-      const ratio = globalThis.devicePixelRatio || 1;
-      width = box.width;
-      height = box.height;
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-    };
     fit();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(fit);

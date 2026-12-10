@@ -7,9 +7,10 @@
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CursorTrails, type TrailMark } from '../src/frameworks/solid/components/CursorTrails';
+import * as network from '../src/frameworks/solid/components/trailNetwork';
 import {
   advance,
   aim,
@@ -22,7 +23,17 @@ import {
   nodesAt,
 } from '../src/frameworks/solid/components/trailNetwork';
 
-afterEach(cleanup);
+// The real model, watched: which points the layer aims a trail at.
+vi.mock('../src/frameworks/solid/components/trailNetwork', async (actual) => {
+  const real = await actual<typeof network>();
+  return { ...real, aim: vi.fn(real.aim) };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.mocked(network.aim).mockClear();
+});
 
 describe('the trail behind a cursor', () => {
   it('follows the cursor where it is drawn, part-way along its glide, not where it is going', () => {
@@ -87,5 +98,22 @@ describe('the trails layer', () => {
     setMarks([{ id: 'a', left: '40%', top: '10%', easeMs: 0, person: 'a' }]);
     setMarks([{ id: 'pin', left: '120px', top: '40px', easeMs: 0 }]);
     setMarks([]);
+  });
+
+  /*
+    The layer is mounted with its first cursor — the pointer coming into the space — so its first
+    point has to be in the layer's own pixels already, not at the top left of a layer not yet measured.
+  */
+  it('starts a trail where the pointer comes in, not at the top left', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 500,
+    } as DOMRect);
+    render(() => <CursorTrails marks={() => [{ id: 'me', left: '40%', top: '60%', easeMs: 0 }]} />);
+    expect(vi.mocked(network.aim).mock.calls.map(([, x, y]) => [x, y])).toEqual([[400, 300]]);
   });
 });
