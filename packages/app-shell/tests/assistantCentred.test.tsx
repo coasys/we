@@ -28,8 +28,8 @@ interface Trace {
   copyConversation: (id: string) => Promise<boolean>;
 }
 
-function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace } = {}) {
-  const [centred, setCentred] = createSignal(true);
+function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace; centred?: boolean } = {}) {
+  const [centred, setCentred] = createSignal(options.centred ?? true);
   const [listening, setListening] = createSignal<'off' | 'starting' | 'on'>('off');
   let followed: ((next: AgentConversationMessage[]) => void) | undefined;
   const assistantStore = {
@@ -59,8 +59,9 @@ function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace
     undoState: () => undefined,
     closeAssistant: vi.fn(),
   };
+  const datasetStore = { currentDataset: () => ({ id: 'space-1' }) };
   const view = render(() => (
-    <StoreRegistryContext.Provider value={{ assistantStore } as unknown as Partial<StoreRegistry>}>
+    <StoreRegistryContext.Provider value={{ assistantStore, datasetStore } as unknown as Partial<StoreRegistry>}>
       {where === 'centred' ? (
         <AssistantCentred>
           <AssistantPanel centred>{top()}</AssistantPanel>
@@ -147,16 +148,39 @@ describe('the centred assistant', () => {
     expect(getComputedStyle(shell()!).opacity).not.toBe('0');
   });
 
+  // Drawn over the window while it goes, so looked for in the document rather than where it was mounted.
+  const shell = () => document.querySelector('[data-testid="assistant-centred"]') as HTMLElement | null;
+
   it('closes into its panel when it docks, out of reach at once, and is gone after', async () => {
     vi.useFakeTimers();
-    const { container, setCentred } = mount();
-    const shell = () => container.querySelector('[data-testid="assistant-centred"]') as HTMLElement | null;
+    const { setCentred } = mount();
     expect(shell()).not.toBeNull();
     setCentred(false);
     // Still drawn, closing, and taking no input while it does.
     expect(shell()).not.toBeNull();
     expect(shell()!.closest('[inert]')).not.toBeNull();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(2000);
+    expect(shell()).toBeNull();
+  });
+
+  /*
+    The edit that ends a new space's centred assistant remounts the space's layout, the cover with it,
+    so the cover that leaves is a fresh one that has never been centred. It used to start hidden, and
+    the assistant vanished rather than moving into its panel.
+  */
+  it('still leaves from where it was when the layout is remounted under it', async () => {
+    vi.useFakeTimers();
+    const first = mount();
+    expect(shell()).not.toBeNull();
+    first.unmount();
+    expect(shell()).toBeNull();
+    mount('centred', { centred: false });
+    expect(shell()).not.toBeNull();
+    expect(shell()!.closest('[inert]')).not.toBeNull();
+    vi.advanceTimersByTime(2000);
+    expect(shell()).toBeNull();
+    // Gone for good: a later layout in the same space does not bring it back.
+    mount('centred', { centred: false });
     expect(shell()).toBeNull();
   });
 });

@@ -13,24 +13,99 @@
  * field, a question the reply is waiting on, or the options it has put in front of the person.
  * In the field, a mic: what is said shows under it as it is heard, and goes after a pause.
  */
+import { allMarks, currentPointer, liveView, onLiveViewChanged } from '@shared/liveView';
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
 import { AgentSteps, Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
 import type { JSX } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
+import { Portal } from 'solid-js/web';
 
 import { useStore } from '../../stores/useStore';
 import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
+import { CursorTrails, type TrailMark } from '../CursorTrails';
+
+/*
+  The hand-over from the centred assistant to its panel, shared by the two places one body is drawn.
+  While the cover moves it is laid out as the panel is (`moving`), so the two look alike where they
+  meet and are swapped by a short fade rather than a jump. `docked` is the panel's element, which the
+  cover measures to know how far to move: its box comes out of the dock lanes' layout, so it is read
+  rather than predicted.
+*/
+const [moving, setMoving] = createSignal(false);
+const [docked, setDocked] = createSignal<HTMLElement>();
+/**
+ * The last conversation each body showed, so a body mounted afresh — the cover remounted with the
+ * layout, the panel opening as the cover leaves — starts with it rather than empty for a moment.
+ */
+const lastSeen = new WeakMap<object, { ref: AgentConversationRef; messages: AgentConversationMessage[] }>();
+/*
+  The cover's box while it is up, and the space it is up in. Kept here rather than in the cover,
+  because the change that ends a new space's centred assistant — its template's first edit — also
+  remounts the space's whole layout, the cover with it: the cover that mounts next has to know it was
+  up, and where, to leave from there rather than not appear at all.
+*/
+let lastCover: { space: string; box: DOMRect } | undefined;
+
+/**
+ * The trail behind this agent's pointer over the panel, while the pointer is shared.
+ *
+ * The live layer draws it over the space's content, and only there: a point outside the content is
+ * not shared, since a peer has nothing at that place to see it against. Beside the space, the panel is
+ * where the pointer goes most, and the trail stopping at its edge read as a fault. So the panel draws
+ * the same trail for itself, from the pointer as it crosses it; nothing about it is shared.
+ *
+ * Whether the pointer is shared is the live module's, and all the host sees of it is whether this
+ * agent's own trail is among the marks. Gone while the pointer is over the content, sharing is off;
+ * gone because the pointer left the content, it is as it last was. (Sharing turned off while the
+ * pointer is over the panel leaves its trail here until the pointer crosses the content again.)
+ */
+function OwnTrail() {
+  const [registered, setRegistered] = createSignal(0);
+  onCleanup(onLiveViewChanged(() => setRegistered((n) => n + 1)));
+  const [shared, setShared] = createSignal(false);
+  createEffect(() => {
+    registered();
+    if (allMarks(liveView).some((mark) => mark.trailOnly)) setShared(true);
+    else if (currentPointer(liveView)) setShared(false);
+  });
+  const [at, setAt] = createSignal<TrailMark | null>(null);
+  let layer!: HTMLDivElement;
+  onMount(() => {
+    const onMove = (event: PointerEvent) => {
+      const box = layer.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width;
+      const y = (event.clientY - box.top) / box.height;
+      setAt(
+        x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { id: 'own', left: `${x * 100}%`, top: `${y * 100}%`, easeMs: 0 } : null,
+      );
+    };
+    document.addEventListener('pointermove', onMove, { capture: true, passive: true });
+    onCleanup(() => document.removeEventListener('pointermove', onMove, { capture: true }));
+  });
+  return (
+    <div
+      ref={layer}
+      aria-hidden="true"
+      style={{ position: 'absolute', inset: '0', 'pointer-events': 'none', 'z-index': '1' }}
+    >
+      <CursorTrails marks={() => (shared() && at() ? [at()!] : [])} />
+    </div>
+  );
+}
 
 const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefined);
 const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
+  /** Laid out over the whole space, unless it is on its way into the panel. */
+  const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
 
-  const [ref, setRef] = createSignal<AgentConversationRef | null>(null);
-  const [messages, setMessages] = createSignal<AgentConversationMessage[]>([]);
+  const seen = lastSeen.get(port);
+  const [ref, setRef] = createSignal<AgentConversationRef | null>(seen?.ref ?? null);
+  const [messages, setMessages] = createSignal<AgentConversationMessage[]>(seen?.messages ?? []);
   const [draft, setDraft] = createSignal('');
   const [failed, setFailed] = createSignal<string | null>(null);
   let stop: (() => void) | undefined;
@@ -43,6 +118,7 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
     setRef(next);
     stop = port.follow(next, (latest) => {
       setMessages(latest);
+      lastSeen.set(port, { ref: next, messages: latest });
       requestAnimationFrame(() => end?.scrollIntoView({ block: 'end' }));
     });
   }
@@ -320,7 +396,21 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
       of a new space, where there is nothing for a card to separate it from, and the same in its
       panel, which is that screen moved aside.
     */
-    <Column position="relative" width="100%" height="100%" bg="page" data-testid="assistant-panel">
+    <Column
+      ref={(el: HTMLElement) => {
+        if (props.centred) return;
+        setDocked(el);
+        onCleanup(() => docked() === el && setDocked(undefined));
+      }}
+      position="relative"
+      width="100%"
+      height="100%"
+      bg="page"
+      // Beside the template, a line where the two meet: the same ground otherwise, and without one the
+      // panel's edge only showed while the pointer was on its resize handle.
+      borderLeft={centred() ? undefined : `1px solid ${tokenVar('color', 'border')}`}
+      data-testid="assistant-panel"
+    >
       <Column position="absolute" top="0" left="0" width="100%" height="100%">
         <we-network-field pulse={running()} flex="1" data-testid="assistant-field" />
       </Column>
@@ -330,7 +420,7 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
         gap="200"
         pl="400"
         // Over the whole space, the chrome rail floats over its right edge; in the panel, beside it.
-        pr={props.centred ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '400'}
+        pr={centred() ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '400'}
         py="300"
         flexShrink="0"
         pointerEvents="auto"
@@ -346,7 +436,7 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
         minHeight="0"
         ax="center"
         ay="center"
-        px={props.centred ? '400' : '300'}
+        px={centred() ? '400' : '300'}
         pb="400"
       >
         <Column
@@ -354,10 +444,10 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
           maxWidth="560px"
           // In the panel a running conversation takes the height there is; in the middle, it sits
           // centred under the question with room around it.
-          height={!props.centred && messages().length > 0 ? '100%' : undefined}
+          height={!centred() && messages().length > 0 ? '100%' : undefined}
           maxHeight="100%"
           ax="center"
-          gap={props.centred ? '400' : '300'}
+          gap={centred() ? '400' : '300'}
           pointerEvents="auto"
         >
           <Show when={messages().length > 0}>
@@ -389,23 +479,26 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
             </we-text>
           </Show>
           <Show when={messages().length === 0 && assistant.assistantAvailable()}>
-            <we-text prop:fontSize={props.centred ? '600' : '500'} fontWeight="600" textAlign="center">
+            <we-text prop:fontSize={centred() ? '600' : '500'} fontWeight="600" textAlign="center">
               {assistant.openingQuestion()}
             </we-text>
           </Show>
           <Show when={messages().length > 0}>
             <Column
               width="100%"
-              maxHeight={props.centred ? '50vh' : undefined}
-              flex={props.centred ? undefined : '1'}
+              // A limit in both, so moving into the panel grows the conversation rather than jumping it.
+              maxHeight={centred() ? '50vh' : '100%'}
+              transition={`max-height ${SLIDE_MS}ms ${SLIDE_EASE}`}
+              flex={centred() ? undefined : '1'}
               minHeight="0"
               overflowY="auto"
               gap="300"
               p="300"
               r="500"
-              bg="surface"
+              bg={GLASS_BG}
               shadow="200"
               border={`1px solid ${tokenVar('color', 'border')}`}
+              styles={GLASS_BLUR}
             >
               {messageList()}
               <div ref={end} style={{ 'scroll-margin-block-end': 'var(--we-space-300, 12px)' }} />
@@ -423,10 +516,11 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
               pr="100"
               py="100"
               r="pill"
-              bg="surface"
+              bg={GLASS_BG}
               shadow="200"
               flexShrink="0"
               border={`1px solid ${tokenVar('color', 'border')}`}
+              styles={GLASS_BLUR}
               focusProps={{ border: '1px solid var(--we-ring-color)' }}
             >
               <we-input
@@ -520,6 +614,9 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
           {problemLines()}
         </Column>
       </Column>
+      <Show when={!props.centred}>
+        <OwnTrail />
+      </Show>
     </Column>
   );
 }
@@ -529,54 +626,167 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
  * top in it), filling the space's area. The space's area rather than the window: the host draws this
  * over the template and under the app's own pages, so settings open over it as over any space.
  *
- * When the space has a layout of its own and the assistant docks, this does not vanish: it closes
- * from its left edge toward the panel opening at the right, while the space's area narrows to make
- * room, so the moment reads as the whole screen moving into the panel beside what it built.
+ * When the space has a layout of its own and the assistant docks, this does not vanish. It stays
+ * where it is, held to the window while the space's area narrows under it, and its left edge slides
+ * across to where the panel stands, laid out as the panel is on the way. What it leaves behind is
+ * blank, so the template is not seen squeezed beside a wide assistant; once the edge arrives the
+ * panel fades in over it, and the blank fades to show the template at its own width.
  */
 export function AssistantCentred(props: { children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
-  const [shown, setShown] = createSignal(assistant.assistantCentred());
-  const [leaving, setLeaving] = createSignal(false);
+  const datasetStore = useStore('datasetStore');
+  const space = () => datasetStore.currentDataset()?.id ?? '';
+  // Up if the space is new, or if it was up a moment ago in this space and the layout was remounted
+  // under it (see `lastCover`).
+  const wasUp = !assistant.assistantCentred() && !!lastCover && lastCover.space === space();
+  const [shown, setShown] = createSignal(assistant.assistantCentred() || wasUp);
+  if (wasUp) setMoving(true);
+  /** While it goes: the box it is held at, the width its panel narrows to, and whether it has arrived. */
+  const [leaving, setLeaving] = createSignal<{ box: DOMRect; width: string; arrived: boolean } | null>(null);
+  let cover: HTMLElement | undefined;
+  // Where it stands while it is up, for a cover remounted on the way out (`lastCover`).
+  const remember = () => {
+    if (cover && assistant.assistantCentred()) lastCover = { space: space(), box: cover.getBoundingClientRect() };
+  };
+  onMount(() => {
+    if (!cover) return;
+    remember();
+    const watching = new ResizeObserver(remember);
+    watching.observe(cover);
+    onCleanup(() => watching.disconnect());
+  });
+
   createEffect(
     on(assistant.assistantCentred, (centred) => {
       if (centred) {
-        setLeaving(false);
+        remember();
+        setLeaving(null);
+        setMoving(false);
         setShown(true);
         return;
       }
-      if (!shown()) return;
-      setLeaving(true);
-      const done = setTimeout(() => {
-        setShown(false);
-        setLeaving(false);
-      }, LEAVE_MS);
-      onCleanup(() => clearTimeout(done));
+      if (!shown() || !cover) return;
+      const box = lastCover?.space === space() ? lastCover.box : cover.getBoundingClientRect();
+      lastCover = undefined;
+      setLeaving({ box, width: '100%', arrived: false });
+      setMoving(true);
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      // Two frames: one for the panel to open, one for its lane to lay it out.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          const panel = docked()?.getBoundingClientRect();
+          // No panel to move into (it was closed as the space stopped being new): close to the right.
+          const width = panel && panel.width > 0 ? `${Math.max(0, box.right - panel.left)}px` : '0px';
+          setLeaving({ box, width, arrived: false });
+          timers.push(
+            setTimeout(() => {
+              setLeaving({ box, width, arrived: true });
+              timers.push(
+                setTimeout(() => {
+                  setShown(false);
+                  setLeaving(null);
+                  setMoving(false);
+                }, ARRIVE_MS),
+              );
+            }, SLIDE_MS),
+          );
+        });
+      });
+      onCleanup(() => {
+        cancelAnimationFrame(frame);
+        timers.forEach(clearTimeout);
+      });
     }),
   );
+
   return (
     <Show when={shown()}>
-      {/* `inert` while it goes, so nothing on its way out takes a click meant for the space. */}
-      <div ref={(el) => createEffect(() => el.toggleAttribute('inert', leaving()))} style={{ display: 'contents' }}>
-        <Column
-          position="absolute"
-          top="0"
-          left="0"
-          width="100%"
-          height="100%"
-          opacity={leaving() ? 0 : 1}
-          transition={`clip-path ${LEAVE_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${LEAVE_MS}ms ease-in`}
-          // No design-system prop for a clip: it is what makes the screen close toward the panel.
-          styles={{ 'clip-path': leaving() ? 'inset(0 0 0 100%)' : 'inset(0 0 0 0)' }}
-          data-testid="assistant-centred"
-        >
-          {props.children}
-        </Column>
-      </div>
+      <Show
+        when={leaving()}
+        fallback={
+          <Column
+            ref={(el: HTMLElement) => (cover = el)}
+            position="absolute"
+            top="0"
+            left="0"
+            width="100%"
+            height="100%"
+            data-testid="assistant-centred"
+          >
+            {props.children}
+          </Column>
+        }
+      >
+        {(going) => (
+          /*
+            On its way out it is drawn over the window rather than in the space's area: the panel it
+            is moving into opens in the dock lanes, which stand above the space, and the move has to
+            be seen over them. Held where it stood, while the space's area narrows beneath it. `inert`,
+            so nothing on its way out takes a click meant for the space.
+          */
+          <Portal mount={document.body}>
+            <div ref={(el) => el.setAttribute('inert', '')} style={{ display: 'contents' }}>
+              <Column
+                position="fixed"
+                top={`${going().box.top}px`}
+                left={`${going().box.left}px`}
+                width={`${going().box.width}px`}
+                height={`${going().box.height}px`}
+                zIndex={LEAVING_LAYER}
+                pointerEvents="none"
+                data-testid="assistant-centred"
+              >
+                {/* What it leaves behind: blank, fading to the template once the panel is in place. */}
+                <Column
+                  position="absolute"
+                  top="0"
+                  left="0"
+                  width="100%"
+                  height="100%"
+                  bg="page"
+                  opacity={going().arrived ? 0 : 1}
+                  transition={`opacity ${ARRIVE_MS}ms ease`}
+                />
+                {/* Its right edge stays put and its left slides across to the panel's, then it fades
+                    to the panel itself, open beneath it and showing the same. */}
+                <Column
+                  position="absolute"
+                  top="0"
+                  right="0"
+                  height="100%"
+                  width={going().width}
+                  overflow="hidden"
+                  opacity={going().arrived ? 0 : 1}
+                  transition={`width ${SLIDE_MS}ms ${SLIDE_EASE}, opacity ${ARRIVE_MS}ms ease`}
+                >
+                  {props.children}
+                </Column>
+              </Column>
+            </div>
+          </Portal>
+        )}
+      </Show>
     </Show>
   );
 }
 
-/** How long the assistant over the whole space takes to close into its panel. */
-const LEAVE_MS = 500;
+/*
+  The conversation and the field are glass over the moving field behind them, so its lines show
+  faintly through. A theme's own glass where it has one (`surfaceOpacity`, `surfaceBlur`, as panels
+  and cards read them), and otherwise a little of it: enough to see the field, not enough to read it
+  over the words.
+*/
+const GLASS_BG =
+  'color-mix(in srgb, var(--we-role-surface) calc(var(--we-theme-surface-opacity, 0.6) * 100%), transparent)';
+// No design-system prop for a backdrop filter.
+const GLASS_BLUR = { 'backdrop-filter': 'blur(var(--we-theme-surface-blur, 2px))' };
+
+/** How long the assistant over the whole space takes to slide its edge across to its panel. */
+const SLIDE_MS = 520;
+const SLIDE_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
+/** How long the panel then takes to fade in over it, and the blank it left to fade from the template. */
+const ARRIVE_MS = 320;
+/** Over the dock lanes, which stand at 199, for as long as the move takes. */
+const LEAVING_LAYER = 200;
 
 export default AssistantPanel;
