@@ -3260,6 +3260,9 @@
     "assistantStore.assistantEdge": {
       "wiring": true
     },
+    "assistantStore.openingQuestion": {
+      "wiring": true
+    },
     "assistantStore.trace": {
       "wiring": true
     },
