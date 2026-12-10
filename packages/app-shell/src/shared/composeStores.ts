@@ -433,7 +433,22 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
               const t = templateStore.currentTemplate;
               const whose = t._fromSpace ? "the space's" : 'built in or the library';
               const app = templateStore.appTemplate();
-              return `"${t.meta?.name ?? '?'}" (${t.id ?? '?'}, ${whose}), in the app "${app.meta?.name ?? '?'}" (${app.id ?? '?'})`;
+              /*
+                The space's own template on screen with no record behind it is a space whose layout the
+                assistant is not offered. Which of the space's templates are loaded says whether it was
+                dropped from them (a re-read that skipped it) or never placed.
+              */
+              const lost =
+                t._fromSpace && !templateStore.storedAt(t)
+                  ? `; its record is not loaded (the space's templates loaded: ${
+                      templateStore
+                        .allTemplates()
+                        .filter((x) => x._fromSpace)
+                        .map((x) => x.id)
+                        .join(', ') || 'none'
+                    })`
+                  : '';
+              return `"${t.meta?.name ?? '?'}" (${t.id ?? '?'}, ${whose}), in the app "${app.meta?.name ?? '?'}" (${app.id ?? '?'})${lost}`;
             },
             copyText: (text: string) => platform.copyText(text),
           },
