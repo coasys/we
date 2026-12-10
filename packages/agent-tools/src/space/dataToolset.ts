@@ -23,7 +23,12 @@
  * App configuration is left out on purpose: the person's settings, templates and themes (which have
  * tools of their own), and who may do what in the space.
  */
-import { type EntityManifestEntry, type EntityManifestProperty, manifestEntries } from '@we/backend-shared';
+import {
+  type EntityManifestEntry,
+  type EntityManifestProperty,
+  manifestEntries,
+  RECORD_BASE_FIELDS,
+} from '@we/backend-shared';
 import { markdownToBlocks, writePost as writePostAs } from '@we/block-shared';
 import {
   completeResponse,
@@ -822,7 +827,10 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
                   items: {
                     type: 'object',
                     properties: {
-                      name: { type: 'string' },
+                      name: {
+                        type: 'string',
+                        description: `Not ${RECORD_BASE_FIELDS.join(', ')}: every record has those already (say "writer" or "creator" rather than "author").`,
+                      },
                       type: {
                         type: 'string',
                         enum: MODEL_FIELD_TYPES.slice(0, -1),

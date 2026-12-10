@@ -130,16 +130,70 @@ function describeCopy(copy: SchemaNode): string {
 function patchList(value: unknown): SchemaPatch[] | string {
   const refused = 'Invalid input: patches must be an array';
   if (typeof value === 'string') {
+    const text = value;
     try {
-      value = JSON.parse(value);
+      value = JSON.parse(text);
     } catch (err) {
+      const where = bracketBreak(text);
       return (
         `${refused}. It arrived as text that is not valid JSON (${(err as Error).message}). ` +
+        (where ? `${where} ` : '') +
         'Send the list itself rather than a string, and check that every bracket is closed.'
       );
     }
   }
   return Array.isArray(value) ? (value as SchemaPatch[]) : refused;
+}
+
+const CLOSER: Record<string, string> = { '[': ']', '{': '}' };
+
+/**
+ * Which patch of a list sent as text has its brackets wrong, in words a model can act on. The
+ * parser's own message gives a line and column of text the model wrote escaped inside one string, so
+ * it cannot find the place, and a model told only that resent the same text twice. Named by the
+ * patch's position and `targetId`, the place is one it can find. Undefined when the brackets match
+ * and the text is broken some other way.
+ */
+export function bracketBreak(text: string): string | undefined {
+  const open: { bracket: string; at: number }[] = [];
+  let inString = false;
+  let escaped = false;
+  let patches = 0;
+  const patchAt = new Map<number, number>();
+  const lineOf = (at: number) => text.slice(0, at).split('\n').length;
+  const patchNamed = () => {
+    const patch = open[1];
+    if (!patch || open[0]?.bracket !== '[' || patch.bracket !== '{') return undefined;
+    const target = /^\{\s*"targetId"\s*:\s*"([^"]*)"/.exec(text.slice(patch.at))?.[1];
+    return `Patch ${patchAt.get(patch.at)}${target !== undefined ? ` (targetId "${target}")` : ''}`;
+  };
+  for (let at = 0; at < text.length; at++) {
+    const c = text[at]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === '[' || c === '{') {
+      if (open.length === 1 && c === '{') patchAt.set(at, ++patches);
+      open.push({ bracket: c, at });
+    } else if (c === ']' || c === '}') {
+      const innermost = open[open.length - 1];
+      if (innermost && CLOSER[innermost.bracket] === c) {
+        open.pop();
+        continue;
+      }
+      const patch = patchNamed();
+      const want = innermost ? `a "${CLOSER[innermost.bracket]}"` : 'nothing';
+      return (
+        `At line ${lineOf(at)} a "${c}" comes where ${want} is due` +
+        (patch ? `: ${patch} is still open there, so a bracket inside it is missing or one too many.` : '.')
+      );
+    }
+  }
+  if (!open.length) return undefined;
+  const patch = patchNamed();
+  return `The text ends with ${open.length} bracket${open.length === 1 ? '' : 's'} still open${patch ? `, inside ${patch}` : ''}.`;
 }
 
 /** The semantic issues a template has as it will render — the baseline an edit is judged against. */

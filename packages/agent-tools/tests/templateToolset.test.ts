@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
 import { prepareForModel } from '../src/records/template/nodeAliases';
+import { bracketBreak } from '../src/records/template/templateSession';
 import {
   READ_REFERENCE_BUDGET,
   TEMPLATE_CREATE,
@@ -209,6 +210,21 @@ describe('the template tools', () => {
     const broken = (await update({ version: 3, patches: '[{"targetId":""' })).text;
     expect(broken).toMatch(/patches must be an array\. It arrived as text that is not valid JSON \(.+\)/);
     expect((await update({ version: 3, patches: { targetId: '' } })).text).toMatch(/patches must be an array$/);
+  });
+
+  // A model wrote a dozen closing brackets by hand, one short, and resent the same text twice when
+  // told only the parser's line and column, a place inside a string it could not find.
+  it('name the patch whose brackets are wrong when the text does not parse', async () => {
+    const oneShort =
+      '[\n{"targetId":"n1","node":{"meta":{"name":"Book club"}}},\n' +
+      '{"targetId":"n3","node":{"children":[\n{"type":"Column","children":[{"type":"we-text"}]}\n]}\n]';
+    const answer = (await update({ version: 3, patches: oneShort })).text;
+    expect(answer).toContain('At line 6 a "]" comes where a "}" is due: Patch 2 (targetId "n3") is still open there');
+    expect(bracketBreak('[{"targetId":"n1","node":{"children":[')).toBe(
+      'The text ends with 4 brackets still open, inside Patch 1 (targetId "n1").',
+    );
+    // A bracket inside a string is text, not structure.
+    expect(bracketBreak('[{"targetId":"n1","node":{"text":"a ] and a }"}}]')).toBeUndefined();
   });
 
   it('refuse a tool they do not have rather than throwing', async () => {
