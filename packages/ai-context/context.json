@@ -8771,6 +8771,7 @@
       },
       "actions": [
         "watchSpaceStatus",
+        "unwatchSpaceStatus",
         "setSpaceLogLevel",
         "followSpaceLog",
         "copySpaceLog",
@@ -8815,12 +8816,15 @@
         "spaceStatus": "chrome-only",
         "spaceSync": "chrome-only",
         "starterChoices": "space-admin",
+        "unwatchSpaceStatus": "chrome-only",
         "viewSlots": "navigation",
         "watchSpaceStatus": "chrome-only"
       },
+      "ambient": ["watchSpaceStatus", "unwatchSpaceStatus"],
       "destructive": ["removeSpace"],
       "needsArgs": [
         "watchSpaceStatus",
+        "unwatchSpaceStatus",
         "setSpaceLogLevel",
         "followSpaceLog",
         "createSpace",
@@ -9087,7 +9091,8 @@
     "PartFrame",
     "TemplateCard",
     "TemplatePanelBody",
-    "WeCube"
+    "WeCube",
+    "WhileDrawn"
   ],
   "modules": [
     {

@@ -305,6 +305,13 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
 
   const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
+  /** The settings go from `from` to `to`, and the Status section drawn for one is drawn for the other. */
+  const walk = (built: Awaited<ReturnType<typeof build>>, from: string, to: string) => {
+    built.openSettingsFor(to);
+    built.members.unwatchSpaceStatus(from);
+    built.members.watchSpaceStatus(to);
+  };
+
   it('reads nothing until a Status section opens', async () => {
     const { members, statusReads, logReads } = await build();
     await tick(60_000);
@@ -338,12 +345,14 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     await tick(5_000);
     expect(statusReads).toEqual(['ds-a', 'ds-a']);
 
+    // The panel closes, and its Status section goes with it.
     openSettingsFor(null);
+    members.unwatchSpaceStatus('ds-a');
     await tick(20_000);
     expect(statusReads).toEqual(['ds-a', 'ds-a']);
     expect(members.spaceStatus().phase).toBe('off');
 
-    // The watch went with the settings: opening them again starts nothing until Status is chosen.
+    // Opening the settings again starts nothing until the section is drawn.
     openSettingsFor('ds-a');
     await tick(10_000);
     expect(statusReads).toEqual(['ds-a', 'ds-a']);
@@ -390,20 +399,23 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     expect(members.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
   });
 
-  it('follows the settings to another space with Status open, and never shows or copies the last one’s log', async () => {
-    const { h, members, statusReads, logReads, openSettingsFor } = await build();
+  it('moves with the section to another space, and never shows or copies the last one’s log', async () => {
+    const built = await build();
+    const { h, members, statusReads, logReads, openSettingsFor } = built;
     openSettingsFor('ds-a');
     members.watchSpaceStatus('ds-a');
     await tick();
     members.followSpaceLog(false);
     expect(members.spaceLog().text).toMatch(/ds-a line 1$/);
 
-    // The docked panel stays on Status as you walk to another space.
+    // The docked panel stays on Status as you walk to another space. Before its section is drawn
+    // there, nothing of the last one shows.
     openSettingsFor('ds-b');
     expect(members.spaceLog().text).toBe('');
     expect(members.spaceLog().available).toBe(false);
     await members.copySpaceLog();
     expect(h.platform.copied).toEqual([]);
+    walk(built, 'ds-a', 'ds-b');
 
     await tick();
     expect(statusReads).toEqual(['ds-a', 'ds-b']);
@@ -418,6 +430,48 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
 
     await tick(5_000);
     expect(statusReads).toEqual(['ds-a', 'ds-b', 'ds-b']);
+  });
+
+  it('reads the Settings page’s space while it covers a docked panel, then the panel’s again', async () => {
+    const { members, statusReads, logReads, openSettingsFor, answer } = await build();
+    answer.log = (_after, id) => (id === 'ds-b' ? null : { lines: [], next: 0, dropped: false });
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+
+    // The page opens over the panel: nothing is read until its own Status section is drawn.
+    openSettingsFor('ds-b');
+    await tick(10_000);
+    expect(statusReads).toEqual(['ds-a']);
+    expect(members.spaceStatus().phase).toBe('off');
+    members.watchSpaceStatus('ds-b');
+    await tick();
+    expect(statusReads).toEqual(['ds-a', 'ds-b']);
+    expect(members.spaceLog().available).toBe(false);
+
+    // The page closes. The panel's section is still drawn, and its log is asked for again.
+    openSettingsFor('ds-a');
+    members.unwatchSpaceStatus('ds-b');
+    await tick();
+    expect(statusReads).toEqual(['ds-a', 'ds-b', 'ds-a']);
+    expect(logReads.map((r) => r.id)).toEqual(['ds-a', 'ds-b', 'ds-a']);
+    expect(members.spaceLog().available).toBe(true);
+  });
+
+  it('keeps reading while another section still holds the same space', async () => {
+    const { members, statusReads, openSettingsFor } = await build();
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a');
+    await tick();
+    members.unwatchSpaceStatus('ds-a');
+    await tick(5_000);
+    expect(statusReads).toEqual(['ds-a', 'ds-a']);
+
+    members.unwatchSpaceStatus('ds-a');
+    await tick(10_000);
+    expect(statusReads).toEqual(['ds-a', 'ds-a']);
+    expect(members.spaceStatus().phase).toBe('off');
   });
 
   it('stops when the settings go to no space, and starts nothing for the next one', async () => {
@@ -509,7 +563,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     await tick();
     expect(logReads).toHaveLength(1);
     answer.log = () => ({ lines: [], next: 0, dropped: false });
-    members.watchSpaceStatus('');
+    members.unwatchSpaceStatus('ds-a');
     openSettingsFor('ds-a');
     members.watchSpaceStatus('ds-a');
     await tick();
@@ -682,7 +736,8 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   });
 
   it('drops a late answer for the space the watch left, of its status and of its log', async () => {
-    const { members, statusReads, logReads, openSettingsFor, answer } = await build();
+    const built = await build();
+    const { members, statusReads, logReads, openSettingsFor, answer } = built;
     let answerA!: (read: DatasetStatus) => void;
     let answerALog!: (log: DatasetLog) => void;
     answer.status = new Promise<DatasetStatus>((resolve) => (answerA = resolve));
@@ -700,7 +755,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
       next: 1,
       dropped: false,
     });
-    openSettingsFor('ds-b');
+    walk(built, 'ds-a', 'ds-b');
     await tick();
     expect(statusReads).toEqual(['ds-a', 'ds-b']);
     expect(logReads.map((r) => r.id)).toEqual(['ds-a', 'ds-b']);

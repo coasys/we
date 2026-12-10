@@ -498,6 +498,7 @@ export const storeEntries: StoreEntry[] = [
       'copyShareLink',
       'copyGuestLink',
       'watchSpaceStatus',
+      'unwatchSpaceStatus',
       'setSpaceLogLevel',
       'followSpaceLog',
       'copySpaceLog',
@@ -1692,7 +1693,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       copyShareLink:
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       watchSpaceStatus:
-        "(id: string): shows the Status section of space `id` in spaceStatus and spaceLog, read every 5 and 2 seconds while that space's settings are open; '' stops. Settings that move straight to another space take the watch with them, as the docked panel keeps its tab; it stops by itself when those settings close or show no space, so invoke it again when the Status tab is chosen",
+        "(id: string): holds a watch on space `id` for a Status section now drawn. While that space's settings are the ones on screen (the Settings page over a docked panel), spaceStatus and spaceLog show it, read every 5 and 2 seconds. Each hold is released with unwatchSpaceStatus when its section goes. WE's own chrome only",
+      unwatchSpaceStatus:
+        "(id: string): releases one watch watchSpaceStatus(id) holds, as that Status section leaves the screen; reading stops with the last one. WE's own chrome only",
       setSpaceLogLevel:
         "(level: 'error' | 'warn' | 'info' | 'debug' | 'trace'): shows log lines at that level or more severe, reading the log again from its start",
       followSpaceLog: '(on: boolean): follows the log, reading new lines every 2 seconds, or pauses it',

@@ -41,7 +41,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     dispose: () => void;
   }
 
-  async function build(): Promise<Built> {
+  async function build(shell: Record<string, () => unknown> = {}): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-root', name: 'we-root' },
@@ -97,6 +97,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           dockGeometry: () => ({}),
           revealDock: () => {},
           toggleModulePanel: () => {},
+          ...shell,
         } as never,
         layoutStore: {
           dockGeometry: () => ({}),
@@ -193,6 +194,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(Object.keys(row!).sort()).toEqual([...new Set(fields)].sort());
     expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesViews: expect.any(Boolean) });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
+  });
+
+  it('watches the status of the Settings page on screen, over the space a docked panel is open for', async () => {
+    const reactivity = makePort();
+    const [view, setView] = reactivity.signal('settings');
+    const { h, store } = await build({
+      // The docked panel stays open under the overlay, about the space on screen.
+      spaceSettingsOpen: () => true,
+      activeView: view,
+      viewPath: () => '/spaces/space?id=ds-b',
+    });
+    h.datasets.show('ds-a');
+    await flush();
+
+    store.watchSpaceStatus('ds-b');
+    await flush();
+    expect(store.spaceStatus().phase).not.toBe('off');
+
+    // The overlay closed: the docked panel's space is the one open again.
+    setView('');
+    store.watchSpaceStatus('ds-a');
+    await flush();
+    expect(store.spaceStatus().phase).not.toBe('off');
   });
 
   it('goes to a space and reads its jobs there', async () => {

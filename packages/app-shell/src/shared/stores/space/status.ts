@@ -7,9 +7,11 @@
  * Settings is open, every 30 seconds. Nothing is read for the other spaces. The log is read every 2
  * seconds while the Status section is open and following. Both stop as soon as their section closes,
  * and a read starts only once the one before it answered. A read lights its space only while that
- * space is read: once the reads stop, the light comes from the sync state again. The open Status
- * section goes with the settings when they move to another space, as the docked panel does when you
- * walk between spaces.
+ * space is read: once the reads stop, the light comes from the sync state again.
+ *
+ * Each Status section drawn holds a watch on its space and releases it as it goes, so what is read
+ * follows what is on screen. The one read is the held space whose settings are open: a docked panel
+ * and a Settings page can each hold one.
  */
 import type { DatasetLog, DatasetLogLevel, DatasetStatus } from '@we/backend-shared';
 import type { Accessor } from '@we/reactivity';
@@ -71,6 +73,7 @@ export interface SpaceStatusMembers {
   spaceStatus: Accessor<SpaceStatusView>;
   spaceLog: Accessor<SpaceLogView>;
   watchSpaceStatus: (id: string) => void;
+  unwatchSpaceStatus: (id: string) => void;
   setSpaceLogLevel: (level: string) => void;
   followSpaceLog: (on: boolean) => void;
   copySpaceLog: () => Promise<void>;
@@ -129,7 +132,10 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
   const { reactivity, platform, toasts, sessionStore: session, datasetStore } = deps;
   const { signal, memo, effect, onCleanup, untrack } = reactivity;
 
-  const [watched, setWatched] = signal('');
+  /** One entry per Status section drawn: the space it is for. */
+  const [held, setHeld] = signal<readonly string[]>([]);
+  /** The space being read: a held one whose settings are open, or ''. */
+  const [watching, setWatching] = signal('');
   const [reads, setReads] = signal<Record<string, StatusRead>>({});
   const [now, setNow] = signal(platform.now());
   const [level, setLevel] = signal<DatasetLogLevel>('info');
@@ -139,37 +145,29 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
   /** Where the next read of the log of `log().key` carries on. Nothing draws it, so it is no signal. */
   let logNext: number | undefined;
 
-  /** The space whose Status section is open: '' once its settings close. */
-  const watching = memo(() => {
-    const id = watched();
-    return id && deps.settingsOpenFor() === id ? id : '';
-  });
-
   const watch = (id: string) => {
-    if (id === untrack(watched)) return;
-    // Whether the log may be read is asked again on each watch.
-    setAccess('');
-    // A space chosen anew is followed; set first, so its reads start once, following.
-    if (!untrack(following)) setFollowing(true);
-    setWatched(id);
+    if (id) setHeld([...untrack(held), id]);
   };
 
-  /*
-    Settings that move from the watched space straight to another keep their Status section open
-    there — the docked panel survives walking between spaces, and so does its tab — so the watch
-    goes with them. Settings that close, or show no space for a moment (the panel then draws its
-    note in place of the tabs), end it; so does a watch for a space whose settings are not open.
-    The settings are only read while a space is watched.
-  */
-  let wasOpen = false;
+  const unwatch = (id: string) => {
+    const ids = untrack(held);
+    const at = ids.indexOf(id);
+    if (at >= 0) setHeld(ids.filter((_, i) => i !== at));
+  };
+
+  // The settings are only read while a section holds a watch.
   effect(() => {
-    const id = watched();
-    const shown = id ? deps.settingsOpenFor() : null;
-    const moved = wasOpen;
-    wasOpen = !!id && id === shown;
-    if (!id || wasOpen) return;
-    if (shown && moved) watch(shown);
-    else setWatched('');
+    const ids = held();
+    const open = ids.length ? deps.settingsOpenFor() : null;
+    const next = open && ids.includes(open) ? open : '';
+    if (next === untrack(watching)) return;
+    if (next) {
+      // Whether the log may be read is asked again on each watch.
+      setAccess('');
+      // A space read anew is followed; set first, so its reads start once, following.
+      if (!untrack(following)) setFollowing(true);
+    }
+    setWatching(next);
   });
 
   /**
@@ -293,7 +291,7 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
     // Only the lines of the space and level shown: the log kept from another is not this one's.
     const kept = log().key === `${watching()} ${level()}` ? log() : EMPTY_LOG;
     return {
-      available: !!session.lifecycle()?.languageLog && access() === 'open',
+      available: !!watching() && !!session.lifecycle()?.languageLog && access() === 'open',
       level: level(),
       following: following(),
       dropped: kept.dropped,
@@ -307,6 +305,7 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
       spaceStatus,
       spaceLog,
       watchSpaceStatus: watch,
+      unwatchSpaceStatus: unwatch,
       setSpaceLogLevel(next) {
         if ((LOG_LEVELS as readonly string[]).includes(next)) setLevel(next as DatasetLogLevel);
       },

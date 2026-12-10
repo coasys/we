@@ -161,7 +161,7 @@ const logCard: SchemaNode = card([
 
 /**
  * The Status tab: the sync state on top, then the groups, then the log. Read again every 5 seconds
- * (the log every 2) while it is open, which the tab's own click starts (`spaceStore.watchSpaceStatus`).
+ * (the log every 2) while it is drawn, which `SpaceSettings.ts` tells the store beside it.
  */
 export const spaceStatusSection: SchemaNode = {
   type: '$if',

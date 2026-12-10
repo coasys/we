@@ -104,10 +104,12 @@ export interface SpaceStore {
    */
   spaceLog: Accessor<SpaceLogView>;
   /**
-   * Show the Status section of space `id`; '' for none. Settings that move straight to another space
-   * take it with them; it stops by itself when the settings close or show no space.
+   * Hold a watch on space `id` for a Status section now drawn. `spaceStatus` and `spaceLog` are of
+   * the held space whose settings are open.
    */
   watchSpaceStatus: (id: string) => void;
+  /** Release one watch on `id`, as its Status section goes. */
+  unwatchSpaceStatus: (id: string) => void;
   /** Show log lines at `level` (`error`, `warn`, `info`, `debug`, `trace`) or more severe. */
   setSpaceLogLevel: (level: string) => void;
   /** Follow the log, or pause it. */
@@ -716,10 +718,10 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   // How sync of each shared space is going, and the Status section of the one whose settings are open.
   const status = createSpaceStatus({
     ...ctx,
+    // The Settings page is drawn over the docked panel, so its space wins.
     settingsOpenFor: () =>
-      shellStore.spaceSettingsOpen()
-        ? (datasetStore.currentDataset()?.id ?? null)
-        : spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+      spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()) ??
+      (shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null),
     settingsViewOpen: () => shellStore.activeView() === 'settings',
   });
 
