@@ -758,7 +758,10 @@ export const seedBundles: Bundle[] = [
                                       {
                                         $if: {
                                           condition: { $: "arg.id == 'profile'" },
-                                          then: { $invoke: 'shell.openView', args: ['profile'] },
+                                          then: [
+                                            { $invoke: 'appStore.deactivateApp' },
+                                            { $invoke: 'shell.openView', args: ['profile'] },
+                                          ],
                                         },
                                       },
                                       {
