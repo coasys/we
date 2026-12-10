@@ -261,6 +261,20 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(store.assistantCentred()).toBe(false);
     expect(store.assistantEdge()).toBe('right');
   });
+  it('moves aside rather than closing when a reply builds on the new space it opened on', async () => {
+    const [isNew, setNew] = port.signal(true);
+    const { converse } = scripted([{ text: 'Built it.' }]);
+    const store = mount({ isNew, converse });
+    await Promise.resolve();
+    // Open because the space is new, not because anybody opened it.
+    expect(store.assistantCentred()).toBe(true);
+    await ask(store, 'A book club');
+    // The reply's first build: the space is no longer new.
+    setNew(false);
+    expect(store.assistantOpen()).toBe(true);
+    expect(store.assistantEdge()).toBe('right');
+  });
+
   it('takes back what a reply made, once', async () => {
     const { converse } = scripted([
       { calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }] },
