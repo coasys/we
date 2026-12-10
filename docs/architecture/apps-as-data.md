@@ -234,6 +234,8 @@ failure to start is a screen with "Try again" rather than a dialog and a quit.
 An app can stand in for WE wherever WE names itself. While the app in use came in a bundle with a
 `brand`, `appearance.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
 title and favicon, the About page, and every sentence in the shell that names the product read it.
+Before a session, `BaseBoot` gives the window the title and favicon of the deployment's app when that
+app brings a `base`; a session starts from them, so an app without a brand falls back to them too.
 WE's own code is untouched — without a brand, everything says WE as before. Code that is not a
 template (a toast, the failure screen) reads `currentProductName()` from `shared/bundles/brand.ts`.
 
