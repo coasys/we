@@ -1209,8 +1209,10 @@ const moreMenu: SchemaNode = {
 const topologySwitch: SchemaNode = {
   type: '$if',
   props: {
+    // A refused relay offers the switch also where the space's policy cannot be read: it is the
+    // way into the call.
     condition: {
-      $: 'modules.call.hasSessionBackend && modules.call.callConfigSupported && !modules.call.switchingTopology',
+      $: 'modules.call.hasSessionBackend && (modules.call.callConfigSupported || modules.call.roomRefusal) && !modules.call.switchingTopology',
     },
     then: {
       type: '$if',
@@ -1400,6 +1402,18 @@ const callSettingsPopover: SchemaNode = {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-faint' },
                           children: ["Switched for this call only. The space's setting is unchanged."],
+                        },
+                      },
+                    },
+                    // The relay refused this agent's join: said beside the switch that gets past it.
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'modules.call.roomRefusal && !modules.call.switchingTopology' },
+                        then: {
+                          type: 'we-text',
+                          props: { variant: 'footnote', color: 'danger-text' },
+                          children: [{ $: 'modules.call.roomRefusal' }],
                         },
                       },
                     },
@@ -2507,7 +2521,8 @@ export const callModule = defineModule({
         media: 'object',
         record: 'string',
         continued: 'boolean',
-        // The topology the call runs on, which a joiner adopts — see `callTopology` in the store.
+        // The topology the call runs on, and on the SFU its room, which a joiner adopts — see
+        // `callTopology` in the store.
         topology: 'object',
       },
     },

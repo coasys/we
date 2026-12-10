@@ -590,6 +590,8 @@ describe('transport and device lifetime', () => {
             backendArgs.push(args);
             return options.backend() as never;
           },
+          // A refused room carries its code as `refusal`, where the AD4M port reads it off the RPC error.
+          roomRefusal: (error: unknown) => (error as { refusal?: string } | null)?.refusal ?? null,
           config: async () => ({}),
           setConfig: async () => true,
           configurable: () => false,
@@ -1776,6 +1778,8 @@ describe('transport and device lifetime', () => {
         for (let i = 0; i < 10; i++) await Promise.resolve();
       };
       const lastTopology = (activities: Record<string, unknown>[]) => activities.at(-1)?.topology;
+      const room = { url: 'wss://sfu.example.org', executor: 'did:key:zExecutorA', roomKey: 'room-a' };
+      const otherRoom = { executor: 'did:key:zExecutorB', roomKey: 'room-b' };
 
       it('starts on the space’s topology and tells the call which one it is', async () => {
         const { backendArgs, fire, activities } = await inCallWith('did:someone');
@@ -1822,13 +1826,183 @@ describe('transport and device lifetime', () => {
         const id = store.callId() as string;
 
         // The same switch, republished: it keeps the time it was made.
-        const switched = { mode: 'sfu', at: Date.now() + 1000, by: 'did:someone' };
+        const switched = { mode: 'sfu', sfu: room, at: Date.now() + 1000, by: 'did:someone' };
         publishesCall('did:someone', id, { topology: switched });
         await settle();
         publishesCall('did:someone', id, { topology: switched });
         await settle();
 
         expect(backendArgs.map((args) => (args[1] as { topology?: string }).topology)).toEqual([undefined, 'sfu']);
+        expect(backendArgs[1]?.[1], 'into the room the switcher opened').toMatchObject({ sfu: room });
+      });
+
+      it('publishes the SFU room its session joined', async () => {
+        const { fire, activities } = await inCallWith('did:someone');
+
+        fire('topology-changed', 'sfu', { ...room, extra: 'dropped' });
+
+        expect(lastTopology(activities)).toEqual({ mode: 'sfu', sfu: room, at: expect.any(Number) });
+      });
+
+      it('joins a running call in the SFU room its participants publish', async () => {
+        // A late joiner: the room is on the first participant's service, maybe on another executor.
+        const sessions: ReturnType<typeof fakeSession>[] = [];
+        const harness = callable({ backend: () => sessions[sessions.push(fakeSession()) - 1]!.session });
+        harness.publishesCall('did:old', 'call-1', { topology: { mode: 'sfu', sfu: room, at: 1 } });
+
+        harness.store.joinCall('call-1');
+        await settle();
+
+        expect(harness.backendArgs[0]?.[1]).toEqual({ topology: 'sfu', sfu: room, datasetUri: 'inmemory://ds' });
+        sessions[0]!.fire('topology-changed', 'sfu', room);
+        expect(lastTopology(harness.activities), 'the same room, so no new choice').toEqual({
+          mode: 'sfu',
+          sfu: room,
+          at: 1,
+        });
+      });
+
+      it('publishes the new room when its session opened one because the call’s room was gone', async () => {
+        // `unknown-room`: the session opened a room through this executor. The others follow it.
+        const sessions: ReturnType<typeof fakeSession>[] = [];
+        const harness = callable({ backend: () => sessions[sessions.push(fakeSession()) - 1]!.session });
+        harness.publishesCall('did:old', 'call-1', { topology: { mode: 'sfu', sfu: room, at: 1, by: 'did:old' } });
+        harness.store.joinCall('call-1');
+        await settle();
+
+        sessions[0]!.fire('topology-changed', 'sfu', otherRoom);
+
+        const pinned = lastTopology(harness.activities) as { at: number };
+        expect(pinned).toMatchObject({ mode: 'sfu', sfu: otherRoom, by: 'did:old' });
+        expect(pinned.at, 'newer, so it wins').toBeGreaterThan(1);
+      });
+
+      it('waits for the room of a switch to the SFU before it follows', async () => {
+        const { store, backendArgs, fire, publishesCall } = await inCallWith('did:someone');
+        fire('topology-changed', 'mesh');
+        const id = store.callId() as string;
+
+        // Without a room, a session would open a room of its own and split the call.
+        publishesCall('did:someone', id, { topology: { mode: 'sfu', at: Date.now() + 1000, by: 'did:someone' } });
+        await settle();
+        expect(backendArgs).toHaveLength(1);
+
+        publishesCall('did:someone', id, {
+          topology: { mode: 'sfu', sfu: room, at: Date.now() + 2000, by: 'did:someone' },
+        });
+        await settle();
+        expect(backendArgs[1]?.[1]).toMatchObject({ topology: 'sfu', sfu: room });
+      });
+
+      it('moves to a newer SFU room nobody switched to, and not to an older one', async () => {
+        const { store, backendArgs, fire, publishesCall } = await inCallWith('did:someone');
+        fire('topology-changed', 'sfu', room);
+        const id = store.callId() as string;
+
+        publishesCall('did:someone', id, { topology: { mode: 'sfu', sfu: otherRoom, at: 1 } });
+        await settle();
+        expect(backendArgs, 'an older room stays behind').toHaveLength(1);
+
+        publishesCall('did:someone', id, { topology: { mode: 'sfu', sfu: otherRoom, at: Date.now() + 1000 } });
+        await settle();
+        expect(backendArgs[1]?.[1]).toMatchObject({ topology: 'sfu', sfu: otherRoom });
+      });
+
+      for (const refusal of ['sfu-unreachable', 'bad-room-key'] as const) {
+        it(`shows a ${refusal} refusal beside the switch to mesh, which takes this agent into the call`, async () => {
+          const sessions: ReturnType<typeof fakeSession>[] = [];
+          const harness = callable({
+            backend: () => {
+              const fake = fakeSession();
+              if (sessions.length === 0) {
+                fake.session.join = async () => {
+                  throw Object.assign(new Error('refused'), { refusal });
+                };
+              }
+              sessions.push(fake);
+              return fake.session;
+            },
+          });
+          harness.publishesCall('did:old', 'call-1', { topology: { mode: 'sfu', sfu: room, at: 1 } });
+
+          await harness.store.joinCall('call-1');
+          await settle();
+
+          const { store } = harness;
+          expect(store.callId(), 'the call stays open').toBe('call-1');
+          expect(store.roomRefusal()).toMatch(/Switch the call to mesh/);
+          expect(store.settingsOpen(), 'the settings open on the switch').toBe(true);
+          expect(store.topology()).toBe('sfu');
+          expect(store.problem()).toBeNull();
+          expect(sessions[0]!.session.destroyed).toBe(true);
+
+          await store.switchTopology('mesh');
+          await settle();
+
+          expect(harness.backendArgs[1]?.[1]).toMatchObject({ topology: 'mesh' });
+          expect(harness.backendArgs[1]?.[1]).not.toHaveProperty('sfu');
+          expect(store.roomRefusal(), 'joined, so nothing to say').toBeNull();
+        });
+      }
+
+      it('follows a switch somebody else makes while its own join is refused', async () => {
+        const harness = callable({
+          backend: () => {
+            const fake = fakeSession();
+            if (harness.backendArgs.length === 1) {
+              fake.session.join = async () => {
+                throw Object.assign(new Error('refused'), { refusal: 'sfu-unreachable' });
+              };
+            }
+            return fake.session;
+          },
+        });
+        harness.publishesCall('did:old', 'call-1', { topology: { mode: 'sfu', sfu: room, at: 1 } });
+        await harness.store.joinCall('call-1');
+        await settle();
+        expect(harness.store.roomRefusal()).not.toBeNull();
+
+        harness.publishesCall('did:old', 'call-1', {
+          topology: { mode: 'mesh', at: Date.now() + 1000, by: 'did:old' },
+        });
+        await settle();
+
+        expect(harness.backendArgs[1]?.[1]).toMatchObject({ topology: 'mesh' });
+        expect(harness.store.roomRefusal()).toBeNull();
+      });
+
+      it('says a failed join that is not a refused room as a problem', async () => {
+        const harness = callable({
+          backend: () => {
+            const fake = fakeSession();
+            fake.session.join = async () => {
+              throw new Error('timed out');
+            };
+            return fake.session;
+          },
+        });
+
+        await harness.store.startCall();
+        await settle();
+
+        expect(harness.store.roomRefusal()).toBeNull();
+        expect(harness.store.problem()).toMatch(/call server/);
+      });
+
+      it('joins the newest room again, on the same devices, when the SFU lost its room', async () => {
+        const { store, backendArgs, sessions, fire } = await inCallWith('did:someone');
+        fire('topology-changed', 'sfu', room);
+        const id = store.callId();
+        const devices = sessions[0]!.session.joinedWith;
+
+        fire('ended', { reason: 'sfu-lost', error: new Error('unknown-room') });
+        await settle();
+
+        expect(store.callId(), 'the call goes on').toBe(id);
+        expect(sessions[0]!.session.destroyed).toBe(true);
+        expect(backendArgs[1]?.[1]).toMatchObject({ topology: 'sfu', sfu: room });
+        expect(sessions[1]!.session.joinedWith).toBe(devices);
+        expect(store.problem()).toBeNull();
       });
 
       it('never reconnects for a topology nobody switched to', async () => {

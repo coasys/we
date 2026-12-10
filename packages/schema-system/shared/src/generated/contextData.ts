@@ -4464,6 +4464,11 @@ export const contextData: ContextData = {
           doc: 'Go back to the space the call is in; does nothing outside a call.',
           ambient: true,
         },
+        {
+          name: 'roomRefusal',
+          kind: 'state',
+          doc: "Why this agent could not join the call's SFU relay, as a sentence to show beside the switch to mesh, or null.",
+        },
         { name: 'saveCallConfig', kind: 'action', doc: 'Replace the entire call config.' },
         {
           name: 'setArrangement',

@@ -21,6 +21,7 @@ function withCall(policy: Partial<CallKernel>) {
   const call: CallKernel = {
     available: () => false,
     session: () => Promise.reject(new Error('no session in these tests')),
+    roomRefusal: () => null,
     config: () => Promise.reject(new Error('no policy')),
     setConfig: async () => false,
     configurable: () => false,

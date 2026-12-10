@@ -56,6 +56,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - qualityPreference — The SFU quality layer this agent prefers.
+  - roomRefusal — Why this agent could not join the call's SFU relay, as a sentence to show beside the switch to mesh, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
   - switchingTopology — Whether this call is reconnecting everyone onto another topology, after somebody switched it.
   - tiles — One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.

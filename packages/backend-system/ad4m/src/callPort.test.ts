@@ -6,6 +6,8 @@
  * - Passes 'mesh' when the config says mesh, and an SFU mode as 'sfu' — never 'auto'
  * - Falls back to 'mesh' when the config read fails
  * - Lets a running call's topology override the space's
+ * - Hands the session the call's SFU room, so it joins that room
+ * - Reads the code of a refused room off the executor's error
  * - Hands the session the executor's ICE servers, inside the config it read
  *
  * Policy:
@@ -15,6 +17,7 @@
  *
  * Which dataset a call is in is the host's decision, tested beside it in `@we/app-shell`.
  */
+import { RpcError } from '@coasys/ad4m';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type CallConfig, createAd4mCallPort, DEFAULT_CALL_CONFIG } from './callPort';
@@ -113,6 +116,21 @@ describe('createSession', () => {
     });
   });
 
+  it("passes the call's SFU room, so the session joins it", async () => {
+    // A member on another executor opened the room; this session attaches to the same one.
+    const ds = mockDataset({ sfuConfig: mode('designated') });
+    const room = { url: 'wss://sfu.example.org', executor: 'did:key:zExecutor', roomKey: 'key-1' };
+
+    await createAd4mCallPort().createSession(ds as never, 'call-7', { topology: 'sfu', sfu: room });
+
+    expect(ds._nhProxy.createSession).toHaveBeenCalledWith('call-7', {
+      neighbourhoodUrl: 'neighbourhood://test-space',
+      topology: 'sfu',
+      sfuConfig: mode('designated'),
+      sfu: room,
+    });
+  });
+
   it.each(['mesh', 'designated'] as const)(
     "hands a %s session the executor's ICE servers, and no list of its own",
     async (configured) => {
@@ -132,6 +150,18 @@ describe('createSession', () => {
       });
     },
   );
+});
+
+describe('roomRefusal', () => {
+  it.each(['sfu-unreachable', 'unknown-room', 'bad-room-key'] as const)('reads %s off the executor error', (code) => {
+    expect(createAd4mCallPort().roomRefusal(new RpcError(409, 'refused', { code }))).toBe(code);
+  });
+
+  it('is null for any other error', () => {
+    const port = createAd4mCallPort();
+    expect(port.roomRefusal(new RpcError(500, 'boom'))).toBeNull();
+    expect(port.roomRefusal(new Error('sfu-unreachable'))).toBeNull();
+  });
 });
 
 describe('configurable', () => {
