@@ -37,12 +37,11 @@ describe('share_space', () => {
     );
   });
 
-  it('still asks while the space is being set up', () => {
+  it('still asks, though building does not', () => {
     const toolsets = assistantToolsets({
       data: { describeSpace: async () => '', findRecords: async () => [], readRecord: async () => null } as never,
       share: { save: async () => '', publish: async () => '' },
       may,
-      setup: true,
     });
     const tool = toolsets.flatMap((t) => t.tools).find((t) => t.name === SHARE_SPACE);
     expect(tool?.confirm?.({ where: 'marketplace' })).toMatch(/marketplace, for anyone to install/);
