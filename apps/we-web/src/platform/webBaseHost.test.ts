@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { chooseHost } from './chooseBaseHost';
 import type { DeviceKeyPlugin } from './deviceKey';
-import { CONNECT, ConnectUnreachable, reachRemembered, webBaseHost } from './webBaseHost';
+import { answers, CONNECT, ConnectUnreachable, reachRemembered, webBaseHost } from './webBaseHost';
 
 const connector = { initialize: async () => ({}) } as unknown as BackendConnector;
 
@@ -19,9 +19,30 @@ describe('the browser host', () => {
     expect(await host.connections()).toEqual([CONNECT]);
   });
 
+  it('asks whether a base answers on the executor’s health route', async () => {
+    const fetchMock = vi.fn(async () => new Response());
+    vi.stubGlobal('fetch', fetchMock);
+    await answers('http://10.0.2.2:12000');
+    expect(fetchMock).toHaveBeenCalledWith('http://10.0.2.2:12000/api/v1/health', expect.anything());
+    vi.unstubAllGlobals();
+  });
+
   it('counts a browser holding an AD4M Connect session as signed in there, and none otherwise', () => {
     expect(webBaseHost(connector, { remembered: () => 'http://127.0.0.1:12000' }).signedInTo?.()).toBe(CONNECT.id);
     expect(webBaseHost(connector, { remembered: () => null }).signedInTo?.()).toBeNull();
+  });
+
+  it('counts a page its executor serves as chosen, so nothing is asked before signing in', async () => {
+    const served = webBaseHost(connector, {
+      remembered: () => null,
+      ownExecutor: async () => 'https://executor.example.test',
+    });
+    await served.connections();
+    expect(served.signedInTo?.()).toBe(CONNECT.id);
+
+    const elsewhere = webBaseHost(connector, { remembered: () => null, ownExecutor: async () => null });
+    await elsewhere.connections();
+    expect(elsewhere.signedInTo?.()).toBeNull();
   });
 
   it('hands AD4M Connect over once the executor it signed in to last answers', async () => {

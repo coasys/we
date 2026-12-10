@@ -130,7 +130,7 @@ export function hasStoredSession(): boolean {
 }
 
 /**
- * The executor ad4m-connect will open on this load, as the http base it checks (`${base}/health`),
+ * The executor ad4m-connect will open on this load, as the http base it checks (`${base}/api/v1/health`),
  * when it holds a session to open there; null when it holds none.
  *
  * ## Why the base app asks
@@ -161,6 +161,6 @@ export function rememberedSessionBase(): string | null {
 
   const port = Number.parseInt(read(AD4M_PORT_KEY) ?? '', 10) || AD4M_DEFAULT_PORT;
   const url = read(AD4M_URL_KEY) ?? `http://localhost:${port}`;
-  // ad4m-connect's `baseUrl`: a ws(s) address as http(s), then `/health` after it.
+  // ad4m-connect's `baseUrl`: a ws(s) address as http(s), then `/api/v1/health` after it.
   return url.replace(/^ws(s?):\/\//, (_, s: string) => `http${s}://`).replace(/\/+$/, '');
 }

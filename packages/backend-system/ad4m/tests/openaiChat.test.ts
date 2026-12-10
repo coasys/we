@@ -1,5 +1,5 @@
 /**
- * A conversation on the executor's `/v1/chat/completions`.
+ * A conversation on the executor's `/api/v1/openai/v1/chat/completions`.
  *
  * Two rules worth pinning. Every tool result travels as its own message naming its call — merging or
  * dropping one leaves a call unanswered, which a provider with native tool calling refuses. And the
@@ -167,7 +167,7 @@ describe('the port', () => {
 
     expect(reply.text).toBe('ok');
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://localhost:12000/v1/chat/completions');
+    expect(url).toBe('http://localhost:12000/api/v1/openai/v1/chat/completions');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tkn');
     expect(JSON.parse(init.body as string)).toMatchObject({ model: 'default', stream: true });
     expect(JSON.parse(init.body as string).tools).toBeUndefined();

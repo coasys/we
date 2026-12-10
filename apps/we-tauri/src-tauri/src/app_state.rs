@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 pub struct AppState {
-    /// The executor's port: its WebSocket RPC (`/api/v1/ws`) and `GET /health`.
+    /// The executor's port: its WebSocket RPC (`/api/v1/ws`) and `GET /api/v1/health`.
     pub executor_port: u16,
     pub req_credential: String,
     /// Where this app keeps its own configuration — the account registry, and the directories of

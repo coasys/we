@@ -507,7 +507,7 @@ async function startExecutorOnce({ samePort }) {
 
     console.log('AD4M executor process started, waiting for it to be ready...');
 
-    // Ready is its /health answering ok, not just the TCP port open (`waitForExecutorReady`).
+    // Ready is its /api/v1/health answering ok, not just the TCP port open (`waitForExecutorReady`).
     try {
       await waitForExecutorReady(ad4mPort, { gone: () => proc.exitCode !== null || proc.signalCode !== null });
       console.log(`The executor on port ${ad4mPort} is ready`);

@@ -218,7 +218,9 @@ host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
 no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
 in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
-resumed rather than asked.
+resumed rather than asked. A page its executor serves counts as chosen too: the browser host asks the
+page's own origin whether it is an executor and passes it to AD4M Connect as `remoteUrl`, so such a page
+goes straight to sign-up and sign-in (see "Which executor the page uses" in `apps/we-web/README.md`).
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
 failure and the offline state, so those are never a blank page.
