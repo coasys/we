@@ -576,16 +576,38 @@ export function composeTransform(
 
 export function parseTransition(value?: string): string | undefined {
   if (!value) return undefined;
-  return value
-    .split(',')
+  return outsideParentheses(value, ',')
     .map((part) =>
-      part
-        .trim()
-        .split(/\s+/)
+      outsideParentheses(part.trim(), ' ')
+        .filter(Boolean)
         .map((segment) => (TRANSITION_DURATION_TOKENS.has(segment) ? `var(--we-transition-${segment})` : segment))
         .join(' '),
     )
     .join(', ');
+}
+
+/**
+ * `value` cut at each comma (`','`) or run of whitespace (`' '`) that is not inside parentheses.
+ *
+ * A timing function's arguments are not segments of the shorthand: `cubic-bezier(0.4, 0, 0.2, 1)`
+ * cut at every comma gave a bare `0`, which is a duration token's name, and the var put in its place
+ * made the whole declaration invalid — so the browser dropped it and the element did not animate.
+ */
+function outsideParentheses(value: string, at: ',' | ' '): string[] {
+  const pieces: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const char of value) {
+    if (char === '(') depth += 1;
+    else if (char === ')') depth = Math.max(0, depth - 1);
+    const cuts = at === ',' ? char === ',' : /\s/.test(char);
+    if (depth === 0 && cuts) {
+      pieces.push(current);
+      current = '';
+    } else current += char;
+  }
+  pieces.push(current);
+  return pieces;
 }
 
 /** Resolve a zIndex prop value: layer names → CSS var, numbers → passthrough. */
