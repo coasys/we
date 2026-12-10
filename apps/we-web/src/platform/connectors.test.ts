@@ -8,7 +8,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const created = vi.hoisted(() => ({ options: [] as { operator?: boolean }[], token: '' }));
+const created = vi.hoisted(() => ({
+  options: [] as { operator?: boolean }[],
+  token: '',
+  origin: null as string | null,
+  connect: [] as { remoteUrl?: string }[],
+}));
 
 vi.mock('@we/backend-ad4m', async (importActual) => ({
   ...(await importActual<typeof import('@we/backend-ad4m')>()),
@@ -21,6 +26,9 @@ vi.mock('@we/backend-ad4m', async (importActual) => ({
 vi.mock('@we/seed-file', () => ({ default: { ad4m: {} } }));
 
 vi.mock('./storedSession', () => ({ storedGuestHost: () => null, hasStoredSession: () => false }));
+
+// Which executor to go to is `ownExecutor.test.ts`'s.
+vi.mock('./ownExecutor', () => ({ ownExecutor: async () => created.origin }));
 
 function fakeCore() {
   return {
@@ -40,7 +48,10 @@ function fakeCore() {
 }
 
 vi.mock('@coasys/ad4m-connect', () => ({
-  getAd4mConnect: () => ({ core: fakeCore(), client: Promise.resolve({}) }),
+  getAd4mConnect: (options: { remoteUrl?: string }) => {
+    created.connect.push(options);
+    return { core: fakeCore(), client: Promise.resolve({}) };
+  },
 }));
 
 vi.mock('@coasys/ad4m-connect/core', () => ({
@@ -55,6 +66,8 @@ const OPERATOR = 'the-admin-credential';
 
 beforeEach(() => {
   created.options = [];
+  created.connect = [];
+  created.origin = null;
   vi.stubGlobal('window', { location: { origin: 'https://we.example.test', href: 'https://we.example.test/' } });
   vi.stubGlobal('document', { querySelectorAll: () => [] });
 });
@@ -80,6 +93,16 @@ describe('the WE web connector', () => {
     }
     // Both answers were exercised: the app's grant is not the operator, the admin credential is.
     expect(created.options.map((o) => o.operator)).toEqual([false, true]);
+  });
+
+  it.each([
+    ['the executor serving the page', 'https://executor.example.test', 'https://executor.example.test'],
+    ['nothing where no executor serves it', null, undefined],
+  ])('gives AD4M Connect %s to sign in to', { timeout: IMPORT_TIMEOUT }, async (_, origin, remoteUrl) => {
+    created.origin = origin;
+    const { ad4mConnector } = await import('./ad4mConnector');
+    await ad4mConnector.initialize({} as never);
+    expect(created.connect.at(-1)?.remoteUrl).toBe(remoteUrl);
   });
 });
 

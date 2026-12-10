@@ -11,6 +11,9 @@ const entry = vi.hoisted(() => ({
   plugin: null as object | null,
   reserve: vi.fn(),
   render: vi.fn(),
+  guest: null as { spaceId: string; hostUrl: string } | null,
+  createGuestConnector: vi.fn(),
+  chooseHost: vi.fn(() => ({})),
 }));
 
 vi.mock('solid-js/web', () => ({ render: entry.render, createComponent: () => null }));
@@ -24,12 +27,12 @@ vi.mock('@we/app-shell/solid', () => ({
 }));
 vi.mock('./platform/randomUuidPolyfill', () => ({}));
 vi.mock('./platform/ad4mConnector', () => ({ ad4mConnector: {} }));
-vi.mock('./platform/chooseBaseHost', () => ({ chooseHost: () => ({}) }));
+vi.mock('./platform/chooseBaseHost', () => ({ chooseHost: entry.chooseHost }));
 vi.mock('./platform/deviceKey', () => ({ deviceKeyPlugin: () => entry.plugin }));
 vi.mock('./platform/guestConnector', () => ({
-  createGuestConnector: vi.fn(),
+  createGuestConnector: entry.createGuestConnector,
   hasStoredSession: () => false,
-  parseGuestParams: () => null,
+  parseGuestParams: () => entry.guest,
 }));
 vi.mock('./platform/webPlatform', () => ({ webPlatform: {} }));
 
@@ -42,6 +45,9 @@ describe('the web entry', () => {
   beforeEach(() => {
     entry.reserve.mockClear();
     entry.render.mockClear();
+    entry.chooseHost.mockClear();
+    entry.createGuestConnector.mockClear();
+    entry.guest = null;
     vi.stubGlobal('document', { getElementById: () => null });
     vi.stubGlobal('HTMLElement', class {});
   });
@@ -51,6 +57,15 @@ describe('the web entry', () => {
     await boot();
     expect(entry.reserve).toHaveBeenCalledWith('ad4m-connect', { bottom: 54 });
     expect(entry.render).toHaveBeenCalledTimes(1);
+  });
+
+  // The ordinary connector is the one that takes the page's origin; a link naming a host never reaches it.
+  it('connects a guest link to the host it names, whatever serves the page', async () => {
+    entry.plugin = null;
+    entry.guest = { spaceId: 'abc', hostUrl: 'https://named.example.test' };
+    await boot();
+    expect(entry.createGuestConnector).toHaveBeenCalledWith('https://named.example.test');
+    expect(entry.chooseHost).not.toHaveBeenCalled();
   });
 
   it('reserves nothing in the phone app, which draws no such button', async () => {

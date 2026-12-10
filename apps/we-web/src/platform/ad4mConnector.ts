@@ -3,6 +3,7 @@ import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts, holdsOperatorCredential } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
+import { ownExecutor } from './ownExecutor';
 import { storedGuestHost } from './storedSession';
 
 export const ad4mConnector: BackendConnector = {
@@ -16,6 +17,8 @@ export const ad4mConnector: BackendConnector = {
     // and reading `core.token` before the connection existed dropped the port/token/url that
     // embedded apps are handed. The first symptom was the whole app stopping on the boot screen
     // with no message, because the resulting TypeError landed in the session's own catch.
+    // A page its executor serves signs its users in there.
+    const remoteUrl = (await ownExecutor()) ?? undefined;
     const { core, client: connecting } = getAd4mConnect({
       appInfo: {
         name: 'WE',
@@ -24,6 +27,7 @@ export const ad4mConnector: BackendConnector = {
         iconPath: 'https://avatars.githubusercontent.com/u/34165012',
       },
       hosting: true,
+      remoteUrl,
       capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
     });
     hideWhileSignedIn(core);

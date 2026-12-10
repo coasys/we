@@ -2,11 +2,12 @@
  * The browser's base host: a browser keeps no identity and runs no backend, so the one thing it can
  * offer is AD4M Connect, which asks where the person's executor is (an address, a Coasys account) and
  * signs in there. The identity comes with that session; Devices and Security are Settings' once it
- * runs.
+ * runs. A page its executor serves has nothing to ask: see `ownExecutor`.
  */
 import type { BackendConnector, BaseConnection, BaseHandOff, BaseHost } from '@we/app-shell/shared';
 
 import { isUnreachable } from './deviceKeyConnector';
+import { ownExecutor } from './ownExecutor';
 import { rememberedSessionBase } from './storedSession';
 
 /** The browser's one place: AD4M Connect's own screen. */
@@ -107,14 +108,24 @@ export function connectFor(
   return how?.chosen ? connector : reachRemembered(connector, deps);
 }
 
-export function webBaseHost(connector: BackendConnector, deps: ReachDeps = {}): BaseHost {
+export function webBaseHost(
+  connector: BackendConnector,
+  deps: ReachDeps & { ownExecutor?: () => Promise<string | null> } = {},
+): BaseHost {
   const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
   const remembered = deps.remembered ?? rememberedSessionBase;
+  const servedBy = deps.ownExecutor ?? ownExecutor;
+  let served = false;
   return {
     kind: 'browser',
-    connections: () => Promise.resolve([CONNECT]),
-    // A browser AD4M Connect already signed in has chosen: it goes on without being asked again.
-    signedInTo: () => (remembered() ? CONNECT.id : null),
+    // Listed before `signedInTo` is read, so what serves the page is known by then.
+    connections: async () => {
+      served = (await servedBy()) !== null;
+      return [CONNECT];
+    },
+    // A browser AD4M Connect already signed in has chosen, and so has one on a page its executor
+    // serves: both go on without being asked.
+    signedInTo: () => (served || remembered() ? CONNECT.id : null),
     connector: (_connection, how) => Promise.resolve(connectFor(connector, how, { ...deps, online })),
     isUnreachable: (error) => unreachable(error, online),
     online,

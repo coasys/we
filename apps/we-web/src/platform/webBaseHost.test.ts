@@ -24,6 +24,19 @@ describe('the browser host', () => {
     expect(webBaseHost(connector, { remembered: () => null }).signedInTo?.()).toBeNull();
   });
 
+  it('counts a page its executor serves as chosen, so nothing is asked before signing in', async () => {
+    const served = webBaseHost(connector, {
+      remembered: () => null,
+      ownExecutor: async () => 'https://executor.example.test',
+    });
+    await served.connections();
+    expect(served.signedInTo?.()).toBe(CONNECT.id);
+
+    const elsewhere = webBaseHost(connector, { remembered: () => null, ownExecutor: async () => null });
+    await elsewhere.connections();
+    expect(elsewhere.signedInTo?.()).toBeNull();
+  });
+
   it('hands AD4M Connect over once the executor it signed in to last answers', async () => {
     const initialize = vi.fn(async () => ({}));
     const reach = vi.fn(async () => {});

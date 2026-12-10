@@ -75,19 +75,26 @@ recorded when it is handed off later. Every row has the one connector: it brings
 executor up, then signs in to the recorded server with this computer's device key. A server that will
 not let this computer in leaves the session on this computer, and Settings → Devices says why.
 
-## How it Works
+## Which executor the page uses
 
-Unlike the desktop apps which embed their own AD4M executor, the web app:
+The page signs in to an AD4M executor that is already running, and `ad4m-connect` holds the session.
+Which one, first match wins:
 
-1. Connects to the `ad4m-connect` desktop application running on the user's machine
-2. Requests authentication through ad4m-connect
-3. Receives an authenticated AD4M client
-4. Uses this client to connect to the user's AD4M executor
+1. A guest link (`/join/<spaceId>?host=<executor>`) uses the executor it names, in a browser holding
+   no session of its own.
+2. An executor this browser holds a session for (`ad4m-connect`'s stored token and address).
+3. The page's own origin, where an executor serves the page (its `--ui-dir` setting). The page asks
+   `GET /health` for `{"status":"ok"}` and passes its origin to `ad4m-connect` as `remoteUrl`. With no
+   session, or one the executor refuses (after a restart, say), a multi-user executor opens on its
+   sign-up and sign-in form, with no address to type. WE's own "Where to keep your spaces" screen is
+   skipped.
+4. `ad4m-connect`'s default, `localhost:12000`, with its own screen to choose another. This is what a
+   dev server or a static host does.
 
-**Note:** Users must have:
+Rule 3 is `src/platform/ownExecutor.ts`.
 
-- `ad4m-connect` desktop application installed and running
-- AD4M executor running (managed by ad4m-connect)
+**Note:** Users must have an AD4M executor they can reach: one serving this page, one on their own
+computer, or a remote one.
 
 ## Development
 
