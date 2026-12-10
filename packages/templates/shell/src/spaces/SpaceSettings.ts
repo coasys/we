@@ -5,6 +5,7 @@ import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
+import { spaceStatusSection } from './SpaceStatus.ts';
 import { spaceViewsSection } from './SpaceViews.ts';
 import { spaceVocabularySection } from './SpaceVocabulary.ts';
 
@@ -1320,8 +1321,14 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
  * The tabs, in the order somebody works through a new space: what it is, who looks after it, how it
  * looks, what it has, what its words mean, and the rules its work follows.
  *
- * Vocabulary and Workflows are last because they are the deepest and the least often visited — and
- * because Vocabulary is enormous, which is most of why these are tabs at all.
+ * Vocabulary and Workflows come late because they are the deepest and the least often visited — and
+ * because Vocabulary is enormous, which is most of why these are tabs at all. Status is last: it is
+ * for finding out why a space does not sync, not for setting it up.
+ *
+ * Choosing a tab also says whether Status is open, which is what reads the status and stops reading
+ * it (`spaceStore.watchSpaceStatus`). It is not one of the sections a control elsewhere can open
+ * the panel at, so it is only ever opened by its own click. The tab outlives a walk to another
+ * space in the docked panel, and the store's watch goes along with it.
  */
 const TABS = [
   // `icon:` entries, so the icon bundler sees them — the phone's list draws them (see `phoneList`).
@@ -1331,7 +1338,14 @@ const TABS = [
   { key: 'features', label: 'Features', icon: 'puzzle-piece' },
   { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
   { key: 'workflows', label: 'Workflows', icon: 'flow-arrow' },
+  { key: 'status', label: 'Status', icon: 'pulse' },
 ];
+
+/** Reads the status of the space on screen while Status is the section being opened, and stops otherwise. */
+const watchStatus = (key: string): SchemaProp => ({
+  $invoke: 'spaceStore.watchSpaceStatus',
+  args: [key === 'status' ? { $: 'space.id' } : ''],
+});
 
 /**
  * The panel on a phone: the list of its sections, then the section chosen, with a way back.
@@ -1374,6 +1388,7 @@ const phoneList: SchemaNode = {
             { $setLocal: 'tabFrom', value: tab.key },
             { $setLocal: 'tab', value: tab.key },
             { $setLocal: 'tabPage', value: true },
+            watchStatus(tab.key),
           ],
         },
         children: [
@@ -1407,6 +1422,8 @@ const phonePageHeader: SchemaNode = {
             onClick: [
               { $setLocal: 'tabFrom', value: { $: 'local.tab' } },
               { $setLocal: 'tabPage', value: false },
+              // The list draws no section, so Status stops being read.
+              watchStatus(''),
             ],
           },
           children: [
@@ -1595,7 +1612,11 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         },
                         children: TABS.map((tab) => ({
                           type: 'we-tab',
-                          props: { key: tab.key, label: tab.label, onClick: { $setLocal: 'tab', value: tab.key } },
+                          props: {
+                            key: tab.key,
+                            label: tab.label,
+                            onClick: [{ $setLocal: 'tab', value: tab.key }, watchStatus(tab.key)],
+                          },
                         })),
                       }),
 
@@ -1709,6 +1730,13 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         ],
                         fill,
                       ),
+
+                      /*
+                    Status — how sync of the space is going on this device, and the log of the code
+                    that syncs it. Nothing here is set; it is for finding out why a space does not
+                    sync. See `SpaceStatus.ts`.
+                  */
+                      tabPanel('status', [spaceStatusSection], fill),
                     ],
                   },
                   // A row still loading is a space whose record the boot has not read yet — not a

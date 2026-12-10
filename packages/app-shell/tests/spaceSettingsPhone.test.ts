@@ -115,7 +115,13 @@ function press(button: Node, state: State): State {
   return next;
 }
 
-const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Workflows'];
+const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Workflows', 'Status'];
+
+/** The space each press asks to have its status read, in order. `''` is none. */
+const watched = (button: Node, state: State) =>
+  handlers(props(button).onClick)
+    .filter((h) => h.$invoke === 'spaceStore.watchSpaceStatus')
+    .map((h) => value((h.args as unknown[])[0], state));
 
 describe("a space's settings on a phone", () => {
   it('opens on the list of its sections, with no tab strip and no section yet', () => {
@@ -146,6 +152,16 @@ describe("a space's settings on a phone", () => {
       // Focus goes back to the entry that opened the section: the list is put away, not unmounted.
       expect(value(props(again.entry(label)!).autofocus, back), label).toBe(true);
     }
+  });
+
+  it('reads the status only while the Status section is open', () => {
+    const list = initialState({ narrow: true, openedOn: 'about' });
+    for (const label of LABELS) {
+      const entry = drawn(list).entry(label)!;
+      expect(watched(entry, list), label).toEqual([label === 'Status' ? 'space-1' : '']);
+    }
+    const opened = press(drawn(list).entry('Status')!, list);
+    expect(watched(drawn(opened).backs[0], opened)).toEqual(['']);
   });
 
   it('makes Back a real button that takes focus as the section arrives', () => {

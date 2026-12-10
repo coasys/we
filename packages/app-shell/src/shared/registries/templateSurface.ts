@@ -716,6 +716,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `shell.spaces`'s fields, and in no contract.
     */
     spaceFeatures: state('chrome-only'),
+    /*
+      How sync of each space is going, and the Status section of one: what Settings draws. The status
+      and its log carry the space's internal sync figures, and the watch starts reads of the backend,
+      so they stay with WE's own chrome, beside `spaceInvites`.
+    */
+    spaceSync: state('chrome-only'),
+    spaceStatus: state('chrome-only'),
+    spaceLog: state('chrome-only'),
+    watchSpaceStatus: action('chrome-only'),
+    setSpaceLogLevel: action('chrome-only'),
+    followSpaceLog: action('chrome-only'),
+    copySpaceLog: action('chrome-only'),
     // The person's own order of their spaces: `shell.reorderSpaces`, beside the list it orders.
     reorderSpaces: action('spaces'),
     // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
