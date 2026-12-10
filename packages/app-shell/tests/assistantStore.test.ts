@@ -6,8 +6,9 @@
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { AgentConversationMessage, ConversationReply, ConversationRequest } from '@we/backend-shared';
 import { registerCoreBlocks } from '@we/block-shared';
-import { type DatasetProxy, getEntity, runOperation } from '@we/entities';
+import { asFileField, type DatasetProxy, encodeTemplateFile, getEntity, runOperation, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
+import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ASSISTANT_KIND } from '../src/shared/assistant/assistantConversation';
@@ -274,6 +275,62 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(await model('TaskBlock').findAll(dataset)).toHaveLength(0);
     expect(store.undoState(reply.id)).toBe('undone');
     expect(await store.undoReply(reply.id)).toBe('That reply has nothing to undo.');
+  });
+
+  it('writes the space’s template through the host, so what it built goes on screen, and its undo too', async () => {
+    const template = await Template.create(dataset, {
+      name: 'Blank slate',
+      slug: 'blank-slate-1',
+      origin: 'starter',
+      version: 1,
+      schema: asFileField(
+        encodeTemplateFile({
+          id: 'blank-slate-1',
+          schemaVersion: 1,
+          meta: { name: 'Blank slate', description: 'Empty', icon: 'magic-wand' },
+          type: 'Column',
+          children: [],
+        } as unknown as TemplateSchema),
+      ),
+    } as never);
+    const { converse } = scripted([
+      {
+        calls: [
+          {
+            id: '',
+            name: 'template_update',
+            arguments: { id: template.id, version: 1, patches: [{ targetId: '', node: { props: { bg: 'page' } } }] },
+          },
+        ],
+      },
+      { text: 'Coloured it.' },
+    ]);
+    const writes: { recordId: string; version: unknown }[] = [];
+    // The test's own space context, with a template of the space's own and the host's door.
+    const withTemplate = mount({
+      converse,
+      deps: {
+        space: {
+          dataset: () => ({ id: 'space', handle: dataset }),
+          library: () => null,
+          name: () => 'Allotment',
+          models: () => [],
+          templateRecordId: () => template.id,
+          themeRecordId: () => undefined,
+          isNew: () => true,
+          writeTemplate: async (recordId, write) => {
+            const result = await write();
+            const [row] = (await Template.findAll(dataset, { where: { id: recordId } })) as { version?: unknown }[];
+            writes.push({ recordId, version: row?.version });
+            return result;
+          },
+        },
+      },
+    });
+    const reply = lastReply(await ask(withTemplate, 'Colour the page'));
+    expect(writes).toEqual([{ recordId: template.id, version: 2 }]);
+    await withTemplate.undoReply(reply.id);
+    expect(writes.map((w) => w.recordId)).toEqual([template.id, template.id]);
   });
 
   it('puts a changed record’s fields back as they were', async () => {

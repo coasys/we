@@ -49,6 +49,7 @@ import {
   type ModelDefinition,
   type Pointed,
   type PointTarget,
+  type RecordChange,
   type RecordHost,
   runAssistant,
   type ShareToolsetOptions,
@@ -215,6 +216,13 @@ export interface AssistantSpaceContext {
   themeRecordId: () => string | undefined;
   /** The space has just been made and nothing in it has been built. */
   isNew: () => boolean;
+  /**
+   * Write the space's template record, by its id, and put what was saved on screen once it is. The
+   * watch on the space's templates may be late or never fire for a write from this window, so the
+   * person would not see what the assistant built. Answers what `write` answered. Absent: the record
+   * is written and nothing else.
+   */
+  writeTemplate?: <T>(recordId: string, write: () => Promise<T>) => Promise<T>;
 }
 
 export interface AssistantStoreDeps {
@@ -402,7 +410,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       return row ? { id, className: name, properties: row } : undefined;
     },
     async write(name, id, properties) {
-      await entity(name).update(dataset, id, properties);
+      const write = async () => void (await entity(name).update(dataset, id, properties));
+      await (name === 'Template' && space.writeTemplate ? space.writeTemplate(id, write) : write());
     },
     async create(name, place, properties) {
       const target = place === 'library' ? untrack(space.library) : dataset;
@@ -450,22 +459,28 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     const me = untrack(deps.me);
     if (!kept || untrack(undoStates)[message] !== 'available') return 'That reply has nothing to undo.';
     if (!ds || !me) return 'Error: There is no space open to undo it in.';
-    const result = await undoChanges(kept.changes, {
-      space: ds.handle,
-      library: untrack(space.library),
-      invoker: me,
-      operations: deps.operations,
-      ...(deps.spaceTheme ? { setSpaceTheme: (id) => deps.spaceTheme!.set(id ?? '') } : {}),
-      ...(deps.policy ? { setPolicy: (policy) => deps.policy!.set(policy) } : {}),
-      ...(deps.flows
-        ? {
-            flows: {
-              save: (definition) => deps.flows!.save(definition, false),
-              remove: (name) => deps.flows!.remove(name),
-            },
-          }
-        : {}),
-    });
+    // Undo writes the template back as the reply wrote it: through the same door, so it shows.
+    const template = kept.changes.find(
+      (change): change is RecordChange => 'entity' in change && change.entity === 'Template',
+    );
+    const undo = () =>
+      undoChanges(kept.changes, {
+        space: ds.handle,
+        library: untrack(space.library),
+        invoker: me,
+        operations: deps.operations,
+        ...(deps.spaceTheme ? { setSpaceTheme: (id) => deps.spaceTheme!.set(id ?? '') } : {}),
+        ...(deps.policy ? { setPolicy: (policy) => deps.policy!.set(policy) } : {}),
+        ...(deps.flows
+          ? {
+              flows: {
+                save: (definition) => deps.flows!.save(definition, false),
+                remove: (name) => deps.flows!.remove(name),
+              },
+            }
+          : {}),
+      });
+    const result = template && space.writeTemplate ? await space.writeTemplate(template.id, undo) : await undo();
     if (kept.models.length)
       result.kept.push(
         `The new kind${kept.models.length === 1 ? '' : 's'} of record (${kept.models.join(', ')}) stay${kept.models.length === 1 ? 's' : ''}: a kind of record cannot be taken out of a space.`,

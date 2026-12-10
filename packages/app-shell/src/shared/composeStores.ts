@@ -27,6 +27,7 @@ import { bindPredictions, createPredictions } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
+import { sameTemplateContent } from '@we/schema-shared';
 
 import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
 import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
@@ -399,6 +400,17 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         return (
           !!at && at.dataset === datasetStore.currentDataset()?.handle && at.origin === 'starter' && at.version === 1
         );
+      },
+      /*
+        As the editor's agent writes: the store reads the record back, and what was saved goes on
+        screen, diffed in. Only the template on screen; another record is written plainly.
+      */
+      writeTemplate: async (recordId, write) => {
+        const current = templateStore.currentTemplate;
+        if (templateStore.storedAt(current)?.recordId !== recordId) return write();
+        const { result, stored } = await templateStore.writtenElsewhere(current, write);
+        if (stored && !sameTemplateContent(stored, current)) templateStore.updateTemplate(stored);
+        return result;
       },
     },
     me: () => sessionStore.me()?.did,
