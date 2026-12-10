@@ -1342,16 +1342,16 @@ const TABS = [
 /**
  * Holds the watch on the space's status while this is mounted, so it goes in the Status section:
  * whatever mounts or disposes that — a tab, the phone's list, a window crossing the breakpoint — the
- * hold follows. Whether the held space is read also takes the panel being in sight, which the store
- * answers for itself.
+ * hold follows. The hold names the surface it is drawn on, because the panel stays mounted under the
+ * page: whether the held space is read takes that surface being in sight, which the store answers.
  */
-const statusWatch: SchemaNode = {
+const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
   type: 'WhileDrawn',
   props: {
-    onDrawn: { $invoke: 'spaceStore.watchSpaceStatus', args: [{ $: 'space.id' }] },
-    onGone: { $invoke: 'spaceStore.unwatchSpaceStatus', args: [{ $: 'space.id' }] },
+    onDrawn: { $invoke: 'spaceStore.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onGone: { $invoke: 'spaceStore.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
   },
-};
+});
 
 /**
  * The panel on a phone: the list of its sections, then the section chosen, with a way back.
@@ -1739,7 +1739,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                     that syncs it. Nothing here is set; it is for finding out why a space does not
                     sync. See `SpaceStatus.ts`.
                   */
-                      tabPanel('status', [statusWatch, spaceStatusSection], fill),
+                      tabPanel('status', [statusWatch(fill ? 'panel' : 'page'), spaceStatusSection], fill),
                     ],
                   },
                   // A row still loading is a space whose record the boot has not read yet — not a

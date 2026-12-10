@@ -45,7 +45,7 @@ import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
 import { createSpaceOnScreen } from './space/onScreen';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
-import { createSpaceStatus, type SpaceLogView, type SpaceStatusView } from './space/status';
+import { createSpaceStatus, type SpaceLogView, type SpaceSettingsSurface, type SpaceStatusView } from './space/status';
 import type { SpaceSync } from './space/statusFormat';
 import { createSpaceTaskStates } from './space/taskStates';
 import type {
@@ -105,12 +105,13 @@ export interface SpaceStore {
    */
   spaceLog: Accessor<SpaceLogView>;
   /**
-   * Hold a watch on space `id` for a Status section now drawn. `spaceStatus` and `spaceLog` are of
-   * the held space whose settings are open, and are read only while those settings are in sight.
+   * Hold a watch on space `id` for a Status section now drawn on `surface`. `spaceStatus` and
+   * `spaceLog` are of a held space whose settings are open on its surface, and are read only while
+   * that surface is in sight.
    */
-  watchSpaceStatus: (id: string) => void;
-  /** Release one watch on `id`, as its Status section goes. */
-  unwatchSpaceStatus: (id: string) => void;
+  watchSpaceStatus: (id: string, surface: SpaceSettingsSurface) => void;
+  /** Release one watch on `id` from `surface`, as its Status section goes. */
+  unwatchSpaceStatus: (id: string, surface: SpaceSettingsSurface) => void;
   /** Show log lines at `level` (`error`, `warn`, `info`, `debug`, `trace`) or more severe. */
   setSpaceLogLevel: (level: string) => void;
   /** Follow the log, or pause it. */
@@ -719,14 +720,13 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   // How sync of each shared space is going, and the Status section of the one whose settings are open.
   const status = createSpaceStatus({
     ...ctx,
-    // The Settings page is drawn over the docked panel, so its space wins.
-    settingsOpenFor: () =>
-      spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()) ??
-      (shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null),
-    // The page is in sight while it is the view on screen. The docked panel stays mounted while it is
-    // folded, put away, behind another tab or under an overlay, so it is asked what is drawn of it.
-    settingsInSight: () => {
-      if (spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath())) return true;
+    settingsOpenFor: (surface) => {
+      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath());
+      return shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null;
+    },
+    // The docked panel stays mounted while it is folded, put away, behind another tab or under an
+    // overlay (the Settings page included), so it is asked what is drawn of it.
+    panelInSight: () => {
       const panel = deps.layoutStore.dockGeometry()[SPACE_SETTINGS_DOCK_ID];
       if (shellStore.activeView() || !panel?.edge) return false;
       return !panel.hidden && !panel.collapsed && !panel.stowed && !panel.awayFaded;

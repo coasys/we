@@ -225,13 +225,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     h.datasets.show('ds-a');
     await flush();
 
-    store.watchSpaceStatus('ds-b');
+    store.watchSpaceStatus('ds-b', 'page');
     await flush();
     expect(store.spaceStatus().phase).not.toBe('off');
 
     // The overlay closed: the docked panel's space is the one open again.
     setView('');
-    store.watchSpaceStatus('ds-a');
+    store.watchSpaceStatus('ds-a', 'panel');
     await flush();
     expect(store.spaceStatus().phase).not.toBe('off');
   });
@@ -277,7 +277,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       chrome.shell.openSpaceSettings('status');
       await settle();
       // What the section does on being drawn, and it is not undone until the panel unmounts.
-      store.watchSpaceStatus('ds-a');
+      store.watchSpaceStatus('ds-a', 'panel');
       await settle();
 
       const readsIn = async (ms: number) => {
@@ -356,6 +356,40 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.spaceLog().text).toContain(shown);
 
       reveal(chrome);
+      await settle();
+      await expectPolling();
+    });
+
+    /** The Settings page for the docked panel's own space, opened over the panel. */
+    const openPage = ({ shell }: BuiltShell) => shell.openView('settings', '/spaces/space?id=ds-a');
+
+    it('reads nothing while the Settings page for its space is on another tab', async () => {
+      const { chrome, settle, expectStopped } = await openStatus();
+      openPage(chrome);
+      await settle();
+      await expectStopped();
+    });
+
+    it('reads nothing once the Settings page leaves its Status tab', async () => {
+      const { store, chrome, settle, expectPolling, expectStopped } = await openStatus();
+      openPage(chrome);
+      store.watchSpaceStatus('ds-a', 'page');
+      await settle();
+      await expectPolling();
+
+      // The page's section is disposed; the panel's stays mounted under the page.
+      store.unwatchSpaceStatus('ds-a', 'page');
+      await settle();
+      await expectStopped();
+    });
+
+    it('reads for the panel again once the Settings page over it closes', async () => {
+      const { chrome, settle, expectPolling, expectStopped } = await openStatus();
+      openPage(chrome);
+      await settle();
+      await expectStopped();
+
+      chrome.shell.closeView();
       await settle();
       await expectPolling();
     });

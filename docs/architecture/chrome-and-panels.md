@@ -80,7 +80,8 @@ Five ideas, each answered in one place:
   and mounting says nothing about whether anybody can see them. Work that is only worth doing for
   somebody looking, such as polling, has to ask the layout store what is drawn as well
   (`dockGeometry`: `hidden`, `collapsed`, `stowed`, `awayFaded`), as the space settings' Status
-  section does (`spaceStore`'s `settingsInSight`).
+  section does (`spaceStore`'s `panelInSight`). Where the same content is drawn both in a panel and
+  elsewhere, each says which it is, so the mounted panel never counts as seen because the other one is.
 - **A group** is one or more panels sharing a place — tabs when there are several, one showing, the
   rest hidden and still mounted. One component wherever a group is (`PanelGroup`): it arranges its
   members' frames, and the front one's frame names them all.
