@@ -155,11 +155,13 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     const messages = await ask(store, 'We share an allotment');
 
     expect(messages.map((m) => [m.role, m.text])).toEqual([
+      // The question it opened on, first, as its own line: the request is the answer to it.
+      ['assistant', 'What would you like to change?'],
       ['user', 'We share an allotment'],
       ['assistant', 'On it.\n\nAdded a first job.'],
     ]);
     // The step, kept where it was taken among the words: after "On it.".
-    expect(messages[1]).toMatchObject({ status: 'done', steps: [{ tool: 'create_record', outcome: 'ok', at: 6 }] });
+    expect(messages[2]).toMatchObject({ status: 'done', steps: [{ tool: 'create_record', outcome: 'ok', at: 6 }] });
 
     const [conversation] = await model('CollectionBlock').findAll(dataset, { where: { kind: ASSISTANT_KIND } });
     expect((await readSpaceLandmarks(dataset)).assistant).toBe(conversation.id);
@@ -197,6 +199,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     await ask(store, 'We share an allotment');
     await ask(store, 'Is that right?');
     expect(seen[1].turns.map((t) => (t.role === 'tool' ? 'tool' : `${t.role}: ${t.text}`))).toEqual([
+      'assistant: What would you like to change?',
       'user: We share an allotment',
       'assistant: A shared allotment, then.',
       'user: Is that right?',
