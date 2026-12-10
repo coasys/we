@@ -1,14 +1,15 @@
 /*
- * The assistant in the middle of a new space: the question and a field to answer in, over a moving
- * field that carries waves while a reply runs, saying under the field what it is doing — and, when
- * the space has a layout and the assistant docks, fading rather than vanishing.
+ * The assistant over a new space: the space's top, the question and a field to answer in, over a
+ * moving field that carries waves while a reply runs, saying under the field what it is doing — and,
+ * when the space has a layout and the assistant docks, closing into its panel rather than vanishing.
+ * The panel is the same screen: the same top, field and question.
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import type { AgentConversationMessage } from '@we/backend-shared';
 import { createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AssistantCentred } from '../src/frameworks/solid/components/assistant/AssistantPanel';
+import { AssistantCentred, AssistantPanel } from '../src/frameworks/solid/components/assistant/AssistantPanel';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
 
@@ -20,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount() {
+function mount(where: 'centred' | 'docked' = 'centred') {
   const [centred, setCentred] = createSignal(true);
   const [listening, setListening] = createSignal<'off' | 'starting' | 'on'>('off');
   let followed: ((next: AgentConversationMessage[]) => void) | undefined;
@@ -51,7 +52,13 @@ function mount() {
   };
   const view = render(() => (
     <StoreRegistryContext.Provider value={{ assistantStore } as unknown as Partial<StoreRegistry>}>
-      <AssistantCentred />
+      {where === 'centred' ? (
+        <AssistantCentred>
+          <AssistantPanel centred>{top()}</AssistantPanel>
+        </AssistantCentred>
+      ) : (
+        <AssistantPanel>{top()}</AssistantPanel>
+      )}
     </StoreRegistryContext.Provider>
   ));
   const reply = (status: AgentConversationMessage['status']) =>
@@ -61,6 +68,9 @@ function mount() {
     ]);
   return { ...view, setCentred, setListening, reply };
 }
+
+/** What the host gives the panel as its top: the space's name, its people and the call. */
+const top = () => <span data-testid="space-top">Book club</span>;
 
 const field = (container: HTMLElement) =>
   container.querySelector('[data-testid="assistant-field"]') as (HTMLElement & { pulse: boolean }) | null;
@@ -92,6 +102,22 @@ describe('the centred assistant', () => {
     expect(status(container)).toBe('');
   });
 
+  it('carries the top of the space above the question', async () => {
+    const { container } = mount();
+    await settle();
+    const drawn = container.querySelector('[data-testid="assistant-top"] [data-testid="space-top"]');
+    expect(drawn?.textContent).toBe('Book club');
+  });
+
+  it('is the same screen in its panel: the top, the field and the field to answer in', async () => {
+    const { container } = mount('docked');
+    await settle();
+    expect(container.querySelector('[data-testid="space-top"]')?.textContent).toBe('Book club');
+    expect(field(container)).not.toBeNull();
+    expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="assistant-centred"]')).toBeNull();
+  });
+
   it('says when it is listening', async () => {
     const { container, setListening } = mount();
     await settle();
@@ -112,13 +138,13 @@ describe('the centred assistant', () => {
     expect(getComputedStyle(shell()!).opacity).not.toBe('0');
   });
 
-  it('fades when it docks, out of reach at once, and is gone after', async () => {
+  it('closes into its panel when it docks, out of reach at once, and is gone after', async () => {
     vi.useFakeTimers();
     const { container, setCentred } = mount();
     const shell = () => container.querySelector('[data-testid="assistant-centred"]') as HTMLElement | null;
     expect(shell()).not.toBeNull();
     setCentred(false);
-    // Still drawn, fading, and taking no input while it does.
+    // Still drawn, closing, and taking no input while it does.
     expect(shell()).not.toBeNull();
     expect(shell()!.closest('[inert]')).not.toBeNull();
     vi.advanceTimersByTime(1000);
