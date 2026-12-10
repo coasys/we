@@ -45,7 +45,7 @@ final class CallerNavigation: NSObject, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        document.started(nil)
+        document.terminated()
         original.webViewWebContentProcessDidTerminate?(webView)
     }
 

@@ -20,7 +20,8 @@
 #
 # AD4M_CHECKOUT=<path> is short for the first form, as in build-android-rust.sh.
 #
-# Outputs are build products, ignored by git. Run it before `xcodebuild`.
+# Outputs are build products, ignored by git. Run it before `xcodebuild`. The libraries are read from
+# the folder cargo builds into, wherever CARGO_TARGET_DIR, `--config` or a cargo config file put it.
 # Needs: macOS with Xcode, rustup.
 set -euo pipefail
 
@@ -83,18 +84,22 @@ for target in "${targets[@]}"; do
   cargo rustc "${cargo_args[@]}" --release --lib --crate-type staticlib --target "$target"
 done
 
-work="$crate/target/ios-package"
+# Where cargo put them, as it resolves it under the same arguments.
+target_dir="$(cargo metadata "${cargo_args[@]}" --format-version 1 --no-deps |
+  node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).target_directory)')"
+
+work="$target_dir/ios-package"
 rm -rf "$work"
 mkdir -p "$work/headers" "$work/simulator" "$work/bindings"
 lipo -create \
-  "$crate/target/aarch64-apple-ios-sim/release/$lib" \
-  "$crate/target/x86_64-apple-ios/release/$lib" \
+  "$target_dir/aarch64-apple-ios-sim/release/$lib" \
+  "$target_dir/x86_64-apple-ios/release/$lib" \
   -output "$work/simulator/$lib"
 
 # The bindings are read from a host debug build of the same source (see build-android-rust.sh).
 cargo build "${cargo_args[@]}" --quiet --lib
 cargo run "${cargo_args[@]}" --quiet --features bindgen --bin uniffi-bindgen -- generate \
-  --library "$crate/target/debug/libwe_phone_library.dylib" \
+  --library "$target_dir/debug/libwe_phone_library.dylib" \
   --language swift \
   --config "$crate/uniffi.toml" \
   --no-format \
@@ -110,7 +115,7 @@ mkdir -p "$swift_out" "$(dirname "$xcframework")" "$test_out"
 cp "$work/bindings/ad4m_phone_custody.swift" "$swift_out/"
 
 xcodebuild -create-xcframework \
-  -library "$crate/target/aarch64-apple-ios/release/$lib" -headers "$work/headers" \
+  -library "$target_dir/aarch64-apple-ios/release/$lib" -headers "$work/headers" \
   -library "$work/simulator/$lib" -headers "$work/headers" \
   -output "$xcframework"
 

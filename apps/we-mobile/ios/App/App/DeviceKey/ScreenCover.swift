@@ -6,7 +6,7 @@ import UIKit
 /// takes still shows the screen. Main thread only.
 final class ScreenCover: NSObject {
     private weak var window: UIWindow?
-    private var cover: UIView?
+    private var cover: UILabel?
     private var secure = false
     private var inactive = false
 
@@ -21,6 +21,12 @@ final class ScreenCover: NSObject {
     func setSecure(_ on: Bool, window: UIWindow) {
         self.window = window
         secure = on
+        update()
+    }
+
+    /// The document that asked for the cover is off the screen.
+    func lift() {
+        secure = false
         update()
     }
 
@@ -40,14 +46,19 @@ final class ScreenCover: NSObject {
             cover = nil
             return
         }
-        if cover != nil { return }
+        // Recording may start or stop while the cover is up: its words follow.
+        let text = window.screen.isCaptured ? "Stop screen recording or mirroring to see this." : nil
+        if let cover {
+            cover.text = text
+            return
+        }
         let view = UILabel(frame: window.bounds)
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.backgroundColor = .black
         view.textColor = .white
         view.textAlignment = .center
         view.numberOfLines = 0
-        view.text = window.screen.isCaptured ? "Stop screen recording or mirroring to see this." : nil
+        view.text = text
         window.addSubview(view)
         cover = view
     }

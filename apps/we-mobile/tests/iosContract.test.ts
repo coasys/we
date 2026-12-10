@@ -5,12 +5,16 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import pageBridge from '../../we-web/src/platform/deviceKey.ts?raw';
 import { IDENTITY_PAGE } from '../../we-web/src/platform/phoneCustody';
+import androidCaller from '../android/app/src/main/java/org/coasys/app/devicekey/CallerDocument.kt?raw';
 import androidPlugin from '../android/app/src/main/java/org/coasys/app/devicekey/DeviceKeyPlugin.kt?raw';
 import project from '../ios/App/App.xcodeproj/project.pbxproj?raw';
+import caller from '../ios/App/App/DeviceKey/CallerDocument.swift?raw';
 import callerPage from '../ios/App/App/DeviceKey/CallerPage.swift?raw';
 import plugin from '../ios/App/App/DeviceKey/DeviceKeyPlugin.swift?raw';
 import info from '../ios/App/App/Info.plist?raw';
+import rustBuild from '../scripts/build-ios-rust.sh?raw';
 
 const swiftFiles = import.meta.glob<string>(['../ios/App/App/**/*.swift', '../ios/App/AppTests/*.swift'], {
   query: '?raw',
@@ -50,6 +54,16 @@ describe('the iOS DeviceKey plugin', () => {
     expect(method('setSecure')).toContain('requireCaller(.identityPage)');
   });
 
+  // `call.resolve(data)` goes to whatever document the web view holds by then.
+  it('hands data only to the document that asked, by the mark the page sends, as Android does', () => {
+    const mark = /const DOCUMENT_MARK = '(\w+)';/.exec(pageBridge)?.[1];
+    expect(mark).toBeTruthy();
+    expect(caller).toContain(`static let property = "${mark}"`);
+    expect(androidCaller).toContain(`const val PROPERTY = "${mark}"`);
+    expect(plugin).not.toMatch(/call\.resolve\(\s*[^)\s]/);
+    expect(plugin).toMatch(/CallerDelivery\.script\([\s\S]*?call\.getString\("document"\)/);
+  });
+
   it('pins the identity page to the path WE leaves for', () => {
     expect(callerPage).toContain(`static let identityPath = "${IDENTITY_PAGE}"`);
   });
@@ -63,6 +77,12 @@ describe('the iOS DeviceKey plugin', () => {
     for (const key of ['NSFaceIDUsageDescription', 'NSCameraUsageDescription']) {
       expect(info).toMatch(new RegExp(`<key>${key}</key>\\s*<string>[^<]+</string>`));
     }
+  });
+
+  // CARGO_TARGET_DIR, `--config build.target-dir` and a cargo config file all move it.
+  it('reads the Rust libraries from the folder cargo says it builds into', () => {
+    expect(rustBuild).toMatch(/target_dir="\$\(cargo metadata "\$\{cargo_args\[@\]\}"[^\n]*--no-deps/);
+    expect(rustBuild).not.toContain('$crate/target');
   });
 
   it('builds every Swift file, which the project lists one by one', () => {

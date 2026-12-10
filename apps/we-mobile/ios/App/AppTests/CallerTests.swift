@@ -196,6 +196,35 @@ final class CallerTests: XCTestCase {
         XCTAssertTrue(doc.holds(try XCTUnwrap(doc.admit(identityOnly: true))))
     }
 
+    func testTheOldDocumentIsGoneOnceAnotherCommitsOrTheProcessEndsNotWhenOneStarts() {
+        let doc = CallerDocument()
+        var gone = 0
+        doc.onGone { gone += 1 }
+        load(doc, identity)
+        XCTAssertEqual(gone, 1)
+        // Still on the screen while the next one loads.
+        doc.started(main)
+        XCTAssertEqual(gone, 1)
+        // Whatever the address committed, the old document has gone.
+        XCTAssertNil(doc.committed(identity))
+        XCTAssertEqual(gone, 2)
+        doc.terminated()
+        XCTAssertEqual(gone, 3)
+        XCTAssertNil(doc.admit(identityOnly: false))
+    }
+
+    // MARK: CallerDelivery
+
+    func testAnAnswerIsScriptedForTheDocumentWithTheCallersMarkAlone() throws {
+        let mark = String(repeating: "0a", count: 16)
+        let script = try XCTUnwrap(CallerDelivery.script(mark: mark, message: #"{"callbackId":"7"}"#))
+        XCTAssertEqual(
+            script, "if (window.__weDeviceKeyDocument === \"\(mark)\") window.Capacitor.fromNative({\"callbackId\":\"7\"});")
+        for bad in ["", "0a", mark + "0", mark.uppercased(), String(mark.dropLast()) + "\""] {
+            XCTAssertNil(CallerDelivery.script(mark: bad, message: "{}"), bad)
+        }
+    }
+
     func testAnAnswerForADocumentThatWentReleasesWhatItStarted() throws {
         let doc = CallerDocument()
         load(doc, identity)
@@ -319,6 +348,10 @@ final class CallerTests: XCTestCase {
 
     func testANameFromThePageIsOneShortLine() {
         XCTAssertEqual(PromptText.plain("a\nb\u{7}c"), "abc")
+        XCTAssertEqual(PromptText.plain("a\u{2028}b\u{2029}c"), "abc")
+        XCTAssertEqual(PromptText.plain("a\u{61C}\u{200E}\u{200F}\u{202A}\u{202E}\u{2066}\u{2069}b"), "ab")
+        // A joiner is part of a name, not a direction.
+        XCTAssertEqual(PromptText.plain("👩\u{200D}💻 Büro"), "👩\u{200D}💻 Büro")
         let long = PromptText.plain(String(repeating: "x", count: 200))
         XCTAssertEqual(long.count, 40)
         XCTAssertTrue(long.hasSuffix("…"))

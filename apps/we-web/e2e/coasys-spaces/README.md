@@ -240,10 +240,10 @@ The executor's log (`executor.log`) is written there at the end of every run.
 
 ## The ad4m nightly
 
-[coasys/ad4m#1708](https://github.com/coasys/ad4m/pull/1708) adds a nightly CircleCI job,
-`coasys-spaces`, that runs this suite in the **real** tier against ad4m `dev`, not against WE's pin.
-The job runs only after that PR merges. Until then, no nightly runs this suite. The job does two
-things:
+ad4m's CircleCI runs this suite every night in the `coasys-spaces` job (workflow `nightly-llm-e2e`),
+in the **real** tier, against the executor and the SDK of one ad4m commit, not against WE's pin. WE
+comes from the pipeline parameter `we-ref` (default `dev`). The job stops early, and green, when that
+ad4m commit and that WE commit already passed. The job does two things:
 
 1. It overrides `@coasys/ad4m` and `@coasys/ad4m-connect` with tarballs packed from the ad4m commit under
    test. To do this, it replaces the `pnpm.overrides` entries in the root `package.json` with
@@ -252,11 +252,12 @@ things:
    binary instead of downloading the pinned one.
 
 The client, the app's connect UI and the executor then all come from the same commit. The job gives
-the real tier a model endpoint on its runner (see the PR for the model and its context window).
-The job's `test` step does not pass a speech server, so its transcript comes from the stub server
-unless `COASYS_SPACES_TRANSCRIPTION_BASE_URL` is set in the job's environment. The stub tier needs
-no model: it runs locally, and on WE's pin in the `spaces` job of
-ad4m's CI (it builds the executor itself and runs WE's live tests against it).
+the real tier a language model on its runner (`.circleci/config.yml` in ad4m names it). It does not
+set `COASYS_SPACES_TRANSCRIPTION_BASE_URL`, so its transcript comes from the stub server. The steps
+of the job are in ad4m's `scripts/coasys-spaces.sh`, which also runs by hand.
+
+No CI job runs the stub tier: run it locally. The `we-live` job of ad4m's CI is a different check. It
+runs the live tests of `@we/backend-ad4m` (`pnpm verify:ad4m`), not this suite.
 
 ## Selectors
 

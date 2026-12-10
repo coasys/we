@@ -26,7 +26,9 @@ import Foundation
 /// back or forward to another document is a start like any other.
 ///
 /// What a document left open in the app (an identity flow, with the words it holds) goes with it:
-/// every start calls `replaced`, so nothing waits for a call of the old page to be refused.
+/// every start calls `replaced`, so nothing waits for a call of the old page to be refused. What
+/// protects the old page's screen stays until that page is really off it: `gone` is called when a
+/// new document commits and when the web content process ends.
 final class CallerDocument: @unchecked Sendable {
     /// The document a call was admitted against.
     struct Ticket: Equatable {
@@ -35,6 +37,7 @@ final class CallerDocument: @unchecked Sendable {
 
     private let lock = NSLock()
     private var replaced: () -> Void
+    private var gone: () -> Void = {}
     private var generation = 0
     private var document: String?
     private var isCommitted = false
@@ -51,6 +54,17 @@ final class CallerDocument: @unchecked Sendable {
         lock.withLock { replaced = action }
     }
 
+    /// What the old document's leaving the screen does.
+    func onGone(_ action: @escaping () -> Void) {
+        lock.withLock { gone = action }
+    }
+
+    /// The web content process ended: no document is loaded, and the old one is off the screen.
+    func terminated() {
+        started(nil)
+        lock.withLock { gone }()
+    }
+
     /// A real document load began; `url` is the address the navigation is for.
     func started(_ url: String?) {
         let action: () -> Void = lock.withLock {
@@ -64,12 +78,14 @@ final class CallerDocument: @unchecked Sendable {
         action()
     }
 
-    /// The new document committed, with the WebView at `url`. It counts only if it is the document
-    /// `started` named; a commit for anything else leaves the document loading. Returns the
-    /// generation that committed, for the barrier the caller posts to the plugin's call queue, which
-    /// calls `drained` with it; nil when the commit did not count.
+    /// The new document committed, with the WebView at `url`: the old one is gone, whatever the
+    /// address. The new one counts only if it is the document `started` named; a commit for
+    /// anything else leaves the document loading. Returns the generation that committed, for the
+    /// barrier the caller posts to the plugin's call queue, which calls `drained` with it; nil when
+    /// the commit did not count.
     func committed(_ url: String?) -> Int? {
-        lock.withLock {
+        lock.withLock { gone }()
+        return lock.withLock {
             guard let url, url == document else { return nil }
             isCommitted = true
             return generation
@@ -115,5 +131,30 @@ final class CallerDocument: @unchecked Sendable {
         let held = holds(ticket)
         if !held { release(answer) }
         return held
+    }
+}
+
+/// How a result reaches the document that asked for it, and no other. Capacitor answers a call by
+/// evaluating script in whatever document the web view holds by then, so a check made natively is
+/// always made before the delivery. The check here is part of the delivery: each document names
+/// itself with a random mark it keeps on its `window` and sends with every call (`deviceKey.ts`),
+/// and the answer's script hands it over only where that mark is. The counterpart of Android's
+/// `CallerDelivery`.
+enum CallerDelivery {
+    /// The `window` property: `DOCUMENT_MARK` in `apps/we-web/src/platform/deviceKey.ts`.
+    static let property = "__weDeviceKeyDocument"
+
+    /// 128 bits in lower-case hex, the one shape that goes into the script.
+    static func isMark(_ mark: String) -> Bool {
+        mark.utf8.count == 32 && mark.utf8.allSatisfy {
+            (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains($0)
+        }
+    }
+
+    /// The script that gives `message`, a JSON object as Capacitor's `fromNative` reads it, to the
+    /// document marked `mark`; nil when `mark` is not a mark.
+    static func script(mark: String, message: String) -> String? {
+        guard isMark(mark) else { return nil }
+        return "if (window.\(property) === \"\(mark)\") window.Capacitor.fromNative(\(message));"
     }
 }

@@ -112,12 +112,14 @@ built for Android with uniffi bindings:
 
 The device key once had no screens of its own (the identity page, below, is how a person does it
 now). The executor to log in to is the localStorage key `we-phone/key-host` (an http(s) URL); the
-plugin's calls can still be driven from DevTools:
+plugin's calls can still be driven from DevTools. Each call names the document that is to get the
+answer (`CallerDelivery`, below), so set the page's mark once and pass it:
 
 ```sh
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.create())"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone'}))"
-node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120}))"
+node scripts/cdp-eval.mjs "window.__weDeviceKeyDocument ??= '0'.repeat(32)"
+node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.create({document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.join({link: '<offer link>', hint: 'My phone', document: window.__weDeviceKeyDocument}))"
+node scripts/cdp-eval.mjs "JSON.stringify(await Capacitor.Plugins.DeviceKey.waitJoined({seconds: 120, document: window.__weDeviceKeyDocument}))"
 node scripts/cdp-eval.mjs "(localStorage.setItem('we-phone/key-host', 'http://127.0.0.1:<port>'), location.reload())"
 ```
 
@@ -281,6 +283,14 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   way (cancelled, an error, idle for 30 minutes). Typed words are wiped when the step that read
   them is done. The page shows words with the window marked secure (`setSecure({on})`: no
   screenshots, no recent-apps thumbnail), and nothing touches the clipboard.
+
+  **An answer goes to the document that asked.** Capacitor sends an answer to whatever document is
+  there when it arrives (on Android, to whichever page spoke last), and one can load after the
+  plugin's last ticket check. So `deviceKey.ts` gives each document a random mark
+  (`window.__weDeviceKeyDocument`) and sends it with every call as `document`, and both plugins hand
+  back a result as a script that runs only in a window holding that mark (`CallerDelivery`). A call
+  with no mark gets no result. Refusals, and the empty answer of `setSecure`, carry no data and go
+  Capacitor's way.
 
   A make that kept its identity and could not publish it leaves it pending. The make's stop screen
   says so, and its Try again publishes it. Only the identity page may publish it. The phone's
@@ -643,7 +653,8 @@ Refusal codes: Rust's (`NoKeys`, `KeysExist`, `NoIdentity`, `AlreadyJoined`, `No
 - **Face ID** shows no words and matches at once, so a phone without Touch ID shows the words in an
   alert first.
 - **Screenshots** cannot be blocked. `setSecure` covers the app switcher's snapshot, screen
-  recording and mirroring.
+  recording and mirroring. The cover also comes off when the page that asked for it is gone;
+  Android's `FLAG_SECURE` stays until a page clears it.
 - **The store's HTTP** has no separate connect timeout.
 - **Wiping.** The sealers zero the plaintexts they returned when Rust calls `wipe`. The plaintext
   `seal` is given cannot be zeroed from Swift.

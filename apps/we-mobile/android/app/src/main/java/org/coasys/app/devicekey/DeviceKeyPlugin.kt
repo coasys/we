@@ -364,7 +364,9 @@ class DeviceKeyPlugin : Plugin() {
           throw Refusal("NotAllowed", "The page changed. Start again.")
         }
         links[id] = Held(link)
-        call.resolve(JSObject().put("link", id))
+        deliver(call, JSObject().put("link", id), ticket) {
+          links.remove(id)?.let { it.link.cancel(); it.link.close() }
+        }
       } catch (e: Exception) {
         rejectCall(call, e)
       }
@@ -538,9 +540,9 @@ class DeviceKeyPlugin : Plugin() {
   @ActivityCallback
   private fun scanned(call: PluginCall?, result: ActivityResult) {
     call ?: return
-    takeScanTicket(call) ?: return
+    val ticket = takeScanTicket(call) ?: return
     val text = result.data?.getStringExtra(ScanActivity.EXTRA_TEXT)
-    if (text != null) call.resolve(JSObject().put("text", text)) else rejectScan(call, result)
+    if (text != null) deliver(call, JSObject().put("text", text), ticket) else rejectScan(call, result)
   }
 
   private fun rejectScan(call: PluginCall, result: ActivityResult) {
@@ -715,9 +717,7 @@ class DeviceKeyPlugin : Plugin() {
         // Between the admission on the bridge's thread and here the page may have navigated.
         stillHolds(ticket)
         sweepLinks()
-        val out = body(ticket)
-        if (!document.holdsOrReleases(ticket, out, undelivered)) throw pageChanged()
-        call.resolve(out)
+        deliver(call, body(ticket), ticket, undelivered)
       } catch (e: Exception) {
         rejectCall(call, e)
       }
@@ -725,6 +725,41 @@ class DeviceKeyPlugin : Plugin() {
   }
 
   /** Rejects [call] with the code its failure carries. */
+
+  /**
+   * Hands [out] to the document that asked, and to no other: [PluginCall.resolve] posts to whichever
+   * page spoke last, so a success goes as a script that checks the calling document's mark
+   * ([CallerDelivery]). On the main thread, where the document changes.
+   */
+  private fun deliver(
+    call: PluginCall,
+    out: JSObject,
+    ticket: CallerDocument.Ticket,
+    undelivered: (JSObject) -> Unit = {},
+  ) {
+    bridge.webView.post {
+      try {
+        if (!document.holdsOrReleases(ticket, out, undelivered)) throw pageChanged()
+        val message = JSObject()
+          .put("callbackId", call.callbackId)
+          .put("pluginId", call.pluginId)
+          .put("methodName", call.methodName)
+          .put("save", false)
+          .put("success", true)
+          .put("data", out)
+        val script = CallerDelivery.script(call.getString("document") ?: "", message.toString())
+        if (script == null) {
+          undelivered(out)
+          throw Refusal("Invalid", "the answer can't be given to this page")
+        }
+        bridge.webView.evaluateJavascript(script, null)
+        call.release(bridge)
+      } catch (e: Exception) {
+        rejectCall(call, e)
+      }
+    }
+  }
+
   private fun rejectCall(call: PluginCall, e: Exception) {
     when (e) {
       is Refusal -> call.reject(e.message, e.code)

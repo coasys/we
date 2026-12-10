@@ -175,11 +175,19 @@ describe('who may call the identity plugin', () => {
 
   it('checks the document when the worker starts, before the body', () => {
     expect(plugin).toMatch(
-      /pool\.execute \{\s+try \{[^}]*?stillHolds\(ticket\)\s+sweepLinks\(\)\s+val out = body\(ticket\)/,
+      /pool\.execute \{\s+try \{[^}]*?stillHolds\(ticket\)\s+sweepLinks\(\)\s+deliver\(call, body\(ticket\), ticket, undelivered\)/,
     );
     expect(plugin).toMatch(/fun linkNext[\s\S]*?stillHolds\(ticket\)\s+val step = held\.link\.next\(\)/);
     expect(plugin).toMatch(
       /fun deviceScanned[\s\S]*?pool\.execute[\s\S]*?document\.holds\(ticket\)\) throw[\s\S]*?identity\(\)\.scanDevice/,
+    );
+  });
+
+  // `PluginCall.resolve` posts to whichever page spoke last, which may not be the one that asked.
+  it('never hands data to resolve, and delivers it by a script that checks the document', () => {
+    expect(plugin).not.toMatch(/call\.resolve\(\s*[^)\s]/);
+    expect(plugin).toMatch(
+      /fun deliver\([\s\S]*?holdsOrReleases[\s\S]*?CallerDelivery\.script\(call\.getString\("document"\)[\s\S]*?evaluateJavascript\(script/,
     );
   });
 

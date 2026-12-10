@@ -102,6 +102,35 @@ final class WebViewGateTests: XCTestCase {
 
     // MARK: The app
 
+    // MARK: CallerDelivery
+
+    func testAnAnswerReachesTheMarkedDocumentAndNotTheOneThatReplacedIt() async throws {
+        let pages = Pages(["capacitor://localhost/": "<p>main</p>"])
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(pages, forURLScheme: "capacitor")
+        let webView = show(configuration)
+        let original = Original()
+        webView.navigationDelegate = original
+        let mark = String(repeating: "5e", count: 16)
+        let script = try XCTUnwrap(CallerDelivery.script(mark: mark, message: "'words'"))
+        let listen = "window.heard = []; window.Capacitor = { fromNative: (m) => window.heard.push(m) };"
+        let url = try XCTUnwrap(URL(string: "capacitor://localhost/"))
+
+        webView.load(URLRequest(url: url))
+        try await until { original.finished == 1 }
+        _ = try await webView.evaluateJavaScript(listen + "window.__weDeviceKeyDocument = '\(mark)'; 1")
+        _ = try await webView.evaluateJavaScript(script + "1")
+        let first = try await webView.evaluateJavaScript("window.heard.length")
+        XCTAssertEqual(first as? Int, 1)
+
+        webView.load(URLRequest(url: url))
+        try await until { original.finished == 2 }
+        _ = try await webView.evaluateJavaScript(listen + "1")
+        _ = try await webView.evaluateJavaScript(script + "1")
+        let second = try await webView.evaluateJavaScript("window.heard.length")
+        XCTAssertEqual(second as? Int, 0)
+    }
+
     func testTheRunningAppGatesItsWebView() async throws {
         func controller() -> AppViewController? {
             UIApplication.shared.connectedScenes

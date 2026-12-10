@@ -17,7 +17,8 @@ import UIKit
 /// the identity page's alone; reads of public state and the sign-in are open to the app's other
 /// pages, and the sign-in is confirmed by the person each time. The document is checked when the
 /// worker starts, after each prompt, dialog or camera wait, before a link starts and before each
-/// `linkNext` poll, and when the call ends. A native operation already running is not cancelled by a
+/// `linkNext` poll, and when the result is delivered, which only the document that made the call can
+/// receive (`CallerDelivery`). A native operation already running is not cancelled by a
 /// navigation: only its result is refused.
 ///
 /// Every call runs off the main thread, on a queue of the plugin's own: a link's `linkNext` waits
@@ -70,6 +71,9 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
         _ = master
         _ = cover
         document.onReplaced { [weak self] in self?.endFlows() }
+        // On the main thread, as both navigation callbacks that raise it are. A page that asked
+        // for the cover and went cannot ask for it to be lifted: its ticket no longer holds.
+        document.onGone { [weak self] in self?.cover.lift() }
     }
 
     deinit {
@@ -541,14 +545,41 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
                 try self.stillHolds(ticket)
                 self.sweepLinks()
                 let out = try body(ticket)
-                guard self.document.holdsOrReleases(ticket, out, release: undelivered) else {
-                    throw Self.pageChanged
-                }
-                call.resolve(out)
+                // On the main thread, where navigations are heard: none can start between the
+                // check in `deliver` and the script it sends.
+                DispatchQueue.main.async { self.deliver(call, out, ticket, undelivered) }
             } catch {
                 self.reject(call, error)
             }
         }
+    }
+
+    /// Answers `call` with `out` in the document that made it, and nowhere else (`CallerDelivery`).
+    /// What `body` left behind for a page that has gone is released. Main thread only.
+    private func deliver(
+        _ call: CAPPluginCall,
+        _ out: [String: Any],
+        _ ticket: CallerDocument.Ticket,
+        _ undelivered: ([String: Any]) -> Void
+    ) {
+        guard document.holdsOrReleases(ticket, out, release: undelivered) else {
+            return reject(call, Self.pageChanged)
+        }
+        let callbackId: String = call.callbackId
+        let method: String = call.methodName
+        let message: [String: Any] = [
+            "callbackId": callbackId, "pluginId": jsName, "methodName": method, "save": false,
+            "success": true, "data": out,
+        ]
+        guard let webView = bridge?.webView, JSONSerialization.isValidJSONObject(message),
+              let json = try? JSONSerialization.data(withJSONObject: message),
+              let script = CallerDelivery.script(
+                  mark: call.getString("document") ?? "", message: String(decoding: json, as: UTF8.self))
+        else {
+            undelivered(out)
+            return reject(call, Refusal("Invalid", "the answer can't be given to this page"))
+        }
+        webView.evaluateJavaScript(script, completionHandler: nil)
     }
 
     /// Rejects `call` with the code its failure carries.

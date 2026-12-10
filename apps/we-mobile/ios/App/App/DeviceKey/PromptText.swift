@@ -2,8 +2,8 @@ import Foundation
 
 /// The words of each confirmation, built from what is about to be done and nothing else: the title
 /// names the action and whom it is for, so the person is told what their face or finger authorises.
-/// Names and addresses come from the page, so they are cut to a length that fits and stripped of
-/// line breaks and other control characters before they are shown. The counterpart of Android's
+/// Names and addresses come from the page or the other device, so they are cut to a length that fits
+/// and stripped of line breaks, control characters and bidirectional controls before they are shown. The counterpart of Android's
 /// `PromptText`, with the same sentences.
 enum PromptText {
     /// A title and a description.
@@ -14,10 +14,17 @@ enum PromptText {
 
     private static let maxName = 40
 
-    /// `text` as one short line a person can read: no control characters, cut with an ellipsis.
+    /// `text` as one short line a person can read: no control characters, line or paragraph
+    /// separators or bidirectional controls (which reorder the words around them), cut with an
+    /// ellipsis.
     static func plain(_ text: String, max: Int = maxName) -> String {
         var line = String.UnicodeScalarView()
-        line.append(contentsOf: text.unicodeScalars.filter { $0.properties.generalCategory != .control })
+        line.append(contentsOf: text.unicodeScalars.filter {
+            switch $0.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator: return false
+            default: return !$0.properties.isBidiControl
+            }
+        })
         let trimmed = String(line).trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.count <= max ? trimmed : String(trimmed.prefix(max - 1)) + "…"
     }

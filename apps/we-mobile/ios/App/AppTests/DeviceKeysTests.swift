@@ -230,11 +230,14 @@ final class DeviceKeysTests: XCTestCase {
             return (200, [:], Data())
         }
         let started = Date()
-        XCTAssertThrowsError(
-            try StoreHttp.exchange(
+        let said = reason {
+            _ = try StoreHttp.exchange(
                 "GET", server.url + "/v1/logs/x", headers: [], body: nil, limit: StoreHttp.maxBody, deadline: 0.5)
-        )
+        }
         XCTAssertLessThan(Date().timeIntervalSince(started), 2.5)
+        // It got there, and what ended the wait was time: a refused connection would be neither.
+        XCTAssertEqual(server.seen.count, 1)
+        XCTAssertTrue(said.contains("no whole answer within") || said.contains("URLError \(URLError.timedOut.rawValue):"), said)
     }
 
     func testTheBuildsStoreIsReadFromInfoPlist() {
@@ -341,7 +344,9 @@ final class DeviceKeysTests: XCTestCase {
             return XCTFail("no confirmation")
         }
         XCTAssertNil(error)
-        XCTAssertEqual(positions.count, 2)
+        guard positions.count == 2, positions.allSatisfy({ (1...words.count).contains(Int($0)) }) else {
+            return XCTFail("two positions among the \(words.count) words, not \(positions)")
+        }
         let first = words[Int(positions[0]) - 1]
         let second = words[Int(positions[1]) - 1]
         let wrong = second == "abandon" ? "ability" : "abandon"
@@ -368,6 +373,9 @@ final class DeviceKeysTests: XCTestCase {
         XCTAssertThrowsError(try flow.step(input: .tryAgain)) {
             guard case .Ended = $0 as? PhoneKeyError else { return XCTFail("\($0)") }
         }
+        // `cancel` drops the flow's inputs; its thread ends when it next wakes, not in the call.
+        let deadline = Date().addingTimeInterval(5)
+        while !flow.ended() && Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
         XCTAssertTrue(flow.ended())
     }
 
@@ -552,7 +560,10 @@ final class TestServer: @unchecked Sendable {
     private let lock = NSLock()
     private var requests: [Seen] = []
     private var handler: (Seen) -> Answer = { _ in (503, [:], Data(#"{"error":"busy"}"#.utf8)) }
-    private var listener: Int32
+    private var isStopped = false
+    /// Signalled when the thread that accepts has closed the listener.
+    private let closed = DispatchSemaphore(value: 0)
+    private let port: sockaddr_in
     let url: String
 
     var seen: [Seen] { lock.withLock { requests } }
@@ -580,28 +591,46 @@ final class TestServer: @unchecked Sendable {
             close(descriptor)
             throw NoServer(step: "listen", code: errno)
         }
-        listener = descriptor
+        port = address
         url = "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))"
-        Thread.detachNewThread { [weak self] in
+        // The thread alone closes the listener, so its descriptor cannot be another's while it is used.
+        Thread.detachNewThread { [weak self, closed] in
+            defer {
+                close(descriptor)
+                closed.signal()
+            }
             while true {
                 let client = accept(descriptor, nil, nil)
                 if client < 0 { return }
+                defer { close(client) }
+                guard let self, !self.lock.withLock({ self.isStopped }) else { return }
                 // A client that gave up must not raise SIGPIPE in the test host.
                 var on: Int32 = 1
                 setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-                self?.serve(client)
-                close(client)
+                self.serve(client)
             }
         }
     }
 
+    /// Stops serving and, unless a client holds the thread past the wait, returns with the port
+    /// refusing connections.
     func stop() {
-        lock.withLock {
-            guard listener >= 0 else { return }
-            shutdown(listener, SHUT_RDWR)
-            close(listener)
-            listener = -1
+        let isFirst: Bool = lock.withLock {
+            defer { isStopped = true }
+            return !isStopped
         }
+        guard isFirst else { return }
+        // A connection of our own wakes `accept`.
+        let wake = socket(AF_INET, SOCK_STREAM, 0)
+        guard wake >= 0 else { return }
+        defer { close(wake) }
+        var address = port
+        _ = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { raw in
+                connect(wake, raw, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        _ = closed.wait(timeout: .now() + 2)
     }
 
     private func serve(_ client: Int32) {
