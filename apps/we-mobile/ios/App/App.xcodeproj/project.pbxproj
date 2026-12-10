@@ -131,6 +131,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				AA3000000000000000000004 /* AppTests */,
+				AA3000000000000000000003 /* Frameworks */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -159,7 +160,6 @@
 				AA1000000000000000000001 /* AppViewController.swift */,
 				AA3000000000000000000001 /* DeviceKey */,
 				AA3000000000000000000002 /* Generated */,
-				AA3000000000000000000003 /* Frameworks */,
 			);
 			path = App;
 			sourceTree = "<group>";
