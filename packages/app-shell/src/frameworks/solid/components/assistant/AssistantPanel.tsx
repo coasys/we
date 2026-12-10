@@ -21,6 +21,7 @@ import type { JSX } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
+import type { LayoutEditing } from '../../../../shared/assistant/screenActions';
 import { useStore } from '../../stores/useStore';
 import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
 import { CursorTrails, type TrailMark } from '../CursorTrails';
@@ -397,6 +398,15 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
   const toggleListening = () =>
     void (assistant.listening() === 'off' ? assistant.startListening() : assistant.stopListening());
 
+  /*
+    The switch between editing the layout by hand and seeing it as everyone does: only beside a layout
+    (not over a new space, which has none yet) and only where the space keeps its own copy.
+  */
+  const layoutSwitch = () => {
+    const layout = assistant.layoutEditing;
+    return layout && !centred() && layout.available() ? layout : undefined;
+  };
+
   /** What the centred assistant is doing, said under its field: what it heard, or that it is listening or thinking. */
   const status = () =>
     assistant.heard() ||
@@ -448,6 +458,7 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
         <Row flex="1" minWidth="0">
           {props.children}
         </Row>
+        <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
       </Row>
       <Column
         position="relative"
@@ -810,3 +821,38 @@ const ARRIVE_MS = 320;
 const LEAVING_LAYER = 200;
 
 export default AssistantPanel;
+
+/**
+ * Preview or edit by hand: the pair the editor's own bar has (an eye and a pencil), at the top of the
+ * conversation, so a change too fiddly to put in words is a press away. Keyed for the assistant's
+ * `point_at` (`edit_toggle_button`).
+ */
+function LayoutSwitch(props: { layout: LayoutEditing }) {
+  return (
+    <Row ay="center" gap="100" flexShrink="0" data-we-key="assistant-edit-toggle" data-testid="assistant-layout-switch">
+      <we-tooltip content="Preview: the layout as everyone sees it" placement="bottom">
+        <we-button
+          variant={props.layout.visual() ? 'bare' : 'soft'}
+          size="sm"
+          aria-label="Preview"
+          aria-pressed={!props.layout.visual()}
+          onClick={() => props.layout.set(false)}
+        >
+          <we-icon name="eye" size="sm" />
+        </we-button>
+      </we-tooltip>
+      <we-tooltip content="Edit the layout by hand" placement="bottom">
+        <we-button
+          variant={props.layout.visual() ? 'soft' : 'bare'}
+          size="sm"
+          aria-label="Edit by hand"
+          aria-pressed={props.layout.visual()}
+          data-testid="assistant-edit-by-hand"
+          onClick={() => props.layout.set(true)}
+        >
+          <we-icon name="pencil-ruler" size="sm" />
+        </we-button>
+      </we-tooltip>
+    </Row>
+  );
+}
