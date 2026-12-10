@@ -105,6 +105,12 @@ export interface AgentStep {
   refused?: boolean;
   /** A short digest of what came back, where the backend reports one — "3 spaces", "2 found". */
   summary?: string;
+  /**
+   * How much of the reply's text there was when the call began, where the surface kept it: the
+   * place among its words the step belongs, so a reply reads as it happened — what it said, what it
+   * did, what it said next — rather than all its steps and then all its words.
+   */
+  at?: number;
 }
 
 /** One turn of a kept conversation. The agent's carry how their reply went, and its steps. */

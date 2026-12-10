@@ -654,7 +654,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         signal: live.controller.signal,
         onStep: (index, step) => {
           recorder?.step(index, step);
-          live.steps[index] = step;
+          // Where among its words the step was taken: kept from when it began, as it is updated.
+          live.steps[index] = { ...step, at: live.steps[index]?.at ?? live.text.length };
           notify(ref.id);
           if (step.outcome !== 'running') save({ steps: [...live.steps] });
         },

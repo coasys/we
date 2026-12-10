@@ -2,7 +2,7 @@
  * The reads `AgentChat` makes off a conversation's messages — kept pure so the "working" state, the
  * capability refusal and the resend text have a testable home outside the component.
  */
-import type { AgentConversationMessage } from '@we/backend-shared';
+import type { AgentConversationMessage, AgentStep } from '@we/backend-shared';
 
 /** The executor's name for a call refused because the session may not reach that dataset. */
 export const CAPABILITY_REFUSAL = 'Capability is not matched';
@@ -10,6 +10,31 @@ export const CAPABILITY_REFUSAL = 'Capability is not matched';
 /** A reply is still working — what shows the spinner and swaps Send for Stop. */
 export function replyRunning(messages: AgentConversationMessage[]): boolean {
   return messages.some((m) => m.role === 'assistant' && m.status === 'running');
+}
+
+/** A stretch of a reply: some of its words, or the steps it took between them. */
+export type ReplyPiece = { text: string } | { steps: AgentStep[] };
+
+/**
+ * A reply as it happened: its words cut where it stopped to act, and the steps it took there between
+ * them. A step without a place (`at`) goes before the words, where every step used to be drawn.
+ */
+export function replyPieces(text: string, steps: AgentStep[]): ReplyPiece[] {
+  const pieces: ReplyPiece[] = [];
+  let cursor = 0;
+  let run: AgentStep[] | undefined;
+  for (const step of steps) {
+    const at = Math.min(Math.max(step.at ?? 0, cursor), text.length);
+    if (at > cursor) {
+      run = undefined;
+      pieces.push({ text: text.slice(cursor, at) });
+      cursor = at;
+    }
+    if (!run) pieces.push({ steps: (run = []) });
+    run.push(step);
+  }
+  if (text.slice(cursor).trim()) pieces.push({ text: text.slice(cursor) });
+  return pieces;
 }
 
 /** What the last turn asked with — the text "Ask in the global chat" resends. */

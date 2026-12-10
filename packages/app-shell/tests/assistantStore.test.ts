@@ -145,7 +145,10 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
   it('keeps the conversation in the space, under its landmark, with the reply’s steps on its run', async () => {
     const { converse } = scripted([
-      { calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }] },
+      {
+        text: 'On it.',
+        calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }],
+      },
       { text: 'Added a first job.' },
     ]);
     const store = mount({ converse });
@@ -153,9 +156,10 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
     expect(messages.map((m) => [m.role, m.text])).toEqual([
       ['user', 'We share an allotment'],
-      ['assistant', 'Added a first job.'],
+      ['assistant', 'On it.\n\nAdded a first job.'],
     ]);
-    expect(messages[1]).toMatchObject({ status: 'done', steps: [{ tool: 'create_record', outcome: 'ok' }] });
+    // The step, kept where it was taken among the words: after "On it.".
+    expect(messages[1]).toMatchObject({ status: 'done', steps: [{ tool: 'create_record', outcome: 'ok', at: 6 }] });
 
     const [conversation] = await model('CollectionBlock').findAll(dataset, { where: { kind: ASSISTANT_KIND } });
     expect((await readSpaceLandmarks(dataset)).assistant).toBe(conversation.id);
