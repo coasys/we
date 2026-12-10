@@ -108,6 +108,9 @@ export interface AppBrand {
   aboutPage: string;
 }
 
+/** A space's dataset as a write into it needs it: its id, and the handle its records are written through. */
+export type SpaceDataset = Pick<AppDataset, 'id' | 'handle'>;
+
 /** Where a template is stored, and what its record says of it. See {@link TemplateStore.storedAt}. */
 export interface StoredTemplate {
   dataset: unknown;
@@ -163,9 +166,10 @@ export interface TemplateStore {
   /**
    * Give a space its own copy of a template the app has, answering the copy's id — how a starter that
    * names a `template` starts a space on one it may change. Undefined when there is no such template.
+   * The dataset is given, not looked up, so a space being made can have its copy before it is listed.
    * Wiring, not template API.
    */
-  forkIntoSpace: (templateId: string, datasetId: string) => Promise<string | undefined>;
+  forkIntoSpace: (templateId: string, dataset: SpaceDataset) => Promise<string | undefined>;
   deleteRefusedTemplate: (recordId: string) => Promise<void>;
   installTemplate: (templateId: string) => Promise<void>;
   uninstallTemplate: (templateId: string) => Promise<void>;

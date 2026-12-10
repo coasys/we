@@ -70,7 +70,7 @@ import { writeAdminGrant } from '../policy/roles';
 import type { RouteStore } from '../RouteStore';
 import type { ShapeStore } from '../ShapeStore';
 import type { SpaceStore } from '../SpaceStore';
-import type { TemplateStore } from '../TemplateStore';
+import type { SpaceDataset, TemplateStore } from '../TemplateStore';
 import type { SpaceContext } from './context';
 import {
   datasetAnswersTo,
@@ -772,15 +772,10 @@ export function createSpaceList(deps: SpaceListDeps) {
    * Give a new space its own copy of a template and make it the space's default. A failure leaves the
    * space on whatever the starter's settings chose: it exists, and its settings can change it.
    */
-  async function startOnOwnTemplate(
-    templateId: string,
-    datasetId: string,
-    dataset: DatasetProxy,
-    spaceId: string,
-  ): Promise<void> {
+  async function startOnOwnTemplate(templateId: string, dataset: SpaceDataset, spaceId: string): Promise<void> {
     try {
-      const copy = await templateStore.forkIntoSpace(templateId, datasetId);
-      if (copy) await Space.update(dataset, spaceId, { defaultTemplateId: copy });
+      const copy = await templateStore.forkIntoSpace(templateId, dataset);
+      if (copy) await Space.update(dataset.handle, spaceId, { defaultTemplateId: copy });
     } catch (error) {
       console.error('SpaceStore: could not give the new space its own template', error);
     }
@@ -879,6 +874,13 @@ export function createSpaceList(deps: SpaceListDeps) {
       // Track locally so the sidebar updates with the action rather than with the backend's
       // change event (which may lag, or on web may not fire at all). Tracked, the dataset is a part
       // of the list, which reads the record `core.createSpace` wrote.
+      /*
+        Its own copy of the starter's template, as its default: the space's to change. Before the space
+        is tracked, since the list reads its record from then on, and a space not on screen is read once:
+        a default named after that read reached the space only when it was next read, so it opened on
+        the person's own default instead.
+      */
+      if (starter?.template) await startOnOwnTemplate(starter.template, spaceRef, spaceRecord.id);
       await datasetStore.trackDataset(spaceRef);
       /*
         The create resolves with the space on the list, so what follows it (opening the space,
@@ -890,8 +892,6 @@ export function createSpaceList(deps: SpaceListDeps) {
       await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
       if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
-      // Its own copy of the starter's template, as its default: the space's to change.
-      if (starter?.template) await startOnOwnTemplate(starter.template, spaceRef.id, spaceHandle, spaceRecord.id);
 
       // Space.create returns relations unhydrated, so the listing is given avatarData,
       // coverImageData and locationData directly rather than reading them back from spaceRecord.
