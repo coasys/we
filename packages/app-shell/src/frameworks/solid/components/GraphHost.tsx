@@ -200,6 +200,7 @@ function RecordCard(props: { node: GraphNode }) {
     kind: '',
     title: '',
     lines: [],
+    flows: [],
     prose: [],
     pending: false,
     generated: false,
