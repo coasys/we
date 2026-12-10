@@ -35,10 +35,12 @@ import { CursorTrails, type TrailMark } from '../CursorTrails';
 const [moving, setMoving] = createSignal(false);
 const [docked, setDocked] = createSignal<HTMLElement>();
 /**
- * The last conversation each body showed, so a body mounted afresh — the cover remounted with the
- * layout, the panel opening as the cover leaves — starts with it rather than empty for a moment.
+ * The last conversation shown in each space, so a body mounted afresh — the cover remounted with
+ * the layout, the panel opening as the cover leaves — starts with it rather than empty for a moment.
+ * By space: the store's conversations port is one object for every space, and kept by it, a new
+ * space opened on the last one's conversation, and sent to it.
  */
-const lastSeen = new WeakMap<object, { ref: AgentConversationRef; messages: AgentConversationMessage[] }>();
+const lastSeen = new Map<string, { ref: AgentConversationRef; messages: AgentConversationMessage[] }>();
 /*
   The cover's box while it is up, and the space it is up in. Kept here rather than in the cover,
   because the change that ends a new space's centred assistant — its template's first edit — also
@@ -102,8 +104,10 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
+  // The space this body was opened in: what it shows belongs to that space alone.
+  const space = useStore('datasetStore').currentDataset()?.id ?? '';
 
-  const seen = lastSeen.get(port);
+  const seen = lastSeen.get(space);
   const [ref, setRef] = createSignal<AgentConversationRef | null>(seen?.ref ?? null);
   const [messages, setMessages] = createSignal<AgentConversationMessage[]>(seen?.messages ?? []);
   const [draft, setDraft] = createSignal('');
@@ -118,14 +122,21 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
     setRef(next);
     stop = port.follow(next, (latest) => {
       setMessages(latest);
-      lastSeen.set(port, { ref: next, messages: latest });
+      lastSeen.set(space, { ref: next, messages: latest });
       requestAnimationFrame(() => end?.scrollIntoView({ block: 'end' }));
     });
   }
 
   onMount(() => {
     void port.list().then((found) => {
-      if (!disposed && found[0]) follow(found[0].ref);
+      if (disposed) return;
+      if (found[0]) follow(found[0].ref);
+      else {
+        // None here (or no longer: started over elsewhere). Nothing kept from before stands for it.
+        lastSeen.delete(space);
+        setRef(null);
+        setMessages([]);
+      }
     });
   });
   onCleanup(() => {

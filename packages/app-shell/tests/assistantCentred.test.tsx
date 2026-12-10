@@ -28,22 +28,31 @@ interface Trace {
   copyConversation: (id: string) => Promise<boolean>;
 }
 
-function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace; centred?: boolean } = {}) {
+type Conversations = Record<string, (...args: never[]) => unknown> & {
+  list: () => Promise<{ ref: { id: string } }[]>;
+};
+
+function mount(
+  where: 'centred' | 'docked' = 'centred',
+  options: { trace?: Trace; centred?: boolean; space?: string; conversations?: Conversations } = {},
+) {
   const [centred, setCentred] = createSignal(options.centred ?? true);
   const [listening, setListening] = createSignal<'off' | 'starting' | 'on'>('off');
   let followed: ((next: AgentConversationMessage[]) => void) | undefined;
-  const assistantStore = {
-    conversations: {
-      list: async () => [{ ref: { id: 'c1' } }],
-      follow: (_ref: unknown, cb: (next: AgentConversationMessage[]) => void) => {
-        followed = cb;
-        return () => {};
-      },
-      create: async () => ({ id: 'c1' }),
-      send: async () => 'r1',
-      cancel: async () => true,
-      delete: async () => {},
+  // One port for every space, as the store has: given, to mount a second space on the first's.
+  const conversations: Conversations = options.conversations ?? {
+    list: async () => [{ ref: { id: 'c1' } }],
+    follow: (_ref: unknown, cb: (next: AgentConversationMessage[]) => void) => {
+      followed = cb;
+      return () => {};
     },
+    create: async () => ({ id: 'c1' }),
+    send: async () => 'r1',
+    cancel: async () => true,
+    delete: async () => {},
+  };
+  const assistantStore = {
+    conversations,
     assistantCentred: centred,
     openingQuestion: () => (centred() ? "What's this space for?" : 'What would you like to change?'),
     ...(options.trace ? { trace: options.trace } : {}),
@@ -59,7 +68,7 @@ function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace
     undoState: () => undefined,
     closeAssistant: vi.fn(),
   };
-  const datasetStore = { currentDataset: () => ({ id: 'space-1' }) };
+  const datasetStore = { currentDataset: () => ({ id: options.space ?? 'space-1' }) };
   const view = render(() => (
     <StoreRegistryContext.Provider value={{ assistantStore, datasetStore } as unknown as Partial<StoreRegistry>}>
       {where === 'centred' ? (
@@ -76,7 +85,7 @@ function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace
       { id: 'u', role: 'user', text: 'A book club', createdAt: 0 },
       { id: 'a', role: 'assistant', text: '', createdAt: 1, status },
     ]);
-  return { ...view, setCentred, setListening, reply };
+  return { ...view, setCentred, setListening, reply, conversations };
 }
 
 /** What the host gives the panel as its top: the space's name, its people and the call. */
@@ -182,6 +191,27 @@ describe('the centred assistant', () => {
     // Gone for good: a later layout in the same space does not bring it back.
     mount('centred', { centred: false });
     expect(shell()).toBeNull();
+  });
+});
+
+describe('a conversation belongs to its space', () => {
+  // What the conversation says: each line is markdown, which keeps its text in its own shadow root.
+  const said = (container: HTMLElement) =>
+    [...container.querySelectorAll('we-markdown')].map((el) => (el as HTMLElement & { content: string }).content);
+
+  it('does not carry one space’s conversation into a new space', async () => {
+    const first = mount('docked', { space: 'book-club' });
+    await settle();
+    first.reply('done');
+    expect(said(first.container)).toContain('A book club');
+    first.unmount();
+
+    // A new space has no conversation: it asks its own question, with nothing from the last one.
+    first.conversations.list = async () => [];
+    const fresh = mount('centred', { space: 'garden', conversations: first.conversations });
+    await settle();
+    expect(said(fresh.container)).toEqual([]);
+    expect(fresh.container.textContent).toContain("What's this space for?");
   });
 });
 
