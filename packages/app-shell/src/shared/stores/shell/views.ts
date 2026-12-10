@@ -63,7 +63,16 @@ export const MY_SETTINGS_SECTIONS: readonly { name: string; path: string; holds:
 ];
 
 /** The marketplace's tabs, by the path each is at (`templates/shell/src/marketplace/index.ts`). */
-export const MARKETPLACE_TABS: readonly string[] = ['templates', 'views', 'themes', 'apps'];
+export const MARKETPLACE_TABS: readonly string[] = [
+  'templates',
+  'views',
+  'themes',
+  'parts',
+  'apps',
+  'kinds',
+  'flows',
+  'rules',
+];
 
 /**
  * The space whose settings page a view is standing at — Settings at `/spaces/space?id=<dataset id>`,

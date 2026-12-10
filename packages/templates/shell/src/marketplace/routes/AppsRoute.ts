@@ -1,16 +1,20 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { marketplaceList } from '@we/template-kit';
+
+import { shelves } from '../shelves';
 
 /**
  * Apps people have shared: a space's layout, look, kinds of record and flows, as one listing.
  * Installing raises the same prompt an app from a file does.
  */
-export const appsRoute: SchemaNode = marketplaceList({
+export const appsRoute: SchemaNode = shelves({
   entity: 'BundleListing',
   as: 'app',
   label: 'apps',
   emptyIcon: 'package',
   emptyBody: 'Share a space as an app from its settings, and it appears here.',
+  mineEmpty: 'Apps you save are kept here.',
+  // Whole apps: a listing that brings one kind, flow or set of rules is on its own shelf.
+  where: { kind: { not: ['recordType', 'workflow', 'policy'] } },
   sortable: true,
   include: { screenshots: true },
   card: {

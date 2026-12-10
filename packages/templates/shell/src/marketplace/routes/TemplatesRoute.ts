@@ -1,15 +1,17 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { marketplaceList } from '@we/template-kit';
 
-export const templatesRoute: SchemaNode = marketplaceList({
+import { shelves } from '../shelves';
+
+export const templatesRoute: SchemaNode = shelves({
   entity: 'Template',
   as: 'template',
   label: 'templates',
-  // `not: 'view'` rather than `'shell'`: every template published before views existed has no role
-  // stored, and asking for the positive value would empty the shelf of everything already on it.
-  where: { role: { not: 'view' } },
+  // Not views or parts, rather than `'shell'`: every template published before views existed has no
+  // role stored, and asking for the positive value would empty the shelf of everything already on it.
+  where: { role: { not: ['view', 'part'] } },
   emptyIcon: 'layout',
   emptyBody: 'Be the first to publish a template to the marketplace.',
+  mineEmpty: 'Templates you make or install are kept here.',
   sortable: true,
   include: { screenshots: true },
   card: {

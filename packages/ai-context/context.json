@@ -4122,6 +4122,12 @@
           "required": false
         },
         {
+          "name": "kind",
+          "type": "string",
+          "predicate": "we://bundle_kind",
+          "required": false
+        },
+        {
           "name": "bundle",
           "type": "string",
           "predicate": "we://bundle_file",
@@ -9025,6 +9031,7 @@
     "PartFrame",
     "TemplateCard",
     "TemplatePanelBody",
+    "TemplateRecordPreview",
     "WeCube"
   ],
   "modules": [

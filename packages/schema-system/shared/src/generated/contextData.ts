@@ -1479,6 +1479,7 @@ export const contextData: ContextData = {
         { name: 'slug', type: 'string', predicate: 'we://slug', required: false },
         { name: 'version', type: 'number', predicate: 'we://version', required: false, default: '1' },
         { name: 'bundleId', type: 'string', predicate: 'we://bundle_id', required: false },
+        { name: 'kind', type: 'string', predicate: 'we://bundle_kind', required: false },
         { name: 'bundle', type: 'string', predicate: 'we://bundle_file', required: false, default: 'null' },
       ],
       relations: [{ name: 'screenshots', kind: 'HasMany', predicate: 'we://screenshot', target: 'ImageBlock' }],
@@ -4215,6 +4216,7 @@ export const contextData: ContextData = {
     'PartFrame',
     'TemplateCard',
     'TemplatePanelBody',
+    'TemplateRecordPreview',
     'WeCube',
   ],
   modules: [

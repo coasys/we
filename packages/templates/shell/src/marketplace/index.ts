@@ -2,18 +2,22 @@ import type { TemplateSchema } from '@we/schema-shared';
 
 import { marketplaceGate } from './MarketplaceGate';
 import { appsRoute } from './routes/AppsRoute';
-import { blocksRoute } from './routes/BlocksRoute';
 import { componentsRoute } from './routes/ComponentsRoute';
+import { flowsRoute, kindsRoute, partsRoute, rulesRoute } from './routes/PartsRoute';
 import { templatesRoute } from './routes/TemplatesRoute';
 import { themesRoute } from './routes/ThemesRoute';
 import { viewsRoute } from './routes/ViewsRoute';
+import { SHELF_STATE } from './shelves';
 
 const tabs = [
   { key: 'templates', label: 'Templates', path: '/templates' },
   { key: 'views', label: 'Views', path: '/views' },
   { key: 'themes', label: 'Themes', path: '/themes' },
+  { key: 'parts', label: 'Parts', path: '/parts' },
   { key: 'apps', label: 'Apps', path: '/apps' },
-  { key: 'blocks', label: 'Blocks', path: '/blocks' },
+  { key: 'kinds', label: 'Kinds', path: '/kinds' },
+  { key: 'flows', label: 'Flows', path: '/flows' },
+  { key: 'rules', label: 'Rules', path: '/rules' },
   { key: 'components', label: 'Components', path: '/components' },
 ];
 
@@ -28,8 +32,27 @@ const tabBar = {
     props: {
       key: tab.key,
       label: tab.label,
-      onClick: { $invoke: 'navigation.navigate', args: [tab.path] },
+      // The shelf goes with it: someone looking through their own things stays among them.
+      onClick: { $invoke: 'navigation.navigate', args: [tab.path, { query: { shelf: { $: 'local.shelf' } } }] },
     },
+  })),
+};
+
+/** Whose things: the marketplace's, or the person's own library. */
+const shelfSwitch = {
+  type: 'Row',
+  props: { gap: '200', mb: '400' },
+  children: [
+    ['marketplace', 'Marketplace', 'storefront'],
+    ['mine', 'Mine', 'archive'],
+  ].map(([value, label, icon]) => ({
+    type: 'we-button',
+    props: {
+      size: 'sm',
+      variant: { $: `local.shelf == '${value}' ? 'solid' : 'ghost'` },
+      onClick: { $setLocal: 'shelf', value },
+    },
+    children: [{ type: 'we-icon', props: { name: icon, slot: 'start' } }, label],
   })),
 };
 
@@ -63,6 +86,7 @@ const marketplaceBrowser = {
               props: { mb: '500' },
               children: [{ $: '`Browse and install community modules for your ${appearance.brand.name} spaces.`' }],
             },
+            shelfSwitch,
             tabBar,
           ],
         },
@@ -79,13 +103,32 @@ export const marketplaceTemplate: TemplateSchema = {
   meta: { name: 'Module Marketplace', description: 'Browse and install community modules', icon: 'storefront' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome' },
+  $localState: SHELF_STATE,
   children: [
     {
       type: '$if',
       props: {
-        condition: { $: 'datasetStore.marketplaceJoined' },
+        // Their own things are theirs with or without a marketplace to share them in.
+        condition: { $: "datasetStore.marketplaceJoined || local.shelf == 'mine'" },
         then: marketplaceBrowser,
-        else: marketplaceGate,
+        else: {
+          type: 'Column',
+          props: { flex: '1', minHeight: '100%' },
+          children: [
+            marketplaceGate,
+            {
+              type: 'Row',
+              props: { ax: 'center', pb: '700' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'shelf', value: 'mine' } },
+                  children: [{ type: 'we-icon', props: { name: 'archive', slot: 'start' } }, 'See what you have kept'],
+                },
+              ],
+            },
+          ],
+        },
       },
     },
   ],
@@ -94,8 +137,11 @@ export const marketplaceTemplate: TemplateSchema = {
     { path: '/templates', ...templatesRoute },
     { path: '/views', ...viewsRoute },
     { path: '/themes', ...themesRoute },
+    { path: '/parts', ...partsRoute },
     { path: '/apps', ...appsRoute },
-    { path: '/blocks', ...blocksRoute },
+    { path: '/kinds', ...kindsRoute },
+    { path: '/flows', ...flowsRoute },
+    { path: '/rules', ...rulesRoute },
     { path: '/components', ...componentsRoute },
   ],
 };

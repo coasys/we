@@ -1,5 +1,6 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { marketplaceList } from '@we/template-kit';
+
+import { shelves } from '../shelves';
 
 /**
  * Sections, as their own shelf.
@@ -14,13 +15,15 @@ import { marketplaceList } from '@we/template-kit';
  * that mixed them would offer a Discord-shaped shell next to a calendar page as though you were
  * choosing between them.
  */
-export const viewsRoute: SchemaNode = marketplaceList({
+export const viewsRoute: SchemaNode = shelves({
   entity: 'Template',
   as: 'template',
   label: 'views',
   where: { role: 'view' },
   emptyIcon: 'squares-four',
   emptyBody: 'Be the first to publish a view to the marketplace.',
+  mineEmpty: 'Views you make or install are kept here.',
+  preview: { type: 'TemplateRecordPreview', props: { schema: { $: 'template.schema' } } },
   sortable: true,
   include: { screenshots: true },
   card: {
