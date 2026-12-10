@@ -37,6 +37,19 @@ const library: EntityManifest = {
 };
 
 describe('EntityManifest', () => {
+  it('refuses a property named like a field every record already has', () => {
+    const result = validateManifest({
+      version: '1',
+      entities: { Book: { properties: { author: { type: 'string' }, title: { type: 'string' } }, relations: {} } },
+    } as never);
+    expect(result.valid).toBe(false);
+    if (!result.valid)
+      expect(result.errors).toContainEqual({
+        path: 'entities.Book.properties.author',
+        message: expect.stringContaining('"author" is a field every record already has'),
+      });
+  });
+
   it('validates a well-formed, non-WE manifest', () => {
     const result = validateManifest(library);
     expect(result.valid).toBe(true);
