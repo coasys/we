@@ -167,6 +167,7 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
   // A boot's host, base and seed are fixed for its life: read once.
   const host = untrack(() => props.host);
   const base = untrack(() => (props.base === undefined ? deploymentBase(props.seed) : props.base));
+  const platform = untrack(() => props.platform);
   const [session, setSession] = createSignal<BackendConnector | null>(null);
 
   /*
@@ -178,6 +179,11 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
   const brand = base?.brand ?? { name: WE_PRODUCT_NAME, mark: '' };
   // Words a host writes outside a template name the app too, before a session's stores can say it.
   setCurrentProductName(brand.name);
+  // So does the window. A session starts from these, and wears its own app's face over them.
+  if (base) {
+    platform.document.setTitle(brand.name);
+    if (brand.mark) platform.document.setIconHref(brand.mark);
+  }
   const store = createBaseStore(base ? host : { ...host, identity: undefined }, {
     brand,
     onHandOff: async (connection, how) => {
@@ -186,7 +192,7 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
     },
     takeFirst: !base,
     reactivity: solidReactivity,
-    platform: untrack(() => props.platform),
+    platform,
   });
   function back(reason: string, to: BaseHandBack) {
     setSession(null);

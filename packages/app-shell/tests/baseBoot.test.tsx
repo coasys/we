@@ -221,6 +221,31 @@ describe('BaseBoot', () => {
     return { store: () => store, made };
   }
 
+  it("gives the window the deployment's app name and mark before a session, and keeps the page's icon for an app with none", () => {
+    document.title = 'WE';
+    const icon = document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
+    icon.setAttribute('href', '/favicon.ico');
+    const host: BaseHost = {
+      kind: 'computer',
+      connections: async () => [],
+      connector: async () => connector(async () => ({}) as never),
+    };
+    const draw = (brand: { name: string; mark: string }) =>
+      render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} base={{ template: baseFallback, brand }} />);
+    try {
+      draw({ name: 'Coasys', mark: 'data:image/svg+xml,%3Csvg%2F%3E' });
+      expect(document.title).toBe('Coasys');
+      expect(icon.getAttribute('href')).toBe('data:image/svg+xml,%3Csvg%2F%3E');
+
+      icon.setAttribute('href', '/favicon.ico');
+      draw({ name: 'Plain', mark: '' });
+      expect(document.title).toBe('Plain');
+      expect(icon.getAttribute('href')).toBe('/favicon.ico');
+    } finally {
+      icon.remove();
+    }
+  });
+
   it("mounts WE's app in the same page with the host's connector for the place chosen", async () => {
     const { store, made } = boot({});
     await until(() => mounted.apps === 1);
