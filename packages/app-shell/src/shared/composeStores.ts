@@ -428,6 +428,13 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
               return status ? [status.name, status.model].filter(Boolean).join(' — ') || undefined : undefined;
             },
             shown: () => sessionStore.devTools(),
+            // The app's own space template wins over the space's, so a space can show neither its own nor its default.
+            showing: () => {
+              const t = templateStore.currentTemplate;
+              const whose = t._fromSpace ? "the space's" : 'built in or the library';
+              const app = templateStore.appTemplate();
+              return `"${t.meta?.name ?? '?'}" (${t.id ?? '?'}, ${whose}), in the app "${app.meta?.name ?? '?'}" (${app.id ?? '?'})`;
+            },
             copyText: (text: string) => platform.copyText(text),
           },
         }

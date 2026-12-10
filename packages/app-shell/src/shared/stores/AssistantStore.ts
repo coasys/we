@@ -274,6 +274,8 @@ export interface AssistantStoreDeps {
     keep: AssistantTrace;
     /** Which model answers, as settings name it. */
     modelName: () => Promise<string | undefined>;
+    /** What is on screen: the template, whose it is, and the app around it, in a line. */
+    showing?: () => string;
     /** Whether the copy buttons show. */
     shown: () => boolean;
     copyText: (text: string) => Promise<boolean>;
@@ -540,6 +542,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       name: untrack(space.name),
       isNew: untrack(space.isNew),
       templateRecordId: untrack(space.templateRecordId),
+      ...(deps.trace?.showing ? { showing: untrack(deps.trace.showing) } : {}),
     });
     const recorder: ReplyRecorder | undefined = deps.trace?.keep.start({
       message: started.message,
