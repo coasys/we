@@ -73,6 +73,8 @@ export interface TracedSpace {
   name: string;
   isNew: boolean;
   templateRecordId?: string;
+  /** What was on screen: the template, whose it is, and the app around it. */
+  showing?: string;
 }
 
 export interface ReplyTrace {
@@ -326,7 +328,8 @@ const time = (at: number) =>
     .replace(/\.\d+Z$/, 'Z');
 const secs = (ms: number | undefined) => (ms === undefined ? '…' : `${(ms / 1000).toFixed(1)}s`);
 const space = (s: TracedSpace) =>
-  `"${s.name}" (${s.id})${s.isNew ? ', new' : ''}, template record ${s.templateRecordId ?? 'none of its own'}`;
+  `"${s.name}" (${s.id})${s.isNew ? ', new' : ''}, template record ${s.templateRecordId ?? 'none of its own'}` +
+  (s.showing ? `; showing ${s.showing}` : '');
 
 export function writeTrace(trace: ReplyTrace): string {
   const lines: string[] = [];
