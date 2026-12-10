@@ -120,6 +120,7 @@ export default function TemplateProvider() {
   const shellStore = useStore('shellStore');
   const layoutStore = useStore('layoutStore');
   const chatStore = useStore('chatStore');
+  const assistantStore = useStore('assistantStore');
   const presenceStore = useStore('presenceStore');
   const interpretationStore = useStore('interpretationStore');
   const clockStore = useStore('clockStore');
@@ -495,6 +496,9 @@ export default function TemplateProvider() {
     shellStore,
     layoutStore,
     chatStore,
+    // Its open, close and toggle are the `shell` contract's: without it here no template or chrome bag has
+    // them, and an "Open the assistant" button reads it as closed and does nothing.
+    assistantStore,
     presenceStore,
     interpretationStore,
     clockStore,
