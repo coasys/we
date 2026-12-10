@@ -1,5 +1,6 @@
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 import { createInMemoryBackendPorts, type SeededPeer } from '@we/backend-inmemory';
+import type { WorkflowDefinition } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
@@ -51,6 +52,11 @@ export function startRoute(fixture: Fixture): string {
   const path = requested ?? '/';
   if (path.startsWith('/space/')) return path;
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
+}
+
+interface PreviewFlow {
+  definition: WorkflowDefinition;
+  runs: { record: string; at: string }[];
 }
 
 export const inMemoryConnector: BackendConnector = {
@@ -108,6 +114,15 @@ export const inMemoryConnector: BackendConnector = {
       },
       fixture,
     );
+
+    // Flow runs the fixture asks for (`previewFlows`): the in-memory port can hold a run, the fixture
+    // format has no place for one, so the preview reads them off the raw JSON. Cards show them as rows.
+    const flows = (fixture as unknown as { previewFlows?: PreviewFlow[] }).previewFlows ?? [];
+    for (const flow of flows) {
+      await ports.workflows.install(dataset.handle, flow.definition);
+      for (const run of flow.runs)
+        await ports.workflows.start(dataset.handle, flow.definition.name, run.record, { at: run.at });
+    }
 
     presence.push(
       ...(fixture.presence ?? []).map((peer) => ({
