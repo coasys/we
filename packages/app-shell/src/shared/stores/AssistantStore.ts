@@ -16,9 +16,10 @@
  * ## The panel is the app's
  *
  * Never template content: a template the assistant is editing could otherwise remove the thing
- * editing it. While a space is new and nothing has been built, the panel stands in the middle of the
- * screen (`assistantCentred`), the first thing anybody sees; it moves to an edge as a dock as soon as
- * the space has a layout of its own to look at, and is reachable from the rail from then on.
+ * editing it. While a space is new and nothing has been built, the panel covers the whole of the
+ * space (`assistantCentred`), the first thing anybody sees; with the template's first change it moves
+ * into a panel at the right edge, the same screen beside what it built, and is reachable from the
+ * rail from then on.
  *
  * ## What it may do is the space's rules
  *

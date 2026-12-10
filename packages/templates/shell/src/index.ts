@@ -18,6 +18,7 @@ export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';
 export { marketplaceTemplate } from './marketplace';
 export { CHROME_RAIL_WIDTH, chromeRail } from './ChromeRail.schema';
+export { assistantHeader } from './AssistantHeader.schema';
 export { weApp } from './WeApp.schema';
 export { templateNameDialog, templatePicker, themeNameDialog, themePicker } from './DesignControls';
 export { profileTemplate } from './Profile.schema';

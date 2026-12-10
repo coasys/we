@@ -25,7 +25,7 @@
  * is not tidiness: a module cannot see the sidebar's width or the rail's, and the call module was
  * carrying `right: '72px'` — a hardcoded copy of geometry it had no way to keep in step.
  */
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { PanelFrame, SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { COLLAPSED_PX, FRAME_BORDER_PX, type SnapPoint } from '../kernels/dockLayout';
 import { createRegistry } from './createRegistry';
@@ -103,6 +103,12 @@ export interface DockEntry {
    * its own content, as every module's does.
    */
   title?: string;
+  /**
+   * How the host frames its own panel, where nothing else says: a panel that draws its own top
+   * wants `'none'` rather than a titlebar over it. A template's declaration for the panel still wins,
+   * as it does over an edge's frame. Omit for the usual window.
+   */
+  frame?: PanelFrame;
 }
 
 /** A tab's label for a dock: its title, else its name made readable, else its module. */
