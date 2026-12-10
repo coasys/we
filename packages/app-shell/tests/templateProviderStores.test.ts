@@ -4,8 +4,8 @@
  * `TemplateProvider` builds those bags from one object it lists by hand, and a bag fills a contract
  * namespace from whichever of its stores it was given — silently, with no error for a store that is
  * missing. The assistant's store was missing, so `shell.assistantOpen` read as nothing in every
- * template: Blank slate showed "Open the assistant" while the assistant was open, and the button,
- * like the rail's toggle, did nothing. Read from the source because mounting the provider means
+ * template: a button that opens the assistant showed while it was already open, and pressing it,
+ * like the rail's Assistant button, did nothing. Read from the source because mounting the provider means
  * composing the whole app, and the list is the thing that goes wrong.
  */
 import { readFileSync } from 'node:fs';
