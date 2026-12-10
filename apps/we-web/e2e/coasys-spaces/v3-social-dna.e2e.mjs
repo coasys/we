@@ -133,7 +133,9 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
       (aria) => new RegExp(`\\b${fields} fields · v\\d+`).test(aria),
       { timeout: 60_000, what: `${cls.name}'s editor to show ${fields} fields` },
     );
-    // And its card, redrawn, lists the new field.
+    // And its card, redrawn, lists the new field. Focused first: the graph draws a card out of view as
+    // its label only, and focusing one brings it into view.
+    await card.focus();
     await page
       .getByRole('button', { name: new RegExp(`^${cls.name} model\\b.*\\b${FIELD}\\b`) })
       .waitFor({ timeout: 60_000 });
