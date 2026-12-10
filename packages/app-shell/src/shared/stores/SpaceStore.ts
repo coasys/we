@@ -585,7 +585,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     Who administers each space is the policy store's answer, and it is built after this store, over
     the spaces here: lent once it is, and false (or, for a row, not yet known) until then.
   */
-  const canAdministerSpace = (uuid: string) => deps.administration()?.canAdministerSpace(uuid) ?? null;
+  const canAdministerSpace = (datasetId: string) => deps.administration()?.canAdministerSpace(datasetId) ?? null;
   const canAdministerCurrentSpace = () => deps.administration()?.canAdministerCurrentSpace() ?? false;
 
   /*
@@ -596,7 +596,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     keeps the rows of a list by `id`; each row's is its dataset's.
   */
   const spaceRows = reactivity.memo<SpaceRow[]>(() =>
-    spaces.spaceRows((_id, space) => ({ canAdminister: space ? canAdministerSpace(space.uuid) : false })),
+    spaces.spaceRows((id, space) => ({ canAdminister: space ? canAdministerSpace(id) : false })),
   );
   /*
     What WE's settings page draws for each held space beyond the row — its modules and sections, and
