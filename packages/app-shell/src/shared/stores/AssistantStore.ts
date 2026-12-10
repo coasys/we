@@ -85,6 +85,7 @@ import type { AssistantTrace, ReplyRecorder, TracedSpace } from '../assistant/as
 import type { LayoutEditing } from '../assistant/screenActions';
 import { describeUndo, type ReplyChange, undoChanges } from '../assistant/undo';
 import type { Operations } from '../invokeOperation';
+import type { Library } from '../library/library';
 import type { PlatformTimers } from '../platform/port';
 
 /**
@@ -290,6 +291,8 @@ export interface AssistantStoreDeps {
   share?: () => ShareToolsetOptions | undefined;
   /** The space's layout in the editor, for the panel's switch. */
   layoutEditing?: LayoutEditing;
+  /** The person's library and the marketplace — `find_building_blocks`, `use_part`, `keep_*`. Absent: not offered. */
+  library?: Library;
   /** Keep each reply in full, for a developer to read (`assistantTrace.ts`). Absent: nothing is kept. */
   trace?: {
     keep: AssistantTrace;
@@ -659,6 +662,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         ...(policyHost ? { policy: policyHost } : {}),
         ...(share ? { share } : {}),
         ...(deps.ui ? { ui: deps.ui } : {}),
+        ...(deps.library ? { library: deps.library } : {}),
         point: {
           targets: untrack(() => deps.pointTargets?.() ?? []),
           ...(templateRecordId ? { template: { recordId: templateRecordId, records: recordHost(dataset) } } : {}),
