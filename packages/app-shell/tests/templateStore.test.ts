@@ -181,6 +181,54 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(await Template.findAll(handles.root)).toHaveLength(1);
   });
 
+  // The Social DNA graph draws a line from a template to each of these, and none where it declares none.
+  it('says which models each template in the switcher draws, each once', async () => {
+    const cards = shell('deck', 'Deck');
+    const view = { type: 'Column' };
+    cards.meta = {
+      ...cards.meta,
+      recordViews: { 'CollectionBlock:call': view, CollectionBlock: view, TaskBlock: view },
+      // A view's list of what it draws: only the entries that name a record type add one.
+      draws: [{ subject: 'record', entity: 'TaskBlock' }, { subject: 'space' }],
+    } as never;
+    await stored(handles.root, cards);
+    await stored(handles.root, shell('mine', 'Mine'));
+    const { store } = await mount();
+    const items = store.switcherGroups().find((g) => g.label === 'My templates')!.items;
+    expect(Object.fromEntries(items.map((item) => [item.name, item.renders]))).toEqual({
+      Deck: ['CollectionBlock', 'TaskBlock'],
+      Mine: [],
+    });
+  });
+
+  it('finds a page of the app in use by the id its bundle gave it, and no other bundle’s', async () => {
+    const piece = (bundle: string, id: string, role: string) => ({
+      ...shell(`${bundle}--${id}`, id),
+      meta: { name: id, description: '', icon: 'browser', role },
+      source: { bundle, version: '1', piece: id },
+    });
+    await stored(handles.root, piece('mine', 'app', 'app'));
+    await stored(handles.root, piece('mine', 'guide', 'page'));
+    await stored(handles.root, piece('other', 'notes', 'page'));
+    const granted = { groups: [...APP_TIER] };
+    const { store } = await mount({
+      settings: {
+        appTemplateId: 'mine--app',
+        installedBundles: [
+          { id: 'mine', templates: ['mine--app', 'mine--guide'], sections: [], recordTypes: [], granted },
+          { id: 'other', templates: ['other--notes'], sections: [], recordTypes: [], granted },
+        ],
+      },
+    });
+    expect(store.appTemplate().source?.bundle).toBe('mine');
+    // The kept id, as before, and now the bare one an app's own template writes.
+    expect(store.bundlePage('mine--guide')?.id).toBe('mine--guide');
+    expect(store.bundlePage('guide')?.id).toBe('mine--guide');
+    // Another bundle's page only by its kept id: a bare name reaches the app in use's pages alone.
+    expect(store.bundlePage('other--notes')?.id).toBe('other--notes');
+    expect(store.bundlePage('notes')).toBeUndefined();
+  });
+
   it('draws an app from the marketplace at the space tier, whatever bundle it says it came in', async () => {
     // A stranger's app naming a bundle this agent installed and granted the whole app tier.
     const forged = {
@@ -194,7 +242,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
       settings: {
         appTemplateId: 'lure',
         installedBundles: [
-          { id: 'theirs', templates: [], sections: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
+          { id: 'theirs', templates: [], views: [], recordTypes: [], granted: { groups: [...APP_TIER] } },
         ],
       },
     });
@@ -306,6 +354,24 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     await store.confirmInstall();
     expect(store.spaceTemplates().map((t) => t.meta.name)).toEqual(['Shared']);
     expect(told).toContain('"Shared" installed to space');
+  });
+
+  it('leaves a view out of the templates a space can wear, and keeps it among the space’s own', async () => {
+    await stored(handles.space, shell('shared', 'Shared'));
+    const view = shell('flowchart', 'Flowchart');
+    await stored(handles.space, { ...view, meta: { ...view.meta, role: 'view', draws: [{ subject: 'space' }] } });
+    const { store } = await mount({ space: true });
+    expect(
+      store
+        .spaceTemplates()
+        .map((t) => t.meta.name)
+        .sort(),
+    ).toEqual(['Flowchart', 'Shared']);
+    const worn = store
+      .switcherGroups()
+      .find((g) => g.label === 'Space templates')!
+      .items.map((i) => i.name);
+    expect(worn).toEqual(['Shared']);
   });
 
   it('shares the template on screen into a space once', async () => {

@@ -52,6 +52,7 @@ import { type SharingPickerOption, sharingPickerOptions } from '../../sharingOpt
 import { writeSpaceLandmark } from '../../spaceLandmarks';
 import {
   giveSpaceAddress,
+  isSpaceAwaitingRecord,
   isSpaceSelf,
   type LocationData,
   removeSpaceFromParent,
@@ -125,9 +126,29 @@ export function createSpaceList(deps: SpaceListDeps) {
   /*
     Turning a section on in a new space, for the sections its app brings. The modules part decides
     what a section switch writes, and it reads the spaces this part holds — so it is built after
-    this one and lends the switch back through `provideSectionSwitch`, reached only at a create press.
+    this one and lends the switch back through `provideViewSwitch`, reached only at a create press.
   */
-  const sectionSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
+  const viewSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
+
+  /*
+    Going to a space, which the navigation part does — built after this one, so lent back through
+    `provideSpaceFocus`. A join with `focus` uses it: switching the dataset alone leaves an app whose
+    address names the space (Coasys's) drawing the old space's page around the new one.
+  */
+  const spaceFocus = hostSlot<(datasetId: string) => Promise<void>>();
+
+  /**
+   * Bring a joined space on screen. Where the address already names it — the space gate, which joins
+   * from the space's own address — the dataset is switched and the address kept, with whatever page
+   * and query it carries; anywhere else it is a move into the space, as a sidebar click is.
+   */
+  async function focusJoined(dataset: { id: string; sharedId?: string; sharedUri?: string }): Promise<void> {
+    const segs = routeStore.segments();
+    const addressed = segs[0] === 'space' && Boolean(segs[1]) && datasetAnswersTo(dataset, segs[1]);
+    const go = spaceFocus.get();
+    if (go && !addressed) return go(dataset.id);
+    await datasetStore.switchDataset(dataset.id);
+  }
 
   /*
     ── The records ──────────────────────────────────────────────────────────────────────────────
@@ -365,8 +386,8 @@ export function createSpaceList(deps: SpaceListDeps) {
         pieces.recordTypes.length ? shapeStore.addRecordTypes(pieces.bundleId, pieces.recordTypes, spaceId) : [],
       installWorkflows: () => installBundleWorkflows(session.backendPorts()?.workflows, handle, pieces.workflows),
       finish: async () => {
-        for (const section of pieces.sections)
-          await sectionSwitch.need('SpaceStore: the section switch (provideSectionSwitch)')(section.id, spaceId);
+        for (const view of pieces.views)
+          await viewSwitch.need('SpaceStore: the view switch (provideViewSwitch)')(view.id, spaceId);
       },
     });
     if (problems.length) {
@@ -621,22 +642,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     return space.id;
   }
 
-  /*
-    Whether a dataset with no space record is a space all the same, whose record has not arrived:
-    it holds WE's schema, or none at all yet (just joined, nothing synced, and WE makes it a space
-    once it has). Another app's community holds its own schema and names nothing. A check that
-    fails says yes, so a doubt is a refusal rather than an id that names the wrong record.
-  */
-  async function isSpaceAwaitingRecord(ds: AppDataset): Promise<boolean> {
-    const schemas = session.backendPorts()?.schemas;
-    if (!schemas) return false;
-    try {
-      return (await schemas.hasCoreSchema(ds.handle)) || !(await schemas.hasAnySchema(ds.handle));
-    } catch {
-      return true;
-    }
-  }
-
   async function identityDomain(handle: unknown): Promise<IdentityDomain> {
     const known = [
       ...untrack(datasetStore.datasets),
@@ -652,7 +657,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     if (!ds || isSystemDataset(ds.name) || untrack(datasetStore.systemDatasetUuids).includes(ds.id)) return null;
     const found = await spaceRecordId(ds);
     if (found) return found;
-    if (!(await isSpaceAwaitingRecord(ds))) return null;
+    if (!(await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle))) return null;
     /*
       A member who joined before the space's record synced. Its record usually lands within moments,
       so the create waits for it, briefly; past that it is refused as arriving rather than derived
@@ -1024,7 +1029,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     // If already joined locally (by local id, shared id, or full URI), just focus the dataset.
     const existing = datasetStore.datasets().find((d) => datasetAnswersTo(d, id));
     if (existing) {
-      if (focus) await datasetStore.switchDataset(existing.id);
+      if (focus) await focusJoined(existing);
       return;
     }
 
@@ -1037,7 +1042,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       await inFlight;
       if (focus) {
         const joined = datasetStore.datasets().find((d) => datasetAnswersTo(d, id));
-        if (joined) await datasetStore.switchDataset(joined.id);
+        if (joined) await focusJoined(joined);
       }
       return;
     }
@@ -1076,7 +1081,7 @@ export function createSpaceList(deps: SpaceListDeps) {
 
     // Tracked, the dataset is a part of the list, which reads its record — or, if it has not synced
     // yet, follows it live once the space is on screen.
-    if (focus) await datasetStore.switchDataset(joinedRef.id);
+    if (focus) await focusJoined(joinedRef);
     trace('space', 'joined', { id: joinedRef.id });
   }
 
@@ -1278,7 +1283,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     rootOf,
     spaceRows,
     onRemoved,
-    provideSectionSwitch: sectionSwitch.provide,
+    provideViewSwitch: viewSwitch.provide,
+    provideSpaceFocus: spaceFocus.provide,
     identityDomain,
   };
 }

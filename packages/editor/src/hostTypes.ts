@@ -17,7 +17,7 @@
  * written against these types and must not load Solid to read them.
  */
 import type { AgentPort, EntityManifestEntry, LanguageModelPort } from '@we/backend-shared';
-import type { DisplayPreferences, SchemaNode, TemplateSchema, ValidationContext } from '@we/schema-shared';
+import type { DisplayPreferences, SchemaNode, TemplateSchema, ValidationContext, ViewDraws } from '@we/schema-shared';
 
 /** A theme as the editor sees it. Structural, so a host is not required to use WE's own type. */
 export interface EditorTheme {
@@ -158,8 +158,15 @@ export interface EditorSession {
   isReadOnly: () => boolean;
   startFork: () => void;
   startFresh: () => void;
+  /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
+  startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  /**
+   * Edit a stored view where it is drawn: a session opened on it, as one made for a slot is. False
+   * for a view that is not a stored copy — a built-in, a module's, an installed app's.
+   */
+  editView: (id: string) => boolean;
   pickerOpen: () => boolean;
-  pickerAction: () => 'fork' | 'fresh';
+  pickerAction: () => 'fork' | 'fresh' | 'view';
   pickerDefaultName: () => string;
   pickerDefaultIcon: () => string;
   pickerShowDestination: () => boolean;
@@ -398,12 +405,12 @@ export interface OwnersPort {
  * seen. The host decides which sections may be; the editor decides when to go in and come out.
  */
 export interface EditTargetsPort {
-  /** The section being edited in place, or null while it is the template on screen. */
-  section: () => { id: string; name: string } | null;
+  /** The view being edited in place, or null while it is the template on screen. */
+  view: () => { id: string; name: string } | null;
   /** Whether a section the shell draws can be edited where it is — one the agent may change. */
-  canEditSection: (id: string) => boolean;
+  canEditView: (id: string) => boolean;
   /** Edit that section in place. False when it cannot be. */
-  enterSection: (id: string) => boolean;
+  enterView: (id: string) => boolean;
   /** The app being edited — the chrome around every space — or null while it is not. */
   app?: () => { name: string } | null;
   /** Edit the app the agent is in, where it is drawn. False when this host has no app to edit. */
@@ -436,7 +443,7 @@ export interface EditorHost {
  */
 export type EditTarget =
   | { kind: 'screen' }
-  | { kind: 'section'; id: string; name: string; draft: TemplateSchema }
+  | { kind: 'view'; id: string; name: string; draft: TemplateSchema }
   /** The app around every space — its working copy is what the chrome is drawn from while edited. */
   | { kind: 'app'; draft: TemplateSchema };
 
@@ -452,7 +459,7 @@ export interface EditTargetPort {
   /** What is being edited. */
   target: () => EditTarget;
   /** Edit a section where its shell draws it, from the template the shell draws it from. */
-  enterSection: (id: string, saved: TemplateSchema) => void;
+  enterView: (id: string, saved: TemplateSchema) => void;
   /** Edit the app the agent is in, where it is drawn: around everything. */
   enterApp: (saved: TemplateSchema) => void;
   /** Back to the template on screen. A section's working copy is dropped; its edits are saved already. */
@@ -578,6 +585,11 @@ export interface EditorSessionHost {
   models: () => EntityManifestEntry[];
   /** The space on screen, if any: a fork can be put there. */
   currentSpace: () => unknown;
+  /**
+   * Show a view in a view slot, for this reader — what a view made for a slot is drawn in as soon as
+   * it exists, so it is edited where it will be seen. Absent where the host has no slots.
+   */
+  showInSlot?: (slot: string, viewId: string) => void;
   /** The window's keys — undo, redo and the chord that opens the editor — and the clock and ids. */
   platform: {
     listen: (type: 'keydown', listener: (event: KeyboardEvent) => void, options?: { capture?: boolean }) => () => void;

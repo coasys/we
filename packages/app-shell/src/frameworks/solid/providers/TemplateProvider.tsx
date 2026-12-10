@@ -10,7 +10,7 @@ import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
-import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '@shared/registries/sectionRoutes';
+import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
   provideBuiltInBag,
@@ -27,6 +27,7 @@ import {
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
 } from '@shared/registries/templateSurface';
+import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
@@ -34,6 +35,8 @@ import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
+
+import { installWindowCover } from '../windowCover';
 
 /** The part of a registered entity class a record write by name uses. */
 interface RecordModel {
@@ -61,12 +64,16 @@ import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
+  expandViewSlots,
   hasViewsMarker,
   installGestureTracking,
   recordRouteBody,
   recordViewCandidates,
+  refusedChoice,
+  slotParam,
   SPACE_ROUTE_PATH,
   TEMPLATE_SCHEMA_VERSION,
+  type ViewDraws,
 } from '@we/schema-shared';
 import type { OwnerRef, VisualEditorContextValue } from '@we/schema-solid';
 import { RenderSchema, VisualEditorProvider } from '@we/schema-solid';
@@ -134,7 +141,17 @@ export default function TemplateProvider() {
   // Both follow the app's frame, which the app template declares (`meta.frame`): a frame with no rail
   // publishes no rail width, so nothing keeps clear of a rail that is not there.
   // The bands the app's chrome holds, as it declares them — what panels dock against.
-  createEffect(() => layoutStore.declareAppFrame(templateStore.appTemplate().meta?.frame));
+  // At phone width an app may hold different bands — its sidebar a bar across the top — so the frame
+  // follows the window across the `sm` breakpoint as well as the app template. And while a cover
+  // asks for the whole window — a phone's thread — it holds none at all, so the surface the cover
+  // stands in reaches every edge and the cover has it (see `windowCover.ts`).
+  createEffect(() =>
+    layoutStore.declareAppFrame(
+      templateStore.appTemplate().meta?.frame,
+      layoutStore.narrowWindow(),
+      layoutStore.chromeCovered(),
+    ),
+  );
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
   createEffect(() => layoutStore.declareAppEdges(templateStore.appTemplate().meta?.edges));
 
@@ -959,6 +976,13 @@ export default function TemplateProvider() {
     update();
     onCleanup(() => observer.disconnect());
   });
+  /*
+    And while something of the app's covers the whole window — a phone's menu, open — the rest of
+    the app is inert behind it and Tab stays inside it. See `windowCover.ts`.
+  */
+  onMount(() => {
+    if (appLayer) onCleanup(installWindowCover(appLayer, layoutStore.narrowWindow));
+  });
   createEffect(() => {
     if (!asking() || !promptLayer) return;
     const release = holdTopLayer(promptLayer);
@@ -1074,9 +1098,17 @@ export default function TemplateProvider() {
     here that says it draws the type, then the generic page — see `recordViews.ts` in the schema
     system. A memo, because both the template and the views available can change.
   */
+  /*
+    And the page is a view slot of its own, for any record: what the record page draws by default
+    is that chain, and a reader or the community can choose another view that draws the record shown
+    (`?view-record=…`, or `Space.slotViews['record:<Entity>[:<kind>]']`). See `viewSlots.ts`.
+  */
   const hostRoutes = createMemo(() => [
     {
-      ...recordRouteBody(recordPage, recordViewCandidates(templateSchema, spaceStore.routableViews())),
+      ...expandViewSlots(
+        recordSlot(recordRouteBody(recordPage, recordViewCandidates(templateSchema, spaceStore.routableViews()))),
+        spaceStore.slotViewPool(),
+      ),
       path: RECORD_ROUTE_PATH,
     },
   ]);
@@ -1090,7 +1122,7 @@ export default function TemplateProvider() {
     copied under another id is drawn as it is, with the template's. Declared before the memo below,
     which reads it as it is created.
   */
-  const grantedSection = (view: ResolvedView): ResolvedView =>
+  const grantedView = (view: ResolvedView): ResolvedView =>
     builtInViewGrants(view.id).length && view.schema === viewRegistry[view.id]
       ? {
           ...view,
@@ -1126,7 +1158,8 @@ export default function TemplateProvider() {
     wrapper anybody can see.
   */
   const routesWithViews = createMemo(() => {
-    const routes = templateSchema.routes ?? [];
+    // A template's own view slots, anywhere in its routes — see `viewSlots.ts`.
+    const routes = expandViewSlots(templateSchema.routes ?? [], spaceStore.slotViewPool());
     const extras = hostRoutes() as unknown as (typeof routes)[number][];
     /*
       `$part` expanded over the whole route table, before the router sees it.
@@ -1144,9 +1177,9 @@ export default function TemplateProvider() {
     */
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
-        expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
-          activeIds: ENABLED_SECTIONS,
-          notInSpace: noSectionsNode,
+        expandViewRoutes(routes, spaceStore.routableViews().map(grantedView), {
+          activeIds: ENABLED_VIEWS,
+          notInSpace: noViewsNode,
           notHere: notHereNode,
           extraRoutes: extras,
         }),
@@ -1356,6 +1389,56 @@ export default function TemplateProvider() {
   // section that names it paints. Re-run on template switch, since the next one names different ones.
   createEffect(() => themeStore.requestNamedThemes(templateStore.currentTemplate));
 
+  /*
+    A view chosen for a slot in the address that is here and cannot show there is said so, once, and
+    taken out of the address. The expansion falls past it to the community's choice or the template's own, which
+    is right, but silently — and a link that quietly shows something else reads as a broken link.
+    The record page is a slot of the host's, judged by the record it shows. See `viewSlots.ts`.
+  */
+  // What the space template on screen keeps across navigation inside the space — see `withKeptParams`.
+  createEffect(() => routeStore.setKeptParams(templateStore.currentTemplate?.meta?.keepParams ?? []));
+
+  const refusedSlotChoices = new Set<string>();
+  createEffect(() => {
+    const params = routeStore.params();
+    const pool = spaceStore.slotViewPool();
+    const slots: { id: string; label: string; accepts: ViewDraws; subject?: { entity?: string; kind?: string } }[] = [
+      ...spaceStore.viewSlots(),
+      {
+        id: RECORD_SLOT,
+        label: 'this record’s page',
+        accepts: { subject: 'record' },
+        subject: { entity: routeStore.segments()[routeStore.segments().length - 1], kind: params.kind },
+      },
+    ];
+    for (const slot of slots) {
+      const param = slotParam(slot.id);
+      const chosen = params[param];
+      if (!chosen) continue;
+      // The record page's choice only means something on the record page.
+      if (
+        slot.id === RECORD_SLOT &&
+        routeStore.segments()[routeStore.segments().length - 2] !== RECORD_ROUTE_PATH.split('/')[1]
+      )
+        continue;
+      /*
+        Only a view that is here and does not fit. One that is not here may not have arrived yet —
+        a space's own templates and the library load after the page does — and refusing it then took
+        the choice out of the address before the view could answer it, so a reload lost the view the
+        reader had chosen. Until it arrives the slot draws its default, and then the view.
+      */
+      if (!pool.some((view) => view.id === chosen)) continue;
+      const reason = refusedChoice(slot, pool, chosen, slot.subject);
+      if (!reason) continue;
+      const key = `${slot.id}|${chosen}|${slot.subject?.entity ?? ''}|${slot.subject?.kind ?? ''}`;
+      if (!refusedSlotChoices.has(key)) {
+        refusedSlotChoices.add(key);
+        toastService.warning(reason);
+      }
+      untrack(() => routeStore.setParam(param, null));
+    }
+  });
+
   // TemplateLayout receives stores via closure — SolidJS Router requires `root` to be
   // a component type, so we wrap it to pass stores through.
   const Layout = (props: { children?: unknown; gate?: boolean }) => {
@@ -1486,15 +1569,15 @@ export default function TemplateProvider() {
         Every member, not only those whose profile has arrived: `members` drops anybody without a
         cached profile, and an agent — a bot like Data — often has none, so it could never be picked
         and a mention of it could only ever be a name in the text. A member with no profile is offered
-        under a shortened DID until its profile lands.
+        as "Someone" until its profile lands: an identifier is never a name a person reads.
       */
       mentions={() => {
         const profiles = new Map(spaceStore.members().map((m) => [m.did, m]));
         return spaceStore.memberDids().map((did) => {
           const m = profiles.get(did);
           return m
-            ? { did, name: m.name || m.handle || did, avatar: m.avatar || undefined }
-            : { did, name: did.length > 20 ? `${did.slice(0, 12)}…${did.slice(-4)}` : did };
+            ? { did, name: m.name || m.handle || 'Someone', avatar: m.avatar || undefined }
+            : { did, name: 'Someone' };
         });
       }}
       // A live co-editing session rides the ephemeral port of the space on screen — null in a

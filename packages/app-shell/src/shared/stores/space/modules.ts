@@ -6,8 +6,8 @@
  * one record per space in the root dataset. Part of `SpaceStore` — see `../SpaceStore.ts`.
  */
 import { FOLLOW_SPACE, SpacePreference } from '@we/entities';
-import type { ResolvedView, TemplateSchema } from '@we/schema-shared';
-import { hasViewsMarker } from '@we/schema-shared';
+import type { ResolvedView, SlotView, TemplateSchema } from '@we/schema-shared';
+import { collectViewSlots, drawsOf, hasViewsMarker, slotCandidates } from '@we/schema-shared';
 
 import { followLive } from '../../followLive';
 import type { HostSteps } from '../../invokeOperation';
@@ -27,11 +27,11 @@ import { getSeed } from '../../seedRegistry';
 import { overrideTemplateId } from '../../spaceAppearance';
 import { stableList } from '../../stableList';
 import {
-  activeSections,
   idListOf,
   preserveUnknownViews,
   resolveEnabledViews,
-  routableSections,
+  resolveRoutableViews,
+  resolveSpaceViews,
   type ViewSetting,
   viewSettings,
 } from '../../viewResolution';
@@ -42,7 +42,7 @@ import type { SpaceContext } from './context';
 import { moduleSettingsFrom, registeredModules, resolveEnabledModules } from './enabledModules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
-import type { LauncherRow } from './types';
+import type { LauncherRow, ViewSlotRow } from './types';
 import type { SpaceWrites } from './writes';
 
 const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
@@ -152,7 +152,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     for (const template of templateStore.allTemplates()) {
       if (template.meta?.role !== 'view' || !template.id) continue;
       /*
-        A saved view sharing a built-in's id is refused *audibly*.
+        A stored view sharing a built-in's id is refused *audibly*.
 
         The registry wins, and that is right — a stranger's template must not be able to replace
         "About" by naming itself `about`. What was wrong is that it won in silence: the view was
@@ -243,7 +243,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * switches would write a setting nothing reads. A control that does nothing is worse than an
    * absent one: it teaches the reader something false about the space.
    */
-  const usesSectionsFor = (uuid: string): boolean => {
+  const usesViewsFor = (uuid: string): boolean => {
     const schema = templateStore.allTemplates().find((t) => t.id === resolveTemplateFor(uuid));
     return hasViewsMarker(schema?.routes);
   };
@@ -385,11 +385,11 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   /**
    * Every view that could render here, each at the segment it will always be at.
    *
-   * What the route table is built from — see `routableSections` for why that is deliberately *not*
+   * What the route table is built from — see `resolveRoutableViews` for why that is deliberately *not*
    * the enabled list. It changes when a view is installed or uninstalled and at no other time, so
    * flicking a section on or off no longer rebuilds the Router and everything mounted under it.
    */
-  const routableViews = memo<ResolvedView[]>(() => routableSections(availableViews(), defaultViewOrder()));
+  const routableViews = memo<ResolvedView[]>(() => resolveRoutableViews(availableViews(), defaultViewOrder()));
 
   /**
    * The routable views this space may show — less any whose module the community has off.
@@ -403,7 +403,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   });
 
   const spaceViews = memo<ResolvedView[]>(() =>
-    activeSections({
+    resolveSpaceViews({
       routable: routableHere(),
       enabled: currentSpace()?.enabledViews,
       hidden: hiddenViewsFor(datasetStore.currentDataset()?.id),
@@ -424,7 +424,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * pluck a field out of each entry to compare against.
    */
   const enabledViewIds = memo<string[]>(() =>
-    activeSections({
+    resolveSpaceViews({
       routable: routableHere(),
       enabled: currentSpace()?.enabledViews,
       hidden: [],
@@ -449,6 +449,61 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       path: `./${view.segment}`,
     })),
   );
+
+  /**
+   * Every view a view slot could show here, as the expansion takes them — see `viewSlots.ts`.
+   *
+   * The available views, less those whose module the community has off: a slot offering a view whose
+   * module is not running would draw nothing. Only views that say what they draw can fit a slot, so
+   * the rest are left out here rather than filtered on every expansion.
+   */
+  const slotViewPool = memo<SlotView[]>(() => {
+    const off = viewsOffFor(enabledModules());
+    return [...availableViews()]
+      .filter(([id, schema]) => !off.has(id) && drawsOf(schema).length > 0)
+      .map(([id, schema]) => ({ id, schema }));
+  });
+
+  /**
+   * The view slots of the space template on screen, each with the views that fit it and the
+   * community's choice — what a switcher and the space's settings list.
+   *
+   * A slot that takes any record (the record page, an inspector) lists only views for any record: a
+   * view for one kind answers there through the address or the community's per-type choice, when
+   * that kind is shown, but is not listed as the slot's.
+   */
+  const viewSlots = memo<ViewSlotRow[]>(() => {
+    const chosen = (currentSpace()?.slotViews ?? {}) as Record<string, unknown>;
+    return collectViewSlots(templateStore.currentTemplate).map((slot) => ({
+      ...slot,
+      /*
+        Only views that fit whatever the slot shows. One that fits only some of it — a view for a
+        channel, in a slot for any record — answers there when a channel is shown, but listed it read
+        as a view for the slot itself, and every view for any record was listed under the inspector.
+      */
+      options: slotCandidates(slot.accepts, slotViewPool())
+        .filter(({ when }) => when === '')
+        .map(({ view }) => {
+          const stored = templateStore.allTemplates().find((t) => t.id === view.id);
+          const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
+          return {
+            id: view.id,
+            name: view.schema.meta?.name ?? view.id,
+            icon: view.schema.meta?.icon || 'square',
+            ...(draws?.entity ? { entity: draws.entity } : {}),
+            ...(draws?.kind ? { kind: draws.kind } : {}),
+            /*
+              Whether it can be edited where it is drawn: a stored copy, not a built-in, a module's or
+              one an installed app brought. One of the space's own also needs whoever runs the space,
+              which a template asks of the space's settings beside this.
+            */
+            editable: !!stored && !(view.id in viewRegistry) && !(view.id in moduleRegistry.views()) && !stored.source,
+            fromSpace: !!stored?._fromSpace,
+          };
+        }),
+      chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',
+    }));
+  });
 
   /**
    * The agent layer as a settings list — every registered module and whether this agent wants it.
@@ -563,13 +618,19 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * Always the root dataset, never the space — these are mine, and putting them in the shared
    * dataset would tell every other member which modules I muted and which theme I use.
    */
-  async function writeSpacePreference(operation: string, uuid: string, args: Record<string, unknown>): Promise<void> {
+  async function writeSpacePreference(
+    operation: string,
+    uuid: string,
+    args: Record<string, unknown>,
+  ): Promise<boolean> {
     const root = datasetStore.rootDataset();
-    if (!root) return;
+    if (!root) return false;
     try {
       await runCore(operation, { space: uuid, ...args }, root.handle);
+      return true;
     } catch (error) {
       console.error('SpaceStore: could not persist space preference', error);
+      return false;
     }
   }
 
@@ -836,7 +897,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       // Per row rather than a "current space" memo, for the reason the page exists: it configures
       // whichever space you clicked, which is usually not the one you are standing in.
       views: space ? viewSettingsFor(dsId, space.enabledViews, resolveEnabledModules(space.enabledModules)) : [],
-      usesSections: usesSectionsFor(dsId),
+      usesViews: usesViewsFor(dsId),
       templateOverride: templateOverrideFor(dsId),
       themeOverride: themeOverrideFor(dsId),
     };
@@ -854,6 +915,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'routableViews'
     | 'enabledViewIds'
     | 'viewNav'
+    | 'viewSlots'
+    | 'slotViewPool'
     | 'spaceModuleSettings'
     | 'myModuleSettings'
     | 'agentModuleSettings'
@@ -876,6 +939,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     routableViews,
     enabledViewIds,
     viewNav,
+    viewSlots,
+    slotViewPool,
     spaceModuleSettings,
     myModuleSettings,
     agentModuleSettings,
@@ -896,7 +961,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   */
   return {
     members,
-    usesSectionsFor,
+    usesViewsFor,
     overrideFor,
     writeSpacePreference,
     listColumns,

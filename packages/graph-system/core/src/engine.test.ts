@@ -87,6 +87,140 @@ const layouts = {
   }),
 };
 
+describe('a layout that says how its lines run and how it is framed', () => {
+  // Three nodes in a row, the outer two joined by a line the layout takes round the middle one.
+  const seed: SeedSource = {
+    id: 'row',
+    async seed() {
+      return {
+        nodes: ['a', 'b', 'c'].map((id) => ({ id, kind: 'entity' as const, type: 'Thing', label: id })),
+        edges: [{ id: 'a-c', source: 'a', target: 'c', type: 'rel' }],
+      };
+    },
+  };
+  const routed = (bounds = { minX: 0, minY: 0, maxX: 400, maxY: 100 }, shift?: { source: number; target: number }) =>
+    new PluginRegistry({
+      seeds: [seed],
+      layouts: {
+        row: () => ({
+          id: 'row',
+          init: () => ({
+            positions: new Map(['a', 'b', 'c'].map((id, index) => [id, { x: index * 200, y: 50 }])),
+            routes: new Map([
+              [
+                'a-c',
+                {
+                  through: [
+                    { x: 0, y: 150 },
+                    { x: 400, y: 150 },
+                  ],
+                  source: 's' as const,
+                  target: 's' as const,
+                  shift,
+                },
+              ],
+            ]),
+            frame: { bounds, minZoom: 0.9 },
+          }),
+        }),
+      },
+    });
+  const started = async (registry: PluginRegistry) => {
+    const engine = engineWith({ seeds: { source: 'row' }, layout: { type: 'row' } }, registry);
+    await engine.start();
+    engine.resize(800, 600);
+    return engine;
+  };
+
+  it('moves each end across its face by what the layout asked', async () => {
+    const line = async (shift?: { source: number; target: number }) =>
+      (await started(routed(undefined, shift))).getEdgeGeometry().get('a-c')!;
+    const plain = await line();
+    const moved = await line({ source: -20, target: 30 });
+    expect(moved.from).toEqual({ x: plain.from.x - 20, y: plain.from.y });
+    expect(moved.to).toEqual({ x: plain.to.x + 30, y: plain.to.y });
+  });
+
+  it('keeps a shifted end at its own point while the cards travel', async () => {
+    let runs = 0;
+    const moving = new PluginRegistry({
+      seeds: [seed],
+      layouts: {
+        row: () => ({
+          id: 'row',
+          init: () => {
+            const y = runs++ ? 90 : 50;
+            return {
+              positions: new Map(['a', 'b', 'c'].map((id, index) => [id, { x: index * 200, y }])),
+              routes: new Map([
+                [
+                  'a-c',
+                  {
+                    through: [
+                      { x: -20, y: 200 },
+                      { x: 430, y: 200 },
+                    ],
+                    source: 's' as const,
+                    target: 's' as const,
+                    shift: { source: -20, target: 30 },
+                  },
+                ],
+              ]),
+            };
+          },
+        }),
+      },
+    });
+    vi.useFakeTimers();
+    try {
+      const engine = await started(moving);
+      engine.getEdgeGeometry();
+      engine.relayout({ travel: 1000 });
+      await vi.advanceTimersByTimeAsync(500);
+      const line = engine.getEdgeGeometry().get('a-c')!;
+      expect(line.from.x).toBeCloseTo(engine.getPositions().get('a')!.x - 20);
+      expect(line.to.x).toBeCloseTo(engine.getPositions().get('c')!.x + 30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a line leg by leg through the points the layout gave', async () => {
+    const engine = await started(routed());
+    const { segments } = engine.getEdgeGeometry().get('a-c')!;
+    expect(segments).toHaveLength(3);
+    expect(segments!.slice(0, 2).map((s) => s.to)).toEqual([
+      { x: 0, y: 150 },
+      { x: 400, y: 150 },
+    ]);
+    expect(segments!.every((s) => !s.control)).toBe(true);
+  });
+
+  it('frames what the layout names, and starts at its top left when that cannot fit readably', async () => {
+    expect((await started(routed())).viewport.get()).toMatchObject({ zoom: 1, x: 200, y: 250 });
+    const large = await started(routed({ minX: 0, minY: 0, maxX: 4000, maxY: 100 }));
+    expect(large.viewport.get()).toMatchObject({ zoom: 0.9, x: 16 });
+  });
+
+  it('pans the selected node back into view when the surface shrinks over it', async () => {
+    const engine = await started(routed());
+    const onScreen = (id: string) => engine.viewport.toScreen(engine.getPositions().get(id)!).x;
+    engine.select(['c']);
+    expect(onScreen('c')).toBe(600);
+    engine.resize(500, 600);
+    expect(onScreen('c')).toBeLessThanOrEqual(500 - 16);
+    expect(onScreen('c')).toBeGreaterThan(400);
+  });
+
+  it('leaves the camera alone on a shrink that hides nothing selected', async () => {
+    const engine = await started(routed());
+    engine.select(['a']);
+    const before = { ...engine.viewport.get() };
+    engine.resize(500, 600);
+    expect(engine.viewport.get()).toMatchObject({ x: before.x, y: before.y });
+  });
+});
+
 describe('GraphEngine', () => {
   it('loads seeds and leaves them unexpanded at depth 0', async () => {
     const registry = new PluginRegistry({ seeds: [seedOf(3)], expanders: [fanoutExpander(2)], layouts });

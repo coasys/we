@@ -77,16 +77,20 @@ export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
 export { profileEditor, profilePage } from './we/profile.ts';
+export { modelEditorModals } from './we/modelEditor.ts';
 export {
   ADDRESS_FLOW,
   type FlowChoice,
   FLOWS_LOCALS,
   LOCAL_FLOW,
+  workflowModals,
+  workflowPane,
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
 export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
+  canvasDelete,
   canvasEditing,
   canvasUndo,
   canvasUndoKey,
@@ -177,7 +181,7 @@ export type { SignalDisplayOptions } from './we/signalDisplay.ts';
 export { createSignalTypeModal, newSignalTypeButton } from './we/signalTypeForm.ts';
 export type { CreateSignalTypeModalOptions } from './we/signalTypeForm.ts';
 export { discussionSection } from './we/discussion.ts';
-export { deletePost, postParts } from './we/posts.ts';
+export { deletePost, MAY_DELETE_ANY_POST, postParts } from './we/posts.ts';
 export type { DiscussionSectionOptions } from './we/discussion.ts';
 export {
   fillForSemantic,
@@ -195,3 +199,4 @@ export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
 export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
+export { viewSwitcher } from './we/viewSwitcher.ts';

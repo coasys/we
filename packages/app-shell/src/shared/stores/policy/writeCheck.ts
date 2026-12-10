@@ -20,7 +20,7 @@ import {
   type SpaceStanding,
 } from '../../spacePolicy';
 import { administers, rolesView } from '../../spaceRoles';
-import { isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
+import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
 import type { PolicyContext } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
@@ -78,6 +78,12 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   */
   const governedElsewhere = new Map<string, { at: number; space: Promise<GovernedSpace | null> }>();
 
+  /** The global discovery space or the marketplace. */
+  function isDirectory(ds: { id: string }): boolean {
+    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
+    return directories.some((directory) => directory?.id === ds.id);
+  }
+
   /**
    * A dataset this agent already knows is a space: the space on screen, or one it holds a record of.
    *
@@ -85,11 +91,10 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * with one open it reads as the space on screen, and a listing written there (`listInGlobal`,
    * `syncSpaceToParent`) was refused as still arriving whenever its record was not there yet. They
    * are directories, not a community this agent belongs to; their records are judged by their own
-   * `Space` where one is read, and otherwise not judged, as for any dataset not known to be a space.
+   * `Space` where one is read, and otherwise not judged, as for any dataset that is not a space.
    */
   function knownSpace(ds: { id: string; sharedId?: string }): boolean {
-    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
-    if (directories.some((directory) => directory?.id === ds.id)) return false;
+    if (isDirectory(ds)) return false;
     if (ds.id === datasetStore.currentDataset()?.id && datasetStore.isWeSpace()) return true;
     return untrack(mySpaces).some((space) => isSpaceSelf(space, ds));
   }
@@ -97,10 +102,16 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   /*
     A read that fails here throws, and the check refuses the write as `unreadable`, as it does for the
     policy: no roles means no admins and the creator's word, so a failed read must not count as none.
-    A failed read of the `Space` record refuses too, where the dataset is known to be a space; for any
-    other dataset it cannot be told from one that is not a space, and is not judged, as before. So
-    does a read that answers with no `Space` record for a known space: that is the record still
-    syncing, not a dataset that is not a space, and it is refused as still arriving.
+    A failed read of the `Space` record refuses too: it does not say the dataset is not a space, so
+    only the directories, which are exempt, and a dataset not known as a space that holds another
+    app's schema and none of WE's (`isSpaceAwaitingRecord` false: the read fails there for want of
+    the `Space` shape) are left unjudged by one. A schema check that fails, or no schema port, refuses, here and below. A read that answers with no
+    `Space` record does not say it either: for a known space, or a joined dataset that is not another
+    app's (`isSpaceAwaitingRecord`), it is the record still syncing, and it is refused as still
+    arriving. A joined space may be unlisted and off screen all that time, with its content already
+    in. The dataset on screen as another app's (`isWeSpace` false) is not waiting: WE's schema is in
+    it only once somebody is making it a space, and AD4M checks that space's root while its record is
+    still staged, where no read sees it.
 
     One space is matched by its local id even once it is shared: the creator's own, in the moment
     between publishing it and writing its address onto its record. That write is the one that makes
@@ -110,16 +121,21 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   */
   async function readGovernedSpace(ds: { id: string; sharedId?: string; handle: DatasetProxy }) {
     const read = (where: ReturnType<typeof spaceSelfWhere>) =>
-      Space.findAll(ds.handle, { where }).catch((error: unknown) => {
-        if (knownSpace(ds)) throw error;
-        return [];
+      Space.findAll(ds.handle, { where }).catch(async (error: unknown) => {
+        if (isDirectory(ds)) return [];
+        // Another app's dataset has no `Space` shape, so the read fails there: it is not a space.
+        if (!knownSpace(ds) && !(await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle))) return [];
+        throw error;
       }) as Promise<Space[]>;
     let selves = await read(spaceSelfWhere(ds));
     // Found by its local id, the creator's record lacks its address: it is given it (`withSpaceAddress`).
     if (!selves.length && ds.sharedId) selves = (await read({ uuid: ds.id })).map((s) => withSpaceAddress(ds, s));
     const [self] = selves;
     if (!self) {
-      if (knownSpace(ds)) throw new SpaceArriving();
+      const joined = Boolean(ds.sharedId) && !isDirectory(ds);
+      const another = ds.id === datasetStore.currentDataset()?.id && !datasetStore.isWeSpace();
+      const awaited = joined && !another && (await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle));
+      if (knownSpace(ds) || awaited) throw new SpaceArriving();
       return null;
     }
     const [roleRecords, grants, versions] = await Promise.all([
@@ -169,14 +185,14 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * Read a space's rules — the space on screen from its live reads, any other through the write
    * check's own reads and their few seconds — and remember whether this agent administers it.
    */
-  async function governance(uuid: string): Promise<GovernedSpace | null> {
-    const ds = untrack(datasetStore.datasets).find((d) => d.id === uuid);
+  async function governance(datasetId: string): Promise<GovernedSpace | null> {
+    const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
     if (!ds?.handle) return null;
     const space = await governedSpace(ds.handle);
     if (space) {
       const answer = administers(space.roles, myPerson(session), space.creator);
       const was = untrack(administeredElsewhere);
-      if (was[uuid] !== answer) setAdministeredElsewhere({ ...was, [uuid]: answer });
+      if (was[datasetId] !== answer) setAdministeredElsewhere({ ...was, [datasetId]: answer });
     }
     return space;
   }
@@ -192,17 +208,19 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * and by who made it until they have been read, so its creator's controls are there at first
    * paint. Any other space answers from its latest read (`governance`), and `null` before one.
    */
-  function canAdministerSpace(uuid: string): boolean | null {
-    const space = mySpaces().find((s) => s.uuid === uuid);
+  function canAdministerSpace(datasetId: string): boolean | null {
+    // Found through the dataset: a record's own `uuid` is the creator's id for it — see `isSpaceSelf`.
+    const ds = datasetStore.datasets().find((d) => d.id === datasetId);
+    const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
     if (!space) return false;
     if (!space.url) return true;
-    if (uuid === datasetStore.currentDataset()?.id) {
+    if (datasetId === datasetStore.currentDataset()?.id) {
       if (roles.rolesLoaded())
         return administers(roles.roleViews(), myPerson(session), roles.authorPerson() ?? space.author ?? null);
       // Made from any of my devices.
       return Boolean(space.author && session.ownDids().includes(space.author));
     }
-    return administeredElsewhere()[uuid] ?? null;
+    return administeredElsewhere()[datasetId] ?? null;
   }
 
   /**
@@ -212,8 +230,8 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * way, and cheap enough that memoising buys nothing.
    */
   const canAdministerCurrentSpace = (): boolean => {
-    const uuid = currentSpace()?.uuid;
-    return uuid ? canAdministerSpace(uuid) === true : false;
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? canAdministerSpace(datasetId) === true : false;
   };
 
   const policyCheck = createPolicyCheck({

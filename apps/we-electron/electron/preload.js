@@ -1,5 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+/** Listeners for the tray's "Startup settings…", and whether one came with nobody listening. */
+const openSettingsListeners = new Set();
+let openSettingsPending = false;
+ipcRenderer.on('open-executor-settings', () => {
+  if (openSettingsListeners.size === 0) openSettingsPending = true;
+  for (const listener of openSettingsListeners) listener();
+});
+
 // Expose protected methods that allow the renderer process to use
 // the ipcRenderer without exposing the entire object
 contextBridge.exposeInMainWorld('electron', {
@@ -45,13 +53,42 @@ contextBridge.exposeInMainWorld('electron', {
   restartExecutor: () => ipcRenderer.invoke('executor-restart'),
   chooseFile: (options) => ipcRenderer.invoke('executor-choose-file', options),
 
+  /*
+    The executor this app runs, as the app before a session reads it: starting, ready, or failed and
+    why. The window opens before it is up, so it asks, hears each change, and may try a failed start
+    again. `onState` hands back its own unsubscribe.
+  */
+  executor: {
+    state: () => ipcRenderer.invoke('executor-state'),
+    onState: (listener) => {
+      const forward = (_event, state) => listener(state);
+      ipcRenderer.on('executor-state', forward);
+      return () => ipcRenderer.removeListener('executor-state', forward);
+    },
+    start: () => ipcRenderer.invoke('executor-start'),
+    /*
+      The tray's "Startup settings…": open Settings where the executor's are. An ask that comes
+      before anything listens (the window loading, or the app before a session) is held and given to
+      the first listener, so it is not lost.
+    */
+    onOpenSettings: (listener) => {
+      openSettingsListeners.add(listener);
+      if (openSettingsPending) {
+        openSettingsPending = false;
+        listener();
+      }
+      return () => openSettingsListeners.delete(listener);
+    },
+  },
+
   // Every download in the app: the main process asks where, and writes it. See `save-file` in main.js.
   saveFile: (file) => ipcRenderer.invoke('save-file', file),
 
   /*
     The custody sidecar: open its window on a change to the identity, which resolves with how the
-    change ended, and read its public state. No word, passphrase or key comes this way. Absent on
-    Windows, where there is no custody service.
+    change ended, read its public state, and have it delete the master key of an identity this
+    computer left. No word, passphrase or key comes this way. Absent on Windows, where there is no
+    custody service.
   */
   custody:
     process.platform === 'win32'
@@ -59,5 +96,6 @@ contextBridge.exposeInMainWorld('electron', {
       : {
           open: (step) => ipcRenderer.invoke('identity-open', step),
           publicState: () => ipcRenderer.invoke('identity-public-state'),
+          forgetUnlinked: () => ipcRenderer.invoke('identity-forget-unlinked'),
         },
 });

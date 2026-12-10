@@ -56,6 +56,19 @@ describe('SpatialIndex', () => {
     expect(index.within({ minX: 0, minY: 0, maxX: 50, maxY: 50 })).toEqual(['inside', 'touching']);
   });
 
+  it('a passive node is never hit, so a press lands on what is beneath, and a marquee leaves it out', () => {
+    const index = new SpatialIndex();
+    index.rebuild([
+      { id: 'frame', x: 0, y: 0, radius: 200, halfWidth: 200, halfHeight: 200, passive: true },
+      { id: 'card', x: 50, y: 0, radius: 20, halfWidth: 20, halfHeight: 20 },
+    ]);
+    expect(index.hitTest({ x: -100, y: 0 })).toEqual([]);
+    expect(index.hitTest({ x: 50, y: 0 })).toEqual(['card']);
+    const all = { minX: -300, minY: -300, maxX: 300, maxY: 300 };
+    expect(index.within(all)).toEqual(['frame', 'card']);
+    expect(index.within(all, true)).toEqual(['card']);
+  });
+
   it('rebuild replaces the previous contents', () => {
     const index = new SpatialIndex();
     index.rebuild([{ id: 'old', x: 0, y: 0, radius: 10 }]);

@@ -164,7 +164,7 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                                 size: 'sm',
                                 onClick: { $invoke: 'shell.openSpaceSettings', args: ['features'] },
                               },
-                              children: ['Sections'],
+                              children: ['Views'],
                             },
                           },
                         } as SchemaNode,

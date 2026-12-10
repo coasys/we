@@ -321,9 +321,6 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
     if (dataset) void untrack(() => applySpaceTemplate(dataset, defaultTemplateId()));
   });
 
-  /** The template a space's override names for this agent, `''` when it names none. */
-  const overriddenTemplateFor = (datasetId: string): string => appearance.templateFor(datasetId, defaultTemplateId());
-
   const templateOverrideOptions = memo(() =>
     appearance.overrideOptions({
       choices: allTemplates().map((t) => ({ label: t.meta?.name || t.id || '', value: t.id || '' })),
@@ -337,9 +334,10 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
     const lent = untrack(appearance.lent);
     const datasetId = spaceUuid ?? datasetStore.currentDataset()?.id;
     if (!lent || !datasetId) return;
-    await lent.setOverride(datasetId, 'template', templateId);
-    if (datasetStore.currentDataset()?.id !== datasetId) return;
-    const wanted = untrack(() => overriddenTemplateFor(datasetId));
+    const written = await lent.setOverride(datasetId, 'template', templateId);
+    if (!written || datasetStore.currentDataset()?.id !== datasetId) return;
+    // Resolved from what was chosen: the live read of the choices may not have it yet.
+    const wanted = untrack(() => appearance.templateFor(datasetId, defaultTemplateId(), templateId));
     const template = untrack(allTemplates).find((t) => t.id === wanted);
     if (template) replaceTemplate(template);
   }

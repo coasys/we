@@ -150,8 +150,13 @@ export function withPredictedPages<T>(
     ];
   };
 
+  const first = live.first.then((page) => snapshotOf({ status: 'ready', data: page, initial: true }).data ?? page);
+  // As the view's own: a reader that never reads `first` must not see its rejection reported, which
+  // every query disposed before it answers (a space left mid-read) did, once per layer.
+  first.catch(() => undefined);
+
   return {
-    first: live.first.then((page) => snapshotOf({ status: 'ready', data: page, initial: true }).data ?? page),
+    first,
     getSnapshot: () => snapshotOf(raw()),
     subscribe: (fn) => {
       if (disposed) return () => undefined;

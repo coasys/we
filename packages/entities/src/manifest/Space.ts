@@ -48,6 +48,13 @@ export const Space: CoreEntityDef = {
        */
       enabledViews: { type: 'json', predicate: 'we://enabled_views' },
       /**
+       * Which view each of the space template's view slots shows here when a reader has chosen none —
+       * slot id to view id. The community's rung of a slot's choice, between a reader's (in the
+       * address) and the template's own default. A slot that takes any record keys its choice by
+       * type, `<slot>:<Entity>[:<kind>]`. Empty, or a slot missing from it, means the template's own.
+       */
+      slotViews: { type: 'json', predicate: 'we://slot_views' },
+      /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
        * presses Interpret.
        *

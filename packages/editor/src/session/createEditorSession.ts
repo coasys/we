@@ -21,11 +21,18 @@ import { AgentUnavailableError } from '@we/backend-shared';
 import { createHistories, type KeyedEntry } from '@we/history';
 import type { ReactivityPort } from '@we/reactivity';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
-import { sameTemplateContent, setLocalWarningSink, TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
+import {
+  describeDraws,
+  sameTemplateContent,
+  setLocalWarningSink,
+  slotViewStarter,
+  TEMPLATE_SCHEMA_VERSION,
+  type ViewDraws,
+} from '@we/schema-shared';
 
 import type { ChatMessage, ChatSummary, EditorSession, EditorSessionHost } from '../hostTypes';
 import { deepClone } from '../utils';
-import { agentTurns } from './agentTurns';
+import { agentTurns, framedRequest } from './agentTurns';
 import { isEditorChord, pressEditorChord } from './editorChord';
 import { createThemeDraft } from './themeDraft';
 
@@ -134,7 +141,9 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   const histories = createHistories(reactivity.signal);
   // --- Picker ---
   const [pickerOpen, setPickerOpen] = flag(false);
-  const [pickerAction, setPickerAction] = flag<'fork' | 'fresh'>('fork');
+  const [pickerAction, setPickerAction] = flag<'fork' | 'fresh' | 'view'>('fork');
+  /** The slot a view being named is for, while the picker names one. */
+  let pickerSlot: { id: string; label: string; accepts: ViewDraws } | null = null;
   const [pickerDefaultName, setPickerDefaultName] = flag('');
   const [pickerDefaultIcon, setPickerDefaultIcon] = flag('cube');
   // --- Template editing ---
@@ -671,6 +680,34 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     });
   }
 
+  /**
+   * Name a new view for a view slot. Once named it is made drawing what the slot hands over (see
+   * `slotViewStarter`), shown in the slot for this reader, and edited there — where it will be seen,
+   * as a view in the list of tabs is.
+   */
+  function startView(slot: { id: string; label: string; accepts: ViewDraws }) {
+    pickerSlot = slot;
+    batch(() => {
+      setPickerDefaultName(`${slot.label} view`);
+      setPickerDefaultIcon('squares-four');
+      setPickerAction('view');
+      setPickerOpen(true);
+    });
+  }
+
+  /**
+   * Go into a stored view where it is drawn, and open the session on it — the way back to a view made
+   * for a slot, as a template's own row offers its edit. The host shows the view in its slot first;
+   * this edits whatever draws it. A view that is not a stored copy is not edited in place.
+   */
+  function editView(id: string): boolean {
+    const saved = templates.allTemplates().find((t) => t.id === id && t.meta?.role === 'view');
+    if (!saved || templates.isBuiltInTemplateId(id) || saved.source) return false;
+    edit.enterView(id, saved);
+    if (!isEditingTemplate()) enterTemplateEditing('edit');
+    return true;
+  }
+
   function startFresh() {
     batch(() => {
       setPickerDefaultName('');
@@ -715,6 +752,37 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
       return;
     }
 
+    /*
+      A view for a slot: made, shown in its slot for this reader, and gone into where it is drawn. Not
+      made the template on screen — it is a part of the page, and making it the page would draw it alone.
+    */
+    if (action === 'view' && pickerSlot) {
+      const slot = pickerSlot;
+      const view = { ...slotViewStarter({ name, icon, accepts: slot.accepts }), id: templateId };
+      const where = destination === 'space' ? 'space' : 'root';
+      const saved = await templates.saveTemplateAs(view, where, { activate: false });
+      setPickerOpen(false);
+      pickerSlot = null;
+      if (!saved) {
+        changeMessages((prev) => [...prev, createMessage('assistant', `Failed to save the view "${name}".`)]);
+        return;
+      }
+      const made = templates
+        .allTemplates()
+        .find((t) => t.id === templateId && t.meta?.role === 'view' && !!t._fromSpace === (where === 'space'));
+      host.showInSlot?.(slot.id, templateId);
+      if (made) edit.enterView(templateId, made);
+      if (!isEditingTemplate()) enterTemplateEditing('fresh');
+      changeMessages((prev) => [
+        ...prev,
+        createMessage(
+          'assistant',
+          `Made the view "${name}" for ${slot.label}, showing it there for you. Ask for what it should draw — it is handed ${describeDraws(slot.accepts)} as \`subject\`.`,
+        ),
+      ]);
+      return;
+    }
+
     let schema: TemplateSchema;
     if (action === 'fresh') {
       schema = {
@@ -750,11 +818,12 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     }
 
     // Enter template editing on the newly created template
-    enterTemplateEditing(action);
+    enterTemplateEditing(action === 'fresh' ? 'fresh' : 'fork');
   }
 
   function cancelPicker() {
     setPickerOpen(false);
+    pickerSlot = null;
     // A fork asked for from outside a session pointed the editor at the app it would copy; with no
     // fork, nothing is being edited, so the chrome goes back to being drawn from the saved app — and
     // nothing is drawn as though it were being edited, whatever asked for the fork.
@@ -832,6 +901,13 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   async function sendViaAgent(text: string): Promise<boolean> {
     const agents = host.assistant.agents();
     const template = edit.template();
+    /*
+      Not a view: the editor's own loop edits one. A backend carries a released copy of the template
+      tools, which can be older than this editor, and one older than view slots refuses every change
+      to a view that says what it draws in today's form (a list of subjects) — a heading's text
+      included. The editor validates with its own build, which reads the form it writes.
+    */
+    if (template.meta?.role === 'view') return false;
     const stored = agents && !isReadOnly() ? templates.storedAt(template) : undefined;
     if (!agents || !stored) return false;
 
@@ -843,7 +919,7 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
       const { result, stored: after } = await templates.writtenElsewhere(template, () =>
         agents.run({
           dataset: stored.dataset,
-          turns: agentTurns(messages(), text),
+          turns: agentTurns(messages(), framedRequest(template, text)),
           about: { entity: 'Template', id: stored.recordId },
           mayEdit: true,
         }),
@@ -1157,6 +1233,8 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     // Template actions
     startFork,
     startFresh,
+    startView,
+    editView,
     confirmPicker,
     cancelPicker,
 

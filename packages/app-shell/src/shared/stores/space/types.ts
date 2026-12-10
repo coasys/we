@@ -3,6 +3,7 @@ import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
 import type { FileData, Space } from '@we/entities';
 import type { LivePage as Page, LiveQuery } from '@we/query';
+import type { ViewDraws } from '@we/schema-shared';
 
 /**
  * The shapes `SpaceStore` speaks in, beside the store interface itself (which is in `../SpaceStore.ts`,
@@ -94,7 +95,7 @@ export interface SpaceFeatures {
    * False for a shell with a route table of its own and no `$views` marker — a showcase template,
    * say. The settings page reads it so it can explain rather than offer switches nothing reads.
    */
-  usesSections: boolean;
+  usesViews: boolean;
   /** This agent's override: FOLLOW_SPACE, AGENT_DEFAULT, or a concrete id. Private to this agent. */
   templateOverride: string;
   themeOverride: string;
@@ -216,3 +217,25 @@ export type LauncherRow = {
  * backend the same question again. `snapshot.initial` tells the rows it opened on from a change.
  */
 export type LiveRows<T> = LiveQuery<Page<T>>;
+
+/** One view slot of the space template on screen, as a switcher or the space's settings list it. */
+export interface ViewSlotRow {
+  id: string;
+  label: string;
+  accepts: ViewDraws;
+  /**
+   * The views that fit, each with the entity and kind it draws where it names them, whether it can be
+   * edited where it is drawn, and whether it is the space's own (which only whoever runs it may change).
+   */
+  options: {
+    id: string;
+    name: string;
+    icon: string;
+    entity?: string;
+    kind?: string;
+    editable: boolean;
+    fromSpace: boolean;
+  }[];
+  /** The community's choice for the slot, or '' for the template's own. */
+  chosen: string;
+}

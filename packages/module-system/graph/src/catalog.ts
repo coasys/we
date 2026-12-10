@@ -146,6 +146,64 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       example: `{ "source": "vocabulary", "options": { "buckets": [{ "key": "signals", "label": "Signal types", "entity": "SignalType" }] } }`,
     },
     {
+      id: 'social-dna',
+      category: 'seed',
+      description:
+        "A space's Social DNA as one graph: its flows (with their steps), its models (with their fields) and its templates, joined by what the data says — `applies` (a flow runs on a model's records), `changes` (a flow's moves write a field of a model, labelled `Model.field`), `refers` (a model's relation to another model) and `renders` (a template draws a model). Models' fields and relations are read from the dataset's schema; flows and templates are given. The models listed are drawn in full, a card listing up to eight fields (those with a badge are kept first) and how many more there are. A model that is only linked to (named by a flow or a template, or the target of a listed model's relation) is drawn as a reference: name and icon, `data.builtIn`, no fields and no lines of its own. A model nothing links to is not drawn. Every node says its band and its box, so pair it with `layout: { type: 'bands' }`, `content: 'definition'` where the host offers it, and `width`/`height` of `{ \"from\": \"data.width\" }` / `{ \"from\": \"data.height\" }`. Node types are `dna-flow`, `dna-model`, `dna-template` and `dna-add`; `data.name` is the flow's or model's name or the template's id.",
+      options: [
+        {
+          name: 'flows',
+          type: '{ name, label?, entities?, steps?: { name, label, final? }[], moves?: { from, to }[], field? }[]',
+          description:
+            'The flows. `entities` are the models whose records go through one. `field` is the field of those models its moves write — give it only where they do, since it turns an `applies` line into a `changes` line and marks the field on the model.',
+        },
+        {
+          name: 'models',
+          type: '{ name, label?, icon?, version? }[]',
+          description:
+            'The models to draw in full, such as the ones the space can change. `version` is any value that changes when the definition does, so the graph redraws its fields.',
+        },
+        {
+          name: 'templates',
+          type: '{ id, name, icon?, renders? }[]',
+          description: 'The templates, each with the names of the models it declares it draws.',
+        },
+        {
+          name: 'known',
+          type: '{ name, label?, icon? }[]',
+          description: 'What to call a model that is drawn only as a reference, and the icon it takes.',
+        },
+        {
+          name: 'add',
+          type: '{ flows?: string; models?: string; templates?: string }',
+          description:
+            'Bands that end in a `dna-add` card, and what each says. Act on a press with onNodeClick; `data.name` is the band.',
+        },
+      ],
+      example: `{ "source": "social-dna", "options": { "models": [{ "name": "Question" }], "flows": [{ "name": "TaskStates", "entities": ["TaskBlock"], "field": "status", "steps": [{ "name": "todo", "label": "To do" }] }] } }`,
+    },
+    {
+      id: 'static',
+      category: 'seed',
+      description:
+        "A graph given whole: the nodes and edges written out in its options, reading no records. For a map of something that is not records — a diagram, a family of documents, the parts of a system. Each node is addressed under its own `type`, so style rules match on `type` and `data` as on any node; an edge whose ends are not both among the nodes is dropped, so an interface can filter the nodes alone. Nothing opens: pair with `layout: manual` and `x`/`y` in each node's data for a fixed drawing, or with a forest or force layout.",
+      options: [
+        {
+          name: 'nodes',
+          type: '{ id: string; label?: string; type?: string; data?: Record<string, string | number | boolean | null>; leaf?: boolean }[]',
+          description:
+            "The nodes. `id` is unique among all the nodes, whatever their `type` (default `static`): an edge names its ends by `id` alone, so a later node with an `id` already used is dropped. It is part of the node's address, so it must stay the same between loads. Only scalar `data` is kept. A click reports it whole as `data`, and as `fields` for a panel to list: without nulls, empty strings and `data:` URLs, and with long values cut to 240 characters.",
+        },
+        {
+          name: 'edges',
+          type: '{ source: string; target: string; type?: string; label?: string; data?: Record<string, string | number | boolean | null> }[]',
+          description:
+            'The edges, by the `id`s of the nodes at their ends. `type` (default `static`) is what a style rule matches.',
+        },
+      ],
+      example: `{ "source": "static", "options": { "nodes": [{ "id": "a", "label": "A", "data": { "x": 0, "y": 0 } }, { "id": "b", "label": "B", "data": { "x": 240, "y": 0 } }], "edges": [{ "source": "a", "target": "b" }] } }`,
+    },
+    {
       id: 'dataset',
       category: 'seed',
       description: 'Seeds a single node for the current space — the starting point for exploring outward.',
@@ -358,6 +416,27 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       example: `{ "type": "grid", "options": { "columns": 6, "sortBy": "name" } }`,
     },
     {
+      id: 'bands',
+      category: 'layout',
+      description:
+        'Horizontal bands stacked top to bottom, one per kind of thing, each wrapped to a width, named and counted. Each node says its band in `data.band` and its box in `data.width`/`data.height`; a node marked `data.placeholder` (an "add" card) goes last and is not counted. For a picture of how a few kinds of thing depend on each other. A line between two cards of a band that are not side by side is routed through the clear space between rows, with its own point on each card, and a line between bands goes through a gap in a wrapped row that is in its way. A first framing never zooms out past 0.92, so 12px text stays at 11px; a larger graph starts at its top and is panned.',
+      options: [
+        {
+          name: 'bands',
+          type: '{ id, label? }[]',
+          description: 'The bands, top to bottom. `label` is the caption, followed by how many things are in it.',
+        },
+        {
+          name: 'anchor',
+          type: 'string',
+          description:
+            'The band the others are read against. Its nodes with a line to a band above come first and those with a line to a band below last; the other bands are sorted by where their neighbours in it fall, so lines cross less.',
+        },
+        { name: 'maxWidth', type: 'number', description: 'How wide a band runs before it wraps. Default 1200.' },
+      ],
+      example: `{ "type": "bands", "options": { "bands": [{ "id": "flows", "label": "Flows" }, { "id": "models", "label": "Models" }], "anchor": "models" } }`,
+    },
+    {
       id: 'manual',
       category: 'layout',
       description:
@@ -384,8 +463,15 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'heightField', type: 'string', description: 'The same, for height.' },
         { name: 'margin', type: 'number', description: 'Clear space around a parked card. Default 24 with `size`.' },
+        {
+          name: 'unplacedLabel',
+          type: 'string',
+          description:
+            'Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.',
+        },
+        { name: 'unplacedColumns', type: 'number', description: 'How many cards wide that box is. Default 4.' },
       ],
-      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 } } }`,
+      example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`,
     },
 
     // ─── Presentation ──────────────────────────────────────────────────────────
@@ -425,10 +511,17 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       example: `"edgeStyle": [{ "style": { "scaleWithZoom": false } }]`,
     },
     {
+      id: 'labelPlate',
+      category: 'style',
+      description:
+        'Edge style. Draws the label as a chip (body-sized text on a plate that covers the line under it), for a label that is part of what the drawing says. Pair it with `showLabel`.',
+      example: `"edgeStyle": [{ "style": { "showLabel": true, "labelPlate": true } }]`,
+    },
+    {
       id: 'content',
       category: 'style',
       description:
-        "Node style, cards only. Names a host-supplied component to draw INSIDE the card instead of a text label — WE registers `block`, which renders a CollectionBlock's composed content the way a post card does, `record`, which does the same for a note and draws any other record as its kind, its name and every value it holds, and `property`, which draws a property node's name quietly and its value in bold. A label can only ever be the first line, so a card holding an image and three paragraphs shows sixty characters and gives no sign the rest exists. Clipped, not scrolled: a card is a preview, and what does not fit is reached by opening it. Falls back to the label when the host supplies no component by that name.",
+        "Node style, cards only. Names a host-supplied component to draw INSIDE the card instead of a text label — WE registers `block`, which renders a CollectionBlock's composed content the way a post card does, `record`, which does the same for a note and draws any other record as its kind, its name and every value it holds, `property`, which draws a property node's name quietly and its value in bold, and `definition`, which draws a `social-dna` node: its name, and its fields or steps. A label can only ever be the first line, so a card holding an image and three paragraphs shows sixty characters and gives no sign the rest exists. Clipped, not scrolled: a card is a preview, and what does not fit is reached by opening it. Falls back to the label when the host supplies no component by that name.",
       example: `"nodeStyle": [{ "style": { "shape": "card", "width": 180, "content": "block" } }]`,
     },
     {
@@ -547,7 +640,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'select',
       category: 'behaviour',
       description:
-        'Click to select, shift-click to extend, background to clear. Emits onNodeClick, and onSelectionChange with an empty list when a background click clears it. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
+        'Click to select, shift-click to extend, background to clear. Emits onNodeClick and onEdgeClick; on the background, onSelectionChange with an empty list when it clears one, and onCanvasClick always. Must be listed BEFORE pan-zoom, which claims the background press it needs to see.',
     },
     {
       id: 'marquee-select',

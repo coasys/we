@@ -3,7 +3,7 @@
     {
       "id": "navigation",
       "namespace": "navigation",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "title": "Navigation",
       "description": "The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.",
       "members": [
@@ -174,8 +174,9 @@
               "type": "string"
             }
           ],
-          "description": "Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success.",
+          "description": "Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and gone to as `navigateToSpace` goes to a space — unless the address already names it, which is kept with its page and query. Going to one of its pages is `navigateToSpace` with a view, which a template chains on the join’s success.",
           "events": [
+            "address",
             "space"
           ]
         }
@@ -522,7 +523,7 @@
     {
       "id": "layout",
       "namespace": "layout",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "title": "Layout",
       "description": "How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.",
       "members": [
@@ -581,6 +582,20 @@
           "events": [
             "layout"
           ]
+        },
+        {
+          "path": "layout.focusInLane",
+          "kind": "action",
+          "group": "view-state",
+          "args": [
+            {
+              "name": "lane",
+              "type": "string"
+            }
+          ],
+          "description": "Moves focus into a lane just brought back: its selected row, else its first control. What the way back from a view covering the lane calls after `setLaneCollapsed`, so the keyboard is left on screen. Nothing a contract reads changes.",
+          "ambient": true,
+          "events": []
         },
         {
           "path": "layout.resetTemplateLayout",
@@ -1094,7 +1109,7 @@
     {
       "id": "appearance",
       "namespace": "appearance",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "title": "Appearance",
       "description": "Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.",
       "members": [
@@ -1102,8 +1117,8 @@
           "path": "appearance.switcherGroups",
           "kind": "state",
           "group": "appearance",
-          "shape": "{ label: string, items: { id: string, name: string, icon: string, editable: boolean }[] }[]",
-          "description": "The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first.",
+          "shape": "{ label: string, items: { id: string, name: string, icon: string, editable: boolean, renders: string[] }[] }[]",
+          "description": "The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. `renders` names the record types the template declares it draws (its `recordViews` and `draws`), usually none.",
           "events": [
             "templates"
           ]
@@ -1468,7 +1483,7 @@
     {
       "id": "entities",
       "namespace": "entities",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "title": "Entities",
       "description": "The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.",
       "members": [
@@ -1529,6 +1544,34 @@
           }
         },
         {
+          "path": "entities.spaceModels",
+          "kind": "state",
+          "group": "content",
+          "shape": "{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]",
+          "description": "The community’s own models as the space keeps them, one that cannot be adopted included: `problems` says why, and is empty for a healthy one, whose fields and relations are its row of `declared`. `id` is the model’s own record, what `shell.openModelEditor` and `shell.deleteModel` take; `version` is raised by every accepted edit.",
+          "events": [
+            "entities"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "on-visit"
+          }
+        },
+        {
+          "path": "entities.hintable",
+          "kind": "state",
+          "group": "content",
+          "shape": "string[]",
+          "description": "The built-in kinds whose declaration says how a pass reading a conversation is to understand them, so a space may tune those words (`shell.openModelHints`). A community’s own model may always be tuned, and is not listed.",
+          "events": [
+            "entities"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "on-visit"
+          }
+        },
+        {
           "path": "entities.interpretable",
           "kind": "state",
           "group": "content",
@@ -1561,6 +1604,8 @@
             "entities.kinds",
             "entities.creatable",
             "entities.declared",
+            "entities.spaceModels",
+            "entities.hintable",
             "entities.interpretable",
             "entities.entitiesLoaded"
           ],
@@ -1914,9 +1959,9 @@
     {
       "id": "shell",
       "namespace": "shell",
-      "version": "0.3.0",
+      "version": "0.5.0",
       "title": "Shell",
-      "description": "The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: \"shell\" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.",
+      "description": "The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: \"shell\" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.",
       "members": [
         {
           "path": "shell.spaces",
@@ -2041,6 +2086,48 @@
           "events": []
         },
         {
+          "path": "shell.openModelEditor",
+          "kind": "action",
+          "group": "space-settings",
+          "ambient": true,
+          "args": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": true
+            }
+          ],
+          "description": "Opens the host’s own dialog for a model of the space: a new one, or the one `id` names (a row of `entities.spaceModels`). Opening it changes nothing: the person fills it in and presses its button, and the space’s rules decide whether the write is allowed.",
+          "events": []
+        },
+        {
+          "path": "shell.openModelHints",
+          "kind": "action",
+          "group": "space-settings",
+          "ambient": true,
+          "args": [
+            {
+              "name": "entity",
+              "type": "string"
+            }
+          ],
+          "description": "Opens the host’s own dialog for the words that tell a pass reading a conversation how to understand a kind, in this space: a community’s own model, or a built-in of `entities.hintable`. Opening it changes nothing.",
+          "events": []
+        },
+        {
+          "path": "shell.deleteModel",
+          "kind": "action",
+          "group": "space-settings",
+          "args": [
+            {
+              "name": "id",
+              "type": "string"
+            }
+          ],
+          "description": "Removes a model of the space, by its `id` in `entities.spaceModels`. Records of it keep their data; the space no longer lists the model, and nothing new can be made from it. A host asks the person before it runs it for a template.",
+          "events": []
+        },
+        {
           "path": "shell.reorderSpaces",
           "kind": "action",
           "group": "spaces",
@@ -2085,6 +2172,34 @@
           "ambient": true,
           "args": [],
           "description": "Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button.",
+          "events": []
+        },
+        {
+          "path": "shell.startView",
+          "kind": "action",
+          "group": "appearance",
+          "ambient": true,
+          "args": [
+            {
+              "name": "slot",
+              "type": "{ id, label, accepts }"
+            }
+          ],
+          "description": "Opens the host’s own dialog for naming a new view for a view slot — a row of the slots the space template marks. Once named, the view is made drawing what the slot hands over, shown in the slot for this reader and edited there. Opening it makes nothing.",
+          "events": []
+        },
+        {
+          "path": "shell.editView",
+          "kind": "action",
+          "group": "appearance",
+          "ambient": true,
+          "args": [
+            {
+              "name": "id",
+              "type": "string"
+            }
+          ],
+          "description": "Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.",
           "events": []
         },
         {

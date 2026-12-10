@@ -275,6 +275,8 @@ const ENTITIES = [
   'entities.kinds',
   'entities.creatable',
   'entities.declared',
+  'entities.spaceModels',
+  'entities.hintable',
   'entities.interpretable',
   'entities.entitiesLoaded',
 ];
@@ -456,6 +458,12 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   // The garden with a kind of record of its own.
   modelled: {
     ...COMMUNITY,
+    spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
+  },
+  // The same, for somebody who answers "yes" to every prompt the host puts to them.
+  prunes: {
+    ...COMMUNITY,
+    prompts: 'accept',
     spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
   },
   // The garden running workflows of its own.
@@ -897,6 +905,15 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: LAYOUT,
     action: 'layout.setLaneCollapsed',
     args: ['side', false],
+  }),
+  c({
+    id: 'layout.focus-in-lane',
+    contract: 'layout',
+    note: 'Moving focus into a lane is not state: nothing a contract reads changes.',
+    address: '/space/garden',
+    observe: LAYOUT,
+    action: 'layout.focusInLane',
+    args: ['side'],
   }),
   c({
     id: 'layout.reset-template-layout',
@@ -1743,6 +1760,36 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['neighbourhood://example-meadow'],
   }),
   c({
+    id: 'shell.open-model-editor',
+    contract: 'shell',
+    note: 'Asking for the host’s model editor makes, changes and removes no model.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'entities.spaceModels'],
+    action: 'shell.openModelEditor',
+    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+  }),
+  c({
+    id: 'shell.open-model-hints',
+    contract: 'shell',
+    note: 'Asking for the host’s AI hints dialog changes no model.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'entities.spaceModels', 'entities.hintable'],
+    action: 'shell.openModelHints',
+    args: ['TaskBlock'],
+  }),
+  c({
+    id: 'shell.delete-model',
+    contract: 'shell',
+    note: 'A model the person agrees to delete leaves the community’s own.',
+    world: 'prunes',
+    address: '/space/garden',
+    observe: ['entities.spaceModels'],
+    action: 'shell.deleteModel',
+    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+  }),
+  c({
     id: 'shell.launchers-as-joined',
     contract: 'shell',
     note: 'A launcher for each panel a module available here asks one for, then the launchers it declares of its own.',
@@ -1797,7 +1844,7 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'navigation.join-agreed',
     contract: 'navigation',
-    note: 'Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.',
+    note: 'Agreed to, joining a space the person holds already goes to it, as navigateToSpace would; going to one of its pages is the template’s next call.',
     world: 'accepts',
     address: '/space/garden',
     observe: [...ADDRESS, 'navigation.spacePath', 'shell.spaces'],
@@ -1969,6 +2016,26 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['shell.activeView'],
     action: 'shell.startFresh',
     args: [],
+  }),
+  c({
+    id: 'shell.start-view',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new view for a slot makes nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.startView',
+    args: [{ id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' } }],
+  }),
+  c({
+    id: 'shell.edit-view',
+    contract: 'shell',
+    note: 'Asking to edit a view the space does not have opens nothing, and changes nothing a template reads.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.editView',
+    args: ['no-such-view'],
   }),
   c({
     id: 'shell.enter-template-editing',

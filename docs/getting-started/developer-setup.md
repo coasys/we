@@ -121,7 +121,7 @@ pnpm build:all
 | `pnpm test`                                     | Every package's tests (`--no-bail`: all failures at once)  |
 | `pnpm lint` / `pnpm lint:css`                   | ESLint (zero-warning) / Stylelint over authored CSS        |
 | `pnpm typecheck`                                | Typecheck packages that define a `typecheck` script        |
-| `pnpm validate:schemas`                         | Validate all template schemas                              |
+| `pnpm validate:schemas`                         | Validate all template schemas and bundles' sign-in screens |
 | `pnpm --filter @we/ai-context generate-context` | Regenerate the AGENTS.md files and other AI references     |
 | `pnpm validate:seed`                            | Validate seed file configuration                           |
 | `pnpm dev`                                      | Start web dev (same as `dev:web`)                          |

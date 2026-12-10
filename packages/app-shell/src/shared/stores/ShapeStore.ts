@@ -158,7 +158,7 @@ export interface ShapeStore {
 
   // Actions — wizard
   /** Open the wizard: empty for a new model, or pre-filled from a stored shape's definition. */
-  openShapeWizard: (shapeRecordId?: string) => void;
+  openModelEditor: (shapeRecordId?: string) => void;
   cancelShapeWizard: () => void;
   /** Set a top-level draft field: 'name' | 'description' | 'icon' | 'classHint'. */
   setShapeField: (field: 'name' | 'description' | 'icon' | 'classHint', value: string) => void;
@@ -266,10 +266,10 @@ export interface ShapeStore {
    */
   addRecordTypes: (bundleId: string, types: readonly BundleRecordType[], datasetId?: string) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
-  deleteShape: (shapeRecordId: string) => Promise<void>;
+  deleteModel: (shapeRecordId: string) => Promise<void>;
 
   // Actions — hints
-  openHintEditor: (entity: string) => Promise<void>;
+  openModelHints: (entity: string) => Promise<void>;
   closeHintEditor: () => void;
   /**
    * Whether the open hint editor holds unsaved edits — what a discard guard reads.
@@ -310,8 +310,29 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   // Every write skips a value the signal already holds, so a reader wakes only for a change.
   const signal = <T>(initial: T) => distinctSignal(reactivity, initial);
 
-  const [spaceShapes, setSpaceShapes] = signal<SpaceShapeView[]>([]);
-  const [shapesLoaded, setShapesLoaded] = signal(false);
+  const [loadedShapes, setLoadedShapes] = signal<SpaceShapeView[]>([]);
+  const [shapesDone, setShapesDone] = signal(false);
+  /*
+    The dataset the shapes above were read for. Every read of them goes through it: the list and
+    "loaded" belong to the space they were read in, and a switch makes them the old space's at once.
+    Without it they stayed the last space's until the new read began — and whichever ran first after
+    a switch, a query or the effect that starts that read, decided whether a template asked the new
+    space for the old space's models (four "Model … is not available in this dataset" toasts on
+    joining a space from a space with conversation classes). The dataset store keys its entities the
+    same way (`entitiesReadFor`).
+  */
+  const [shapesReadFor, setShapesReadFor] = signal<string | null>(null);
+  const NO_SHAPES: SpaceShapeView[] = [];
+  const readForCurrent = () => shapesReadFor() === (datasetStore.currentDataset()?.id ?? null);
+  const spaceShapes = memo<SpaceShapeView[]>(() => (readForCurrent() ? loadedShapes() : NO_SHAPES));
+  const shapesLoaded = memo(() => shapesDone() && readForCurrent());
+  /** Publish what a load found, for the dataset it was read in. */
+  const setSpaceShapes = (views: SpaceShapeView[], uuid: string | undefined) =>
+    batch(() => {
+      setLoadedShapes(views);
+      setShapesReadFor(uuid ?? null);
+    });
+  const setShapesLoaded = setShapesDone;
   const [shapeDraft, setShapeDraft] = signal<ShapeDraft | null>(null);
 
   /**
@@ -497,7 +518,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const current = () => loadIsLatest() && untrack(datasetStore.currentDataset)?.id === uuid;
     if (!ports || !dataset || !datasetStore.isWeSpace()) {
       batch(() => {
-        setSpaceShapes([]);
+        setSpaceShapes([], uuid);
         setShapesLoaded(true);
       });
       return;
@@ -538,10 +559,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
         totalMs: Math.round(platform.elapsed() - started),
         sincePageStartMs: Math.round(platform.elapsed()),
       });
-      if (current()) setSpaceShapes(views);
+      if (current()) setSpaceShapes(views, uuid);
     } catch (err) {
       console.error('ShapeStore: loading space shapes failed', err);
-      if (current()) setSpaceShapes([]);
+      if (current()) setSpaceShapes([], uuid);
     } finally {
       if (current()) setShapesLoaded(true);
     }
@@ -549,15 +570,23 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   effect(() => {
     // Re-runs on every dataset switch, when the space's WE-ness settles, and on a new backend.
-    void datasetStore.currentDataset();
+    const dataset = datasetStore.currentDataset();
     void datasetStore.isWeSpace();
     void session.backendPorts();
+    /*
+      And not before the space's own classes have been read. A model is checked against them (a
+      relation to the space's `Message`), and the list of them is emptied on a switch rather than left
+      as the last space's. Checked before it arrived, a valid model failed as naming an unknown class,
+      was not adopted, and nothing checked it again. Until then the space's models read as not loaded,
+      so a query over them waits.
+    */
+    if (dataset && !datasetStore.currentDatasetEntitiesLoaded()) return;
     untrack(() => void loadShapes());
   });
 
   // ── Wizard actions ────────────────────────────────────────────────────────────
 
-  function openShapeWizard(shapeRecordId?: string): void {
+  function openModelEditor(shapeRecordId?: string): void {
     // A schema $invoke with no declared args passes the DOM event as the first argument, so
     // anything but a real id means "new model" — without this, the New button arrived carrying a
     // MouseEvent and the wizard refused to open.
@@ -951,14 +980,29 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const dataset = target.handle;
     const onScreen = target.id === current?.id;
     const problems: string[] = [];
-    // A space not on screen has no loaded list, so its own records say what it already has.
+    /*
+      What the space already has: the loaded list for the space on screen, once it has been read.
+      Otherwise its own records say — a space not on screen has no loaded list, and the one on screen
+      reads as empty until its read lands, which would save a second record of a type it holds.
+    */
+    const loaded = onScreen && untrack(shapesLoaded);
     let present: Map<string, { shapeId?: string }>;
-    if (onScreen) {
+    // With nothing to add there is nothing to compare, and no read to make.
+    if (!types.length) {
+      present = new Map();
+    } else if (loaded) {
       present = new Map(untrack(spaceShapes).map((shape) => [shape.name, shape]));
     } else {
       present = new Map((await storage().list(dataset)).map((shape) => [shape.name, shape]));
     }
     const names = types.map((type) => type.name);
+    /*
+      What a type may name besides WE's own: read from the same place as `present`. The space on
+      screen's loaded catalog once it has loaded; otherwise the target space's own records and its
+      own classes, never another space's live state. Without the classes, a type with a relation to
+      the space's `Message` was refused as naming an unknown class.
+    */
+    const ownClasses = loaded || !types.length ? [] : ((await ports.foreignEntries(dataset).catch(() => [])) ?? []);
     const adopted: ShapeInput[] = [];
     let refused = false;
     for (const type of types) {
@@ -970,7 +1014,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
           problems.push(`it already has a kind of record called "${type.name}" that this app did not bring`);
         continue;
       }
-      const known = onScreen ? untrack(() => knownEntityNames()) : [...knownEntityNamesOf([], []), ...present.keys()];
+      const known = loaded
+        ? untrack(() => knownEntityNames())
+        : [...knownEntityNamesOf([], ownClasses), ...present.keys()];
       const gate = validateManifest(type.manifest, {
         externalEntities: [...known, ...names.filter((name) => name !== type.name)],
       });
@@ -1011,7 +1057,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
-  async function deleteShape(shapeRecordId: string): Promise<void> {
+  async function deleteModel(shapeRecordId: string): Promise<void> {
     const dataset = untrack(handle);
     if (!dataset) return;
     try {
@@ -1026,7 +1072,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Hint editor actions ───────────────────────────────────────────────────────
 
-  async function openHintEditor(entity: string): Promise<void> {
+  async function openModelHints(entity: string): Promise<void> {
     const ports = untrack(schemas);
     const dataset = untrack(handle);
     if (!ports || !dataset) return;
@@ -1117,7 +1163,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     try {
       await ports.resetInterpretationHints(dataset, editor.entity);
       toasts.success(`Hints for ${editor.entity} reset to defaults`);
-      await openHintEditor(editor.entity);
+      await openModelHints(editor.entity);
     } catch (err) {
       console.error('ShapeStore: resetting hints failed', err);
       toasts.error('Resetting hints failed.');
@@ -1144,7 +1190,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     draftNameMember,
     hintEditor,
     hintBusy,
-    openShapeWizard,
+    openModelEditor,
     cancelShapeWizard,
     setShapeField,
     setIdentityMember,
@@ -1172,8 +1218,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     cancelDiscard,
     saveShapeDraft,
     addRecordTypes,
-    deleteShape,
-    openHintEditor,
+    deleteModel,
+    openModelHints,
     closeHintEditor,
     hintEditorDirty,
     setHintDraft,

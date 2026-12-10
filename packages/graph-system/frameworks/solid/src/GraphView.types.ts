@@ -156,6 +156,17 @@ export interface GraphViewProps {
    * and an action that suits one of them rarely suits the other.
    */
   emptyAction?: JSX.Element;
+  /**
+   * Make each card a button: reached with Tab, pressed with Enter or Space, and named by what it
+   * draws. A press is the click a pointer makes — the node selected, then `onNodeClick`.
+   *
+   * Every card is drawn, in view or not, so that none is missing from the tab order; one out of view
+   * is named by its label alone until it comes into view.
+   *
+   * For a graph whose cards are its content and open something. Not for cards holding controls of
+   * their own, which a button cannot contain, nor for a canvas of thousands.
+   */
+  pressableCards?: boolean;
   /** Show the controls. Defaults to true. Superseded by `controls`, which names them individually. */
   showControls?: boolean;
   /**
@@ -292,6 +303,13 @@ export interface GraphViewProps {
    * data, "make something here" is a request that can be acted on and "make something" is not.
    */
   onCanvasDoubleClick?: (payload: { x: number; y: number }) => void;
+  /**
+   * The user clicked empty canvas: no card, no line. Requires the `select` behaviour, listed before
+   * `pan-zoom`. What a page puts away on it is its own: an inspector, a highlight. `onSelectionChange`
+   * cannot stand in, since it says nothing when the selection was already empty, as it is after a line
+   * was pressed.
+   */
+  onCanvasClick?: (payload: { x: number; y: number }) => void;
   onSelectionChange?: (ids: string[]) => void;
   /**
    * Fired when a drag ends, with the world position — what a canvas persists.

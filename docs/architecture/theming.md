@@ -104,7 +104,11 @@ the document, a space's content and any node carrying a `theme`:
    (polarity, the palette, type roles, components, surface images, shadows, motion) are expanded in
    `themeParametersToStyle`.
 3. **The token CSS works out the ramps and roles** from those inputs — fourteen OKLCH steps per
-   family between the theme's floor and ceiling, and every role as an expression over them.
+   family between the theme's floor and ceiling, and every role as an expression over them. A step
+   up the surface stack (`chrome`, `page`, `surface`, `surfaceRaised`) bounds its chroma by the
+   lightness it lands on, and the bound is 0 at white (`stepUp` in
+   [`role.ts`](../../packages/design-system/1-tokens/src/role.ts)). The bound does not depend on the
+   hue, so it also lowers some colours that were inside sRGB.
 4. **The derivation measures and corrects.** `deriveRoleVars` reads the roles as they resolved on
    this root and, for every role the theme left unset: picks the label on each fill
    (`FILL_LABELS`), moves a fill no label can sit on (`DERIVED_FILLS`), moves muted and coloured

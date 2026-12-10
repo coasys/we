@@ -245,6 +245,16 @@
     0 0 3px var(--we-role-page);
 }
 
+// A label that has to be read at a glance — see `EdgeStyle.labelPlate`.
+.we-graph__edge-label--plate {
+  font-size: var(--we-font-size-100);
+  padding: 1px 6px;
+  border: 1px solid var(--edge-label-color, var(--we-role-border));
+  border-radius: 999px;
+  background: var(--we-role-surface);
+  text-shadow: none;
+}
+
 // A **zero-size anchor** at the node's position, with the dot and label hung off it.
 //
 // This used to be a shrink-to-fit flex column pulled back by half the dot's width, which is correct
@@ -591,6 +601,11 @@
   overflow: hidden;
 }
 
+// A card with no fill — a heading on the board — casts no shadow either.
+.we-graph__card--clear > .we-graph__card-shape {
+  box-shadow: none;
+}
+
 /*
   Text that flows to a cut shape.
 
@@ -817,6 +832,60 @@
   white-space: pre-line;
 }
 
+.we-graph__card-icon {
+  /*
+    A word's size and colour, on the first line: the label's own, set by `--node-label-size`. Through
+    the icon's own variable, since it sizes itself from it; a width and height on the element left the
+    glyph at the icon's default size, taller than the line, which pushed the label down and out of the
+    card.
+  */
+  --icon-size: 1.2em;
+
+  display: inline-block;
+
+  // Its middle on the middle of the capitals beside it, which sit about a third of an em above the
+  // baseline: half its own height less that, below the baseline.
+  vertical-align: -0.25em;
+  margin-inline-end: 0.4em;
+
+  // The label's ink, quieter, so the words lead and the icon marks the kind.
+  opacity: 0.65;
+}
+
+// A card that is a name: the label in the middle, by the middle of its capitals rather than of its line
+// box, which carries room for descenders below and reads as sitting high. `text-box` trims the line to
+// cap height and baseline; where a browser lacks it, the flex centring alone is close.
+.we-graph__card--centred {
+  .we-graph__card-scale {
+    display: flex;
+    align-items: center;
+  }
+
+  .we-graph__card-text {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    overflow: visible;
+  }
+
+  .we-graph__card-icon {
+    // A box as tall as its glyph. As an inline block it held a line of text's room below the glyph, so
+    // centring the box set the glyph a quarter of its height above the capitals beside it.
+    display: flex;
+    flex-shrink: 0;
+    margin-inline-end: 0;
+  }
+
+  .we-graph__card-label {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+// See `NodeStyle.fade`.
+.we-graph__card--unfaded .we-graph__card-content--overflows::after {
+  display: none;
+}
+
 .we-graph__more--card {
   position: absolute;
   right: var(--we-space-200);
@@ -921,6 +990,18 @@
 // card says nothing the stronger of them does not.
 .we-graph__node--card.we-graph__node--selected.we-graph__node--hovered .we-graph__card > .we-graph__card-shape {
   outline: none;
+}
+
+// The keyboard's ring on a pressable card, round its box so that no silhouette's clip can cut it off.
+.we-graph__card:has(> .we-graph__card-shape:focus-visible) {
+  border-radius: var(--node-radius);
+  outline: calc(2px / var(--graph-zoom)) solid var(--we-ring-color);
+  outline-offset: calc(4px / var(--graph-zoom));
+}
+
+.we-graph__card-shape:focus-visible {
+  // The ring above is the one drawn.
+  outline-color: transparent;
 }
 
 .we-graph__node--hovered .we-graph__dot {

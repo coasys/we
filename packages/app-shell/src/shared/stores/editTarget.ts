@@ -53,9 +53,9 @@ export function createEditTarget({
   };
   return {
     target,
-    enterSection: (id, saved) => {
+    enterView: (id, saved) => {
       leave();
-      setTarget({ kind: 'section', id, name: saved.meta?.name ?? id, draft: templateStore.openDraft(saved) });
+      setTarget({ kind: 'view', id, name: saved.meta?.name ?? id, draft: templateStore.openDraft(saved) });
     },
     enterApp: (saved) => {
       leave();

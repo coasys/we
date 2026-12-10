@@ -7,6 +7,7 @@
 import { canvasImageCodec } from '@we/entities';
 import { applyThemeVars } from '@we/schema-shared';
 
+import { focusableWithin } from '../focusable';
 import { originOf } from '../originOf';
 import type {
   PlatformChannel,
@@ -99,6 +100,14 @@ function browserDocument(): PlatformDocument {
       const element = document.getElementById(id);
       element?.scrollIntoView({ behavior: 'smooth', block: options?.block ?? 'start' });
       return Boolean(element);
+    },
+    focusInto: (element) => {
+      const root = element as Element | null | undefined;
+      if (!root || root.closest('[inert]')) return false;
+      const focusable = focusableWithin(root);
+      const pick = focusable.find((f) => f.getAttribute('aria-selected') === 'true') ?? focusable[0];
+      pick?.focus();
+      return Boolean(pick);
     },
     postToFrames: (message, origins) => {
       // `we-iframe` draws its frame in its shadow root and posts through its own `postMessage`.

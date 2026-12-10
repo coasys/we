@@ -36,6 +36,12 @@ export interface NodeVisual {
   scaleLabelWithZoom?: boolean;
   icon?: string;
   image?: string;
+  /** Drawn, never picked. See `NodeStyle.passive`. */
+  passive?: boolean;
+  /** See `NodeStyle.labelAlign`. Absent is `top`. */
+  labelAlign?: 'top' | 'center';
+  /** See `NodeStyle.fade`. Absent is a fade. */
+  fade?: boolean;
   /** Registered node-content renderer to draw inside a card — see `NodeStyle.content`. */
   content?: string;
   /** Zoom below which the content is hidden and the label stands in for it. */
@@ -283,6 +289,12 @@ export type GraphEvent =
    * gets made is the consumer's business — a canvas creates a card, an outline might do nothing.
    */
   | { type: 'canvasDoubleClick'; at: Point }
+  /**
+   * A click that landed on nothing: no card, no line. Emitted by `select`, beside the selection it
+   * clears; separate because a selection already empty clears nothing and says nothing, and a reader
+   * who pressed a line and then the background still means "put that away".
+   */
+  | { type: 'canvasClick'; at: Point }
   /**
    * The user dragged a card to somewhere else in a hierarchy.
    *

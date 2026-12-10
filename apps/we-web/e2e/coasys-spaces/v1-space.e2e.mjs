@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createSpace } from '../steps/space.mjs';
 import { until, vertical, world } from './context.mjs';
 import { shaclNames, spacePerspective } from './dna.mjs';
-import { joinButton, openSpaceSettings, treeRow } from './steps.mjs';
+import { joinButton, openSpacePath, openSpaceSettings, treeRow } from './steps.mjs';
 
 const SPACE = 'Coasys team';
 
@@ -57,10 +57,17 @@ vertical('V1 space: create, invite, join', (v) => {
       { timeout: 60_000, what: 'the ConversationTopic workflow, installed with the space' },
     );
     assert.ok(workflows.some((w) => w.name === 'ConversationTopic'));
-    // Social DNA lists the classes; a class's records are on its own page, opened from its tile.
-    await alice.page.goto(`${(await world()).app.url}/space/${shared.replace('neighbourhood://', '')}/dna`);
-    await alice.page.getByRole('button', { name: 'Task TaskBlock' }).waitFor({ timeout: 60_000 });
-    await alice.page.getByRole('button', { name: 'Task states TaskState' }).click();
+    // WE's built-in classes are listed in the tree, under Social DNA's Built in; a class's records are
+    // on its own page, opened from its row. Rows are opened from the keyboard, as the tree is.
+    const { page } = alice;
+    await openSpacePath(page, shared, '/dna');
+    for (const group of [/^Social DNA \d+/, /^Built in \d+/, /^Blocks \d+/]) {
+      await treeRow(page, group).first().press('ArrowRight', { timeout: 60_000 });
+    }
+    // The tree calls TaskBlock "Task"; the page it opens says which class that is.
+    await treeRow(page, /^Task$/).click({ timeout: 60_000 });
+    await page.waitForURL((url) => url.searchParams.get('dna') === 'model|TaskBlock');
+    await treeRow(page, /^Task states$/).click();
     for (const row of ['To do', 'Doing', 'Done']) {
       await alice.page
         .getByRole('button', { name: new RegExp(`^${row}\\b`) })

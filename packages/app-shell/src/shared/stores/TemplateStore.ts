@@ -67,6 +67,12 @@ export type TemplateSwitcherItem = {
    * now (see `reserveTemplateId`), so that state cannot arise and one predicate answers both.
    */
   editable: boolean;
+  /**
+   * The record types it declares it draws — the keys of its `meta.recordViews` and the `entity` of each entry in its
+   * `meta.draws`. Empty for most. Its schema is not read, so a type it draws only through a `query` block there is
+   * not listed.
+   */
+  renders: string[];
 };
 export type TemplateSwitcherGroup = { label: string; items: TemplateSwitcherItem[] };
 

@@ -1,4 +1,4 @@
-import type { SchemaProp } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp, ViewDraws } from '@we/schema-shared';
 import { openRecord } from '@we/template-kit';
 
 import { VOCABULARY_NAMES } from './vocabulary.ts';
@@ -13,16 +13,13 @@ import { VOCABULARY_NAMES } from './vocabulary.ts';
 /**
  * Page or Canvas: how whatever the tree has chosen is seen.
  *
- * In the address (`?view=canvas`), so a link to somebody's work on the canvas opens on the canvas. Every
- * navigation the space makes carries it (`withView`), which is what makes it sticky: in Canvas, choosing
- * one thing after another in the tree shows each on the canvas rather than leaving it.
+ * In the address (`?view=canvas`), so a link to somebody's work on the canvas opens on the canvas. The
+ * space template names it in `meta.keepParams`, so the host carries it on every navigation inside the
+ * space: in Canvas, choosing one thing after another in the tree shows each on the canvas rather than
+ * leaving it, whoever wrote the link.
  */
 export const VIEW_PARAM = 'view';
 export const IN_CANVAS = `navigation.params.${VIEW_PARAM} == 'canvas'`;
-
-/** A path with the mode carried on it, whichever way its query begins. */
-export const withView = (pathExpr: string): string =>
-  `(${pathExpr}) + ((${IN_CANVAS}) ? (contains(${pathExpr}, '?') ? '&' : '?') + '${VIEW_PARAM}=canvas' : '')`;
 
 /**
  * The Social DNA in focus — `all`, a class (`model|<name>`), one of its records (`model|<name>|<id>`),
@@ -76,7 +73,7 @@ export const dnaPage = (focus: string): SchemaProp => ({
   args: [{ $: "navigation.spacePath + '/dna'" }, { $: `{ query: { ${DNA_PARAM}: ${focus} } }` }],
 });
 
-/** The inspector's panel id, as the space declares it — see `shell.ts`. */
+/** The inspector's panel id, as the space declares it — see `template.ts`. */
 export const INSPECTOR_PANEL = 'inspector';
 
 /**
@@ -117,7 +114,7 @@ export const ROOT_KNOWN_EXPR = 'spaceSettings.currentSpace.root';
  * back the query string last used there, so "the space with no channel named" came back as the last
  * channel opened and General could not be reached once another had been.
  */
-export const channelPath = (idExpr: string): string => withView(`navigation.spacePath + '?channel=' + (${idExpr})`);
+export const channelPath = (idExpr: string): string => `navigation.spacePath + '?channel=' + (${idExpr})`;
 
 /**
  * A call's address: its record's own page, drawn by the call view.
@@ -128,13 +125,28 @@ export const channelPath = (idExpr: string): string => withView(`navigation.spac
  * call this agent has joined.
  */
 export const callPath = (idExpr: string): string =>
-  withView(`navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})`);
+  `navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (${idExpr}) + '&call=' + (${idExpr})`;
 
 /** A person's address: their profile, drawn as the view. */
-export const personPath = (didExpr: string): string => withView(`navigation.spacePath + '/person?did=' + (${didExpr})`);
+export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
 
 /** Which part of the page the address is on — '' for a channel's chat. */
 export const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSegments[0] : ''";
+
+/**
+ * A channel's chat covering the whole window: on a phone, once the tree lane is folded, the thread
+ * is the window — the app's bar included — and its own bar's way back opens the lane again. Only on
+ * a phone: on a desktop a folded lane and the view sit side by side, as they always have.
+ *
+ * The phone is the surface at `base` — under `sm`, the same breakpoint `layoutStore.narrowWindow`
+ * answers to. A template answers to its own surface, never to the window: `narrowWindow` is
+ * chrome's. It is the host, not this mark, that says when the ask holds — a `"window"` mark is
+ * granted only while the window is narrow (`windowCover.ts`), so a wider window keeps its chrome and
+ * its bands whatever this answers. Which is exactly what lets the mark read the surface's tier: the
+ * frame it could empty only under a narrow window never moves on a wider one, so the mark cannot
+ * chase the tier that writes it.
+ */
+export const CHAT_COVERS = "surface.tier == 'base' && ('tree' in layout.collapsedLanes)";
 
 /**
  * The groups of the tree that are pages as well: pressing the row opens the page, a full view of what
@@ -145,7 +157,7 @@ export const GROUP_PAGES = ['channels', 'calls', 'workflows', 'people'] as const
 export type GroupPage = (typeof GROUP_PAGES)[number];
 
 /** A group's page. */
-export const groupPath = (page: GroupPage): string => withView(`navigation.spacePath + '/${page}'`);
+export const groupPath = (page: GroupPage): string => `navigation.spacePath + '/${page}'`;
 
 /**
  * The tree row that matches the address, as `we-tree`'s `selected` takes it: `<kind>|<id>`. Each row
@@ -174,3 +186,25 @@ export const SELECTED_EXPR = [
 
 /** The id part of a tree row's value. */
 export const ROW_ID = "split(event.detail.value, '|')[1]";
+
+/**
+ * A part of the space another view can take: the page for a channel, a person, the flows, the canvas.
+ *
+ * What the template draws there is the slot's default; a community can choose another view that draws
+ * the same thing (Settings → the space → Views), and a reader another for themselves from the slot's
+ * switcher. Only the part under the bar is the slot — the bar, with its trail and its switcher, stays
+ * the template's whichever view is drawn. See `viewSlots.ts` in the schema system.
+ */
+export const viewSlot = (
+  id: string,
+  label: string,
+  accepts: ViewDraws,
+  subject: string,
+  node: SchemaNode,
+): SchemaNode => ({
+  type: '$viewSlot',
+  props: { id, label, accepts: { ...accepts }, subject: { $: subject }, default: node },
+});
+
+/** The space itself, as the subject of a slot that shows something of the whole space. */
+export const SPACE_SUBJECT = "{ type: 'space', id: spaceSettings.currentSpace.id }";

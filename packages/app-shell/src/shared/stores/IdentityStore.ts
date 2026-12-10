@@ -36,7 +36,7 @@ import type {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type KeyLogRow, keyLogRows } from '../identityRows';
+import { custodyDevice, type KeyLogRow, keyLogRows } from '../identityRows';
 import type { PlatformPort, PlatformStorage } from '../platform/port';
 
 /**
@@ -53,7 +53,8 @@ export interface IdentitySession {
   identityStatusError: Accessor<string>;
   /**
    * Read who this device speaks for again, the status with it — a device added or removed changes
-   * which authors are this person's.
+   * which authors are this person's, and an unlink re-keys the agent, whose DID the shell compares
+   * against.
    */
   refreshMe: () => Promise<void>;
 }
@@ -75,6 +76,10 @@ export interface IdentityStore {
   did: Accessor<string>;
   /** This device's id in the log (`d1`), or empty. */
   keyId: Accessor<string>;
+  /** The log names this computer's key revoked. */
+  thisDeviceRevoked: Accessor<boolean>;
+  /** The log names this computer's key unlinked, here or from another device: it no longer speaks for the person. */
+  thisDeviceUnlinked: Accessor<boolean>;
   /** The key log, newest first, as Settings → Security → Key log draws it. */
   keyLog: Accessor<KeyLogRow[]>;
   keyLogLoaded: Accessor<boolean>;
@@ -83,6 +88,8 @@ export interface IdentityStore {
   fork: Accessor<KeyLogFork | null>;
   /** Whether this computer can sign changes, public facts only; null where the backend says nothing. */
   custody: Accessor<IdentityCustodyView | null>;
+  /** An identity was made here and is not published yet: `makeIdentity` finishes it. */
+  pending: Accessor<boolean>;
   /**
    * The first-run question is due: a computer that can sign changes, a device speaking for nobody,
    * no "Start now". Asked even where `changeBlocked` says the identity cannot be made yet, so the
@@ -103,7 +110,7 @@ export interface IdentityStore {
    * cannot start or fails on the way resolves `'failed'`, with the reason in `error`.
    */
   open: (change: IdentityChange) => Promise<IdentityChangeOutcome>;
-  /** "Make my identity here". */
+  /** "Make my identity here", or finish publishing one made here (`pending`). */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
   /**
    * "Start now": use this account without an identity on this computer; remembered for it, and asked
@@ -118,9 +125,17 @@ export interface IdentityStore {
  */
 export const startNowKey = (deviceKey: string) => `we.identity.startNow:${deviceKey}`;
 
+/**
+ * Where the base app's "Skip for now" is remembered for this whole device, before any account: the base app asks the
+ * first-run question once for the computer (its custody service is the computer's, not an account's),
+ * and an answer given there is not asked again inside each session.
+ */
+export const START_NOW_HERE_KEY = 'we.identity.startNow';
+
 function readStartNow(storage: PlatformStorage, deviceKey: string): boolean {
-  if (!deviceKey) return false;
   try {
+    if (storage.getItem(START_NOW_HERE_KEY) === '1') return true;
+    if (!deviceKey) return false;
     return storage.getItem(startNowKey(deviceKey)) === '1';
   } catch {
     return false;
@@ -136,7 +151,8 @@ export function createIdentityStore({
 }: {
   reactivity: ReactivityPort;
   /** Where "start without an identity" is remembered for this device. */
-  platform: Pick<PlatformPort, 'storage'>;
+  /** Its storage, and the window's focus: what another device did meanwhile is read on coming back. */
+  platform: Pick<PlatformPort, 'storage' | 'listen'>;
   sessionStore: IdentitySession;
 }): IdentityStore {
   const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
@@ -263,6 +279,19 @@ export function createIdentityStore({
     untrack(() => void readLog(identity, person));
   });
 
+  /*
+    And when the person comes back to the app: what another device did meanwhile (asked for the master
+    key, sent it here, named a device) reaches this computer only by reading again. Not while a
+    change runs, whose own end reads everything.
+  */
+  effect(() => {
+    if (!ready() || !port()) return;
+    const again = () => {
+      if (!untrack(busy)) void refresh();
+    };
+    onCleanup(platform.listen('focus', again));
+  });
+
   effect(() => {
     const identity = port();
     if (!identity?.onFork) return;
@@ -315,11 +344,18 @@ export function createIdentityStore({
     statusLoaded,
     did,
     keyId,
-    keyLog: memo(() => keyLogRows(events(), keyId() || null)),
+    thisDeviceRevoked: () => status()?.revoked != null,
+    thisDeviceUnlinked: () => status()?.unlinked != null,
+    keyLog: memo(() => {
+      // A phone's custody service answers for the phone: its key is the one the log marks as here.
+      const here = custodyDevice(custody());
+      return here ? keyLogRows(events(), here.keyId, here.label) : keyLogRows(events(), keyId() || null);
+    }),
     keyLogLoaded,
     forked: () => fork() !== null,
     fork,
     custody,
+    pending: () => !!custody()?.pending,
     needsFirstRun: memo(
       () =>
         !!port()?.change &&

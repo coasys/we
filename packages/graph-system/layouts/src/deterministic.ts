@@ -7,7 +7,7 @@
  * is far easier to read, click and screenshot — and for a hierarchy, force layout is actively worse
  * than arithmetic.
  */
-import type { Layout, LayoutInput, LayoutResult, Placement, Point } from '@we/graph-protocol';
+import type { Layout, LayoutInput, LayoutRegion, LayoutResult, Placement, Point } from '@we/graph-protocol';
 import { CONTAINMENT_EDGE_TYPES } from '@we/graph-protocol';
 
 /** Roots are nodes nothing points at; failing that, the first node, so a cycle still draws. */
@@ -262,6 +262,19 @@ export interface ManualLayoutOptions {
   heightField?: string;
   /** Clear space kept between a parked node and anything beside it. Default 0 without `size`, 24 with. */
   margin?: number;
+  /**
+   * Gather every node with no stored position in one labelled box beside the content, captioned with
+   * this and a count, rather than in a tray across the top of the view.
+   *
+   * The tray follows the camera, so with positions never written for what it parked, the same cards
+   * sat somewhere different after every reload or pan, with nothing drawn around them to say why they
+   * were there. The box is worked out from the placed cards alone, so it is in the same place on
+   * every visit, and it is a region the renderer draws, so "not put anywhere yet" is said rather than
+   * left to be guessed. Absent keeps the tray.
+   */
+  unplacedLabel?: string;
+  /** How many cards wide the box of unplaced cards is. Default 4. */
+  unplacedColumns?: number;
 }
 
 /**
@@ -331,6 +344,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
   const margin = options.margin ?? (options.size ? 24 : 0);
   /** One slot of the tray: a node's box and the clear space after it. */
   const pitch = { x: size.width + margin, y: size.height + margin };
+  const boxed = typeof options.unplacedLabel === 'string' && options.unplacedLabel !== '';
   /** The box a node fills — its own size where its data names one, the option's otherwise. */
   const sizeOf = (node: LayoutInput['nodes'][number]) => {
     const width = Number(options.widthField ? node.data?.[options.widthField] : undefined);
@@ -378,7 +392,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
 
   return {
     id: 'manual',
-    description: 'Reads each node position from its own data; new nodes are parked in a grid.',
+    description:
+      'Reads each node position from its own data; new nodes are parked in a grid, or in a labelled box beside the content.',
     // Position is the data here, so every node is placed and none is held *against* anything. Saying
     // so keeps a renderer from marking all of them as pinned, which marks the rule rather than the
     // exception and reads as every card being in some special state.
@@ -424,7 +439,14 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
           continue;
         }
         const previous = input.previous?.get(node.id);
-        if (previous) {
+        /*
+          With a box, a card with no position is parked afresh every run. Where the box is depends on
+          the placed cards, which may have moved since, and a card kept where it was last time would be
+          left outside the box. So is one arriving from another layout — switching out of the tree
+          would otherwise leave every unplaced card where the tree drew it. Working it out afresh is
+          also what makes the box the same on every visit.
+        */
+        if (previous && !boxed) {
           positions.set(node.id, previous);
           // A position this layout invented is not evidence that it had nothing to do — it is the
           // evidence that it did something, one run ago.
@@ -518,6 +540,47 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
       toPark.length = 0;
       toPark.push(...stillToPark);
 
+      const regions: LayoutRegion[] = [];
+      if (boxed && toPark.length) {
+        /*
+          The box: a grid to the right of everything placed, its top level with the content's top.
+
+          Beside the content rather than in the view, because the view moves and the content does not:
+          the same cards are in the same box after a reload, a pan or a visit from another computer.
+          A canvas with nothing placed yet has no content to stand beside, so the box starts at the
+          origin, which is where the camera fits a canvas holding only the box.
+        */
+        const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
+        const gutter = Math.max(margin, 24) * 3;
+        const inset = Math.max(margin, 16);
+        const right = taken.length ? Math.max(...taken.map((box) => box.right)) : -gutter;
+        const top = taken.length ? Math.min(...taken.map((box) => box.top)) : 0;
+        const originX = right + gutter + inset;
+        const originY = top + inset;
+        let widest = 0;
+        let lowest = originY;
+        toPark.forEach((node, index) => {
+          const own = sizeOf(node);
+          const at = {
+            x: originX + (index % columns) * pitch.x + size.width / 2,
+            y: originY + Math.floor(index / columns) * pitch.y + size.height / 2,
+          };
+          positions.set(node.id, { ...at, fixed: true });
+          widest = Math.max(widest, at.x + own.width / 2);
+          lowest = Math.max(lowest, at.y + own.height / 2);
+          parked.add(node.id);
+          unplaced += 1;
+        });
+        regions.push({
+          id: 'manual:unplaced',
+          // The count is here because only the layout knows it, and a box whose size the reader has to
+          // estimate says less than "12".
+          label: `${options.unplacedLabel} · ${toPark.length}`,
+          bounds: { minX: originX - inset, minY: originY - inset, maxX: widest + inset, maxY: lowest + inset },
+        });
+        toPark.length = 0;
+      }
+
       const visible = input.visible;
       const viewColumns = Math.max(1, Math.floor((visible?.width ?? pitch.x * 5) / pitch.x));
       const columns = Math.max(viewColumns, Math.ceil(Math.sqrt(toPark.length)));
@@ -566,7 +629,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
             `It suits a canvas, where position is the data being edited — a graph without stored positions wants a layout that derives them.`,
         );
       }
-      return { positions, warnings };
+      return { positions, warnings, ...(regions.length ? { regions } : {}) };
     },
 
     fix(id, at) {

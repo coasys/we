@@ -6,6 +6,10 @@ function is called by its own name, never through its catalog’s
 ([Host functions](../template/expressions.md#host-functions)). The same data, for tooling, is
 [`functions.json`](functions.json).
 
+Two catalogs compute from behaviour specs: `requirements` reads and writes workflows as
+[Workflows](../workflows/README.md) defines them, and `permissions` judges an action under a space’s
+policy as [Policy](../policy/README.md) does.
+
 | Catalog | Version | Functions |
 | --- | --- | --- |
 | [Calendar](#calendar) `calendar` | 0.1.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel` |
