@@ -105,4 +105,21 @@ describe('a running reply', () => {
     expect(lit.map((t) => t.textContent)).toHaveLength(1);
     expect(lit[0]!.textContent).toContain('Created a record');
   });
+
+  // A step's words can run long — an error, a refusal — and read back they are worth all of it.
+  it('keeps the latest step to its line, and lets the unfolded ones wrap', () => {
+    mount(
+      [
+        { tool: 'instance_query', outcome: 'error', error: 'the space is not reachable just now' },
+        { tool: 'instance_create', outcome: 'running' },
+      ],
+      true,
+    );
+    (host!.querySelector('we-button') as HTMLElement).click();
+    const truncated = (t: Element) => (t as unknown as { truncate?: boolean }).truncate === true;
+    const [, earlier, latest] = [...host!.querySelectorAll('we-text')];
+    expect(earlier!.textContent).toContain('not reachable');
+    expect(truncated(earlier!)).toBe(false);
+    expect(truncated(latest!)).toBe(true);
+  });
 });

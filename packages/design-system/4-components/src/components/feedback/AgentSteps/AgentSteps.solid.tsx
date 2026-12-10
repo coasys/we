@@ -40,7 +40,9 @@ const WROTE_COLOR = tokenVar('color', 'warning-text');
 function StepRow(props: { step: AgentStep; lit?: boolean }) {
   const wrote = () => isWroteStep(props.step);
   return (
-    <Row ay="center" gap="200" minWidth="0">
+    // A step read back wraps, so all of it can be read; the one under way keeps to its line, where it
+    // stands for what the reply is doing now rather than a record of it.
+    <Row ay={props.lit ? 'center' : 'start'} gap="200" minWidth="0">
       {/* One slot for every mark, so the text lines up whichever is drawn. The spinner is a
           size smaller: its ring fills its box, where a glyph leaves a margin round itself. */}
       <Row width="var(--we-size-xs)" height="var(--we-size-xs)" ax="center" ay="center" flexShrink="0">
@@ -55,7 +57,7 @@ function StepRow(props: { step: AgentStep; lit?: boolean }) {
       <we-text
         variant="footnote"
         color={wrote() ? WROTE_COLOR : 'text-faint'}
-        truncate
+        truncate={!!props.lit}
         // Where the reply is now, lit, as the light passes along it.
         shine={!!props.lit}
       >
