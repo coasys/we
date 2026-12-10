@@ -338,7 +338,8 @@ final class DeviceKeysTests: XCTestCase {
         let identity = try stepsPhone()
         let flow = try identity.startMake(allowWeakProtection: true)
         guard case .showWords(let words) = try flow.next() else { return XCTFail("no words") }
-        XCTAssertEqual(words.count, 12)
+        // A guard, not an assertion: the range below is only valid for words that are there.
+        guard words.count == 12 else { return XCTFail("12 words, not \(words.count)") }
 
         guard case .confirmWords(let positions, let error) = try flow.step(input: .wordsWritten) else {
             return XCTFail("no confirmation")
