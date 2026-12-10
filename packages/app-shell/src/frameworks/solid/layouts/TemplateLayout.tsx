@@ -361,19 +361,6 @@ export function TemplateLayout(
   // Withdrawn when this layout leaves — unless the layout replacing it declares in the same breath.
   onCleanup(holdTemplatePanels());
 
-  /*
-    What the root is mounted for: the template, and the root's own state and queries. A node whose
-    `$localState` or `$queries` change is mounted afresh (`findMutations`), since what it holds is set
-    up when it mounts; the root has no parent to swap it in, so it is keyed here instead. Without it a
-    template that gained a query at its root drew lists that never read anything until the space was
-    opened again.
-  */
-  const rootKey = createMemo(() => {
-    const template = stores.templateStore.currentTemplate as TemplateSchema & Record<string, unknown>;
-    const id = template.id || 'empty';
-    return `${id}:${JSON.stringify([template.$localState ?? null, template.$queries ?? null])}`;
-  });
-
   /**
    * The template's root node with its `$part` markers expanded.
    *
@@ -613,7 +600,7 @@ export function TemplateLayout(
             }
           >
             <Show
-              when={!props.gate && rootKey()}
+              when={!props.gate && (stores.templateStore.currentTemplate.id || 'empty')}
               keyed
               fallback={
                 /*
