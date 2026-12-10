@@ -793,10 +793,11 @@ export function AssistantCentred(props: { children?: JSX.Element }) {
   The conversation and the field are glass over the moving field behind them, so its lines show
   faintly through. A theme's own glass where it has one (`surfaceOpacity`, `surfaceBlur`, as panels
   and cards read them), and otherwise a little of it: enough to see the field, not enough to read it
-  over the words.
+  over the words. The surface is taken darker first, so the words sit on a shade below the space
+  rather than on a lighter film over it.
 */
 const GLASS_BG =
-  'color-mix(in srgb, var(--we-role-surface) calc(var(--we-theme-surface-opacity, 0.6) * 100%), transparent)';
+  'color-mix(in srgb, color-mix(in srgb, var(--we-role-surface) 55%, black) calc(var(--we-theme-surface-opacity, 0.45) * 100%), transparent)';
 // No design-system prop for a backdrop filter.
 const GLASS_BLUR = { 'backdrop-filter': 'blur(var(--we-theme-surface-blur, 2px))' };
 
