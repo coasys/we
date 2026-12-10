@@ -44,8 +44,11 @@ interface RecordModel {
   findAll(dataset: unknown, query?: unknown): Promise<RecordInstance[]>;
 }
 
-/** An entity's registered class by name; the registry answers untyped, but every class implements these. */
-const recordModel = (entity: string) => getEntity(entity) as unknown as RecordModel;
+/**
+ * An entity's class in the dataset written to: WE's own, or one of that space's own models, which
+ * are registered for their space alone. The registry answers untyped, but every class implements these.
+ */
+const recordModel = (entity: string, dataset: unknown) => getEntity(entity, dataset) as unknown as RecordModel;
 
 import { templateRootDepth } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
@@ -298,14 +301,18 @@ export default function TemplateProvider() {
     rest: Record<string, unknown>,
   ) {
     const stamped = await withCollectionDefaults(entity, fields, dataset);
-    const created = await recordModel(entity).create(dataset, stamped, Object.keys(rest).length ? rest : undefined);
+    const created = await recordModel(entity, dataset).create(
+      dataset,
+      stamped,
+      Object.keys(rest).length ? rest : undefined,
+    );
     threadResponse(dataset, created, rest);
     return created;
   }
 
   /** The same, for `record.update` — `recordActions` resolves a store *path*, and a module has a handle. */
   function updateInDataset(entity: string, id: string, fields: Record<string, unknown>, dataset: DatasetProxy) {
-    return recordModel(entity).update(dataset, id, fields);
+    return recordModel(entity, dataset).update(dataset, id, fields);
   }
 
   // The same capability schemas get as `record.create`, lent to module stores that must write
@@ -339,7 +346,7 @@ export default function TemplateProvider() {
         // A line written with marks mentions whoever they name — see `lineMentions`.
         if (created?.id) {
           await linkNewMentions(
-            getEntity(entity) as unknown as MentionWriter,
+            getEntity(entity, dataset) as unknown as MentionWriter,
             dataset,
             entity,
             created.id,
@@ -371,9 +378,9 @@ export default function TemplateProvider() {
         create: (handle, entity, fields, options) =>
           createInDataset(entity, fields, handle, options) as Promise<{ id?: string } | undefined>,
         find: async (handle, entity, query) =>
-          (await recordModel(entity).findAll(handle, query)) as unknown as Record<string, unknown>[],
+          (await recordModel(entity, handle).findAll(handle, query)) as unknown as Record<string, unknown>[],
         update: (handle, entity, id, fields) => updateInDataset(entity, id, fields, handle),
-        remove: (handle, entity, id) => recordModel(entity).delete(handle, id),
+        remove: (handle, entity, id) => recordModel(entity, handle).delete(handle, id),
         run: (handle, name, args) => operations.invoke(name, args, { dataset: handle }),
         invoker: () => sessionStore.me()?.did,
       }),
@@ -384,7 +391,7 @@ export default function TemplateProvider() {
       linkEntity: async (entity, id, relation, value, options) => {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
-        const Model = getEntity(entity);
+        const Model = getEntity(entity, p);
         const instance = new (Model as unknown as new (dataset: unknown, base: string) => Record<string, unknown>)(
           p,
           id,
@@ -400,7 +407,7 @@ export default function TemplateProvider() {
       unlinkEntity: async (entity, id, relation, value, options) => {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
-        const Model = getEntity(entity) as unknown as {
+        const Model = getEntity(entity, p) as unknown as {
           removeRelation: (dataset: unknown, id: string, relation: string, targetId: string) => Promise<void>;
         };
         await Model.removeRelation(p, id, relation, value);
@@ -415,7 +422,7 @@ export default function TemplateProvider() {
         if (!p) return;
         // A line's words changing carries its marks over and moves its mentions — see `lineMentions`.
         const mentions = await prepareMentionUpdate(
-          getEntity(entity) as unknown as MentionWriter,
+          getEntity(entity, p) as unknown as MentionWriter,
           p,
           entity,
           id,
@@ -440,7 +447,7 @@ export default function TemplateProvider() {
       removeEntity: async (entity, id, options) => {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
-        await recordModel(entity).delete(p, id);
+        await recordModel(entity, p).delete(p, id);
       },
 
       /*
@@ -725,7 +732,8 @@ export default function TemplateProvider() {
   // Mutations need the raw model class (create/update/delete), not the renderer's read-only
   // handle — resolved through the model layer's own registry.
   function resolve(entityName: string, opts?: { dataset?: string }) {
-    return [recordModel(entityName), resolveDataset(opts?.dataset) ?? datasetStore.currentDataset()!.handle] as const;
+    const dataset = resolveDataset(opts?.dataset) ?? datasetStore.currentDataset()!.handle;
+    return [recordModel(entityName, dataset), dataset] as const;
   }
 
   /*
