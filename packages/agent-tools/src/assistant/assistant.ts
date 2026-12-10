@@ -158,7 +158,8 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
 /** What the assistant is told about itself, the space, and how to work. */
 export function assistantSystemPrompt(space: AssistantSpace): string {
   const cannot = [
-    !space.may.template && 'change its layout or views',
+    // Only a refusal by the rules: a space with no template of its own to change says so below.
+    !space.may.template && space.templateRecordId && 'change its layout or views',
     !space.may.theme && 'change its look',
     !space.may.models && 'add kinds of record to it',
     !space.may.flows && 'change how records move through it',
@@ -182,6 +183,11 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
         'what is there now, and anything you could not do. Leave out how you did it unless they ask.',
       '- End a reply that changed something with one short question naming two or three things they might want ' +
         'next, in their words rather than yours ("Add a page for meetings, or give it a look of its own?").',
+      '- Make the narrowest change that does what was asked. The colour, size or words of one thing on the page ' +
+        'is a change to that thing in the layout, not to the look. Change the look only when they ask about the ' +
+        'whole space or everything of a kind ("make the headings purple", "warmer colours").',
+      '- When what they ask is a change you cannot make here, say so in a sentence. Never make a broader change in ' +
+        'its place.',
       '- Lines marked as spoken were transcribed from speech and may hold mistakes: read them for what was meant.',
       '- When somebody asks how to do something in the app, show them where it is rather than describing the screen, ' +
         'where you have a tool for it: light it up with `point_at`, or open it with `ui_invoke`.',
@@ -195,7 +201,8 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
     [
       space.templateRecordId
         ? `- Its layout is its own template, the Template record \`${space.templateRecordId}\`. Read it with \`template_read\` before changing it; change it with \`template_update\`. A new view goes in with \`template_create\` (role \`view\`, \`place: "space"\`).`
-        : '- It has no template of its own to change.',
+        : '- Its layout cannot be changed from here: it is not a template this space keeps as its own. When asked ' +
+          'for a change to the page, say that, without saying it is for admins.',
       space.themeRecordId
         ? `- Its look is the Theme record \`${space.themeRecordId}\` (\`theme_read\`, \`theme_update\`).`
         : '- Its look comes from a built-in theme. For a look of its own, make one with `theme_create`, then change it.',

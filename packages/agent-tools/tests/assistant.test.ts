@@ -162,6 +162,18 @@ describe('its instructions', () => {
     expect(prompt).toContain('brand new');
     expect(prompt).toContain('may not change its look, or add kinds of record to it');
   });
+
+  // A space whose template is not its own cannot have its layout changed, and that is not the rules:
+  // told it was "for admins", the assistant sent a person who may change everything to the settings.
+  it('say a layout that is not the space’s own cannot be changed, without blaming the rules', () => {
+    const prompt = assistantSystemPrompt({
+      name: 'Book club',
+      may: { template: false, theme: true, models: true, flows: true, policy: true },
+    });
+    expect(prompt).toContain('Its layout cannot be changed from here');
+    expect(prompt).not.toContain('may not change its layout');
+    expect(prompt).toContain('Never make a broader change in its place');
+  });
 });
 
 describe('the conversation itself', () => {
