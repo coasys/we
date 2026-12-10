@@ -497,7 +497,7 @@ export default function TemplateProvider() {
     layoutStore,
     chatStore,
     // Its open, close and toggle are the `shell` contract's: without it here no template or chrome bag has
-    // them, and an "Open the assistant" button reads it as closed and does nothing.
+    // them, and a template's button that opens the assistant reads it as closed and does nothing.
     assistantStore,
     presenceStore,
     interpretationStore,
