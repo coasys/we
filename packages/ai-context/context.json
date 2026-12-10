@@ -1895,6 +1895,12 @@
           "default": "''"
         },
         {
+          "name": "shine",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
+        },
+        {
           "name": "loading",
           "type": "boolean",
           "optional": false,

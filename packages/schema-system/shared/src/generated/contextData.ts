@@ -659,6 +659,7 @@ export const contextData: ContextData = {
         { name: 'truncate', type: 'boolean', optional: false, default: 'false' },
         { name: 'lines', type: 'number | undefined', optional: true },
         { name: 'gradient', type: 'string', optional: false, default: "''" },
+        { name: 'shine', type: 'boolean', optional: false, default: 'false' },
         { name: 'loading', type: 'boolean', optional: false, default: 'false' },
         { name: 'loadingWidth', type: 'string', optional: false, default: "'100%'" },
       ],
