@@ -532,6 +532,7 @@ export const seedBundles: Bundle[] = [
                                           },
                                         },
                                       ],
+                                      key: 'create-space',
                                     },
                                     {
                                       type: 'we-button',
@@ -594,6 +595,7 @@ export const seedBundles: Bundle[] = [
                                           },
                                         },
                                       ],
+                                      key: 'join-space',
                                     },
                                   ],
                                 },

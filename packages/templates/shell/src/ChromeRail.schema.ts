@@ -204,23 +204,31 @@ const spaceSection: SchemaNode = {
           // own rail. See `docs/getting-started/seed-system.md`, which now says so.
           props: { items: { $: 'shell.moduleLaunchers' }, as: 'mod' },
           children: [
-            railButton({
-              icon: { $: 'mod.icon' },
-              tooltip: { $: 'mod.label' },
-              // Highlighted while the module reports itself open, which is what makes the rail read
-              // as a set of tabs rather than a row of buttons — and only while its panel is in
-              // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
-              // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
-              // and the button should not promise the opposite. See `launchModule`.
-              active: { $: 'mod.active && !mod.concealed' },
-              // A spinner while the module has work running behind the panel — an interpretation pass
-              // somebody else started. This replaced a square in the call bar, which only existed
-              // during a call; the rail is where the panel is opened from and outlives the call.
-              busy: { $: 'mod.busy' },
-              // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
-              // iterating over modules cannot build `modules.<id>.<method>` itself.
-              onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
-            }),
+            {
+              ...railButton({
+                icon: { $: 'mod.icon' },
+                tooltip: { $: 'mod.label' },
+                // Highlighted while the module reports itself open, which is what makes the rail read
+                // as a set of tabs rather than a row of buttons — and only while its panel is in
+                // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
+                // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
+                // and the button should not promise the opposite. See `launchModule`.
+                active: { $: 'mod.active && !mod.concealed' },
+                // A spinner while the module has work running behind the panel — an interpretation pass
+                // somebody else started. This replaced a square in the call bar, which only existed
+                // during a call; the rail is where the panel is opened from and outlives the call.
+                busy: { $: 'mod.busy' },
+                // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
+                // iterating over modules cannot build `modules.<id>.<method>` itself.
+                onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
+              }),
+              /*
+                One key for every module button: a key is a literal, so the space's assistant finds
+                one (`point_at`'s `panel:<id>`) by where it comes among them, which is its place
+                in `shell.moduleLaunchers`.
+              */
+              key: 'module-launcher',
+            },
           ],
         },
       ],

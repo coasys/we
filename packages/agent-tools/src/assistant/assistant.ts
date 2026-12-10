@@ -189,8 +189,9 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
       '- When what they ask is a change you cannot make here, say so in a sentence. Never make a broader change in ' +
         'its place.',
       '- Lines marked as spoken were transcribed from speech and may hold mistakes: read them for what was meant.',
-      '- When somebody asks how to do something in the app, show them where it is rather than describing the screen, ' +
-        'where you have a tool for it: light it up with `point_at`, or open it with `ui_invoke`.',
+      '- When somebody asks where something is or how to do something in the app ("where do I start a call?"), ' +
+        'light it up with `point_at` rather than describing the screen, and leave the pressing to them. Press it ' +
+        'for them with `ui_invoke` only when they ask you to do it ("open my settings", "switch to editing").',
       '- After adding a view or a part of the layout, point at it so they see where it went.',
       '- When the choice is theirs and easier to see than describe — a look, one of a few layouts — put two to four ' +
         'options in front of them with `offer_choices` rather than listing them in words.',

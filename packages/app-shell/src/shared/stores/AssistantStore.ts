@@ -82,6 +82,7 @@ import {
   updateReply,
 } from '../assistant/assistantConversation';
 import type { AssistantTrace, ReplyRecorder, TracedSpace } from '../assistant/assistantTrace';
+import type { LayoutEditing } from '../assistant/screenActions';
 import { describeUndo, type ReplyChange, undoChanges } from '../assistant/undo';
 import type { Operations } from '../invokeOperation';
 import type { PlatformTimers } from '../platform/port';
@@ -202,6 +203,8 @@ export interface AssistantStore {
    * (`assistantTrace.ts`). Absent in a build without developer features.
    */
   trace?: AssistantTraceCopy;
+  /** The space's layout in the editor: the panel's switch between editing by hand and preview. Absent: no switch. */
+  layoutEditing?: LayoutEditing;
 }
 
 /** The trace as a surface offers it: whether to, and copying a reply or a conversation out. */
@@ -261,8 +264,8 @@ export interface AssistantStoreDeps {
   createTheme?: ThemeCreateOptions['createTheme'];
   /** What the assistant may do on the person's screen — `ui_invoke`. */
   ui?: UiToolsetOptions;
-  /** The host's parts the assistant may point at by name — `point_at`. Absent: only layout nodes. */
-  pointTargets?: PointTarget[];
+  /** The host's parts the assistant may point at by name, as they are at each reply — `point_at`. Absent: only layout nodes. */
+  pointTargets?: () => PointTarget[];
   /** The themes an option card may be — `offer_choices`. */
   themes?: () => ThemeOption[];
   /** Wear a theme while the person considers it, or go back to what was worn (null). */
@@ -285,6 +288,8 @@ export interface AssistantStoreDeps {
    * marketplace to share in can change. Absent, or answering nothing: not offered.
    */
   share?: () => ShareToolsetOptions | undefined;
+  /** The space's layout in the editor, for the panel's switch. */
+  layoutEditing?: LayoutEditing;
   /** Keep each reply in full, for a developer to read (`assistantTrace.ts`). Absent: nothing is kept. */
   trace?: {
     keep: AssistantTrace;
@@ -655,7 +660,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         ...(share ? { share } : {}),
         ...(deps.ui ? { ui: deps.ui } : {}),
         point: {
-          targets: deps.pointTargets ?? [],
+          targets: untrack(() => deps.pointTargets?.() ?? []),
           ...(templateRecordId ? { template: { recordId: templateRecordId, records: recordHost(dataset) } } : {}),
           point,
         },
@@ -892,6 +897,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     startListening,
     stopListening,
     ...(deps.trace ? { trace: traceCopy(deps.trace) } : {}),
+    ...(deps.layoutEditing ? { layoutEditing: deps.layoutEditing } : {}),
   };
 }
 

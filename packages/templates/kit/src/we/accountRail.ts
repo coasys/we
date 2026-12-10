@@ -32,8 +32,15 @@ export const GUEST_LOGOUT_FLAG = 'confirmGuestLogout';
 /** The ways to a new space: a group's `after`, under the spaces. */
 export function railAddSpace(): SchemaNode[] {
   return [
-    railItem({ icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shell.openCreateSpace' } }),
-    railItem({ icon: 'link', label: 'Join a space', onClick: { $invoke: 'shell.openJoinSpace' } }),
+    // Keyed: a space's assistant points at them by these.
+    {
+      ...railItem({ icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shell.openCreateSpace' } }),
+      key: 'create-space',
+    },
+    {
+      ...railItem({ icon: 'link', label: 'Join a space', onClick: { $invoke: 'shell.openJoinSpace' } }),
+      key: 'join-space',
+    },
   ];
 }
 
