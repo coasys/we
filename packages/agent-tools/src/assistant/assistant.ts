@@ -19,10 +19,12 @@ import {
   runAgentConversation,
   type SessionToolset,
 } from '../core/conversation';
+import type { RecordToolset } from '../core/toolset';
 import { templateToolset } from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
 import { type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
+import { createDocsToolset } from '../session/docs';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
 import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
@@ -123,9 +125,22 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   const { may } = options;
   const data = createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) });
   const toolsets: SessionToolset[] = [data];
+  // The space's own kinds, as they are at each call: one defined earlier in the reply is a kind a
+  // template may query by the next.
+  const { models } = options.data;
+  const ownModels = () => (typeof models === 'function' ? models() : (models ?? []));
   if (options.records) {
-    if (may.template) toolsets.push(bindRecordToolset(templateToolset, options.records, { author: options.author }));
-    if (may.theme) toolsets.push(bindRecordToolset(themeToolset, options.records, { author: options.author }));
+    const bound = { author: options.author, models: ownModels };
+    const documented: RecordToolset[] = [];
+    if (may.template) {
+      toolsets.push(bindRecordToolset(templateToolset, options.records, bound));
+      documented.push(templateToolset);
+    }
+    if (may.theme) {
+      toolsets.push(bindRecordToolset(themeToolset, options.records, bound));
+      documented.push(themeToolset);
+    }
+    if (documented.length) toolsets.push(createDocsToolset(documented));
   }
   if (may.theme && options.themes) toolsets.push(createThemeCreateToolset(options.themes));
   if (may.flows && options.flows) toolsets.push(createFlowToolset(options.flows));

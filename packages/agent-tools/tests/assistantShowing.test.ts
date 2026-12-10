@@ -3,6 +3,7 @@
  * of the person, and taking back its last reply — each a tool the host carries out, so these tests
  * stand in for the host and check what the tools ask of it and what they tell the model.
  */
+import type { EntityManifestEntry } from '@we/backend-shared';
 import { encodeTemplateFile } from '@we/entities';
 import type { TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it, vi } from 'vitest';
@@ -191,5 +192,55 @@ describe('the assistant’s toolsets', () => {
     const tool = sets.flatMap((s) => s.tools).find((t) => t.name === OFFER_CHOICES)!;
     expect(JSON.stringify(tool.parameters)).not.toContain('"theme"');
     expect(tool.writes).toBe(false);
+  });
+
+  /*
+    What went wrong the first time a book club was asked for: the kind was defined, and every call
+    after it in the same reply still said there was no such kind — the record tools read a list taken
+    when the reply began, and the template's check was never given the space's own kinds at all.
+  */
+  it('can use a kind it has just defined, in the same reply, and read the documentation it is told to', async () => {
+    const models: EntityManifestEntry[] = [];
+    const sets = assistantToolsets({
+      data: {
+        ...data,
+        models: () => models,
+        defineModel: (definition) => {
+          models.push({
+            name: definition.name,
+            targetClass: `we://${definition.name}`,
+            properties: [
+              {
+                name: 'title',
+                predicate: 'we://title',
+                type: 'string',
+                isCollection: false,
+                required: true,
+                writable: true,
+              },
+            ],
+          });
+          return Promise.resolve(definition.name);
+        },
+      },
+      records: templateHost(),
+      may,
+    });
+    const call = (name: string, args: Record<string, unknown>) =>
+      sets.find((set) => set.tools.some((t) => t.name === name))!.call(name, args);
+
+    expect((await call('define_model', { name: 'Book', properties: [{ name: 'title', type: 'text' }] })).text).toBe(
+      'Defined Book. Records of it can be made now, and a template can query it.',
+    );
+    expect((await call('describe_space', { entity: 'Book' })).text).toMatch(/^Book/);
+    const alias = Object.entries(aliasesOf()).find(([, real]) => real === 'aaaaaaaaaa')![0];
+    const checked = await call('template_update', {
+      id: 'tpl',
+      version: 3,
+      dry_run: true,
+      patches: [{ targetId: alias, node: { $queries: { books: { entity: 'Book' } } } }],
+    });
+    expect(checked.text).toMatch(/^Valid/);
+    expect((await call('get_documentation', { topic: 'template' })).text.length).toBeGreaterThan(1000);
   });
 });

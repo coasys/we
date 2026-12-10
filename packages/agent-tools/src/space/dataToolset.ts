@@ -111,8 +111,11 @@ export interface ModelDefinition {
 export interface DataToolsetOptions {
   /** The space the conversation is in, as the backend's dataset handle. */
   dataset: unknown;
-  /** The space's own models, beside WE's. */
-  models?: EntityManifestEntry[];
+  /**
+   * The space's own models, beside WE's. A function is asked again at each call, so a kind
+   * `define_model` adds is there for the next call of the same conversation.
+   */
+  models?: EntityManifestEntry[] | (() => EntityManifestEntry[]);
   /** Define a new kind of record in the space, answering its name. Absent: the tool is not offered. */
   defineModel?: (definition: ModelDefinition) => Promise<string>;
   /**
@@ -233,7 +236,8 @@ function shown(value: unknown, relation: boolean): unknown {
 
 export function createDataToolset(options: DataToolsetOptions): SessionToolset {
   const { dataset } = options;
-  const entries = () => [...coreEntries(), ...(options.models ?? [])];
+  const own = () => (typeof options.models === 'function' ? options.models() : (options.models ?? []));
+  const entries = () => [...coreEntries(), ...own()];
   const entryOf = (name: string) => entries().find((e) => e.name === name);
 
   const unknownEntity = (name: string) =>
@@ -342,7 +346,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const root = await spaceRoot();
     const kinds = entries().map((e) => {
       const description = CORE_MANIFEST.entities[e.name]?.description;
-      return `- ${e.name}${description ? ` — ${description}` : options.models?.includes(e) ? ' (this space’s own)' : ''}`;
+      return `- ${e.name}${description ? ` — ${description}` : own().some((m) => m.name === e.name) ? ' (this space’s own)' : ''}`;
     });
     return {
       text: [
@@ -574,7 +578,11 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       properties: fields,
       ...(links.length ? { links } : {}),
     });
-    return { text: `Defined ${defined}. Records of it can be made once the space has taken it in.` };
+    return {
+      text: entryOf(defined)
+        ? `Defined ${defined}. Records of it can be made now, and a template can query it.`
+        : `Defined ${defined}. Records of it can be made once the space has taken it in.`,
+    };
   };
 
   const moveRecord = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
