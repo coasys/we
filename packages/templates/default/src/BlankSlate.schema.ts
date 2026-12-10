@@ -83,41 +83,6 @@ const header: SchemaNode = {
   ],
 };
 
-/**
- * The empty middle, once the assistant has moved aside: what to do next, and the way back to it.
- * Hidden while the assistant is open: centred, it stands over this spot, and docked it is already there.
- */
-const emptyMiddle: SchemaNode = {
-  type: 'Column',
-  props: { flex: '1', ax: 'center', ay: 'center', gap: '300', p: '500' },
-  children: [
-    {
-      // Nothing while the assistant is open: centred, it stands over this spot, and its question and
-      // field would be read against these words behind them.
-      type: '$if',
-      props: {
-        condition: { $: '!shell.assistantOpen' },
-        then: {
-          type: 'Column',
-          props: { ax: 'center', gap: '300' },
-          children: [
-            {
-              type: 'we-text',
-              props: { fontSize: '300', color: 'text-muted', textAlign: 'center' },
-              children: ['Nothing here yet. Say what this space is for, and the assistant will build it.'],
-            },
-            {
-              type: 'we-button',
-              props: { size: 'sm', gap: '200', onClick: { $invoke: 'shell.openAssistant' } },
-              children: [{ type: 'we-icon', props: { name: 'magic-wand', size: 'sm' } }, 'Open the assistant'],
-            },
-          ],
-        },
-      },
-    },
-  ],
-};
-
 export const blankSlateTemplate = {
   schemaVersion: 1,
   meta: {
@@ -135,5 +100,6 @@ export const blankSlateTemplate = {
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },
   children: [header, { type: '$routes' }],
-  routes: [{ path: '/', type: 'Column', props: { width: '100%', flex: '1' }, children: [emptyMiddle] }],
+  // Empty until the assistant builds something: the assistant itself is the way in, from the rail.
+  routes: [{ path: '/', type: 'Column', props: { width: '100%', flex: '1' }, children: [] }],
 };
