@@ -1807,6 +1807,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     assistantOpen: state('navigation'),
     assistantCentred: WIRING,
     assistantEdge: WIRING,
+    // A developer's, and the panel's: copying what a reply did, in full.
+    trace: WIRING,
     openAssistant: ambient('navigation'),
     closeAssistant: ambient('navigation'),
     toggleAssistant: ambient('navigation'),

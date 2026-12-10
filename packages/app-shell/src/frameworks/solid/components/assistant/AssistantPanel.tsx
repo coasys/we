@@ -94,6 +94,15 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
     }
   }
 
+  /* A developer's: what each reply did, in full, to paste where it is being worked out. */
+  const traced = (id: string) => !!assistant.trace?.shown() && assistant.trace.has(id);
+  const [copiedNow, setCopiedNow] = createSignal<string | null>(null);
+  async function copied(copying: Promise<boolean>, what: string) {
+    if (!(await copying) || disposed) return;
+    setCopiedNow(what);
+    setTimeout(() => copiedNow() === what && setCopiedNow(null), 1500);
+  }
+
   async function startOver() {
     const current = ref();
     if (!current || running()) return;
@@ -151,6 +160,20 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
                   {undid()?.id === message.id ? undid()!.said : 'Undone.'}
                 </we-text>
               </Show>
+            </Row>
+          </Show>
+          <Show when={message.role === 'assistant' && message.status !== 'running' && traced(message.id)}>
+            <Row>
+              <we-button
+                size="xs"
+                variant="ghost"
+                color="text-muted"
+                data-testid="assistant-copy-trace"
+                onClick={() => void copied(assistant.trace!.copyReply(message.id), message.id)}
+              >
+                <we-icon name={copiedNow() === message.id ? 'check' : 'copy'} size="xs" />
+                {copiedNow() === message.id ? 'Copied' : 'Copy trace'}
+              </we-button>
             </Row>
           </Show>
           <Show when={message.status && message.status !== 'done' && message.status !== 'running'}>
@@ -340,6 +363,19 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
         >
           <Show when={messages().length > 0}>
             <Row width="100%" ax="end" gap="100" flexShrink="0">
+              <Show when={assistant.trace?.shown() && ref()}>
+                <we-tooltip content="Copy every reply's trace" placement="bottom">
+                  <we-button
+                    variant="bare"
+                    size="sm"
+                    aria-label="Copy every reply's trace"
+                    data-testid="assistant-copy-traces"
+                    onClick={() => void copied(assistant.trace!.copyConversation(ref()!.id), 'all')}
+                  >
+                    <we-icon name={copiedNow() === 'all' ? 'check' : 'bug'} size="sm" />
+                  </we-button>
+                </we-tooltip>
+              </Show>
               <we-tooltip content="Start the conversation over" placement="bottom">
                 <we-button variant="bare" size="sm" aria-label="Start over" onClick={() => void startOver()}>
                   <we-icon name="arrow-counter-clockwise" size="sm" />

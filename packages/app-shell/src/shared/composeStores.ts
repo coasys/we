@@ -27,6 +27,7 @@ import { bindPredictions, createPredictions } from '@we/entities';
 import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
 
+import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
 import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
 import { spaceFactsOf } from './bundles/spaceFacts';
@@ -393,6 +394,20 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       const model = sessionStore.backendPorts()?.languageModel;
       return model?.converse ? (request) => model.converse!(request) : undefined;
     },
+    // A developer feature: the build decides, and a production build keeps nothing.
+    ...(assistantTraceAvailable
+      ? {
+          trace: {
+            keep: createAssistantTrace(),
+            modelName: async () => {
+              const status = await sessionStore.backendPorts()?.languageModel?.status?.();
+              return status ? [status.name, status.model].filter(Boolean).join(' — ') || undefined : undefined;
+            },
+            shown: () => sessionStore.devTools(),
+            copyText: (text: string) => platform.copyText(text),
+          },
+        }
+      : {}),
     operations,
     defineModel: (definition) => shapeStore.defineModel(definition),
     may: (datasetId, action, record) => policyStore.may(datasetId, action, record),
