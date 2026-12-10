@@ -1,0 +1,115 @@
+/**
+ * The person and the ways to a new space, as an app's rail draws them: WE's sidebar and the Coasys
+ * rail are two apps around the same spaces, and these are the parts of their rails that are the same.
+ *
+ * - {@link railAddSpace}: two rows at the foot of the spaces, creating one and joining one.
+ * - {@link railAccount}: the person at the foot of the rail, a menu behind their own face (their
+ *   profile, an About where the app has one, logging out), with the question a guest is asked before
+ *   logging out ends their account.
+ *
+ * Both are rows of a `railShell`, and reach the host through the `shell`, `identity` and `sessionStore`
+ * names every app's chrome is drawn with.
+ */
+import { confirmModal, railItem } from '@we/schema-kit';
+import type { SchemaNode } from '@we/schema-shared';
+
+/**
+ * The flag the guest's question opens on. Declare it in the rail's `localState`: the menu sets it and
+ * the dialog reads it, and a flag declared only above the dialog would leave the menu clicking into
+ * nothing.
+ */
+export const GUEST_LOGOUT_FLAG = 'confirmGuestLogout';
+
+/*
+  Rows rather than a + beside the "Spaces" heading, because the heading is only there while the rail
+  is open. Closed, the rail had no way to add a space at all, and on a first run, with no spaces yet,
+  nothing on it said spaces existed. A row is drawn either way, icon-only when closed.
+
+  Two rows rather than one row opening a menu of the two: the menu cost every new space a second
+  click to choose between options there is room to show. Joining is the one that most needs showing:
+  a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
+*/
+/** The ways to a new space: a group's `after`, under the spaces. */
+export function railAddSpace(): SchemaNode[] {
+  return [
+    railItem({ icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shell.openCreateSpace' } }),
+    railItem({ icon: 'link', label: 'Join a space', onClick: { $invoke: 'shell.openJoinSpace' } }),
+  ];
+}
+
+export interface RailAccountOptions {
+  /** The About entry's label, `'About Coasys'`. Leave it out where the app's mark already opens About. */
+  about?: string;
+}
+
+/** The person at the foot of the rail, and the question a guest is asked before logging out. */
+export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
+  const menu: SchemaNode = {
+    type: 'DropdownMenu',
+    props: {
+      placement: 'right-end',
+      items: [
+        { id: 'profile', label: 'Profile', icon: 'user' },
+        ...(opts.about ? [{ id: 'about', label: opts.about, icon: 'info' }] : []),
+        { id: 'logout', label: 'Log out', icon: 'sign-out' },
+      ],
+      onSelect: [
+        {
+          $if: {
+            condition: { $: "arg.id == 'profile'" },
+            then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['profile'] }],
+          },
+        },
+        {
+          $if: {
+            condition: { $: "arg.id == 'about'" },
+            then: { $invoke: 'shell.openView', args: ['about'] },
+          },
+        },
+        /*
+          Logging out is one-way for a guest, so a guest is told before it happens.
+
+          A guest identity was minted by the link they clicked and exists on the inviter's node with
+          credentials this app holds and shows nowhere. Logging out forgets them, and there is no
+          password, no recovery phrase and no second device to get back in with. For an ordinary
+          member the same entry is "sign in again", which is why it carries no warning for them.
+        */
+        {
+          $if: {
+            condition: { $: "arg.id == 'logout'" },
+            then: {
+              $if: {
+                condition: { $: 'sessionStore.isGuest' },
+                then: { $setLocal: GUEST_LOGOUT_FLAG, value: true },
+                else: { $invoke: 'sessionStore.logout' },
+              },
+            },
+          },
+        },
+      ],
+    },
+    children: [
+      railItem({
+        avatar: {
+          src: { $: 'identity.ownProfile.avatar' },
+          name: { $: 'identity.ownProfile.name' },
+          // The person, not this device, so every one of their devices draws them in one colour.
+          hash: { $: 'last(identity.ownDids) ?? me.did' },
+        },
+        label: { $: 'identity.ownProfile.name' },
+        active: { $: "shell.activeView == 'profile'" },
+      }),
+    ],
+  };
+  const guestQuestion = confirmModal({
+    open: { $: `local.${GUEST_LOGOUT_FLAG}` },
+    close: { $setLocal: GUEST_LOGOUT_FLAG, value: false },
+    title: 'Sign out of this guest account?',
+    body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
+    detail: 'To keep it, stay signed in on this browser.',
+    confirmLabel: 'Sign out anyway',
+    cancelLabel: 'Stay signed in',
+    confirm: { $invoke: 'sessionStore.logout' },
+  });
+  return [menu, guestQuestion];
+}
