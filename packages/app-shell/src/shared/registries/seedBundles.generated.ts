@@ -6525,6 +6525,7 @@ export const seedBundles: Bundle[] = [
                                                               $invoke: 'navigation.setParam',
                                                               args: ['card', { $: 'end.id' }],
                                                             },
+                                                            { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                                           ],
                                                         },
                                                         children: [
@@ -6726,6 +6727,10 @@ export const seedBundles: Bundle[] = [
                                                                           $invoke: 'navigation.setParam',
                                                                           args: ['card', { $: 'conn.otherId' }],
                                                                         },
+                                                                        {
+                                                                          $invoke: 'navigation.setParam',
+                                                                          args: ['cardOn', ''],
+                                                                        },
                                                                       ],
                                                                     },
                                                                     children: [
@@ -6799,6 +6804,10 @@ export const seedBundles: Bundle[] = [
                                                                             {
                                                                               $invoke: 'navigation.setParam',
                                                                               args: ['card', { $: 'conn.id' }],
+                                                                            },
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
+                                                                              args: ['cardOn', ''],
                                                                             },
                                                                           ],
                                                                         },
@@ -23583,10 +23592,10 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'event.recordId && event.width && event.height' },
                                       then: {
-                                        $invoke: 'ops.core.styleCards',
+                                        $invoke: 'ops.core.placeCard',
                                         args: [
                                           {
-                                            $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                            $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
                                           },
                                           {
                                             $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'resize card' }",
@@ -24020,7 +24029,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) && count(local.openedCall) && !((navigation.params.view == 'canvas') && navigation.params.dna)",
+                                    $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) && first(local.openedCall).id == (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) && !((navigation.params.view == 'canvas') && navigation.params.dna)",
                                   },
                                   then: {
                                     type: 'Column',
@@ -24029,7 +24038,8 @@ export const seedBundles: Bundle[] = [
                                       top: '300',
                                       right: '300',
                                       bottom: '300',
-                                      width: '60%',
+                                      width: '90%',
+                                      mdUpProps: { width: '60%' },
                                       zIndex: 3,
                                       bg: 'page',
                                       border: '1px solid border',
@@ -24040,7 +24050,14 @@ export const seedBundles: Bundle[] = [
                                     children: [
                                       {
                                         type: 'Row',
-                                        props: { p: '200', pl: '400', gap: '200', ay: 'center', bg: 'surface-raised' },
+                                        props: {
+                                          p: '200',
+                                          pl: '400',
+                                          gap: '200',
+                                          ay: 'center',
+                                          bg: 'surface-raised',
+                                          wrap: true,
+                                        },
                                         children: [
                                           { type: 'we-icon', props: { name: 'phone' } },
                                           {
@@ -24223,10 +24240,10 @@ export const seedBundles: Bundle[] = [
                                                 $if: {
                                                   condition: { $: 'event.recordId && event.width && event.height' },
                                                   then: {
-                                                    $invoke: 'ops.core.styleCards',
+                                                    $invoke: 'ops.core.placeCard',
                                                     args: [
                                                       {
-                                                        $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                                        $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
                                                       },
                                                       {
                                                         $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'resize card' }",
@@ -29973,10 +29990,16 @@ export const seedBundles: Bundle[] = [
                                                                         type: 'we-button',
                                                                         props: {
                                                                           variant: 'bare',
-                                                                          onClick: {
-                                                                            $invoke: 'navigation.setParam',
-                                                                            args: ['card', { $: 'rec.record' }],
-                                                                          },
+                                                                          onClick: [
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
+                                                                              args: ['card', { $: 'rec.record' }],
+                                                                            },
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
+                                                                              args: ['cardOn', ''],
+                                                                            },
+                                                                          ],
                                                                         },
                                                                         children: [
                                                                           {
@@ -34080,10 +34103,16 @@ export const seedBundles: Bundle[] = [
                                                                             type: 'we-button',
                                                                             props: {
                                                                               variant: 'bare',
-                                                                              onClick: {
-                                                                                $invoke: 'navigation.setParam',
-                                                                                args: ['card', { $: 'rec.record' }],
-                                                                              },
+                                                                              onClick: [
+                                                                                {
+                                                                                  $invoke: 'navigation.setParam',
+                                                                                  args: ['card', { $: 'rec.record' }],
+                                                                                },
+                                                                                {
+                                                                                  $invoke: 'navigation.setParam',
+                                                                                  args: ['cardOn', ''],
+                                                                                },
+                                                                              ],
                                                                             },
                                                                             children: [
                                                                               {

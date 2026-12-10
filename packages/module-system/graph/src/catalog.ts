@@ -127,10 +127,22 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'limit', type: 'number', description: 'Rows per type. Default 200.' },
         {
+          name: 'members',
+          type: '{ id: string; via: string }',
+          description:
+            'Where the cards come from, when they are not the canvas\'s own contents: any record and a relation on it. Placements stay the canvas\'s. `{ "id": <space collection>, "via": "children" }` draws a space; `{ "id": <call>, "via": "extracted" }` draws what was interpreted from a call.',
+        },
+        {
+          name: 'origin',
+          type: 'string',
+          description:
+            'The relation saying where each record came from — WE passes "extractedFrom". Read onto its card as `data.origin`, the id of that record.',
+        },
+        {
           name: 'group',
           type: '{ entity: string; where?: object; untitled?: string; icon?: string }',
           description:
-            'Draw what came from one record as that record\'s single node. Cards whose `data.origin` (needs `origin`) is a record of `entity` matching `where` leave the canvas, and the record is drawn once as a node of `kind: \'cluster\'`, labelled with its title (or `untitled`). Its data carries what a host draws it from: `holds` (how many are inside), `holding` (the kind of each, space separated), `suggested` (how many are still pending), `createdAt` and `icon`. The node takes a placement like any card. A grouped card stays off, with its lines, even where it has a placement of its own; to see what is inside, draw the record\'s own canvas (`canvas` the record, `members` what it holds), whose placements are its own. For example `{ "entity": "CollectionBlock", "where": { "kind": "call" } }` makes each call one node.',
+            'Draw what came from one record as that record\'s single node. Cards whose `data.origin` (needs `origin`) is a record of `entity` matching `where` leave the canvas, and the record is drawn once as a node of `kind: \'cluster\'`, labelled with its title (or `untitled`). Its data carries what a host draws it from: `holds` (how many are inside), `holding` (the kind of each, space separated), `suggested` (how many are still pending), `createdAt` and `icon`. The node takes a placement like any card. A grouped card stays off, with its lines, even where it has a placement of its own; to see what is inside, draw the record\'s own canvas, whose placements are its own. For example, on a space\'s canvas `{ "origin": "extractedFrom", "group": { "entity": "CollectionBlock", "where": { "kind": "call" } } }` makes each call one node holding what was interpreted from it, and `{ "canvas": <call>, "members": { "id": <call>, "via": "extracted" } }` draws what is inside one.',
         },
       ],
       example: `{ "source": "canvas", "options": { "canvas": { "$": "local.canvasId" } } }`,

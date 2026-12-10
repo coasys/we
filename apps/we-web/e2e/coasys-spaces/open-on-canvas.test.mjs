@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { openOnCanvas } from './canvas.mjs';
+import { feedPositions, openOnCanvas } from './canvas.mjs';
 
 /**
  * Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default; it timed out
@@ -218,6 +218,21 @@ describe('openOnCanvas on the canvas the graph draws', () => {
 
   it('opens the stub tier’s Task, not the TaskBlock under the same title (V5)', async () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
+  });
+
+  // A snapshot that lost nodes would call a canvas unmoved while one of them moved.
+  it('reads one position for each node of the Feed canvas, and refuses nodes it cannot tell apart', async () => {
+    await page.setContent(job85044());
+    expect(Object.keys(await feedPositions(page))).toEqual([
+      'decision',
+      'tension',
+      'question',
+      'task-taken',
+      'task-block',
+    ]);
+
+    await page.setContent(job85044().replace(/ data-id="[^"]*"/g, ''));
+    await expect(feedPositions(page)).rejects.toThrow(/5 nodes/);
   });
 
   it('says which cards are on the canvas when none is the one asked for', async () => {

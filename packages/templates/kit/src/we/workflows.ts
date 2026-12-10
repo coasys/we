@@ -29,6 +29,7 @@
 import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { CARD_ON_PARAM } from './cardOnParam.ts';
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
 
@@ -665,7 +666,11 @@ const recordRow = (f: FlowChoice): SchemaNode => ({
           type: 'we-button',
           props: {
             variant: 'bare',
-            onClick: { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
+            onClick: [
+              { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
+              // A way in with no canvas to say, as `openRecord` has it.
+              { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
+            ],
           },
           // What the record is, which workflow it is going through and where it stands in it.
           children: [

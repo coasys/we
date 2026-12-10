@@ -46,12 +46,18 @@ export async function openCall(page) {
  * Where each card of the Feed canvas is, in the graph's own coordinates, which the camera does not
  * change: node id to its transform.
  */
-export function feedPositions(page) {
-  return page
+export async function feedPositions(page) {
+  const nodes = await page
     .locator('.we-graph')
     .first()
     .locator('.we-graph__node')
-    .evaluateAll((nodes) => Object.fromEntries(nodes.map((node) => [node.dataset.id, node.style.transform])));
+    .evaluateAll((drawn) => drawn.map((node) => [node.dataset.id, node.style.transform]));
+  const positions = Object.fromEntries(nodes.filter(([id]) => id));
+  // Fewer entries than nodes would compare equal while a node nobody recorded moved.
+  if (Object.keys(positions).length !== nodes.length) {
+    throw new Error(`The Feed canvas has ${nodes.length} nodes, not all of them told apart by data-id.`);
+  }
+  return positions;
 }
 
 /**

@@ -2357,6 +2357,19 @@ describe('a canvas that groups what each call found', () => {
     expect(await grouped(['another', 'call1'])).toEqual([CALL_NODE, task('byHand'), task('typed')]);
   });
 
+  it('finds the call both name when the read is bounded', async () => {
+    const rows = tables();
+    rows.CollectionBlock.unshift({ id: 'call0', kind: 'call', title: 'Found nothing here' });
+    rows.TaskBlock = [found('found1', 'Book the hall')];
+
+    const { nodes } = await feed(rows, {
+      limit: 1,
+      group: { entity: 'CollectionBlock', where: { kind: 'call', id: ['call0', 'call1'] } },
+    });
+
+    expect(ids(nodes)).toEqual([CALL_NODE]);
+  });
+
   it('puts the call where its own placement says, as one node', async () => {
     const { nodes } = await feed(tables([place('p1', 'b1', 'call1', 300, 200, 'CollectionBlock')]));
 

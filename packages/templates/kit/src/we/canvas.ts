@@ -346,16 +346,17 @@ export function canvasEditing({
     },
     /*
       A size, with the position that travels with it: resizing from one edge holds the other still,
-      which moves the centre a card is drawn from.
+      which moves the centre a card is drawn from. A card nobody has placed is placed by it, as by a
+      drop — `styleCards` would refuse it.
     */
     onNodeResize: {
       $if: {
         condition: { $: 'event.recordId && event.width && event.height' },
         then: {
-          $invoke: 'ops.core.styleCards',
+          $invoke: 'ops.core.placeCard',
           args: [
             {
-              $: `{ canvas: ${C}, nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }`,
+              $: `{ canvas: ${C}, node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }`,
             },
             { $: `{ history: ${KEY}, label: 'resize card' }` },
           ],

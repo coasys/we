@@ -4274,6 +4274,7 @@ export function GraphView(props: GraphViewProps) {
                   '--node-opacity': String((entry.visual.opacity ?? 1) * entry.foldScale),
                 }}
                 title={entry.visual.label}
+                data-id={entry.node.id}
                 data-type={entry.node.type || undefined}
               >
                 {/*

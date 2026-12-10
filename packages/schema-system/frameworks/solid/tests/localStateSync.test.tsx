@@ -5,8 +5,8 @@
  * docs/architecture/routing-and-view-state.md.
  */
 import { render } from '@solidjs/testing-library';
-import type { SchemaNode } from '@we/schema-shared';
-import { createSignal } from 'solid-js';
+import { markReactive, type SchemaNode } from '@we/schema-shared';
+import { createEffect, createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { RenderSchema } from '../src/SchemaRenderer';
@@ -197,5 +197,26 @@ describe('$localState persisted over an expression initial', () => {
     (container.querySelector('[data-testid="probe"]') as HTMLButtonElement).click();
     await Promise.resolve();
     expect(shown()).toBe('users');
+  });
+});
+
+describe('$localState restored over an initial that changes while mounting', () => {
+  // A host's own effect, made before the renderer's, runs before it.
+  it('follows a change made before its first effect ran', async () => {
+    localStorage.setItem('we-local:cards.contentType', JSON.stringify('templates'));
+    const [type, setType] = createSignal('posts');
+    const Host = () => {
+      createEffect(() => setType('users'));
+      return (
+        <RenderSchema
+          node={node({ initial: { $: 'prefs.type' }, persist: 'cards.contentType' })}
+          stores={{ prefs: { type: markReactive(type) } }}
+          registry={registry}
+        />
+      );
+    };
+    const { container } = render(() => <Host />);
+    await Promise.resolve();
+    expect(container.querySelector('[data-testid="probe"]')?.textContent).toBe('users');
   });
 });

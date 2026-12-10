@@ -1257,11 +1257,16 @@ export function canvasSeed(): SeedSource {
           if (typeof from !== 'string') continue;
           cardsOf.set(from, [...(cardsOf.get(from) ?? []), card]);
         }
-        // The clause may name ids of its own, and then both lists must name a record.
-        const records = cardsOf.size
+        // The clause may name ids of its own, and then both lists must name a record. Met before the
+        // read rather than after it, since the read is bounded.
+        const own = group.where?.id;
+        const named = typeof own === 'string' || Array.isArray(own) ? new Set([own].flat()) : null;
+        const wanted = [...cardsOf.keys()].filter((id) => !named || named.has(id));
+        const records = wanted.length
           ? await read(
               group.entity,
-              { id: [...cardsOf.keys()], ...group.where },
+              // A clause of another shape on the id is the read's to answer, as every other field is.
+              named ? { ...group.where, id: wanted } : { id: wanted, ...group.where },
               declaredFields(group.entity, true),
               scope,
               cardCap,

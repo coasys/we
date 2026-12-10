@@ -300,7 +300,9 @@ const callView: SchemaNode = {
     top: '300',
     right: '300',
     bottom: '300',
-    width: '60%',
+    // Most of a narrow surface, so the header has room for its way out.
+    width: '90%',
+    mdUpProps: { width: '60%' },
     zIndex: 3,
     bg: 'page',
     border: '1px solid border',
@@ -311,7 +313,8 @@ const callView: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { p: '200', pl: '400', gap: '200', ay: 'center', bg: 'surface-raised' },
+      // Wraps rather than clips: Close is last, and the frame hides what overflows it.
+      props: { p: '200', pl: '400', gap: '200', ay: 'center', bg: 'surface-raised', wrap: true },
       children: [
         { type: 'we-icon', props: { name: 'phone' } },
         {
@@ -607,11 +610,13 @@ export const canvasPane: SchemaNode = {
               focus: { $: 'navigation.params.card' },
             },
           },
-          // The open call's graph, over the Feed canvas, which stays as it was beneath.
+          // The open call's graph, over the Feed canvas, which stays as it was beneath. Only once the row
+          // read is that call's: choosing another unmounts the frame rather than leaving the last call's
+          // cards on screen, writing to the new one.
           {
             type: '$if',
             props: {
-              condition: { $: `(${OPENED}) && count(local.openedCall) && !(${ON_DNA})` },
+              condition: { $: `(${OPENED}) && first(local.openedCall).id == (${OPENED}) && !(${ON_DNA})` },
               then: callView,
             },
           },

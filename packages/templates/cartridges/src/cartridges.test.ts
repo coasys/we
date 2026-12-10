@@ -910,6 +910,56 @@ describe('the Coasys cartridge', () => {
           expect(elsewhere.card).toBe('t2');
           expect(underKey(elsewhere)).toEqual(spaceKey);
         });
+
+        // Out to a connection's other end and back again is a new way in, though the card is the same.
+        it('forgets the canvas once the inspector has moved on, even back to the same card', () => {
+          const fromFrame = press(view().onNodeClick, card('t1'));
+          const away = press(openRecord("'t2'", 'TaskBlock'), {}, fromFrame);
+          const back = press(openRecord("'t1'", 'TaskBlock'), {}, away);
+          expect(back.card).toBe('t1');
+          expect(underKey(back)).toEqual(spaceKey);
+        });
+      });
+
+      // Between choosing another call and reading it, the header's row and the cards drawn are still the
+      // last call's, while a write would already name the new one.
+      it('is drawn only once the call it names has been read', () => {
+        const drawn = (id: string, read: string) =>
+          at(
+            [],
+            { view: 'canvas' },
+            { local: { callView: { at: '', id }, openedCall: [{ id: read }], spaceLandmarks: feedCanvas } },
+          )((frame.props as Props).condition);
+        expect(drawn('call-1', 'call-1')).toBeTruthy();
+        expect(drawn('call-2', 'call-1')).toBeFalsy();
+      });
+
+      it('keeps its header in reach on a narrow surface', () => {
+        const column = (frame.props as Props).then;
+        expect(column.props.width).toBe('90%');
+        expect(column.props.mdUpProps).toEqual({ width: '60%' });
+        const header = findNode(column, (n) => n.type === 'Row')!;
+        expect((header.props as Props).wrap).toBe(true);
+      });
+
+      // Nothing found in a call is placed until somebody places it, and `styleCards` refuses a card with
+      // no placement.
+      it.each([
+        ['the call’s frame', () => view(), 'call-1'],
+        ['the Feed', () => feed, 'space-canvas'],
+      ])('saves a size given to a card nobody has placed, on %s', (_name, drawn, canvas) => {
+        const { then } = drawn().onNodeResize.$if;
+        expect(then.$invoke).toBe('ops.core.placeCard');
+        const written = onFeed(
+          { at: '', id: 'call-1' },
+          { event: { recordId: 't1', recordType: 'TaskBlock', x: 5, y: 6, width: 300, height: 200 } },
+        )(then.args[0]);
+        expect(written).toEqual({
+          canvas,
+          node: 't1',
+          nodeType: 'TaskBlock',
+          fields: { width: 300, height: 200, x: 5, y: 6 },
+        });
       });
 
       // Page and Canvas swap the whole pane, and the call somebody opened is theirs to find again.

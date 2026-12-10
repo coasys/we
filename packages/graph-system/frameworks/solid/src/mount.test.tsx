@@ -114,6 +114,16 @@ describe('GraphView focus', () => {
   const selectedLabels = (host: HTMLElement) =>
     [...host.querySelectorAll('.we-graph__node--selected')].map((el) => el.textContent?.trim());
 
+  // What something outside the graph tells one node from another by; titles repeat.
+  it('says on each node which one it is', async () => {
+    const host = mount({ seeds: literal, layout: { type: 'manual' } });
+    await until(() => host.querySelectorAll('.we-graph__node').length === 2);
+
+    expect([...host.querySelectorAll<HTMLElement>('.we-graph__node')].map((el) => el.dataset.id).sort()).toEqual(
+      literal.nodes.map((n) => n.id).sort(),
+    );
+  });
+
   it('selects the node standing for a record id, by the id alone', async () => {
     // A record id rather than an address, because the id is what a template holds — nothing in the
     // expression language could build `we-graph://entity/<dataset>/<type>/<id>`.
