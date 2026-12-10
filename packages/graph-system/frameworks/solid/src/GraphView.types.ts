@@ -904,6 +904,12 @@ export interface NodeAction {
    * one real choice and one placeholder.
    */
   tone?: 'positive' | 'danger';
+  /**
+   * Drawn in the corner of every card it is offered on, selected or not, rather than in the selected
+   * card's bar — for the one press that is the way into what a card stands for. A button only, so not
+   * for a `control`; a shape with no corner keeps it in the bar.
+   */
+  corner?: boolean;
 }
 
 /**

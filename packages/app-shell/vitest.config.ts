@@ -70,6 +70,7 @@ const STORE_TESTS = [
   'tests/spaceRecordWait.test.ts',
   'tests/spaceRolesPart.test.ts',
   'tests/spaceSettingsOperations.test.ts',
+  'tests/spaceStatus.test.ts',
   'tests/spaceStoreComposition.test.ts',
   'tests/spaceVocabulary.test.ts',
   'tests/taskMoves.test.ts',

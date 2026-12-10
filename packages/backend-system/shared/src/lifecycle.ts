@@ -27,8 +27,79 @@ export interface DatasetRef {
    * The scheme-less global id — what shared records store and compare. Minted by the adapter alongside `sharedUri` so no consumer ever parses a URI.
    */
   sharedId?: string;
+  /**
+   * Where a shared dataset's sync stands, as the backend last reported it. Absent on a backend whose
+   * datasets never sync.
+   */
+  syncState?: DatasetSyncState;
   /** The opaque handle query/model calls consume. See `DatasetHandle`. */
   handle: DatasetHandle;
+}
+
+/**
+ * Where a dataset's sync stands: `local` is never shared; `creating` and `joining` are on their way
+ * to sharing; `syncing` is shared but has not caught up yet; `synced` has; `failed` could not start
+ * the code that syncs it.
+ */
+export type DatasetSyncState = 'local' | 'creating' | 'joining' | 'syncing' | 'synced' | 'failed';
+
+/** How sync of one shared dataset is going, as `DatasetLifecyclePort.status` reports it. Times are Unix ms. */
+export interface DatasetStatus {
+  id: string;
+  state: DatasetSyncState;
+  sync: { lastAt?: number; lastErrorAt?: number; lastError?: string; nextAt?: number };
+  /** Local changes on their way to the other members. */
+  outbound: {
+    queuedDiffs: number;
+    queuedBytes: number;
+    /** Changes set aside after they failed to send. */
+    parkedDiffs: number;
+    lastCommitAt?: number;
+    lastCommitError?: string;
+  };
+  /** When changes from the other members last arrived. */
+  inbound: { lastDiffAt?: number };
+  /**
+   * The links held, and the links added and removed since the backend started: by local changes and
+   * by changes that arrived alike, each counted only when it changed what is held.
+   */
+  store: { links: number; sharedLinks: number; linksAdded: number; linksRemoved: number };
+  /** The code that syncs the dataset. Absent until the backend has one for it. */
+  language?: {
+    address: string;
+    loaded: boolean;
+    heap?: { usedBytes: number; limitBytes: number };
+    /** Absent when the backend stopped measuring before the answer was due. */
+    storageBytes?: number;
+    calls: number;
+    errors: number;
+    inFlight: number;
+    meanCallMs: number;
+    /** What that code reports of itself, keyed by its own names. */
+    report?: Record<string, string | number | boolean>;
+  };
+  /** Agents on this backend that hold the same dataset. */
+  sharedWith: number;
+  lastActivityAt?: number;
+}
+
+export type DatasetLogLevel = 'error' | 'warn' | 'info' | 'debug' | 'trace';
+
+export interface DatasetLogLine {
+  /** Rises by one per line, so `after` can ask for only what is new. */
+  seq: number;
+  at: number;
+  level: DatasetLogLevel;
+  text: string;
+}
+
+/** Lines the code that syncs a dataset logged, oldest first. */
+export interface DatasetLog {
+  lines: DatasetLogLine[];
+  /** What to pass as `after` to get only lines that come later. */
+  next: number;
+  /** True when lines were dropped before they could be read. */
+  dropped: boolean;
 }
 
 export interface DatasetChangeHandlers {
@@ -123,6 +194,16 @@ export interface DatasetLifecyclePort {
    * given none. An option needing settings this deployment has not supplied is left out.
    */
   sharingOptions?(): Promise<SharingOption[]>;
+  /**
+   * How sync of a shared dataset is going. Absent on a backend whose datasets never sync. Rejects
+   * for a dataset this agent does not hold.
+   */
+  status?(id: string): Promise<DatasetStatus>;
+  /**
+   * The log of the code that syncs a shared dataset: lines after `after`, at `minLevel` or more
+   * severe. Absent on a backend whose datasets never sync. Null when this agent may not read that log.
+   */
+  languageLog?(id: string, options?: { after?: number; minLevel?: DatasetLogLevel }): Promise<DatasetLog | null>;
   /**
    * Announce changes to the datasets `list` answers with, those made while the backend's connection
    * was down included. Called before a `list`, no change falls between the two. Returns an
