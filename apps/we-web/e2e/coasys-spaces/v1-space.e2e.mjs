@@ -47,16 +47,16 @@ vertical('V1 space: create, invite, join', (v) => {
     // Made from Coasys's kit, the space is set up for Coasys: its conversation types, in its own vocabulary.
     const coasys = await until(
       () => shaclNames(perspective),
-      (n) => ['AgendaItem', 'DiscussionTopic', 'Position', 'Question'].every((name) => n.includes(name)),
+      (n) => ['AgendaItem', 'DiscussionTopic', 'Position', 'Question', 'ActionItem'].every((name) => n.includes(name)),
       { timeout: 60_000, what: 'Coasys’s conversation record types, set up with the space' },
     );
     assert.ok(coasys.includes('Question'), `the space has Coasys's record types (has: ${coasys.join(', ')})`);
     const workflows = await until(
       () => alice.ports.workflows.list(perspective),
-      (rows) => rows.some((w) => w.name === 'ConversationTopic'),
-      { timeout: 60_000, what: 'the ConversationTopic workflow, installed with the space' },
+      (rows) => ['ConversationTopic', 'Delivery'].every((name) => rows.some((w) => w.name === name)),
+      { timeout: 60_000, what: 'the ConversationTopic and Delivery workflows, installed with the space' },
     );
-    assert.ok(workflows.some((w) => w.name === 'ConversationTopic'));
+    assert.ok(workflows.some((w) => w.name === 'Delivery'));
     // WE's built-in classes are listed in the tree, under Social DNA's Built in; a class's records are
     // on its own page, opened from its row. Rows are opened from the keyboard, as the tree is.
     const { page } = alice;

@@ -3603,6 +3603,16 @@ export function GraphView(props: GraphViewProps) {
       */
       onKeyDown={onKeyDown}
       /*
+        The graph never scrolls: its camera pans. But the browser scrolls the nearest box to show a
+        focused element, `overflow: hidden` or not, so tabbing to a card out of view scrolled this
+        root and carried the legend and controls away with it. A card's `onFocus` pans the camera to
+        it; this takes the browser's scroll back.
+      */
+      onScroll={(event) => {
+        event.currentTarget.scrollTop = 0;
+        event.currentTarget.scrollLeft = 0;
+      }}
+      /*
         The pointer left the graph, so there is nothing to report about it.
 
         On the **root**, not on `.we-graph__surface`, for the reason the keyboard is: the node layer,

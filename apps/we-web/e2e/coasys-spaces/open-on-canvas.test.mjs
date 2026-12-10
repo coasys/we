@@ -16,8 +16,9 @@
  * as hidden, which is what the stub tier timed out on while the title attribute was already the title
  * it had been asked for.
  *
- * The stub's Question is "Should we rebuild sync?", which does not contain the task title. The stub
- * also writes a TaskBlock under the task's title (`roleOf` maps both classes to the task line).
+ * The stub's Question is "Should we rebuild sync?", which does not contain the task title. A second
+ * class that plays the task role gets a card under the same title (`roleOf`); the case drawn here is a
+ * `TaskBlock`, the one whose header reads the same as the Task's.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -216,7 +217,7 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     expect(await opened(stubCanvas(), 'Should we rebuild sync?', { type: 'Question' })).toBe('Question|question');
   });
 
-  it('opens the stub tier’s Task, not the TaskBlock under the same title (V5)', async () => {
+  it('opens the stub tier’s Task, not another card under the same title (V5)', async () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
   });
 

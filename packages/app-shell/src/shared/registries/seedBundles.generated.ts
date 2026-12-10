@@ -42832,6 +42832,47 @@ export const seedBundles: Bundle[] = [
           },
         },
       },
+      {
+        name: 'ActionItem',
+        icon: 'list-checks',
+        description: 'Work a named person will do after the call',
+        manifest: {
+          version: '1',
+          entities: {
+            ActionItem: {
+              namespace: 'delivery://',
+              flag: false,
+              description: 'Work a named person will do after the call',
+              interpretationHint:
+                "Work a named person will do after the call: 'I'll ...', 'can you ...', 'X could ...', 'let's ask X to ...'. Not things already done during the call. Write it in `title`.",
+              extractable: true,
+              properties: {
+                title: {
+                  type: 'string',
+                  predicate: 'delivery://title',
+                  required: true,
+                  identity: true,
+                  interpretationHint: 'Imperative summary of the work.',
+                },
+                owner: {
+                  type: 'string',
+                  predicate: 'delivery://owner',
+                  interpretationHint:
+                    "The person who will do the work. When someone asks another person to do it ('can you', 'could you ask X'), the owner is the person asked. Bots (Data, Marvin, Hex) can be owners. Use the name as spoken.",
+                },
+              },
+              relations: {
+                about: {
+                  target: 'DiscussionTopic',
+                  cardinality: 'one',
+                  predicate: 'delivery://about',
+                  interpretationHint: 'The DiscussionTopic the task came out of.',
+                },
+              },
+            },
+          },
+        },
+      },
     ],
     workflows: [
       {
@@ -42860,6 +42901,20 @@ export const seedBundles: Bundle[] = [
           { from: 'raised', to: 'parked', name: 'Park' },
           { from: 'discussing', to: 'parked', name: 'Park' },
           { from: 'parked', to: 'discussing', name: 'Resume' },
+        ],
+      },
+      {
+        name: 'Delivery',
+        entities: ['ActionItem'],
+        hint: 'Tracks an action item from the conversation to done.',
+        states: [
+          { name: 'identified', hint: 'Someone named work that should happen.' },
+          { name: 'committed', hint: 'A named person said they will do it.' },
+          { name: 'done', hint: 'Someone reports it finished.' },
+        ],
+        transitions: [
+          { from: 'identified', to: 'committed', name: 'Commit' },
+          { from: 'committed', to: 'done', name: 'Finish' },
         ],
       },
     ],
@@ -44167,20 +44222,20 @@ export const seedBundles: Bundle[] = [
         id: 'coasys-default',
         name: "Coasys's starter kit",
         description:
-          "Social DNA for likes, tasks and who's involved, a canvas and a task board, and calls read for their topics, the positions people take, the questions left open and the work that comes out of them. You can change any of it later.",
+          "Social DNA for likes, tasks and who's involved, a canvas and a task board, and calls read for their topics, the positions people take, the questions left open and the action items. You can change any of it later.",
         icon: 'dna',
         settings: {
           defaultTemplateId: 'space',
           defaultThemeId: 'glow',
           autoInterpret: true,
           extractionTargets: [
-            'TaskBlock',
             'EventBlock',
             'Relationship',
             'AgendaItem',
             'DiscussionTopic',
             'Position',
             'Question',
+            'ActionItem',
           ],
           taskStates: ['$todo', '$doing', '$done'],
         },
@@ -44209,7 +44264,7 @@ export const seedBundles: Bundle[] = [
               slug: 'assignee',
               semantic: 'responsible',
               reflexive: false,
-              appliesTo: ['TaskBlock'],
+              appliesTo: ['TaskBlock', 'ActionItem'],
               icon: 'user-circle-check',
             },
           },
@@ -44220,7 +44275,7 @@ export const seedBundles: Bundle[] = [
               slug: 'reviewer',
               semantic: 'reviewing',
               reflexive: false,
-              appliesTo: ['TaskBlock'],
+              appliesTo: ['TaskBlock', 'ActionItem'],
               icon: 'eye',
             },
           },
