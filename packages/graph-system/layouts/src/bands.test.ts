@@ -1,0 +1,192 @@
+/**
+ * The bands layout: one band under another, lines kept straight against the anchor band, wrapped past
+ * the width and captioned with a count.
+ */
+import type { GraphEdge, GraphNode, LayoutInput } from '@we/graph-protocol';
+import { describe, expect, it } from 'vitest';
+
+import { bandsLayout } from './bands';
+
+const node = (id: string, band: string, extra: Record<string, unknown> = {}): GraphNode => ({
+  id,
+  kind: 'cluster',
+  type: 'thing',
+  label: id,
+  data: { band, width: 100, height: 50, ...extra },
+});
+const edge = (source: string, target: string): GraphEdge => ({
+  id: `${source}>${target}`,
+  source,
+  target,
+  type: 'line',
+});
+const input = (nodes: GraphNode[], edges: GraphEdge[] = [], previous?: LayoutInput['previous']): LayoutInput => ({
+  nodes,
+  edges,
+  viewport: { width: 800, height: 600 },
+  ...(previous ? { previous } : {}),
+});
+
+const OPTIONS = {
+  bands: [
+    { id: 'top', label: 'Flows' },
+    { id: 'middle', label: 'Models' },
+  ],
+  anchor: 'middle',
+};
+
+describe('the bands layout', () => {
+  it('stacks the bands in the order listed, each named and counted without its add card', () => {
+    const { positions, regions } = bandsLayout(OPTIONS).init(
+      input([node('m', 'middle'), node('add', 'middle', { placeholder: true }), node('f', 'top')]),
+    );
+    expect(positions.get('f')!.y).toBeLessThan(positions.get('m')!.y);
+    expect(regions!.map((r) => r.label)).toEqual(['Flows 1', 'Models 1']);
+    expect(regions![1].bounds.minY).toBe(regions![0].bounds.maxY + 80);
+  });
+
+  it('draws first an anchor node with a line to a band above, and last one with a line below', () => {
+    const { positions } = bandsLayout({
+      ...OPTIONS,
+      bands: [...OPTIONS.bands, { id: 'bottom' }],
+    }).init(
+      input(
+        [
+          node('below', 'middle'),
+          node('plain', 'middle'),
+          node('above', 'middle'),
+          node('f', 'top'),
+          node('t', 'bottom'),
+        ],
+        [edge('f', 'above'), edge('t', 'below')],
+      ),
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    expect(x('above')).toBeLessThan(x('plain'));
+    expect(x('plain')).toBeLessThan(x('below'));
+  });
+
+  it('keeps the anchor band in order and sorts the others by what they connect to, add cards last', () => {
+    const { positions } = bandsLayout(OPTIONS).init(
+      input(
+        [
+          node('add', 'top', { placeholder: true }),
+          node('alone', 'top'),
+          node('to-b', 'top'),
+          node('to-a', 'top'),
+          node('a', 'middle'),
+          node('b', 'middle'),
+        ],
+        [edge('to-b', 'b'), edge('to-a', 'a')],
+      ),
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    expect(x('a')).toBeLessThan(x('b'));
+    expect(['to-a', 'to-b', 'alone', 'add'].map(x)).toEqual(
+      ['to-a', 'to-b', 'alone', 'add'].map(x).sort((p, q) => p - q),
+    );
+  });
+
+  it('wraps a band past its width, with the tops of a row level', () => {
+    const { positions } = bandsLayout({ ...OPTIONS, maxWidth: 260 }).init(
+      input([node('a', 'middle'), node('b', 'middle', { height: 90 }), node('c', 'middle')]),
+    );
+    const top = (id: string, height: number) => positions.get(id)!.y - height / 2;
+    expect(top('a', 50)).toBe(top('b', 90));
+    // Below the tallest of the first row.
+    expect(top('c', 50)).toBe(top('a', 50) + 90 + 60);
+  });
+
+  it('routes a line round the cards of its band, and leaves neighbours to be joined directly', () => {
+    // Rows: a b c / d. Card boxes are 100 × 50, so the first row ends at y 74.
+    const { positions, routes } = bandsLayout({ ...OPTIONS, maxWidth: 380 }).init(
+      input(
+        [node('a', 'middle'), node('b', 'middle'), node('c', 'middle'), node('d', 'middle')],
+        [edge('a', 'b'), edge('c', 'a'), edge('d', 'b')],
+      ),
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    expect(routes!.has('a>b')).toBe(false);
+    // Under the row, between it and the next.
+    expect(routes!.get('c>a')).toEqual({
+      source: 's',
+      target: 's',
+      shift: { source: 0, target: 0 },
+      through: [
+        { x: x('c'), y: 94 },
+        { x: x('a'), y: 94 },
+      ],
+    });
+    // From the row below, along a lane of its own.
+    expect(routes!.get('d>b')).toEqual({
+      source: 'n',
+      target: 's',
+      shift: { source: 0, target: 0 },
+      through: [
+        { x: x('d'), y: 114 },
+        { x: x('b'), y: 114 },
+      ],
+    });
+  });
+
+  it('gives lines that share a face points of their own, in the order of where they go', () => {
+    // Rows: a b c d / e. Three lines meet a's lower face.
+    const { positions, routes } = bandsLayout({ ...OPTIONS, maxWidth: 520 }).init(
+      input(
+        ['a', 'b', 'c', 'd', 'e'].map((id) => node(id, 'middle')),
+        [edge('d', 'a'), edge('a', 'c'), edge('e', 'a')],
+      ),
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    // e is under the left of the row, so its line takes the left point; c comes next, then d.
+    expect(routes!.get('e>a')!.shift!.target).toBe(-80 / 3);
+    expect(routes!.get('a>c')!.shift!.source).toBe(0);
+    expect(routes!.get('d>a')!.shift!.target).toBe(80 / 3);
+    // The leg off the face runs straight from its point.
+    expect(routes!.get('d>a')!.through![1].x).toBe(x('a') + 80 / 3);
+    expect(routes!.get('d>a')!.shift!.source).toBe(0);
+  });
+
+  it('takes a line between bands through a gap in a wrapped row in its way, either way round', () => {
+    // Flows wrap to a b / c; the line from a to the model has c's row in the way.
+    const nodes = [node('a', 'top'), node('b', 'top'), node('c', 'top'), node('m', 'middle')];
+    const run = (...edges: GraphEdge[]) => bandsLayout({ ...OPTIONS, maxWidth: 240 }).init(input(nodes, edges));
+    const { positions, routes } = run(edge('a', 'm'));
+    const x = (id: string) => positions.get(id)!.x;
+    // c covers -50..50 and m sits under it, so the line passes just left of c.
+    const gap = -70;
+    const through = routes!.get('a>m')!.through!;
+    expect(through.map((point) => point.y)).toEqual([94, 114, 204, expect.any(Number)]);
+    expect(through.map((point) => point.x)).toEqual([x('a'), gap, gap, x('m')]);
+    expect(run(edge('m', 'a')).routes!.get('m>a')!.through).toEqual([...through].reverse());
+    // From the row next to the other band there is nothing to get past. (Every flow linked, so the
+    // order they came in holds and c stays on the lower row.)
+    const all = run(edge('a', 'm'), edge('b', 'm'), edge('c', 'm'));
+    expect(all.routes!.get('c>m')).toEqual({ source: 's', target: 'n' });
+  });
+
+  it('joins bands top to bottom, and frames itself no smaller than its cards read at', () => {
+    const { routes, frame, regions } = bandsLayout(OPTIONS).init(
+      input([node('f', 'top'), node('m', 'middle')], [edge('f', 'm'), edge('m', 'f')]),
+    );
+    expect(routes!.get('f>m')).toEqual({ source: 's', target: 'n' });
+    expect(routes!.get('m>f')).toEqual({ source: 'n', target: 's' });
+    expect(frame!.minZoom).toBeGreaterThanOrEqual(11 / 12);
+    // The caption above the first band is part of what is framed.
+    expect(frame!.bounds.minY).toBeLessThan(regions![0].bounds.minY);
+    expect(frame!.bounds.maxY).toBe(regions![1].bounds.maxY);
+  });
+
+  it('draws a band nothing declared, and leaves a node somebody placed where it is', () => {
+    const placed = { x: 999, y: 999, fixed: true };
+    const { positions, regions } = bandsLayout(OPTIONS).init(
+      input([node('a', 'middle'), node('odd', 'elsewhere')], [], new Map([['a', placed]])),
+    );
+    expect(positions.get('a')).toEqual(placed);
+    expect(positions.has('odd')).toBe(true);
+    expect(regions!.map((r) => [r.id, r.label])).toEqual([
+      ['middle', 'Models 1'],
+      ['elsewhere', undefined],
+    ]);
+  });
+});

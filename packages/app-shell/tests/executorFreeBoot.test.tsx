@@ -2780,7 +2780,7 @@ describe('what the stores actually wrote', () => {
     await stores.datasets.switchDataset(ref.id);
 
     const { shapes } = stores;
-    shapes.openShapeWizard();
+    shapes.openModelEditor();
     shapes.setShapeField('name', 'Sighting');
     shapes.addProperty();
     shapes.addProperty();

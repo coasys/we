@@ -908,7 +908,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     draftNameMember: state('space-settings'),
     hintEditor: state('space-settings'),
     hintBusy: state('space-settings'),
-    openShapeWizard: ambient('space-settings'),
+    openModelEditor: ambient('space-settings'),
     cancelShapeWizard: ambient('space-settings'),
     setShapeField: ambient('space-settings'),
     setIdentityMember: ambient('space-settings'),
@@ -937,8 +937,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addRecordTypes: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
-    deleteShape: destructive('space-settings'),
-    openHintEditor: ambient('space-settings'),
+    deleteModel: destructive('space-settings'),
+    openModelHints: ambient('space-settings'),
     closeHintEditor: ambient('space-settings'),
     hintEditorDirty: state('space-settings'),
     setHintDraft: ambient('space-settings'),
@@ -956,6 +956,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     kinds: state('content'),
     displays: state('content'),
     declared: state('content'),
+    spaceModels: state('content'),
+    hintable: state('content'),
     interpretable: state('content'),
     entitiesLoaded: state('content'),
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
@@ -1982,7 +1984,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   entities: {
-    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'interpretable', 'entitiesLoaded'],
+    recordStore: [
+      'displays',
+      'kinds',
+      'creatable',
+      'declared',
+      'spaceModels',
+      'hintable',
+      'interpretable',
+      'entitiesLoaded',
+    ],
   },
   workflows: {
     workflowStore: [
@@ -2018,6 +2029,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openJoinSpace',
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
+    shapeStore: ['openModelEditor', 'openModelHints', 'deleteModel'],
     chatStore: ['openChat'],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],

@@ -60,7 +60,7 @@ const edges = [
 type Region = { x: number; y: number; width: number; height: number } | null;
 
 /** Mounted, loaded, and only then framed — a load fits the camera to every card, over any region. */
-async function mount(at: Region, settle = 100) {
+async function mount(at: Region, settle = 100, pressableCards = false) {
   const [region, setRegion] = createSignal<Region>(null);
   const host = document.createElement('div');
   document.body.append(host);
@@ -72,6 +72,7 @@ async function mount(at: Region, settle = 100) {
         seeds={{ literal: true, nodes, edges }}
         layout={{ type: 'manual' }}
         region={region()}
+        pressableCards={pressableCards}
         nodeStyle={
           [{ style: { shape: 'card', width: 200, height: 120, content: 'body', contentMinZoom: 0.4 } }] as never
         }
@@ -106,6 +107,17 @@ describe('culling a canvas larger than its screen', () => {
     const far = drawn(host);
     expect(far).toContain(`c${LAST}`);
     expect(far).not.toContain('c0');
+  });
+
+  it('keeps every pressable card, so that Tab and a screen reader can find each', async () => {
+    vi.useFakeTimers();
+    measured();
+    const { host } = await mount({ x: 0, y: 0, width: 1000, height: 800 }, 500, true);
+
+    expect(drawn(host)).toHaveLength(nodes.length);
+    expect(host.querySelectorAll('[role="button"].we-graph__card-shape')).toHaveLength(nodes.length);
+    // What it takes to draw one is still left to the view.
+    expect(bodies(host)).toBeLessThan(nodes.length / 4);
   });
 
   it('draws a line when its route comes near the view, wherever its ends are', async () => {
