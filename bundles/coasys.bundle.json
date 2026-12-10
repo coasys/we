@@ -39654,7 +39654,7 @@
             "slug": "assignee",
             "semantic": "responsible",
             "reflexive": false,
-            "appliesTo": ["TaskBlock"],
+            "appliesTo": ["TaskBlock", "ActionItem"],
             "icon": "user-circle-check"
           }
         },
@@ -39665,7 +39665,7 @@
             "slug": "reviewer",
             "semantic": "reviewing",
             "reflexive": false,
-            "appliesTo": ["TaskBlock"],
+            "appliesTo": ["TaskBlock", "ActionItem"],
             "icon": "eye"
           }
         },

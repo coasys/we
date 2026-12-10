@@ -7,12 +7,24 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { Literal } from '@coasys/ad4m';
-import { compileManifest, toShaclFlow } from '@we/backend-ad4m';
-import type { Bundle } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
+import { compileManifest } from '../src/manifestCompiler';
+import { toShaclFlow } from '../src/workflowPort';
+
+/** The parts of the bundle this test reads. */
+interface Bundle {
+  id: string;
+  recordTypes?: { name: string; manifest: Parameters<typeof compileManifest>[0] }[];
+  workflows?: Parameters<typeof toShaclFlow>[0][];
+  starters?: {
+    settings?: { extractionTargets?: string[] };
+    records?: { entity: string; fields: { name?: string; appliesTo?: string[] } }[];
+  }[];
+}
+
 const bundle = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../bundles/coasys.bundle.json'), 'utf8'),
+  readFileSync(resolve(import.meta.dirname, '../../../../bundles/coasys.bundle.json'), 'utf8'),
 ) as Bundle;
 
 const dna = <T>(file: string): T =>
@@ -167,9 +179,15 @@ describe('the Coasys bundle’s workflows are the Discussion DNA’s flows', () 
 
 describe('a new Coasys space reads calls into the Discussion DNA', () => {
   const [starter] = bundle.starters ?? [];
-  const targets = (starter?.settings?.extractionTargets ?? []) as string[];
+  const targets = starter?.settings?.extractionTargets ?? [];
 
   it('targets events, connections and every class of the DNA, and no TaskBlock', () => {
     expect([...targets].sort()).toEqual([...CLASSES, 'EventBlock', 'Relationship'].sort());
+  });
+
+  // An action item from a call can be assigned and reviewed, as a hand-made task can.
+  it.each(['Assigned', 'Reviewing'])('the %s involvement applies to tasks and action items', (name) => {
+    const involvement = starter?.records?.find((r) => r.entity === 'InvolvementType' && r.fields.name === name);
+    expect(involvement?.fields.appliesTo).toEqual(['TaskBlock', 'ActionItem']);
   });
 });
