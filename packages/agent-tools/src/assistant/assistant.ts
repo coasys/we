@@ -100,16 +100,14 @@ export interface AssistantToolsetOptions {
   /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
-  /**
-   * The space is being set up: it is new, and the person is building it. Building steps then go
-   * ahead without asking — a new view in the space, a kind of record, a look of its own — since
-   * building the space is what was asked for. A delete still asks, and so does anything that
-   * speaks for the person (a vote).
-   */
-  setup?: boolean;
 }
 
-/** The tools that build, whose question is skipped while a space is being set up. */
+/**
+ * The tools that build, which go ahead without asking: a view in the space, a kind of record, a look
+ * of its own, a flow. Building the space is what the person asked for, and a question at every step
+ * held the whole build up; Undo takes a step back. A delete still asks, and so do the space's rules,
+ * sharing it, and anything that speaks for the person (a vote).
+ */
 const BUILDING = new Set([TEMPLATE_CREATE, 'define_model', THEME_CREATE, FLOW_SAVE]);
 
 /** A toolset with the building tools' questions taken away. */
@@ -154,7 +152,7 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
     );
   if (options.undo) toolsets.push(createUndoToolset(options.undo));
   toolsets.push(...(options.session ?? []));
-  return options.setup ? toolsets.map(withoutBuildingQuestions) : toolsets;
+  return toolsets.map(withoutBuildingQuestions);
 }
 
 /** What the assistant is told about itself, the space, and how to work. */
@@ -241,7 +239,7 @@ export function runAssistant(options: AssistantRunOptions): Promise<AgentConvers
     converse: options.converse,
     system: assistantSystemPrompt(options.space),
     turns: options.turns,
-    toolsets: assistantToolsets({ ...options, setup: options.setup ?? options.space.isNew }),
+    toolsets: assistantToolsets(options),
     mayWrite: true,
     confirm: options.confirm,
     signal: options.signal,

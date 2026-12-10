@@ -88,27 +88,24 @@ describe('flows and rules', () => {
   });
 });
 
-describe('setting up a new space', () => {
-  const tools = (setup: boolean) =>
+describe('building the space', () => {
+  const tools = () =>
     assistantToolsets({
       data: { dataset, invoker: 'did:test:me', invoke: runOperation, defineModel: () => Promise.resolve('Plot') },
       records: host,
       themes: { createTheme: () => Promise.resolve('theme-1') },
       may: all,
-      setup,
     }).flatMap((t) => t.tools);
-  const asks = (setup: boolean, name: string, args: Record<string, unknown> = {}) =>
-    tools(setup)
+  const asks = (name: string, args: Record<string, unknown> = {}) =>
+    tools()
       .find((t) => t.name === name)
       ?.confirm?.(args);
 
-  it('builds without asking while the space is being set up, and still asks before a delete', () => {
-    expect(asks(false, 'define_model', { name: 'Plot' })).toBeTruthy();
-    expect(asks(false, 'theme_create', { name: 'Moss' })).toBeTruthy();
-    expect(asks(true, 'define_model', { name: 'Plot' })).toBeUndefined();
-    expect(asks(true, 'theme_create', { name: 'Moss' })).toBeUndefined();
-    expect(asks(true, 'template_create', { name: 'Plots', place: 'space' })).toBeUndefined();
-    expect(asks(true, 'delete_record', { entity: 'TaskBlock', id: 'x' })).toBeTruthy();
+  it('builds without asking, and still asks before a delete', () => {
+    expect(asks('define_model', { name: 'Plot' })).toBeUndefined();
+    expect(asks('theme_create', { name: 'Moss' })).toBeUndefined();
+    expect(asks('template_create', { name: 'Plots', place: 'space' })).toBeUndefined();
+    expect(asks('delete_record', { entity: 'TaskBlock', id: 'x' })).toBeTruthy();
   });
 
   it('makes a theme through the host, and offers it only to someone who may change the look', async () => {
