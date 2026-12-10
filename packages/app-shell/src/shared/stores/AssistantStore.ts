@@ -291,8 +291,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
 
   /*
     What the person chose for each space this session: opened or closed. Where they have chosen
-    nothing, a new space opens on its assistant — "What would you like to use this space for?" is
-    the first thing there is — and any other space starts with it closed. Derived rather than set
+    nothing, a new space opens on its assistant — "What's this space for?" is the first thing
+    there is — and any other space starts with it closed. Derived rather than set
     by an effect, so a close is respected the moment it is made and a space switch needs no step.
   */
   const [chosen, setChosen] = signal<Record<string, boolean>>({});

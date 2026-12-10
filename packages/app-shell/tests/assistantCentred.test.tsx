@@ -82,7 +82,7 @@ describe('the centred assistant', () => {
   it('asks its question over a moving field, with the mic in the field to answer in', async () => {
     const { container } = mount();
     await settle();
-    expect(container.textContent).toContain('What would you like to use this space for?');
+    expect(container.textContent).toContain("What's this space for?");
     expect(field(container)).not.toBeNull();
     expect(field(container)!.pulse).toBe(false);
     expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();

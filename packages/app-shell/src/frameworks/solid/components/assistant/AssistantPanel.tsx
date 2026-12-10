@@ -22,8 +22,14 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { useStore } from '../../stores/useStore';
 import { askBefore, replyRunning, unfinishedWords } from '../chat/chatState';
 
-/** The opening question on a new space, and what a later one asks. */
-const FIRST_QUESTION = 'What would you like to use this space for?';
+/**
+ * The opening question on a new space. Asking what the space is for draws out its purpose — a book
+ * club that argues about what to read — which is more to build from than asking what to make, which
+ * draws out a screen. "This space" rather than its name: the name is already in the top corner, and
+ * repeated in the question it reads as a label.
+ */
+const FIRST_QUESTION = "What's this space for?";
+/** What the question is once something has been built. */
 const LATER_QUESTION = 'What would you like to change?';
 
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
