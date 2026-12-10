@@ -328,12 +328,6 @@ export function AssistantPanel(props: { centred?: boolean }) {
                   </we-button>
                 </we-tooltip>
               </Show>
-              {/* Docked, the frame's titlebar carries the close; centred, there is no frame. */}
-              <Show when={props.centred}>
-                <we-button variant="bare" size="sm" aria-label="Close" onClick={() => assistant.closeAssistant()}>
-                  <we-icon name="x" size="sm" />
-                </we-button>
-              </Show>
             </Row>
           </Row>
 
@@ -433,11 +427,6 @@ export function AssistantPanel(props: { centred?: boolean }) {
         p="400"
         data-testid="assistant-panel"
       >
-        {/*
-          The page's own colour over whatever the space has drawn, so the question and the field are not
-          read against the space's own text. Not quite opaque: the space is still there, behind.
-        */}
-        <Column position="absolute" top="0" left="0" width="100%" height="100%" bg="page" opacity={0.92} />
         <Column position="absolute" top="0" left="0" width="100%" height="100%">
           <we-network-field pulse={running()} flex="1" data-testid="assistant-field" />
         </Column>
@@ -449,7 +438,24 @@ export function AssistantPanel(props: { centred?: boolean }) {
           ax="center"
           gap="400"
           pointerEvents="auto"
+          // Its own stacking context, so the halo below sits behind this content and above the field.
+          zIndex="0"
         >
+          {/*
+            A soft halo of the page's colour behind the question and the field, fading out at its edges,
+            so neither is read against whatever the space has drawn in the middle. Only here: a veil
+            over the whole screen dimmed everything else too, the cursors' trails included.
+          */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: '-120px -160px',
+              'z-index': '-1',
+              background: 'radial-gradient(closest-side, var(--we-role-page) 55%, transparent)',
+              'pointer-events': 'none',
+            }}
+          />
           <Row width="100%" ax="end" gap="100">
             <Show when={messages().length > 0}>
               <we-tooltip content="Start the conversation over" placement="bottom">
@@ -458,9 +464,6 @@ export function AssistantPanel(props: { centred?: boolean }) {
                 </we-button>
               </we-tooltip>
             </Show>
-            <we-button variant="bare" size="sm" aria-label="Close" onClick={() => assistant.closeAssistant()}>
-              <we-icon name="x" size="sm" />
-            </we-button>
           </Row>
           <Show when={!assistant.assistantAvailable()}>
             <we-text fontSize="200" color="text-muted" textAlign="center">
