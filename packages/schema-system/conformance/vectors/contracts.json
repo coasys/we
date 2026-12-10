@@ -7,12 +7,12 @@
     "presence": "0.1.0",
     "identity": "0.4.0",
     "space-settings": "0.3.0",
-    "appearance": "0.3.0",
+    "appearance": "0.4.0",
     "vocabulary": "0.1.0",
-    "entities": "0.3.0",
+    "entities": "0.4.0",
     "workflows": "0.2.0",
     "history": "0.1.0",
-    "shell": "0.4.0"
+    "shell": "0.5.0"
   },
   "worlds": {
     "community": {
@@ -1693,6 +1693,254 @@
           }
         }
       ]
+    },
+    "prunes": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ],
+          "models": [
+            {
+              "name": "Sighting",
+              "icon": "binoculars",
+              "description": "Something seen in the garden",
+              "manifest": {
+                "version": "1",
+                "entities": {
+                  "Sighting": {
+                    "extends": "WeNode",
+                    "properties": {
+                      "place": {
+                        "type": "string",
+                        "predicate": "we://shape/sighting/place",
+                        "required": true
+                      },
+                      "seenAt": {
+                        "type": "string",
+                        "predicate": "we://shape/sighting/seen_at"
+                      }
+                    },
+                    "relations": {},
+                    "flag": {
+                      "predicate": "we://flag",
+                      "value": "we://shape/sighting"
+                    },
+                    "extractable": true
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ],
+      "prompts": "accept"
     },
     "workflows": {
       "me": "did:example:me",
@@ -11165,7 +11413,8 @@
                 "editable": true,
                 "icon": "plant",
                 "id": "plots",
-                "name": "Plots"
+                "name": "Plots",
+                "renders": []
               }
             ]
           },
@@ -12902,6 +13151,8 @@
         "entities.kinds",
         "entities.creatable",
         "entities.declared",
+        "entities.spaceModels",
+        "entities.hintable",
         "entities.interpretable",
         "entities.entitiesLoaded"
       ],
@@ -13322,6 +13573,8 @@
             "source": "core"
           }
         ],
+        "entities.spaceModels": [],
+        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
         "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
         "entities.entitiesLoaded": true
       }
@@ -13337,6 +13590,8 @@
         "entities.kinds",
         "entities.creatable",
         "entities.declared",
+        "entities.spaceModels",
+        "entities.hintable",
         "entities.interpretable",
         "entities.entitiesLoaded"
       ],
@@ -13791,6 +14046,16 @@
             "source": "core"
           }
         ],
+        "entities.spaceModels": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
         "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
         "entities.entitiesLoaded": true
       }
@@ -16894,6 +17159,113 @@
         ]
       },
       "events": {}
+    },
+    {
+      "id": "shell.open-model-editor",
+      "contract": "shell",
+      "note": "Asking for the host’s model editor makes, changes and removes no model.",
+      "world": "modelled",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "entities.spaceModels"],
+      "action": "shell.openModelEditor",
+      "args": [
+        {
+          "$read": ["entities.spaceModels", 0, "id"]
+        }
+      ],
+      "before": {
+        "shell.activeView": "",
+        "entities.spaceModels": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ]
+      },
+      "after": {
+        "shell.activeView": "",
+        "entities.spaceModels": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.open-model-hints",
+      "contract": "shell",
+      "note": "Asking for the host’s AI hints dialog changes no model.",
+      "world": "modelled",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "entities.spaceModels", "entities.hintable"],
+      "action": "shell.openModelHints",
+      "args": ["TaskBlock"],
+      "before": {
+        "shell.activeView": "",
+        "entities.spaceModels": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+      },
+      "after": {
+        "shell.activeView": "",
+        "entities.spaceModels": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.delete-model",
+      "contract": "shell",
+      "note": "A model the person agrees to delete leaves the community’s own.",
+      "world": "prunes",
+      "address": "/space/garden",
+      "observe": ["entities.spaceModels"],
+      "action": "shell.deleteModel",
+      "args": [
+        {
+          "$read": ["entities.spaceModels", 0, "id"]
+        }
+      ],
+      "before": {
+        "entities.spaceModels": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ]
+      },
+      "after": {
+        "entities.spaceModels": []
+      },
+      "events": {
+        "entities": ["entities"]
+      }
     },
     {
       "id": "shell.launchers-as-joined",

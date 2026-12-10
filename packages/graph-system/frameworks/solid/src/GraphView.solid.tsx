@@ -1535,11 +1535,14 @@ export function GraphView(props: GraphViewProps) {
    * Asked of the engine's spatial index, which is what picking uses, so a card is drawn wherever it
    * can be pressed. Kept as the same set while it has not changed — most frames of a pan move no card
    * across the margin, and an unchanged set is what lets everything below skip the frame.
+   *
+   * `null`, which draws every card, where they are pressable: a card with no DOM is one that Tab and a
+   * screen reader cannot find. Its content is still only mounted in view.
    */
   const nodeView = createMemo<ReadonlySet<string> | null>((previous) => {
     viewportVersion();
     version();
-    const bounds = viewBounds(NODE_CULL_MARGIN);
+    const bounds = props.pressableCards ? null : viewBounds(NODE_CULL_MARGIN);
     if (!bounds) return null;
     const next = new Set(engine.index.within(bounds));
     return previous && sameSet(previous, next) ? previous : next;
@@ -3517,6 +3520,13 @@ export function GraphView(props: GraphViewProps) {
     if (pointerFrame !== null) cancelAnimationFrame(pointerFrame);
   });
 
+  /** A card pressed without a pointer (`pressableCards`): what `select` does with a click. */
+  function pressCard(id: string): void {
+    follow.stop();
+    engine.select([id]);
+    engine.emit({ type: 'nodeClick', node: { id, kind: 'entity', type: '' } });
+  }
+
   function onPointerMove(event: PointerEvent) {
     carryTo(event);
     dispatch('onPointerMove', event);
@@ -4071,6 +4081,7 @@ export function GraphView(props: GraphViewProps) {
           {(entry) => (
             <span
               class="we-graph__edge-label"
+              classList={{ 'we-graph__edge-label--plate': entry.visual.labelPlate }}
               style={{
                 // Second translate centres the element on the midpoint. A percentage *margin* would
                 // resolve against the containing block's width rather than the label's own, which is
@@ -4307,7 +4318,27 @@ export function GraphView(props: GraphViewProps) {
                       'we-graph__card--clear': entry.visual.color === 'transparent',
                     }}
                   >
-                    <div class="we-graph__card-shape">
+                    <div
+                      class="we-graph__card-shape"
+                      /*
+                        The button is the shape rather than the card, which also holds the badge and the
+                        caret. A pointer never reaches it — the surface beneath takes presses — so its
+                        click is a screen reader's.
+                      */
+                      role={props.pressableCards ? 'button' : undefined}
+                      tabIndex={props.pressableCards ? 0 : undefined}
+                      onClick={() => props.pressableCards && pressCard(entry.node.id)}
+                      onKeyDown={(event) => {
+                        if (!props.pressableCards || (event.key !== 'Enter' && event.key !== ' ')) return;
+                        event.preventDefault();
+                        if (!event.repeat) pressCard(entry.node.id);
+                      }}
+                      // Tabbing to a card out of view brings it into view.
+                      onFocus={() => {
+                        follow.stop();
+                        revealPoint(entry.at);
+                      }}
+                    >
                       {/*
                     The card's real content, when a style rule named one and the host supplies it.
 

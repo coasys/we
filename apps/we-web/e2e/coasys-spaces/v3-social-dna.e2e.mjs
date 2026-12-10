@@ -1,6 +1,7 @@
 /**
  * V3 — Social DNA. The package installs; its shapes show under Social DNA, are in the space's SHACL,
- * and are offered as what calls look for; a field added in the shape wizard changes the shape.
+ * and are offered as what calls look for; a field added in the shape wizard, opened from the shape's
+ * card, changes the shape.
  */
 import assert from 'node:assert/strict';
 
@@ -51,6 +52,50 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     );
   });
 
+  v.step('Tab goes from card to card, bringing each into view', async () => {
+    const { page } = alice;
+    const names = DNA.classes.map((c) => c.name);
+    await page.getByRole('button', { name: new RegExp(`^${names[0]} model\\b`) }).waitFor({ timeout: 60_000 });
+    // The first flow's card: the graph's first, so Tab from it passes through every other.
+    await page.getByRole('button', { name: /^Build \d+ steps/ }).focus();
+    // The card focus is on, or null past the last one: whether it is in view and ringed, and how far
+    // any box around it has scrolled. The graph pans its camera; a scrolled box would carry its legend
+    // and controls away.
+    const focused = () =>
+      page.evaluate(() => {
+        const card = document.activeElement;
+        if (!card?.matches('.we-graph__card-shape')) return null;
+        const graph = card.closest('.we-graph');
+        const a = card.getBoundingClientRect();
+        const g = graph.getBoundingClientRect();
+        let scrolled = 0;
+        for (let box = card.parentElement; box && box !== document.body; box = box.parentElement) {
+          scrolled += Math.abs(box.scrollTop) + Math.abs(box.scrollLeft);
+        }
+        const x = a.x + a.width / 2;
+        const y = a.y + a.height / 2;
+        const inView = x > g.left && x < g.right && y > g.top && y < g.bottom;
+        const ring = getComputedStyle(card.parentElement).outlineStyle;
+        return { name: card.textContent, inView, scrolled, ring };
+      });
+    const reached = [];
+    for (let press = 0; press < 40; press += 1) {
+      await page.keyboard.press('Tab');
+      const at = await focused();
+      if (!at) break;
+      assert.equal(at.scrolled, 0, `focusing "${at.name}" scrolled a box`);
+      assert.equal(at.ring, 'solid', `"${at.name}" shows that it has focus`);
+      await until(focused, (now) => now?.inView, { timeout: 10_000, what: `"${at.name}" in view` });
+      reached.push(at.name);
+    }
+    for (const name of names) {
+      assert.ok(
+        reached.some((text) => text.startsWith(name)),
+        `Tab reaches ${name}: ${reached.join(', ')}`,
+      );
+    }
+  });
+
   v.step('the shapes are offered as what calls look for, and switch on', async () => {
     await enableTargets(
       alice.page,
@@ -69,8 +114,14 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
   v.step('a field added in the shape wizard changes the shape', async () => {
     const cls = DNA.classes[0];
     const { page } = alice;
+    // Space settings leads to the page, where the model's card opens its editor. The card is pressed
+    // from the keyboard: a pointer's press goes to the graph's surface beneath it.
     await openSpaceSettings(page, 'Vocabulary');
-    await page.getByRole('button', { name: `Edit ${cls.name}`, exact: true }).click({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Open Social DNA' }).click({ timeout: 60_000 });
+    // By its label alone: a card out of view is named by that until it is brought in.
+    const card = page.getByRole('button', { name: new RegExp(`^${cls.name}\\b`) });
+    await card.press('Enter', { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Edit model' }).click({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Add property' }).click();
     await page.getByPlaceholder('Property name…').last().fill(FIELD);
     await page.getByRole('button', { name: 'Save changes' }).click();
@@ -79,9 +130,13 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     // Read from the accessibility tree: the count is a `we-number`, whose digits `textContent` misses.
     await until(
       () => page.locator('body').ariaSnapshot({ timeout: 10_000 }),
-      (aria) => new RegExp(`${cls.name} ${fields} fields · v\\d+`).test(aria),
-      { timeout: 60_000, what: `${cls.name} to show ${fields} fields` },
+      (aria) => new RegExp(`\\b${fields} fields · v\\d+`).test(aria),
+      { timeout: 60_000, what: `${cls.name}'s editor to show ${fields} fields` },
     );
+    // And its card, redrawn, lists the new field.
+    await page
+      .getByRole('button', { name: new RegExp(`^${cls.name} model\\b.*\\b${FIELD}\\b`) })
+      .waitFor({ timeout: 60_000 });
     const shacl = await until(
       async () => JSON.stringify((await perspective.shapes([cls.name]))[0]?.shape),
       (s) => s.includes(FIELD),
