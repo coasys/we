@@ -119,6 +119,7 @@ export const EXECUTOR_CONFIG_KINDS: Readonly<Record<string, ExecutorConfigEntry[
   sfu_public_addr: 'text',
   sfu_stun_server: 'text',
   sfu_udp_port: 'number',
+  ui_dir: 'text',
 };
 
 /** A key's type: from {@link EXECUTOR_CONFIG_KINDS}, else from its value, else `object` (shown only). */
