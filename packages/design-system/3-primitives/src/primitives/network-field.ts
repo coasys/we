@@ -40,8 +40,8 @@ interface FieldNode {
 
 /**
  * A faint network behind a page: nodes and hairline links in the theme's accent gradient — the logo's
- * — drifting slowly, leaning towards the pointer where it passes, and carrying waves outward from
- * the centre while `pulse` is set.
+ * — drifting slowly, leaning slightly towards the pointer where it passes, and carrying waves outward
+ * from the centre while `pulse` is set.
  *
  * ## Felt more than seen
  *
@@ -310,7 +310,7 @@ export default class NetworkField extends DesignSystemElement {
     for (const [a, b] of this.#links) {
       const A = placed[a];
       const B = placed[b];
-      ctx.globalAlpha = Math.min(1, 0.13 + Math.max(A.near, B.near) * 0.55 + Math.min(A.signal, B.signal) * 0.7);
+      ctx.globalAlpha = Math.min(1, 0.13 + Math.min(A.signal, B.signal) * 0.7);
       ctx.strokeStyle = stop((A.x + B.x) / 2, (A.y + B.y) / 2);
       ctx.beginPath();
       ctx.moveTo(A.x, A.y);
@@ -319,7 +319,9 @@ export default class NetworkField extends DesignSystemElement {
     }
     this.#nodes.forEach((node, i) => {
       const P = placed[i];
-      const lit = P.near * 0.6 + P.signal * 0.8;
+      // Only a wave lights a node. The pointer moves the field and does not colour it: lit as well, the
+      // part under the hand drew more attention than anything behind a page should.
+      const lit = P.signal * 0.8;
       ctx.globalAlpha = Math.min(1, 0.33 + lit);
       ctx.fillStyle = stop(P.x, P.y);
       ctx.beginPath();
