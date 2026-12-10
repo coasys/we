@@ -242,7 +242,7 @@ describe('moduleRegistry — registration', () => {
       call: {
         available: () => true,
         session,
-        roomRefusal: () => 'bad-room-key',
+        roomRefusal: () => 'sfu-unreachable',
         config: async () => ({}),
         setConfig: async () => true,
         configurable: () => true,
@@ -250,7 +250,7 @@ describe('moduleRegistry — registration', () => {
     });
     try {
       expect(call.available()).toBe(true);
-      expect(call.roomRefusal(new Error('refused'))).toBe('bad-room-key');
+      expect(call.roomRefusal(new Error('refused'))).toBe('sfu-unreachable');
       await call.session('room');
       expect(session).toHaveBeenCalledWith('room', undefined);
       expect(call.configurable()).toBe(true);

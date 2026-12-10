@@ -44,4 +44,5 @@ export { modelEditorMount } from './ModelEditorModals.ts';
 export { safeModeBanner } from './SafeModeBanner.schema';
 export { spaceGate, spaceGateInitialize, spaceGateJoin } from './spaceGate';
 export { screenSourcePrompt } from './ScreenSourcePrompt.schema.ts';
+export { callSettingsSection } from './spaces/SpaceSettings.ts';
 export { spaceSettingsPanel } from './spaces/SpaceSettingsPanel.schema';

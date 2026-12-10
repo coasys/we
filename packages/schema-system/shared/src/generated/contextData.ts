@@ -4319,7 +4319,7 @@ export const contextData: ContextData = {
         {
           name: 'callConfig',
           kind: 'state',
-          doc: "This space's call policy — { mode, maxMeshParticipants } — as its creator stored it in the neighbourhood.",
+          doc: "This space's call policy — { mode, maxMeshParticipants, service? } — as its creator stored it in the neighbourhood.",
         },
         { name: 'callConfigSaving', kind: 'state', doc: 'Whether a call config write is in flight.' },
         {
@@ -4333,6 +4333,18 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: "The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.",
         },
+        {
+          name: 'callRelay',
+          kind: 'state',
+          doc: "Which relay this space's calls use: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address).",
+        },
+        { name: 'callRelayError', kind: 'state', doc: 'Why the typed relay address was not stored, or null.' },
+        {
+          name: 'callRelayOptions',
+          kind: 'state',
+          doc: "The relay choices as picker options. This executor's relay is offered only when others can reach it.",
+        },
+        { name: 'callRelayUrl', kind: 'state', doc: "The address of the space's relay, or empty." },
         {
           name: 'callSpace',
           kind: 'state',
@@ -4349,6 +4361,7 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: 'Whether a call could be started here — false in a personal space, which has nobody to call.',
         },
+        { name: 'chooseCallRelay', kind: 'action', doc: "Choose which relay this space's calls use." },
         { name: 'closeDeviceSettings', kind: 'action', doc: 'Close the camera and microphone chooser.', ambient: true },
         {
           name: 'continueCall',
@@ -4477,6 +4490,7 @@ export const contextData: ContextData = {
           ambient: true,
         },
         { name: 'setCallConfigField', kind: 'action', doc: 'Write one field of the call config.' },
+        { name: 'setCallRelayUrl', kind: 'action', doc: "Store another host's address as this space's relay." },
         {
           name: 'setDevice',
           kind: 'action',

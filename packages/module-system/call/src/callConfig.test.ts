@@ -12,7 +12,7 @@
 import { type CallKernel, markAction, markState } from '@we/module-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type CallConfigState, createCallStore } from './store';
+import { type CallConfigState, createCallStore, RELAY_URL_INVALID } from './store';
 
 const baseDeps = { state: markState, action: markAction, selfIds: () => [], kernels: {} } as const;
 
@@ -288,5 +288,114 @@ describe('call config — store integration', () => {
 
     await store.setQualityPreference('medium');
     expect(store.qualityPreference()).toBe('medium');
+  });
+});
+
+describe('call config — the relay choice', () => {
+  const MINE = 'wss://mine.example.org';
+  const OTHER = 'wss://other.example.org';
+
+  /** A store over a space whose executor answers `read`, once it has loaded. */
+  async function loaded(read: Record<string, unknown>, accepts = true) {
+    const { effect, flush } = createEffectRunner();
+    const setConfig = vi.fn().mockResolvedValue(accepts);
+    const store = createCallStore({
+      ...baseDeps,
+      signal,
+      effect,
+      dataset: () => ({ id: 'test' }) as never,
+      datasetUri: () => 'neighbourhood://test',
+      ...withCall({ config: async () => read, setConfig, configurable: () => true }),
+    });
+    flush();
+    await vi.waitFor(() => expect(store.callConfig().mode).toBe(read.mode));
+    const written = () => setConfig.mock.calls.map(([config]) => config);
+    const offered = () => store.callRelayOptions().map((option) => option.value);
+    return { store, written, offered };
+  }
+
+  it.each([
+    ['no service', {}, 'first', ''],
+    ['this executor’s relay', { service: MINE }, 'mine', MINE],
+    ['another host', { service: OTHER }, 'other', OTHER],
+  ])('reads a policy with %s', async (_name, service, choice, url) => {
+    const { store } = await loaded({ ...SFU_CONFIG, executorService: MINE, ...service });
+
+    expect(store.callRelay()).toBe(choice);
+    expect(store.callRelayUrl()).toBe(url);
+    expect(store.callConfig()).toEqual({ ...SFU_CONFIG, ...service });
+  });
+
+  it('offers this executor’s relay only when others can reach it', async () => {
+    const reachable = await loaded({ ...SFU_CONFIG, executorService: MINE });
+    expect(reachable.offered()).toEqual(['first', 'mine', 'other']);
+
+    const local = await loaded({ ...SFU_CONFIG });
+    expect(local.offered()).toEqual(['first', 'other']);
+  });
+
+  it('writes this executor’s relay, and takes the service out for “first to join”', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG, executorService: MINE });
+
+    await store.chooseCallRelay('mine');
+    expect(store.callRelay()).toBe('mine');
+    await store.chooseCallRelay('first');
+    expect(store.callRelay()).toBe('first');
+
+    expect(written()).toEqual([{ ...SFU_CONFIG, service: MINE }, SFU_CONFIG]);
+  });
+
+  it('writes another host once its address is given, and nothing before', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG, executorService: MINE });
+
+    await store.chooseCallRelay('other');
+    expect(store.callRelay()).toBe('other');
+    expect(written()).toEqual([]);
+
+    await store.setCallRelayUrl(`  ${OTHER} `);
+    expect(written()).toEqual([{ ...SFU_CONFIG, service: OTHER }]);
+    expect(store.callRelay()).toBe('other');
+    expect(store.callRelayError()).toBeNull();
+  });
+
+  it.each(['https://relay.example.org', 'relay.example.org', 'wss://', 'ws relay'])(
+    'refuses the address %s',
+    async (address) => {
+      const { store, written } = await loaded({ ...SFU_CONFIG });
+      await store.chooseCallRelay('other');
+
+      await store.setCallRelayUrl(address);
+
+      expect(store.callRelayError()).toBe(RELAY_URL_INVALID);
+      expect(written()).toEqual([]);
+    },
+  );
+
+  it('takes a ws address, and says nothing about an emptied field', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG });
+
+    await store.setCallRelayUrl('  ');
+    expect(store.callRelayError()).toBeNull();
+    await store.setCallRelayUrl('ws://192.0.2.7:8080/sfu');
+
+    expect(written()).toEqual([{ ...SFU_CONFIG, service: 'ws://192.0.2.7:8080/sfu' }]);
+  });
+
+  it('keeps the field open when the executor refuses the write', async () => {
+    const { store } = await loaded({ ...SFU_CONFIG }, false);
+    await store.chooseCallRelay('other');
+
+    await store.setCallRelayUrl(OTHER);
+
+    expect(store.callRelay()).toBe('other');
+    expect(store.callRelayUrl()).toBe('');
+  });
+
+  it('keeps the service when the switch between mesh and relay is written', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG, service: OTHER });
+
+    await store.setNewCallsUseSfu(false);
+
+    expect(written()).toEqual([{ ...SFU_CONFIG, mode: 'mesh', service: OTHER }]);
   });
 });

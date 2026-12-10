@@ -153,8 +153,13 @@ describe('createSession', () => {
 });
 
 describe('roomRefusal', () => {
-  it.each(['sfu-unreachable', 'unknown-room', 'bad-room-key'] as const)('reads %s off the executor error', (code) => {
-    expect(createAd4mCallPort().roomRefusal(new RpcError(409, 'refused', { code }))).toBe(code);
+  it('reads an unreachable room off the executor error', () => {
+    const error = new RpcError(409, 'refused', { code: 'sfu-unreachable' });
+    expect(createAd4mCallPort().roomRefusal(error)).toBe('sfu-unreachable');
+  });
+
+  it.each(['unknown-room', 'bad-room-key'])('knows no %s refusal, which no executor makes', (code) => {
+    expect(createAd4mCallPort().roomRefusal(new RpcError(409, 'refused', { code }))).toBeNull();
   });
 
   it('is null for any other error', () => {

@@ -33,11 +33,15 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - active — Whether this agent is in a call right now.
   - arrangement — The { columns, rows } the stage is currently laid out in.
   - audioDevice — The microphone this agent has chosen, or empty for whatever the system offers.
-  - callConfig — This space's call policy — { mode, maxMeshParticipants } — as its creator stored it in the neighbourhood.
+  - callConfig — This space's call policy — { mode, maxMeshParticipants, service? } — as its creator stored it in the neighbourhood.
   - callConfigSaving — Whether a call config write is in flight.
   - callConfigSupported — Whether the backend can read and write call configuration. False on executors without SFU support.
   - callId — The id of the call this agent is in, or null between calls.
   - callRecordId — The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.
+  - callRelay — Which relay this space's calls use: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address).
+  - callRelayError — Why the typed relay address was not stored, or null.
+  - callRelayOptions — The relay choices as picker options. This executor's relay is offered only when others can reach it.
+  - callRelayUrl — The address of the space's relay, or empty.
   - callSpace — The space the call is in as { uri, name, avatar } — name and avatar empty until the host knows them — or null between calls.
   - cameraOptions — The cameras as picker options, on the same terms as microphoneOptions.
   - cameras — The cameras this machine has, on the same terms as microphones.
@@ -66,6 +70,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - videoDevice — The camera this agent has chosen, or empty for whatever the system offers.
 - Actions (`{ "$invoke": "modules.call.<name>" }`):
   - attachAnchor — Make the running call about the record whose id is given, without rejoining it.
+  - chooseCallRelay — Choose which relay this space's calls use.
   - closeDeviceSettings — Close the camera and microphone chooser.
   - continueCall — Pick a past call back up by its record id, joining anyone already in it and writing no new record.
   - cycleQuality — Cycle through quality presets: high, medium, low.
@@ -83,6 +88,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - saveCallConfig — Replace the entire call config.
   - setArrangement — Report the { columns, rows } a stage grid settled on, so fit-to-content can solve for it.
   - setCallConfigField — Write one field of the call config.
+  - setCallRelayUrl — Store another host's address as this space's relay.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
   - setQualityPreference — Set the SFU quality layer preference.

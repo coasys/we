@@ -46,10 +46,8 @@ export interface CallRoom {
  * Why the backend refused a session's room.
  *
  * - `sfu-unreachable`: this executor cannot reach the service that holds the room.
- * - `unknown-room`: the service does not hold the room any more.
- * - `bad-room-key`: the key is not the room's.
  */
-export type CallRoomRefusal = 'sfu-unreachable' | 'unknown-room' | 'bad-room-key';
+export type CallRoomRefusal = 'sfu-unreachable';
 
 /** What a call asks of a session beyond its id. */
 export interface CallSessionOptions {

@@ -8,6 +8,7 @@
 import { resolveParts } from '@shared/registries/moduleParts';
 import { callModule } from '@we/module-call';
 import { feedView } from '@we/module-feed';
+import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
 import {
   cardShell,
@@ -34,6 +35,7 @@ import {
 import {
   bootScreen,
   bundlePrompt,
+  callSettingsSection,
   createSpaceModal,
   landingPageTemplate,
   safeModeBanner,
@@ -51,13 +53,13 @@ import {
   themeSides,
   withThemeSide,
 } from '@we/themes/presets';
-import { createSignal } from 'solid-js';
+import { createEffect, createRoot, createSignal } from 'solid-js';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
-import { ROOM_REFUSED } from '../../../module-system/call/src/store.ts';
+import { createCallStore, ROOM_UNREACHABLE } from '../../../module-system/call/src/store.ts';
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
@@ -2703,6 +2705,70 @@ const coasysFlowsPage = (): Scenario => {
 };
 
 /**
+ * The call policy section of a space's settings, from the shell's own schema, over the call module's
+ * own store: a space whose executor has a relay others can reach. What the section writes lands on
+ * `window.__written`.
+ */
+const callPolicyEditor = (): Scenario => {
+  const written: unknown[] = ((globalThis as { __written?: unknown[] }).__written = []);
+  const store = createRoot(() =>
+    createCallStore({
+      signal: <T>(initial: T) => {
+        const [get, set] = createSignal(initial);
+        return [get, (next: T) => void set(() => next)];
+      },
+      effect: (run: () => void) => createEffect(run),
+      state: markState,
+      action: markAction,
+      selfIds: () => [],
+      dataset: () => ({ id: 'space-1' }),
+      datasetUri: () => 'neighbourhood://space-1',
+      kernels: {
+        call: {
+          available: () => false,
+          session: () => Promise.reject(new Error('no session in this scenario')),
+          roomRefusal: () => null,
+          config: async () => ({
+            mode: 'designated',
+            maxMeshParticipants: 6,
+            executorService: 'wss://relay.example.org',
+          }),
+          setConfig: async (config: unknown) => (written.push(config), true),
+          configurable: () => true,
+        },
+      },
+    }),
+  );
+  const call: Record<string, unknown> = {
+    chooseCallRelay: store.chooseCallRelay,
+    setCallRelayUrl: store.setCallRelayUrl,
+    setNewCallsUseSfu: store.setNewCallsUseSfu,
+  };
+  for (const name of [
+    'callConfigSupported',
+    'callConfigSaving',
+    'newCallsUseSfu',
+    'callRelay',
+    'callRelayOptions',
+    'callRelayUrl',
+    'callRelayError',
+  ] as const) {
+    Object.defineProperty(call, name, { enumerable: true, get: () => store[name]() });
+  }
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '640px', bg: 'chrome', p: '400' },
+      children: [
+        { type: '$each', props: { items: [{ canAdminister: true }], as: 'space' }, children: [callSettingsSection] },
+      ],
+    },
+    tables: {},
+    stores: { modules: { call } },
+  };
+};
+
+/**
  * A call's settings, open, on the SFU. With `refused`, the relay refused this agent's join: the
  * message shows beside the switch to mesh. Without it, the popover as before the refusal existed.
  */
@@ -2740,7 +2806,7 @@ const callSettingsRefusal = (refused: boolean): Scenario => {
           switchingTopology: false,
           topology: 'sfu',
           topologySwitchedBy: null,
-          roomRefusal: refused ? ROOM_REFUSED['bad-room-key'] : null,
+          roomRefusal: refused ? ROOM_UNREACHABLE : null,
           qualityPreference: 'high',
           connectionInfo: { meshLimitReached: false },
           openDeviceSettings: () => {},
@@ -3890,6 +3956,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'call:settings': () => callSettingsRefusal(false),
   'call:settings-refused': () => callSettingsRefusal(true),
+  'call:policy-editor': callPolicyEditor,
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': coasysFlowsPage,
   'coasys:spec-map': coasysSpecMap,
