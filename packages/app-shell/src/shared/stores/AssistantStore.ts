@@ -516,6 +516,11 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     const converse = untrack(deps.converse);
     const me = untrack(deps.me);
     if (!ds || !converse || !me) throw new Error('The assistant needs a space, a model and somebody signed in.');
+    /*
+      Asking is choosing it open. Opened by a new space rather than by the person, it was open only
+      while the space was new, so the first change it made closed it instead of moving it aside.
+    */
+    if (untrack(chosen)[ds.id] === undefined && untrack(open)) setChosen({ ...untrack(chosen), [ds.id]: true });
     const dataset = ds.handle;
 
     const earlier = (await conversationMessages(dataset, ref.id)).filter((m) => m.text).slice(-HISTORY);
