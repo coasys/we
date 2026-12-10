@@ -13,7 +13,7 @@ const ORIGIN = 'https://executor.example.test';
 
 const store = new Map<string, string>();
 
-/** What the origin answers on `/health`. */
+/** What the origin answers on `/api/v1/health`. */
 function answering(body: string, status = 200) {
   vi.stubGlobal(
     'fetch',

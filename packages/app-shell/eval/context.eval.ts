@@ -1,7 +1,7 @@
 /**
  * The context eval: every case, under every context strategy, against every model asked for.
  *
- * Runs the editor's own request loop (`runEditSession`) against a live node's `/v1/chat/completions`,
+ * Runs the editor's own request loop (`runEditSession`) against a live executor's `/api/v1/openai/v1/chat/completions`,
  * so what it measures is what the editor does. Not part of `pnpm test` — it needs a running
  * executor with models, and it spends tokens. See `eval/README.md` for how to run it.
  *
@@ -107,13 +107,13 @@ function reportProgress(record: EvalRecord): void {
 }
 
 beforeAll(async () => {
-  const response = await fetch(`${url.replace(/\/+$/, '')}/v1/models`, {
+  const response = await fetch(`${url.replace(/\/+$/, '')}/api/v1/openai/v1/models`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   }).catch((err: unknown) => {
     throw new Error(`Cannot reach a node at ${url} (${String(err)}). Set WE_EVAL_URL, or start the executor.`);
   });
   if (!response.ok) {
-    throw new Error(`The node at ${url} refused /v1/models (${response.status}). Set WE_EVAL_TOKEN.`);
+    throw new Error(`The executor at ${url} refused /api/v1/openai/v1/models (${response.status}). Set WE_EVAL_TOKEN.`);
   }
 });
 

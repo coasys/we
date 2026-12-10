@@ -3,7 +3,7 @@
 //
 // `init --data-path <dir>` writes the marker the app looks for and exits 0. `run` reads
 // `<data>/fake-executor.plan.json`: `steps[n - 1]` is what the n-th start does — a number exits with
-// that code at once; `"serve"` (the default past the plan) answers GET /health on `--port` with 200
+// that code at once; `"serve"` (the default past the plan) answers GET /api/v1/health on `--port` with 200
 // `{"status":"ok"}` as the executor does (anything else is 404), exits 0
 // when its stdin closes (`--watch-stdin true`) or on SIGTERM, and with `{ "serve": true, "thenExit":
 // <code>, "afterMs": <ms> }` exits that code once up. Every start, ready and exit is a line in
@@ -67,7 +67,7 @@ if (typeof step === 'number') {
 
 const serve = () => {
   const server = http.createServer((req, res) => {
-    if (req.method === 'GET' && req.url === '/health') {
+    if (req.method === 'GET' && req.url === '/api/v1/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end('{"status":"ok"}');
       return;

@@ -1,5 +1,5 @@
 /**
- * A conversation, as the executor's `/v1/chat/completions` reads and answers it.
+ * A conversation, as the executor's `/api/v1/openai/v1/chat/completions` reads and answers it.
  *
  * The executor speaks the OpenAI chat shape on that surface whatever model sits behind it, and
  * translates to the provider's own format itself — native tool calls for a model whose provider

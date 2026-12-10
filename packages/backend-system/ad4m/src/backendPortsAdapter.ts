@@ -170,7 +170,7 @@ export function createAd4mProfileDirectory(backendClient: unknown): ProfileDirec
  * How to reach the executor over plain HTTP, for the surfaces its RPC client does not cover.
  *
  * `Ad4mClient` keeps its base URL and token private, and a tool-calling conversation goes through
- * `/v1/chat/completions` rather than an RPC. So the connector — which chose both — hands them over.
+ * `/api/v1/openai/v1/chat/completions` rather than an RPC. So the connector — which chose both — hands them over.
  */
 export interface Ad4mConnectionOptions {
   connection?: () => Ad4mHttpConnection | null;

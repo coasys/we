@@ -84,7 +84,7 @@ Which one, first match wins:
    no session of its own.
 2. An executor this browser holds a session for (`ad4m-connect`'s stored token and address).
 3. The page's own origin, where an executor serves the page (its `--ui-dir` setting). The page asks
-   `GET /health` for `{"status":"ok"}` and passes its origin to `ad4m-connect` as `remoteUrl`. With no
+   `GET /api/v1/health` for `{"status":"ok"}` and passes its origin to `ad4m-connect` as `remoteUrl`. With no
    session, or one the executor refuses (after a restart, say), a multi-user executor opens on its
    sign-up and sign-in form, with no address to type. WE's own "Where to keep your spaces" screen is
    skipped.

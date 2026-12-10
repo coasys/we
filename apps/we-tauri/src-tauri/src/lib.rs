@@ -193,7 +193,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     move_former_webview_data(&app.config().identifier);
 
-    // Find a free port for the executor's API (WebSocket RPC at /api/v1/ws, and /health)
+    // Find a free port for the executor's API (WebSocket RPC at /api/v1/ws, and /api/v1/health)
     let executor_port = find_port(12000, 13000).expect("Failed to find free port");
 
     // Generate a credential token
@@ -328,7 +328,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             admin_credential: Some(Secret::new(req_credential.clone())),
             app_data_path: Some(app_data_path.to_str().unwrap().to_string()),
             // `port` is the executor's API port — its WebSocket RPC at `/api/v1/ws` and
-            // `GET /health` — the same one the electron host passes as `--port`. It was
+            // `GET /api/v1/health` — the same one the electron host passes as `--port`. It was
             // `gql_port` in an older Ad4mConfig, from when that API was GraphQL.
             port: Some(executor_port),
             run_dapp_server: Some(false), // Disabled - we serve the app ourselves

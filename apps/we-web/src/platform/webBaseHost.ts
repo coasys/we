@@ -50,12 +50,12 @@ export interface ReachDeps {
 }
 
 /**
- * Whether anything answers at `base`, by the address AD4M Connect checks (`/health`). An opaque
+ * Whether anything answers at `base`, by the address AD4M Connect checks (`/api/v1/health`). An opaque
  * answer is still an answer: whether it is a working executor is AD4M Connect's to say, with its
  * own words; only "nothing answered" is the base app's.
  */
 export async function answers(base: string, ms: number = REACH_MS): Promise<void> {
-  await fetch(`${base}/health`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(ms) });
+  await fetch(`${base}/api/v1/health`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(ms) });
 }
 
 /**

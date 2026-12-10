@@ -18,7 +18,7 @@
  *
  * ## Ready
  *
- * The executor is ready when `GET /health` on its port answers 200 `{"status":"ok"}`
+ * The executor is ready when `GET /api/v1/health` on its port answers 200 `{"status":"ok"}`
  * ({@link waitForExecutorReady}). It has no GraphQL: its API is the WebSocket RPC at `/api/v1/ws`.
  *
  * ## How
@@ -90,7 +90,7 @@ export function custodyCredentialLine(custodyCredential, adminCredential) {
 /** How long a start waits for the executor to answer ready, and how long one probe of it may take. */
 const READY_TIMEOUT_MS = 60_000;
 const PROBE_TIMEOUT_MS = 2_000;
-/** The most of a `/health` body read: the executor's is `{"status":"ok"}`. */
+/** The most of an `/api/v1/health` body read: the executor's is `{"status":"ok"}`. */
 const HEALTH_BODY_MAX = 4_096;
 
 /**
@@ -122,7 +122,7 @@ export async function waitUntilReady(
 }
 
 /**
- * Whether the executor on `port` says it is up: `GET /health` answering 200 with `{"status":"ok"}`,
+ * Whether the executor on `port` says it is up: `GET /api/v1/health` answering 200 with `{"status":"ok"}`,
  * which it serves once its API is listening (the WebSocket RPC at `/api/v1/ws` is on the same port).
  *
  * Only that answer counts. The check this replaced took any HTTP response as ready, so a 404 — from
@@ -141,7 +141,7 @@ export function executorHealthy(port, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
       req.destroy();
       resolve(ready);
     };
-    const req = http.get({ hostname: '127.0.0.1', port, path: '/health' }, (res) => {
+    const req = http.get({ hostname: '127.0.0.1', port, path: '/api/v1/health' }, (res) => {
       if (res.statusCode !== 200) {
         settle(false);
         return;

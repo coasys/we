@@ -16,7 +16,7 @@ const PROBE_MS = 5_000;
 export async function ownExecutor(): Promise<string | null> {
   const origin = globalThis.window?.location.origin;
   if (!origin?.startsWith('http') || isEmbedded()) return null;
-  // `GET /health` answering `{"status":"ok"}`. A static host answers its index page or a 404.
+  // `GET /api/v1/health` answering `{"status":"ok"}`. A static host answers its index page or a 404.
   return checkConnection(origin, PROBE_MS).then(
     () => origin,
     () => null,

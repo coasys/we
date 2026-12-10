@@ -464,15 +464,15 @@ describe('executorHealthy', () => {
     return port;
   };
 
-  it('is true for GET /health answering 200 {"status":"ok"}, as the executor does', async () => {
+  it('is true for GET /api/v1/health answering 200 {"status":"ok"}, as the executor does', async () => {
     const seen = [];
     const port = await up((req, res) => {
       seen.push(`${req.method} ${req.url}`);
-      if (req.method === 'GET' && req.url === '/health') reply(200, '{"status":"ok"}')(req, res);
+      if (req.method === 'GET' && req.url === '/api/v1/health') reply(200, '{"status":"ok"}')(req, res);
       else reply(404, 'not found', 'text/plain')(req, res);
     });
     expect(await executorHealthy(port)).toBe(true);
-    expect(seen).toEqual(['GET /health']);
+    expect(seen).toEqual(['GET /api/v1/health']);
   });
 
   // Any answer once counted, so an unrelated server on the port — or the executor, which has no
@@ -524,7 +524,7 @@ describe('waitForExecutorReady', () => {
     for (const s of servers.splice(0)) s.close();
   });
 
-  it('resolves once /health answers ok', async () => {
+  it('resolves once /api/v1/health answers ok', async () => {
     const { server, port } = await serve(reply(200, '{"status":"ok"}'));
     servers.push(server);
     await expect(waitForExecutorReady(port, quick())).resolves.toBeUndefined();

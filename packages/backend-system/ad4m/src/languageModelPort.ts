@@ -155,7 +155,7 @@ function messageOf(err: unknown): string {
  * A conversation turn through the executor's OpenAI-compatible surface.
  *
  * Not through a task, because a task is one system prompt and one input: a tool-calling
- * conversation is a list of turns the caller keeps, which is exactly what `/v1/chat/completions`
+ * conversation is a list of turns the caller keeps, which is exactly what `/api/v1/openai/v1/chat/completions`
  * takes. `"default"` resolves to the default LLM, as it does for the task above.
  *
  * Tools go to the executor as data. Whether they reach the model that way is the executor's call —
@@ -176,7 +176,7 @@ async function converse(
   const timeout = setTimeout(abort, limit);
 
   try {
-    const response = await fetch(`${target.url.replace(/\/+$/, '')}/v1/chat/completions`, {
+    const response = await fetch(`${target.url.replace(/\/+$/, '')}/api/v1/openai/v1/chat/completions`, {
       method: 'POST',
       signal: controller.signal,
       headers: {
