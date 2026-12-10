@@ -1325,7 +1325,7 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
  * because Vocabulary is enormous, which is most of why these are tabs at all. Status is last: it is
  * for finding out why a space does not sync, not for setting it up.
  *
- * The Status section holds the store's watch for as long as it is drawn (`statusWatch`). It is not
+ * The Status section holds the store's watch for as long as it is mounted (`statusWatch`). It is not
  * one of the sections a control elsewhere can open the panel at.
  */
 const TABS = [
@@ -1340,9 +1340,10 @@ const TABS = [
 ];
 
 /**
- * The space's status is read while this is drawn, so it goes in the Status section: whatever puts
- * that on screen or takes it away — a tab, the phone's list, a window crossing the breakpoint — the
- * reading follows.
+ * Holds the watch on the space's status while this is mounted, so it goes in the Status section:
+ * whatever mounts or disposes that — a tab, the phone's list, a window crossing the breakpoint — the
+ * hold follows. Whether the held space is read also takes the panel being in sight, which the store
+ * answers for itself.
  */
 const statusWatch: SchemaNode = {
   type: 'WhileDrawn',

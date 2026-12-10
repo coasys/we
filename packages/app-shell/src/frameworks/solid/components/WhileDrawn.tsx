@@ -1,7 +1,11 @@
 /**
- * Runs one handler as it is drawn and another as it goes, and draws nothing: how a schema holds
- * something open (a store's watch) for exactly as long as a part of it is on screen, whatever took it
- * away — a press, a breakpoint, a closing panel.
+ * Runs one handler as it is mounted and another as it is disposed, and draws nothing: how a schema
+ * holds something open (a store's watch) for as long as a part of it exists, whatever takes it away —
+ * a press, a breakpoint, a closing panel.
+ *
+ * Mounted is not visible. A folded or covered panel keeps its content mounted, so nothing here runs
+ * as it goes out of sight; whoever works only for somebody looking has to check that separately (see
+ * "Hidden is not unmounted" in `docs/architecture/chrome-and-panels.md`).
  *
  * Only in the chrome registry. Its handlers run with nobody having pressed anything, so the actions
  * they name are `ambient` ones, and a template that is not WE's own has no way to place it.

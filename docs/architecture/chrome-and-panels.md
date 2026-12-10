@@ -74,6 +74,13 @@ Five ideas, each answered in one place:
   edge's lane, or in the page's flow at home in a template. Its titlebar, tabs, fold, menu and grips
   are the same in each, with what means nothing somewhere left out there (a section in the page has
   no resize grips, and does not fit, push the content aside or fill the window).
+- **Hidden is not unmounted.** A panel out of sight — folded to its titlebar, a back tab, in a lane
+  put away, under a full-screen panel, put away with every other panel or behind a shell overlay — is
+  still mounted: its scroll, its state and a call in it carry on. So its components are not disposed,
+  and mounting says nothing about whether anybody can see them. Work that is only worth doing for
+  somebody looking, such as polling, has to ask the layout store what is drawn as well
+  (`dockGeometry`: `hidden`, `collapsed`, `stowed`, `awayFaded`), as the space settings' Status
+  section does (`spaceStore`'s `settingsInSight`).
 - **A group** is one or more panels sharing a place — tabs when there are several, one showing, the
   rest hidden and still mounted. One component wherever a group is (`PanelGroup`): it arranges its
   members' frames, and the front one's frame names them all.

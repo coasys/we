@@ -9,9 +9,11 @@
  * and a read starts only once the one before it answered. A read lights its space only while that
  * space is read: once the reads stop, the light comes from the sync state again.
  *
- * Each Status section drawn holds a watch on its space and releases it as it goes, so what is read
- * follows what is on screen. The one read is the held space whose settings are open: a docked panel
- * and a Settings page can each hold one.
+ * Each Status section drawn holds a watch on its space and releases it as it goes. The one watched is
+ * the held space whose settings are open: a docked panel and a Settings page can each hold one.
+ * Drawn is not the same as seen — a docked panel that is folded, put away or covered stays mounted —
+ * so the watched space is read only while its settings are in sight. Out of sight, what was read
+ * stays for the section to show, and the reads carry on from there once it is back.
  */
 import type { DatasetLog, DatasetLogLevel, DatasetStatus } from '@we/backend-shared';
 import type { Accessor } from '@we/reactivity';
@@ -82,6 +84,8 @@ export interface SpaceStatusMembers {
 export interface SpaceStatusDeps extends SpaceContext {
   /** The space whose settings are open, in the panel or on the Settings page. Null when none are. */
   settingsOpenFor: () => string | null;
+  /** Whether what shows those settings can be seen, rather than only being mounted. */
+  settingsInSight: () => boolean;
   /** Whether the Settings view, where the spaces list is, is open. */
   settingsViewOpen: () => boolean;
 }
@@ -194,6 +198,9 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
     });
   };
 
+  /** The space read for its Status section: the watched one while its settings are in sight, or ''. */
+  const reading = memo(() => (watching() && deps.settingsInSight() ? watching() : ''));
+
   /** The space on screen, while Settings shows its light, when it syncs. */
   const onScreen = memo(() => {
     const current = datasetStore.currentDataset();
@@ -201,13 +208,14 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
   });
 
   effect(() => {
-    const id = watching() || onScreen();
-    const every = watching() ? STATUS_EVERY_MS : ON_SCREEN_STATUS_EVERY_MS;
+    const id = reading() || onScreen();
+    const every = reading() ? STATUS_EVERY_MS : ON_SCREEN_STATUS_EVERY_MS;
     const lifecycle = session.lifecycle();
-    // A read is current only while its space is read: one no longer read could light its space from
-    // changes long since sent. The read of the space still read stays, as the last one seen.
+    // The reads of the space still read, and of the watched one while it is out of sight, stay as the
+    // last ones seen. Any other goes.
     const prev = untrack(reads);
-    const kept = id && lifecycle?.status && prev[id] ? { [id]: prev[id] } : {};
+    const keep = lifecycle?.status ? [id, watching()] : [];
+    const kept = Object.fromEntries(Object.entries(prev).filter(([key]) => keep.includes(key)));
     if (Object.keys(prev).some((key) => !(key in kept))) setReads(kept);
     if (!id || !lifecycle?.status) return;
     poll(every, (live) => {
@@ -224,7 +232,7 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
   });
 
   effect(() => {
-    const id = watching();
+    const id = reading();
     const minLevel = level();
     const lifecycle = session.lifecycle();
     if (!id || !following() || !lifecycle?.languageLog) return;
@@ -261,7 +269,10 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
   const spaceSync = memo(() => {
     const out: Record<string, SpaceSync> = {};
     for (const ds of datasetStore.datasets()) {
-      const status = reads()[ds.id]?.status;
+      // A read lights its space only while that space is read: one kept for a section out of sight
+      // could light it from changes long since sent.
+      const stale = ds.id === watching() && ds.id !== reading() && ds.id !== onScreen();
+      const status = stale ? undefined : reads()[ds.id]?.status;
       const state = ds.syncState ?? status?.state;
       const light = syncLight(state, status);
       if (state && light) out[ds.id] = { light, label: syncStateLabel(state, light) };

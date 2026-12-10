@@ -22,6 +22,7 @@ import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { ModuleSurface } from '../registries/moduleRegistry';
+import { SPACE_SETTINGS_DOCK_ID } from '../registries/shellDocks';
 import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
@@ -105,7 +106,7 @@ export interface SpaceStore {
   spaceLog: Accessor<SpaceLogView>;
   /**
    * Hold a watch on space `id` for a Status section now drawn. `spaceStatus` and `spaceLog` are of
-   * the held space whose settings are open.
+   * the held space whose settings are open, and are read only while those settings are in sight.
    */
   watchSpaceStatus: (id: string) => void;
   /** Release one watch on `id`, as its Status section goes. */
@@ -722,6 +723,14 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     settingsOpenFor: () =>
       spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()) ??
       (shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null),
+    // The page is in sight while it is the view on screen. The docked panel stays mounted while it is
+    // folded, put away, behind another tab or under an overlay, so it is asked what is drawn of it.
+    settingsInSight: () => {
+      if (spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath())) return true;
+      const panel = deps.layoutStore.dockGeometry()[SPACE_SETTINGS_DOCK_ID];
+      if (shellStore.activeView() || !panel?.edge) return false;
+      return !panel.hidden && !panel.collapsed && !panel.stowed && !panel.awayFaded;
+    },
     settingsViewOpen: () => shellStore.activeView() === 'settings',
   });
 

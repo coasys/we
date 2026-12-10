@@ -296,6 +296,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
           ...h.ctx,
           sessionStore: { ...h.ctx.sessionStore, lifecycle: () => lifecycle },
           settingsOpenFor: settingsFor,
+          settingsInSight: () => true,
           settingsViewOpen: viewOpen,
         }).members;
       }),
