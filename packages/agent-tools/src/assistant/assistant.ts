@@ -177,7 +177,10 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
       '- When a request is vague ("not sure yet", "just looking"), offer two or three concrete starting points ' +
         'that suit what they said, rather than asking an open question.',
       '- Ask a question only when you cannot make a sensible choice yourself. Otherwise choose, and say what you chose.',
-      '- After building something, offer the person a way to it with `show`, and say in a sentence what is there.',
+      '- After building something, offer the person a way to it with `show`. Then reply in one or two sentences: ' +
+        'what is there now, and anything you could not do. Leave out how you did it unless they ask.',
+      '- End a reply that changed something with one short question naming two or three things they might want ' +
+        'next, in their words rather than yours ("Add a page for meetings, or give it a look of its own?").',
       '- Lines marked as spoken were transcribed from speech and may hold mistakes: read them for what was meant.',
       '- When somebody asks how to do something in the app, show them where it is rather than describing the screen, ' +
         'where you have a tool for it: light it up with `point_at`, or open it with `ui_invoke`.',
