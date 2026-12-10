@@ -1,4 +1,5 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { BRAND_NAME } from '@we/template-kit';
 
 import forBuilders from '../assets/CTAv1/ForBuilders.jpg';
 import forCommunities from '../assets/CTAv1/ForCommunitiesLarge.jpg';
@@ -84,6 +85,26 @@ const FLIP_CARDS = [
     },
   },
 ];
+
+/**
+ * The headline's size: 52px wherever there is room, and smaller with the window below that, so its
+ * longest word fits on a line.
+ *
+ * At a fixed 52px, "infrastructure" (6.2 to 6.5 of its own em wide in bold, by font) is ~330px, and a
+ * phone held upright has 284px for the line beside the 80px rail, inside the page's padding and the
+ * heading's own; so the browser broke it inside the word: "infrastruct / ure", and "cooperativ" cut
+ * at the frame's edge. The middle term is that room shared out over 7em, a margin for whichever font
+ * draws it, measured two ways with the smaller taken:
+ *
+ * - the window: `100vw - 128px` of room, so `14vw - 18px` — 40px at 412px, 32px at 360px, and 52px
+ *   from a window 500px wide, so a desktop is as it was;
+ * - the surface the page is drawn in (`cqi`, its inline size; the window's where there is none):
+ *   `100cqi - 48px` of room, so `14cqi - 7px`. A desktop window with a panel docked beside the page
+ *   leaves it less room than the window says, and this is what answers for that.
+ *
+ * 28px is the floor, where the word still fits a 320px window.
+ */
+const HEADLINE_SIZE = 'clamp(28px, min(14vw - 18px, 14cqi - 7px), 52px)';
 
 const CTA_CARDS = [
   {
@@ -507,7 +528,7 @@ const weAboutPage: SchemaNode = {
                 {
                   type: 'we-text',
                   props: {
-                    fontSize: '52px',
+                    fontSize: HEADLINE_SIZE,
                     // fontFamily: 'boldonse',
                     fontWeight: 'bold',
                     color: 'text',
@@ -524,7 +545,7 @@ const weAboutPage: SchemaNode = {
                         inline: true,
                         gradient: 'accent',
                         fontWeight: 'bold',
-                        fontSize: '52px',
+                        fontSize: HEADLINE_SIZE,
                       },
                       children: ['infrastructure'],
                     },
@@ -535,7 +556,7 @@ const weAboutPage: SchemaNode = {
                   type: 'we-text',
                   props: {
                     // fontFamily: 'boldonse',
-                    fontSize: '52px',
+                    fontSize: HEADLINE_SIZE,
                     fontWeight: 'bold',
                     color: 'text',
                     textAlign: 'center',
@@ -1505,7 +1526,7 @@ const weAboutPage: SchemaNode = {
               props: {
                 text: 'Back to WE',
                 variant: 'soft',
-                onClick: { $invoke: 'shellStore.closeShellView', args: [] },
+                onClick: { $invoke: 'shell.closeView', args: [] },
               },
             },
           ],
@@ -1516,7 +1537,7 @@ const weAboutPage: SchemaNode = {
 };
 
 /**
- * The About page of an app that brings its own brand (`templateStore.brand`): its mark, its name and
+ * The About page of an app that brings its own brand (`appearance.brand`): its mark, its name and
  * what it says about itself. WE's page is about WE, so a whitelabelled app gets its own here rather
  * than WE's marketing.
  */
@@ -1535,25 +1556,25 @@ const brandAboutPage: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'templateStore.brand.mark' },
+                condition: { $: 'appearance.brand.mark' },
                 then: {
                   type: 'we-image',
-                  props: { src: { $: 'templateStore.brand.mark' }, alt: '', width: '96px', height: '96px' },
+                  props: { src: { $: 'appearance.brand.mark' }, alt: '', width: '96px', height: '96px' },
                 },
               },
             },
             {
               type: 'we-text',
               props: { variant: 'heading-xl', tag: 'h1', textAlign: 'center' },
-              children: [{ $: 'templateStore.brand.name' }],
+              children: [{ $: BRAND_NAME }],
             },
           ],
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'templateStore.brand.about' },
-            then: { type: 'we-markdown', props: { content: { $: 'templateStore.brand.about' } } },
+            condition: { $: 'appearance.brand.about' },
+            then: { type: 'we-markdown', props: { content: { $: 'appearance.brand.about' } } },
           },
         },
       ],
@@ -1569,7 +1590,7 @@ export const landingPageTemplate: TemplateSchema = {
   children: [
     {
       type: '$if',
-      props: { condition: { $: 'templateStore.brand.active' }, then: brandAboutPage, else: weAboutPage },
+      props: { condition: { $: 'appearance.brand.active' }, then: brandAboutPage, else: weAboutPage },
     },
   ],
 };

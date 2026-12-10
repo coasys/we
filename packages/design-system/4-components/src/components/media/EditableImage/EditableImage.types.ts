@@ -1,4 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
+import type { FileToken } from '@we/design-utils';
 
 export interface EditableImageProps extends Partial<DesignSystemProps> {
   /** Current image source URL or data URI */
@@ -11,6 +12,12 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   placeholderIcon?: string;
   /** Callback when a new image is selected and cropped */
   onImageChange?: (file: File) => void;
+  /**
+   * The cropped image, held by the host: its token (`{ fileToken, name, type, size, preview }`), as
+   * a file control reports one. For a template keeping the picture in its own state, which holds
+   * plain data. Where no host answers, `onImageChange` gets the file instead.
+   */
+  onImageHeld?: (token: FileToken) => void;
   /**
    * Clear the current image. Omit it and no remove control appears — the component cannot clear
    * the image itself, since `src` is owned by whoever passes it.

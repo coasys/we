@@ -10,24 +10,26 @@ disagree ([Conventions](../README.md#conventions)).
 
 Every file is `{ "version": 1, "cases": [ … ] }`, with `version` the file's own format version.
 Every case carries `id`, unique in its file and stable (**case ids are append-only**: a case is
-never renamed or reused), and `note`, one line saying what it pins.
+never renamed or reused), and `note`, one line saying what it pins. A case whose rule no longer holds
+is retired rather than removed: it keeps its `id` and `note`, carries `retired`, saying why, and
+nothing else, and a runner skips it.
 
-| File                  | Family         | Input → output                                                                                     | Kind              |
-| --------------------- | -------------- | -------------------------------------------------------------------------------------------------- | ----------------- |
-| `expressions.json`    | expressions    | source and an environment → value, the printed form, or a syntax error                             | format            |
-| `functions.json`      | functions      | a function name and arguments → value                                                              | format            |
-| `paths.json`          | paths          | a path, the address on screen and the node's base → the address it leads to                        | format            |
-| `navigation.json`     | navigation     | a script of navigations and local-state writes → the address and history after each                | format            |
-| `query-compile.json`  | query-compile  | a `$query`, a where-object or a scope → its descriptor, its pruned form, or whether it is anchored | format            |
-| `render.json`         | render         | a template, data and a script of events → the drawn tree and the actions fired, after each         | format            |
-| `validate.json`       | validate       | a document → whether it is valid, and the path of each error                                       | format            |
-| `safety.json`         | safety         | a template, its grants and a script of events → the drawn tree, actions fired and confirmations    | host              |
-| `panels.json`         | panels         | panel declarations and an address → the panels present; a panel's three rungs → its placement      | host              |
-| `rdf.json`            | rdf            | a template → the triples it denotes through the [JSON-LD context](rdf.md), as canonical N-Quads    | format            |
-| `style.json`          | style          | design-system props and a theme → the style emitted and each token's value                         | core catalog      |
-| `tokens/<theme>.json` | tokens         | a theme → every token's computed value                                                             | core catalog      |
-| `host-functions.json` | host-functions | a host function and its options → value                                                            | WE's host catalog |
-| `query/query.json`    | query          | entity schemas, a dataset and a query → the rows it answers with; after writes, for a live case    | backend           |
+| File                     | Family            | Input → output                                                                                     | Kind              |
+| ------------------------ | ----------------- | -------------------------------------------------------------------------------------------------- | ----------------- |
+| `expressions.json`       | expressions       | source and an environment → value, the printed form, or a syntax error                             | format            |
+| `functions.json`         | functions         | a function name and arguments → value                                                              | format            |
+| `paths.json`             | paths             | a path, the address on screen and the node's base → the address it leads to                        | format            |
+| `navigation.json`        | navigation        | a script of navigations and local-state writes → the address and history after each                | format            |
+| `query-compile.json`     | query-compile     | a `$query`, a where-object or a scope → its descriptor, its pruned form, or whether it is anchored | format            |
+| `render.json`            | render            | a template, data and a script of events → the drawn tree and the actions fired, after each         | format            |
+| `validate.json`          | validate          | a document → whether it is valid, and the path of each error                                       | format            |
+| `safety.json`            | safety            | a template, its grants and a script of events → the drawn tree, actions fired and confirmations    | host              |
+| `panels.json`            | panels            | panel declarations and an address → the panels present; a panel's three rungs → its placement      | host              |
+| `rdf.json`               | rdf               | a template → the triples it denotes through the [JSON-LD context](rdf.md), as canonical N-Quads    | format            |
+| `style.json`             | style             | design-system props and a theme → the style emitted and each token's value                         | core catalog      |
+| `tokens/<theme>.json`    | tokens            | a theme → every token's computed value                                                             | core catalog      |
+| `function-catalogs.json` | function-catalogs | a catalog function and its options (and the clock or persons, where it reads them) → value         | function catalogs |
+| `query/query.json`       | query             | entity schemas, a dataset and a query → the rows it answers with; after writes, for a live case    | backend           |
 
 **Kind** says who runs a family. A `format` family is the format's own: every implementation of the
 class that runs it ([below](#which-families-a-class-runs)) passes it. A `host` family is the host
@@ -35,8 +37,9 @@ profile's: `safety` judges the grants, gestures and confirmations a host makes w
 and `panels` the panels a host resolves and places, so they run through a host's bag and its shell,
 not a renderer. **A renderer-only implementation MAY skip the host families**, and a renderer that
 passes every format family conforms as a renderer without them. A `core catalog` family is run by a
-host that provides the core catalog, `WE's host catalog` by one that provides WE's host functions,
-and `backend` by a backend.
+host that provides the core catalog, `function catalogs` by one that provides the
+[function catalogs](../host-functions/catalogs.md) (each case for the catalog it names), and `backend` by
+a backend.
 
 ### Values
 
@@ -96,7 +99,7 @@ the address, in a template whose root spans the first `root`
 each step against the host's navigation: `open { href }`, `navigate { to, options? }`,
 `link { to, base? }` (the address a link to `to` is drawn with, from a route `base.depth` segments
 deep or from the template's root, by the [renderer's rule](routing.md#relative-paths) over the
-navigation profile's members; the address does not move),
+navigation contract's members; the address does not move),
 `set_param { name, value, push? }`, `sync_param { name, value, initial, type, push?, persist? }`
 (a `$localState` write with `syncParam`), `local_read { name, persist?, initial, type }` (a field's
 value on mount), `back`, `forward`. After each, compare `{ href, pageIdentity, depth, index,
@@ -104,7 +107,7 @@ resolved? }`: the address as path, query and hash; the page's identity (its path
 value); the script's own history depth and position; and, for `local_read` and `link`, the value
 it read. The
 path and local-state rules these pin are the format's; the operations are the
-[navigation profile](../profiles/members.md#navigation)'s, which a host maps onto its own router.
+[navigation contract](../host-contracts/members.md#navigation)'s, which a host maps onto its own router.
 
 **query-compile.** `{ id, note, op, … }`: `op: "query"` resolves `query` to `descriptor` (entity,
 params, subscribe, dataset, include, when); `op: "where"` prunes `where` to `pruned`
@@ -113,7 +116,7 @@ is still `anchored`.
 
 **render.** See [below](#render).
 
-**validate.** `{ id, note, document, valid, errors }`. Judge `document` as a whole: a template (it
+**validate.** `{ id, note, document, modules?, baseline?, builtIn?, valid, errors }`. Judge `document` as a whole: a template (it
 has `meta`) or, without `meta`, a node on its own. `errors` lists each error as `{ at, message }`,
 where `at` is the path from the document's root as a list of segments (keys as text, list positions
 as numbers) — the position in the document as [expanded](nodes.md#shared-shapes-defs-and-ref), so a
@@ -121,7 +124,14 @@ mistake inside a shape is reported at every use. Compare `valid`, and the **set*
 (duplicates and order do not count); `message` is informative. Warnings are not recorded, since what
 a validator advises is its own, except in a case whose point is a warning the format asks for: such a
 case carries `warnings`, as `errors`, and a validator SHOULD warn at each of its paths (the
-`validate.scope.*-advice` cases). The cases name only the core catalog's vocabulary.
+`validate.scope.*-advice` cases). The cases name only the core catalog's vocabulary and the function
+catalogs. A case about a module's functions carries `modules`, `{ id, functions }[]`: modules the
+catalog is judged with, each lending the functions named. A case about a deployment holding a
+portable template to a recorded baseline ([Declaring](catalogs.md#declaring-what-a-template-requires))
+carries `baseline`, `{ "<store.member>": count }`: the host-only uses the template is allowed, where
+a use above it, a member it does not hold and a count below it are each an error. A case with
+`builtIn: true` judges `document` as one of the deployment's own space or view templates, which must
+write `meta.requires.contracts`.
 
 **safety.** A host family: a renderer-only implementation MAY skip it. A render case (below) with `grants`, the [capability groups](safety.md#capability-grants)
 the template is granted, and `confirm`, the person's answer to every confirmation the host asks
@@ -157,39 +167,37 @@ font stack) is the theme's own spelling and is not rounded. An implementation ro
 values the same way before comparing; where a value sits on a rounding boundary, the last place may
 differ by one.
 
-**host-functions.** `{ id, note, fn, options, result }`: WE's host functions, called with one
-options object. A host that provides WE's host catalog runs them; no other host has to.
+**function-catalogs.** `{ id, note, catalog, fn, options, now?, host?, result }`: a catalog's function,
+called with one options object. `now`, where a case carries it, is the instant the host's clock reads
+while the case is judged (an ISO 8601 moment, in UTC). `host`, where a case carries it, is what the
+host lends the function besides: `{ persons }` maps a key to the person it speaks for, and a key it
+does not name is its own person. Without it every key is its own person. A host runs the cases of the catalogs it
+provides; every function of every catalog has cases. A module's functions are tested with the
+module.
 
-**query.** The backend's family, in [`@we/backend-conformance`](../../../packages/backend-system/conformance/src/queryVectors.ts)
-rather than beside the others, and written by hand rather than recorded: it is the
-[query semantics](query.md) as cases. The file is `{ version, invoker, entities, dataset, cases }`:
-self-contained entity schemas, the records to write (each created with its id, then its to-many
-relations set), and the agent that writes them, put wherever a query names it. A case is
-`{ id, level, note, query, expect, pending?, then? }`. `level` is one of `core`, `traversal`,
-`aggregates`, `live`, `provenance`, and the id starts `query.<level>.`; `pending` names an open
-question the case records WE's answer to. Ask `query` as a host asks a template's (with every
-expression already a value) and compare with `expect`: `{ refused: true }`, `{ notAsked: true }`
-(a falsy `when`), `{ count, contains? }`, or `{ rows, ordered?, inOrder? }`, the rows by `id`, as a
-set unless `ordered`, each naming only the fields it checks (`null` for no value; a nested object
-for an included record; a nested list as a set unless its key is in `inOrder`). A live case opens
-the query, compares its first snapshot (flagged initial) with `expect`, makes the writes in
-`then.writes`, and compares the latest snapshot (not initial) with `then.expect`.
+**query.** The backend's family, specified in [Query: conformance](../query/conformance.md): the
+[query semantics](../query/README.md) as cases, written by hand. It lives in
+[`@we/backend-conformance`](../../../packages/backend-system/conformance/src/queryVectors.ts), not
+beside the others, because a backend runs it. Two of its cases (`query.core.when-*`) are a template
+host's: they pin `when`, which only a template's query has
+([Unresolved operands](query.md#unresolved-operands-and-when)).
 
 ## Render
 
-A case is `{ id, note, template, data?, actions?, gated?, params?, storage?, identities?, start?,
-steps?, expect }`:
+A case is `{ id, note, template, data?, actions?, gated?, params?, storage?, identities?, spaceGate?,
+start?, steps?, expect }`:
 
-| Key          | Value                                                                                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                         |
-| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                 |
-| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value. |
-| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                              |
-| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                |
-| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                               |
-| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                      |
-| `steps`      | The script, run in order.                                                                                                                                                                                          |
+| Key          | Value                                                                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                                                                            |
+| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                                                                    |
+| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value.                                                    |
+| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                                                                                 |
+| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                                                                   |
+| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                  |
+| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                         |
+| `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `spaceStore.spaceGate`. |
+| `steps`      | The script, run in order.                                                                                                                                                                                                                                             |
 
 Steps:
 
@@ -200,10 +208,10 @@ Steps:
 - `{ "op": "navigate", "to" }` — the router moves to `to`.
 - `{ "op": "data", "store", "member", "value" }` — a store member changes.
 
-`expect` holds one entry for the mount and one after each step: `{ tree, actions, params?, storage? }`.
-`actions` is the list of actions called during that step, in order, each `{ "call", "args" }`;
-`params` and `storage` are the URL parameters and stored entries after it, where the case reads
-them. Let every promise settle before reading an entry.
+`expect` holds one entry for the mount and one after each step: `{ tree, actions, params?, storage?,
+queries? }`. `actions` is the list of actions called during that step, in order, each `{ "call",
+"args" }`; `params` and `storage` are the URL parameters and stored entries after it, where the case
+reads them; `queries`, in a case with `spaceGate`, is how many queries the template asked during it. Let every promise settle before reading an entry.
 
 ### Render trees
 
@@ -248,7 +256,8 @@ is held to a case for every refusal the format names (each version refusal, the 
 or cyclic `$ref`, `$defs` off the root); the safety family to cases refused and allowed for grants,
 gestures and confirmation, with the renderer's element and URL refusals in `render`; the panels
 family to both questions and every rung; the query family to a case for every key, operator,
-combinator and option [the query semantics](query.md) list.
+combinator and option [the query spec](../query/README.md) lists, except those its conformance
+chapter names as planned.
 
 ## What the vectors do not yet carry
 
@@ -271,5 +280,5 @@ Pinned by: [`vectors.test.ts`](../../../packages/schema-system/conformance/tests
 in memory against the committed files),
 [`coverage.test.ts`](../../../packages/schema-system/conformance/tests/coverage.test.ts); the query
 family by [`queryVectors.test.ts`](../../../packages/backend-system/inmemory/tests/queryVectors.test.ts)
-(every case from the file alone, and its coverage of `query.md`) and every backend's conformance
+(every case from the file alone, and its coverage of the query spec) and every backend's conformance
 suite.

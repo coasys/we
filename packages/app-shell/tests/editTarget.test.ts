@@ -7,12 +7,13 @@
  *
  * A plain store test, run once under each reactivity port.
  */
+import type { EditTargetPort } from '@we/editor/session';
 import type { ReactivityPort } from '@we/reactivity';
 import { solidReactivity } from '@we/reactivity-solid';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createEditTarget, type EditTargetPort } from '../src/shared/stores/editTarget';
+import { createEditTarget } from '../src/shared/stores/editTarget';
 import { reactivityPorts } from './support/engines';
 
 let port: ReactivityPort = solidReactivity;
@@ -90,8 +91,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('edits and saves the section’s working copy, not the template on screen', async () => {
       const { edit, saved, updated, drafted } = setup(screen);
-      edit.enterSection('about-1', about);
-      expect(edit.target()).toMatchObject({ kind: 'section', id: 'about-1', name: 'About' });
+      edit.enterView('about-1', about);
+      expect(edit.target()).toMatchObject({ kind: 'view', id: 'about-1', name: 'About' });
       const draft = edit.template();
       expect(draft).not.toBe(about);
       expect(draft.meta?.name).toBe('About');
@@ -105,13 +106,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('has a history of its own', () => {
       const { edit } = setup(screen);
       const onScreen = edit.key();
-      edit.enterSection('about-1', about);
+      edit.enterView('about-1', about);
       expect(edit.key()).not.toBe(onScreen);
     });
 
     it('drops the working copy on the way out, and is the template on screen again', () => {
       const { edit, open } = setup(screen);
-      edit.enterSection('about-1', about);
+      edit.enterView('about-1', about);
       expect(open.size).toBe(1);
       edit.leave();
       expect(open.size).toBe(0);
@@ -121,8 +122,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('leaves one section for another, never holding two copies open', () => {
       const { edit, open } = setup(screen);
-      edit.enterSection('about-1', about);
-      edit.enterSection('cards-1', {
+      edit.enterView('about-1', about);
+      edit.enterView('cards-1', {
         ...about,
         id: 'cards-1',
         meta: { name: 'Cards', role: 'view' },

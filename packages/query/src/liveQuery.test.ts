@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
+import { combineLiveQueries, createLiveQuery, createLiveView, mapLiveQuery } from './liveQuery';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -52,6 +52,36 @@ describe('createLiveQuery', () => {
     src.set({ b: 2, a: 1 });
     await tick();
     expect(live.getSnapshot()).toBe(before);
+    live.dispose();
+  });
+
+  it('compares a result as JSON would write it, without writing it', async () => {
+    const row = { id: 'r', at: new Date(0) };
+    const src = source<unknown>({ rows: [row, row], gone: undefined, n: 1 });
+    const live = createLiveQuery(src);
+    await live.first;
+    const before = live.getSnapshot();
+    // A row shared by both answers, a row listed twice, a key holding nothing and a date written the same.
+    src.set({ n: 1, rows: [row, { id: 'r', at: new Date(0) }] });
+    await tick();
+    expect(live.getSnapshot()).toBe(before);
+    src.set({ n: 1, rows: [row, { id: 'r', at: new Date(1) }] });
+    await tick();
+    expect(live.getSnapshot()).not.toBe(before);
+    live.dispose();
+  });
+
+  it('follows a result changed in place and offered again', async () => {
+    const page = { results: [1] };
+    const src = source(page);
+    const live = createLiveQuery(src);
+    await live.first;
+    const fn = vi.fn();
+    live.subscribe(fn);
+    page.results.push(2);
+    src.set(page);
+    await tick();
+    expect(fn).toHaveBeenCalledTimes(2);
     live.dispose();
   });
 
@@ -252,6 +282,22 @@ describe('mapLiveQuery', () => {
       throw new Error('no');
     });
     await expect(mapped.first).rejects.toThrow('no');
+  });
+
+  it('recovers with a view that recovers: a failed open is not final for the mapped handle', async () => {
+    const view = createLiveView<number>(() => undefined);
+    const mapped = mapLiveQuery(view.live, (n) => n * 10);
+    const seen: { status: string; data?: number; initial: boolean }[] = [];
+    mapped.subscribe((s) => seen.push({ status: s.status, data: s.data, initial: s.initial }));
+
+    view.fail(new Error('not yet'));
+    await expect(mapped.first).rejects.toThrow('not yet');
+    view.offer(2);
+    await tick();
+    expect(seen).toEqual([
+      { status: 'error', data: undefined, initial: false },
+      { status: 'ready', data: 20, initial: false },
+    ]);
   });
 
   it('does not start a queued map once the mapped handle is disposed', async () => {

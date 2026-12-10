@@ -17,6 +17,64 @@ The WE web launcher:
 - **Platform Adapter** (`src/platform/webAdapter.ts`): Implements AD4M connection using `ad4m-connect`
 - **Build Tool**: Vite with SolidJS plugin
 
+## Before a session
+
+This page is what a browser opens, and what the phone app (`apps/we-mobile`) ships inside its WebView.
+It boots with **no backend**. Before anything is connected it draws the seed's app before a session
+(the bundle's `base` template, the Coasys cartridge's being
+`packages/templates/cartridges/src/coasys/base.ts`) against `baseStore` alone:
+
+- the first run, with three doors: make an identity, link this device to one, bring one back from the
+  12 words;
+- a phone joining an identity;
+- where to connect;
+- offline, with "Try again";
+- the identity's devices and security, read only.
+
+When a place is chosen, `BaseBoot` (`@we/app-shell/solid`) mounts WE's `App` in the same page with the
+connector for that place. A browser already holding an AD4M Connect session has chosen: it is resumed,
+not asked. No step of the base takes a secret; each one opens the host's own identity window. A guest
+link skips all of this and boots the guest connector. The design is in "Before a session" in
+[`apps-as-data.md`](../../docs/architecture/apps-as-data.md).
+
+Which app is drawn is chosen by the seed. `WE_SEED` names it, `we-seed.json` being the default:
+
+```bash
+pnpm build:coasys                    # everything, for seeds/coasys.seed.json, from the repository root
+pnpm dev:coasys                      # the dev server for that seed
+pnpm --filter @we/app-web acceptance # the built page in Chrome, with no executor (after build:coasys)
+```
+
+The acceptance test (`acceptance/base.acceptance.mjs`) serves `dist/` and acts as a person does: the
+phone's first run and its three doors, "Link to another device" leaving for the phone's identity page,
+"Skip for now" → where to connect → the hand-off, offline → "Try again" → back online, then the
+browser's connection choice → the hand-off, and a browser's stored session resumed. The phone's native
+`DeviceKey` plugin is the one stand-in. `WE_CHROME` names the Chrome to run (`/usr/bin/google-chrome`
+by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
+
+`scripts/seeded.mjs` runs a command for a seed unless `WE_SEED` names another. A seed other than the
+default writes its registries to `packages/app-shell/.seed-build/<name>/`, so it never overwrites the
+checked-in ones. `dist/` holds whichever seed was built last.
+
+### Hosts
+
+`src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the
+same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
+
+| File                                                        | Host                    | Identity                | Places                                                |
+| ----------------------------------------------------------- | ----------------------- | ----------------------- | ----------------------------------------------------- |
+| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                          |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the executor the phone's key logs in to, AD4M Connect |
+| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                       |
+| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron)   |
+
+**The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
+Picking a row records it with the shell (a server's address, or none for this computer), and resuming
+records nothing, so a server chosen in Settings survives the reload. A row picked offline is still
+recorded when it is handed off later. Every row has the one connector: it brings this computer's
+executor up, then signs in to the recorded server with this computer's device key. A server that will
+not let this computer in leaves the session on this computer, and Settings → Devices says why.
+
 ## How it Works
 
 Unlike the desktop apps which embed their own AD4M executor, the web app:

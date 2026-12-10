@@ -6,13 +6,21 @@
  * does to the page — its variables, its stylesheet — can be read back.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import type { ThemeLibraryPort } from '@we/editor/session';
 import { AGENT_DEFAULT, FOLLOW_SPACE, Theme } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
-import { createThemeStore, type ThemeStore } from '../src/shared/stores/ThemeStore';
+import { createAppearance } from '../src/shared/stores/appearance';
+import {
+  createThemeParts,
+  createThemeStore,
+  type ThemeStore,
+  type ThemeStoreDeps,
+} from '../src/shared/stores/ThemeStore';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
 import { appearanceOf } from './support/spaceAppearance';
@@ -62,34 +70,53 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
       },
     });
     let store!: ThemeStore;
+    let editing!: ThemeLibraryPort;
     disposers.push(
       reactivity.root(() => {
-        store = createThemeStore({
+        const toasts = {
+          info: (m: string) => told.push(m),
+          success: (m: string) => told.push(m),
+          warning: (m: string) => told.push(`warning: ${m}`),
+          error: (m: string) => told.push(`error: ${m}`),
+        };
+        const datasetStore = {
+          agentSettings: settings as never,
+          rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,
+          currentDataset: current as never,
+          marketplaceDataset: () => ({ id: 'market', name: 'market', handle: handles.market }) as never,
+          datasets: () => [{ id: 'space', name: 'Space', handle: handles.space }] as never,
+          async updateAgentSettings(updates) {
+            settingsWrites.push(updates as Record<string, unknown>);
+            setSettings(record({ ...(reactivity.untrack(settings) ?? {}), ...updates }));
+            return true;
+          },
+        } satisfies ThemeStoreDeps['datasetStore'];
+        const sessionStore = { me: () => ({ did: ME }) as never, ownDids: () => [ME], devTools: () => false };
+        // The appearance part both stores share, lent this test's spaces as `wireHost` lends the space store's.
+        const shared = createAppearance({ reactivity, datasetStore });
+        shared.provideSpaceAppearance(appearance);
+        ({ store, editing } = createThemeStore({
           predictions: testPredictions,
           reactivity,
           platform,
-          toasts: {
-            info: (m) => told.push(m),
-            success: (m) => told.push(m),
-            warning: (m) => told.push(`warning: ${m}`),
-            error: (m) => told.push(`error: ${m}`),
-          },
-          sessionStore: { me: () => ({ did: ME }) as never, devTools: () => false },
-          datasetStore: {
-            agentSettings: settings as never,
-            rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,
-            currentDataset: current as never,
-            marketplaceDataset: () => ({ id: 'market', name: 'market', handle: handles.market }) as never,
-            datasets: () => [{ id: 'space', name: 'Space', handle: handles.space }] as never,
-            async updateAgentSettings(updates) {
-              settingsWrites.push(updates as Record<string, unknown>);
-              setSettings(record({ ...(reactivity.untrack(settings) ?? {}), ...updates }));
-              return true;
+          toasts,
+          datasetStore,
+          parts: createThemeParts({
+            reactivity,
+            platform,
+            toasts,
+            sessionStore,
+            datasetStore,
+            safe: decideSafeMode(platform),
+          }),
+          appearance: shared,
+          templateStore: {
+            get currentTemplate() {
+              return onScreen() as never;
             },
           },
-        });
-        store.provideTemplates({ appTheme: () => undefined, onScreen });
-        store.provideSpaceAppearance(appearance);
+          appTheme: () => undefined,
+        }));
       }),
     );
     const settingsArrive = async (fields: Record<string, unknown> = { defaultThemeId: '' }) => {
@@ -101,7 +128,7 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
       setCurrent({ id: 'space', name: 'Space', handle: handles.space });
       await flush();
     }
-    return { store, setCurrent, appearance, setSpaceRecord, setOnScreen, settingsArrive };
+    return { store, editing, setCurrent, appearance, setSpaceRecord, setOnScreen, settingsArrive };
   }
 
   beforeEach(async () => {
@@ -169,14 +196,30 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
     expect(store.allThemes().some((t) => t.id === mine.id)).toBe(false);
   });
 
-  it('lists a theme saved as a new one, beside the others', async () => {
+  it('keeps a built-in’s draft as a new theme of the agent’s own, beside the others', async () => {
     await custom(handles.root, 'mine');
-    const { store } = await mount();
-    store.startEditing('dark');
-    const saved = await store.saveEditingThemeAs('Copy', 'palette');
+    const { store, editing } = await mount();
+    const draft = { ...editing.opened(editing.allThemes().find((t) => t.id === 'dark')!), name: 'Copy' };
+    editing.preview(draft);
+    const saved = await editing.save(draft);
+    expect(saved?.id).not.toBe('dark');
     expect(store.allThemes().some((t) => t.id === saved?.id)).toBe(true);
-    expect(store.currentTheme().id).toBe(saved?.id);
     expect(installedRefs).toContain(saved?.id);
+    expect(told).toEqual(['Theme "Copy" saved']);
+  });
+
+  it('writes a draft over the agent’s own theme, keeping what was typed while it saved', async () => {
+    const mine = await custom(handles.root, 'mine');
+    const { store, editing } = await mount();
+    const draft = editing.opened(editing.allThemes().find((t) => t.id === mine.id)!);
+    editing.preview({ ...draft, css: '.x { color: red; }' });
+    const saving = editing.save({ ...draft, css: '.x { color: red; }' });
+    editing.preview({ ...draft, css: '.x { color: blue; }' });
+    const saved = await saving;
+    expect(saved?.id).toBe(mine.id);
+    expect(store.installedThemes().find((t) => t.id === mine.id)).toMatchObject({ css: '.x { color: blue; }' });
+    expect(editing.owned(mine.id)).toBe(true);
+    expect(editing.owned('dark')).toBe(false);
   });
 
   it('reads the space’s own themes while it is open, and drops them when it closes', async () => {
@@ -197,31 +240,33 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
     expect(platform.storage.getItem('we.theme')).toBe('retro');
   });
 
-  it('wakes the editor for every request to show a role, the same one twice included', async () => {
-    const { store } = await mount();
-    const seen: string[] = [];
-    disposers.push(reactivity.root(() => reactivity.effect(() => void seen.push(store.focusedRole()))));
-    store.focusRole('surface');
-    store.focusRole('surface');
-    expect(seen).toEqual(['', 'surface', 'surface']);
-  });
-
-  it('edits a copy, and hands the edit to the list when the session ends', async () => {
+  it('wears a draft while it is edited, and hands it to the list when the preview ends', async () => {
     const mine = await custom(handles.root, 'mine');
-    const { store } = await mount();
-    store.startEditing(mine.id);
-    expect(store.editingTheme()).toMatchObject({ id: mine.id, isDirty: false });
-    store.updateEditingCss('.x { color: red; }');
-    store.updateEditingMeta({ name: 'Renamed' });
-    expect(store.editingTheme()).toMatchObject({ css: '.x { color: red; }', name: 'Renamed', isDirty: true });
-    store.cancelEditing();
-    expect(store.editingTheme()).toBeNull();
+    const { store, editing } = await mount();
+    const draft = editing.opened(editing.allThemes().find((t) => t.id === mine.id)!);
+    editing.preview({ ...draft, css: '.x { color: red; }', name: 'Renamed' });
+    expect(store.previewTheme()).toMatchObject({ id: mine.id, css: '.x { color: red; }', name: 'Renamed' });
+    expect(platform.sessionStorage.getItem('we.editing-theme')).toBe(mine.id);
+    store.previewThemeScope('global');
+    editing.preview(null);
+    expect(store.previewTheme()).toBeNull();
+    expect(store.themeScopePreviewing()).toBe(false);
+    expect(platform.sessionStorage.getItem('we.editing-theme')).toBeNull();
     expect(store.installedThemes().find((t) => t.id === mine.id)).toMatchObject({ name: 'Renamed' });
   });
 
-  it('keeps an editing session through a recompute, and ends it for a choice somebody makes', async () => {
+  it('makes a theme for the naming dialog and puts it on screen, a copy of its source', async () => {
     const { store } = await mount();
-    store.startEditing('dark');
+    const id = await store.createTheme('Fresh', 'palette', 'dark');
+    expect(id).toBeTruthy();
+    expect(store.currentThemeId()).toBe(id);
+    expect(store.installedThemes().find((t) => t.id === id)).toMatchObject({ name: 'Fresh' });
+    expect(JSON.parse(store.currentTheme().overrides ?? '{}')).toMatchObject({ themeName: 'dark' });
+  });
+
+  it('keeps a preview through a recompute, and ends it for a choice somebody makes', async () => {
+    const { store, editing } = await mount();
+    editing.preview(editing.opened(editing.allThemes().find((t) => t.id === 'dark')!));
     store.replaceTheme('retro');
     expect(store.currentThemeId()).not.toBe('retro');
     store.replaceTheme('retro', { explicit: true });
@@ -272,9 +317,9 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
 
   it('shares only the theme being edited, and lists it in the open space at once', async () => {
     const mine = await custom(handles.root, 'mine');
-    const { store } = await mount({ space: true });
+    const { store, editing } = await mount({ space: true });
     expect(await store.publishToSpace('space', 'Space')).toBe(false);
-    store.startEditing(mine.id);
+    editing.preview(editing.allThemes().find((t) => t.id === mine.id)!);
     expect(await store.publishToSpace('space', 'Space')).toBe(true);
     expect(store.spaceThemes().map((t) => t.slug)).toEqual(['mine']);
     expect(told).toEqual(['error: No theme is being edited', 'Theme "mine" shared to space "Space"']);

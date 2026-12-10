@@ -13,10 +13,11 @@
 
 export {
   ad4mCapabilities,
+  ad4mRendererEntities,
   createAd4mDataBindings,
   createAd4mQueryAdapter,
-  toRendererEntity,
   type Ad4mAdapterDeps,
+  type Ad4mRendererEntities,
 } from './ad4mAdapter';
 export { ad4mEphemeralCapabilities, createAd4mEphemeralPort } from './ad4mEphemeralAdapter';
 export * from './agentHelpers';
@@ -69,9 +70,31 @@ export {
   createAd4mSchemaPort,
 } from './backendPortsAdapter';
 export { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
-export type { Ad4mCustodyHost, Ad4mCustodyState } from './identityPort';
+export {
+  type Ad4mCustodyHost,
+  type Ad4mCustodyState,
+  type Ad4mServerHost,
+  type Ad4mServing,
+  readCustody,
+} from './identityPort';
+export {
+  type ConnectRemote,
+  type KeySession,
+  KeySessionError,
+  type KeySessionRemote,
+  type KeySessionRole,
+  type KeySessionSigner,
+  normalizeServerAddress,
+  openKeySession,
+  tryKeyLogin,
+} from './keySession';
 export { createAd4mPersonPort } from './personPort';
-export { connectToLocalExecutor, createLocalAd4mConnector, type LocalExecutorConnection } from './localExecutor';
+export {
+  connectToLocalExecutor,
+  createLocalAd4mConnector,
+  type LocalExecutorConnection,
+  readLocalAgent,
+} from './localExecutor';
 export { createAd4mTranscriptionPort } from './transcriptionAdapter';
 export {
   AD4M_WORKFLOW_CAPABILITIES,

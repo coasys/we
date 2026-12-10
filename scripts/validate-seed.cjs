@@ -135,6 +135,23 @@ function main() {
     }
   }
 
+  if (seed.mobile !== undefined) {
+    const mobile = seed.mobile;
+    if (typeof mobile !== 'object' || mobile === null || Array.isArray(mobile)) {
+      error('Invalid field: mobile (must be an object of productName and appId)');
+    } else {
+      for (const key of ['productName', 'appId']) {
+        if (mobile[key] !== undefined && (typeof mobile[key] !== 'string' || !mobile[key].trim())) {
+          error(`mobile.${key} must be a non-empty string`);
+        }
+      }
+      // Android's rule for an application id: two or more parts, each starting with a letter.
+      if (typeof mobile.appId === 'string' && !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(mobile.appId)) {
+        error(`mobile.appId must be an Android application id such as io.example.app, got: ${mobile.appId}`);
+      }
+    }
+  }
+
   if (!seed.apps || !Array.isArray(seed.apps)) {
     error('Missing or invalid field: apps (must be array)');
   } else if (seed.apps.length === 0) {

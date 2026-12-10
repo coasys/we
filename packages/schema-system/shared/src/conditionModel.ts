@@ -15,7 +15,7 @@
 import type { Expr, ExpressionSource } from '@we/expressions';
 import { isExpressionToken, parseExpression, printExpression } from '@we/expressions';
 
-import { PROFILE_NAMESPACES } from './profiles';
+import { CONTRACT_NAMESPACES } from './contracts';
 
 // ── Public types ────────────────────────────────────────────────────────────
 
@@ -89,7 +89,7 @@ function referenceOperand(expr: Expr): ConditionOperand | null {
   if (!chain) return null;
   const [root, ...rest] = chain;
   if (root === 'local') return rest.length ? { kind: 'local', path: rest.join('.') } : null;
-  if (/Store$/.test(root) || root === 'modules' || PROFILE_NAMESPACES.has(root))
+  if (/Store$/.test(root) || root === 'modules' || CONTRACT_NAMESPACES.has(root))
     return rest.length ? { kind: 'store', path: chain.join('.') } : null;
   return { kind: 'context', path: chain.join('.') };
 }

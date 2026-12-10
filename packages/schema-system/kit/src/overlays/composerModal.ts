@@ -1,8 +1,9 @@
 /**
- * A block composer in a modal, saving through an action of the caller's choosing.
+ * A block composer in a modal: the composer writing the post itself (`writes`), or saving through an
+ * action of the caller's choosing (`saveAction`).
  *
  * Every composed artifact in WE is written this way — a post, an edit to one, a channel message, a
- * reply, a kanban card — because they differ only in which action runs and what it is anchored to.
+ * reply, a kanban card — because they differ only in what they are and what they are anchored to.
  * The composer, the file-storage blob, the search index and the mention edges are identical.
  *
  * ## Why this is a fragment rather than something each template writes
@@ -61,17 +62,25 @@ export interface ComposerModalOptions {
   /** Modal heading — "New post", "Edit post", "Reply". */
   title: string;
   /**
-   * The action to run, with `'$arg'` standing where the serialized tree goes.
+   * A post the composer writes itself: a new one of `kind` in `container` or answering `respondsTo`,
+   * or, with `post`, an edit of that post. The usual case — a post, a message, a reply — and the
+   * composer's own save, which plans the post's ids and runs the write through the host, so the
+   * template only says where it goes. Give this or `saveAction`.
+   */
+  writes?: { kind?: SchemaProp; container?: SchemaProp; respondsTo?: SchemaProp; post?: SchemaProp };
+  /**
+   * An action to run instead, with `{ $: 'arg' }` standing where the serialized tree goes — for a
+   * composition that is not a post on its own, such as a card composed onto a canvas with its place.
    *
    * A placeholder the caller positions rather than an argument appended for them, because the tree
-   * is not always last: `updatePost(postId, json)` takes it second and `createPost(json, options)`
-   * takes it first. An implicit append would silently serve one and corrupt the other.
+   * is not always first. Give this or `writes`.
    */
-  saveAction: { $invoke: string; args: SchemaProp[] };
+  saveAction?: { $invoke: string; args: SchemaProp[] };
   /** Primary button label. Defaults to "Post". */
   saveLabel?: string;
   /**
-   * Actions to run once the save has succeeded, after the modal closes itself.
+   * Actions to run once the save has succeeded, after the modal closes itself. With `writes`, the
+   * post's id is `{ $: 'arg' }`; with `saveAction`, what the action answered is `{ $: 'result' }`.
    *
    * `saveAction` deliberately takes only `$invoke` and `args` — the lifecycle is this fragment's,
    * because closing on success and clearing the in-flight flag are what the handshake is for, and a
@@ -194,21 +203,41 @@ export function composerModal(opts: ComposerModalOptions): SchemaNode {
                   ...(opts.collaborate !== undefined && { collaborate: opts.collaborate }),
                   ...(guard && { onDirtyChange: { $setLocal: 'draftDirty', value: { $: 'event' } } }),
                   onReady: { $setLocal: 'savePost', value: { $: 'event.save' } },
-                  onSave: [
-                    { $setLocal: 'submitting', value: true },
-                    {
-                      $invoke: opts.saveAction.$invoke,
-                      args: opts.saveAction.args,
-                      // The close first, so anything the caller adds runs against a modal that has
-                      // already gone — a refresh it triggers repaints what is behind, not under it.
-                      onSuccess: [
-                        { $setLocal: opts.openLocal, value: clearTo },
-                        ...(opts.onClose ?? []),
-                        ...(opts.onSaved ?? []),
+                  ...(opts.writes
+                    ? {
+                        ...(opts.writes.kind !== undefined && { kind: opts.writes.kind }),
+                        ...(opts.writes.container !== undefined && { container: opts.writes.container }),
+                        ...(opts.writes.respondsTo !== undefined && { respondsTo: opts.writes.respondsTo }),
+                        ...(opts.writes.post !== undefined && { post: opts.writes.post }),
+                        // How the composer's own save went: closed on success, the close first as below,
+                        // and the button freed either way.
+                        onSaved: [
+                          { $setLocal: 'submitting', value: false },
+                          { $setLocal: opts.openLocal, value: clearTo },
+                          ...(opts.onClose ?? []),
+                          ...(opts.onSaved ?? []),
+                        ],
+                        onSaveFailed: { $setLocal: 'submitting', value: false },
+                      }
+                    : {}),
+                  ...(opts.saveAction &&
+                    !opts.writes && {
+                      onSave: [
+                        { $setLocal: 'submitting', value: true },
+                        {
+                          $invoke: opts.saveAction.$invoke,
+                          args: opts.saveAction.args,
+                          // The close first, so anything the caller adds runs against a modal that has
+                          // already gone — a refresh it triggers repaints what is behind, not under it.
+                          onSuccess: [
+                            { $setLocal: opts.openLocal, value: clearTo },
+                            ...(opts.onClose ?? []),
+                            ...(opts.onSaved ?? []),
+                          ],
+                          onFinally: [{ $setLocal: 'submitting', value: false }],
+                        },
                       ],
-                      onFinally: [{ $setLocal: 'submitting', value: false }],
-                    },
-                  ],
+                    }),
                 },
               },
             ],
@@ -233,7 +262,9 @@ export function composerModal(opts: ComposerModalOptions): SchemaNode {
                   // Disabled only while in flight, never on "nothing typed yet" — the house rule.
                   // Nothing about a draft is locally judgeable anyway.
                   disabled: { $: 'local.submitting' },
-                  onClick: { $callLocal: 'savePost' },
+                  onClick: opts.writes
+                    ? [{ $setLocal: 'submitting', value: true }, { $callLocal: 'savePost' }]
+                    : { $callLocal: 'savePost' },
                 },
                 children: [opts.saveLabel ?? 'Post'],
               },

@@ -89,7 +89,7 @@ describe('judging a bundle', () => {
     expect(judged.adds).toEqual({
       app: 'Guide',
       spaceTemplates: ['Guide shell'],
-      sections: ['Map'],
+      views: ['Map'],
       pages: [],
       themes: ['Moss'],
       recordTypes: ['Species'],
@@ -169,6 +169,30 @@ describe('judging a bundle', () => {
     expect(judgeBundle(other, deps).refusals.join(' ')).toMatch(/no password field/);
   });
 
+  it('judges a space gate of the app’s own as the app, placing WE’s parts for the steps', () => {
+    const gated = {
+      ...bundle(),
+      spaceGate: {
+        type: 'Column',
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: "spaceStore.spaceGate == 'join'" },
+              then: { type: '$part', props: { id: 'host.spaceGate.join' } },
+              else: { type: '$part', props: { id: 'host.spaceGate.initialize' } },
+            },
+          },
+        ],
+      },
+    } as Bundle;
+    const result = judgeBundle(gated, deps);
+    expect(result.refusals).toEqual([]);
+    expect(result.adds).toMatchObject({ spaceGate: true });
+    // Reading which case stands is chrome's, at the app tier: agreed to, and said.
+    expect(result.groups).toContain('space-admin');
+  });
+
   it('judges the app at the chrome tier and everything else at the space tier', () => {
     // The app reads the agent's library, which only chrome may; that is granted, and said.
     expect(judged.capabilities.join(' ')).toMatch(/templates/i);
@@ -196,9 +220,61 @@ describe('judging a bundle', () => {
     );
   });
 
+  const baseScreen = (reads: string[]) => ({
+    id: 'base',
+    type: 'Column',
+    meta: meta('Before sign-in', 'base'),
+    children: reads.map(($) => ({ type: 'we-text', children: [{ $ }] })),
+  });
+
+  it('judges the screens before a session at their own fixed tier, and says it brings them', () => {
+    const base = baseScreen(['baseStore.stage', 'baseStore.did', 'baseStore.devices']);
+    const result = judgeBundle({ ...bundle(), base } as unknown as Bundle, deps);
+    expect(result.refusals).toEqual([]);
+    expect(result.adds.base).toBe(true);
+    // Where it connects, the identity's custody and its devices: the three kinds of read it is for.
+    for (const read of ['baseStore.stage', 'baseStore.did', 'baseStore.devices']) {
+      expect(result.blocked).not.toContain(read);
+    }
+    expect(result.groups).toEqual(expect.arrayContaining(['session', 'keys', 'devices']));
+    // The same read from a space template is past its tier.
+    const asShell = { ...base, id: 'shell2', meta: meta('Shell 2') };
+    const shells = judgeBundle({ ...bundle(), templates: [asShell] } as unknown as Bundle, deps);
+    expect(shells.blocked).toContain('baseStore.stage');
+    expect(shells.adds.base).toBeUndefined();
+  });
+
+  it('grants the screens before a session nothing an app has only because somebody signed in', () => {
+    // A space's administration and the library: the app's tier holds them, a base's does not.
+    const reads = ['templateStore.appTemplateId', 'spaceStore.spaceGate'];
+    const { app: _app, templates: _templates, display: _display, ...rest } = bundle();
+    const result = judgeBundle({ ...rest, base: baseScreen(reads) } as unknown as Bundle, deps);
+    expect(result.blocked).toEqual(expect.arrayContaining(reads));
+    expect(result.groups).not.toContain('library');
+    expect(result.groups).not.toContain('space-admin');
+    // The same two reads in the app itself are granted.
+    const asApp = { ...baseScreen(reads), id: 'app', meta: meta('Guide', 'app') };
+    const app = judgeBundle({ ...rest, app: asApp } as unknown as Bundle, deps);
+    for (const read of reads) expect(app.blocked).not.toContain(read);
+  });
+
   it('splits modules into those to turn on and those this build does not have', () => {
     expect(judged.modulesToTurnOn).toEqual([{ id: 'polls', name: 'Polls' }]);
     expect(judged.modulesNotInBuild).toEqual(['globe']);
+  });
+
+  it('labels a bundle naming members no other host has as working only in WE, and installs it', () => {
+    expect(judged.refusals).toEqual([]);
+    // `templateStore.appTemplateId` in the app and `runtimeStore.trustAgent` in a section.
+    expect(judged.weOnly).toBe('Works only in WE: uses 2 members no other host has');
+    const { app: _app, templates, ...rest } = bundle();
+    const neutral = templates!.map((t) => ({
+      ...t,
+      children: (t.children as { children?: { $?: string }[] }[]).filter(
+        (child) => !JSON.stringify(child).includes('Store.'),
+      ),
+    }));
+    expect(judgeBundle({ ...rest, templates: neutral } as unknown as Bundle, deps).weOnly).toBeUndefined();
   });
 
   it('refuses a template that declares a module this build does not have, naming it', () => {

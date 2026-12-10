@@ -39,12 +39,12 @@ function walk(node: unknown, branches: Placed['branches'] = [], out: Placed[] = 
 
 const placed = walk(settingsTemplate);
 const ACTIONS = ['installLocalAi', 'startLocalAi', 'stopLocalAi', 'removeLocalAi'];
-const OPERATOR = 'runtimeStore.canConfigureLocalAi';
+const OPERATOR = 'modelAdminStore.canConfigureLocalAi';
 
 /** The controls that call an action: their own handler names it, not a branch somewhere below them. */
 const invoking = (action: string) =>
   placed.filter(({ node }) =>
-    JSON.stringify((node.props as Node | undefined)?.onClick ?? '').includes(`runtimeStore.${action}`),
+    JSON.stringify((node.props as Node | undefined)?.onClick ?? '').includes(`modelAdminStore.${action}`),
   );
 
 describe('Settings → This device → the operator’s actions', () => {
@@ -60,7 +60,8 @@ describe('Settings → This device → the operator’s actions', () => {
     // A partial install (one service the backend installed by itself, or an install of some kinds)
     // makes `installed` true. Install must still be reachable then, or only Remove gets the rest.
     const offersRest = (b: Placed['branches'][number]) =>
-      b.side === 'then' && /runtimeStore\.localAi\.installed && runtimeStore\.localAi\.incomplete/.test(b.condition);
+      b.side === 'then' &&
+      /modelAdminStore\.localAi\.installed && modelAdminStore\.localAi\.incomplete/.test(b.condition);
     const rest = invoking('installLocalAi').filter(({ branches }) => branches.some(offersRest));
     expect(rest.length).toBeGreaterThan(0);
     // Still the operator's, as every other install is.

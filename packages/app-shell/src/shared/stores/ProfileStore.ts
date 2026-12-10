@@ -7,6 +7,7 @@
  * the DID) belongs to SessionStore — this store is about the human-facing profile data.
  */
 import { type AgentProfileSummary, displayName, isProfileEmpty, type PublishProfileFields } from '@we/backend-shared';
+import { saveFile } from '@we/design-utils';
 import { compressImageToFileData, dataURIToFileData, shrinkDataUri } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
@@ -16,11 +17,11 @@ import type { FirstScreen } from '../firstScreen';
 import { createKeyedSignals } from '../keyedSignals';
 import { profileAsPerson } from '../personProfile';
 import type { PlatformPort } from '../platform/port';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { Toasts } from '../toasts';
 import { uploadOf } from '../uploadOf';
 import type { AccountStore } from './AccountStore';
-import type { RuntimeStore } from './RuntimeStore';
+import type { ModelAdminStore } from './ModelAdminStore';
 import type { SessionStore } from './SessionStore';
 
 export interface ProfileStore {
@@ -122,9 +123,8 @@ export interface ProfileStore {
   updateOwnProfile: (
     fields: Partial<Pick<AgentProfileSummary, 'firstName' | 'lastName' | 'handle' | 'bio'>>,
   ) => Promise<void>;
-  updateProfileImage: (field: 'avatar' | 'coverImage', imageFile: File) => Promise<void>;
-  /** Remove a profile image, leaving the field empty rather than replacing it. */
-  clearProfileImage: (field: 'avatar' | 'coverImage') => Promise<void>;
+  /** Set a profile image to the one chosen, or remove it with null, leaving the field empty. */
+  setOwnProfileImage: (field: 'avatar' | 'coverImage', image: File | null) => Promise<void>;
   updateOwnLocation: (update: {
     latitude?: number;
     longitude?: number;
@@ -157,7 +157,7 @@ function sameProfile(a: AgentProfileSummary | undefined, b: AgentProfileSummary 
  */
 const PERSON_MISS_RETRY_MS = 60_000;
 
-/** What the profile store reads of the runtime store: whether a first run asks about AI next. */
+/** What the profile store reads of the model-admin store: whether a first run asks about AI next. */
 export interface ProfileStoreDeps {
   reactivity: ReactivityPort;
   /** The host's first-screen gate: somebody else's profile waits for it. */
@@ -166,20 +166,26 @@ export interface ProfileStoreDeps {
   credential: Pick<Credential, 'confirmed' | 'touch' | 'read'>;
   /** What a failed write says, and where a module's `notify` lands. */
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'me' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
-  runtimeStore: Pick<RuntimeStore, 'openAiStep'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
+  modelAdminStore: Pick<ModelAdminStore, 'openAiStep'>;
   accountStore: Pick<AccountStore, 'syncDisplay'>;
-  /** How a picture is scaled down and encoded before it is stored. */
-  platform: Pick<PlatformPort, 'images'>;
+  /** How a picture is scaled down and encoded before it is stored, and the clock a retry is timed on. */
+  platform: Pick<PlatformPort, 'images' | 'now'>;
 }
 
-export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
+/** The profile store, and what it lends: the services modules borrow of it, registered by the composition. */
+export interface ProfileStoreWithLends {
+  store: ProfileStore;
+  lends: { moduleHostServices: ModuleHostServices };
+}
+
+export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLends {
   const { reactivity, firstScreen, credential, toasts } = deps;
-  const { signal, memo, untrack, batch, onCleanup } = reactivity;
+  const { signal, memo, untrack, batch } = reactivity;
   const session = deps.sessionStore;
-  const runtime = deps.runtimeStore;
+  const modelAdmin = deps.modelAdminStore;
   const accounts = deps.accountStore;
-  const { images } = deps.platform;
+  const { images, now } = deps.platform;
 
   const [rawProfiles, setRawProfiles] = signal<AgentProfileSummary[]>([]);
   const [pendingAvatar, setPendingAvatarSignal] = distinctSignal(reactivity, '');
@@ -265,10 +271,31 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
    */
   const personMissedAt = new Map<string, number>();
 
+  /** Record that `did` speaks for `person`, and read the person's profile. */
+  function settlePerson(did: string, person: string): void {
+    personMissedAt.delete(did);
+    batch(() => {
+      personByKey.set(did, person);
+      const prev = untrack(resolvedPersons);
+      if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
+    });
+    void fetchProfile(person);
+  }
+
   function resolvePerson(did: string): void {
     if (!did || personAsked.has(did)) return;
+    // Who I am is the session's to say, from the read it made of who this device speaks for: none of
+    // my own DIDs is asked of the backend, so the person every list and check uses is that one answer.
+    // It is recorded as an answer would be, a turn later, so the people list holds my person too.
+    if (untrack(session.ownDids).includes(did)) {
+      const person = untrack(session.me)?.person;
+      if (!person || person === did) return;
+      personAsked.add(did);
+      void Promise.resolve().then(() => settlePerson(did, person));
+      return;
+    }
     const missedAt = personMissedAt.get(did);
-    if (missedAt !== undefined && Date.now() - missedAt < PERSON_MISS_RETRY_MS) return;
+    if (missedAt !== undefined && now() - missedAt < PERSON_MISS_RETRY_MS) return;
     const persons = untrack(session.backendPorts)?.persons;
     if (!persons) return;
     personAsked.add(did);
@@ -277,20 +304,14 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
       .then((person) => {
         if (!person || person === did) {
           personAsked.delete(did);
-          personMissedAt.set(did, Date.now());
+          personMissedAt.set(did, now());
           return;
         }
-        personMissedAt.delete(did);
-        batch(() => {
-          personByKey.set(did, person);
-          const prev = untrack(resolvedPersons);
-          if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
-        });
-        void fetchProfile(person);
+        settlePerson(did, person);
       })
       .catch((err) => {
         personAsked.delete(did);
-        personMissedAt.set(did, Date.now());
+        personMissedAt.set(did, now());
         console.warn(`ProfileStore: could not resolve who ${did} speaks for`, err);
       });
   }
@@ -502,10 +523,19 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
   }
 
   /**
+   * Set a profile image, or remove it with null — one action for both, as a picker emits either.
+   */
+  async function setOwnProfileImage(field: 'avatar' | 'coverImage', image: File | null): Promise<void> {
+    if (field !== 'avatar' && field !== 'coverImage') return;
+    if (image instanceof File) return setProfileImage(field, image);
+    if (image === null || image === undefined) return clearProfileImage(field);
+  }
+
+  /**
    * Upload a profile image and write its expression URL to the agent's public dataset.
    * Optimistically updates the cache with the data URI for immediate display.
    */
-  async function updateProfileImage(field: 'avatar' | 'coverImage', imageFile: File): Promise<void> {
+  async function setProfileImage(field: 'avatar' | 'coverImage', imageFile: File): Promise<void> {
     const myDid = session.me()?.did;
     const profilePort = session.backendPorts()?.profiles;
     if (!myDid || !profilePort) return;
@@ -693,7 +723,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
     // Always on: the account exists either way, and leaving someone on a spinner because a label
     // failed to write would be the worst of the available outcomes. To the AI step when there is
     // something to ask there (it finishes setting up itself), else straight to the app.
-    const asking = await runtime.openAiStep().catch((err) => {
+    const asking = await modelAdmin.openAiStep().catch((err) => {
       console.error('ProfileStore: could not decide whether to ask about AI', err);
       return false;
     });
@@ -769,47 +799,57 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
    * `get` reads `profileFor` inside the call, so a module reading it in a derived value re-runs when
    * a profile lands. The name is assembled here rather than in each module, because how a host makes
    * a display name out of the fields it holds is the host's business.
+   *
+   * Returned, and registered by the composition (`wireHost`).
    */
-  onCleanup(
-    provideModuleHostServices({
-      /*
-        A module's one way to say something outside its own panels — see `notify` on the contract.
+  const moduleHostServices: ModuleHostServices = {
+    /*
+      A module's one way to say something outside its own panels — see `notify` on the contract.
 
-        Wired here because this store already provides the other services a module reads about
-        people, and because the host is what decides that "tell somebody" means a toast.
-      */
-      notify: (tone, message, options) => {
-        const from = options?.from;
-        const look = {
-          ...(options?.icon && { icon: options.icon }),
-          ...(from && { from: { name: from.name, image: from.avatar, hash: from.id } }),
+      Lent from here because this store already lends the other services a module reads about
+      people, and because the host is what decides that "tell somebody" means a toast.
+    */
+    notify: (tone, message, options) => {
+      const from = options?.from;
+      const look = {
+        ...(options?.icon && { icon: options.icon }),
+        ...(from && { from: { name: from.name, image: from.avatar, hash: from.id } }),
+      };
+      // Only news and outcomes carry a button: a warning or an error says what went wrong.
+      if (tone === 'info') toasts.info(message, options?.duration, options?.action, look);
+      else if (tone === 'success') toasts.success(message, options?.duration, options?.action, look);
+      else toasts[tone](message, options?.duration);
+    },
+    identities: {
+      get: (agentId) => {
+        // `profileFor` rather than a scan of `profiles()`: a module reading this in a derived
+        // value depends on the one agent it asked about, not on the whole cache.
+        const profile = profileFor(agentId);
+        if (!profile) return undefined;
+        // The rule this used to inline now lives in `displayName`, applied once when the cache is
+        // decorated — so a module and a template can no longer disagree about someone's name. That
+        // includes the placeholder for an agent with no name at all: a call tile and a byline should
+        // not differ on what an unnamed peer is called, and `displayName` is where that is decided.
+        return {
+          name: profile.name,
+          avatar: profile.avatar,
+          ...(profile.kind ? { kind: profile.kind } : {}),
+          ...(profile.device ? { person: profile.did } : {}),
         };
-        // Only news and outcomes carry a button: a warning or an error says what went wrong.
-        if (tone === 'info') toasts.info(message, options?.duration, options?.action, look);
-        else if (tone === 'success') toasts.success(message, options?.duration, options?.action, look);
-        else toasts[tone](message, options?.duration);
       },
-      identities: {
-        get: (agentId) => {
-          // `profileFor` rather than a scan of `profiles()`: a module reading this in a derived
-          // value depends on the one agent it asked about, not on the whole cache.
-          const profile = profileFor(agentId);
-          if (!profile) return undefined;
-          // The rule this used to inline now lives in `displayName`, applied once when the cache is
-          // decorated — so a module and a template can no longer disagree about someone's name. That
-          // includes the placeholder for an agent with no name at all: a call tile and a byline should
-          // not differ on what an unnamed peer is called, and `displayName` is where that is decided.
-          return {
-            name: profile.name,
-            avatar: profile.avatar,
-            ...(profile.kind ? { kind: profile.kind } : {}),
-            ...(profile.device ? { person: profile.did } : {}),
-          };
-        },
-        fetch: (agentId) => void fetchProfile(agentId),
-      },
-    }),
-  );
+      // Settles once the host has its answer, for a module labelling a list of people.
+      fetch: (agentId) =>
+        fetchProfile(agentId).then(
+          () => undefined,
+          () => undefined,
+        ),
+    },
+    /*
+      A file a module hands the person — a call's transcript. Lent beside `notify` for the same reason:
+      what "give somebody a file" means (a save dialog, or a download) is the host's to decide.
+    */
+    saveFile: (file) => saveFile(file),
+  };
 
   const store: ProfileStore = {
     profiles,
@@ -826,10 +866,9 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
     completeAccountSetup,
     fetchProfile,
     updateOwnProfile,
-    updateProfileImage,
-    clearProfileImage,
+    setOwnProfileImage,
     updateOwnLocation,
   };
 
-  return store;
+  return { store, lends: { moduleHostServices } };
 }

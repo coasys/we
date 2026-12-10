@@ -25,11 +25,11 @@
  * One-shot reads (`findAll`, `findOne`) draw only predictions still running: by the time a run has
  * returned, a read made afterwards is answered from the committed rows themselves.
  */
-import type { LivePage, LiveQuery } from '@we/backend-shared';
 import { DEFAULT_TTL_MS, done, hold, type Holds, reconcile } from '@we/optimism';
+import type { LivePage, LiveQuery } from '@we/query';
 
 import { applyPrediction, predictionFingerprint, type ReadShape, readShapeOf } from './overlay';
-import { datasetKey, type Prediction, type Predictions } from './registry';
+import { datasetKey, type Prediction, type PredictionSource } from './registry';
 
 const RULES = { same: (a: string, b: string) => a === b, ttlMs: DEFAULT_TTL_MS };
 
@@ -41,7 +41,7 @@ const RULES = { same: (a: string, b: string) => a === b, ttlMs: DEFAULT_TTL_MS }
  * reads it rather than asking the backend; `query` is the options it was asked with.
  */
 export function withPredictedPages<T>(
-  predictions: Predictions,
+  predictions: PredictionSource,
   live: LiveQuery<LivePage<T>>,
   dataset: unknown,
   shape: ReadShape,
@@ -150,8 +150,13 @@ export function withPredictedPages<T>(
     ];
   };
 
+  const first = live.first.then((page) => snapshotOf({ status: 'ready', data: page, initial: true }).data ?? page);
+  // As the view's own: a reader that never reads `first` must not see its rejection reported, which
+  // every query disposed before it answers (a space left mid-read) did, once per layer.
+  first.catch(() => undefined);
+
   return {
-    first: live.first.then((page) => snapshotOf({ status: 'ready', data: page, initial: true }).data ?? page),
+    first,
     getSnapshot: () => snapshotOf(raw()),
     subscribe: (fn) => {
       if (disposed) return () => undefined;
@@ -184,7 +189,7 @@ const isLiveQuery = (value: unknown): value is LiveQuery<LivePage<unknown>> =>
 
 /** Rows a one-shot read answered with, with the predictions still running laid over them. */
 export function withPredictedRows<T>(
-  predictions: Predictions,
+  predictions: PredictionSource,
   rows: readonly T[],
   dataset: unknown,
   shape: ReadShape,
@@ -206,7 +211,7 @@ const READS = new Set(['query', 'findAll', 'findOne']);
  * `entities` is what the reads are of: the class's own name, or the names a combined read spans.
  */
 export function withPredictions<C extends object>(
-  predictions: Predictions,
+  predictions: PredictionSource,
   cls: C,
   entities: readonly string[] | null,
 ): C {

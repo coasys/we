@@ -184,7 +184,7 @@ export async function check({ call, count, recorded }) {
     await call('pressButton', 'Copy');
     await call('pressButton', 'Make the copy');
     await call('idleFrames', 2);
-    if ((await recorded('__probeTarget')).at(-1) !== 'section:about-yours')
+    if ((await recorded('__probeTarget')).at(-1) !== 'view:about-yours')
       problems.push('a copy that can be changed in place was not gone into');
   } finally {
     await call('editorProbeDispose');

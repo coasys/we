@@ -173,7 +173,7 @@ export interface InvolvementTypeRecord extends WeNodeRecord {
   color: string;
   semantic: 'responsible' | 'reviewing' | 'committed' | 'interested' | 'declined';
   reflexive: boolean;
-  appliesTo: string;
+  appliesTo?: unknown;
   retired: boolean;
   schemaVersion: number;
 }
@@ -306,6 +306,7 @@ export interface SpaceRecord extends WeNodeRecord {
   defaultThemeId: string;
   enabledModules?: unknown;
   enabledViews?: unknown;
+  slotViews?: unknown;
   extractionTargets?: unknown;
   autoInterpret: boolean;
   threadMode: string;

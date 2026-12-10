@@ -7,8 +7,16 @@
 import { canvasImageCodec } from '@we/entities';
 import { applyThemeVars } from '@we/schema-shared';
 
+import { focusableWithin } from '../focusable';
 import { originOf } from '../originOf';
-import type { PlatformDocument, PlatformEvents, PlatformPort, PlatformStorage } from './port';
+import type {
+  PlatformChannel,
+  PlatformDocument,
+  PlatformEvents,
+  PlatformFocus,
+  PlatformPort,
+  PlatformStorage,
+} from './port';
 
 /**
  * A browser storage, or a map standing in for it where the browser refuses one (storage blocked by
@@ -93,6 +101,14 @@ function browserDocument(): PlatformDocument {
       element?.scrollIntoView({ behavior: 'smooth', block: options?.block ?? 'start' });
       return Boolean(element);
     },
+    focusInto: (element) => {
+      const root = element as Element | null | undefined;
+      if (!root || root.closest('[inert]')) return false;
+      const focusable = focusableWithin(root);
+      const pick = focusable.find((f) => f.getAttribute('aria-selected') === 'true') ?? focusable[0];
+      pick?.focus();
+      return Boolean(pick);
+    },
     postToFrames: (message, origins) => {
       // `we-iframe` draws its frame in its shadow root and posts through its own `postMessage`.
       let sent = 0;
@@ -116,6 +132,100 @@ function browserDocument(): PlatformDocument {
     iconHref: () => iconLink()?.getAttribute('href') ?? null,
     setIconHref: (href) => iconLink()?.setAttribute('href', href),
   };
+}
+
+/** A `BroadcastChannel` by name, where the browser has them. */
+function browserChannel(name: string): PlatformChannel | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  const channel = new BroadcastChannel(name);
+  return {
+    post: (message) => channel.postMessage(message),
+    subscribe: (listener) => {
+      const onMessage = (event: MessageEvent) => listener(event.data);
+      channel.addEventListener('message', onMessage);
+      return () => channel.removeEventListener('message', onMessage);
+    },
+    close: () => channel.close(),
+  };
+}
+
+/** The window is looked at while it is visible and focused; it is hidden on `pagehide`. */
+function browserFocus(): PlatformFocus {
+  return {
+    hasFocus: () => document.visibilityState === 'visible' && document.hasFocus(),
+    onFocusGained: (listener) => {
+      const onVisibility = () => {
+        if (document.visibilityState === 'visible') listener();
+      };
+      window.addEventListener('focus', listener);
+      document.addEventListener('visibilitychange', onVisibility);
+      return () => {
+        window.removeEventListener('focus', listener);
+        document.removeEventListener('visibilitychange', onVisibility);
+      };
+    },
+    onHide: (listener) => {
+      window.addEventListener('pagehide', listener);
+      return () => window.removeEventListener('pagehide', listener);
+    },
+  };
+}
+
+/**
+ * Put text on the clipboard, by whichever route this page has.
+ *
+ * The async clipboard API is **secure-context only**, so `navigator.clipboard` is simply absent on
+ * a deployment served over plain HTTP at a LAN address — which is how WE is demonstrated, and the
+ * one place a guest link can be generated at all. Every copy control in the app reported "Could not
+ * copy the link" there, having caught a `TypeError` on `undefined.writeText` and reported it as a
+ * clipboard failure. Same class of gap as `crypto.randomUUID`, and it fails the same way: invisibly
+ * in development on localhost, which *is* a secure context.
+ *
+ * The fallback is a hidden textarea and `document.execCommand('copy')` — deprecated, universally
+ * supported, and the only thing available outside a secure context. It must run inside the user
+ * gesture that asked for it, which is where every caller already is.
+ *
+ * `@we/editor`'s `CodeViewer` had already solved this privately and keeps its own copy: the editor
+ * does not depend on `@we/app-shell` and should not start, since dependencies point inward toward
+ * the contract packages. The duplication is deliberate rather than missed — if a third consumer
+ * appears outside the shell, this belongs in a package both can reach.
+ */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // A refused permission or a document that is not focused. The legacy path can still work, so
+    // this falls through rather than reporting a failure the user could do nothing about.
+  }
+  return copyViaSelection(text);
+}
+
+function copyViaSelection(text: string): boolean {
+  if (typeof document === 'undefined') return false;
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  // Off-screen rather than hidden: the copy *is* a selection, and neither `display: none` nor
+  // `visibility: hidden` can be selected.
+  area.style.position = 'fixed';
+  area.style.top = '-9999px';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  try {
+    area.select();
+    area.setSelectionRange(0, text.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+    // Selecting moved focus off whatever was pressed; put it back so the keyboard is not stranded.
+    previous?.focus();
+  }
 }
 
 export function createBrowserPlatform(): PlatformPort {
@@ -166,5 +276,19 @@ export function createBrowserPlatform(): PlatformPort {
       return () => window.cancelAnimationFrame(handle);
     },
     document: browserDocument(),
+    channel: browserChannel,
+    focus: browserFocus(),
+    copyText,
+    // Each looked up when it is called rather than bound now, so a test's fake clock installed after
+    // the platform was made still reaches it.
+    timers: {
+      setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+      clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
+      setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
+      clearInterval: (id) => globalThis.clearInterval(id as ReturnType<typeof setInterval>),
+    },
+    now: () => Date.now(),
+    elapsed: () => performance.now(),
+    randomId: () => crypto.randomUUID(),
   };
 }

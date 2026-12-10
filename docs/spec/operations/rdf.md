@@ -106,8 +106,9 @@ _:op  op:name         "core.makeBoard" ;
 - The operation is a node with `op:name`, its qualified name.
 - Per entity and verb under `entities`, one `op:writes` node: `op:entity` the entity's model IRI
   (`op:anyEntity` for `*`, a parent whose entity the step does not name), and `op:verb` one of
-  `op:create`, `op:edit`, `op:delete`, `op:deleteOwn`, `op:add`, `op:remove`. A relation verb
-  (`add:r`, `remove:r`) is `op:add` or `op:remove` with `op:relation` the relation's model IRI
+  `op:create`, `op:edit`, `op:delete`, `op:deleteOwn`, `op:add`, `op:remove`, `op:move`. A relation
+  verb (`add:r`, `remove:r`, `move:r`) is `op:add`, `op:remove` or `op:move` with `op:relation` the
+  relation's model IRI
   (`op:anyRelation` for `*`, a relation chosen by expression).
 - Per category and verb under `categories`, one `op:mayWrite` node with `op:category` (`op:blockable`,
   `op:any`) in place of `op:entity`: an entity chosen when the step runs, never expanded into what the

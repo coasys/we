@@ -29,9 +29,9 @@ export interface BundlePieces {
   icon: string;
   app?: TemplateSchema & { id: string };
   /** Space templates — whole interfaces a space renders with. */
-  shells: Array<TemplateSchema & { id: string }>;
+  spaceTemplates: Array<TemplateSchema & { id: string }>;
   /** Sections, which a space switches on. */
-  sections: Array<TemplateSchema & { id: string }>;
+  views: Array<TemplateSchema & { id: string }>;
   /** Pages of the app's own, each opened above everything by its id here. */
   pages: Array<TemplateSchema & { id: string }>;
   /** The themes it offers, its default first, each under the bundle's id. */
@@ -45,6 +45,10 @@ export interface BundlePieces {
   display?: { spaces: 'ours' | 'theirs'; template?: string };
   brand?: BundleBrand;
   bootScreen?: SchemaNode;
+  /** The app before a session, under the bundle's id; drawn only by the base host. */
+  base?: TemplateSchema & { id: string };
+  /** What stands at a space's address while the space cannot be drawn, while its app is in use. */
+  spaceGate?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
   starters: SpaceStarter[];
 }
@@ -83,8 +87,8 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     name: bundle.name,
     icon: bundle.icon || 'app-window',
     ...(bundle.app ? { app: land(bundle.app) } : {}),
-    shells: templates.filter((t) => t.meta.role !== 'view'),
-    sections: templates.filter((t) => t.meta.role === 'view'),
+    spaceTemplates: templates.filter((t) => t.meta.role !== 'view'),
+    views: templates.filter((t) => t.meta.role === 'view'),
     pages: (bundle.pages ?? []).map(land),
     themes: themes.map((theme) => ({ ...theme, id: id(theme.id) })),
     recordTypes: bundle.recordTypes ?? [],
@@ -107,6 +111,8 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
         }
       : {}),
     ...(bundle.bootScreen ? { bootScreen: bundle.bootScreen } : {}),
+    ...(bundle.base ? { base: land(bundle.base) } : {}),
+    ...(bundle.spaceGate ? { spaceGate: bundle.spaceGate } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
   };
 }

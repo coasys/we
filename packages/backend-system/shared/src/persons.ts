@@ -13,14 +13,20 @@
  * Whether a write signed *after* a revocation counts is not decided here. The backend judges each write
  * against the signer's key log and its own receipt and order evidence: AD4M's executor counts only
  * the links that judgement accepts when a model is queried (the log position a link names, when it
- * first received the link, a revoke's `since`, a bot key's expiry), and marks a reference whose author it cannot confirm with
- * an `AuthorVerdict` (`cantCheck` or `flagged`; see `Referrer`). WE's role and policy judgement
+ * first received the link, a revoke's `since`), and marks a reference whose author it cannot confirm
+ * with an `AuthorVerdict` (`cantCheck` or `flagged`; see `Referrer`). WE's role and policy judgement
  * (`spacePolicy.ts`, `spaceRoles.ts`) does not read that verdict: it relies on the executor's filtering
  * of queried records, and a flagged reference is only drawn with a quiet mark.
  *
  * A backend that cannot tell a person from the key that signs for them leaves the port out, and every
  * key is its own person ({@link SELF_PERSONS}). That is correct, not a fallback: there, a person *is*
  * one key.
+ *
+ * **One answer for this device.** Who this device speaks for is `IdentityPort.status().did`, which a
+ * host reads once and answers its own keys from; it asks this port about other keys. So a backend
+ * offering both ports answers `personOf(this device's key) === status().did` wherever `status().did`
+ * is set. Where it is not set (no key log, or a device speaking for nobody), `personOf` answers the
+ * key itself.
  */
 export interface PersonPort {
   /**

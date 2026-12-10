@@ -10,6 +10,8 @@ import {
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { discussionSection } from './discussion.ts';
+import { GENERATED_BY } from './generatedBy.ts';
+import { involvementToggle } from './involvementToggle.ts';
 import { linkedRecords } from './linkedRecords.ts';
 import { signalDisplay } from './signalDisplay.ts';
 import { newSignalTypeButton } from './signalTypeForm.ts';
@@ -33,11 +35,11 @@ import { workflowsSection } from './workflows.ts';
  * it is the model's own name, for a kind nothing has a display for at all.
  */
 export function kindLabel(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'Note' : recordStore.displays[${kind}].label ? recordStore.displays[${kind}].label : ${kind})`;
+  return `(${kind} == 'CollectionBlock' ? 'Note' : entities.displays[${kind}].label ? entities.displays[${kind}].label : ${kind})`;
 }
 
 export function kindIcon(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'note' : recordStore.displays[${kind}].icon)`;
+  return `(${kind} == 'CollectionBlock' ? 'note' : entities.displays[${kind}].icon)`;
 }
 
 /**
@@ -49,7 +51,9 @@ export function kindIcon(kind: string): string {
  * buffered its edits would be a form whose state nobody else could see. `onChange` rather than
  * `onInput` on the typed controls, so a keystroke is not a write.
  *
- * A closed set of values — a task's status — is a select over the options the model declares.
+ * A closed set of values — a task's status — is a select over the options the model declares. A
+ * task's state is asked for through the task workflow (`workflows.move`, where `vocabulary.taskFlow`
+ * names one) rather than written, since where it asks for agreement a raw write is refused.
  * Media, files, JSON and relations are not editable here; a picture is uploaded, not typed.
  *
  * `fields` is the list to draw, as an expression, so the inspector can call this twice over two
@@ -69,6 +73,29 @@ export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.
     args: [entity, id, { $: 'field.name' }, value],
   });
   const onChange = write({ $: 'event.detail' });
+  /*
+    A task's state is not a field to write: where the space's states ask for agreement, a task enters
+    one only by a move through the workflow, and a raw write of the field is refused. So the state's
+    select asks for the move, as dragging the card would — and where nothing asks, the move is the
+    write.
+  */
+  const source = (entity as { $?: unknown } | null)?.$;
+  const entityExpr = typeof entity === 'string' ? `'${entity}'` : typeof source === 'string' ? `(${source})` : "''";
+  const idSource = (id as { $?: unknown } | null)?.$;
+  const idExpr = typeof id === 'string' ? `'${id}'` : typeof idSource === 'string' ? `(${idSource})` : "''";
+  const onSelect = {
+    $if: {
+      condition: { $: `field.vocabulary == 'taskState' && ${entityExpr} == 'TaskBlock'` },
+      then: {
+        $if: {
+          condition: { $: 'vocabulary.taskFlow' },
+          then: { $invoke: 'workflows.move', args: [{ $: 'vocabulary.taskFlow' }, id, { $: 'event.detail' }] },
+          else: { $invoke: 'ops.core.setTaskState', args: [{ $: `{ task: ${idExpr}, state: event.detail }` }] },
+        },
+      },
+      else: onChange,
+    },
+  };
   const value = { $: 'row[field.name]' };
   const control = (node: SchemaNode): SchemaNode => ({
     type: 'we-form-field',
@@ -95,7 +122,7 @@ export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.
                   width: '100%',
                   options: { $: 'field.options.map(o, { label: o, value: o })' },
                   value,
-                  onChange,
+                  onChange: onSelect,
                 },
               }),
               else: {
@@ -184,14 +211,15 @@ export function vocabularyEditLink(cardType: string): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `${cardType} in ${VOCABULARY_ENTITIES}` },
+      // Where the host has space settings to open (`shell`).
+      condition: { $: `shell && ${cardType} in ${VOCABULARY_ENTITIES}` },
       then: {
         type: 'we-button',
         props: {
           size: 'sm',
           variant: 'soft',
           // About this record, so the settings land on its row — see `spaceSettingsFocus`.
-          onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary', { $: 'row.id' }] },
+          onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary', { $: 'row.id' }] },
         },
         children: [
           { type: 'we-icon', props: { name: 'book-open-text' } },
@@ -216,7 +244,7 @@ const CARD_TYPE = 'navigation.params.cardType';
  * The kinds of part the selected record's entity is offered — a task's Assigned and Reviewing, an
  * event's answers. Declared here, ahead of the field lists that read it.
  */
-const PEOPLE_KINDS = `spaceStore.offeredInvolvementTypes.filter(k, ${CARD_TYPE} in k.appliesTo || !count(k.appliesTo))`;
+const PEOPLE_KINDS = `vocabulary.offeredInvolvementKinds.filter(k, ${CARD_TYPE} in k.appliesTo || !count(k.appliesTo))`;
 
 /**
  * Whether a field is one the People section already answers. `assignee` is the name an extraction
@@ -259,7 +287,7 @@ const EMPTY_COUNT = `count(${EMPTY_FIELDS})`;
  * `CollectionBlock`'s manifest entry), so unlocking editing on a note produced a mode with nothing
  * in it: the same empty panel this whole piece of work started from, one press further in.
  */
-const HAS_EDITABLE_FIELDS = `count(recordStore.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
+const HAS_EDITABLE_FIELDS = `count(entities.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
 
 /**
  * Whether the selected RECORD is a composed document — the header's reading of {@link COMPOSED}.
@@ -448,7 +476,7 @@ const COMPOSED = 'row.editorState';
 /**
  * A note's actual content, drawn the way the cards route draws a post.
  *
- * The panel is derived from `recordStore.displays`, which is a list of *properties* — and a
+ * The panel is derived from `entities.displays`, which is a list of *properties* — and a
  * composed document has none worth reading: its title is usually empty and its text lives in
  * `editorState`, a blob no field row can render. So the panel that had just learned to say
  * "Note" went on to say "Untitled" over nothing at all, about a sticky note with three paragraphs
@@ -494,8 +522,7 @@ const composedContent: SchemaNode = {
           title: 'Note',
           saveLabel: 'Save',
           editorState: { $: COMPOSED },
-          // `arg` second: `updatePost(postId, json)`.
-          saveAction: { $invoke: 'spaceStore.updatePost', args: [{ $: 'row.id' }, { $: 'arg' }] },
+          writes: { post: { $: 'row.id' } },
         }),
       ],
     },
@@ -556,7 +583,7 @@ const CARD_ID = 'navigation.params.card';
  * connections to "Note" would say nothing), then the kind's own name as the floor.
  */
 function endName(end: string, type: string): string {
-  const title = `${end}[recordStore.displays[${type}].title]`;
+  const title = `${end}[entities.displays[${type}].title]`;
   return `(!${end} ? 'Removed' : ${title} ? ${title} : ${end}.textContent ? ${end}.textContent : ${kindLabel(type)})`;
 }
 
@@ -850,7 +877,7 @@ const linkEnds: SchemaNode = {
 
 /** Who is on the record in the inspector — the `involvement` host function over the panel's own query. */
 const ON_ROW =
-  'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id]';
+  'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[row.id]';
 
 /** The kinds of part this record's entity is offered — a task's Assigned and Reviewing, an event's answers. */
 const ROW_KINDS = PEOPLE_KINDS;
@@ -911,12 +938,9 @@ const peopleSection: SchemaNode = {
                   searchable: true,
                   searchPlaceholder: 'Find a member',
                   items: {
-                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })`,
+                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })`,
                   },
-                  onSelect: {
-                    $invoke: 'spaceStore.setInvolvement',
-                    args: [{ $: 'row.id' }, { $: 'arg.id' }, { $: 'arg.kind' }, { $: '!arg.checked' }],
-                  },
+                  onSelect: involvementToggle('row.id', 'arg.id', 'arg.kind', '!arg.checked'),
                 },
               },
             },
@@ -1002,15 +1026,7 @@ const peopleSection: SchemaNode = {
                                                   $invoke: 'ops.core.respond',
                                                   args: [{ node: { $: 'row.id' } }],
                                                 },
-                                                else: {
-                                                  $invoke: 'spaceStore.setInvolvement',
-                                                  args: [
-                                                    { $: 'row.id' },
-                                                    { $: 'holder.did' },
-                                                    { $: 'holder.kind' },
-                                                    false,
-                                                  ],
-                                                },
+                                                else: involvementToggle('row.id', 'holder.did', 'holder.kind', 'false'),
                                               },
                                             },
                                           },
@@ -1054,12 +1070,11 @@ const peopleSection: SchemaNode = {
 };
 
 /**
- * Whether a model made the selected record: a run marks it (`generatedRun`), or it came out of a
+ * Whether a model made the selected record: a run marks it (`GENERATED_BY`), or it came out of a
  * conversation — `extractedFrom`, or the call on screen listing it, for what a standing watch
  * extracts with no run on it. The rule the cards' `modelMark` follows.
  */
-const MODEL_MADE =
-  'generatedRun({ record: row }) || row.extractedFrom || row.id in first(local.inspectedCall).extracted';
+const MODEL_MADE = `${GENERATED_BY('row')} || row.extractedFrom || row.id in first(local.inspectedCall).extracted`;
 
 /**
  * Where the selected record came from — extracted from the conversation, written by AI, or added by
@@ -1123,7 +1138,7 @@ const originLine: SchemaNode = {
                     {
                       $:
                         `row.extractedFrom || row.id in first(local.inspectedCall).extracted ? \`Interpreted from the conversation · run by \${author.name} · \` : ` +
-                        `generatedRun({ record: row }) ? \`Written by AI · run by \${author.name} · \` : ` +
+                        `${GENERATED_BY('row')} ? \`Written by AI · run by \${author.name} · \` : ` +
                         "`Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                     },
                     { type: 'we-timestamp', props: { value: { $: 'row.createdAt' }, relative: true, fontSize: '100' } },
@@ -1284,7 +1299,7 @@ const discussion: SchemaNode = {
  * ## Nothing here names a property of anything
  *
  * Which is the point, and the case that prompted it: a community defines a model, extraction writes
- * one, and it appears on the canvas as a card nobody can look inside. `recordStore.displays` is
+ * one, and it appears on the canvas as a card nobody can look inside. `entities.displays` is
  * derived from the model's own declaration, so the fields, their labels and their kinds all arrive
  * from the same place the create form gets them. A model adopted this morning renders here with
  * nothing written for it.
@@ -1321,6 +1336,17 @@ export interface InspectorPanelOptions {
   empty?: string;
   /** A close button in its header, doing this — for an inspector placed in a page rather than a panel. */
   close?: SchemaProp;
+  /**
+   * The template's own Workflows page, which a workflow's "Open" goes to. Without one it opens the
+   * host's space settings at that workflow, where the host has them.
+   */
+  workflowsPath?: SchemaProp;
+  /**
+   * How the trash in its header deletes, given an expression for `[{ recordId, recordType }]`: for
+   * an inspector beside a canvas, the canvas's own delete (`canvasDelete`), so the canvas's undo
+   * forgets the card along with it. Without one, `record.delete`.
+   */
+  deleteRecords?: (records: string) => SchemaProp;
 }
 
 /**
@@ -1337,6 +1363,8 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
     call = { $: "''" },
     empty = 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
     close,
+    workflowsPath,
+    deleteRecords,
   } = opts;
   return {
     type: 'Column',
@@ -1571,9 +1599,10 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
             no field the generated editor will touch, so the pencil is hidden for a note, and a note
             is certainly deletable.
 
-            `record.delete` rather than a store action, for `nodeActions`' reason — the host's own
-            confirmation stands in front of it, so a template arriving from a stranger does not get
-            to decide whether deleting asks first.
+            `record.delete` (or the caller's `deleteRecords`, a declared destructive operation)
+            rather than a store action, for `nodeActions`' reason — the host's own confirmation
+            stands in front of it, so a template arriving from a stranger does not get to decide
+            whether deleting asks first.
           */
             {
               type: '$if',
@@ -1607,10 +1636,9 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                         query's own `when` and `limit: 1` already answer honestly. `nodeActions`'
                         delete makes the same non-choice, one surface along.
                       */
-                        onClick: {
-                          $invoke: 'record.delete',
-                          args: [{ $: CARD_TYPE }, { $: 'navigation.params.card' }],
-                        },
+                        onClick: deleteRecords
+                          ? deleteRecords(`[{ recordId: navigation.params.card, recordType: ${CARD_TYPE} }]`)
+                          : { $invoke: 'record.delete', args: [{ $: CARD_TYPE }, { $: 'navigation.params.card' }] },
                       },
                       children: [{ type: 'we-icon', props: { name: 'trash' } }],
                     },
@@ -1663,12 +1691,12 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                     /*
                     The model's own declaration, held for the subtree rather than read at each use.
 
-                    An object local rather than five reads of `recordStore.displays[…]`: the fields
+                    An object local rather than five reads of `entities.displays[…]`: the fields
                     below index into it repeatedly, and one name is easier to follow than the same
                     expression written out six times.
                   */
                     $localState: {
-                      display: { type: 'object', initial: { $: `recordStore.displays[${CARD_TYPE}]` } },
+                      display: { type: 'object', initial: { $: `entities.displays[${CARD_TYPE}]` } },
                       /*
                       Whether the empty fields are showing. Per record, because it is declared inside
                       the `$each` — selecting another card closes it again, which is right: it was
@@ -1903,7 +1931,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                       workflowsSection({
                         type: CARD_TYPE,
                         open: { field: 'workflowsOpen' },
-                        workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+                        workflowsPath,
                       }),
                       // After the disclosure: that is about this record's own fields, and connections
                       // are about other records.

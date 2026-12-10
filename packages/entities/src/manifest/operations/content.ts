@@ -36,6 +36,25 @@ export function postBlockId(invocationId: string, key: string, within: readonly 
   return deriveRecordId(invocationId, [...within, String(BLOCKS_STEP), keySegment(key), String(BLOCK_CREATE_STEP)]);
 }
 
+/** Where the block create sits in `updatePost`'s steps: the upserts' forEach, then the create inside it. */
+const UPSERTS_STEP = 2;
+const UPSERT_CREATE_STEP = 1;
+
+/**
+ * The id `core.updatePost` gives a block it makes, from the upsert's key, in the invocation with this
+ * id — `postBlockId`'s counterpart for an edit, for the same reason: the root's stored document names
+ * a block added in the edit before the operation has made it.
+ */
+export function postEditBlockId(invocationId: string, key: string): Promise<string> {
+  return deriveRecordId(invocationId, [String(UPSERTS_STEP), keySegment(key), String(UPSERT_CREATE_STEP)]);
+}
+
+/** A stored file field as it compares: its address where the backend reads one, else the file's contents. */
+const fileText = (field: string) => `(${field}.data_base64 ?? ${field})`;
+
+/** Whether the root's stored document is no longer the one the author loaded — see `updatePost`. */
+const CHANGED_MEANWHILE = `{ changedMeanwhile: !!loaded && ${fileText('stored.editorState')} != ${fileText('loaded.editorState')} }`;
+
 export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
   /*
     A composed document — a post, a message, a reply — and its blocks, written as one.
@@ -126,6 +145,221 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
       },
     ],
     returns: { $: 'post.id' },
+  },
+
+  /*
+    An edit of a composed document, written as one: the root's stored document, the blocks the author
+    changed or added, the order they now sit in, and the blocks the author loaded and took out.
+
+    The host works out the difference before it calls (`planPostEdit` in the block layer), against the
+    blocks stored now and the keys the author loaded, so what is here only writes it. A block somebody
+    else added while the author was editing is in nobody's list: it keeps its place, after the
+    author's (`keep` on the order). A block taken out goes by an own delete, so this never removes
+    what somebody else wrote — the host leaves those out of its lists, and says so, rather than have
+    the whole edit refused.
+
+    `loaded` is the root's stored document as the author loaded it. A root whose stored document is
+    not that any more was saved by somebody else in between: the edit still lands, and the result says
+    so, for the host to tell the person. The document, not when the record last changed, because a
+    reply or a reaction is a change of the record on some backends, and neither is an edit of the
+    text. A file field reads back as its address on one backend and as the file itself on another,
+    so it is compared by the address, or by the file's contents.
+  */
+  updatePost: {
+    description:
+      'Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.',
+    params: {
+      post: { type: 'string', required: true, description: 'The post, message or reply edited.' },
+      root: {
+        type: 'object',
+        required: true,
+        description: 'What the root stores about its blocks now: { editorState, textContent, mentions }.',
+      },
+      upserts: {
+        type: 'list',
+        required: true,
+        description:
+          'Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself.',
+      },
+      orders: {
+        type: 'list',
+        description:
+          'Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them.',
+      },
+      removes: {
+        type: 'list',
+        description: 'Each block the author loaded and took out, { entity, id }. Only their own.',
+      },
+      loaded: {
+        type: 'object',
+        description: 'The root as the author loaded it, { editorState }: its stored document, as the backend reads it.',
+      },
+    },
+    // One edit of a post at a time: each reads the root the last one left.
+    serial: { $: "'post ' + post" },
+    steps: [
+      { find: { as: 'stored', entity: 'CollectionBlock', where: { id: { $: 'post' } }, one: true } },
+      {
+        update: {
+          entity: 'CollectionBlock',
+          id: { $: 'post' },
+          fields: {
+            $: 'merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})',
+          },
+        },
+      },
+      // Index 2 and its create at 1 are what `postEditBlockId` derives from: keep the two together.
+      {
+        forEach: {
+          in: { $: 'upserts' },
+          as: 'upsert',
+          key: { $: 'upsert.id ?? upsert.key' },
+          steps: [
+            {
+              update: {
+                entity: { $: 'upsert.entity' },
+                oneOf: [ANY_BLOCK],
+                id: { $: 'upsert.id' },
+                fields: { $: 'upsert.fields' },
+              },
+              when: { $: 'upsert.id && count(keys(upsert.fields)) > 0' },
+            },
+            {
+              create: {
+                entity: { $: 'upsert.entity' },
+                oneOf: [ANY_BLOCK],
+                fields: { $: 'upsert.fields' },
+                parent: { id: { $: 'upsert.parent ?? post' }, relation: 'children', entity: 'CollectionBlock' },
+              },
+              when: { $: '!upsert.id' },
+            },
+            // A block that moved to another collection in the post: out of one and into the other in one step.
+            {
+              unlink: {
+                entity: 'CollectionBlock',
+                id: { $: 'upsert.from' },
+                relation: 'children',
+                target: { $: 'upsert.id' },
+                moveTo: { $: 'upsert.parent ?? post' },
+              },
+              when: { $: 'upsert.id && upsert.from' },
+            },
+          ],
+        },
+      },
+      {
+        forEach: {
+          in: { $: 'orders ?? []' },
+          as: 'order',
+          steps: [
+            {
+              setRelation: {
+                entity: 'CollectionBlock',
+                id: { $: 'order.id' },
+                relation: 'children',
+                targets: { $: 'order.children' },
+                keep: true,
+              },
+            },
+          ],
+        },
+      },
+      {
+        forEach: {
+          in: { $: 'removes ?? []' },
+          as: 'removed',
+          steps: [
+            { delete: { entity: { $: 'removed.entity' }, oneOf: [ANY_BLOCK], id: { $: 'removed.id' }, own: true } },
+          ],
+        },
+      },
+    ],
+    returns: { $: CHANGED_MEANWHILE },
+  },
+
+  /*
+    Take back a composed document: its blocks and then the post, each by an own delete — so it is
+    not a destructive act, and nobody is asked, when nothing in it is anybody else's.
+
+    Its blocks are named to it (`parts`): a find takes one literal entity, and a post's blocks are
+    whichever block types the host registered. A caller that holds them names them; a host names them
+    for a caller that holds none, reading them before it runs. A block added since they were read is
+    left behind, under nothing.
+
+    It refuses when somebody else has built on the post: a reply to it, somebody on it or on a block
+    in it, a reaction to any of them. Those are theirs, and taking the post away takes away what they
+    were about. Somebody else is an author none of the invoker's DIDs (`invokerDids`): a reply the
+    person wrote on their other device is their own. The finds are the operation's own, so the refusal holds for every caller; the way
+    round it is a moderator's delete (`core.deleteRecords`), which is destructive, and asked about.
+    Replies are never deleted here: a reply is its replier's.
+  */
+  deletePost: {
+    description:
+      'Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.',
+    params: {
+      post: { type: 'string', required: true, description: 'The post, message or reply.' },
+      parts: {
+        type: 'list',
+        description: 'Its blocks, each { entity, id }; absent or empty, the host reads them before it runs.',
+      },
+    },
+    // Two presses of one delete run one after the other, and the second finds nothing left to do.
+    serial: { $: "'post ' + post" },
+    errors: {
+      othersBuiltOnIt:
+        'Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first.',
+    },
+    steps: [
+      {
+        find: {
+          as: 'replies',
+          entity: 'CollectionBlock',
+          scope: { anchor: 'CollectionBlock', via: 'responses', anchorId: { $: 'post' } },
+          where: { author: { not: { $: 'invokerDids' } } },
+          limit: 1,
+        },
+      },
+      {
+        find: {
+          as: 'involved',
+          entity: 'Involvement',
+          where: {
+            node: { $: 'concat([post], (parts ?? []).map(p, p.id))' },
+            author: { not: { $: 'invokerDids' } },
+          },
+          limit: 1,
+        },
+      },
+      { check: { condition: { $: 'count(replies) == 0 && count(involved) == 0' }, error: 'othersBuiltOnIt' } },
+      // A reaction hangs off what it reacts to, so each record is asked about its own.
+      {
+        forEach: {
+          in: { $: 'concat([post], (parts ?? []).map(p, p.id))' },
+          as: 'node',
+          key: { $: 'node' },
+          steps: [
+            {
+              find: {
+                as: 'reactions',
+                entity: 'Signal',
+                scope: { anchor: 'WeNode', via: 'signals', anchorId: { $: 'node' } },
+                where: { author: { not: { $: 'invokerDids' } } },
+                limit: 1,
+              },
+            },
+            { check: { condition: { $: 'count(reactions) == 0' }, error: 'othersBuiltOnIt' } },
+          ],
+        },
+      },
+      {
+        forEach: {
+          in: { $: 'parts ?? []' },
+          as: 'part',
+          steps: [{ delete: { entity: { $: 'part.entity' }, oneOf: [ANY_BLOCK], id: { $: 'part.id' }, own: true } }],
+        },
+      },
+      { delete: { entity: 'CollectionBlock', id: { $: 'post' }, own: true } },
+    ],
   },
 
   /*

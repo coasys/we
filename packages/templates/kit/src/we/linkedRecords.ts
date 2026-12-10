@@ -12,7 +12,7 @@ export interface LinkedRecordsOptions {
  *
  * A relation holds ids — one for a to-one, a list for a to-many — and an id is nothing to read. So
  * the records are looked up by those ids, as the model they belong to, and drawn the way that model
- * asks to be named (`recordStore.displays[target].title`), or as images where the target is one.
+ * asks to be named (`entities.displays[target].title`), or as images where the target is one.
  * A sighting's photos and the site it was seen at, with nothing written for either model.
  *
  * Shared by the record page and the Workshop inspector, which answered this separately and so did
@@ -105,9 +105,9 @@ export function linkedRecords({ record, field }: LinkedRecordsOptions): SchemaNo
                 type: 'we-badge',
                 props: { size: 'sm' },
                 children: [
-                  { type: 'we-icon', props: { name: { $: `recordStore.displays[${field}.target].icon ?? 'cube'` } } },
+                  { type: 'we-icon', props: { name: { $: `entities.displays[${field}.target].icon ?? 'cube'` } } },
                   {
-                    $: `other[recordStore.displays[${field}.target].title] ?? recordStore.displays[${field}.target].label ?? ${field}.target`,
+                    $: `other[entities.displays[${field}.target].title] ?? entities.displays[${field}.target].label ?? ${field}.target`,
                   },
                 ],
               },

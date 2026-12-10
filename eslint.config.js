@@ -190,6 +190,11 @@ export default [
       '**/old/**',
       '**/target/**',
       '**/dist-electron/**',
+      // The phone app's copies of WE's built web app: www/, and the assets Capacitor syncs into
+      // its native projects.
+      'apps/we-mobile/www/**',
+      'apps/we-mobile/android/**',
+      'apps/we-mobile/ios/**',
       // Registries generated for a seed other than WE's own (`WE_SEED`), gitignored and outside every
       // tsconfig — see scripts/seed.cjs.
       '**/.seed-build/**',
@@ -387,6 +392,31 @@ export default [
     ignores: ['**/*.test.ts', '**/*.test.tsx'],
     rules: {
       'no-restricted-syntax': ['error', ...hrefSelectors()],
+    },
+  },
+  {
+    /*
+      The query language is `@we/query`'s, and the backend contract re-exports none of it.
+
+      It used to re-export all of it, so code that only spoke the query language depended on the
+      contract, and every name `@we/query` added became contract API without anybody deciding so.
+      Importing a query name through `@we/backend-shared` is now a type error by itself; what this
+      catches is the re-export coming back. Carries the href selectors, since a file matching two
+      blocks gets one `no-restricted-syntax` setting: the later one's.
+    */
+    name: 'backend-shared/no-query-re-exports',
+    files: ['packages/backend-system/shared/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...hrefSelectors(),
+        {
+          selector: "ExportAllDeclaration[source.value='@we/query'], ExportNamedDeclaration[source.value='@we/query']",
+          message:
+            'The backend contract does not re-export the query language. Import it from @we/query where it is used.',
+        },
+      ],
     },
   },
   {

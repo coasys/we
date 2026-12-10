@@ -25,6 +25,8 @@ data the host already understands.
 | `themes`                                | The same, for an app offering several looks, its default first. A bundle uses one or the other.             |
 | `brand`                                 | `{ name, mark?, wordmark?, about?, aboutPage? }`: what the app calls itself. See "Whitelabelling".          |
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
+| `base`                                  | A template with `meta.role: 'base'`: the app before a session. See "Before a session".                      |
+| `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -39,8 +41,8 @@ holds what it carries (`bundleFormatVersionFor`), so a bundle without operations
 and the older host still reads it; a file claiming format 1 and carrying operations is refused.
 
 **What a bundle needs and what it can do are not in it.** `judgeBundle`
-(`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app at the
-chrome tier it is drawn with, and its pages with it, everything else at the space tier — and validates its record types and its operations (against WE's vocabulary and those record types). A
+(`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app and its pages at the app tier, its sign-in screen at the
+pre-sign-in tier, its screens before a session at the base tier, everything else at the space tier (see "What an installed app may do") — and validates its record types and its operations (against WE's vocabulary and those record types). A
 list an author writes is a claim; an install prompt shows only what the walk found.
 
 `bundles/` at the repository root holds the two checked in, the field guide and the tool library,
@@ -152,23 +154,85 @@ space's own templates and the agent's override for it still has the last word.
 
 A page is what an app wants to say that is not about a space: its About page, a guide, a changelog.
 It is a template with `meta.role: 'page'`, listed in `pages`, and it opens above everything as the
-host's own settings and profile do — `shellStore.openShellView('<bundle id>--<page id>')`, from any
+host's own settings and profile do — `shell.openView('<bundle id>--<page id>')`, from any
 template — with its own router inside, so one page can hold sub-pages at paths of its own.
 
-- **It is the app's chrome.** Judged and drawn at the chrome tier, as the app is; never offered as a
-  space's template; never drawn in safe mode, where the id opens nothing.
+- **It is the app's chrome.** Judged and drawn with its bundle's grants, as the app is; never offered
+  as a space's template; never drawn in safe mode, where the id opens nothing.
 - **Its id carries the bundle's**, so a page can never take one of the host's views.
-- **`brand.aboutPage`** names the one the host's "About" opens (`landing-page`), in place of WE's
+- **`brand.aboutPage`** names the one the host's "About" opens (`about`), in place of WE's
   About page or the brand's Markdown `about`. Give both and `about` is what a build without pages
   shows.
 - A built-in bundle's pages join the registries (`seedBundlePages`); an installed one's are written
   to the library with its other templates and removed with them. `templateStore.bundlePage` finds
   either, and `resolveShellView` asks it first.
 
+## Before a session
+
+An app can also say what a device shows before it has any backend: the first run (make an identity,
+link this device to one, bring one back from the 12 words), a phone joining an identity, the choice
+of where to connect, the offline state, and the identity's devices and security, read only. That is
+the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's is
+`packages/templates/cartridges/src/coasys/base.ts`.
+
+- **It reads `baseStore` alone.** No other store exists before a session. `judgeBundle` judges the
+  base at `BASE_TIER`, the host draws it with a bag cut to the same tier (`baseBag`), and
+  `realBundles.test.ts` fails a checked-in base that names any other store.
+- **`pnpm validate:schemas` judges it too**, since a deployment that edits its JSON meets no install
+  screen. Every bundle under `bundles/` has its `base` judged at `BASE_TIER` and its `bootScreen` at
+  `PRE_SIGN_IN_TIER` by the same code as `judgeBundle` (`preSessionIssues`), and a reference past the
+  tier is an error naming the bundle, the screen and the reference. An install only reports it.
+- **It never takes a secret.** Every door that needs one (`makeIdentity`, `linkIdentity`, `useWords`)
+  opens the host's own identity window: the custody service's window on a computer, the phone's
+  identity page on a phone. The base only says how the step ended.
+- **A desktop is signed in to first.** The custody service's steps run against the executor's agent,
+  which only a session makes or unlocks. Until it is unlocked (`BaseIdentitySource.signInFirst`) the
+  doors stay closed, `baseStore.signInFirst` says which of "Create account" and "Sign in" is due, and
+  `baseStore.signIn` goes there. A phone and a browser need neither.
+- **Only a built-in bundle's base is drawn.** An installed bundle is installed into a session, which
+  exists by then. The deployment's app (the first built-in bundle with an app, or `host.ui.app`) gives
+  the base; `deploymentBase` in `app-shell/src/frameworks/solid/base/BaseApp.tsx` finds it.
+
+**The host.** `BaseBoot` (same file) is what a host renders in place of WE's `App`. It takes a
+`BaseHost` (`app-shell/src/shared/platform/baseHost.ts`): what kind of device this is, its identity
+source, its own executor if it runs one, the places it can connect to, and the connector for each. Each
+host app brings its own, in its platform layer; the one both desktop shells use is the shell's
+(`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
+
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                              |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron) |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect  |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                        |
+
+Every desktop row has the one connector, which brings this computer's executor up and then signs in to
+the server the shell records for the account, with this computer's device key and never its admin
+credential. Picking a row is what writes that record (`BaseHandOff.chosen`); a resume writes nothing,
+so a server chosen in Settings survives the reload. A row picked while it cannot be handed off (the
+computer offline, or the hand-off failing) stays a pick, through a reload too, until a hand-off
+carries it. A server that will not let this computer in leaves the session on this computer, and
+Settings → Devices says why.
+
+**The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
+host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
+base's offline state with "Try again", not to the session's error screen. A deployment whose app has
+no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
+in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
+resumed rather than asked.
+
+**With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
+failure and the offline state, so those are never a blank page.
+
+`apps/we-web` is the web entry (the browser, and the phone app's WebView). The Electron and Tauri
+entries render the same `BaseBoot` with the desktop host. Which app is drawn before a session is the
+seed's choice, so no host app depends on any app's content or on another host app. Electron opens its window before its
+executor is up and reports the executor's state to it (`executor-state`, `executor-start`), so a
+failure to start is a screen with "Try again" rather than a dialog and a quit.
+
 ## Whitelabelling
 
 An app can stand in for WE wherever WE names itself. While the app in use came in a bundle with a
-`brand`, `templateStore.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
+`brand`, `appearance.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
 title and favicon, the About page, and every sentence in the shell that names the product read it.
 WE's own code is untouched — without a brand, everything says WE as before. Code that is not a
 template (a toast, the failure screen) reads `currentProductName()` from `shared/bundles/brand.ts`.
@@ -177,8 +241,8 @@ template (a toast, the failure screen) reads `currentProductName()` from `shared
   still refuses an SVG with script, event handlers, foreign HTML or a reference outside itself.
 - **A sign-in screen of the app's own** (`bootScreen`) replaces `core:bootScreen`, in any layout,
   provided it has a way to type the password: the host's `CredentialField`, or WE's sign-in form,
-  which holds it (see `protected-pieces.md`). `judgeBundle` judges it at the chrome tier, as the app
-  is, and refuses one with neither. Like the app's chrome, it can be taken at three depths:
+  which holds it (see `protected-pieces.md`). `judgeBundle` judges it at the pre-sign-in tier it is
+  drawn with, and refuses one with neither. Like the app's chrome, it can be taken at three depths:
   - **WE's, whole** — bring no `bootScreen`, and the app's theme and brand dress WE's screen.
   - **WE's parts in a frame of the app's own** — place `host.signIn.form` (whoever is signing in and
     the step they are on) and `host.signIn.accounts` (the other accounts on this device), with the
@@ -199,6 +263,32 @@ template (a toast, the failure screen) reads `currentProductName()` from `shared
 A deployment that builds a bundle in (`seed.bundles`) is whitelabelled by it from the first frame;
 what its desktop builds are called and installed as is the seed's `desktop` block, not the bundle's
 (see `docs/getting-started/seed-system.md`).
+
+## A space not held
+
+At a space's address the host draws the space's routes only once the space can be drawn. A space
+this person has not joined, and a dataset another app made that is not a WE space yet, get the
+host's **space gate** instead (`core:spaceGate`, anchor `space-route`): in place of the space's
+routes, not over them, so no space template mounts and none of its `$query`s is asked of a dataset
+that is not there or not WE's. While neither is settled — a reload, with the dataset list still
+arriving — nothing is drawn. The rule is `spaceGateFor` in `@we/schema-shared`, and
+`docs/spec/template/routing.md` ("A space not held") specifies it.
+
+The gate WE draws places two of WE's own parts, one for each case: `host.spaceGate.join` (what the
+space is, the button that joins it, how a slow join is going and why one failed) and
+`host.spaceGate.initialize` (setting up another app's dataset as a WE space). Which case stands is
+`spaceStore.spaceGate` (`join`, `initialize`, `pending` or nothing). The gate is not a safety prompt,
+so it can be redrawn at two levels:
+
+- **A deployment** replaces the slot with `seed.host.ui.spaceGate`, drawn as WE's chrome is.
+- **An app** brings `spaceGate` in its bundle, drawn while that app is in use, with the app's own
+  bag — judged at the app tier by `judgeBundle`, as the app is, and listed among what the install
+  adds. Safe mode draws WE's.
+
+Either places the two parts to keep their steps. The parts are WE's and drawn with WE's own grants
+whatever frame is around them, so a press on WE's join button joins at once: the person asked, on
+WE's screen. A join a stranger's template asks for itself (`navigation.joinSpace`) is put to the
+person first, in the host's own prompt.
 
 ## What a space made in the app starts with
 
@@ -237,9 +327,65 @@ A built-in bundle's record types are not built in, so its starter may only write
 space's own schema; the app shell's starter tests check every built-in starter the way `validate:seed` checks
 a seed's.
 
+## What an installed app may do
+
+An app somebody installed is drawn around every space, but it is a stranger's work, so it is not drawn
+as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice between them in
+`shared/bundles/appTier.ts`:
+
+- **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
+  AI endpoint and its key), `editor` and `chrome-only` (the docks' geometry and drags, the host's own
+  questions — which screen to share, whether a delete goes ahead — the links into a space, and every
+  member a module keeps for its own panel). The most an install can grant. An app, its pages and its space templates are
+  judged against it, and the install prompt lists what they reach inside it. What an app's chrome
+  needs of the host's — its views, the space's settings, the dialogs for a new space, the module
+  launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides
+  for, is `layoutStore.panelMaximised`, in `view-state`.
+- **Which spaces the person is in** — `shell.spaces`, keeping them in order (`shell.reorderSpaces`)
+  and the dataset list behind them — is the `spaces` group. An app reaches it when the person agrees
+  at install, as any group; a space template never does, so it sees only the space it is in. The
+  exception is a few built-ins that ship holding it (`shared/registries/builtInGrants.ts`: the Cards
+  and Globe views, and the Default template's home route, which lists your spaces); a fork of one is
+  a stranger's work and does not.
+- **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
+  to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
+  finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and
+  nobody was asked. An installed bundle with no grant on record — an install from before grants were
+  kept, or a fork whose bundle has been removed — is drawn at the space tier; installing it again
+  records what it reaches.
+- **`PRE_SIGN_IN_TIER`** — an app's own sign-in screen: `session`, `appearance` and `navigation`,
+  fixed, since what somebody agreed to is in their settings, which open only after sign-in.
+- **`BASE_TIER`** — an app's screens before a session (`base`): the sign-in screen's three, and
+  `keys` and `devices`, which those screens are for (the identity's recovery words and custody, and
+  its devices). Fixed for the same reason, and never `APP_TIER`, which assumes a session and grants
+  what such a screen has no business with (a space's administration, the library).
+
+Which tier is chosen by where the app came from, at the render site — never by anything the app says
+about itself. The library record it was read from says that: its `origin`. An app installed from the
+marketplace (any origin but made here or `bundle`) is a stranger's, drawn at the space tier, which is
+also what its install showed the person. The library marks it so as it reads the record
+(`TemplateSchema._fromStranger`) and drops any `source` it carries, so a listing naming a bundle's id
+gets nothing of that bundle's; installing one keeps no `source` either, since only a bundle install
+writes it. For the rest, the bundle the record says brought it (`TemplateSchema.source.bundle`) picks
+between the tiers above. A fork keeps both, so a fork of an installed app is still drawn as that app's,
+and a fork of a stranger's is still a stranger's. WE's own apps, and one somebody made here, stay
+chrome.
+
+The bag an installed app is drawn with is the one a space template gets, apart from the groups:
+actions other than ambient ones run only while somebody is doing something, and a destructive one
+waits for the host's own question (`buildStrangerBag`).
+
+**WE's parts inside an app are WE's.** `host.sidebar`, `host.rail`, `host.signIn.form` and
+`host.signIn.accounts` are drawn by `HostPartBody` with the chrome bag, not spliced into the app's
+tree — grants follow authorship (`capabilities-and-surfaces.md`). So Coasys's sign-in screen, which
+places WE's sign-in form, keeps the form's AI setup step though neither the screen nor the app could
+name one member of it. A placement's inputs are worked out with the placing tree's bag and reach the
+part only as values. An app's own sign-in screen is drawn by `AppSignInScreen`, with the pre-sign-in
+bag, in the boot-screen slot.
+
 ## Not yet
 
 Bundles from the marketplace, with an author behind them, and updates that reach a subscriber
-without a file being installed again. Subscribed versus forked. Grants narrower than
-a tier. Bundles at the space-template and section layer — the format leaves room, since an app is
+without a file being installed again. Subscribed versus forked. A grant per group the person
+can refuse at install, rather than all or nothing. Bundles at the space-template and section layer — the format leaves room, since an app is
 optional.

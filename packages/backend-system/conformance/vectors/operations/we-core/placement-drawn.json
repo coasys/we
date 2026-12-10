@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "note": "Which of one card's placements on a canvas is drawn, and so moved: the canvas's reader (resolvePlacement) and the placement operations (placeCard, placeCards, styleCards) choose the same row. Only rows written for no width compete; the latest written wins, the highest id among equal stamps, and a row saying nothing about when it was written loses to any that does. updatedAt is read as epoch milliseconds: a number as it is, text that is wholly a number as that number, ISO text as the moment it names.",
+  "cases": [
+    {
+      "id": "drawn.numeric",
+      "rows": [
+        { "id": "a", "updatedAt": 100 },
+        { "id": "b", "updatedAt": 200 }
+      ],
+      "drawn": "b"
+    },
+    {
+      "id": "drawn.iso",
+      "rows": [
+        { "id": "a", "updatedAt": "2026-03-01T00:00:00.000Z" },
+        { "id": "b", "updatedAt": "2026-02-01T00:00:00.000Z" }
+      ],
+      "drawn": "a"
+    },
+    {
+      "id": "drawn.mixed",
+      "rows": [
+        { "id": "a", "updatedAt": "2026-01-01T00:00:00.000Z" },
+        { "id": "b", "updatedAt": 1000 }
+      ],
+      "drawn": "a"
+    },
+    {
+      "id": "drawn.numeric-text",
+      "rows": [
+        { "id": "a", "updatedAt": "300" },
+        { "id": "b", "updatedAt": 200 }
+      ],
+      "drawn": "a"
+    },
+    {
+      "id": "drawn.missing-loses",
+      "rows": [{ "id": "z" }, { "id": "b", "updatedAt": 5 }],
+      "drawn": "b"
+    },
+    {
+      "id": "drawn.all-missing",
+      "rows": [{ "id": "a" }, { "id": "c" }, { "id": "b" }],
+      "drawn": "c"
+    },
+    {
+      "id": "drawn.equal-stamps",
+      "rows": [
+        { "id": "a", "updatedAt": 5 },
+        { "id": "c", "updatedAt": 5 },
+        { "id": "b", "updatedAt": 5 }
+      ],
+      "drawn": "c"
+    },
+    {
+      "id": "drawn.tiered-ignored",
+      "rows": [
+        { "id": "a", "tier": "md", "updatedAt": 999 },
+        { "id": "b", "updatedAt": 1 }
+      ],
+      "drawn": "b"
+    },
+    {
+      "id": "drawn.none",
+      "rows": [{ "id": "a", "tier": "md", "updatedAt": 999 }],
+      "drawn": null
+    }
+  ]
+}

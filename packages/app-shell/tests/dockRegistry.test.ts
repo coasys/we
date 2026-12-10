@@ -1,19 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bundledModules } from '../src/shared/registries/bundledModules';
 import {
   dockRegistry,
+  dockTitle,
+  frameBox,
   hostChromeReserves,
   hostDockStores,
   onDockRegistryChanged,
   registerHostChromeReserve,
   registerHostDockStore,
-  unregisterHostDockStore,
 } from '../src/shared/registries/dockRegistry';
 import { EDITOR_STORE_ID, registerEditorDocks } from '../src/shared/registries/editorDocks';
 import { createModuleStoreDeps } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
-import { registerShellDocks, SHELL_DOCK_STORE_ID } from '../src/shared/registries/shellDocks';
+import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '../src/shared/registries/shellDocks';
 import { onSlotRegistryChanged, slotRegistry } from '../src/shared/registries/slotRegistry';
 import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
 
@@ -31,8 +32,10 @@ import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
  * reactive host turns into a dependency.
  */
 describe('dock registry notifications', () => {
-  beforeEach(() => {
-    for (const id of Object.keys(hostDockStores)) delete hostDockStores[id];
+  // What each case registered, taken away when it ends.
+  const releases: (() => void)[] = [];
+  afterEach(() => {
+    for (const release of releases.splice(0).reverse()) release();
   });
 
   it('announces a host store arriving after the first look', () => {
@@ -42,17 +45,17 @@ describe('dock registry notifications', () => {
     // The shell looks first, and finds nothing — the state the panel got stuck in.
     expect(hostDockStores.editor).toBeUndefined();
 
-    registerHostDockStore('editor', { themeDockEdge: () => 'right' });
+    releases.push(registerHostDockStore('editor', { themeDockEdge: () => 'right' }));
     expect(notified).toBe(1);
     expect((hostDockStores.editor.themeDockEdge as () => string)()).toBe('right');
     off();
   });
 
   it('announces removal too, so a torn-down editor stops being consulted', () => {
-    registerHostDockStore('editor', { themeDockEdge: () => 'right' });
+    const release = registerHostDockStore('editor', { themeDockEdge: () => 'right' });
     let notified = 0;
     const off = onDockRegistryChanged(() => (notified += 1));
-    unregisterHostDockStore('editor');
+    release();
     expect(notified).toBe(1);
     expect(hostDockStores.editor).toBeUndefined();
     off();
@@ -78,7 +81,7 @@ describe('dock registry notifications', () => {
     let notified = 0;
     const off = onDockRegistryChanged(() => (notified += 1));
     off();
-    registerHostDockStore('editor', {});
+    releases.push(registerHostDockStore('editor', {}));
     expect(notified).toBe(0);
   });
 });
@@ -174,6 +177,45 @@ describe('a panel declares how it closes', () => {
     for (const entry of editorPanels) {
       expect(entry.close, `${entry.id} has no close`).toBeTruthy();
       expect(TEMPLATE_SURFACE.editorStore?.[entry.close!], `editorStore.${entry.close}`).toBeDefined();
+    }
+  });
+});
+
+/** Every node under `node`, depth first. */
+function nodesOf(node: unknown): Record<string, unknown>[] {
+  if (Array.isArray(node)) return node.flatMap(nodesOf);
+  if (!node || typeof node !== 'object') return [];
+  const n = node as Record<string, unknown>;
+  const props = (n.props ?? {}) as Record<string, unknown>;
+  return [n, ...nodesOf(n.children), ...nodesOf(props.then), ...nodesOf(props.else)];
+}
+
+/**
+ * A panel's header says what the panel is, and its close says what it does.
+ *
+ * The space's settings is the host's panel, not a module's, and registered with no `title`: the
+ * header fell back to the store it reads its keys from and read "Shell", on a phone and on a desktop
+ * alike. And the close is an icon alone, so a screen reader announced a nameless button.
+ */
+describe("a panel's header", () => {
+  it("names the space's settings as what they are, not the store behind them", () => {
+    registerShellDocks();
+    expect(dockTitle(dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!)).toBe('Space settings');
+  });
+
+  it('gives every close an accessible name', () => {
+    registerShellDocks();
+    registerEditorDocks();
+    const closing = dockRegistry.ordered().filter((entry) => entry.close || entry.closeAction);
+    expect(closing.length).toBeGreaterThan(0);
+    for (const entry of closing) {
+      const closes = nodesOf(frameBox(entry)).filter(
+        (n) =>
+          n.type === 'we-button' &&
+          nodesOf(n.children).some((c) => c.type === 'we-icon' && (c.props as { name?: string })?.name === 'x'),
+      );
+      expect(closes.length, entry.id).toBeGreaterThan(0);
+      for (const close of closes) expect((close.props as { label?: string }).label, entry.id).toBe('Close');
     }
   });
 });
@@ -289,11 +331,26 @@ describe('registering a host dock store', () => {
     const seen: number[] = [];
     const off = onDockRegistryChanged(() => seen.push(1));
 
-    registerHostDockStore('test:panels', { 'edge:a': () => 'left' });
-    registerHostDockStore('test:panels', { 'edge:a': () => 'right' });
+    const first = registerHostDockStore('test:panels', { 'edge:a': () => 'left' });
+    const second = registerHostDockStore('test:panels', { 'edge:a': () => 'right' });
 
     expect(seen.length).toBe(2);
     off();
-    unregisterHostDockStore('test:panels');
+    second();
+    first();
+  });
+
+  it('takes away one registration and no other, so an id goes back to the one still registered', () => {
+    const older = { 'edge:a': () => 'left' };
+    const newer = { 'edge:a': () => 'right' };
+    const releaseOlder = registerHostDockStore('test:panels', older);
+    const releaseNewer = registerHostDockStore('test:panels', newer);
+    // The older one ending leaves the newer one where it is.
+    releaseOlder();
+    expect(hostDockStores['test:panels']).toBe(newer);
+    releaseOlder();
+    expect(hostDockStores['test:panels']).toBe(newer);
+    releaseNewer();
+    expect(hostDockStores['test:panels']).toBeUndefined();
   });
 });

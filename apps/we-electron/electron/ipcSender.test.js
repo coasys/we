@@ -129,7 +129,16 @@ describe('the identity window’s channels', () => {
       expect(main).toMatch(new RegExp(`handleIdentity\\('${channel}'`));
       expect(main).not.toMatch(new RegExp(`\\bhandle\\('${channel}'`));
     }
-    for (const channel of ['identity-open', 'identity-public-state']) {
+    // The servers the account is served by are the main window's to change, and nobody else's.
+    for (const channel of [
+      'identity-open',
+      'identity-public-state',
+      'identity-forget-unlinked',
+      'servers-list',
+      'servers-add',
+      'servers-remove',
+      'servers-choose',
+    ]) {
       expect(main).toMatch(new RegExp(`\\bhandle\\('${channel}'`));
       expect(main).not.toMatch(new RegExp(`handleIdentity\\('${channel}'`));
     }
@@ -144,6 +153,25 @@ describe('the executor’s start', () => {
 
   it('refuses to start without one', () => {
     expect(() => executorSpawnEnv({}, '')).toThrow();
+  });
+
+  // The custody credential goes on the executor's stdin (`custodyCredentialLine`), never in its
+  // environment: `/proc/<pid>/environ` is a file the admin credential can read through the executor.
+  // One inherited from this process is not passed on either — the executor refuses to start (78)
+  // with `AD4M_CUSTODY_CREDENTIAL` or `AD4M_CUSTODY_CREDENTIAL_FILE` set.
+  it('carries no custody credential, and drops one it would inherit', () => {
+    const env = executorSpawnEnv(
+      {
+        PATH: '/bin',
+        AD4M_CUSTODY_CREDENTIAL: 'inherited',
+        AD4M_CUSTODY_CREDENTIAL_FILE: '/tmp/custody',
+        WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL: 'external',
+      },
+      'admin',
+      'custody',
+    );
+    expect(env).toEqual({ PATH: '/bin', AD4M_ADMIN_CREDENTIAL: 'admin' });
+    expect(Object.values(env)).not.toContain('custody');
   });
 
   it('main.js puts no credential on the command line and registers no unchecked handler', () => {

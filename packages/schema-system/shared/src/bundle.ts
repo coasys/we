@@ -127,7 +127,7 @@ export interface Bundle {
   /**
    * Pages of the app's own (`meta.role: 'page'`): its About page, a guide, anything it wants to say
    * that is not about a space. Each opens above everything, as the host's settings do, at
-   * `shellStore.openShellView('<bundle id>--<page id>')`, and routes inside itself like any template.
+   * `shell.openView('<bundle id>--<page id>')`, and routes inside itself like any template.
    * Judged at the chrome tier, as the app is, and never drawn in safe mode.
    */
   pages?: Array<TemplateSchema & { id: string }>;
@@ -160,6 +160,23 @@ export interface Bundle {
    * the chrome tier, as the app is. See `docs/architecture/protected-pieces.md`.
    */
   bootScreen?: SchemaNode;
+  /**
+   * The app before a session (`meta.role: 'base'`): what the deployment draws before any backend is
+   * connected — the first run, the phone joining an identity, the choice of where to connect, the
+   * offline state, and the identity's devices and security read without a session. Drawn by the base
+   * host against `baseStore` alone, at the tier of a screen with no session (`BASE_TIER`), and only for a bundle the seed builds in: an
+   * installed bundle is installed into a session, which by then exists. Every secret step it starts
+   * opens the host's own identity window; it never collects a word or a key itself.
+   */
+  base?: TemplateSchema & { id: string };
+  /**
+   * What the app draws at a space's address while the space cannot be drawn — one this person has
+   * not joined, or a dataset another app made that is not a WE space yet — in place of WE's. Drawn
+   * as the app is, with what the install granted it; it places WE's own parts for the two cases
+   * (`host.spaceGate.join`, `host.spaceGate.initialize`) to keep the steps that do the work, and
+   * reads `spaceStore.spaceGate` to tell them apart. See `docs/architecture/apps-as-data.md`.
+   */
+  spaceGate?: SchemaNode;
   /**
    * What a space made while in this app can start with, its first chosen unless somebody changes it —
    * in the shape a seed's `spaceStarters` take. `defaultTemplateId` and `defaultThemeId` may name the
@@ -251,7 +268,7 @@ export function readBundle(
   if (input.author !== undefined && !isObject(input.author)) problem('author', 'author must be an object');
 
   const ids = new Set<string>();
-  const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'any') => {
+  const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'base' | 'any') => {
     if (!isObject(value)) return problem(path, 'Not a template');
     const id = value.id;
     if (typeof id !== 'string' || !ID.test(id))
@@ -262,6 +279,10 @@ export function readBundle(
     if (!isObject(meta)) return problem(`${path}.meta`, 'A template needs meta');
     if (role === 'app' && meta.role !== 'app') problem(`${path}.meta.role`, 'The app must have role "app"');
     if (role === 'page' && meta.role !== 'page') problem(`${path}.meta.role`, 'A page must have role "page"');
+    if (role === 'base' && meta.role !== 'base')
+      problem(`${path}.meta.role`, 'The app before a session must have role "base"');
+    if (role !== 'base' && meta.role === 'base')
+      problem(`${path}.meta.role`, 'The app before a session goes in "base", nowhere else');
     if (role === 'any' && meta.role === 'app')
       problem(`${path}.meta.role`, 'An app goes in "app", not among the templates');
     if (role === 'any' && meta.role === 'page')
@@ -269,6 +290,7 @@ export function readBundle(
   };
 
   if (input.app !== undefined) checkTemplate(input.app, 'app', 'app');
+  if (input.base !== undefined) checkTemplate(input.base, 'base', 'base');
   if (input.templates !== undefined) {
     if (!Array.isArray(input.templates)) problem('templates', 'templates must be a list');
     else input.templates.forEach((template, index) => checkTemplate(template, `templates.${index}`, 'any'));
@@ -323,6 +345,9 @@ export function readBundle(
 
   if (input.bootScreen !== undefined && (!isObject(input.bootScreen) || typeof input.bootScreen.type !== 'string'))
     problem('bootScreen', 'The sign-in screen must be a template node');
+
+  if (input.spaceGate !== undefined && (!isObject(input.spaceGate) || typeof input.spaceGate.type !== 'string'))
+    problem('spaceGate', 'The space gate must be a template node');
 
   if (input.starters !== undefined) {
     if (!Array.isArray(input.starters))

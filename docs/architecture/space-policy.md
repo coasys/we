@@ -1,8 +1,8 @@
 # Space policy
 
 A space's **policy** says who may do what to its records. It is held in the space, so it survives a
-template switch, a fork and an export, and every write anybody makes in the space is judged by it at
-the one point every write passes.
+template switch, a fork and an export, and every write made through WE is judged by it at the one
+point every such write passes.
 
 The format and the evaluator are in `packages/backend-system/shared/src/policy.ts`. What the host adds
 (presets, the version in force, the write check) is in `packages/app-shell/src/shared/spacePolicy.ts`.
@@ -72,15 +72,29 @@ and the write goes through as soon as a read succeeds.
 
 The same holds for what the policy is judged with. A space whose roles or grants cannot be read
 refuses the write as `unreadable`, since no roles would leave the space with no admins and its
-creator's word. So does a dataset known to be a space (the one on screen, or one the agent holds a
-`Space` record of) whose own `Space` record cannot be read. Any other dataset whose record cannot be
-read cannot be told from one that is not a space, and its write is not judged.
+creator's word. So does a dataset whose own `Space` record cannot be read: a failed read does not say
+it is not a space, and a space just joined may not be listed yet. Only the global discovery space and
+the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
+cannot be read. Nor is another app's dataset that is not known as a space: it holds its own schema
+and none of WE's (`isSpaceAwaitingRecord`), so the read fails there for want of the `Space` shape.
+A schema check that fails, or a session with no schema port, refuses.
+
+Nor does a read that answers with no `Space` record say it. For a space this agent already holds, or
+a joined dataset, the record has not synced yet: the space is **still arriving**, so writes are
+refused until the record has. A directory, a dataset made here and not shared, and another app's
+dataset (one holding its own schema and none of WE's, `isSpaceAwaitingRecord`) are not spaces waiting
+for a record, and are not judged. A dataset counts as another app's only when the schema check
+answers so: one that fails, or no schema port to ask, counts as still arriving. Neither is the dataset on screen that opened as another app's while
+it is being made a space: it holds WE's schema by then, and the writes that make it one are checked
+before its record can be read.
 
 ## Where it is enforced
 
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
-remove. A refused write rejects with a `PolicyRefusal` and writes nothing.
+remove. A refused write rejects with a `PolicyRefusal` and writes nothing. Registering returns the
+taking away, which removes that check and no other: the newest check still registered is the one
+asked, so a composition ending after a newer one began leaves the newer one's in place.
 
 An add to a single-valued relation (a `@HasOne`, `maxCount` 1) replaces its member, so it needs both
 `<Entity>.<relation>.add` and `.remove`, even when the relation is empty: the model's snapshot does not
@@ -95,13 +109,43 @@ through the record, which is an edit.) For the same reason, setting a relation's
   relations, its parent link) and the relation writes inside a save are part of that create or save,
   not writes of their own. The conformance case `writes.checked-first` refuses each kind of write on
   every backend.
-- **The host.** The space store registers the check (`createPolicyCheck`). It judges writes to any
+- **The host.** The space store makes the check (`createPolicyCheck`) and the composition registers
+  it (`wireHost`), taking it away again when the composition ends. It judges writes to any
   space this agent has open, and nothing else: the agent's own datasets are not spaces. It reads the
   record acted on only when the permission needs it, for an author to compare or a field to hold. A
   refusal is shown in a toast as well as rejected, so a store that swallows its own errors still tells
-  the person why nothing happened.
-- **Templates.** `spaceStore.policy` is the policy in force, with each permission as a sentence.
-  `can({ policy: spaceStore.policy, action, record })` lets a template decide what to offer. It is a
+  the person why nothing happened. It is shown once: a write the host's speculative run of an
+  operation asks about (`EntityWrite.speculative`, the run that draws it before it lands, or a
+  preview) is refused the same way but not shown, since the real run's write is, and a preview's was
+  never pressed.
+- **A task's agreement.** The same check holds one rule beside the policy: a write setting a task's
+  state into a state that asks for agreement, past the space's workflow, is refused with the reason
+  `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the
+  space's states cannot be read, a write changing a task's state is refused as `unreadable`. The move
+  is asked for instead, and the state is written once it has happened (see
+  [boards.md](./boards.md), "When a state asks for agreement"). The space store composes the two rules
+  into the one check the composition registers.
+- **What agreement asks for.** The policy check refuses, to anybody who does not administer the space,
+  a write changing what moving work into a task state asks for — a `TaskState`'s `approvals`,
+  `approverKind` or `evidence`, the space's `taskWorkflowRule` — and a delete of a `TaskState`, under
+  every preset (`AGREEMENT_FIELDS` in `spacePolicy.ts`). Beside the policy rather than in it, since a
+  policy only ever allows: under `open`, where a member may edit anything, a member could otherwise
+  lower a state's approvals, move their task and put them back. An edit giving those fields the values
+  they hold already passes, so a rename that sends the whole state is a rename.
+- **Who administers a space** is one answer everywhere (`administers()` in `spacePolicy.ts`): a person
+  holding a standing `admin` grant; or, while nobody holds one, the person who made the space. Once
+  anybody holds an admin grant the maker is one person among the rest, and when every grant has been
+  revoked it falls back to the maker again. The agreement rule above, the operations below and what
+  the host offers all ask it. On the host it is the policy store (`stores/PolicyStore.ts`, over
+  `stores/policy/`): `canAdministerSpace(id)` for any space the person holds — `null` while that
+  space's roles have not been read, which a settings page says rather than guessing — and
+  `canAdministerCurrentSpace`, which templates read as `spaceSettings.canAdministerCurrentSpace`. The
+  write check the composition registers is the policy store's, then the space store's agreement
+  rule. The `id` of `canAdministerSpace(id)` is the local dataset id. A joined space's record is
+  found through the dataset's shared address (`isSpaceSelf`), never by the record's `uuid`: that is
+  the creator's id for the record, and it differs from a joiner's dataset id.
+- **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
+  `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
 
 ## Operations and the write check
@@ -124,6 +168,32 @@ out from what it writes, is for.
   or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
   and never a step inside something else. Reading them is allowed, so a `check` may ask what the
   policy says.
+- **What moving work into a task state asks for** — its approvals, whose approval counts, what must be
+  there first, and which moves between states are allowed — is changed only by whoever administers the
+  space, which the write check holds for every write (see "What agreement asks for" above): an
+  operation's, `core.editRecord`'s, `core.deleteRecords`'s or a raw one. `core.updateTaskState` (when
+  given any of those), `core.addTaskStateEvidence`, `core.removeTaskStateEvidence` and
+  `core.setTaskWorkflowRule` also ask inside the operation whether the invoker administers the space,
+  as defined above — a standing `admin` grant, or the space's maker while nobody holds one — and fail
+  with `notAdmin` otherwise, so they say why before anything is tried, and a host running them with no
+  write check of WE's holds the rule as well. The grant names a person and the invoker is the
+  key they write with, so the grant is matched against the invoker's person, the last of the
+  operation's `invokerDids`, as the write check matches roles by person. A grant under one of their
+  other keys does not count.
+- **What the space's own conversation is interpreted for** is whoever administers the space's to
+  change as well: interpreting sends members' words to a model, so whether the messages typed outside
+  calls are interpreted, and whether a new conversation starts out interpreted, is theirs.
+  `core.setCollectionInterpretation` on the space's own collection (`Space.root`) and
+  `core.setSpaceInterpretation` when given `autoInterpret` ask the same question and fail with `notAdmin`;
+  a call's own setting is its participants', and which models a new conversation looks for is judged by
+  the policy like any other setting. Unlike agreement, this is held only inside those operations, so
+  under `open` an edit of the same fields made another way is judged by the policy alone. A screen asks
+  first (`canSetInterpretationFor`) only to decide what to offer.
+- **The space's other settings** — its name, place and listing, its modules and sections, its module
+  settings, how deep its conversations go (`core.setThreadMode`) — are judged by the policy alone, as an
+  edit of the `Space` record, under every preset. So who may change them is the space's policy's to say,
+  and the same for every caller; the host's own work around them (the spaces list, the discovery
+  listing) is registered against each operation and runs whoever invokes it.
 - **A second write to a record made earlier in the same operation** must be judged against the record
   as the operation has staged it, with its real author, on every backend. That is a rule each backend
   keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"
@@ -156,17 +226,29 @@ closed names its actions.
 ## What it does not do yet
 
 - **Reads are not governed.** Everything in a space is visible to everybody in it.
+- **A grant or revoke can be erased.** A revoke is the grant's `revokedAt`, and on AD4M two writes
+  can remove it. `RoleGrant.revokedAt` is a plain property, and its setter removes every
+  existing `we://revoked_at` link before it adds the new one, so another member's write erases an
+  admin's revoke, and the grant counts as held again. The executor also applies a peer's removal of a
+  shared link without an authority check, so a raw `removeLinks` can erase a revoke or the grant
+  itself. Append-only governance records are the fix
+  ([coasys/we#691](https://github.com/coasys/we/issues/691)).
 - **Approvals and evidence** belong to workflows (see [workflows.md](./workflows.md)), not to
   permissions. A permission that needs several people to agree, or a record to exist first, is later.
-  So is a workflow transition as an action the policy names.
+  So is a workflow transition as an action the policy names. In a workflow, the backend does not count
+  a bot's vote as its owner's.
 - **Membership is open.** Everybody who has joined is a member, and joining is by link. A permission
   to join comes first after this.
 - **Judged by the writer's own app.** The check runs in the app making the write, so it holds where
-  every member uses a version of WE that has it. A write made by other software straight to the
-  space's data, or by a version from before policies, is not judged. Counting only permitted writes
-  when reading is the next step for the production adapter.
+  every member uses a version of WE that has it. Writes that skip WE (MCP, scripts, other software, a
+  version from before policies) are not checked by WE, so a role grant written that way gives its
+  role; the executor will check writes ([ad4m#2163](https://github.com/coasys/ad4m/issues/2163)).
+- **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
+  this device speaks for (the same read `identity.ownDids` and the identity store come from), and
+  never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
   `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
-  a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
-  directly, which is exact wherever a person is one key; a template's own "is this mine" reads
+  a person's other computer is judged as theirs. `can()` reads a record's author the same way, through
+  the host's `personOf`, so it and the write check give one answer, and the composer leaves out no
+  edit to a block the viewer wrote on another device. A template's own "is this mine" reads
   `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").
