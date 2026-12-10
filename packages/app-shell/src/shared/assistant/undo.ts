@@ -17,7 +17,7 @@
  */
 import type { RecordChange } from '@we/agent-tools';
 import type { Policy, WorkflowDefinition } from '@we/backend-shared';
-import { type DatasetProxy, getEntity, isOperationError } from '@we/entities';
+import { type DatasetProxy, getEntityForDataset, isOperationError } from '@we/entities';
 
 import type { Operations } from '../invokeOperation';
 
@@ -94,8 +94,11 @@ export async function undoChanges(changes: ReplyChange[], deps: UndoDeps): Promi
         result.undone++;
         continue;
       }
-      const Model = getEntity(change.entity) as unknown as EntityModel | undefined;
       const dataset = change.place === 'library' ? deps.library : deps.space;
+      // Through the dataset, since the record may be of one of the space's own models.
+      const Model = dataset
+        ? (getEntityForDataset(change.entity, dataset) as unknown as EntityModel | undefined)
+        : undefined;
       if (!Model || !dataset) {
         result.kept.push(`A ${change.entity} could not be reached.`);
         continue;
