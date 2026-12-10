@@ -17,10 +17,10 @@ import type { AgentConversationMessage, AgentConversationRef } from '@we/backend
 import { AgentSteps, Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
 import type { JSX } from 'solid-js';
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { useStore } from '../../stores/useStore';
-import { askBefore, replyRunning, unfinishedWords } from '../chat/chatState';
+import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
 
 /**
  * The opening question on a new space. Asking what the space is for draws out its purpose — a book
@@ -31,6 +31,9 @@ import { askBefore, replyRunning, unfinishedWords } from '../chat/chatState';
 const FIRST_QUESTION = "What's this space for?";
 /** What the question is once something has been built. */
 const LATER_QUESTION = 'What would you like to change?';
+
+const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefined);
+const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
@@ -112,79 +115,82 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
   /* ── Pieces ────────────────────────────────────────────────────────────── */
 
   const messageList = () => (
-    <For each={messages()}>
+    // By position: a message read again is a new object, and redrawing it would fold its steps.
+    <Index each={messages()}>
       {(message) => (
         <Column
-          data-testid={message.role === 'assistant' ? 'assistant-reply' : undefined}
+          data-testid={message().role === 'assistant' ? 'assistant-reply' : undefined}
           r="400"
           gap="200"
-          p={message.role === 'user' ? '300' : '0'}
-          bg={message.role === 'user' ? 'accent-soft' : undefined}
-          maxWidth={message.role === 'user' ? '90%' : '100%'}
-          alignSelf={message.role === 'user' ? 'flex-end' : 'flex-start'}
+          p={message().role === 'user' ? '300' : '0'}
+          bg={message().role === 'user' ? 'accent-soft' : undefined}
+          maxWidth={message().role === 'user' ? '90%' : '100%'}
+          alignSelf={message().role === 'user' ? 'flex-end' : 'flex-start'}
         >
-          <Show when={message.role === 'assistant' && (message.steps?.length ?? 0) > 0}>
-            <AgentSteps steps={message.steps ?? []} running={message.status === 'running'} />
-          </Show>
-          <Show when={message.text}>
-            <we-markdown content={message.text} markdownGap="400" />
-          </Show>
+          {/* What it said and what it did, in the order it did them. */}
+          <Index each={replyPieces(message().text, message().role === 'assistant' ? (message().steps ?? []) : [])}>
+            {(piece) => (
+              <Show when={stepsOf(piece())} fallback={<we-markdown content={textOf(piece())} markdownGap="400" />}>
+                {(steps) => <AgentSteps steps={steps()} running={message().status === 'running'} />}
+              </Show>
+            )}
+          </Index>
           <Show
             when={
-              message.role === 'assistant' &&
-              (assistant.actionsOf(message.id).length > 0 || assistant.undoState(message.id))
+              message().role === 'assistant' &&
+              (assistant.actionsOf(message().id).length > 0 || assistant.undoState(message().id))
             }
           >
             <Row gap="200" wrap ay="center">
-              <For each={assistant.actionsOf(message.id)}>
+              <For each={assistant.actionsOf(message().id)}>
                 {(action) => (
                   <we-button size="xs" variant="soft" onClick={() => assistant.runAction(action)}>
                     {action.label}
                   </we-button>
                 )}
               </For>
-              <Show when={assistant.undoState(message.id) === 'available' && message.status !== 'running'}>
+              <Show when={assistant.undoState(message().id) === 'available' && message().status !== 'running'}>
                 <we-button
                   size="xs"
                   variant="ghost"
                   data-testid="assistant-undo"
                   disabled={running()}
-                  onClick={() => void undo(message.id)}
+                  onClick={() => void undo(message().id)}
                 >
                   <we-icon name="arrow-u-up-left" size="xs" />
                   Undo
                 </we-button>
               </Show>
-              <Show when={assistant.undoState(message.id) === 'undone'}>
+              <Show when={assistant.undoState(message().id) === 'undone'}>
                 <we-text variant="footnote" color="text-muted">
-                  {undid()?.id === message.id ? undid()!.said : 'Undone.'}
+                  {undid()?.id === message().id ? undid()!.said : 'Undone.'}
                 </we-text>
               </Show>
             </Row>
           </Show>
-          <Show when={message.role === 'assistant' && message.status !== 'running' && traced(message.id)}>
+          <Show when={message().role === 'assistant' && message().status !== 'running' && traced(message().id)}>
             <Row>
               <we-button
                 size="xs"
                 variant="ghost"
                 color="text-muted"
                 data-testid="assistant-copy-trace"
-                onClick={() => void copied(assistant.trace!.copyReply(message.id), message.id)}
+                onClick={() => void copied(assistant.trace!.copyReply(message().id), message().id)}
               >
-                <we-icon name={copiedNow() === message.id ? 'check' : 'copy'} size="xs" />
-                {copiedNow() === message.id ? 'Copied' : 'Copy trace'}
+                <we-icon name={copiedNow() === message().id ? 'check' : 'copy'} size="xs" />
+                {copiedNow() === message().id ? 'Copied' : 'Copy trace'}
               </we-button>
             </Row>
           </Show>
-          <Show when={message.status && message.status !== 'done' && message.status !== 'running'}>
+          <Show when={message().status && message().status !== 'done' && message().status !== 'running'}>
             <Row ay="center" gap="200" wrap>
-              <we-text variant="footnote" color={message.status === 'failed' ? 'danger-text' : 'text-muted'}>
-                {message.error
-                  ? `${unfinishedWords(message.status!)}: ${message.error}`
-                  : unfinishedWords(message.status!)}
+              <we-text variant="footnote" color={message().status === 'failed' ? 'danger-text' : 'text-muted'}>
+                {message().error
+                  ? `${unfinishedWords(message().status!)}: ${message().error}`
+                  : unfinishedWords(message().status!)}
               </we-text>
-              <Show when={askBefore(messages(), message.id)}>
-                <we-button variant="ghost" size="xs" onClick={() => void send(askBefore(messages(), message.id))}>
+              <Show when={askBefore(messages(), message().id)}>
+                <we-button variant="ghost" size="xs" onClick={() => void send(askBefore(messages(), message().id))}>
                   Send again
                 </we-button>
               </Show>
@@ -192,7 +198,7 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
           </Show>
         </Column>
       )}
-    </For>
+    </Index>
   );
 
   const confirmCard = () => (
