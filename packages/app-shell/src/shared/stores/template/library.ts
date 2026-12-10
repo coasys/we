@@ -377,7 +377,14 @@ export function createTemplateLibrary(ctx: TemplateContext) {
 
     for (const template of spaceDbTemplates) {
       const raw = decodeTemplateFile<TemplateSchema>(template.schema);
-      if (!raw) continue;
+      if (!raw) {
+        // Skipped, it drops out of the space's templates while any copy on screen stays: said, so a
+        // layout that can no longer be saved or offered to the assistant has a cause somebody can see.
+        console.warn(
+          `TemplateStore: the template ${template.id} in space ${dataset.id} could not be read, so it is skipped`,
+        );
+        continue;
+      }
 
       // The untrusted route, and the one nobody opted into: a shared space's templates arrive
       // with the space, so merely visiting is enough to render one. Space tier, and a refusal
