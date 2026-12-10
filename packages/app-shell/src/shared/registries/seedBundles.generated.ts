@@ -1316,6 +1316,7 @@ export const seedBundles: Bundle[] = [
                           image: { $: 'spaceSettings.currentSpace.avatar' },
                           initials: { $: 'spaceSettings.currentSpace.name' },
                           hash: { $: 'spaceSettings.currentSpace.uuid' },
+                          flexShrink: '0',
                         },
                       },
                       {

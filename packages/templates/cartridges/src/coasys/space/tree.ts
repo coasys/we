@@ -9,6 +9,7 @@ import {
   peopleTooltip,
   SPACE_TEMPLATE_CHOICES,
   SPACE_THEME_CHOICES,
+  spaceFace,
   templateChoice,
   themeChoice,
   TREE_LEAD,
@@ -829,39 +830,8 @@ const header: SchemaNode = {
   // Wraps: in a narrow sidebar the two buttons drop under the name rather than leaving it a letter.
   props: { gap: '300', ay: 'center', wrap: true, px: INSET, pt: '400', pb: '300' },
   children: [
-    {
-      type: 'we-avatar',
-      props: {
-        // Large enough to stand beside the name and two lines of what the space is for.
-        size: 'xl',
-        r: '600',
-        image: { $: 'spaceSettings.currentSpace.avatar' },
-        initials: { $: 'spaceSettings.currentSpace.name' },
-        hash: { $: 'spaceSettings.currentSpace.uuid' },
-      },
-    },
-    {
-      type: 'Column',
-      props: { flex: '1', minWidth: '5rem' },
-      children: [
-        {
-          type: 'we-text',
-          props: { variant: 'subheading', fontWeight: 'semibold', truncate: true },
-          children: [{ $: 'spaceSettings.currentSpace.name' }],
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'spaceSettings.currentSpace.description' },
-            then: {
-              type: 'we-text',
-              props: { variant: 'footnote', fontSize: '200', color: 'text-muted', lines: 2 },
-              children: [{ $: 'spaceSettings.currentSpace.description' }],
-            },
-          },
-        },
-      ],
-    },
+    // Large enough to stand beside the name and two lines of what the space is for.
+    ...spaceFace({ size: 'xl', r: '600', lines: 2, minWidth: '5rem' }),
     {
       type: 'we-tooltip',
       props: { content: 'Space settings', placement: 'bottom' },

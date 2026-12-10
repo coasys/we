@@ -31,6 +31,7 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  assistantHeader,
   bootScreen,
   bundlePrompt,
   createSpaceModal,
@@ -1956,6 +1957,39 @@ const safeModeLeaving = (): Scenario => ({
  * menu, and a footer holding an icon row and a person behind a menu.
  * Every kind of row the rail draws, in each of the two places a row can sit.
  */
+/**
+ * The top of the space's assistant at the two widths it is drawn at: over a new space, and in its
+ * panel. A long description, which has to stop short of the people and the call, and an admin, who
+ * gets the pencil.
+ */
+const assistantTop = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [1100, 440].map((width) => ({
+      type: 'Column',
+      props: { width: `${width}px`, px: '400', py: '300', border: '1px solid border', r: '300' },
+      children: [assistantHeader],
+    })),
+  },
+  tables: {},
+  stores: {
+    spaceStore: {
+      mutedDids: [],
+      members: [],
+      currentSpace: {
+        id: 'space-1',
+        uuid: 'space-1',
+        name: 'Riverside Book Club',
+        description:
+          'We meet on the first Thursday of the month to argue about what to read next, and sometimes to read it.',
+        avatar: '',
+      },
+    },
+    policyStore: { canAdministerCurrentSpace: true },
+  },
+});
+
 const appRail = (): Scenario => {
   const space = (id: string, name: string) =>
     railItem({
@@ -3562,6 +3596,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
+  'assistant:top': assistantTop,
   'coasys:tree-top': coasysTreeTop,
   'coasys:tree-section': coasysTreeSection,
   'flux:channels': fluxChannels,

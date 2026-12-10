@@ -1,5 +1,6 @@
 /**
- * The top of the space's assistant: the space's name on one side; who is here and the call on the other.
+ * The top of the space's assistant: the space's picture, name and what it is for on one side, with
+ * a pencil to change them for those who may; who is here and the call on the other.
  *
  * The assistant's rather than the space template's, so that a new space's template can start with
  * nothing in it at all. The assistant carries the space's name and its people into the middle of the
@@ -7,7 +8,7 @@
  * reads the same in both places.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { peopleRow } from '@we/template-kit';
+import { peopleRow, spaceFace, spaceFaceEdit } from '@we/template-kit';
 
 /** A call is running in this space. */
 const CALL_HERE = 'count(modules.call.liveCalls) > 0';
@@ -48,9 +49,10 @@ export const assistantHeader: SchemaNode = {
   props: { ax: 'between', ay: 'center', gap: '300', width: '100%', minWidth: '0' },
   children: [
     {
-      type: 'we-text',
-      props: { fontSize: '400', fontWeight: '600', truncate: true },
-      children: [{ $: 'spaceSettings.currentSpace.name' }],
+      type: 'Row',
+      props: { ay: 'center', gap: '300', flex: '1', minWidth: '0' },
+      // A long description is cut short of the middle of a wide screen, not run across it.
+      children: [...spaceFace({ grow: false, maxWidth: '28rem' }), spaceFaceEdit()],
     },
     {
       type: 'Row',
