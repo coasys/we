@@ -83,8 +83,14 @@ export async function conversationMessages(
   for (const run of Array.isArray(conversation.runs) ? (conversation.runs as unknown[]) : []) {
     if (run && typeof run === 'object' && idOf(run)) runs.set(idOf(run), run as Row);
   }
+  /*
+    The conversation's lines: a request has its text, and a reply is the one a run wrote. A reply
+    starts empty, and an empty text is not stored at all, so a reply that has not said anything yet
+    has no `text` — it is still the reply being written, and is what the panel shows as working.
+  */
   const children = (Array.isArray(conversation.children) ? (conversation.children as Row[]) : []).filter(
-    (child) => child && typeof child === 'object' && 'text' in child,
+    (child) =>
+      child && typeof child === 'object' && ('text' in child || !!generatedRun(child as { generatedBy?: string })),
   );
   return children.map((block) => {
     const by = generatedRun(block as { generatedBy?: string });

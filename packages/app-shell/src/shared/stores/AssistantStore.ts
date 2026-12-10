@@ -207,7 +207,7 @@ export interface AssistantSpaceContext {
   library: () => DatasetProxy | null;
   /** The space's name, as its members call it. */
   name: () => string;
-  /** The space's models beside WE's. */
+  /** The space's models beside WE's: the ones it holds and the ones defined in it, as they are now. */
   models: () => EntityManifestEntry[];
   /** The record id of the space's own template, where it has one. */
   templateRecordId: () => string | undefined;
@@ -601,7 +601,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         turns,
         data: {
           dataset,
-          models: untrack(space.models),
+          // Asked at each call: a kind `define_model` adds is one the next call can use.
+          models: () => untrack(space.models),
           defineModel: deps.defineModel,
           run: started.run,
           invoker: me,

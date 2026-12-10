@@ -166,6 +166,26 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     ).toBe(run.id);
   });
 
+  /*
+    A reply starts with nothing said, and a backend stores no empty text — so the reply had no
+    `text` at all until its words arrived, was left out of the conversation, and nothing showed it
+    was working.
+  */
+  it('shows a reply as running while nothing has been said yet', async () => {
+    let answer!: (reply: ConversationReply) => void;
+    const store = mount({ converse: () => new Promise((resolve) => (answer = resolve)) });
+    const ref = await store.conversations.create({});
+    let latest: AgentConversationMessage[] = [];
+    const stop = store.conversations.follow(ref, (messages) => (latest = messages));
+    await store.conversations.send(ref, 'We share an allotment');
+    await vi.waitFor(() => expect(latest.at(-1)).toMatchObject({ role: 'assistant', status: 'running' }), {
+      timeout: 3000,
+    });
+    answer({ text: 'Hello.', calls: [], finish: 'done' });
+    await vi.waitFor(() => expect(latest.at(-1)).toMatchObject({ text: 'Hello.', status: 'done' }), { timeout: 3000 });
+    stop();
+  });
+
   it('gives a later request what was said before', async () => {
     const { converse, seen } = scripted([{ text: 'A shared allotment, then.' }, { text: 'Yes.' }]);
     const store = mount({ converse });

@@ -21,9 +21,10 @@
  * composes the sequence and registers it with SessionStore — which runs it on boot when the agent is
  * already unlocked, and again after login().
  */
-import { trace } from '@we/backend-shared';
+import { manifestEntries, trace } from '@we/backend-shared';
 import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 import { DictationUnavailable, startDictation } from '@we/module-transcribe';
 import type { ReactivityPort } from '@we/reactivity';
 
@@ -367,7 +368,18 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       },
       library: () => datasetStore.rootDataset()?.handle ?? null,
       name: () => spaceStore.currentSpace()?.name ?? '',
-      models: () => datasetStore.currentDatasetEntities(),
+      /*
+        The classes the backend read for the space, and the kinds defined in it with WE's own
+        model form or the assistant's define_model, which that read does not see until the space is
+        opened again. By name, the space's own definition first.
+      */
+      models: () => {
+        const defined = shapeStore
+          .spaceShapes()
+          .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : []));
+        const names = new Set(defined.map((entry) => entry.name));
+        return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
+      },
       // The space's own copy only: a built-in or library template is not the space's to change.
       templateRecordId: () => {
         const at = templateStore.storedAt(templateStore.currentTemplate);
