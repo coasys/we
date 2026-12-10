@@ -18,7 +18,7 @@ Every node in currentSchema has an "id" field (e.g. "n1", "n14", "n23").
 Do NOT invent IDs for new nodes — the system assigns them automatically.
 
 **Update** a node (merge):
-  { "targetId": "n14", "node": { "type": "Column", "props": { "gap": "md" } } }
+  { "targetId": "n14", "node": { "type": "Column", "props": { "gap": "400" } } }
   Merge semantics (JSON Merge Patch):
   - Keys present in the patch OVERRIDE the original.
   - Keys ABSENT from the patch are PRESERVED (e.g. existing children stay).
