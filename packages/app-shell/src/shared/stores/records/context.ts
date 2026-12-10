@@ -61,12 +61,12 @@ export const RELATIONSHIP = 'Relationship';
 export type AnyEntity = EntityStatic<RecordInstance & Record<string, unknown>>;
 
 /**
- * The registry's class for `name`. The registry's entries are typed loosely (`any`-valued); every
+ * The registry's class for `name`, in `dataset` when the name may be one of a space's own models. The registry's entries are typed loosely (`any`-valued); every
  * class it holds presents the contract's static surface, so it is read as that here, once — the same
  * conversion `@we/entities` makes for its own proxies.
  */
-export function entityNamed(name: string): AnyEntity {
-  return getEntity(name) as unknown as AnyEntity;
+export function entityNamed(name: string, dataset?: unknown): AnyEntity {
+  return getEntity(name, dataset) as unknown as AnyEntity;
 }
 
 /** A canvas's own children, as the parent scope every placement and route on it is read and written under. */

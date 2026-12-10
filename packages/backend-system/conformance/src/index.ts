@@ -37,7 +37,13 @@ import {
   type WorkflowDefinition,
   type WorkflowView,
 } from '@we/backend-shared';
-import { type EntityWrite, getEntity, registerEntityWriteCheck } from '@we/entities';
+import {
+  type EntityWrite,
+  getEntity,
+  getEntityForDataset,
+  getRegisteredEntityNames,
+  registerEntityWriteCheck,
+} from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type LivePage as Page, type LiveQuery, RECORD_TYPE_KEY, type Snapshot } from '@we/query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -174,6 +180,31 @@ export interface ConformanceHarness {
  * card's display, which fields its form asks for, a relation to core vocabulary and an ordered
  * containment of its own. A store that keeps any of it in a form of its own has to read all of it back.
  */
+/**
+ * A space's own model as a person's description of it lowers to one: plain fields, closed options,
+ * a date, extending WeNode. `{id}` is replaced per case, so a run never meets a class an earlier one
+ * registered under the same name.
+ */
+const spaceModelManifest = (id: string) => {
+  const p = (field: string) => `we://shape/conformance-${id}/${field}`;
+  return {
+    version: '1',
+    entities: {
+      [`Book${id}`]: {
+        extends: 'WeNode',
+        properties: {
+          title: { type: 'string', predicate: p('title'), required: true },
+          writer: { type: 'string', predicate: p('writer') },
+          status: { type: 'string', predicate: p('status'), options: ['Read', 'Next', 'Suggested'] },
+          meetingDate: { type: 'datetime', predicate: p('meeting_date') },
+        },
+        relations: {},
+        flag: { predicate: 'we://flag', value: p('book') },
+      },
+    },
+  } as unknown as EntityManifest;
+};
+
 const SIGHTING_MANIFEST = {
   version: '1',
   entities: {
@@ -239,6 +270,7 @@ export const CONFORMANCE_CASES = [
   'schema.module-entity',
   'schema.hints-round-trip',
   'schema.shapes-round-trip',
+  'schema.space-model-records',
   'schema.containment-predicate',
   'relations.create-under-parent',
   'relations.read-under-parent',
@@ -633,6 +665,52 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
 
           await store.remove(subject.dataset, id);
           await eventually(async () => expect(await read()).toBeUndefined(), settle);
+        },
+      );
+
+      /*
+        A space's own model is the space's: registered for it alone, so another space can define a
+        model of the same name differently. Everything that writes a record of one finds its class
+        through the dataset — the template's record actions, a module, the assistant, undo — and a
+        backend that registered it globally as well would let a write that skips the dataset pass
+        here and fail on every backend that does not. A record's fields arrive as a form sends them,
+        the ones left blank as empty strings.
+      */
+      test(
+        'schema.space-model-records',
+        'keeps a space’s own model to that space, and writes and moves its records there',
+        async () => {
+          const id = Math.random().toString(36).slice(2, 8);
+          const name = `Book${id}`;
+          const classes = subject.ports.schemas.declareInDataset(subject.dataset, spaceModelManifest(id), {
+            moduleId: `shape/conformance-${id}`,
+          });
+          await subject.ports.schemas.installModules(subject.dataset, Object.values(classes));
+
+          expect(getRegisteredEntityNames()).not.toContain(name);
+          expect(getEntityForDataset(name, subject.dataset)).toBeDefined();
+
+          const Book = getEntity(name, subject.dataset) as unknown as Model;
+          const read = bindings.$getEntityForDataset!(name, subject.dataset) as unknown as Reader;
+          const suggested = await follow(read.query(subject.dataset, { where: { status: 'Suggested' } }));
+          const next = await follow(read.query(subject.dataset, { where: { status: 'Next' } }));
+
+          const book = await Book.create(subject.dataset, {
+            title: 'Dune',
+            writer: '',
+            status: 'Suggested',
+            meetingDate: '',
+          });
+          await eventually(() => {
+            expect(suggested.pushes.at(-1)?.map((r) => r.id)).toEqual([book.id]);
+            expect(suggested.pushes.at(-1)?.[0]).toMatchObject({ title: 'Dune', status: 'Suggested' });
+          }, settle);
+
+          await Book.update(subject.dataset, book.id, { status: 'Next' });
+          await eventually(() => {
+            expect(suggested.pushes.at(-1)).toEqual([]);
+            expect(next.pushes.at(-1)?.map((r) => r.id)).toEqual([book.id]);
+          }, settle);
         },
       );
     });

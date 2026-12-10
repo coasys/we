@@ -348,7 +348,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
 
     try {
       const entity = event.recordType || RELATIONSHIP;
-      const Model = entityNamed(entity);
+      const Model = entityNamed(entity, dataset.handle);
       // As the canvas holds the line, so the end moves on the gesture rather than a round trip later.
       const record = await heldRecord<Record<string, unknown>>(
         deps.operations.predictions,
