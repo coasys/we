@@ -12,8 +12,12 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {};
 const CELL_PX = 46;
 /** Each node links to this many of its nearest neighbours. */
 const NEAREST = 3;
-/** How far the pointer reaches, as a fraction of the field's shorter side. */
-const REACH = 0.24;
+/**
+ * How far the pointer reaches, in pixels, and how far it moves what it reaches. Local and slight:
+ * a steep falloff, so only the nodes around the hand respond, and they lean rather than gather.
+ */
+const REACH_PX = 130;
+const LEAN = 0.1;
 /** Redraws at most this often: the motion is slow, and half the frames cost half as much. */
 const FRAME_MS = 32;
 /** While pulsing, a wave leaves the centre this often. */
@@ -280,13 +284,12 @@ export default class NetworkField extends DesignSystemElement {
     const ratio = globalThis.devicePixelRatio || 1;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, this.#width, this.#height);
-    const reach = REACH * Math.min(this.#width, this.#height);
     const eased = still ? { x: 0, y: 0, active: 0 } : this.#eased;
 
     const placed = this.#nodes.map((node) => {
       const x = node.hx + 6 * Math.sin(t * node.speed + node.phase);
       const y = node.hy + 6 * Math.cos(t * node.speed * 0.8 + node.phase);
-      const near = eased.active * Math.exp(-Math.hypot(eased.x - x, eased.y - y) / reach);
+      const near = eased.active * Math.exp(-((Math.hypot(eased.x - x, eased.y - y) / REACH_PX) ** 2));
       const signal = still
         ? 0
         : this.#waves.reduce((most, start) => {
@@ -295,7 +298,7 @@ export default class NetworkField extends DesignSystemElement {
               Math.exp(-(((node.hops - front) / 1.4) ** 2)) * Math.max(0, 1 - (now - start) / WAVE_LIFE_MS);
             return Math.max(most, strength);
           }, 0);
-      return { x: x + (eased.x - x) * near * 0.28, y: y + (eased.y - y) * near * 0.28, near, signal };
+      return { x: x + (eased.x - x) * near * LEAN, y: y + (eased.y - y) * near * LEAN, near, signal };
     });
     // The logo's 135° sweep: top-left is one end of the gradient, bottom-right the other.
     const stop = (x: number, y: number) => {
