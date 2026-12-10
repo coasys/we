@@ -1,0 +1,297 @@
+/**
+ * The person's library, as the assistants reach it: what they have kept and what the marketplace
+ * offers, a kept part read back, and a kind of record, flow, the rules or the look of the space on
+ * screen kept — or a kept kind put into it.
+ *
+ * Not a store of its own. The library is the person's root dataset, as it always was: templates and
+ * themes as `Template` and `Theme` records (a part is a `Template` with `meta.role: 'part'`), and the
+ * rest as `BundleListing` records holding a bundle that brings that one thing, the record the
+ * marketplace's apps already are. Keeping and putting back go through the paths an app's install
+ * takes — `addRecordTypes`, the workflow store's save, the rules' own save — so nothing kept can do
+ * more in a space than an installed app could.
+ */
+import type { BlockKind, BlockSource, BuildingBlock, Keepable, KeptThing } from '@we/agent-tools';
+import type { Policy, WorkflowDefinition } from '@we/backend-shared';
+import {
+  asFileField,
+  BundleListing,
+  decodeJsonFile,
+  decodeTemplateFile,
+  encodeJsonFileData,
+  encodeTemplateFile,
+  getEntity,
+  Template,
+  Theme,
+} from '@we/entities';
+import {
+  type Bundle,
+  BUNDLE_FORMAT,
+  bundleFormatVersionFor,
+  type BundleRecordType,
+  readBundle,
+  type TemplateSchema,
+} from '@we/schema-shared';
+
+/** What a listing brings, as its `kind` field says it and as a shelf asks for it. */
+export const LISTING_KINDS: Record<Exclude<Keepable, 'theme'>, string> = {
+  kind: 'recordType',
+  flow: 'workflow',
+  rules: 'policy',
+};
+
+const BLOCK_OF_LISTING: Record<string, BlockKind> = { recordType: 'kind', workflow: 'flow', policy: 'rules' };
+
+/** Each kept thing's icon, as its shelf shows it. */
+const ICON_OF_LISTING: Record<string, string> = {
+  recordType: 'database',
+  workflow: 'flow-arrow',
+  policy: 'shield-check',
+};
+
+export interface LibraryDeps {
+  /** The person's library: their root dataset. */
+  library: () => unknown;
+  /** The marketplace's dataset, where one is joined. */
+  marketplace: () => unknown;
+  /** The space on screen's dataset: where a part's example rows are read. */
+  here: () => unknown;
+  /** The space on screen's kinds of record, flows and rules, as an exported app carries them. */
+  space: () => {
+    name: string;
+    recordTypes: BundleRecordType[];
+    workflows: WorkflowDefinition[];
+    policy: Policy | undefined;
+  } | null;
+  /** Put kinds of record into the space on screen, as an app's install does. Answers what went wrong. */
+  addRecordTypes: (bundleId: string, types: readonly BundleRecordType[]) => Promise<string[]>;
+  /** Keep the space's look among the person's own themes; answers its id. */
+  keepTheme: () => Promise<string>;
+  /** Read the library again once something is kept in it, so its lists show it. */
+  changed?: () => void;
+  now: () => number;
+}
+
+type Row = Record<string, unknown> & { id: string };
+type Listable = { findAll: (dataset: unknown) => Promise<Row[]> };
+
+const str = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/** A template's kind, by the role its record mirrors. */
+function templateKind(role: string): BlockKind | undefined {
+  if (role === 'part') return 'part';
+  if (role === 'view') return 'view';
+  if (role === '' || role === 'space') return 'template';
+  return undefined;
+}
+
+export function createLibrary(deps: LibraryDeps) {
+  const where = (source: BlockSource) => (source === 'mine' ? deps.library() : deps.marketplace());
+
+  async function listIn(source: BlockSource): Promise<BuildingBlock[]> {
+    const dataset = where(source);
+    if (!dataset) return [];
+    const read = (entity: Listable) => entity.findAll(dataset).catch(() => [] as Row[]);
+    const [templates, themes, listings] = await Promise.all([
+      read(Template as unknown as Listable),
+      read(Theme as unknown as Listable),
+      read(BundleListing as unknown as Listable),
+    ]);
+    const blocks: BuildingBlock[] = [];
+    for (const t of templates) {
+      const kind = templateKind(str(t.role));
+      if (kind) blocks.push({ id: t.id, name: str(t.name), description: str(t.description), kind, source });
+    }
+    for (const t of themes)
+      blocks.push({ id: t.id, name: str(t.name), description: str(t.description), kind: 'theme', source });
+    for (const l of listings) {
+      const kind = BLOCK_OF_LISTING[str(l.kind)];
+      if (kind) blocks.push({ id: l.id, name: str(l.name), description: str(l.description), kind, source });
+    }
+    return blocks;
+  }
+
+  function bundleOf(listing: Row | null | undefined): Bundle | null {
+    const file = decodeJsonFile(listing?.bundle) as { bundle?: unknown } | undefined;
+    return readBundle(file?.bundle).bundle;
+  }
+
+  /** Keep one thing as a bundle bringing only it, listed under `kind` in the library. */
+  async function keepBundle(kind: string, name: string, body: Partial<Bundle>): Promise<string> {
+    const library = deps.library();
+    if (!library) throw new Error('Their library is not open.');
+    const id = `${kind}-${name}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const draft = {
+      format: BUNDLE_FORMAT,
+      id,
+      version: '1',
+      name,
+      description: '',
+      icon: ICON_OF_LISTING[kind] ?? 'archive',
+      ...body,
+    };
+    const read = readBundle({ ...draft, formatVersion: bundleFormatVersionFor(draft) });
+    if (!read.bundle)
+      throw new Error(
+        `It could not be kept: ${(read.problems[0]?.message ?? 'the file is not valid').replace(/\.$/, '')}.`,
+      );
+    const fields = {
+      name,
+      description: draft.description,
+      icon: draft.icon,
+      origin: 'custom',
+      slug: id,
+      kind,
+      bundleId: id,
+      bundle: asFileField(encodeJsonFileData({ bundle: read.bundle, keptAt: deps.now() }, `${id}.bundle.json`)),
+    };
+    // Kept again, the same thing replaces what was kept: one listing per thing, not a pile of copies.
+    const entity = BundleListing as unknown as {
+      findOne: (d: unknown, q: unknown) => Promise<Row | null>;
+      create: (d: unknown, p: unknown) => Promise<Row>;
+      update: (d: unknown, id: string, p: unknown) => Promise<unknown>;
+    };
+    const existing = await entity.findOne(library, { where: { slug: id } });
+    const listingId = existing
+      ? (await entity.update(library, existing.id, fields), existing.id)
+      : (await entity.create(library, fields)).id;
+    deps.changed?.();
+    return listingId;
+  }
+
+  return {
+    /** Keep a part in the library; answers its record's id. */
+    async keepPart(part: TemplateSchema): Promise<string> {
+      const library = deps.library();
+      if (!library) throw new Error('Their library is not open.');
+      const name = part.meta?.name ?? 'Part';
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const row = await (Template as unknown as { create: (d: unknown, p: unknown) => Promise<Row> }).create(library, {
+        name,
+        description: part.meta?.description ?? '',
+        icon: 'puzzle-piece',
+        origin: 'custom',
+        role: 'part',
+        // Two parts may share a name; their slugs may not.
+        slug: `${slug}-${deps.now().toString(36)}`,
+        version: 1,
+        schema: encodeTemplateFile(part, { savedAt: deps.now() }),
+      });
+      deps.changed?.();
+      return row.id;
+    },
+
+    /** Up to `limit` rows of what a part's query reads, from the space on screen: its examples. */
+    async sample(query: unknown, limit: number): Promise<Record<string, unknown>[]> {
+      const dataset = deps.here();
+      const q = (query ?? {}) as { entity?: unknown; where?: unknown; $query?: { entity?: unknown; where?: unknown } };
+      const name = typeof q.entity === 'string' ? q.entity : q.$query?.entity;
+      if (!dataset || typeof name !== 'string') return [];
+      const where = q.where ?? q.$query?.where;
+      // Example rows, not the part's own reading: a filter bound to the page's state means nothing here.
+      const literal = where && typeof where === 'object' && !JSON.stringify(where).includes('"$') ? { where } : {};
+      const model = getEntity(name) as unknown as {
+        findAll(d: unknown, q: unknown): Promise<Record<string, unknown>[]>;
+      };
+      return (await model.findAll(dataset, { ...literal, limit })).slice(0, limit);
+    },
+
+    /** What the library and the marketplace hold, the library first. */
+    async find(from: BlockSource[]): Promise<BuildingBlock[]> {
+      return (await Promise.all(from.map(listIn))).flat();
+    },
+
+    /** A part, by its record's id. */
+    async readPart(id: string, source: BlockSource): Promise<TemplateSchema | undefined> {
+      const dataset = where(source);
+      if (!dataset) return undefined;
+      const row = await (Template as unknown as { findOne: (d: unknown, q: unknown) => Promise<Row | null> }).findOne(
+        dataset,
+        { where: { id } },
+      );
+      return (row && decodeTemplateFile<TemplateSchema>(row.schema)) || undefined;
+    },
+
+    /** A kept kind of record, flow or set of rules, by its listing's id. */
+    async readKept(id: string, source: BlockSource): Promise<KeptThing | undefined> {
+      const dataset = where(source);
+      if (!dataset) return undefined;
+      const row = await (
+        BundleListing as unknown as { findOne: (d: unknown, q: unknown) => Promise<Row | null> }
+      ).findOne(dataset, { where: { id } });
+      const bundle = row && BLOCK_OF_LISTING[str(row.kind)] ? bundleOf(row) : null;
+      if (!bundle) return undefined;
+      return {
+        id: bundle.id,
+        name: bundle.name,
+        recordTypes: [...(bundle.recordTypes ?? [])],
+        workflows: [...(bundle.workflows ?? [])],
+        ...(bundle.policy ? { policy: bundle.policy } : {}),
+      };
+    },
+
+    /** Put kinds of record into the space on screen; answers what went wrong. */
+    addKinds: (from: string, types: KeptThing['recordTypes']) =>
+      deps.addRecordTypes(from, types as unknown as BundleRecordType[]),
+
+    /** Put a kind of record the library keeps into the space on screen. False where none is kept by that name. */
+    async installKind(name: string): Promise<boolean> {
+      const library = deps.library();
+      if (!library) return false;
+      const listings = await (BundleListing as unknown as Listable).findAll(library);
+      for (const listing of listings.filter((l) => str(l.kind) === LISTING_KINDS.kind)) {
+        const bundle = bundleOf(listing);
+        const type = bundle?.recordTypes?.find((t) => t.name === name);
+        if (!type) continue;
+        const problems = await deps.addRecordTypes(bundle!.id, [type]);
+        if (problems.length) throw new Error(problems.join('; '));
+        return true;
+      }
+      return false;
+    },
+
+    /** Keep something of the space on screen in the library. Answers what was kept, in a sentence. */
+    async keep(what: Keepable, name: string | undefined): Promise<string> {
+      if (what === 'theme') {
+        await deps.keepTheme();
+        deps.changed?.();
+        return 'Kept the space’s look among their own themes.';
+      }
+      const space = deps.space();
+      if (!space) throw new Error('There is no space open to keep anything of.');
+      if (what === 'kind') {
+        const type = space.recordTypes.find((t) => t.name.toLowerCase() === (name ?? '').toLowerCase());
+        if (!type)
+          throw new Error(
+            `This space has no kind of record "${name ?? ''}". Its kinds: ${space.recordTypes.map((t) => t.name).join(', ') || 'none'}.`,
+          );
+        await keepBundle(LISTING_KINDS.kind, type.name, { recordTypes: [type], description: type.description ?? '' });
+        return `Kept the kind of record ${type.name} in their library.`;
+      }
+      if (what === 'flow') {
+        const flow = space.workflows.find((w) => w.name.toLowerCase() === (name ?? '').toLowerCase());
+        if (!flow)
+          throw new Error(
+            `This space has no flow "${name ?? ''}". Its flows: ${space.workflows.map((w) => w.name).join(', ') || 'none'}.`,
+          );
+        // The kinds it moves come with it: a flow about a kind the next space lacks has nothing to move.
+        const types = space.recordTypes.filter((t) => flow.entities.includes(t.name));
+        await keepBundle(LISTING_KINDS.flow, flow.name, {
+          workflows: [flow],
+          ...(types.length ? { recordTypes: types } : {}),
+        });
+        return `Kept the flow ${flow.name} in their library${types.length ? `, with the kinds of record it moves (${types.map((t) => t.name).join(', ')})` : ''}.`;
+      }
+      if (!space.policy) throw new Error('This space has no rules of its own to keep.');
+      await keepBundle(LISTING_KINDS.rules, `${space.name} rules`, { policy: space.policy });
+      return `Kept the rules of ${space.name} in their library.`;
+    },
+  };
+}
+
+export type Library = ReturnType<typeof createLibrary>;

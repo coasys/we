@@ -28,6 +28,7 @@ import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { assistantPointTargets, assistantScreenActions } from '../../src/shared/assistant/screenActions';
 import { describeUndo, undoChanges } from '../../src/shared/assistant/undo';
+import { createLibrary } from '../../src/shared/library/library';
 import { describePolicy, POLICY_PRESETS } from '../../src/shared/spacePolicy';
 import type { LauncherRow } from '../../src/shared/stores/space/types';
 import { PERSONAS } from './personas';
@@ -237,6 +238,16 @@ for (const model of models) {
               point: () => Promise.resolve('It is lit up on their screen.'),
             },
             choices: { choose: () => Promise.resolve(0) },
+            // The person's library as the app has it; no marketplace is joined here.
+            library: createLibrary({
+              library: () => space.library,
+              marketplace: () => null,
+              here: () => space.dataset,
+              space: () => ({ name: persona.who, recordTypes: [], workflows: [...flows.values()], policy: rules }),
+              addRecordTypes: () => Promise.resolve([]),
+              keepTheme: () => Promise.resolve(''),
+              now: () => Date.now(),
+            }),
             undo: {
               undoLast: async () => {
                 const last = changed.pop();

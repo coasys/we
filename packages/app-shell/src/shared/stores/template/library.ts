@@ -230,10 +230,12 @@ export function createTemplateLibrary(ctx: TemplateContext) {
   const isApp = (t: TemplateSchema) => t.meta?.role === 'app';
   // A bundle's page is the app's own as well: opened by the host, never chosen for a space.
   const isPage = (t: TemplateSchema) => t.meta?.role === 'page';
+  // A kept part is a piece to put into a layout, never a layout: it is found by the assistants and the marketplace.
+  const isPart = (t: TemplateSchema) => t.meta?.role === 'part';
   // A showcase template only while developer tools are showing — see `offeredInPickers`.
   const spaceChoosable = () =>
     offeredInPickers(
-      allTemplates().filter((t) => !isApp(t) && !isPage(t)),
+      allTemplates().filter((t) => !isApp(t) && !isPage(t) && !isPart(t)),
       session.devTools(),
       devOnlyTemplateIds,
     );

@@ -41,6 +41,7 @@ import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
+import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
@@ -283,6 +284,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       editTarget,
       // Built below, after the space store it reads; only asked once a person sends a request.
       policy: () => policyStore,
+      // Built below, beside the assistant that shares it; only asked once a person sends a request.
+      library: () => library,
     }),
     reactivity,
   );
@@ -384,6 +387,39 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     stop: () => editorSession.exitTemplateEditing(),
   };
+  // The person's library as the assistants reach it; the workflow store is made below, read only in a reply.
+  const library = createLibrary({
+    library: () => datasetStore.rootDataset()?.handle ?? null,
+    marketplace: () => datasetStore.marketplaceDataset()?.handle ?? null,
+    here: () => datasetStore.currentDataset()?.handle ?? null,
+    space: () => {
+      const facts = spaceFactsOf({
+        sessionStore,
+        datasetStore,
+        spaceStore,
+        templateStore,
+        themeStore,
+        shapeStore,
+        workflowStore,
+        policyStore,
+      });
+      if (!facts) return null;
+      const view = policyStore.policy();
+      return {
+        name: facts.name,
+        recordTypes: facts.recordTypes,
+        workflows: facts.workflows,
+        policy: { format: view.format, permissions: view.permissions },
+      };
+    },
+    addRecordTypes: (bundleId, types) => shapeStore.addRecordTypes(bundleId, types),
+    keepTheme: async () => {
+      const worn = spaceStore.spaceDefaultThemeId() || themeStore.currentThemeId();
+      const name = themeStore.allThemes().find((t) => t.id === worn)?.name || 'Kept look';
+      return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
+    },
+    now: () => Date.now(),
+  });
   const assistantStore = createAssistantStore({
     reactivity,
     timers: platform.timers,
@@ -492,6 +528,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(spaceStore.moduleLaunchers()),
     layoutEditing,
+    library,
     // The ones a person picks from in the rail's picker, and the space's own: what a card can be.
     themes: () => {
       const seen = new Set<string>();
