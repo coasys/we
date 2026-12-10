@@ -816,6 +816,28 @@ const squareLoading = (): Scenario => ({
  * a shadow root, and it is what showed the document's rule never reached one. Two live dots, so the
  * case can see two copies move in step; two badges, the size a bar draws and the size the tree does.
  */
+/** Gradient buttons, an icon alone and with a label, the label over the gradient (`gradientButtonsLook`). */
+const gradientButtons = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { gap: '400', p: '400', ay: 'center' },
+    children: [
+      {
+        type: 'we-button',
+        props: { id: 'mic', gradient: true, square: true, size: 'sm', r: 'full' },
+        children: [{ type: 'we-icon', props: { name: 'microphone', size: 'sm' } }],
+      },
+      {
+        type: 'we-button',
+        props: { id: 'labelled', gradient: true },
+        children: [{ type: 'we-icon', props: { name: 'sparkle', size: 'sm' } }, 'Create'],
+      },
+      { type: 'we-button', props: { id: 'plain' }, children: ['Plain'] },
+    ],
+  },
+  tables: {},
+});
+
 const animatedIcons = (): Scenario => ({
   node: {
     type: 'Column',
@@ -3576,6 +3598,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:token-offsets': tokenOffsets,
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
+  'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),
