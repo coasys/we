@@ -168,7 +168,7 @@ export function bracketBreak(text: string): string | undefined {
     return `Patch ${patchAt.get(patch.at)}${target !== undefined ? ` (targetId "${target}")` : ''}`;
   };
   for (let at = 0; at < text.length; at++) {
-    const c = text[at]!;
+    const c = text[at];
     if (inString) {
       if (escaped) escaped = false;
       else if (c === '\\') escaped = true;
