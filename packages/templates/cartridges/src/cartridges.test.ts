@@ -28,6 +28,7 @@ import {
   chooseTemplate,
   chooseTheme,
   FOCUS_DIM,
+  openRecord,
   OTHER_APP_CLASS_NAMES,
   SPACE_TEMPLATE_CHOICES,
   templateChoice,
@@ -733,6 +734,8 @@ describe('the Coasys cartridge', () => {
       expect(onNodeClick.$if.then).toEqual([
         { $invoke: 'navigation.setParam', args: ['cardType', { $: 'event.recordType' }] },
         { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+        // Not opened from a canvas of cards.
+        { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
         { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
       ]);
       const pressed = (recordId: string, recordType: string) =>
@@ -848,31 +851,65 @@ describe('the Coasys cartridge', () => {
         expect(view().onDeleteSelection[0].$if.then.$invoke).toBe('ops.core.deleteRecords');
       });
 
-      // A delete forgets the undo of the canvas the card is on: left behind, "undo move card" would
-      // move the placement of a card nobody can see.
-      it('forgets the undo of the canvas a card is on when the inspector deletes it', () => {
+      /*
+        A delete forgets the undo of the canvas the card was opened from: left behind, "undo move
+        card" would move the placement of a card nobody can see. Where the card was found says nothing
+        about that: a call's finds are loose on the Feed while the call's own node is filtered out.
+      */
+      describe('deleting from the inspector', () => {
         const panels = coasysSpace.meta.panels as { id: string; node?: SchemaNode }[];
         const inspector = panels.find((p) => p.id === INSPECTOR_PANEL)!.node!;
-        const asking = findNode(inspector, (n) => !!(n as SchemaNode).$queries?.card) as SchemaNode;
-        const queries = asking.$queries as Props;
         const button = findNode(inspector, (n) => (n.props as Props | undefined)?.label === 'Delete this record')!;
-        const underKey = (card: Record<string, unknown>) =>
-          onFeed(closed, {
-            local: { card: [card], inspectorCalls: [{ id: 'call-1' }], spaceLandmarks: feedCanvas },
-          })((button.props as Props).onClick.args[1]);
-        const onCallCanvas = onFeed({ at: '', id: 'call-1' })(view().onDeleteSelection[0].$if.then.args[1]);
+        const callOpen = { at: '', id: 'call-1' };
+        const spaceKey = { history: 'canvas:space-canvas', label: 'delete' };
+        const callKey = { history: 'canvas:call-1', label: 'delete' };
 
-        // Found in a call, so on that call's canvas — with its view open or not.
-        expect(underKey({ extractedFrom: { id: 'call-1' } })).toEqual(onCallCanvas);
-        expect(underKey({ extractedFrom: 'call-1' })).toEqual(onCallCanvas);
-        // Made by hand, or found in what was typed into the Feed: a card of the Feed canvas.
-        const onSpaceCanvas = { history: 'canvas:space-canvas', label: 'delete' };
-        expect(underKey({})).toEqual(onSpaceCanvas);
-        expect(underKey({ extractedFrom: { id: 'space-root' } })).toEqual(onSpaceCanvas);
+        /** The address after a handler runs for `event`, over what it already named. */
+        const press = (handler: unknown, event: Record<string, unknown>, before: Record<string, string> = {}) => {
+          const evaluate = onFeed(callOpen, { event });
+          const params = { ...before };
+          const run = (action: unknown): void => {
+            if (Array.isArray(action)) return action.forEach(run);
+            const { $if, $invoke, args } = action as Props;
+            if ($if) return evaluate($if.condition) ? run($if.then) : undefined;
+            if ($invoke !== 'navigation.setParam') return;
+            const [name, value] = args as [string, unknown];
+            const written = typeof value === 'string' ? value : String(evaluate(value) ?? '');
+            if (written) params[name] = written;
+            else delete params[name];
+          };
+          run(handler);
+          return params;
+        };
+        /** The key the inspector's delete runs under, with `params` in the address. The card was found in a call. */
+        const underKey = (params: Record<string, string>) =>
+          at([], params, { local: { card: [{ extractedFrom: { id: 'call-1' } }], spaceLandmarks: feedCanvas } })(
+            (button.props as Props).onClick.args[1],
+          );
+        const card = (recordId: string) => ({ recordId, recordType: 'TaskBlock', kind: 'entity' });
 
-        // What the key is read from is asked for.
-        expect(queries.card.include.extractedFrom).toEqual({ select: ['id'] });
-        expect(queries.inspectorCalls).toMatchObject({ entity: 'CollectionBlock', where: { kind: 'call' } });
+        it('uses the call canvas for a card opened from the call’s frame', () => {
+          expect(underKey(press(view().onNodeClick, card('t1')))).toEqual(callKey);
+          const review = { ...card('t1'), action: 'review' };
+          expect(underKey(press(view().onNodeAction, review))).toEqual(callKey);
+        });
+
+        // Its call hidden or filtered out, a find sits loose on the Feed and is arranged there.
+        it('uses the space canvas for a card opened from the Feed, a call’s find included', () => {
+          const fromFrame = press(view().onNodeClick, card('t1'));
+          expect(underKey(press(feed.onNodeClick, card('t1'), fromFrame))).toEqual(spaceKey);
+          const review = { ...card('t1'), action: 'review' };
+          expect(underKey(press(feed.onNodeAction, review, fromFrame))).toEqual(spaceKey);
+          expect(underKey(press(feed.onNodeClick, card('by-hand')))).toEqual(spaceKey);
+        });
+
+        // A connection's other end, or a row of a page: opened with no canvas, after one that had one.
+        it('does not carry a canvas over to a card opened some other way', () => {
+          const fromFrame = press(view().onNodeClick, card('t1'));
+          const elsewhere = press(openRecord("'t2'", 'TaskBlock'), {}, fromFrame);
+          expect(elsewhere.card).toBe('t2');
+          expect(underKey(elsewhere)).toEqual(spaceKey);
+        });
       });
 
       // Page and Canvas swap the whole pane, and the call somebody opened is theirs to find again.

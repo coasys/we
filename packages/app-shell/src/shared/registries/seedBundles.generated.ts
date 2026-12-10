@@ -3800,11 +3800,7 @@ export const seedBundles: Bundle[] = [
                         entity: { $: 'navigation.params.cardType' },
                         where: { id: { $: 'navigation.params.card' } },
                         limit: 1,
-                        include: {
-                          signals: true,
-                          $replies: { from: 'thread', count: true, where: { kind: 'reply' } },
-                          extractedFrom: { select: ['id'] },
-                        },
+                        include: { signals: true, $replies: { from: 'thread', count: true, where: { kind: 'reply' } } },
                         when: { $: 'navigation.params.card' },
                       },
                       relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } },
@@ -3846,7 +3842,6 @@ export const seedBundles: Bundle[] = [
                       },
                       signalTypes: { entity: 'SignalType', subscribe: true },
                       spaceLandmarks: { entity: 'SpaceLandmark' },
-                      inspectorCalls: { entity: 'CollectionBlock', where: { kind: 'call' }, select: ['title'] },
                     },
                     children: [
                       {
@@ -3942,7 +3937,7 @@ export const seedBundles: Bundle[] = [
                                                 $: '{ records: [{ recordId: navigation.params.card, recordType: navigation.params.cardType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                               },
                                               {
-                                                $: "{ history: 'canvas:' + (local.inspectorCalls.find(c, c.id == (first(local.card).extractedFrom.id ?? first(local.card).extractedFrom)).id ?? (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')), label: 'delete' }",
+                                                $: "{ history: 'canvas:' + (split(navigation.params.cardOn ?? '', '|')[1] == navigation.params.card ? split(navigation.params.cardOn ?? '', '|')[0] : (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')), label: 'delete' }",
                                               },
                                             ],
                                           },
@@ -3967,6 +3962,7 @@ export const seedBundles: Bundle[] = [
                                       onClick: [
                                         { $invoke: 'navigation.setParam', args: ['card', ''] },
                                         { $invoke: 'navigation.setParam', args: ['cardType', ''] },
+                                        { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                         { $invoke: 'viewState.closeTemplatePanel', args: ['inspector'] },
                                       ],
                                     },
@@ -23859,6 +23855,7 @@ export const seedBundles: Bundle[] = [
                                             args: ['cardType', { $: 'event.recordType' }],
                                           },
                                           { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+                                          { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                           { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                         ],
                                       },
@@ -23990,6 +23987,7 @@ export const seedBundles: Bundle[] = [
                                               args: ['cardType', { $: 'event.recordType' }],
                                             },
                                             { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+                                            { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                             { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                           ],
                                         },
@@ -24390,6 +24388,15 @@ export const seedBundles: Bundle[] = [
                                                         $invoke: 'navigation.setParam',
                                                         args: ['card', { $: 'event.recordId' }],
                                                       },
+                                                      {
+                                                        $invoke: 'navigation.setParam',
+                                                        args: [
+                                                          'cardOn',
+                                                          {
+                                                            $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) + '|' + event.recordId",
+                                                          },
+                                                        ],
+                                                      },
                                                       { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                                     ],
                                                   },
@@ -24491,6 +24498,15 @@ export const seedBundles: Bundle[] = [
                                                     {
                                                       $invoke: 'navigation.setParam',
                                                       args: ['card', { $: 'event.recordId' }],
+                                                    },
+                                                    {
+                                                      $invoke: 'navigation.setParam',
+                                                      args: [
+                                                        'cardOn',
+                                                        {
+                                                          $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) + '|' + event.recordId",
+                                                        },
+                                                      ],
                                                     },
                                                     { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                                   ],
@@ -24639,6 +24655,7 @@ export const seedBundles: Bundle[] = [
                                                     $invoke: 'navigation.setParam',
                                                     args: ['card', { $: 'event.recordId' }],
                                                   },
+                                                  { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                                   { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                                 ],
                                               },
@@ -32983,6 +33000,7 @@ export const seedBundles: Bundle[] = [
                                                   ],
                                                 },
                                                 { $invoke: 'navigation.setParam', args: ['card', { $: 'row.id' }] },
+                                                { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                                 { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                               ],
                                             },

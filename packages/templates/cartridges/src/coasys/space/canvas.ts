@@ -176,13 +176,16 @@ const FOCUS = onFocus((kind, id, record) =>
   ].join(' '),
 );
 
-/** A node pressed, opened in the inspector — when it stands for a record the inspector reads. */
-const OPEN_IN_INSPECTOR: SchemaProp = {
+/**
+ * A node pressed, opened in the inspector — when it stands for a record the inspector reads. `canvas`
+ * as `inspect` takes it.
+ */
+const openInInspector = (canvas?: string): SchemaProp => ({
   $if: {
     condition: { $: "event.recordId && event.recordType && event.recordType != '$schema'" },
-    then: inspect('event.recordId', { $: 'event.recordType' }),
+    then: inspect('event.recordId', { $: 'event.recordType' }, canvas),
   },
-};
+});
 
 /**
  * The vocabulary map with the Social DNA in focus, drawn over the canvas in Canvas mode — how the
@@ -215,7 +218,7 @@ const dnaMap: SchemaNode = vocabularyMap({
         then: { $invoke: 'navigation.setParam', args: [DNA_PARAM, { $: dnaFocusOf('event') }] },
       },
     },
-    OPEN_IN_INSPECTOR,
+    openInInspector(),
   ],
   focusRules: [focusDimWhere(`${DNA_AT} != 'all'`, OTHER_KINDS), focusDimWhere(ONE_CHOSEN, SIBLINGS)],
 });
@@ -390,9 +393,9 @@ const callView: SchemaNode = {
             ...canvasEditing({
               canvas: { $: OPENED },
               contained: true,
-              onReview: inspect('event.recordId', { $: 'event.recordType' }),
+              onReview: inspect('event.recordId', { $: 'event.recordType' }, OPENED),
             }),
-            onNodeClick: OPEN_IN_INSPECTOR,
+            onNodeClick: openInInspector(OPENED),
             onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] },
           },
         },
@@ -600,7 +603,7 @@ export const canvasPane: SchemaNode = {
               },
               // A card opens in the inspector beside the canvas, which selects what the inspector shows. A
               // call's node does not: the inspector's delete would take the call's record with it.
-              onNodeClick: { $if: { condition: { $: "event.kind != 'cluster'" }, then: OPEN_IN_INSPECTOR } },
+              onNodeClick: { $if: { condition: { $: "event.kind != 'cluster'" }, then: openInInspector() } },
               focus: { $: 'navigation.params.card' },
             },
           },

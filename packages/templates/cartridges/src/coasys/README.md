@@ -73,6 +73,10 @@ On the space's canvas each interpreted call is one closed node saying what was f
 found is drawn in a view of its own, a second graph in a frame over the canvas, where the call is the
 canvas: its cards are placed under the call record. The view opens from the node's corner button, or by
 itself for the call in focus, and the space's canvas does not move when it opens, closes or grows.
+While a call's node is filtered out (a lens hiding what is outside the focus, say), what was found in
+it is loose on the space's canvas and arranged there. So where a card was found does not say which
+canvas it is on: a delete in the inspector forgets the undo of the canvas the card was opened from,
+which the address names (`cardOn`), and the space's where it was opened any other way.
 
 ## What is drawn and what waits
 

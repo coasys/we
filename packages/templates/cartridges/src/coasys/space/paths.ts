@@ -77,11 +77,24 @@ export const dnaPage = (focus: string): SchemaProp => ({
 export const INSPECTOR_PANEL = 'inspector';
 
 /**
- * Open a record in the inspector beside the view: name it in the address, which is what the inspector
- * reads, and open the inspector's panel, which starts closed.
+ * The canvas the inspected card was opened from, where it was not the space's own, as
+ * `<canvas>|<card>`. It names the card too, because not every way into the inspector writes it (a
+ * connection's other end, a row of a page): left from an earlier card it says nothing about this one.
  */
-export const inspect = (id: string, type: SchemaProp): SchemaProp[] => [
+export const CARD_ON_PARAM = 'cardOn';
+
+/** The canvas the inspected card was opened from, or `otherwise`. Both are expressions. */
+export const openedOn = (otherwise: string): string =>
+  `split(navigation.params.${CARD_ON_PARAM} ?? '', '|')[1] == navigation.params.card ? split(navigation.params.${CARD_ON_PARAM} ?? '', '|')[0] : (${otherwise})`;
+
+/**
+ * Open a record in the inspector beside the view: name it in the address, which is what the inspector
+ * reads, and open the inspector's panel, which starts closed. `canvas` is an expression for the canvas
+ * the record was pressed on, where that is not the space's own — see `CARD_ON_PARAM`.
+ */
+export const inspect = (id: string, type: SchemaProp, canvas?: string): SchemaProp[] => [
   ...openRecord(id, type),
+  { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, canvas ? { $: `(${canvas}) + '|' + ${id}` } : ''] },
   { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 
