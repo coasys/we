@@ -15,6 +15,7 @@
  * - {@link schemaExpander} — the level *above* an entity: a type node, opened into its instances.
  * - {@link schemaPropertiesExpander} — a type node opened into what it *is*: its fields, and a Records node.
  * - {@link vocabularyPlugins} — what a space has defined, in buckets: its words, its models, its workflows.
+ * - {@link socialDnaSeed} — a space's flows, models and templates, and how each depends on the others.
  * - {@link querySeed} / {@link schemaSeed} / {@link datasetSeed} / {@link canvasSeed} — where a graph starts.
  * - {@link staticSeed} — a graph given whole in its options, for a map of something other than records.
  */
@@ -49,6 +50,16 @@ export {
   type VocabularyUses,
 } from './vocabulary';
 export type { SchemaExpanderOptions } from './schema';
+export {
+  DNA_ADD_TYPE,
+  DNA_FLOW_TYPE,
+  DNA_MODEL_TYPE,
+  DNA_TEMPLATE_TYPE,
+  type SocialDnaBand,
+  type SocialDnaRow,
+  socialDnaSeed,
+  type SocialDnaSeedOptions,
+} from './socialDna';
 export {
   DEFAULT_REIFIED_EDGES,
   endpointRelations,
@@ -91,6 +102,7 @@ import type { ReifiedEdgeMap } from './reified';
 import { INSTANCES_TYPE, schemaExpander } from './schema';
 import { schemaPropertiesExpander } from './schemaProperties';
 import { datasetSeed, querySeed, schemaSeed } from './seeds';
+import { socialDnaSeed } from './socialDna';
 import { staticSeed } from './static';
 import { vocabularyPlugins } from './vocabulary';
 
@@ -123,6 +135,7 @@ export function defaultExpanders(options: { reified?: ReifiedEdgeMap } = {}) {
       datasetSeed(),
       canvasSeed(),
       vocabulary.seed,
+      socialDnaSeed(),
       staticSeed(),
     ],
   };

@@ -402,14 +402,16 @@ describe('GraphView folding', () => {
       seeds: bundled,
       layout: { type: 'manual' },
       folded: ['parent'],
-      edgeStyle: [{ when: { type: 'fold-bundle' }, style: { dashed: true, showLabel: true } }],
+      edgeStyle: [{ when: { type: 'fold-bundle' }, style: { dashed: true, showLabel: true, labelPlate: true } }],
       onNodeFold: () => undefined,
     });
     await until(() => labels(host).length === 3);
 
     // `child` is gone, and its connection to `shared` has come back as one line from the fold.
     expect(labels(host).sort()).toEqual(['outside', 'parent', 'shared']);
-    expect([...host.querySelectorAll('.we-graph__edge-label')].map((el) => el.textContent?.trim())).toContain('1');
+    expect([...host.querySelectorAll('.we-graph__edge-label--plate')].map((el) => el.textContent?.trim())).toContain(
+      '1',
+    );
   });
 
   it('opens the fold holding a card something else asked to show', async () => {

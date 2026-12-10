@@ -557,7 +557,7 @@ export const storeEntries: StoreEntry[] = [
       generateIntent: { type: 'string' },
     },
     actions: [
-      'openShapeWizard',
+      'openModelEditor',
       'cancelShapeWizard',
       'setShapeField',
       'setIdentityMember',
@@ -575,8 +575,8 @@ export const storeEntries: StoreEntry[] = [
       'requestGenerateFields',
       'cancelReplaceFields',
       'saveShapeDraft',
-      'deleteShape',
-      'openHintEditor',
+      'deleteModel',
+      'openModelHints',
       'closeHintEditor',
       'setHintDraft',
       'saveHintEditor',
@@ -984,7 +984,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   appearance: {
     state: {
       switcherGroups:
-        'TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable }[] }. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.',
+        'TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable, renders }[] }. `renders` names the record types a template declares it draws (its meta.recordViews and meta.draws), and is empty for most. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.',
       currentSwitcherId:
         "string — the id the template switcher should show as selected. The switcher's own spelling of the current template: it differs from currentTemplate.id while a space override or a preview is in effect",
       templateOverrideOptions:
@@ -1046,6 +1046,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'entities.displays[row.type]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
         "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (spaceStore.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
+      spaceModels:
+        '{ id, name, icon, description, version, problems }[] — the models THIS space defines, including any that could not be adopted (`problems` says why; empty for a healthy one, and `declared` lists only the healthy). `id` is what shell.openModelEditor and shell.deleteModel take',
+      hintable:
+        "string[] — WE's built-in entities whose AI hints a space may tune (TaskBlock, EventBlock, Relationship). The space's own models are tunable too; pass either name to shell.openModelHints",
       entitiesLoaded:
         "boolean — the space's own models and the classes it already had have both been read. Until then the lists are missing members that are coming; wait for this before treating one as decided",
     },
@@ -1109,6 +1113,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
+      openModelEditor:
+        "(id?: string): opens the host's model wizard — empty for a new model of this space, or holding the stored one named (an entities.spaceModels id) to edit it. The person saves it there. Needs a press",
+      openModelHints:
+        "(entity: string): opens the host's editor for how AI interprets one kind of record in this space — an entities.hintable name or one of the space's own models. Needs a press",
+      deleteModel:
+        '(id: string): takes a model definition out of the space, by its entities.spaceModels id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press',
       openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
@@ -1766,8 +1776,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string[] — rowIds whose detail panel is open. Read with { $: 'member.rowId in shapeStore.expandedMembers' }; a new row and any row an error names open themselves. Generation leaves rows closed — a collapsed row shows its hint, so what was generated is readable without opening anything",
     },
     actions: {
-      openShapeWizard:
-        '(shapeRecordId?): opens the model wizard — empty for a new model, or pre-filled from a stored shape to edit it',
       cancelShapeWizard: '(): closes the wizard, discarding the draft',
       setShapeField: "(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field",
       setIdentityMember:
@@ -1796,9 +1804,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelReplaceFields: '(): dismisses the replace confirmation, keeping the fields as they are',
       saveShapeDraft:
         '(): validates, stores and adopts the draft. Errors land in draftErrors; success closes the wizard and the new entity becomes queryable via $query in this space',
-      deleteShape:
-        '(shapeRecordId): removes a model definition from the space. Existing entries keep their data; only the definition goes',
-      openHintEditor: '(entity): opens per-space AI-hint tuning for an entity (core or space-defined)',
       closeHintEditor:
         '(): closes the hint editor, discarding unsaved edits. Pair it with hintEditorDirty in a discardGuard rather than wiring it to a modal’s close directly',
       hintEditorDirty:

@@ -62,7 +62,7 @@ export class SignalType extends WeNode {
    * 'like' }).id`), and a re-created type is a new record with a new id, so "delete it and add
    * it back" does not restore the history either. The rows are simply stranded.
    *
-   * Retiring is the reversible version of that decision, and it matches what `deleteShape`
+   * Retiring is the reversible version of that decision, and it matches what `deleteModel`
    * already does one layer up: the definition stops being offered, the instances keep their
    * data, and putting the type back brings every reaction with it.
    */

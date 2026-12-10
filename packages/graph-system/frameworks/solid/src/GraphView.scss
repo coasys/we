@@ -245,6 +245,16 @@
     0 0 3px var(--we-role-page);
 }
 
+// A label that has to be read at a glance — see `EdgeStyle.labelPlate`.
+.we-graph__edge-label--plate {
+  font-size: var(--we-font-size-100);
+  padding: 1px 6px;
+  border: 1px solid var(--edge-label-color, var(--we-role-border));
+  border-radius: 999px;
+  background: var(--we-role-surface);
+  text-shadow: none;
+}
+
 // A **zero-size anchor** at the node's position, with the dot and label hung off it.
 //
 // This used to be a shrink-to-fit flex column pulled back by half the dot's width, which is correct
@@ -982,6 +992,18 @@
 // card says nothing the stronger of them does not.
 .we-graph__node--card.we-graph__node--selected.we-graph__node--hovered .we-graph__card > .we-graph__card-shape {
   outline: none;
+}
+
+// The keyboard's ring on a pressable card, round its box so that no silhouette's clip can cut it off.
+.we-graph__card:has(> .we-graph__card-shape:focus-visible) {
+  border-radius: var(--node-radius);
+  outline: calc(2px / var(--graph-zoom)) solid var(--we-ring-color);
+  outline-offset: calc(4px / var(--graph-zoom));
+}
+
+.we-graph__card-shape:focus-visible {
+  // The ring above is the one drawn.
+  outline-color: transparent;
 }
 
 .we-graph__node--hovered .we-graph__dot {

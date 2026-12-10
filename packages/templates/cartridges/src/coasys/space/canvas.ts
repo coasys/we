@@ -189,7 +189,7 @@ const openInInspector = (canvas?: string): SchemaProp => ({
 
 /**
  * The vocabulary map with the Social DNA in focus, drawn over the canvas in Canvas mode — how the
- * definitions connect, where the Social DNA page (`socialDna.ts`) lists them to read through.
+ * definitions connect, where the Social DNA page (`socialDna.ts`) draws flows, models and templates in bands.
  */
 const dnaMap: SchemaNode = vocabularyMap({
   // Its kind opened, and the definition chosen opened into what it is.

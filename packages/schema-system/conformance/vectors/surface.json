@@ -1375,7 +1375,7 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.openShapeWizard": {
+    "shapeStore.openModelEditor": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -1496,12 +1496,12 @@
     "shapeStore.addRecordTypes": {
       "wiring": true
     },
-    "shapeStore.deleteShape": {
+    "shapeStore.deleteModel": {
       "group": "space-settings",
       "kind": "action",
       "destructive": true
     },
-    "shapeStore.openHintEditor": {
+    "shapeStore.openModelHints": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -1541,6 +1541,14 @@
       "kind": "state"
     },
     "recordStore.declared": {
+      "group": "content",
+      "kind": "state"
+    },
+    "recordStore.spaceModels": {
+      "group": "content",
+      "kind": "state"
+    },
+    "recordStore.hintable": {
       "group": "content",
       "kind": "state"
     },
@@ -3485,7 +3493,16 @@
       ]
     },
     "entities": {
-      "recordStore": ["displays", "kinds", "creatable", "declared", "interpretable", "entitiesLoaded"]
+      "recordStore": [
+        "displays",
+        "kinds",
+        "creatable",
+        "declared",
+        "spaceModels",
+        "hintable",
+        "interpretable",
+        "entitiesLoaded"
+      ]
     },
     "workflows": {
       "workflowStore": [
@@ -3521,6 +3538,7 @@
         "openJoinSpace"
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
+      "shapeStore": ["openModelEditor", "openModelHints", "deleteModel"],
       "chatStore": ["openChat"],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]

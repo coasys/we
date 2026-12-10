@@ -27,6 +27,7 @@ import {
   vocabulariesNamed,
 } from '../../kernels/recordCatalog';
 import { moduleRegistry } from '../../registries/moduleRegistry';
+import { CORE_HINT_ENTITIES } from '../../shapes/hintEditor';
 import type { TypePresentation } from '../../shapes/presentation';
 import type { RecordDisplay } from '../../shapes/recordDisplay';
 import { CORE_CATALOG } from '../../shapes/spaceShapes';
@@ -44,9 +45,21 @@ export interface RecordCatalogDeps extends Pick<RecordContext, 'reactivity' | 'd
   vocabulary: Accessor<((vocabulary: string) => string[] | undefined) | undefined>;
 }
 
+/** One of the community's own models as the space keeps it, whether or not it could be adopted. */
+export interface SpaceModel {
+  /** Its own record — what the host's model dialogs name it by. */
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  version: number;
+  /** Why it could not be adopted; empty for a healthy one. */
+  problems: string[];
+}
+
 export type RecordCatalogPart = Pick<
   RecordStore,
-  'displays' | 'kinds' | 'creatable' | 'declared' | 'interpretable' | 'entitiesLoaded'
+  'displays' | 'kinds' | 'creatable' | 'declared' | 'spaceModels' | 'hintable' | 'interpretable' | 'entitiesLoaded'
 >;
 
 export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart {
@@ -130,6 +143,29 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
   );
 
   /*
+    Beside `declared`, which lists only what a name resolves to: a model that cannot be adopted is not
+    a kind of record, and is still something the community has and may need to open and mend.
+  */
+  const spaceModels = stableList<SpaceModel>(
+    reactivity,
+    () =>
+      shapeStore.spaceShapes().map(({ id, name, icon, description, version, problems }) => ({
+        id,
+        name,
+        icon,
+        description,
+        version,
+        problems,
+      })),
+    (row) => row.id,
+    sameRow,
+  );
+
+  // WE's own declarations decide it, so it never changes while the app runs.
+  const hinted = [...CORE_HINT_ENTITIES];
+  const hintable = () => hinted;
+
+  /*
     One display per kind that can be shown. A map rather than a lookup action because a template reads
     it in a value position — a feed indexes it by each row's type — and `$invoke` cannot return a value.
   */
@@ -146,5 +182,5 @@ export function createRecordCatalog(deps: RecordCatalogDeps): RecordCatalogPart 
     () => shapeStore.shapesLoaded() && datasetStore.currentDatasetEntitiesLoaded(),
   );
 
-  return { displays, kinds, creatable, declared, interpretable, entitiesLoaded };
+  return { displays, kinds, creatable, declared, spaceModels, hintable, interpretable, entitiesLoaded };
 }
