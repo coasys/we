@@ -20,7 +20,13 @@
  *   between calls when asked (`signal`), and a model that fails or is stopped mid-way still leaves
  *   the result holding everything already written.
  */
-import type { AgentStep, ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
+import type {
+  AgentStep,
+  ConversationReply,
+  ConversationRequest,
+  ConversationTurn,
+  EntityManifestEntry,
+} from '@we/backend-shared';
 
 import { showToolset } from '../session/show';
 import { type Place, readArguments, type RecordInput, type RecordToolset } from './toolset';
@@ -102,7 +108,11 @@ export interface RecordHost {
 export function bindRecordToolset(
   toolset: RecordToolset,
   host: RecordHost,
-  options: { author?: string } = {},
+  options: {
+    author?: string;
+    /** The dataset's own models, which the record may name — asked at each call, so a kind added since counts. */
+    models?: () => EntityManifestEntry[];
+  } = {},
 ): SessionToolset {
   const [entity] = toolset.appliesTo;
   const tools: SessionTool[] = toolset.tools.map((tool) => {
@@ -147,7 +157,12 @@ export function bindRecordToolset(
       const record = named ? await host.read(entity, named) : undefined;
       if (named && !record) return { text: `Error: There is no ${entity} with the id ${named}.` };
 
-      const answer = await toolset.call(name, { record, args: rest, author: options.author });
+      const answer = await toolset.call(name, {
+        record,
+        args: rest,
+        author: options.author,
+        ...(options.models ? { models: options.models() } : {}),
+      });
       if (!answer.properties || answer.text.startsWith('Error:')) return { text: answer.text };
       if (answer.create) {
         const { place } = answer.create;
