@@ -13,6 +13,8 @@ export interface MarketplaceListOptions {
   emptyIcon: string;
   /** A second line under the empty state's title. The compact form omits it. */
   emptyBody?: string;
+  /** The empty state's title, where "No <label> available yet" is not what an empty shelf means. */
+  emptyTitle?: string;
   /** Props for each row's `TemplateCard` beyond `template`, which is supplied. */
   card: Record<string, SchemaProp>;
   /**
@@ -34,6 +36,13 @@ export interface MarketplaceListOptions {
    * have in it" are not alternatives.
    */
   where?: Record<string, unknown>;
+  /**
+   * Whose shelf: the marketplace's, or the person's own library (their root dataset), where what they
+   * kept from their spaces sits. The same rows and cards either way; only where they are read from.
+   */
+  from?: 'marketplace' | 'mine';
+  /** A drawing of each row, given to its card in place of screenshots (`TemplateRecordPreview`). */
+  preview?: SchemaNode;
 }
 
 /**
@@ -61,7 +70,13 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
   const rows: SchemaNode = {
     type: '$each',
     props: { items: matching, as: opts.as },
-    children: [{ type: 'TemplateCard', props: { template: { $: opts.as }, ...opts.card } }],
+    children: [
+      {
+        type: 'TemplateCard',
+        props: { template: { $: opts.as }, ...opts.card },
+        ...(opts.preview ? { children: [opts.preview] } : {}),
+      },
+    ],
   };
 
   return {
@@ -74,7 +89,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
     $queries: {
       [key]: {
         entity: opts.entity,
-        dataset: 'datasetStore.marketplaceDataset',
+        dataset: opts.from === 'mine' ? 'datasetStore.rootDataset' : 'datasetStore.marketplaceDataset',
         subscribe: true,
         ...(opts.where && { where: opts.where }),
         ...(opts.sortable && { order: { createdAt: { $: 'local.sort' } } }),
@@ -161,7 +176,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
                   else: gatePrompt({
                     icon: opts.emptyIcon,
                     iconColor: 'text-faint',
-                    title: `No ${opts.label} available yet`,
+                    title: opts.emptyTitle ?? `No ${opts.label} available yet`,
                     body: opts.emptyBody,
                     fill: false,
                     gap: '300',

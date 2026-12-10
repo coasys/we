@@ -108,6 +108,7 @@ const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
 /** The editing surface — CodeMirror and Prism arrive with it, once a template is being edited. */
 const EditingBar = lazy(() => import('@we/editor').then((m) => ({ default: m.EditingBar })));
 const TemplateCard = lazy(() => import('@we/editor').then((m) => ({ default: m.TemplateCard })));
+const TemplateRecordPreviewOnDemand = lazy(() => import('../components/TemplateRecordPreview'));
 const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiPanel })));
 
 /*
@@ -222,6 +223,8 @@ export const componentRegistry: ComponentRegistry = {
 
   // Marketplace
   TemplateCard,
+  // A kept or shared template, part or view, drawn small on its card.
+  TemplateRecordPreview: TemplateRecordPreviewOnDemand,
 
   // Shell
   EditingBar,
