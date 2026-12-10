@@ -1,6 +1,6 @@
 /**
- * What a reply's steps say about a call that wrote: the word "wrote", not only the tint — and a
- * disclosure that says out loud whether it is open.
+ * What a reply's steps say about a call that wrote: the word "wrote", not only the tint — a
+ * disclosure that says out loud whether it is open, and the latest step always in view.
  */
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ describe('a step that wrote', () => {
       ],
       false,
     );
-    // A settled reply keeps its steps folded — unfold as a reader would.
+    // The earlier steps are folded under the count — unfold as a reader would.
     (host!.querySelector('we-button') as HTMLElement).click();
     expect(host!.textContent).toContain('wrote');
     const rows = host!.querySelectorAll('we-text');
@@ -48,11 +48,41 @@ describe('a step that wrote', () => {
 
 describe('the steps disclosure', () => {
   it('answers aria-expanded, matching what the caret says', () => {
-    mount([{ tool: 'instance_query', outcome: 'ok' }], false);
+    mount(
+      [
+        { tool: 'instance_query', outcome: 'ok' },
+        { tool: 'instance_query', outcome: 'ok' },
+      ],
+      false,
+    );
     const toggle = host!.querySelector('we-button') as HTMLElement;
-    // Settled and folded: closed until asked for.
+    // Folded: closed until asked for.
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     toggle.click();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows one step as it is, with no count to unfold', () => {
+    mount([{ tool: 'instance_query', outcome: 'running' }], true);
+    expect(host!.querySelector('we-button')).toBeNull();
+    expect(host!.querySelectorAll('we-text')).toHaveLength(1);
+  });
+});
+
+describe('a running reply', () => {
+  it('keeps the earlier steps folded under a count, and the latest in view, lit', () => {
+    mount(
+      [
+        { tool: 'instance_query', outcome: 'ok' },
+        { tool: 'describe_perspective', outcome: 'ok' },
+        { tool: 'instance_create', outcome: 'running' },
+      ],
+      true,
+    );
+    const texts = [...host!.querySelectorAll('we-text')];
+    expect(texts[0]!.textContent).toBe('3 steps');
+    // The count, then only the step that is running.
+    expect(texts).toHaveLength(2);
+    expect(texts[1]!.hasAttribute('shine') || (texts[1] as unknown as { shine?: boolean }).shine).toBeTruthy();
   });
 });

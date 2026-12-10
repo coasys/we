@@ -15,6 +15,6 @@ export interface AgentStep {
 
 export interface AgentStepsProps {
   steps: AgentStep[];
-  /** The reply these steps served is still running: the list stays open and running steps spin. */
+  /** The reply these steps served is still running. */
   running: boolean;
 }

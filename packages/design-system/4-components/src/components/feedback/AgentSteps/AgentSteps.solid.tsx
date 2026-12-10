@@ -1,6 +1,6 @@
 /*
-  The tool calls behind an agent's reply, drawn the same way wherever a reply runs — open while it
-  runs, folded to a count once it has settled.
+  The tool calls behind an agent's reply, drawn the same way wherever a reply runs: the latest one,
+  and above it a count of all of them that unfolds the rest.
 
   Ported from the editor's AI panel (coasys/we#416 by jhweir) into a shared component, so the
   app-level chats and the editor's panel do not carry two copies of the same reading. One change on
@@ -52,7 +52,13 @@ function StepRow(props: { step: AgentStep }) {
           />
         </Show>
       </Row>
-      <we-text variant="footnote" color={wrote() ? WROTE_COLOR : 'text-faint'} truncate>
+      <we-text
+        variant="footnote"
+        color={wrote() ? WROTE_COLOR : 'text-faint'}
+        truncate
+        // What is happening now, lit, as the light passes along it.
+        shine={props.step.outcome === 'running'}
+      >
         {props.step.refused
           ? `${stepWords(props.step)} — refused: outside what this chat may reach`
           : props.step.error
@@ -67,31 +73,40 @@ function StepRow(props: { step: AgentStep }) {
   );
 }
 
-/** The tool calls behind a reply: open while it runs, folded to a count once it has settled. */
+/**
+ * The tool calls behind a reply: the latest one, always, and once there is more than one a count of
+ * them above it that unfolds the rest.
+ *
+ * Folded while the reply runs as well as after. Open while running, a long build pushed its words
+ * down a list growing by the second, then folded it away at the end, so the list jumped twice; the
+ * latest step under a count that climbs shows the same progress in two lines that stay put.
+ */
 export function AgentSteps(props: AgentStepsProps) {
-  const [unfolded, setUnfolded] = createSignal<boolean | null>(null);
-  const open = () => unfolded() ?? props.running;
+  const [open, setOpen] = createSignal(false);
+  const earlier = () => props.steps.slice(0, -1);
+  const latest = () => props.steps[props.steps.length - 1];
   return (
     <Column gap="100" data-testid="agent-steps">
-      <Show when={!props.running}>
+      <Show when={props.steps.length > 1}>
         <we-button
           variant="bare"
           size="xs"
           alignSelf="flex-start"
           aria-expanded={open()}
-          onClick={() => setUnfolded(!open())}
+          onClick={() => setOpen(!open())}
         >
           <Row ay="center" gap="100">
             <we-icon name={open() ? 'caret-down' : 'caret-right'} size="xs" color="text-muted" />
             <we-text variant="footnote" color="text-muted">
-              {props.steps.length === 1 ? '1 step' : `${props.steps.length} steps`}
+              {`${props.steps.length} steps`}
             </we-text>
           </Row>
         </we-button>
       </Show>
       <Show when={open()}>
-        <For each={props.steps}>{(step) => <StepRow step={step} />}</For>
+        <For each={earlier()}>{(step) => <StepRow step={step} />}</For>
       </Show>
+      <Show when={latest()}>{(step) => <StepRow step={step()} />}</Show>
     </Column>
   );
 }

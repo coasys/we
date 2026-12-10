@@ -175,6 +175,29 @@ const styles = css`
     overflow-wrap: anywhere;
   }
 
+  /*
+    A light passing along the text, over and over: what is happening now, in a list of what has
+    happened. Its own colour at either side of the light, so it reads as the text it is, lit, and the
+    light is the text colour of where it sits, so it is as bright as that text and no brighter.
+  */
+  :host([shine]) [part='base'] {
+    background: linear-gradient(90deg, currentColor 35%, var(--we-role-text) 50%, currentColor 65%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: we-text-shine 1.8s linear infinite;
+  }
+
+  @keyframes we-text-shine {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -150% 0;
+    }
+  }
+
   :host([gradient]:not([gradient=''])) [part='base'] {
     background: var(--we-text-gradient) !important;
     -webkit-background-clip: text !important;
@@ -215,6 +238,8 @@ export default class Text extends DesignSystemElement {
   /** At most this many lines, the last ending in an ellipsis. `truncate` is the one-line case. */
   @property({ type: Number, reflect: true }) lines?: number;
   @property({ type: String, reflect: true }) gradient = '';
+  /** A light passing along the text while it stands for something happening now. */
+  @property({ type: Boolean, reflect: true }) shine = false;
   /**
    * Show a placeholder at this text's own size instead of its content.
    *
