@@ -37,7 +37,7 @@ const STEP_MARK: Record<Exclude<AgentStep['outcome'], 'running'>, string> = {
 /** The tint a write carries once it has happened — orange, for "this changed something". */
 const WROTE_COLOR = tokenVar('color', 'warning-text');
 
-function StepRow(props: { step: AgentStep }) {
+function StepRow(props: { step: AgentStep; lit?: boolean }) {
   const wrote = () => isWroteStep(props.step);
   return (
     <Row ay="center" gap="200" minWidth="0">
@@ -56,8 +56,8 @@ function StepRow(props: { step: AgentStep }) {
         variant="footnote"
         color={wrote() ? WROTE_COLOR : 'text-faint'}
         truncate
-        // What is happening now, lit, as the light passes along it.
-        shine={props.step.outcome === 'running'}
+        // Where the reply is now, lit, as the light passes along it.
+        shine={!!props.lit}
       >
         {props.step.refused
           ? `${stepWords(props.step)} — refused: outside what this chat may reach`
@@ -74,20 +74,22 @@ function StepRow(props: { step: AgentStep }) {
 }
 
 /**
- * The tool calls behind a reply: the latest one, always, and once there is more than one a count of
- * them above it that unfolds the rest.
+ * The tool calls behind a reply, folded to a count that unfolds them — and while these are what the
+ * reply is doing now, the latest below the count, lit.
  *
- * Folded while the reply runs as well as after. Open while running, a long build pushed its words
- * down a list growing by the second, then folded it away at the end, so the list jumped twice; the
- * latest step under a count that climbs shows the same progress in two lines that stay put.
+ * Lit for as long as the reply is at it rather than while the call runs: a call takes a fraction of
+ * a second and the thinking around it takes ten, so a light that waited on the call was almost never
+ * seen. Once the reply has moved on — said something after them, or finished — they are behind it,
+ * and the count alone stands for them.
  */
 export function AgentSteps(props: AgentStepsProps) {
   const [open, setOpen] = createSignal(false);
-  const earlier = () => props.steps.slice(0, -1);
   const latest = () => props.steps[props.steps.length - 1];
+  // Unfolded: every step, or every one but the latest while it is shown below anyway.
+  const listed = () => (props.running ? props.steps.slice(0, -1) : props.steps);
   return (
     <Column gap="100" data-testid="agent-steps">
-      <Show when={props.steps.length > 1}>
+      <Show when={!props.running || props.steps.length > 1}>
         <we-button
           variant="bare"
           size="xs"
@@ -98,15 +100,15 @@ export function AgentSteps(props: AgentStepsProps) {
           <Row ay="center" gap="100">
             <we-icon name={open() ? 'caret-down' : 'caret-right'} size="xs" color="text-muted" />
             <we-text variant="footnote" color="text-muted">
-              {`${props.steps.length} steps`}
+              {props.steps.length === 1 ? '1 step' : `${props.steps.length} steps`}
             </we-text>
           </Row>
         </we-button>
       </Show>
       <Show when={open()}>
-        <For each={earlier()}>{(step) => <StepRow step={step} />}</For>
+        <For each={listed()}>{(step) => <StepRow step={step} />}</For>
       </Show>
-      <Show when={latest()}>{(step) => <StepRow step={step()} />}</Show>
+      <Show when={props.running && latest()}>{(step) => <StepRow step={step()} lit />}</Show>
     </Column>
   );
 }

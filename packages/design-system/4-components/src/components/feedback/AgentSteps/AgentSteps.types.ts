@@ -15,6 +15,10 @@ export interface AgentStep {
 
 export interface AgentStepsProps {
   steps: AgentStep[];
-  /** The reply these steps served is still running. */
+  /**
+   * These steps are what the reply is doing now: the latest stays in view, lit, while the agent
+   * works on from it — calling, or thinking about what came back. Otherwise they are behind it, and
+   * fold to their count.
+   */
   running: boolean;
 }
