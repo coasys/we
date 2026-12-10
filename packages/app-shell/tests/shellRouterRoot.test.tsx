@@ -40,7 +40,11 @@ const stores = {
 beforeEach(() => {
   shellMock.pending = null;
   shellMock.remembered = [];
+  readAtSetup = undefined;
 });
+
+/** What a page under the overlay read of its address as it was set up, as `syncParam` state reads it. */
+let readAtSetup: Record<string, string> | undefined;
 
 async function mountStore(initial = '/settings'): Promise<RouteStore> {
   let store!: RouteStore;
@@ -64,7 +68,13 @@ async function mountStore(initial = '/settings'): Promise<RouteStore> {
           )}
           history={history}
         >
-          <Route path="*" component={() => null} />
+          <Route
+            path="*"
+            component={() => {
+              readAtSetup ??= { ...store.params() };
+              return null;
+            }}
+          />
         </MemoryRouter>
       </StoreRegistryContext.Provider>
     );
@@ -172,6 +182,16 @@ describe('shellRouteStore remount survival', () => {
     const store = await mountStore('/');
 
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
+  });
+
+  it('has the query it is sent to before the pages under it are set up', async () => {
+    // Opened at a shelf of the marketplace: the page's `syncParam` state reads `shelf` once, as it mounts.
+    shellMock.pending = '/parts?shelf=mine';
+    const store = await mountStore('/');
+
+    expect(readAtSetup).toEqual({ shelf: 'mine' });
+    await waitFor(() => expect(store.currentPath()).toBe('/parts'));
+    expect(store.params()).toEqual({ shelf: 'mine' });
   });
 
   it('stays put when it is already where it was sent', async () => {
