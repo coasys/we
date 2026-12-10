@@ -2,7 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS, canvasPane } from './canvas.ts';
-import { IN_CANVAS, INSPECTOR_PANEL, VIEW_PARAM, viewSlot } from './paths.ts';
+import { CARD_ON_PARAM, IN_CANVAS, INSPECTOR_PANEL, openedOn, VIEW_PARAM, viewSlot } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -32,6 +32,7 @@ import { callPage, spaceRoutes } from './views.ts';
 const CLOSE_INSPECTOR = [
   { $invoke: 'navigation.setParam', args: ['card', ''] },
   { $invoke: 'navigation.setParam', args: ['cardType', ''] },
+  { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
   { $invoke: 'viewState.closeTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 export const coasysSpace: TemplateSchema & { id: string } = {
@@ -88,11 +89,12 @@ export const coasysSpace: TemplateSchema & { id: string } = {
               empty: 'Choose something in the tree, or on the canvas, to look inside it.',
               close: CLOSE_INSPECTOR,
               workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
-              // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
-              deleteRecords: canvasDelete(CANVAS),
+              // The delete of the canvas the card was opened from, so that canvas's undo forgets the card
+              // (the tree view's own undo is the page's).
+              deleteRecords: canvasDelete({ $: openedOn(CANVAS.$) }),
             });
-            // The landmarks bound in the panel's own scope, so that delete can name the canvas; only the
-            // canvas pane bound them, and from here the key read as `canvas:` with no canvas.
+            // The landmarks bound in the panel's own scope, so that delete can name the space's canvas;
+            // only the canvas pane bound them, and from here the key read as `canvas:` with no canvas.
             return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
           })(),
         ),

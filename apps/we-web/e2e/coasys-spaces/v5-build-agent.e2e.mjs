@@ -15,6 +15,7 @@ import { signUp } from '@we/e2e/executor';
 import { mcpSession } from '@we/e2e/mcp';
 
 import { createSpace } from '../steps/space.mjs';
+import { openCall } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, records, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -183,7 +184,7 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         { timeout: 180_000, interval: 2_000, what: "the agent's ownership in Alice's copy" },
       );
       // The class and the owner's name pick this Task out from another card with the same title.
-      // The stub writes a TaskBlock from the same line, and its header reads "Task" too. A substring
+      // The stub writes an ActionItem from the same line, under the same title. A substring
       // of the title would open the Question that contains it, whose inspector offers Decide.
       await openOnCanvas(alice.page, task.title, { type: CLASS, carrying: OWNER });
       await alice.page.getByText(OWNER).first().waitFor({ timeout: 120_000 });
@@ -332,7 +333,8 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
       // The record's card on the canvas names its workflow and the state it is in: "Build · Shipped".
       await openSpacePath(alice.page, shared);
       await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
-      const canvas = alice.page.locator('.we-graph');
+      // The Feed's canvas draws the call as one node; what it found is in the call's own view.
+      const canvas = await openCall(alice.page);
       await canvas.getByText(task.title).first().waitFor({ timeout: SLOW });
       await canvas.getByText(`${FLOW.name} · ${SHIPPED}`).first().waitFor({ timeout: 60_000 });
       // Three 120 s reads of the flow, a 120 s wait for the ask to go, the page load and the canvas.
