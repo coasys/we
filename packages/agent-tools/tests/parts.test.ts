@@ -1,0 +1,248 @@
+/**
+ * Parts: lifting a node out of a template with what it reads from the root, keeping it with example
+ * rows of only the fields it reads, and putting it into another template through the ordinary patch
+ * path — and the library tools both assistants use for it.
+ */
+import { encodeTemplateFile } from '@we/entities';
+import { ensureNodeIds, type SchemaNode, type TemplateSchema } from '@we/schema-shared';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { RecordInput } from '../src/core/toolset';
+import { prepareForModel } from '../src/records/template/nodeAliases';
+import { insertablePart, liftPart, partTemplate, partWithSamples, sampleRows } from '../src/records/template/parts';
+import { patchTemplate } from '../src/records/template/templateToolset';
+import {
+  createLibraryToolset,
+  FIND_BUILDING_BLOCKS,
+  KEEP_PART,
+  type LibraryHost,
+  USE_KEPT,
+  USE_PART,
+} from '../src/session/library';
+
+const card = (as: string) => ({
+  type: 'Row',
+  id: 'card',
+  props: { p: '400' },
+  children: [
+    { type: 'we-text', id: 'title', children: [{ $: `${as}.title` }] },
+    { type: 'we-text', id: 'by', children: [{ $: `${as}.writer + ' · ' + ${as}.pickedBy` }] },
+    {
+      type: 'we-button',
+      id: 'next',
+      props: { onClick: { $invoke: 'record.update', args: ['Book', { $: `${as}.id` }, { status: 'Next' }] } },
+      children: ['Next'],
+    },
+  ],
+});
+
+const bookClub = {
+  type: 'Column',
+  id: 'root',
+  schemaVersion: 1,
+  meta: { name: 'Book club', description: '', icon: 'book' },
+  $queries: {
+    ideas: { entity: 'Book', where: { status: 'Suggested' } },
+    unrelated: { entity: 'Meeting' },
+  },
+  $localState: { open: { type: 'boolean', initial: false }, keep: { type: 'number', initial: 1, persist: 'keep' } },
+  children: [
+    { type: 'we-text', id: 'heading', children: ['Ideas'] },
+    {
+      type: 'Column',
+      id: 'list',
+      props: { gap: '300' },
+      children: [
+        { type: 'we-text', id: 'count', children: [{ $: "count(local.ideas) + ' ideas'" }] },
+        { type: '$each', id: 'each', props: { items: { $: 'local.ideas' }, as: 'book' }, children: [card('book')] },
+        { type: 'we-button', id: 'toggle', props: { onClick: { $toggleLocal: 'open' } }, children: ['More'] },
+      ],
+    },
+  ],
+} as unknown as TemplateSchema;
+
+describe('lifting a part', () => {
+  it('takes the root queries and local state it reads, and only those', () => {
+    const lifted = liftPart(bookClub, 'list');
+    if ('error' in lifted) throw new Error(lifted.error);
+    const node = lifted.node as SchemaNode & { $queries: object; $localState: object };
+    expect(Object.keys(node.$queries)).toEqual(['ideas']);
+    expect(node.$localState).toEqual({ open: { type: 'boolean', initial: false } });
+    expect(lifted.kinds).toEqual(['Book']);
+    expect(lifted.fields).toEqual({ ideas: ['title', 'writer', 'pickedBy'] });
+  });
+
+  it('refuses a node that reads the row of a list around it, and says to keep the list', () => {
+    const lifted = liftPart(bookClub, 'card');
+    expect(lifted).toEqual({ error: expect.stringContaining('reads "book" from a list around it') });
+  });
+
+  it('refuses the whole layout and a node it does not have', () => {
+    expect(liftPart(bookClub, 'root')).toMatchObject({ error: expect.stringContaining('whole layout') });
+    expect(liftPart(bookClub, 'nope')).toMatchObject({ error: expect.stringContaining('no node nope') });
+  });
+
+  it('keeps of each example row only the fields the part reads', () => {
+    const rows = [{ id: 'b1', title: 'Piranesi', writer: 'Clarke', pickedBy: 'Ana', notes: 'private' }];
+    expect(sampleRows(rows, ['title', 'writer', 'pickedBy'])).toEqual([
+      { title: 'Piranesi', writer: 'Clarke', pickedBy: 'Ana' },
+    ]);
+  });
+
+  it('draws against its examples where it is not in a space', () => {
+    const lifted = liftPart(bookClub, 'list');
+    if ('error' in lifted) throw new Error(lifted.error);
+    const part = partTemplate(lifted, { name: 'Ideas' }, { ideas: [{ title: 'Kindred' }] });
+    const drawn = partWithSamples(part) as SchemaNode & { $queries: object; $localState: Record<string, unknown> };
+    expect(drawn.$queries).toEqual({});
+    expect(drawn.$localState.ideas).toEqual({ type: 'array', initial: [{ title: 'Kindred' }] });
+    // Read as a query's is: an empty state that waits for `ideasLoaded` shows the examples.
+    expect(drawn.$localState.ideasLoaded).toEqual({ type: 'boolean', initial: true });
+  });
+
+  it('goes into another template through the ordinary patch path, and draws its own data there', () => {
+    const lifted = liftPart(bookClub, 'list');
+    if ('error' in lifted) throw new Error(lifted.error);
+    const node = insertablePart(partTemplate(lifted, { name: 'Ideas' }));
+    expect(JSON.stringify(node)).not.toContain('"id"');
+    const other = ensureNodeIds({
+      type: 'Column',
+      schemaVersion: 1,
+      meta: { name: 'Other', description: '', icon: 'cube' },
+      children: [{ type: 'we-text', children: ['Hello'] }],
+    } as unknown as TemplateSchema) as TemplateSchema;
+    const record: RecordInput = {
+      id: 't',
+      className: 'Template',
+      properties: { version: 1, schema: `data:application/json;base64,${encodeTemplateFile(other).data_base64}` },
+    };
+    const patched = patchTemplate(
+      record,
+      1,
+      [{ targetId: 'n1', insert: { children: { node } } }],
+      [{ name: 'Book', properties: {} } as never],
+    );
+    if ('error' in patched) throw new Error(patched.error);
+    const inserted = (patched.schema.children as SchemaNode[]).at(-1) as SchemaNode & { $queries: object };
+    expect(Object.keys(inserted.$queries)).toEqual(['ideas']);
+  });
+});
+
+function library(overrides: Partial<LibraryHost> = {}) {
+  const kept: TemplateSchema[] = [];
+  const host: LibraryHost = {
+    tree: () => Promise.resolve(prepareForModel(bookClub).schema),
+    kinds: () => ['Book'],
+    sample: () => Promise.resolve([{ id: 'b1', title: 'Piranesi', writer: 'Clarke', pickedBy: 'Ana', secret: 'x' }]),
+    keepPart: (part) => (kept.push(part), Promise.resolve('part-1')),
+    find: () =>
+      Promise.resolve([
+        { id: 'm1', name: 'Book list', description: 'Books in rows', kind: 'part', source: 'marketplace' },
+        { id: 'p1', name: 'Post card', description: 'A post, with its author', kind: 'part', source: 'mine' },
+        { id: 't1', name: 'Forest', description: 'Greens', kind: 'theme', source: 'mine' },
+      ]),
+    readPart: () => Promise.resolve(undefined),
+    ...overrides,
+  };
+  return { tools: createLibraryToolset(host), kept, host };
+}
+
+describe('the library tools', () => {
+  it('keep a part with example rows of what it reads, and ask first', async () => {
+    const { tools, kept } = library();
+    const keep = tools.tools.find((t) => t.name === KEEP_PART)!;
+    expect(keep.confirm?.({ name: 'Ideas' })).toContain('with up to six of the rows it shows here as examples');
+    // The aliases the model reads: n1 the root, n2 the heading, n3 the list.
+    const answer = await tools.call(KEEP_PART, { node: 'n3', name: 'Ideas' });
+    expect(answer.text).toContain('Kept "Ideas" in their library as part-1, with 1 example row');
+    expect(kept[0]!.meta.sample).toEqual({ ideas: [{ title: 'Piranesi', writer: 'Clarke', pickedBy: 'Ana' }] });
+    expect(kept[0]!.meta.role).toBe('part');
+  });
+
+  it('keep a part without examples when asked', async () => {
+    const { tools, kept } = library();
+    await tools.call(KEEP_PART, { node: 'n3', name: 'Ideas', samples: false });
+    expect(kept[0]!.meta.sample).toBeUndefined();
+  });
+
+  it('find theirs first, by kind and words', async () => {
+    const { tools } = library();
+    const answer = await tools.call(FIND_BUILDING_BLOCKS, { kind: 'part' });
+    expect(answer.text.split('\n')[0]).toContain('p1 (part, theirs)');
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { about: 'author' })).text).toBe(
+      '- p1 (part, theirs): Post card — A post, with its author',
+    );
+  });
+
+  it('hand over a part to insert, putting in a kind of record the library keeps', async () => {
+    const lifted = liftPart(bookClub, 'list');
+    if ('error' in lifted) throw new Error(lifted.error);
+    const installKind = vi.fn(() => Promise.resolve(true));
+    const { tools } = library({
+      kinds: () => [],
+      readPart: () => Promise.resolve(partTemplate(lifted, { name: 'Ideas' })),
+      installKind,
+    });
+    const answer = await tools.call(USE_PART, { id: 'p1', source: 'mine' });
+    expect(installKind).toHaveBeenCalledWith('Book');
+    expect(answer.text).toContain('Put the kinds of record Book into the space');
+    expect(answer.text).toContain('"$queries"');
+  });
+
+  it('say which kinds a part needs that nobody keeps', async () => {
+    const lifted = liftPart(bookClub, 'list');
+    if ('error' in lifted) throw new Error(lifted.error);
+    const { tools } = library({
+      kinds: () => [],
+      readPart: () => Promise.resolve(partTemplate(lifted, { name: 'Ideas' })),
+    });
+    expect((await tools.call(USE_PART, { id: 'p1', source: 'mine' })).text).toContain(
+      'It reads Book, which this space does not have',
+    );
+  });
+});
+
+describe('using a kind, flow or rules they kept', () => {
+  const flow = { name: 'Reading', entities: ['Book'], states: [] };
+  const kept = {
+    id: 'flow-reading',
+    name: 'Reading',
+    recordTypes: [{ name: 'Book' }, { name: 'Shelf' }],
+    workflows: [flow],
+  };
+
+  it('is offered only where kinds can be put in, and asks first', () => {
+    expect(library().tools.tools.some((t) => t.name === USE_KEPT)).toBe(false);
+    const { tools } = library({ readKept: () => Promise.resolve(kept), addKinds: () => Promise.resolve([]) });
+    expect(tools.tools.find((t) => t.name === USE_KEPT)!.confirm?.({ source: 'mine' })).toContain('from your library');
+  });
+
+  it('puts in the kinds it brings that the space lacks, and hands the flow over to save', async () => {
+    const addKinds = vi.fn(() => Promise.resolve([] as string[]));
+    const { tools } = library({ readKept: () => Promise.resolve(kept), addKinds });
+    const answer = await tools.call(USE_KEPT, { id: 'l1', source: 'mine' });
+    expect(addKinds).toHaveBeenCalledWith('flow-reading', [{ name: 'Shelf' }]);
+    expect(answer.text).toContain('Put the kinds of record Shelf into the space.');
+    expect(answer.text).toContain(`flow_save (as new): ${JSON.stringify(flow)}`);
+  });
+
+  it('hands rules over to policy_update, after reading the space’s own', async () => {
+    const policy = { format: 1, permissions: [] };
+    const { tools } = library({
+      readKept: () => Promise.resolve({ id: 'rules', name: 'Rules', recordTypes: [], workflows: [], policy }),
+      addKinds: () => Promise.resolve([]),
+    });
+    const answer = await tools.call(USE_KEPT, { id: 'l2', source: 'marketplace' });
+    expect(answer.text).toContain("policy_update, after reading the space's with policy_read");
+    expect(answer.text).toContain(JSON.stringify(policy));
+  });
+
+  it('says what went wrong putting kinds in, and hands nothing over', async () => {
+    const { tools } = library({
+      readKept: () => Promise.resolve(kept),
+      addKinds: () => Promise.resolve(['Shelf clashes']),
+    });
+    const answer = await tools.call(USE_KEPT, { id: 'l1', source: 'mine' });
+    expect(answer.text).toBe('Error: The kinds of record could not be put in: Shelf clashes');
+  });
+});

@@ -27,6 +27,8 @@ export interface Choice {
   theme?: string;
   /** A change to the layout: the card draws it, and picking it saves it. */
   layout?: ChoiceLayout;
+  /** Where what it offers comes from, when it is something found rather than made: theirs, or the marketplace's. */
+  from?: 'mine' | 'marketplace';
 }
 
 /** What a layout card draws: the template as the card's patches leave it, and the part of it to show. */
@@ -101,6 +103,12 @@ export function createChoicesToolset(options: ChoicesToolsetOptions): SessionToo
                 properties: {
                   label: { type: 'string' },
                   description: { type: 'string' },
+                  from: {
+                    type: 'string',
+                    enum: ['mine', 'marketplace'],
+                    description:
+                      'Where it comes from, for something find_building_blocks found: theirs, or the marketplace.',
+                  },
                   ...(themes.length ? { theme: { type: 'string', enum: themes.map((t) => t.id) } } : {}),
                   ...(layout
                     ? {
@@ -141,7 +149,7 @@ export function createChoicesToolset(options: ChoicesToolsetOptions): SessionToo
       const patchesOf: (unknown[] | undefined)[] = [];
       for (const item of raw) {
         if (!item || typeof item !== 'object') continue;
-        const { label, description, theme, patches } = item as Record<string, unknown>;
+        const { label, description, theme, patches, from } = item as Record<string, unknown>;
         if (typeof label !== 'string' || !label.trim()) continue;
         if (theme !== undefined && (typeof theme !== 'string' || !byId.has(theme)))
           return {
@@ -155,6 +163,7 @@ export function createChoicesToolset(options: ChoicesToolsetOptions): SessionToo
           label: label.trim(),
           ...(typeof description === 'string' && description.trim() ? { description: description.trim() } : {}),
           ...(typeof theme === 'string' ? { theme } : {}),
+          ...(from === 'mine' || from === 'marketplace' ? { from } : {}),
         });
         patchesOf.push(Array.isArray(patches) ? patches : undefined);
       }

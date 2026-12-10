@@ -152,4 +152,19 @@ describe('layout cards', () => {
     });
     expect(answer.text).toBe('Error: At most 3 cards may be layouts.');
   });
+
+  it('says whose a found thing is on its card, theirs or the marketplace’s', async () => {
+    const { offer, shown, pick } = space();
+    pick.index = null;
+    await offer({
+      question: 'Which list?',
+      version: 3,
+      choices: [
+        { label: 'Your ideas list', from: 'mine', patches: wrap('300') },
+        { label: 'Shelf grid', from: 'marketplace', patches: wrap('500') },
+        { label: 'Something new', from: 'somewhere', patches: wrap('100') },
+      ],
+    });
+    expect(shown[0]!.map((c) => c.from)).toEqual(['mine', 'marketplace', undefined]);
+  });
 });
