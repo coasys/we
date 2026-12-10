@@ -85,6 +85,9 @@ const revealBlock = [
  */
 const FACE = '2rem';
 
+/** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
+const ACTION_ROOM = '2rem';
+
 /** Between the rail's edge and its rows — what keeps a lit row's background off the border. */
 const EDGE = '200';
 
@@ -383,6 +386,14 @@ export interface RailItemOptions {
    * presence mark to be about. Drawn by {@link badgedAvatar}, which owns the geometry.
    */
   live?: { when: SchemaProp; icon: string; tone?: AvatarTone };
+  /**
+   * A second, smaller control at the end of the row, while the rail is open: a way to something about
+   * the row's place without going there first (a space's settings beside the space).
+   *
+   * Beside the row's own button rather than inside it, since a button cannot hold another, and drawn
+   * only while the rail is open: closed there is no room for it, and the row is a face to press.
+   */
+  action?: { icon: string; label: string; onClick: SchemaProp };
 }
 
 /** Whether a label can also be an accessible name: a string, or an expression that reads one. */
@@ -520,7 +531,8 @@ export function railItem(opts: RailItemOptions): SchemaNode {
           exitTransition: revealInline,
           then: {
             type: 'Row',
-            props: { gap: '200', ay: 'center', minWidth: '0' },
+            // Clear of the end control, so a long label truncates before it rather than under it.
+            props: { gap: '200', ay: 'center', minWidth: '0', ...(opts.action && { pr: ACTION_ROOM }) },
             children: [
               // `we-button size="lg"` sets a font-size of its own for slotted content to inherit —
               // right for a label sat directly in the button, wrong for one this size. Pin it back
@@ -566,6 +578,51 @@ export function railItem(opts: RailItemOptions): SchemaNode {
     : button;
 
   /*
+    The end control over the row's right end, so the row keeps its whole width to be pressed and
+    hovered as before; the label leaves it room (above).
+  */
+  const action = opts.action;
+  const row: SchemaNode = action
+    ? {
+        type: 'Row',
+        props: { position: 'relative', width: '100%', ay: 'center' },
+        children: [
+          withTooltip,
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'local.expanded' },
+              then: {
+                type: 'Row',
+                props: { position: 'absolute', right: '200', top: '0', height: '100%', ay: 'center' },
+                children: [
+                  {
+                    type: 'we-tooltip',
+                    props: { content: action.label, placement: 'right' },
+                    children: [
+                      {
+                        type: 'we-button',
+                        props: {
+                          variant: 'ghost',
+                          size: 'xs',
+                          square: true,
+                          color: 'text-muted',
+                          label: action.label,
+                          onClick: action.onClick,
+                        },
+                        children: [{ type: 'we-icon', props: { name: action.icon, size: 'xs' } }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }
+    : withTooltip;
+
+  /*
     `data-we-id` goes on a native div, not on the button.
 
     Two reasons, both firm: a web component's non-event props are assigned as DOM *properties* by
@@ -579,8 +636,8 @@ export function railItem(opts: RailItemOptions): SchemaNode {
     happens to compute.
   */
   return opts.id !== undefined
-    ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [withTooltip] }
-    : withTooltip;
+    ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [row] }
+    : row;
 }
 
 /** The short way to describe a heading's action: one icon button with an accessible name. */

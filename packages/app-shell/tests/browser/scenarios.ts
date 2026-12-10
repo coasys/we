@@ -1951,13 +1951,21 @@ const safeModeLeaving = (): Scenario => ({
 });
 
 /**
- * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces with
- * a row at its foot that opens a menu, and a footer holding an icon row and a person behind a menu.
+ * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces (each
+ * with a settings cog at its end, as WE's sidebar draws them) with a row at its foot that opens a
+ * menu, and a footer holding an icon row and a person behind a menu.
  * Every kind of row the rail draws, in each of the two places a row can sit.
  */
 const appRail = (): Scenario => {
   const space = (id: string, name: string) =>
-    railItem({ id, avatar: { src: '', name, hash: id }, label: name, onClick: { $setLocal: 'picked', value: id } });
+    railItem({
+      id,
+      avatar: { src: '', name, hash: id },
+      label: name,
+      onClick: { $setLocal: 'picked', value: id },
+      // A space's settings beside it, as WE's sidebar draws them.
+      action: { icon: 'gear', label: 'Space settings', onClick: { $setLocal: 'cog', value: id } },
+    });
   const menu = (label: string, row: SchemaNode): SchemaNode => ({
     type: 'DropdownMenu',
     props: { placement: 'right-start', items: [{ id: 'one', label }] },
@@ -1973,11 +1981,12 @@ const appRail = (): Scenario => {
           expandedWidth: '256px',
           position: 'static',
           border: '1px solid border',
-          localState: { picked: { type: 'string', initial: '' } },
+          localState: { picked: { type: 'string', initial: '' }, cog: { type: 'string', initial: '' } },
           footer: {
             type: 'Column',
             props: { width: '100%', gap: '200' },
             children: [
+              { type: 'span', props: { id: 'cog-pressed', 'data-cog': { $: 'local.cog' } } },
               railItem({ icon: 'gear-six', label: 'Settings' }),
               menu(
                 'Profile',
