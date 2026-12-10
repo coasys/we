@@ -230,9 +230,14 @@ final class DeviceKeysTests: XCTestCase {
             return (200, [:], Data())
         }
         let started = Date()
-        let said = reason {
-            _ = try StoreHttp.exchange(
+        // `exchange` is under the transport: it throws `StoreHttp.Failure`, not `TransportError`.
+        var said = ""
+        XCTAssertThrowsError(
+            try StoreHttp.exchange(
                 "GET", server.url + "/v1/logs/x", headers: [], body: nil, limit: StoreHttp.maxBody, deadline: 0.5)
+        ) {
+            guard let failure = $0 as? StoreHttp.Failure else { return XCTFail("not a store failure: \($0)") }
+            said = failure.description
         }
         XCTAssertLessThan(Date().timeIntervalSince(started), 2.5)
         // It got there, and what ended the wait was time: a refused connection would be neither.
