@@ -2,7 +2,8 @@
  * The app's id and name are the seed's: Capacitor's config, the Android build and the error page
  * each take them from the seed this build is for.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { build } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -30,15 +31,16 @@ afterEach(() => {
 describe("the app's id and name", () => {
   it("are org.coasys.app and Coasys for WE's own seed and for the Coasys seed", () => {
     for (const seed of [weSeed, coasysSeed]) {
-      expect(seedFile.mobileOf(JSON.parse(seed))).toEqual({ appId: 'org.coasys.app', productName: 'Coasys' });
+      expect(seedFile.mobileOf(JSON.parse(seed))).toMatchObject({ appId: 'org.coasys.app', productName: 'Coasys' });
     }
   });
 
   it("fall back to WE's own, and never to the desktop's id", () => {
-    expect(seedFile.mobileOf({})).toEqual({ appId: 'io.weco.we', productName: 'WE' });
+    expect(seedFile.mobileOf({})).toEqual({ appId: 'io.weco.we', productName: 'WE', icon: null });
     expect(seedFile.mobileOf({ desktop: { productName: 'My App', appId: 'io.example.app' } })).toEqual({
       appId: 'io.weco.we',
       productName: 'My App',
+      icon: null,
     });
   });
 
@@ -66,5 +68,33 @@ describe("the app's id and name", () => {
     const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ('output' in r ? r.output : []));
     const page = outputs.find((o) => o.fileName === 'error.html');
     expect(page && 'source' in page ? String(page.source) : '').toContain('<title>Tea &lt;&amp; Talk&gt; $1</title>');
+  });
+});
+
+describe("the app's launcher icon", () => {
+  const root = (file: string) => fileURLToPath(new URL(`../../../${file}`, import.meta.url));
+
+  it("is Coasys's for WE's own seed and for the Coasys seed", () => {
+    for (const seed of [weSeed, coasysSeed]) {
+      expect(seedFile.mobileOf(JSON.parse(seed)).icon).toBe(
+        root('packages/templates/cartridges/src/coasys/assets/icon.svg'),
+      );
+    }
+  });
+
+  it("is the seed's `mobile.icon`, else its desktop icon, else none (WE's own)", () => {
+    expect(seedFile.mobileOf({ mobile: { icon: 'a.svg' }, desktop: { icon: 'b.svg' } }).icon).toBe(root('a.svg'));
+    expect(seedFile.mobileOf({ desktop: { icon: 'b.svg' } }).icon).toBe(root('b.svg'));
+    expect(seedFile.mobileOf({ mobile: {} }).icon).toBeNull();
+  });
+
+  it('is only what `@we/brand` rendered for the seed: the Android project holds no icon of its own', () => {
+    expect(appBuild).toContain('main.res.srcDirs += seedRes');
+    const res = new URL('../android/app/src/main/res/', import.meta.url);
+    const own = readdirSync(res, { recursive: true }).map(String);
+    expect(own.filter((file) => /ic_launcher.*\.png$|splash/.test(file))).toEqual([]);
+    expect(readFileSync(new URL('mipmap-anydpi-v26/ic_launcher.xml', res), 'utf8')).toContain(
+      '@mipmap/ic_launcher_foreground',
+    );
   });
 });
