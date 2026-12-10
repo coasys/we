@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
@@ -153,14 +154,18 @@ class PhoneIdentityJvmTest {
 
   @Test
   fun aRequestWithNoAnswerOrAnOversizedOneIsATransportError() {
-    val port = server.port
-    server.stop()
-    val down = assertThrows(TransportException.Failed::class.java) {
-      StoreHttp.Transport.send(StoreRequest("GET", "http://127.0.0.1:$port/v1/logs/x", emptyList(), ByteArray(0)))
+    // A port held by a socket that is bound but does not listen: the host refuses every connection
+    // to it, and no other process can take it while the test runs. A port freed by stopping a
+    // server could be taken and answered by another test's server, and then nothing failed.
+    val down = Socket().use { held ->
+      held.bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+      assertThrows(TransportException.Failed::class.java) {
+        StoreHttp.Transport.send(
+          StoreRequest("GET", "http://127.0.0.1:${held.localPort}/v1/logs/x", emptyList(), ByteArray(0)),
+        )
+      }
     }
-    // The reason names the IOException. Which one depends on the host: usually a refused
-    // connection, but on a busy machine another process may take the freed port and answer or
-    // reset it.
+    // The reason names the IOException.
     assertTrue(down.reason, Regex("^\\w+(Exception|Error): .+").matches(down.reason))
 
     assertThrows(TransportException.Failed::class.java) {
