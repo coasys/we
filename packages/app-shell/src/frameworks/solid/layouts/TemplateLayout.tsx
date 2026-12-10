@@ -373,6 +373,19 @@ export function TemplateLayout(
    * directly. `resolveParts` copies the path to every part, and the renderer reads its node once:
    * handed the copy, the chrome around a part stopped following edits.
    */
+  /*
+    What the root is mounted for: the template, and the root's own state and queries. A node whose
+    `$localState` or `$queries` change is mounted afresh (`findMutations`), since what it holds is set
+    up when it mounts; the root has no parent to swap it in, so it is keyed here instead. Without it a
+    template that gained a query at its root, as an assistant's first build does, drew lists that
+    never read anything until the space was opened again.
+  */
+  const rootKey = createMemo(() => {
+    const template = stores.templateStore.currentTemplate as TemplateSchema & Record<string, unknown>;
+    const id = template.id || 'empty';
+    return `${id}:${JSON.stringify([template.$localState ?? null, template.$queries ?? null])}`;
+  });
+
   const templateWithParts = (): SchemaNode => {
     // View slots first, so a view a slot draws gets its parts too — see `viewSlots.ts`.
     const slotted = expandViewSlots(stores.templateStore.currentTemplate, stores.spaceStore.slotViewPool());
@@ -600,7 +613,7 @@ export function TemplateLayout(
             }
           >
             <Show
-              when={!props.gate && (stores.templateStore.currentTemplate.id || 'empty')}
+              when={!props.gate && rootKey()}
               keyed
               fallback={
                 /*
