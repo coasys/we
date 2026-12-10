@@ -438,24 +438,7 @@ export function AssistantPanel(props: { centred?: boolean }) {
           ax="center"
           gap="400"
           pointerEvents="auto"
-          // Its own stacking context, so the halo below sits behind this content and above the field.
-          zIndex="0"
         >
-          {/*
-            A soft halo of the page's colour behind the question and the field, fading out at its edges,
-            so neither is read against whatever the space has drawn in the middle. Only here: a veil
-            over the whole screen dimmed everything else too, the cursors' trails included.
-          */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: '-120px -160px',
-              'z-index': '-1',
-              background: 'radial-gradient(closest-side, var(--we-role-page) 55%, transparent)',
-              'pointer-events': 'none',
-            }}
-          />
           <Row width="100%" ax="end" gap="100">
             <Show when={messages().length > 0}>
               <we-tooltip content="Start the conversation over" placement="bottom">
