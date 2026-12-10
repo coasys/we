@@ -45,6 +45,7 @@ function mount(where: 'centred' | 'docked' = 'centred', options: { trace?: Trace
       delete: async () => {},
     },
     assistantCentred: centred,
+    openingQuestion: () => (centred() ? "What's this space for?" : 'What would you like to change?'),
     ...(options.trace ? { trace: options.trace } : {}),
     assistantAvailable: () => true,
     canListen: () => true,

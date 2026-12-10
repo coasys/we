@@ -86,6 +86,16 @@ import { describeUndo, type ReplyChange, undoChanges } from '../assistant/undo';
 import type { Operations } from '../invokeOperation';
 import type { PlatformTimers } from '../platform/port';
 
+/**
+ * The opening question on a new space. Asking what the space is for draws out its purpose — a book
+ * club that argues about what to read — which is more to build from than asking what to make, which
+ * draws out a screen. "This space" rather than its name: the name is already in the top corner, and
+ * repeated in the question it reads as a label.
+ */
+const FIRST_QUESTION = "What's this space for?";
+/** What the question is once something has been built. */
+const LATER_QUESTION = 'What would you like to change?';
+
 /** How many earlier messages a reply is given: enough to follow a build, not a whole history. */
 const HISTORY = 24;
 
@@ -135,6 +145,12 @@ export interface AssistantStore {
    * has been built, and the conversation is the whole of what there is to see.
    */
   assistantCentred: Accessor<boolean>;
+  /**
+   * What the assistant asks before anything has been said: what the space is for, while it is new,
+   * and what to change once it has a layout. A conversation is titled with the one it opened on, and
+   * shows it as its first line.
+   */
+  openingQuestion: Accessor<string>;
   /** The edge the panel docks at, or null while it is closed or centred — the key its dock reads. */
   assistantEdge: Accessor<DockEdge | null>;
   openAssistant: () => void;
@@ -345,6 +361,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   const actions = new Map<string, AgentAction[]>();
 
   const centred = () => open() && space.isNew();
+  const openingQuestion = () => (space.isNew() ? FIRST_QUESTION : LATER_QUESTION);
 
   const [pointing, setPointing] = signal<Pointing | null>(null);
   let pointed: ((found: boolean) => void) | undefined;
@@ -725,7 +742,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     if (!text) return;
     const ds = untrack(space.dataset);
     if (!ds) return;
-    const id = await ensureConversation(ds.handle, 'Assistant');
+    const id = await ensureConversation(ds.handle, openingQuestion());
     if (running.has(id)) {
       quiet = timers.setTimeout(() => void sendHeard(), QUIET_MS);
       return;
@@ -773,7 +790,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     async create(input) {
       const ds = untrack(space.dataset);
       if (!ds) throw new Error('There is no space open.');
-      const id = await ensureConversation(ds.handle, input.title || 'Assistant');
+      const id = await ensureConversation(ds.handle, input.title || openingQuestion());
       return { dataset: ds.handle, id };
     },
     async list() {
@@ -829,6 +846,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   return {
     assistantOpen: open,
     assistantCentred: centred,
+    openingQuestion,
     assistantEdge: () => (open() && !centred() ? 'right' : null),
     openAssistant: () => choose(true),
     // Closing the panel puts the mic down too: nobody should be heard by something they cannot see.

@@ -43,10 +43,19 @@ export async function findConversation(dataset: DatasetProxy): Promise<string | 
   return rows[0]?.id;
 }
 
-/** The space's conversation, made the first time it is needed. */
+/**
+ * The space's conversation, made the first time it is needed, and titled with the question it opens
+ * on: what the assistant asked before the person's first word, which `conversationMessages` puts in
+ * front as the assistant's line. An emptied conversation takes the question it opens on next.
+ */
 export async function ensureConversation(dataset: DatasetProxy, title: string): Promise<string> {
   const found = await findConversation(dataset);
-  if (found) return found;
+  if (found) {
+    const held = (await CollectionBlock.findOne(dataset, { where: { id: found } })) as unknown as Row | null;
+    const empty = !Array.isArray(held?.children) || held.children.length === 0;
+    if (held && empty && held.title !== title) await CollectionBlock.update(dataset, found, { title });
+    return found;
+  }
   const made = (await CollectionBlock.create(dataset, {
     kind: ASSISTANT_KIND,
     mode: 'feed',
@@ -92,7 +101,7 @@ export async function conversationMessages(
     (child) =>
       child && typeof child === 'object' && ('text' in child || !!generatedRun(child as { generatedBy?: string })),
   );
-  return children.map((block) => {
+  const messages = children.map((block) => {
     const by = generatedRun(block as { generatedBy?: string });
     const message: AgentConversationMessage = {
       id: block.id,
@@ -110,6 +119,23 @@ export async function conversationMessages(
     }
     return message;
   });
+  /*
+    The question the conversation opened on, as the assistant's first line: the person's first message
+    is an answer to it, and read without it — on screen, or by the model in its history — "a book club"
+    is a fragment. Not stored as a message, which would need a run that never ran.
+  */
+  const opening = typeof conversation.title === 'string' ? conversation.title.trim() : '';
+  if (!opening || messages.length === 0) return messages;
+  return [
+    {
+      id: `${conversationId}#opening`,
+      role: 'assistant',
+      text: opening,
+      createdAt: messages[0].createdAt,
+      status: 'done',
+    },
+    ...messages,
+  ];
 }
 
 const child = (conversationId: string) => ({

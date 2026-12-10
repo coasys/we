@@ -22,16 +22,6 @@ import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMo
 import { useStore } from '../../stores/useStore';
 import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
 
-/**
- * The opening question on a new space. Asking what the space is for draws out its purpose — a book
- * club that argues about what to read — which is more to build from than asking what to make, which
- * draws out a screen. "This space" rather than its name: the name is already in the top corner, and
- * repeated in the question it reads as a label.
- */
-const FIRST_QUESTION = "What's this space for?";
-/** What the question is once something has been built. */
-const LATER_QUESTION = 'What would you like to change?';
-
 const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefined);
 const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
@@ -83,10 +73,13 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
     setDraft('');
     try {
       let current = ref();
-      if (!current) {
-        current = await port.create({ title: 'Assistant' });
+      // A conversation starting (or starting over) is titled with the question it answers, which it
+      // then shows as its first line — see `ensureConversation`.
+      if (!current || messages().length === 0) {
+        const started = await port.create({ title: assistant.openingQuestion() });
         if (disposed) return;
-        follow(current);
+        if (!current) follow(started);
+        current = started;
       }
       await port.send(current, text);
     } catch (cause) {
@@ -397,7 +390,7 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
           </Show>
           <Show when={messages().length === 0 && assistant.assistantAvailable()}>
             <we-text prop:fontSize={props.centred ? '600' : '500'} fontWeight="600" textAlign="center">
-              {assistant.assistantCentred() ? FIRST_QUESTION : LATER_QUESTION}
+              {assistant.openingQuestion()}
             </we-text>
           </Show>
           <Show when={messages().length > 0}>
