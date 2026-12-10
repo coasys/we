@@ -44,6 +44,28 @@ export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
 ];
 
 /**
+ * The person's own settings, as the assistant opens them (`open_my_settings`): each section by name,
+ * with the path the settings view opens it at (`templates/shell/src/Settings.schema.ts`) and what is
+ * there. Not every page: only those a person would be sent to, never a developer's.
+ */
+export const MY_SETTINGS_SECTIONS: readonly { name: string; path: string; holds: string }[] = [
+  { name: 'profile', path: '/', holds: 'their name and picture' },
+  { name: 'security', path: '/security', holds: 'their keys and sign-in' },
+  { name: 'devices', path: '/devices', holds: 'the devices they use this account on' },
+  { name: 'appearance', path: '/appearance', holds: 'their own theme, and how the app is displayed' },
+  { name: 'ai', path: '/ai', holds: 'the language models the app uses' },
+  { name: 'languages', path: '/languages', holds: 'the language the app is in' },
+  { name: 'camera', path: '/camera', holds: 'their camera and microphone' },
+  { name: 'apps', path: '/apps', holds: 'their apps and templates' },
+  { name: 'spaces', path: '/spaces', holds: 'every space they are in' },
+  { name: 'connections', path: '/connections', holds: 'apps connected to their account' },
+  { name: 'bots', path: '/bots', holds: 'the bots that act for them' },
+];
+
+/** The marketplace's tabs, by the path each is at (`templates/shell/src/marketplace/index.ts`). */
+export const MARKETPLACE_TABS: readonly string[] = ['templates', 'views', 'themes', 'apps'];
+
+/**
  * The space whose settings page a view is standing at — Settings at `/spaces/space?id=<dataset id>`,
  * where a space list's gear goes — or `null` anywhere else.
  */

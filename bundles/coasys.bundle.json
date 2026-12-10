@@ -528,7 +528,8 @@
                                           }
                                         }
                                       }
-                                    ]
+                                    ],
+                                    "key": "create-space"
                                   },
                                   {
                                     "type": "we-button",
@@ -590,7 +591,8 @@
                                           }
                                         }
                                       }
-                                    ]
+                                    ],
+                                    "key": "join-space"
                                   }
                                 ]
                               }

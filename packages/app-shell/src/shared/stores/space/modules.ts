@@ -51,7 +51,8 @@ const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
   a.label === b.label &&
   a.active === b.active &&
   a.busy === b.busy &&
-  a.concealed === b.concealed;
+  a.concealed === b.concealed &&
+  a.starts === b.starts;
 
 export interface SpaceModulesDeps extends SpaceContext {
   templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
@@ -720,6 +721,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
               active,
               busy: read(id, launcher.busyWhen, false),
               concealed: false,
+              // Once active, a press goes to what is running rather than beginning it.
+              ...(!active && launcher.starts ? { starts: launcher.starts } : {}),
             };
           });
         return [...panels, ...launchers];
