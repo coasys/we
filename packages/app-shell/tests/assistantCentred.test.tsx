@@ -99,6 +99,19 @@ describe('the centred assistant', () => {
     expect(status(container)).toBe('Listening…');
   });
 
+  it('comes back when it is opened again after closing', () => {
+    vi.useFakeTimers();
+    const { container, setCentred } = mount();
+    const shell = () => container.querySelector('[data-testid="assistant-centred"]') as HTMLElement | null;
+    setCentred(false);
+    vi.advanceTimersByTime(1000);
+    expect(shell()).toBeNull();
+    setCentred(true);
+    expect(shell()).not.toBeNull();
+    expect(shell()!.closest('[inert]')).toBeNull();
+    expect(getComputedStyle(shell()!).opacity).not.toBe('0');
+  });
+
   it('fades when it docks, out of reach at once, and is gone after', async () => {
     vi.useFakeTimers();
     const { container, setCentred } = mount();

@@ -433,6 +433,11 @@ export function AssistantPanel(props: { centred?: boolean }) {
         p="400"
         data-testid="assistant-panel"
       >
+        {/*
+          The page's own colour over whatever the space has drawn, so the question and the field are not
+          read against the space's own text. Not quite opaque: the space is still there, behind.
+        */}
+        <Column position="absolute" top="0" left="0" width="100%" height="100%" bg="page" opacity={0.92} />
         <Column position="absolute" top="0" left="0" width="100%" height="100%">
           <we-network-field pulse={running()} flex="1" data-testid="assistant-field" />
         </Column>
@@ -499,11 +504,17 @@ export function AssistantPanel(props: { centred?: boolean }) {
               bg="surface"
               shadow="200"
               border={`1px solid ${tokenVar('color', 'border')}`}
+              focusProps={{ border: '1px solid var(--we-ring-color)' }}
             >
               <we-input
                 data-testid="assistant-input"
                 style={{ flex: '1' }}
+                bg="transparent"
                 border="none"
+                // The pill is the field: the input inside it draws no well, outline or ring of its own,
+                // in any state, so hovering it does not flash a second outline inside the first.
+                prop:hoverProps={{ bg: 'transparent', border: 'none' }}
+                prop:focusProps={{ bg: 'transparent', border: 'none', ring: 'none' }}
                 value={draft()}
                 placeholder={
                   messages().length
