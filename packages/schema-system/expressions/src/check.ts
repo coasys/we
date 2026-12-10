@@ -15,11 +15,17 @@ import { arityOf, CORE_FUNCTIONS, getFunction, listFunctions } from './functions
 export interface ExpressionScope {
   /** Store names a schema may address. */
   storeNames: ReadonlySet<string>;
+  /**
+   * Of those, the ones a schema may also read whole: a host contract's namespace, which reads true
+   * where the host provides the contract and no value where it does not — how a template gates what
+   * it does with a contract it lists as optional. Any other store read whole is an error.
+   */
+  wholeNamespaces?: ReadonlySet<string>;
   /** Known members per store. A store absent here has an open member set (a module store, say). */
   storeMembers: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * Members a host keeps in a store but a template reaches only under another name, by the store
-   * path — a capability profile's member, `routeStore.params` → `navigation.params`. Named under the
+   * path — a host contract's member, `routeStore.params` → `navigation.params`. Named under the
    * store, the member is absent, so it is an error that says what to write.
    */
   movedMembers?: ReadonlyMap<string, string>;
@@ -59,10 +65,10 @@ export interface ExpressionIssue {
 
 /**
  * What a template is told when it names a member under a store that holds it but does not expose it
- * there — a capability profile's member, written under its profile's namespace only.
+ * there — a host contract's member, written under its contract's namespace only.
  */
 export function movedMessage(written: string, name: string): string {
-  return `${written} is not reachable under its store: it is a profile member, written ${name}`;
+  return `${written} is not reachable under its store: it is a contract member, written ${name}`;
 }
 
 export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionIssue[] {
@@ -150,6 +156,7 @@ export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionI
 
     if (scope.storeNames.has(root)) {
       if (path.length === 0) {
+        if (scope.wholeNamespaces?.has(root)) continue;
         issues.push({
           message: `"${root}" is a store, not a value — name a member: ${root}.<member>`,
           severity: 'error',

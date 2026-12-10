@@ -35,7 +35,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-divider': ['base'],
   'we-drawer': ['backdrop', 'base', 'close-button'],
   'we-drop-zone': ['base', 'hint'],
-  'we-file-upload': ['base', 'file-list', 'file-item', 'remove'],
+  'we-file-upload': ['base', 'file-list', 'file-item', 'remove', 'error'],
   'we-form-field': ['base', 'label', 'control', 'description', 'error'],
   'we-html': ['base'],
   'we-icon-picker': ['trigger', 'popover', 'search', 'tabs', 'tab', 'icon-grid', 'icon-btn', 'emoji-grid', 'emoji-btn'],

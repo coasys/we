@@ -3,6 +3,7 @@ import {
   type Choice,
   chooseTemplate,
   chooseTheme,
+  closeWhenCompact,
   field,
   formModal,
   MEMBERS,
@@ -29,7 +30,7 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
-  withView,
+  VIEW_PARAM,
 } from './paths.ts';
 
 /**
@@ -147,7 +148,11 @@ const addButton = (label: string, onClick: SchemaProp): SchemaNode => ({
  * space starts as one integrated conversation, and channels of its own come later, each a whole
  * space in miniature. Nothing here makes one yet.
  */
-const feedRow = treeRow({ value: { $: "'channel|' + spaceStore.root" }, label: 'Feed', icon: 'chats-circle' });
+const feedRow = treeRow({
+  value: { $: "'channel|' + spaceSettings.currentSpace.root" },
+  label: 'Feed',
+  icon: 'chats-circle',
+});
 
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
@@ -221,8 +226,8 @@ const calls = group(
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
 
 /** A flow is chosen on the flows page — its row, under Social DNA's Flows, is the one lit. */
-const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && workflowStore.open`;
-const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'workflowStore.closeWorkflow' } as SchemaProp };
+const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && navigation.params.flow`;
+const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'navigation.setParam', args: ['flow', ''] } as SchemaProp };
 
 /** Social DNA's Flows: open while saved open, or while a flow is chosen. */
 const FLOWS_HELD = holding('dnagroup|flows', [flowChosen]);
@@ -244,7 +249,7 @@ const activeFlows = group(
   [
     {
       type: '$each',
-      props: { items: { $: 'workflowStore.active' }, as: 'run' },
+      props: { items: { $: 'workflows.active' }, as: 'run' },
       children: [
         treeRow({
           nested: true,
@@ -260,7 +265,7 @@ const activeFlows = group(
       ],
     },
   ],
-  { count: 'count(workflowStore.active)' },
+  { count: 'count(workflows.active)' },
 );
 
 /** The flows written for this space, under Social DNA: a row each, opening it, and the + that writes another. */
@@ -478,7 +483,7 @@ const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
 
 const templatesGroup = group(
   'templates',
-  'Templates',
+  'Space templates',
   'layout',
   [
     {
@@ -490,9 +495,139 @@ const templatesGroup = group(
   {
     nested: true,
     count: `count(${SPACE_TEMPLATE_CHOICES})`,
-    action: newButton('New template', { $invoke: 'editorStore.startFresh' }),
+    action: newButton('New template', { $invoke: 'shell.startFresh' }),
   },
 );
+
+/**
+ * The views this space can show in place of one of its own parts — a flow builder, a map of the
+ * calls, another person page — under the part they would take. Pressing one shows it there for this
+ * reader, and goes there; pressing it again goes back to the space's default. Making one the default
+ * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
+ * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
+ */
+/** Where each part of the space that has a page of its own is, for a view row to go to. */
+const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+
+/**
+ * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
+ * With `toggle`, a view already shown there goes back to the space's default instead.
+ */
+const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
+  {
+    $invoke: 'navigation.setParam',
+    args: [
+      { $: `'view-' + ${slot}` },
+      { $: toggle ? `navigation.params['view-' + ${slot}] == ${view} ? null : ${view}` : view },
+    ],
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'canvas'` },
+      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${SLOT_PAGES}[${slot}]` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
+      ],
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'channel'` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
+      ],
+    },
+  },
+];
+
+const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
+const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
+const VIEW_OF = "split(event.detail.value, '|')[2]";
+
+const viewsGroup = group(
+  'views',
+  'Views',
+  'squares-four',
+  [
+    {
+      type: '$each',
+      props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'slot.options' }, as: 'option' },
+          children: [
+            treeRow({
+              nested: true,
+              value: { $: "'view|' + slot.id + '|' + option.id" },
+              label: { $: "option.name + ' · ' + slot.label" },
+              icon: { $: 'option.icon' },
+              /*
+                Edit it where it is drawn: shown in its part, then the editor opened on it there — as
+                a template's row offers its edit. Only a stored copy, and one of the space's own only
+                for whoever runs the space; editing needs the host's editor (`shell`).
+              */
+              actions: [
+                {
+                  icon: 'pencil-simple',
+                  tooltip: 'Edit this view',
+                  when: {
+                    $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+                  },
+                  onClick: [
+                    ...showViewIn('slot.id', 'option.id'),
+                    { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
+                  ],
+                },
+              ],
+              badge: {
+                type: '$if',
+                props: {
+                  condition: { $: "navigation.params['view-' + slot.id] == option.id" },
+                  then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
+                },
+              },
+            }),
+          ],
+        },
+      ],
+    },
+  ],
+  {
+    nested: true,
+    count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))`,
+    // Which part the new view is for, then the host's dialog names it — see `shell.startView`.
+    action: {
+      type: '$if',
+      props: {
+        condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+        then: {
+          type: 'DropdownMenu',
+          props: {
+            triggerIcon: 'plus',
+            triggerVariant: 'ghost',
+            triggerTitle: 'New view',
+            size: 'xs',
+            itemSize: 'sm',
+            placement: 'bottom-end',
+            items: { $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
+            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }] },
+          },
+        },
+      },
+    },
+  },
+);
+
+/** Pressing a view: show it in its part, or go back to the default, and go to that part. */
+const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF, true);
 
 const themesGroup = group(
   'themes',
@@ -507,7 +642,7 @@ const themesGroup = group(
   ],
   {
     count: `count(${SPACE_THEME_CHOICES})`,
-    action: newButton('New theme', { $invoke: 'themeStore.startThemeFork' }),
+    action: newButton('New theme', { $invoke: 'shell.startThemeFork' }),
   },
 );
 
@@ -532,7 +667,14 @@ const socialDna = group(
   'dna',
   'Social DNA',
   'dna',
-  [classGroupRows(classGroup('models')), flowDefinitions, templatesGroup, classGroupRows(classGroup('we')), policyKind],
+  [
+    classGroupRows(classGroup('models')),
+    flowDefinitions,
+    templatesGroup,
+    viewsGroup,
+    classGroupRows(classGroup('we')),
+    policyKind,
+  ],
   {
     count: CLASS_COUNT,
     expandable: true,
@@ -543,6 +685,24 @@ const socialDna = group(
 /** A class row's kind and name — `dna|model|<name>`. */
 const DEF_KIND = "split(event.detail.value, '|')[1]";
 const DEF_ID = "split(event.detail.value, '|')[2]";
+
+/**
+ * Fold the lane behind a row that goes somewhere, on a phone, where the lane is the whole window —
+ * `closeWhenCompact` as a compact rail's rows carry it, only this sidebar is a `PanelLane`, not a
+ * rail, so it folds through the shell rather than a local. The view's bar opens it again
+ * (`showTree`). A row that only opens or closes — a group heading, a template's star — is nowhere
+ * new, and leaves the lane be.
+ *
+ * The phone is read as the surface at `base`, not `layoutStore.narrowWindow`: the window's width is
+ * chrome's to know, a template answers to the surface it is drawn in — the same `sm` breakpoint.
+ */
+const shutOnPhone = closeWhenCompact(
+  { $: "surface.tier == 'base'" },
+  {
+    $invoke: 'layout.setLaneCollapsed',
+    args: ['tree', true],
+  },
+);
 
 /**
  * What choosing a row does, by the kind its value names.
@@ -567,44 +727,44 @@ const onSelect: SchemaProp = [
           .map((p) => `'group|${p}'`)
           .join(', ')}]`,
       },
-      then: { $invoke: 'navigation.navigate', args: [{ $: withView(`navigation.spacePath + '/' + ${ROW_ID}`) }] },
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + ${ROW_ID}` }] }, shutOnPhone],
     },
   },
   // The flows page shows every flow until one is chosen, so choosing the group closes the one open.
   {
     $if: {
       condition: { $: "event.detail.value == 'group|workflows'" },
-      then: [
-        { $invoke: 'workflowStore.closeWorkflow' },
-        { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
-      ],
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: FLOWS_PAGE }] }, shutOnPhone],
     },
   },
   // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
   {
     $if: {
       condition: { $: "event.detail.value == 'group|dna'" },
-      then: [SOCIAL_DNA_HELD.press, showDna("'all'")],
+      then: [SOCIAL_DNA_HELD.press, showDna("'all'"), shutOnPhone],
     },
   },
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'channel|')" },
-      then: { $invoke: 'navigation.navigate', args: [{ $: channelPath(ROW_ID) }] },
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: channelPath(ROW_ID) }] }, shutOnPhone],
     },
   },
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'call|')" },
-      then: { $invoke: 'navigation.navigate', args: [{ $: callPath(ROW_ID) }] },
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: callPath(ROW_ID) }] }, shutOnPhone],
     },
   },
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'workflow|')" },
       then: [
-        { $invoke: 'workflowStore.openWorkflow', args: [{ $: ROW_ID }] },
-        { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
+        {
+          $invoke: 'navigation.navigate',
+          args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${ROW_ID} } }` }],
+        },
+        shutOnPhone,
       ],
     },
   },
@@ -617,19 +777,16 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'run|')" },
-      then: [
-        { $invoke: 'workflowStore.openWorkflow', args: [{ $: RUN_WORKFLOW }] },
-        {
-          $invoke: 'navigation.navigate',
-          args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { card: ${RUN_RECORD} } }` }],
-        },
-      ],
+      then: {
+        $invoke: 'navigation.navigate',
+        args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
+      },
     },
   },
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'person|')" },
-      then: { $invoke: 'navigation.navigate', args: [{ $: personPath(ROW_ID) }] },
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: personPath(ROW_ID) }] }, shutOnPhone],
     },
   },
   /*
@@ -639,7 +796,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'dna|')" },
-      then: showDna(`${DEF_KIND} + '|' + ${DEF_ID}`),
+      then: [showDna(`${DEF_KIND} + '|' + ${DEF_ID}`), shutOnPhone],
     },
   },
   {
@@ -653,7 +810,13 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'dnakind|')" },
-      then: [{ $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } }, showDna(ROW_ID)],
+      then: [{ $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } }, showDna(ROW_ID), shutOnPhone],
+    },
+  },
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'view|')" },
+      then: [...chooseView, shutOnPhone],
     },
   },
   // A template or a theme is worn by choosing it, as in the rail's pickers.
@@ -673,7 +836,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'dnaprop|policy|')" },
-      then: showDna("'policy|' + split(event.detail.value, '|')[2]"),
+      then: [showDna("'policy|' + split(event.detail.value, '|')[2]"), shutOnPhone],
     },
   },
 ];
@@ -732,7 +895,13 @@ const header: SchemaNode = {
             size: 'md',
             square: true,
             label: 'Space settings',
-            onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+            onClick: {
+              $if: {
+                condition: { $: 'shell.spaceSettingsOpen' },
+                then: { $invoke: 'shell.closeSpaceSettings' },
+                else: { $invoke: 'shell.openSpaceSettings' },
+              },
+            },
           },
           children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
         },
@@ -779,7 +948,7 @@ const purpose: SchemaNode = {
             p: '300',
             r: 'surface',
             border: '1px dashed border-strong',
-            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
+            onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
           },
           children: [
             {
@@ -819,10 +988,10 @@ const findOrAsk: SchemaNode = {
             condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing && trim(local.findQuery)" },
             then: [
               {
-                $invoke: 'chatStore.openChat',
+                $invoke: 'shell.openChat',
                 args: [
                   {
-                    $: `{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
+                    $: `{ spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
                   },
                 ],
               },
@@ -886,7 +1055,7 @@ export const newChannelDialog = (openLocal: string): SchemaNode =>
       args: [
         'CollectionBlock',
         { kind: 'channel', title: { $: 'trim(local.channelName)' } },
-        { parent: { id: { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+        { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
       ],
     },
   });
@@ -895,10 +1064,10 @@ export const newChannelDialog = (openLocal: string): SchemaNode =>
 export const SUB_CHANNELS = {
   entity: 'CollectionBlock',
   where: { kind: 'channel' },
-  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceStore.root' } },
+  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceSettings.currentSpace.root' } },
   order: { createdAt: 'asc' },
   limit: 100,
-  when: { $: 'spaceStore.root' },
+  when: { $: 'spaceSettings.currentSpace.root' },
 };
 
 /**

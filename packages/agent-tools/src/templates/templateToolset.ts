@@ -29,8 +29,10 @@ import {
   contextData,
   ensureNodeIds,
   type SchemaNode,
+  slotViewStarter,
   type TemplateSchema,
   type ValidationContext,
+  type ViewDraws,
   withEntities,
 } from '@we/schema-shared';
 
@@ -249,24 +251,39 @@ function update({ record, args, models = [], author }: ToolCall) {
 
 const PLACES: Place[] = ['library', 'space'];
 
+/** What each role is called in a sentence. */
+const ROLE_NAMES: Record<TemplateRole, string> = { space: 'space template', view: 'view', app: 'app' };
+
 const createTool: AgentTool = {
   name: TEMPLATE_CREATE,
   description:
-    'Make a new template and SAVE it. A shell is a space’s whole interface, a view is one section of ' +
-    'a space, an app is the chrome around every space. `place` is `library` — the person’s own, the ' +
+    'Make a new template and SAVE it. A space template is a space’s whole interface, a view is one ' +
+    'swappable part of it, an app is the chrome around every space. `place` is `library` — the person’s own, the ' +
     'default — or `space`, only when they asked for it to be in this space; an app is always the ' +
     'person’s. It starts from a working template of its role, from the template the call names (a ' +
-    `fork), or from \`schema\`, a whole template you write. Then read the new record with ${TEMPLATE_READ} ` +
+    `fork), or from \`schema\`, a whole template you write. A view for a view slot says what it draws in ` +
+    '`draws` — copy the slot’s `accepts` — and starts as a view that draws it and shows its `subject`. ' +
+    `Then read the new record with ${TEMPLATE_READ} ` +
     `and change it with ${TEMPLATE_UPDATE}. \`dry_run\` checks it and saves nothing.`,
   parameters: {
     type: 'object',
     properties: {
       name: { type: 'string', description: 'What the template is called, as the person will see it.' },
-      role: { type: 'string', enum: TEMPLATE_ROLES, description: 'shell (the default), view or app.' },
+      role: {
+        type: 'string',
+        enum: TEMPLATE_ROLES,
+        description: 'space (a space template, the default), view or app.',
+      },
       place: { type: 'string', enum: PLACES, description: 'library (the default) or space.' },
       description: { type: 'string', description: 'One line on what it is for.' },
       icon: { type: 'string', description: 'A Phosphor icon name, e.g. "kanban".' },
       schema: { type: 'object', description: 'A whole template to start from, instead of the starting one.' },
+      draws: {
+        type: 'array',
+        description:
+          'For a view: what it can be handed, so a view slot offers it — a list of { subject: "space" | "record" | "agent", entity?, kind? }, as the slot’s `accepts` says.',
+        items: { type: 'object' },
+      },
       dry_run: { type: 'boolean', description: 'Check the template and save nothing.' },
     },
     required: ['name'],
@@ -274,6 +291,20 @@ const createTool: AgentTool = {
   writes: true,
   creates: { entity: 'Template', places: PLACES },
 };
+
+/** `draws` as the tool is given it: a list of subjects, or `null` when it is not one. */
+function drawsList(value: unknown): ViewDraws[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: ViewDraws[] = [];
+  for (const entry of value) {
+    const e = entry as Partial<ViewDraws> | null;
+    if (!e || typeof e !== 'object' || !['space', 'record', 'agent'].includes(e.subject as string)) return null;
+    if (e.entity !== undefined && typeof e.entity !== 'string') return null;
+    if (e.kind !== undefined && typeof e.kind !== 'string') return null;
+    out.push({ subject: e.subject!, ...(e.entity ? { entity: e.entity } : {}), ...(e.kind ? { kind: e.kind } : {}) });
+  }
+  return out;
+}
 
 /** The name as a path segment: `Lending Desk` → `lending-desk`. */
 const segmentOf = (name: string): string =>
@@ -317,20 +348,31 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
   const fork = !parsed.schema && record ? readRecord(record).template : undefined;
   const asked = parsed.role as TemplateRole | undefined;
   const given = (parsed.schema as SchemaNode | undefined) ?? fork;
-  const role = given ? roleOfTemplate(given as TemplateSchema) : (asked ?? 'shell');
+  const role = given ? roleOfTemplate(given as TemplateSchema) : (asked ?? 'space');
   if (given && asked && asked !== role)
     return {
       text:
-        `Error: The template to start from is a ${role}, and \`role\` asks for a ${asked}. Leave \`role\` out to ` +
-        `keep it a ${role}, or start from a ${asked}.`,
+        `Error: The template to start from is a ${ROLE_NAMES[role]}, and \`role\` asks for a ${ROLE_NAMES[asked]}. Leave \`role\` out to ` +
+        `keep it a ${ROLE_NAMES[role]}, or start from a ${ROLE_NAMES[asked]}.`,
     };
   if (role === 'app' && place !== 'library')
     return {
       text: 'Error: An app is the chrome around every space the person opens, so it is theirs: make it in the library.',
     };
 
+  const draws = parsed.draws === undefined ? undefined : drawsList(parsed.draws);
+  if (draws === null)
+    return {
+      text: 'Error: `draws` is a list of { subject: "space" | "record" | "agent", entity?, kind? }: what the view can be handed.',
+    };
+  if (draws && role !== 'view')
+    return { text: 'Error: Only a view says what it draws; leave `draws` out, or make a view.' };
+
   const slug = newSlug(name);
-  const base = (given ? structuredClone(given) : starterTemplate(role, name, segmentOf(name))) as TemplateSchema;
+  // A view for a slot starts as one that draws what the slot hands over and shows it its subject.
+  const starter = (): TemplateSchema =>
+    draws?.length ? slotViewStarter({ name, accepts: draws[0] }) : starterTemplate(role, name, segmentOf(name));
+  const base = (given ? structuredClone(given) : starter()) as TemplateSchema;
   const { author: _previous, ...design } = base;
   // Description and icon are required of every template; a schema written without them gets them blank.
   const meta = {
@@ -340,6 +382,7 @@ function create({ record, args, models = [], author }: ToolCall): ToolAnswer {
     name,
     ...(text(parsed.description) !== undefined ? { description: text(parsed.description) } : {}),
     ...(text(parsed.icon) !== undefined ? { icon: text(parsed.icon) } : {}),
+    ...(draws ? { draws } : {}),
   };
   const template = {
     ...(ensureNodeIds(design) as TemplateSchema),

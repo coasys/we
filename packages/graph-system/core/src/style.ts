@@ -208,6 +208,17 @@ export function blendColors(from: string, to: string, t: number): string {
   return `color-mix(in oklch, ${to} ${share}%, ${from})`;
 }
 
+/**
+ * A name, as written or read off the subject: an icon. Unlike {@link resolveText} the set is open (an
+ * icon library is not a list this package keeps), and unlike {@link resolveColor} a metric means nothing.
+ */
+export function resolveName(value: StyleValue<string> | undefined, subject: GraphNode | GraphEdge): string | undefined {
+  if (typeof value === 'string') return value || undefined;
+  if (!isFieldRef(value)) return undefined;
+  const read = readField(subject, value.from);
+  return typeof read === 'string' && read ? read : value.fallback || undefined;
+}
+
 export function resolveColor(
   value: StyleValue<string> | undefined,
   subject: GraphNode | GraphEdge,
@@ -300,8 +311,14 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
   if (style.borderWidth !== undefined) visual.borderWidth = style.borderWidth;
   if (style.borderStyle !== undefined) visual.borderStyle = style.borderStyle;
   if (style.opacity !== undefined) visual.opacity = style.opacity;
-  if (style.icon !== undefined) visual.icon = style.icon;
+  if (style.icon !== undefined) {
+    const icon = resolveName(style.icon, node);
+    if (icon) visual.icon = icon;
+  }
   if (style.image !== undefined) visual.image = style.image;
+  if (style.passive) visual.passive = true;
+  if (style.labelAlign === 'center') visual.labelAlign = 'center';
+  if (style.fade === false) visual.fade = false;
 
   // A placeholder must look like one. Without this an unsynced relation target is indistinguishable
   // from a real node with a short name, which is the difference between "not here yet" and "empty".

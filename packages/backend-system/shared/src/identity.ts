@@ -54,8 +54,6 @@ export interface IdentityCapabilities {
   linkDevice: boolean;
   /** Choose which device serves this session. */
   switchDevice: boolean;
-  /** Bots with keys of their own, acting for the person within what they were granted. */
-  bots: boolean;
   /** What the person's plan includes and how much of it is used. */
   plan: boolean;
   /** Paying for a plan. */
@@ -74,7 +72,6 @@ export const NO_IDENTITY_CAPABILITIES: IdentityCapabilities = {
   devices: false,
   linkDevice: false,
   switchDevice: false,
-  bots: false,
   plan: false,
   billing: false,
 };
@@ -107,15 +104,150 @@ export interface IdentityPort {
    * own confirmation. Rejects only when the change could not be started at all.
    */
   change?(change: IdentityChange): Promise<IdentityChangeOutcome>;
+  /**
+   * This computer's device key leaves the identity, signed by the key itself: no master key is
+   * needed, so no custody window opens. The key is dead here from then on and the agent is signed
+   * out. Resolves when it is done; rejects with an `Error` whose message is a plain sentence a
+   * person can read (no identity, not listed, already unlinked, not allowed). A backend that cannot
+   * do this rejects the same way. When the answer was lost or the backend cannot say whether it
+   * happened, it rejects with an `UnlinkUncertainError`: the unlink may have been done.
+   *
+   * A master key kept on this computer is deleted once the unlink lands: an unlinked computer keeps
+   * nothing that can act as the person. When the unlink was done and only that delete failed, it
+   * rejects with a `MasterKeptError`; {@link forgetUnlinked} tries the delete again. Where the key's
+   * keeper cannot be asked first, nothing is unlinked.
+   */
+  unlinkSelf(): Promise<void>;
+  /**
+   * Deletes the master key of an identity this computer has left, wherever
+   * {@link IdentityCustodyView.masterLeft} says one is still here. Takes nothing from an identity
+   * this computer still speaks for. Rejects with a plain sentence when it cannot. Present with
+   * {@link custody}.
+   */
+  forgetUnlinked?(): Promise<void>;
+
+  /*
+    Which device serves this session: this computer, or a server the person reached by its address.
+    A server lets this computer in with its device key, so a device the person revokes is let in
+    nowhere any more. Present where the backend can sign that login (`switchDevice`).
+  */
+  /** The devices this account can be served by, and which one serves it now. */
+  serving?(): Promise<ServingView>;
+  /**
+   * Logs in to the server at `address` with this computer's device key, and keeps it in the list
+   * once it lets this computer in. Resolves with why not when it does not; never rejects.
+   */
+  addServer?(address: string): Promise<AddServerOutcome>;
+  /** Forgets a server. Not the one serving this session. */
+  removeServer?(id: string): Promise<void>;
+  /**
+   * Serves this account from the device `id` ({@link THIS_COMPUTER_ID}, or a server's id) from now
+   * on, and starts the app over against it. Ends this session's login on a server it leaves.
+   */
+  serveFrom?(id: string): Promise<void>;
+  /** Called when the server serving this session ends it. Returns its unsubscribe. */
+  onSessionEnded?(listener: (ended: ServingSessionEnded) => void): () => void;
+}
+
+/** The id of this computer among the devices that can serve the account. */
+export const THIS_COMPUTER_ID = 'this-computer';
+
+/** A device that can serve this account. */
+export interface ServingDeviceView {
+  /** {@link THIS_COMPUTER_ID}, or the server's address. */
+  id: string;
+  /** "This computer", or the name the server was saved under (its host). */
+  name: string;
+  /** The server's address; `null` for this computer. */
+  address: string | null;
+  /** It serves this session now. */
+  current: boolean;
+}
+
+export interface ServingView {
+  devices: ServingDeviceView[];
+  /**
+   * What this session is on the server serving it: `operator` runs the server, `agent` is served by
+   * it as one of its agents. `null` on this computer.
+   */
+  role: 'operator' | 'agent' | null;
+  /**
+   * Why the chosen server does not serve this session, in words a person reads: it was chosen, and
+   * this start could not log in there, so this computer serves instead. `null` otherwise.
+   */
+  problem: string | null;
+}
+
+/** How adding a server ended. `reason` is the backend's word for a refusal; `message` says it. */
+export type AddServerOutcome = { ok: true; id: string } | { ok: false; reason: string; message: string };
+
+/**
+ * How a server ended this session: `revoked` when this computer's device key is no longer one of the
+ * person's (the person removed this device), `ended` for anything else (logged out from elsewhere,
+ * expired while the app could not renew it).
+ */
+export interface ServingSessionEnded {
+  reason: 'revoked' | 'ended';
+  /** The server's id. */
+  id: string;
+  name: string;
 }
 
 /**
- * A change to the identity, signed by the master key. `unlink` retires a device key: it signs nothing
- * new, and what it signed before stays valid. `revoke` is for a key that was lost or stolen; the time
- * it stops being trusted from is asked where the master key is kept.
+ * A change to the identity, or a step toward one, run where the master key is kept.
+ *
+ * - `create`: make the identity, or finish publishing one made here
+ *   ({@link IdentityCustodyView.pending}).
+ * - `add-device`: give a server an offer link.
+ * - `scan-device`: add a device by the code it shows.
+ * - `show-code`: on a computer of no identity yet, show its code for a device of the identity to add.
+ * - `take-master`: keep the master key another device sent here.
+ * - `retry-send`: send again a master key that did not go ({@link IdentityCustodyView.unsent}).
+ * - `ask-master`: ask a device that keeps the master key to send it here.
+ * - `answer-request`: answer what another device asked (send the master key, revoke devices).
+ * - `rename`: name a device, in the private record only its devices read.
+ * - `unlink`: retire a device key: it signs nothing new, and what it signed before stays valid.
+ * - `revoke`: revoke a device that was lost or stolen; the time it stops being trusted from is asked
+ *   where the master key is kept. The person may replace the master key in the same step.
+ * - `replace-master`: replace the master key from the 12 words, so every copy kept until now stops.
+ * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
+ *   out the devices the person picks.
+ * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
+ * - `add-bot`: `add-device` for a bot, which claims the offer itself. Its key joins the log with the
+ *   bot mark.
  */
 export type IdentityChange =
-  { kind: 'create' } | { kind: 'add-device' } | { kind: 'unlink'; keyId: string } | { kind: 'revoke'; keyId: string };
+  | { kind: 'create' }
+  | { kind: 'add-device' }
+  | { kind: 'scan-device' }
+  | { kind: 'show-code' }
+  | { kind: 'take-master' }
+  | { kind: 'retry-send' }
+  | { kind: 'ask-master' }
+  | { kind: 'answer-request'; id: string }
+  | { kind: 'rename'; keyId: string }
+  | { kind: 'unlink'; keyId: string }
+  | { kind: 'revoke'; keyId: string }
+  | { kind: 'replace-master' }
+  | { kind: 'restore' }
+  | { kind: 'remove-master' }
+  | { kind: 'add-bot' };
+
+/** `IdentityPort.unlinkSelf` could not tell whether the unlink happened: ask the status again. */
+export class UnlinkUncertainError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnlinkUncertainError';
+  }
+}
+
+/** `IdentityPort.unlinkSelf` unlinked this computer, and its master key is still here. */
+export class MasterKeptError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MasterKeptError';
+  }
+}
 
 /** How a change ended: made, abandoned by the person, or refused along the way. */
 export type IdentityChangeOutcome = 'done' | 'cancelled' | 'failed';
@@ -130,6 +262,90 @@ export interface IdentityCustodyView {
   unlock: 'os' | 'passphrase' | null;
   /** Why no change can be made here, in words a person reads; `null` when one can. */
   blocked: string | null;
+  /**
+   * The devices the identity's private record names, which only its devices can read. Empty before
+   * the first one is named, and where the record cannot be read now.
+   */
+  devices: DeviceNameView[];
+  /**
+   * The revoked or unlinked keys that may still hold a valid master key, as the key log says: it let
+   * them keep the master key, and none has replaced it since. A revoke or an unlink leaves a copy of
+   * the master key valid, and the private record drops an ended key's entry, so only the log keeps
+   * this.
+   */
+  endedHolders: string[];
+  /** What other devices asked and is waiting for an answer from a device that keeps the master key. */
+  requests: DeviceRequestView[];
+  /**
+   * "Take the master key" has something to do here: a master key another device sent waits for
+   * this device to take it, or the private record is still owed this device's mark for the key it
+   * keeps (a take whose record write was cancelled or failed), which the take makes.
+   */
+  masterWaiting: boolean;
+  /**
+   * The device the custody service answers for, where it is not the backend's own: a phone that
+   * reaches a computer's node keeps its own key, so that key, not the node's, is this device. `null` where
+   * the custody service runs beside the backend (the desktop), whose own key `IdentityStatusView.keyId` and `DeviceKeyView.thisDevice` already name.
+   */
+  thisDevice?: CustodyDeviceView | null;
+  /**
+   * Another active device provably holds the current master key: the private record says so, that
+   * device's own signed holder fact says so, and the key log let it keep the key. The record's
+   * `holdsMaster` alone is any linked device's to write, so a warning that this computer keeps the
+   * only copy reads this, not the rows. `false` when the record or the log cannot be read now.
+   */
+  anotherCopy: boolean;
+  /**
+   * The key log lets this computer keep the master key but lists an encryption key for it that this
+   * computer no longer has. Nothing sent to it opens any more — no master key, no device list (so
+   * `devices` is empty) — until it is revoked from a device that holds the master key and linked
+   * again.
+   */
+  encMismatch: boolean;
+  /**
+   * An identity made here and not published yet, or `null`. Nothing publishes it on its own: the
+   * `create` change does.
+   */
+  pending: string | null;
+  /** A master key meant for another device has not been sent: the `retry-send` change sends it. */
+  unsent: boolean;
+  /**
+   * This computer was unlinked and still keeps that identity's master key:
+   * {@link IdentityPort.forgetUnlinked} deletes it.
+   */
+  masterLeft: boolean;
+}
+
+/** The device a custody service answers for, set apart from the backend it reaches. */
+export interface CustodyDeviceView {
+  /** Its id in the key log (`d3`); `null` before the log lists it. */
+  keyId: string | null;
+  /** `phone-app`, … as the private record's kinds go. */
+  kind: string;
+  /** What sort of device it is, for the words about it: "No master key on this phone". */
+  form: 'phone' | 'computer';
+}
+
+/** A device as the private record names it. */
+export interface DeviceNameView {
+  keyId: string;
+  name: string;
+  /** `desktop-app`, `server`, … as the record says. */
+  kind: string;
+  /** Whether it keeps the master key: yes, no, or sent and not yet taken. */
+  holdsMaster: 'yes' | 'no' | 'offered';
+}
+
+/** A request of another device, waiting for an answer. */
+export interface DeviceRequestView {
+  id: string;
+  kind: 'send-master' | 'confirm-revoke';
+  /** The key id of the device that asked. */
+  by: string;
+  /** For `confirm-revoke`: the keys it asks to revoke. */
+  keyIds: string[];
+  /** Unix seconds. */
+  expires: number;
 }
 
 /** Two different events at one place in a log, as the backend recorded them. */
@@ -159,6 +375,11 @@ export interface IdentityStatusView {
   keyId: string | null;
   /** The seq of the event that revoked this device, if one did. */
   revoked: number | null;
+  /**
+   * The seq of the event that unlinked this device, if one did. A key the log shows unlinked no
+   * longer speaks for the person: the executor signs the agent out of it.
+   */
+  unlinked: number | null;
   head: KeyLogHead | null;
   fork: KeyLogFork | null;
   /**
@@ -205,7 +426,7 @@ export interface KeyLogView {
   fork: KeyLogFork | null;
 }
 
-/** One device key of the person. */
+/** One key of the person's key log: a device's, or a bot's (`bot` set). */
 export interface DeviceKeyView {
   keyId: string;
   /** The key, a multikey. */
@@ -223,4 +444,9 @@ export interface DeviceKeyView {
   unlinkedSeq: number | null;
   /** The seq of the event that revoked it, or `null` while it is valid. */
   revokedSeq: number | null;
+  /**
+   * The key log's bot mark: the key is a bot's. This is the one trusted source for that; the private
+   * record's `kind` is the person's own label and never decides it.
+   */
+  bot?: boolean;
 }

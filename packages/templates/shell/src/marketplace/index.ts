@@ -9,7 +9,7 @@ import { viewsRoute } from './routes/ViewsRoute';
 
 const tabs = [
   { key: 'templates', label: 'Templates', path: '/templates' },
-  { key: 'views', label: 'Sections', path: '/views' },
+  { key: 'views', label: 'Views', path: '/views' },
   { key: 'themes', label: 'Themes', path: '/themes' },
   { key: 'blocks', label: 'Blocks', path: '/blocks' },
   { key: 'components', label: 'Components', path: '/components' },
@@ -59,7 +59,7 @@ const marketplaceBrowser = {
             {
               type: 'we-text',
               props: { mb: '500' },
-              children: [{ $: '`Browse and install community modules for your ${templateStore.brand.name} spaces.`' }],
+              children: [{ $: '`Browse and install community modules for your ${appearance.brand.name} spaces.`' }],
             },
             tabBar,
           ],

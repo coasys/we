@@ -29,12 +29,12 @@ import { ContentEditor } from './ContentEditor';
 import {
   acceptsParts,
   CopiedPartNote,
-  EditingSectionBar,
+  EditingViewBar,
   OwnerCard,
   PartCard,
   PartsPalette,
-  SectionOnItsOwnBar,
   SuppliedPanelNote,
+  ViewOnItsOwnBar,
 } from './OwnerCard';
 import { ValueEditor } from './ValueEditor';
 
@@ -517,8 +517,8 @@ export function InspectorPanel() {
       <Row ax="between" ay="center" px="300" py="300" flexShrink="0">
         <we-text {...weProps(PANEL_TITLE_PROPS)}>Visual Inspector</we-text>
       </Row>
-      <SectionOnItsOwnBar />
-      <EditingSectionBar />
+      <ViewOnItsOwnBar />
+      <EditingViewBar />
 
       {/* Layer tree */}
       <Column flex="none" height={`${treeHeight()}px`} overflow="hidden">
@@ -657,7 +657,7 @@ function ThemeRoleReadout(props: { node: SchemaNode }) {
                 variant="bare"
                 onClick={() => {
                   if (!isRole(entry.value)) return;
-                  host.theme.startEditing();
+                  host.session.startEditing();
                   host.session.enterThemeEditing();
                   /*
                     And say which role, which the jump used to drop on the floor.
@@ -667,7 +667,7 @@ function ThemeRoleReadout(props: { node: SchemaNode }) {
                     somebody to find by hand the thing they had just pointed at. The panel opens the
                     group, scrolls the row up and rings it.
                   */
-                  host.theme.focusRole(entry.value);
+                  host.session.focusRole(entry.value);
                 }}
               >
                 <Row
@@ -1195,7 +1195,7 @@ function ColorSwatchPicker(props: { value: string; onChange: (v: string) => void
               <Show when={props.value && isRole(props.value)}>
                 <we-menu-item
                   on:select={() => {
-                    host.theme.startEditing();
+                    host.session.startEditing();
                     host.session.enterThemeEditing();
                     setOpen(false);
                   }}
@@ -1825,7 +1825,7 @@ function BgImagePicker(props: {
                     </Row>
                   }
                 >
-                  <we-file-upload accept="image/*" on:change={handleFileInputChange} width="100%">
+                  <we-file-upload raw accept="image/*" on:change={handleFileInputChange} width="100%">
                     <we-icon name="image" color="text-muted" size="lg" />
                     <we-text color="text-muted" fontSize="200">
                       Drop an image or click to browse

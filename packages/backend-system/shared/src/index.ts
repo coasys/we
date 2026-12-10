@@ -90,6 +90,7 @@ export type {
   CallStep,
   CheckStep,
   CreateStep,
+  DeleteInverse,
   DeleteStep,
   FindStep,
   ForEachStep,
@@ -105,6 +106,7 @@ export type {
   OperationValue,
   OperationVerb,
   SetRelationStep,
+  UnlinkStep,
   UpdateStep,
   EntityManifest,
   EntitySchema,
@@ -134,19 +136,21 @@ export {
 export type { DatasetKind, RecordRef } from './recordRef';
 
 /*
-  The query language lives in `@we/query`, which has no runtime dependencies so a graph seed or any
-  other description of a read can name it without the backend contract. Every name it exports is
-  re-exported here, so nothing that imported it from this package changes. What stays here needs the
-  contract or zod: the IR's structural schemas, validation against a manifest, and the union over
-  model handles.
+  The query language is its own package, `@we/query`, and is imported from there: this package
+  re-exports none of it. What stays here needs the contract or zod: the IR's structural schemas,
+  validation against a manifest, and the union over model handles.
 */
-export * from '@we/query';
 export { queryIRSchema, filterSchema, validateQueryIR } from './queryIRSchema';
 export type { IRError } from './queryIRSchema';
 export { validateQueryAgainstManifest } from './queryValidation';
 export { unionByFanOut, withIncludesOf } from './queryUnion';
 export type { UnionPart } from './queryUnion';
 export { resolveRead } from './resolveRead';
+export { DEVELOPMENT_BUILD } from './devBuild';
+export { createLivePool, frozenInDev, pooledReads } from './livePool';
+export type { LivePool, LivePoolOptions, LivePoolTimers, LiveSource } from './livePool';
+export { readAcross } from './queryAcross';
+export type { AcrossPartSpec, AcrossRead, AcrossResult } from './queryAcross';
 export type { ReadSources, ResolvedRead } from './resolveRead';
 export type {
   AgentIdentity,
@@ -158,7 +162,7 @@ export type {
   DatasetRef,
   SharingOption,
 } from './lifecycle';
-export { isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
+export { AgentExistsError, isAgentExists, isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
 export { manifestEntries } from './manifestEntry';
 export type { EntityManifestEntry, EntityManifestProperty } from './manifestEntry';
 export { NAME_CANDIDATES, nameFromProperties, namePropertyOf } from './recordName';
@@ -211,6 +215,7 @@ export type {
   ExecutorConfig,
   ExecutorConfigEntry,
   ExecutorConfigWrite,
+  ExecutorRestartRefused,
   InstalledLanguage,
   PeerRecords,
   RuntimeAdminPort,
@@ -236,7 +241,7 @@ export type {
   TypedWhere,
   WriteProperties,
 } from './recordContract';
-export { isRecordExists, RECORD_BASE_FIELDS, RECORD_TYPE_KEY, RecordExistsError, recordTypeOf } from './recordContract';
+export { isRecordExists, RECORD_BASE_FIELDS, RecordExistsError } from './recordContract';
 export { JsonValueError, readJsonValue, writtenJsonValue } from './jsonValue';
 export type {
   ConversationReply,
@@ -291,7 +296,7 @@ export type {
   Proposal,
 } from './workflows';
 export type { CallPort, CallSessionOptions } from './call';
-export { NO_IDENTITY_CAPABILITIES } from './identity';
+export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
@@ -322,7 +327,10 @@ export type {
 export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
 export type { PersonPort } from './persons';
 export type {
+  CustodyDeviceView,
   DeviceKeyView,
+  DeviceNameView,
+  DeviceRequestView,
   IdentityCapabilities,
   IdentityChange,
   IdentityChangeOutcome,
@@ -335,6 +343,10 @@ export type {
   KeyLogHead,
   KeyLogStoreBehind,
   KeyLogView,
+  AddServerOutcome,
+  ServingDeviceView,
+  ServingSessionEnded,
+  ServingView,
 } from './identity';
 export type { TranscriptionRecord, TranscriptionPort, TranscriptionSetup, TranscriptionStream } from './transcription';
 export type {
@@ -346,6 +358,7 @@ export type {
   TranscriptTurn,
   WatchRequest,
 } from './interpretation';
+export { transcriptLine, TURN_SOURCES, turnsOf } from './transcriptTurns';
 export {
   byActivityInterest,
   INTERPRETATION_ACTIVITY_TTL_MS,

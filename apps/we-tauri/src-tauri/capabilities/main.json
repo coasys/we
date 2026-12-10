@@ -19,6 +19,7 @@
     "allow-restart-executor",
     "allow-choose-file",
     "allow-identity-open",
-    "allow-identity-public-state"
+    "allow-identity-public-state",
+    "allow-identity-forget-unlinked"
   ]
 }

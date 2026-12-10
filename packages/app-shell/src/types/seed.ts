@@ -191,6 +191,12 @@ export interface WeSeedFile {
       /** Custom boot screen schema (replaces default) */
       bootScreen?: SchemaNode;
       /**
+       * What stands at a space's address while the space cannot be drawn — one not joined, or a
+       * dataset that is not a WE space yet (replaces the default). It places the host's
+       * `host.spaceGate.join` and `host.spaceGate.initialize` parts to keep their steps.
+       */
+      spaceGate?: SchemaNode;
+      /**
        * The app this deployment opens in: the id of an app template it ships (`meta.role: 'app'`).
        * Defaults to WE's own. An agent may choose one of their own copies instead.
        */
@@ -289,6 +295,20 @@ export interface WeSeedFile {
      * it. Default WE's own mark, composed onto its themed tile by `@we/brand`.
      */
     icon?: string;
+  };
+
+  /**
+   * What the Android phone app (`apps/we-mobile`) is called and installed as. Fixed when the app is
+   * built, like `desktop`. A test build appends `.debug` to the id and " Dev" to the name.
+   */
+  mobile?: {
+    /** The name under the icon and on the app's error page. Default `desktop.productName`, else `WE`. */
+    productName?: string;
+    /**
+     * The whole application id, with no runtime appended: `org.coasys.app`. Android installs an
+     * update only over the same id. Default `io.weco.we`; `desktop.appId` is not used.
+     */
+    appId?: string;
   };
 
   /** Electron-specific configuration */

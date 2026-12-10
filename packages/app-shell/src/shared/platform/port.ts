@@ -1,17 +1,22 @@
 /**
  * What a store reaches of the place it runs: storage, the address, the window's size and media
- * queries, its input events, animation frames and the drawn document.
+ * queries, its input events, animation frames, the drawn document, the other windows of the app,
+ * the clipboard — and its time, its timers and its ids.
  *
  * The stores are written against `@we/reactivity` so another framework can host them; this is the
  * same seam for the environment. Every member is what some store under `shared/stores/` actually
  * uses, and nothing more: a store reads `platform.storage`, never `localStorage`, so one runs in a
  * browser, under a test with no DOM, or on a host that draws nothing, given an implementation of
- * this. `pnpm check:neutral-stores` refuses a browser global under `shared/stores/`.
+ * this. `pnpm check:neutral-stores` refuses a browser global, a timer, a clock or a random id read
+ * directly in a store, a kernel or any module under `shared/` they load.
+ *
+ * Time is here although every JavaScript runtime has it. A store's clock and ids are the host's to
+ * give, like its storage: two compositions in one process, or a test, each control their own, where
+ * a runner's fake clock can only replace the one the whole process shares.
  *
  * It is the environment half of {@link PlatformAdapter}, which extends it: the adapter an app
  * supplies says where the app is running, and a browser renderer (web, Electron, Tauri) answers
- * these with {@link createBrowserPlatform}. Timers and `performance.now()` are not here: every
- * JavaScript runtime has them, and a test controls them with its runner's fake clock.
+ * these with {@link createBrowserPlatform}.
  */
 import type { ImageCodec } from '@we/entities';
 import type { ThemeOverrides } from '@we/schema-shared';
@@ -44,11 +49,17 @@ export interface PlatformMediaQuery {
 /** The window's input events the stores listen for, and what each carries. */
 export interface PlatformEvents {
   resize: Event;
+  /** The window came to the front again. */
+  focus: FocusEvent;
   popstate: PopStateEvent;
+  /** The device came back onto a network. */
+  online: Event;
   keydown: KeyboardEvent;
   pointermove: PointerEvent;
   pointerup: PointerEvent;
   pointercancel: PointerEvent;
+  /** The window about to close or reload: cancelling it asks the person first, where the platform does. */
+  beforeunload: BeforeUnloadEvent;
 }
 
 /** A computed style, as far as a store reads one: a property's value by name, '' when it has none. */
@@ -96,6 +107,12 @@ export interface PlatformDocument {
    */
   reveal(id: string, options?: { block?: 'start' | 'center' | 'end' | 'nearest' }): boolean;
   /**
+   * Put focus inside an element the host registered with a store: on what it marks `aria-selected`,
+   * else on the first thing in it that takes focus. Answers whether anything took it — false while it
+   * is held `inert` or has nothing drawn yet, so a store waiting on it can look again.
+   */
+  focusInto(element: unknown): boolean;
+  /**
    * Post a message to every embedded frame showing a page from one of `origins`, with that origin as
    * the target, so nothing else embedded hears it. Answers how many frames it reached.
    */
@@ -110,6 +127,34 @@ export interface PlatformDocument {
   /** The address of the window's icon, or null when the page declares none. */
   iconHref(): string | null;
   setIconHref(href: string): void;
+}
+
+/** Timers, as the runtime's: an id from each start, which its clear takes. */
+export interface PlatformTimers {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(id: unknown): void;
+}
+
+/**
+ * A channel to this app's other windows on this device, as `BroadcastChannel` is, narrowed to what
+ * is used. It never delivers a window its own messages.
+ */
+export interface PlatformChannel {
+  post(message: unknown): void;
+  /** Returns its own removal. */
+  subscribe(listener: (message: unknown) => void): () => void;
+  close(): void;
+}
+
+/** Whether this window is the one being looked at, followed. */
+export interface PlatformFocus {
+  hasFocus(): boolean;
+  /** Called when the window is brought to the front or shown again. Returns its own removal. */
+  onFocusGained(listener: () => void): () => void;
+  /** Called when the window is going away (closed, navigated from). Returns its own removal. */
+  onHide(listener: () => void): () => void;
 }
 
 export interface PlatformPort {
@@ -148,4 +193,20 @@ export interface PlatformPort {
    */
   images: ImageCodec;
   document: PlatformDocument;
+  /** A channel by name to the app's other windows on this device, or null where there are none to reach. */
+  channel(name: string): PlatformChannel | null;
+  focus: PlatformFocus;
+  /** Put text on the clipboard. Answers whether it got there. Called inside the gesture that asked. */
+  copyText(text: string): Promise<boolean>;
+  timers: PlatformTimers;
+  /** Wall-clock milliseconds since the epoch, as Date.now(). */
+  now(): number;
+  /**
+   * Milliseconds on a clock that only moves forward, from an origin of the host's choosing, as
+   * performance.now(): for how long something took, and for playback, where a wall clock set back
+   * would run time backwards.
+   */
+  elapsed(): number;
+  /** A fresh random id (a UUID), as crypto.randomUUID(). */
+  randomId(): string;
 }

@@ -10,12 +10,8 @@ import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import { getEntity } from '@we/entities';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  type InvolvementTypeView,
-  parseAppliesTo,
-  relationId,
-  resolveInvolvementTypes,
-} from '../src/shared/involvements';
+import { type InvolvementTypeView, relationId } from '../src/shared/involvements';
+import { orderInvolvementKinds, parseAppliesTo } from '../src/shared/kernels/vocabularyOrder';
 import { involvement } from '../src/shared/sources/involvement';
 import { involvementMenu } from '../src/shared/sources/involvementMenu';
 import { SEEDED_INVOLVEMENT_TYPES } from './seededVocabulary';
@@ -38,7 +34,7 @@ const kind = (over: Partial<InvolvementTypeView> & { slug: string }): Involvemen
 
 describe('the vocabulary', () => {
   it('is nothing at all for a space with no kinds — there are no defaults standing in', () => {
-    expect(resolveInvolvementTypes([])).toEqual([]);
+    expect(orderInvolvementKinds({ kinds: [] }).kinds).toEqual([]);
   });
 
   it('starts a new space with the kinds its starter writes', () => {
@@ -49,16 +45,17 @@ describe('the vocabulary', () => {
     expect(kinds.find((k) => k.slug === 'going')?.reflexive).toBe(true);
   });
 
-  it('orders by what each kind means, in the order written among kinds meaning the same', () => {
+  it('orders by what each kind means, then by slug among kinds meaning the same', () => {
     const shepherd = kind({ slug: 'shepherd', semantic: 'reviewing' });
-    const kinds = resolveInvolvementTypes([...SEEDED_INVOLVEMENT_TYPES, shepherd]);
+    const { kinds } = orderInvolvementKinds({ kinds: [shepherd, ...SEEDED_INVOLVEMENT_TYPES] });
     expect(kinds.map((k) => k.slug).slice(0, 3)).toEqual(['assignee', 'reviewer', 'shepherd']);
   });
 
-  it('reads the stored entity list, and an empty one as every entity', () => {
+  it('reads the stored entity list, as a list or one comma-separated string, and an empty one as every entity', () => {
     expect(parseAppliesTo('TaskBlock, EventBlock')).toEqual(['TaskBlock', 'EventBlock']);
     expect(parseAppliesTo('')).toEqual([]);
     expect(parseAppliesTo(undefined)).toEqual([]);
+    expect(parseAppliesTo(['TaskBlock', ' EventBlock '])).toEqual(['TaskBlock', 'EventBlock']);
   });
 });
 
@@ -128,7 +125,7 @@ describe('who is on each record', () => {
   });
 
   it('keeps a renamed kind in the group it means, and an unknown one visible', () => {
-    const renamed = resolveInvolvementTypes([kind({ slug: 'assignee', name: 'Owner' })]);
+    const renamed = orderInvolvementKinds({ kinds: [kind({ slug: 'assignee', name: 'Owner' })] }).kinds;
     const view = involvement({ rows: [...rows, { node: 't1', agent: ME, kind: 'mystery' }], types: renamed });
     expect(view.byNode.t1.people.find((p) => p.kind === 'assignee')?.name).toBe('Owner');
     // A person's part shown oddly beats a person silently missing from the work.

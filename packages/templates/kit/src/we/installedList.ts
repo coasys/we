@@ -23,8 +23,6 @@ export interface InstalledListOptions {
   applyAction: string;
   /** The Space field a space author sets as the default (`defaultTemplateId` / `defaultThemeId`). */
   defaultField: string;
-  /** Store action re-pulling the space list after the author deletes a row. */
-  refreshAction: string;
   /**
    * An expression true for a row that is a **section** rather than a whole template —
    * `"template.role == 'view'"`. A section is never applied or made the space's default: either
@@ -157,15 +155,16 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: opts.sectionWhen },
+                            // Where the host has space settings to open (`shell`).
+                            condition: { $: `shell && (${opts.sectionWhen})` },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['features'] },
+                                onClick: { $invoke: 'shell.openSpaceSettings', args: ['features'] },
                               },
-                              children: ['Sections'],
+                              children: ['Views'],
                             },
                           },
                         } as SchemaNode,
@@ -194,11 +193,8 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                         props: {
                           variant: 'ghost',
                           size: 'sm',
-                          onClick: {
-                            $invoke: 'record.delete',
-                            args: [opts.entity, { $: `${opts.as}.id` }],
-                            onSuccess: [{ $invoke: opts.refreshAction }],
-                          },
+                          // The space's list is a live read, so the row leaves it once the delete lands.
+                          onClick: { $invoke: 'record.delete', args: [opts.entity, { $: `${opts.as}.id` }] },
                         },
                         children: [{ type: 'we-icon', props: { name: 'trash' } }],
                       },

@@ -1,5 +1,5 @@
-import type { SchemaNode } from '@we/schema-shared';
-import { confirmModal, railGroup, railItem, railShell } from '@we/template-kit';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import { closeWhenCompact, confirmModal, railGroup, railItem, railShell } from '@we/template-kit';
 
 import { brandMark } from './brandMark';
 
@@ -20,10 +20,85 @@ import { brandMark } from './brandMark';
 
 /**
  * The collapsed width, matching `SHELL_SIDEBAR_WIDTH` in TemplateLayout — which is what the page
- * beside it is inset by, and what `dockGeometry`'s `SIDEBAR_PX` does arithmetic with. Three places
+ * beside it is inset by, and what the dock layout kernel's `SIDEBAR_PX` does arithmetic with. Three places
  * that have to agree; this is the one a reader of the sidebar will find.
  */
 const COLLAPSED_WIDTH = '80px';
+
+/** The rail's height on a phone while shut — the band `weApp`'s narrow frame declares on top. */
+const PHONE_BAR = '56px';
+
+/**
+ * Closing the rail behind a press on a phone, where it was opened by its menu button.
+ *
+ * Below `NARROW_WINDOW_PX` the rail opens over the page rather than under the pointer (see
+ * `compact` below), and a rail left open after somebody chose where to go covers the place they
+ * chose. On a desktop the pointer leaving closes it, so this does nothing there. On each row rather
+ * than once on the rail, because a press on a group heading folds the group and should leave the
+ * rail open to show the fold.
+ */
+const closeOnPhone = closeWhenCompact({ $: 'layoutStore.narrowWindow' });
+const andClose = (onClick: SchemaProp): SchemaProp[] => [
+  ...(Array.isArray(onClick) ? onClick : [onClick]),
+  closeOnPhone,
+];
+
+/**
+ * The rail's top square: WE's mark, which opens the About page — or, on a phone, the menu bar.
+ *
+ * On a phone the rail is a bar across the top of the window while shut (see `compact` below), and
+ * the mark in it is the switch between the rail and the page, since nothing else opens the rail
+ * there. About is a row in the rail once it is open, so the switch loses nothing.
+ */
+const brandSquare: SchemaNode = {
+  // No box of its own — `we-tooltip` is `display: contents`, so the Column below is the flex
+  // child the rail sizes, exactly as it was before the tooltip was wrapped around it.
+  type: 'we-tooltip',
+  props: { content: { $: '`About ${appearance.brand.name}`' }, placement: 'right' },
+  children: [
+    {
+      type: 'Column',
+      props: {
+        width: COLLAPSED_WIDTH,
+        height: '80px',
+        flex: '0 0 auto',
+        ax: 'center',
+        ay: 'center',
+        cursor: 'pointer',
+        onClick: { $invoke: 'shell.openView', args: ['about'] },
+      },
+      children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
+    },
+  ],
+};
+
+/** The phone's bar: the mark and a menu glyph as one button called "Menu", the app's name beside it. */
+const menuSquare: SchemaNode = {
+  type: 'Row',
+  props: { width: '100%', height: PHONE_BAR, flex: '0 0 auto', ay: 'center', gap: '200', px: '300' },
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        label: 'Menu',
+        expanded: { $: 'local.expanded' },
+        gap: '200',
+        px: '200',
+        onClick: { $toggleLocal: 'expanded' },
+      },
+      children: [
+        brandMark({ width: '28px', height: '28px', gradient: 'var(--we-gradient-accent)' }),
+        { type: 'we-icon', props: { name: { $: "local.expanded ? 'x' : 'list'" } } },
+      ],
+    },
+    {
+      type: 'we-text',
+      props: { variant: 'body', fontWeight: 'semibold', truncate: true },
+      children: [{ $: 'appearance.brand.name' }],
+    },
+  ],
+};
 
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED_WIDTH,
@@ -64,26 +139,22 @@ const rail: SchemaNode = railShell({
     and the rail is open with nothing to close it, now on this device for good. `railShell` refuses
     the pair outright; see there.
   */
+  /*
+    On a phone, opened by the menu button in the header rather than under the pointer: a tap is the
+    pointer arriving, so a hover rail opened under the first press and stayed open over the page it
+    led to — over Settings, whose own nav then left its page a few letters wide.
+  */
+  compact: { $: 'layoutStore.narrowWindow' },
+  compactHeight: PHONE_BAR,
+  /*
+    Nor is the bar drawn while a page asks for the whole window — a phone's thread, marked
+    `data-we-covers-window="window"`. The host's frame holds no bands while one holds, so the bar's
+    band is the cover's too and a drawn bar would stand over it.
+  */
+  barHidden: { $: 'layoutStore.chromeCovered' },
   header: {
-    // No box of its own — `we-tooltip` is `display: contents`, so the Column below is the flex
-    // child the rail sizes, exactly as it was before the tooltip was wrapped around it.
-    type: 'we-tooltip',
-    props: { content: { $: '`About ${templateStore.brand.name}`' }, placement: 'right' },
-    children: [
-      {
-        type: 'Column',
-        props: {
-          width: COLLAPSED_WIDTH,
-          height: '80px',
-          flex: '0 0 auto',
-          ax: 'center',
-          ay: 'center',
-          cursor: 'pointer',
-          onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
-        },
-        children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
-      },
-    ],
+    type: '$if',
+    props: { condition: { $: 'layoutStore.narrowWindow' }, then: menuSquare, else: brandSquare },
   },
   footer: {
     type: 'Column',
@@ -107,11 +178,11 @@ const rail: SchemaNode = railShell({
           then: railItem({
             icon: 'flask',
             label: 'Schema Tests',
-            active: { $: "shellStore.activeShellView == 'schema-tests'" },
-            onClick: [
+            active: { $: "shell.activeView == 'schema-tests'" },
+            onClick: andClose([
               { $invoke: 'appStore.deactivateApp' },
-              { $invoke: 'shellStore.openShellView', args: ['schema-tests'] },
-            ],
+              { $invoke: 'shell.openView', args: ['schema-tests'] },
+            ]),
           }),
         },
       },
@@ -155,14 +226,14 @@ const rail: SchemaNode = railShell({
     railItem({
       icon: 'user',
       label: 'Profile',
-      active: { $: "shellStore.activeShellView == 'profile'" },
-      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['profile'] }],
+      active: { $: "shell.activeView == 'profile'" },
+      onClick: andClose([{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['profile'] }]),
     }),
     railItem({
       icon: 'gear',
       label: 'Settings',
-      active: { $: "shellStore.activeShellView == 'settings'" },
-      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['settings'] }],
+      active: { $: "shell.activeView == 'settings'" },
+      onClick: andClose([{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }]),
     }),
     // Only where the seed names a marketplace: without one the overlay is a dead end saying so.
     {
@@ -172,11 +243,11 @@ const rail: SchemaNode = railShell({
         then: railItem({
           icon: 'storefront',
           label: 'Marketplace',
-          active: { $: "shellStore.activeShellView == 'marketplace'" },
-          onClick: [
+          active: { $: "shell.activeView == 'marketplace'" },
+          onClick: andClose([
             { $invoke: 'appStore.deactivateApp' },
-            { $invoke: 'shellStore.openShellView', args: ['marketplace'] },
-          ],
+            { $invoke: 'shell.openView', args: ['marketplace'] },
+          ]),
         }),
       },
     },
@@ -187,7 +258,7 @@ const rail: SchemaNode = railShell({
       reorderable: true,
       // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
       // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
-      onReorder: { $invoke: 'datasetStore.reorderDatasets', args: [{ $: 'arg.detail' }] },
+      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       /*
         The two ways a space gets into this list, behind one `+`.
 
@@ -227,31 +298,32 @@ const rail: SchemaNode = railShell({
             {
               $if: {
                 condition: { $: "arg.id == 'create'" },
-                then: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                then: { $invoke: 'shell.openCreateSpace' },
               },
             },
             {
               $if: {
                 condition: { $: "arg.id == 'join'" },
-                then: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+                then: { $invoke: 'shell.openJoinSpace' },
               },
             },
+            closeOnPhone,
           ],
         },
       },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+          props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
-              id: { $: 'space.uuid' },
-              // Seeded by uuid, not name: the generated colour is this space's identity, so it
+              id: { $: 'space.id' },
+              // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
+              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
               label: { $: 'space.name' },
               active: { $: 'space.spaceId == navigation.segments[1]' },
-              onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+              onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
               /*
                 Which space the call is in — now that a call outlives leaving its space, that is a
                 question the rail has to be able to answer.
@@ -317,16 +389,16 @@ const rail: SchemaNode = railShell({
                   avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
                   label: { $: 'app.name' },
                   active: { $: "app.id == 'we' ? !appStore.activeAppId : app.id == appStore.activeAppId" },
-                  onClick: {
+                  onClick: andClose({
                     $if: {
                       condition: { $: "app.id == 'we'" },
-                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.closeShellView' }],
+                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.closeView' }],
                       else: [
-                        { $invoke: 'shellStore.closeShellView' },
+                        { $invoke: 'shell.closeView' },
                         { $invoke: 'appStore.activateApp', args: [{ $: 'app.id' }] },
                       ],
                     },
-                  },
+                  }),
                 }),
               ],
             },
@@ -356,7 +428,8 @@ export const sidebar: SchemaNode = {
     then: {
       type: 'Column',
       props: {
-        styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" },
+        id: 'we-sidebar',
+        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
       },
       children: [rail],
     },

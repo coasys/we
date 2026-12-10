@@ -9,8 +9,8 @@ import type { OperationDefinition, OperationParam } from '@we/backend-shared';
   what moved.
 
   What stays with the host: which states the community offers (passed in as `states`), whatever is
-  drawn ahead of a write, a workflow's agreement, a staged suggestion settled before a move, and the
-  space's landmarks, which resolve to the newest by a rule the host reads them with.
+  drawn ahead of a write, a workflow's agreement, and a staged suggestion settled before a move. The
+  space's landmarks resolve to the newest of a name, here as everywhere they are read.
 */
 
 const STATES: OperationParam = {
@@ -166,7 +166,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
 
   makeSpaceBoard: {
     description:
-      'Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.',
+      'The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.',
     params: {
       space: { type: 'string', required: true, description: 'The Space record’s id.' },
       root: { type: 'string', description: 'The space collection’s id, where the space has one.' },
@@ -174,6 +174,20 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
       states: { type: 'list', required: true, description: 'The slugs to make a column for, in order.' },
     },
     steps: [
+      /*
+        The space's board already, if it has one: the newest landmark of the name, as every reader
+        resolves two of one name. Found inside the run, so a second press — or a second member a
+        moment later — opens the board that is there rather than making another.
+      */
+      {
+        find: {
+          as: 'named',
+          entity: 'SpaceLandmark',
+          where: { name: 'board' },
+          order: { createdAt: 'desc' },
+          limit: 1,
+        },
+      },
       {
         call: {
           as: 'made',
@@ -185,6 +199,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
             gathers: { $: 'root ?? space' },
           },
         },
+        when: { $: 'count(named) == 0' },
       },
       {
         create: {
@@ -192,9 +207,10 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
           fields: { name: 'board', node: { $: 'made' } },
           parent: { id: { $: 'space' }, relation: 'landmarks', entity: 'Space' },
         },
+        when: { $: 'count(named) == 0' },
       },
     ],
-    returns: { $: 'made' },
+    returns: { $: 'count(named) > 0 ? first(named).node : made' },
   },
 
   addBoardColumn: {
@@ -410,13 +426,41 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
         link: { entity: 'CollectionBlock', id: { $: 'to' }, relation: 'arranges', target: { $: 'card' } },
         when: { $: '!(card in (ids ?? []))' },
       },
+      /*
+        It leaves the column it was in as a move, not a removal: the place the steps above gave it is
+        kept, and the card is never held by no column, so a drag is not something to confirm.
+      */
       {
-        unlink: { entity: 'CollectionBlock', id: { $: 'from' }, relation: 'arranges', target: { $: 'card' } },
+        unlink: {
+          entity: 'CollectionBlock',
+          id: { $: 'from' },
+          relation: 'arranges',
+          target: { $: 'card' },
+          moveTo: { $: 'to' },
+        },
         when: { $: 'from && from != to' },
       },
       {
         update: { entity: 'TaskBlock', id: { $: 'card' }, fields: { status: { $: 'target.slug' } } },
         when: { $: 'count(task) > 0' },
+      },
+    ],
+  },
+
+  setTaskState: {
+    description:
+      'Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.',
+    params: {
+      task: { type: 'string', required: true, description: 'The task.' },
+      state: { type: 'string', required: true, description: 'The state’s slug.' },
+    },
+    // The queue a board's move of the same card is in, so a state written here and a drag land in order.
+    serial: { $: "'card ' + task" },
+    steps: [
+      { find: { as: 'found', entity: 'TaskBlock', where: { id: { $: 'task' } }, one: true } },
+      {
+        update: { entity: 'TaskBlock', id: { $: 'task' }, fields: { status: { $: 'state' } } },
+        when: { $: 'found.status != state' },
       },
     ],
   },

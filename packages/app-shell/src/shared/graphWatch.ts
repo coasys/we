@@ -5,7 +5,7 @@
  * object here, and the callbacks are the only way out.
  */
 
-import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
+import type { LivePage as Page, LiveQuery } from '@we/query';
 
 /** The part of a live query this needs. */
 export type LiveRead<T> = Pick<LiveQuery<Page<T>>, 'first' | 'subscribe' | 'dispose'>;

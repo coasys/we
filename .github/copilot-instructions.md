@@ -46,7 +46,8 @@ ceiling on what every template above can express. A deployment is described by a
 WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta-ontology.
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (`@we/app-shell`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
-(the ad4m runtime; `@coasys/ad4m` + `ad4m-connect`) that holds perspectives and syncs
+(the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one through
+`ad4m-connect`) that holds perspectives and syncs
 neighbourhoods. Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) expose reactive state to schemas.
 
 AD4M is reached through the **backend contract** rather than directly: `@we/backend-shared` declares
@@ -89,7 +90,6 @@ Glossary (these terms pervade stores, models, and `$query`/`perspective` in sche
 | `packages/` | Everything else: design system, schema system, backend, modules, templates, stores — package map in `packages/AGENTS.md` |
 | `bundles/` | Whole apps as data |
 | `we-seed.json`, `seeds/`, `seed-examples/` | What a deployment includes and how it is arranged |
-| `crates/custody` | The desktop identity custody service (Rust) |
 | `docs/` | Architecture, contributing, getting started, testing, spec; generated reference in `docs/reference/` |
 | `scripts/` | Repository tooling |
 
@@ -161,7 +161,7 @@ commit both together.
 
 ### Authoring templates and themes
 
-- [`packages/schema-system/AGENTS.md`](../packages/schema-system/AGENTS.md) — Schema Structure · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
+- [`packages/schema-system/AGENTS.md`](../packages/schema-system/AGENTS.md) — Schema Structure · View slots: parts of a space another view can take · Shapes the template says once: $defs and $ref · Prop-level Dynamic Logic & Expressions · Block-level Dynamic Structures · Schema System — The Grammar Is Closed
 - [`packages/templates/AGENTS.md`](../packages/templates/AGENTS.md) — Store Usage Patterns · Common Patterns · Routing Structure · Panels · Rules & Best Practices · Schema Validation · Running Schema Validation
 - [`packages/design-system/AGENTS.md`](../packages/design-system/AGENTS.md) — Component Registry · Component Plugin Registries
 - [`packages/design-system/utils/AGENTS.md`](../packages/design-system/utils/AGENTS.md) — Design System Props

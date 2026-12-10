@@ -22,14 +22,10 @@ import '@we/block-solid/styles';
 registerCoreBlocks();
 registerCoreBlockComponents();
 
-// The host says where blocks live and who can be mentioned — once
-<BlockHostProvider dataset={() => currentDataset} mentions={() => members}>
-  {/* Editable composer — onSave receives a ContentDocument: { _type: 'document', blocks, base } */}
-  <BlockComposer
-    editorState={savedState}
-    onReady={(api) => (save = api.save)}
-    onSave={(doc) => spaceStore.updatePost(id, doc)}
-  />
+// The host says where blocks live, who can be mentioned and how a post is written — once
+<BlockHostProvider dataset={() => currentDataset} mentions={() => members} writes={writes}>
+  {/* Editable composer — writes its edit of `post` itself, through the host's `writes` */}
+  <BlockComposer editorState={savedState} post={id} onReady={(api) => (save = api.save)} onSaved={() => close()} />
 
   {/* Read-only renderer — walks the content, instantiates no editor */}
   <BlockRenderer editorState={savedState} />

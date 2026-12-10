@@ -19,6 +19,6 @@ export class TagBlock extends WeNode {
   @Property({ through: 'we://color' })
   color: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 }

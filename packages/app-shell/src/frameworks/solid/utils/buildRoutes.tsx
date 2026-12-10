@@ -14,6 +14,7 @@
  * Stub <Route> components are emitted for keepAlive paths so the router matches
  * them without 404, while the real content lives in the persistent div.
  */
+import { templateSurface } from '@shared/registries/templateBag';
 import type { Stores } from '@shared/stores/storeBag';
 import { componentRegistry } from '@solid/registries/componentRegistry';
 import { Navigate, Route } from '@solidjs/router';
@@ -39,7 +40,13 @@ export const RouteSurface = createContext<unknown>();
 
 /** A route pass's render context: its navigation depth, and the surface where there is one. */
 function routeContext(baseDepth: number): Record<string, unknown> {
-  const surface = useContext(RouteSurface);
+  /*
+    A route's `component` runs in the router's own scope, and the provider above reaches it only
+    where the router's outlet really is under the layout's owner — it is not on every mount. The
+    lent template surface is the same answer there: the surface the whole template measures
+    against, published beside its bag — see `templateBag.ts`.
+  */
+  const surface = useContext(RouteSurface) ?? templateSurface();
   return surface ? { surface, $nav: { baseDepth } } : { $nav: { baseDepth } };
 }
 
@@ -47,7 +54,7 @@ function routeContext(baseDepth: number): Record<string, unknown> {
  * The address's segments, as the bag the routes render against names them.
  *
  * Every caller hands this a template's bag, never the raw stores, and in a bag the address is the
- * navigation profile's: `navigation.segments`. Under `routeStore` it is absent, so reading it there
+ * navigation contract's: `navigation.segments`. Under `routeStore` it is absent, so reading it there
  * threw as soon as a template had a keepAlive route, and the section never drew. A tagged accessor
  * is called; a plain list (a test's fake) is read as it is.
  */

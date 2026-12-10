@@ -2,7 +2,7 @@
  * ShellRouteStore
  *
  * Provides an isolated RouteStore for the shell overlay (profile, settings, schema-tests,
- * landing-page). Uses a <MemoryRouter> so shell navigation never touches the browser URL.
+ * about). Uses a <MemoryRouter> so shell navigation never touches the browser URL.
  *
  * ## Why a separate router at all — a trust boundary, not a convenience
  *
@@ -34,13 +34,8 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
-import {
-  type NavigateFunction,
-  type NavigateOptions,
-  queryString,
-  resolveNavigation,
-  type RouteStore,
-} from './RouteStore';
+import { createRouterState, type NavigateOptions, navigationTarget, queryString } from './routerState';
+import type { RouteStore } from './RouteStore';
 
 /**
  * The shell's store, plus the one setter only the host's router binding may call.
@@ -62,59 +57,25 @@ export type ShellRouteStore = RouteStore & {
  * MemoryRouter.
  */
 export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPort }): ShellRouteStore {
-  const { signal, memo, untrack } = reactivity;
-  const [currentPath, writeCurrentPath] = signal('/');
-  const [search, writeSearch] = signal('');
-  const [navigateFunction, setNavigateFunction] = signal<NavigateFunction | null>(null);
-  /*
-    The router reports its location on every move, path and query apart, so most reports repeat one
-    of them. Compared here rather than left to the signal, because whether an equal write wakes the
-    readers of `segments` and `params` is not something the port promises.
-  */
-  const setCurrentPath = (path: string) => {
-    if (untrack(currentPath) !== path) writeCurrentPath(path);
-  };
-  const setSearch = (next: string) => {
-    if (untrack(search) !== next) writeSearch(next);
-  };
-
-  /** Lend the overlay router's `navigate`, and take it back — see `RouteStore.setNavigateFunction`. */
-  function provideNavigate(navigate: NavigateFunction): () => void {
-    setNavigateFunction(navigate);
-    return () => {
-      if (untrack(navigateFunction) === navigate) setNavigateFunction(null);
-    };
-  }
-  const segments = memo(() => currentPath().split('/').filter(Boolean));
-  const params = memo(() => Object.fromEntries(new URLSearchParams(search())));
-  // As `RouteStore.page`: the path, and the record the page is about.
-  const page = memo(() => {
-    const id = params().id;
-    return id ? `${currentPath()}?${queryString({ id })}` : currentPath();
+  const { untrack } = reactivity;
+  const router = createRouterState(reactivity, {
+    path: '/',
+    params: {},
+    notReady: 'ShellRouteStore: navigate called before router was ready',
   });
-
-  // `number` as well as a path: the router takes a delta for history movement, which is what `back`
-  // needs and what the store's public `navigate` deliberately does not offer.
-  function go(to: string | number, options?: Record<string, unknown>) {
-    const nav = navigateFunction();
-    if (nav) nav(to, options);
-    else console.warn('ShellRouteStore: navigate called before router was ready');
-  }
+  const { currentPath, params, segments, page, go } = router;
+  /** The query the memory router's location carries, as the binding reports it. */
+  const setSearch = (search: string) => router.setParams(Object.fromEntries(new URLSearchParams(search)));
 
   /**
    * As `RouteStore.navigate`: a relative path is resolved, `query` is written for the caller, the
    * rest goes to the router. Against the overlay's own address, whose root is its `/`: resolving
    * against the browser's would put an overlay link under whatever page is behind the overlay.
+   * `fresh` is already how this one works: the overlay remembers no query to put back.
    */
   function navigate(to: string, options?: NavigateOptions) {
-    // `fresh` is already how this one works: the overlay remembers no query to put back.
-    const { query, base, fresh: _fresh, ...routerOptions } = options ?? {};
-    const resolved = resolveNavigation(to, currentPath(), 0, base);
-    const written = query && typeof query === 'object' ? queryString(query) : '';
-    go(
-      written ? `${resolved}${resolved.includes('?') ? '&' : '?'}${written}` : resolved,
-      Object.keys(routerOptions).length ? routerOptions : undefined,
-    );
+    const { path, routerOptions } = navigationTarget(to, options, currentPath(), 0);
+    go(path, routerOptions);
   }
 
   /**
@@ -127,11 +88,11 @@ export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPo
    * nothing worth engineering around.
    */
   function setParam(name: string, value: string | null, options?: { push?: boolean }) {
-    const next = new URLSearchParams(search());
+    const next = new URLSearchParams(untrack(params));
     if (value === null || value === undefined || value === '') next.delete(name);
     else next.set(name, value);
     const query = queryString(next);
-    go(`${currentPath()}${query ? `?${query}` : ''}`, { replace: !options?.push });
+    go(`${untrack(currentPath)}${query ? `?${query}` : ''}`, { replace: !options?.push });
   }
 
   const store: ShellRouteStore = {
@@ -145,8 +106,10 @@ export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPo
     templateSegments: segments,
     params,
     page,
-    setNavigateFunction: provideNavigate,
-    setCurrentPath,
+    setNavigateFunction: router.provideNavigate,
+    setCurrentPath: router.setCurrentPath,
+    // The overlay is not a space, so there is nothing to keep across its navigations.
+    setKeptParams: () => {},
     setSearch,
     navigate,
     setParam,

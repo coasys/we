@@ -282,7 +282,7 @@ describe('checking a starter', () => {
     const withStarters = seedBundlePieces.filter((pieces) => pieces.starters.length);
     expect(withStarters.map((pieces) => pieces.bundleId)).toContain('coasys');
     for (const pieces of withStarters) {
-      const templates = new Set([...(seed.templates ?? []), ...pieces.shells.map((t) => t.id)]);
+      const templates = new Set([...(seed.templates ?? []), ...pieces.spaceTemplates.map((t) => t.id)]);
       for (const starter of pieces.starters) {
         expect(unreferencedIds(starter)).toEqual([]);
         expect(starterProblems(starter, { ...vocabulary, templates, modules: new Set(modules) })).toEqual([]);

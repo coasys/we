@@ -49,13 +49,13 @@ surface; a host's space tier SHOULD grant no more than reading and taking part i
 > probe. Absence says nothing, and matches what an uninstalled module already looks like.
 
 What any host provides, member by member and each with its group, is the
-[capability profiles](../profiles/README.md): seven versioned member lists another host can provide
+[host contracts](../host-contracts/README.md): seven versioned member lists another host can provide
 exactly.
 
 ---
 
 Implemented by: [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(`CAPABILITY_GROUPS`, `SPACE_TIER`, `CHROME_TIER`, `buildTemplateBag`),
+(`CAPABILITY_GROUPS`, `SPACE_TIER`, `APP_TIER`, `PRE_SIGN_IN_TIER`, `BASE_TIER`, `CHROME_TIER`, `buildTemplateBag`),
 [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts).
 Pinned by (the refusals): [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 (every member classified; a member outside the tier is absent from the bag; a space action's target
@@ -137,8 +137,8 @@ undone, or only at cost: a delete, a removal, a trust), in a confirmation the ho
 words, and MUST NOT run the action when the person declines. Declined, the action answers as a
 refused one does: no value, and `onSuccess` does not run.
 
-- The question is written from the request and from the data, never from the template: what is
-  deleted, and what goes with it, counted by the host.
+- The question is written from the request, never from the template: what is deleted, in the
+  host's words.
 - A declared operation is destructive when its effect summary is
   ([Operations: permission and confirmation](../operations/execution.md#permission-and-confirmation)).
 - Being destructive is a flag on a member, across groups, so the confirmation holds whatever the
@@ -156,7 +156,6 @@ Pinned by (the refusals): safety vectors `safety.confirm.declined`, `safety.conf
 `safety.confirm.not-for-ordinary-writes`; [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 ("destructive actions": refused by the host without the template knowing how),
 [`destructiveDialog.test.ts`](../../../packages/app-shell/tests/destructiveDialog.test.ts),
-[`destructiveFacts.test.ts`](../../../packages/app-shell/tests/destructiveFacts.test.ts),
 [`operationSurface.test.ts`](../../../packages/app-shell/tests/operationSurface.test.ts).
 
 ## Elements and URLs
@@ -176,9 +175,17 @@ catalog's `we-iframe`, which owns its sandbox.
 
 - `srcdoc`, on anything;
 - a lower-case `on…` prop holding text, on a native element (an inline script);
-- a URL prop (`href`, `src`, `srcset`, `action`, `formaction`, `poster`, `data`, `background`,
-  `ping`, `cite`, `codebase`, `manifest`, `xlink:href`) whose value starts, after white space, with
-  `javascript:` or `vbscript:` (in any case), or with `data:` and is not an image, audio or video.
+- a URL prop (`href`, `src`, `srcset`, `image`, `action`, `formaction`, `poster`, `data`,
+  `background`, `ping`, `cite`, `codebase`, `manifest`, `xlink:href`) whose value starts, after white
+  space, with `javascript:` or `vbscript:` (in any case), or with `data:` and is not an image, audio
+  or video; and `tracks` when any track's `src` is such a value;
+- on a native element, where a form sends its fields (`action`, `formaction`, `method`,
+  `formmethod`, `enctype`, `formenctype`, `formtarget`), and a field's `form`, which joins it to a
+  form elsewhere on the page.
+
+**A native form never submits.** The host stops its submission, whether or not it names an
+address, and runs the template's own `onSubmit`: submitting sends every field to a URL, the page's
+own included, which is a way out for whatever the template drew into one.
 
 > **Why an allowlist.** An element nobody thought about is one nobody vetted, and HTML keeps growing.
 > A denylist is right only until the next element.
@@ -191,7 +198,8 @@ Implemented by: [`templateElements.ts`](../../../packages/schema-system/shared/s
 Pinned by (the refusals): render vectors `render.safety.native-tags` (`script`, `iframe` and `svg` mount nothing),
 `render.safety.native-tags-more`, `render.safety.javascript-href` (literal and computed),
 `render.safety.url-schemes`, `render.safety.inline-handler-text`, `render.safety.srcdoc`;
-[`templateElements.test.ts`](../../../packages/schema-system/shared/src/templateElements.test.ts).
+[`templateElements.test.ts`](../../../packages/schema-system/shared/src/templateElements.test.ts),
+[`nativeForm.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/nativeForm.test.tsx).
 
 ## Expressions are inert
 

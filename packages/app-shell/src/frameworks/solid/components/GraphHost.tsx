@@ -41,6 +41,7 @@ import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
 import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
 import { chromeBag } from '../../../shared/registries/templateBag';
 import { CANVAS_RECORD_CARD, type CanvasCard, canvasCard } from '../../../shared/shapes/canvasCard';
+import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
@@ -91,7 +92,8 @@ function WorkflowBadges(props: { node: GraphNode }) {
   const workflowStore = useStore('workflowStore');
   const workflows = createMemo(() => {
     const id = parseAddress(props.node.id)?.id;
-    return (id && workflowStore.recordWorkflows()[id]) || [];
+    // The task-state workflow's place is the card's state, which the card says already.
+    return ((id && workflowStore.byRecord()[id]) || []).filter((chip) => chip.workflow !== TASK_WORKFLOW);
   });
   return (
     <Show when={workflows().length}>
@@ -238,10 +240,11 @@ function RecordCard(props: { node: GraphNode }) {
 
 export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const datasetStore = useStore('datasetStore');
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const operations = useStore('operations');
   const sessionStore = useStore('sessionStore');
   const profileStore = useStore('profileStore');
+  const recordStore = useStore('recordStore');
 
   /**
    * The neutral read surface, built the same way the template renderer builds its own.
@@ -250,25 +253,31 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
    * the backend's model statics onto `query`/`findAll` and pairs them with a capability profile, and
    * holds no cache of its own. The one genuinely shared thing it is handed, the ephemeral port, comes
    * from the session store either way.
+   *
+   * The composition's predictions over every read, and over those the canvas's own previews — a look
+   * under the pointer in a picker (`recordStore.previewCardStyle`) — which no other surface draws.
    */
   const bindings = createMemo(() =>
     withPredictedReads(
-      sessionStore.backendPorts()?.dataBindings({
-        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        /*
+      withPredictedReads(
+        sessionStore.backendPorts()?.dataBindings({
+          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+          /*
           What the query adapter resolves a graph read's scope against: `graphEntries`, the graph's
           own list, rather than the dataset's foreign schemas alone. Core first, as the graph has
           always read it; the template renderer orders its own list foreign first, for reasons of its
           own (see TemplateProvider), and the two stay apart until one order is chosen for both.
         */
-        currentDatasetEntities: () => graphEntries(),
-        profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
-        profileFor: profileStore.profileFor,
-        fetchProfile: profileStore.fetchProfile,
-        ephemeral: sessionStore.ephemeralPort,
-      }),
-      operations.predictions,
+          currentDatasetEntities: () => graphEntries(),
+          profiles: profileStore.profiles,
+          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
+          profileFor: profileStore.profileFor,
+          fetchProfile: profileStore.fetchProfile,
+          ephemeral: sessionStore.ephemeralPort,
+        }),
+        operations.predictions,
+      ),
+      recordStore.canvasPreviews,
     ),
   );
 
@@ -478,7 +487,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
      * template cannot see and should not have to restate. Every graph in the app is mounted through
      * this component, so they all get it.
      */
-    obscured: () => shellStore.coveredInset(),
+    obscured: () => layoutStore.coveredInset(),
 
     ...dataHost,
 

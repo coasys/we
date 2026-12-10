@@ -1,7 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { agentByline, cardList, cardShell, emptyState } from '@we/template-kit';
 
-const hasMessageRecord = { $: "find(datasetStore.currentDatasetEntities, { name: 'Message' })" };
+const hasMessageRecord = { $: "find(entities.declared, { name: 'Message', source: 'foreign' })" };
 
 /*
   Two ways this list can be empty, one sentence for both.

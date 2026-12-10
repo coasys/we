@@ -167,7 +167,7 @@ env vars and CI homes: \`docs/testing/e2e.md\`.
 | Kind | Where | Runner · suffix | Run | CI |
 |---|---|---|---|---|
 | **Browser layout** — real Chrome, no executor | \`packages/app-shell/tests/browser/\`; \`3-primitives/src/*.browser.test.ts\` | own runner (\`run.mjs\`); vitest · \`.browser.test.ts\` | \`pnpm e2e browser-layout\`, \`pnpm e2e primitives-browser\` | \`build.yaml\` test job |
-| **Live contract** — one surface against a real executor | \`packages/backend-system/ad4m/tests/live/\`; \`crates/custody/tests/live.rs\` | vitest · \`.live.ts\`; cargo (\`CUSTODY_LIVE=1\`) | \`pnpm e2e backend-live\` (= \`pnpm verify:ad4m\`), \`pnpm e2e custody-live\` | \`ad4m-live.yaml\` \`live\`; custody: by hand |
+| **Live contract** — one surface against a real executor | \`packages/backend-system/ad4m/tests/live/\` | vitest · \`.live.ts\` | \`pnpm e2e backend-live\` (= \`pnpm verify:ad4m\`) | \`ad4m-live.yaml\` \`live\` |
 | **Journey** — the built app, a person's path through it | \`apps/we-web/e2e/\` (steps in \`e2e/steps/\`) | node:test · \`.e2e.mjs\` | \`pnpm e2e calls\`, \`pnpm e2e spaces [--tier stub\\|real] [--only v1,v2]\` | \`ad4m-live.yaml\` \`calls\` and \`spaces\` (stub); real tier: the ad4m nightly |
 
 Every live test runs a fresh **multi-user** executor from the same chooser, as a hosted node does, and
@@ -420,9 +420,12 @@ A need for computation the language lacks is answered on the **code** side of th
   Pure and total: wrong-typed input answers with the empty value of its kind, never a throw. Same
   bar as a component: three real uses, not one. The generated context lists it from the registry, so
   there is no doc to update.
-- **A host source** — a function this deployment registers in
-  \`packages/app-shell/src/shared/sources/index.ts\`, reachable as \`calendarMonth({ … })\`.
-  Catalogued from the registry into the context and known to the validator.
+- **A catalog function** — described in a named, versioned function catalog
+  (\`schema-system/shared/src/catalogs/functions.ts\`) and implemented by this host in
+  \`packages/app-shell/src/shared/sources/index.ts\`, reachable as \`calendarMonth({ … })\`. The
+  context and the validator read the catalog; a template lists the catalog in
+  \`meta.requires.functions\`. A module lends one through \`contributes.functions\`, named with its
+  id first (\`pollsTally\`).
 
 Neither changes the parser, the validator's grammar, the renderer or the LLM's view of the syntax.
 That is the whole reason for the split: the accretion pressure that produced forty operators now
@@ -662,9 +665,11 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 
 ### Reading and registering shapes from \`@we/backend-ad4m\`
 
-The \`PerspectiveProxy\` the app holds comes from the SDK copy bundled inside \`@coasys/ad4m-connect\`,
-not from the \`@coasys/ad4m\` this repo pins. An SDK fix reaches the app only when ad4m-connect
-republishes, so measure performance work against that copy, not the workspace one.
+Where the browser signs in through AD4M Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
+copy bundled inside \`@coasys/ad4m-connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
+reaches that path only when ad4m-connect republishes, so measure performance work there against that
+copy. The desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
+\`@coasys/ad4m\` themselves.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one
 call, one record per registered class (\`name\` is the local name of the target class, sorted by

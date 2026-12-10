@@ -256,8 +256,11 @@ not have (an old `roles`, say) fails `validate:seed` rather than being ignored.
 ### `host`
 
 Optional shell white-labeling: `host.theme` (color/font overrides),
-`host.ui.bootScreen` (a schema node replacing the default boot screen) and `host.ui.app` (the app the
-deployment opens in, `we-app` for WE's own; without it, the first built-in bundle bringing an app).
+`host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
+schema node replacing what stands at a space's address while the space cannot be drawn, placing
+`host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
+space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
+it, the first built-in bundle bringing an app).
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
@@ -275,7 +278,7 @@ template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
 The safety prompts (`consentPrompt`, `consentSecret`, `installPrompt`,
-`destructivePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
+`destructivePrompt`, `leavePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
 are the host asking somebody a question, and a question drawn by anything else
 is worth nothing. See `PROTECTED_SLOTS` in the slot registry.
 
@@ -351,6 +354,22 @@ inside but not the binary somebody installed.
 Give a second deployment its own `ad4m.dataPath` as well: two builds bundle their
 own executors, and two executors at different versions must not write one
 database. `validate:seed` warns when a seed names a product but not a data path.
+
+### `mobile`
+
+What the Android phone app (`apps/we-mobile`) is called and installed as, fixed
+when the app is built.
+
+- `productName` — the name under the icon and on the app's error page. Defaults
+  to `desktop.productName`, else `WE`.
+- `appId` — the whole Android application id, with no runtime appended. Android
+  installs an update only over the same id. Defaults to `io.weco.we`;
+  `desktop.appId` is not used.
+
+A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
+and sync the phone app with the same `WE_SEED`. `we-seed.json` and
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`. The Kotlin
+package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 
 ### `electron`
 

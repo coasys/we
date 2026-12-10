@@ -65,8 +65,9 @@ The conformance suite (`backend-system/conformance`, `workflows.*`) pins the beh
 ## Editing a workflow as lanes
 
 A wiring diagram scales badly for the workflows people write, so a workflow is edited as **lanes**
-(`app-shell/src/shared/workflowLanes.ts`): a main line, branches that leave it at a step and either
-rejoin at a later one or end, a **sequence rule** (`next`, `next-and-back`, `any`) and **exceptions**
+(`app-shell/src/shared/kernels/workflowLanes.ts`, a kernel with recorded vectors): a main line,
+branches that leave it at a step and either rejoin at a later one or end, a **sequence rule**
+(`next`, `next-and-back`, `any`) and **exceptions**
 for any move the rest does not cover.
 
 Nothing about lanes is stored. A definition is written lane by lane, main line first, so the lanes are
@@ -84,14 +85,40 @@ that asks for agreement.
 ## The store
 
 `workflowStore` (`app-shell/src/shared/stores/WorkflowStore.ts`) is a host store, because the
-board, a record's inspector and the Workflows page all call it. Its logic is in three framework-neutral
-files beside `workflowLanes.ts`: `workflowDraft.ts` (every edit to a workflow being written, and the presets) and
+board, a record's inspector and the Workflows page all call it, and templates read it as the
+`workflows` host contract (`docs/spec/host-contracts/`): the list, every running workflow's runs, each
+workflow drawn (`details`), a record's place in each (`byRecord`) and its moves (`history`), with
+`start`, `move` and `withdraw`. It watches every workflow the space has not put away, so which one a
+page shows is the page's own state (`workflows.details[local.flow]`, the kit's `WORKFLOW(name)`), not
+something opened in the store. A workflow being written is not in the store at all: the page holds it
+in one local (`workflowEdit: { draft, saved, refused }`), opens it with `workflowDraftOpen` (from a preset,
+or from `workflowStore.definitions[name]`), changes it one command at a time with `workflowDraftApply` (a
+refused command leaves the draft as it was and says why in `refused`), draws it with `workflowDraftView`
+and asks before leaving while it is `dirty` (`leaveGuard`). Those are the `requirements` function catalog
+(`shared/sources/workflowEdit.ts`), with a vector for every command and every refusal. Saving is
+`workflowStore.saveWorkflow(workflowDefinition(…), isNew)`, which is WE's own, as is deleting, on the
+Workflows page and in the space's settings under Workflows. The store is composed over two parts in
+`stores/workflow/`: `watches.ts`, one watch per workflow however many readers follow it, and
+`taskStateWorkflow.ts`, the space's task states compiled into a workflow, installed by whoever
+administers the space, watched for the board, and moved, agreed with or withdrawn from there. The space
+store builds that one, since it compiles the space's task states and `spaceStore` fronts it
+(`taskFlow`, read as `vocabulary.taskFlow`, and `archivedWorkflows`); the rule moves follow is written by `core.setTaskWorkflowRule`,
+which refuses anybody who does not administer the space. Its logic is in three framework-neutral
+files beside the lanes kernel (`kernels/workflowLanes.ts`): `workflowDraft.ts` (every edit to a workflow
+being written, and the presets) and
 `workflowViews.ts` (steps, requirements and a record's walk, in words). Saving, deleting and archiving are
 for whoever administers the space; anybody may start a workflow on a record, ask for a move and take back
 their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).
 
-The task-state workflow is listed and shown read-only: it is written from the space's task states and
-moved on the board.
+The task-state workflow is listed and shown read-only: it is written from the space's task states. A
+record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what
+the ask came to (`moved`, `waiting`, `not-allowed` …), and `workflows.withdraw` takes back the viewer's
+own ask. For the task-state workflow `move` is the one way a task's state changes where a state asks
+for agreement: the board, Approve, an agent and Keep on a suggestion all call it, and once the move has
+happened it writes the task's `status`; a board chains `ops.core.moveCard` on `moved` to place the card
+where it was dropped. A write of `status`
+straight into a state that asks for agreement is refused by the write check (see
+[boards.md](./boards.md), "When a state asks for agreement").
 
 ## Drawn as a graph
 
@@ -99,7 +126,7 @@ The same definition, as nodes and lines, in two places: the Workflows page's **G
 tree of the open workflow's steps, laid out from the first), and the workshop canvas's **Vocabulary** map,
 whose Workflows bucket opens into one node per workflow and each workflow into its steps and moves (the
 `vocabulary` seed and expander in `@we/graph-expanders`). Neither edits: lanes are where a workflow is
-written. `workflowStore.workflows` carries each workflow's `steps` and `moves` for both.
+written. `workflows.list` carries each workflow's `steps` and `moves` for both.
 
 ## Not built yet
 

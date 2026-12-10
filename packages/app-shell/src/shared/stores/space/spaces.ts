@@ -2,16 +2,25 @@
  * The spaces this agent holds: the list and the sidebar's rows, making a space, sharing one, joining
  * one, and leaving one. Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
- * It holds `mySpaces`, the record of each space the agent has read, which every other part reads:
- * the space on screen is followed live by the navigation part and handed back here (`holdSpace`), and
- * a setting written to a space is published onto the held record (`updateSpaceInCache`), and so is
- * one an operation writes, from the moment it is invoked (see `mySpaces` below).
+ * It holds `mySpaces`, the record of each space the agent has, which every other part reads. The
+ * records are one read across the datasets the agent holds (`readAcross`), each dataset answering
+ * for itself: the space on screen is followed live — the same subscription the navigation part's
+ * read of it is — and every other space is read once, and again when this agent's own write to its
+ * record lands. Either way this agent's operations are drawn on the rows from the moment they are
+ * invoked, by the one mechanism every read draws them with. Somebody else's change to a space not on
+ * screen arrives when that space is next on screen.
  */
-import type { DatasetHandle, DatasetRef, EntityStatic, RecordInstance } from '@we/backend-shared';
-import { isRecordExists, parseServerUrl, trace } from '@we/backend-shared';
+import type {
+  AcrossPartSpec,
+  AcrossResult,
+  DatasetHandle,
+  DatasetRef,
+  EntityStatic,
+  RecordInstance,
+} from '@we/backend-shared';
+import { isRecordExists, parseServerUrl, readAcross, trace } from '@we/backend-shared';
 import { refreshComposition } from '@we/block-shared';
 import {
-  collectionInterpretationDefaults,
   compressImageToFileData,
   type DatasetProxy,
   dataURIToFileData,
@@ -20,10 +29,11 @@ import {
   type IdentityDomain,
   identityIdOf,
   LocationBlock,
+  predictedOnce,
   type PredictedWrite,
-  registerIdentityDomain,
   Space,
 } from '@we/entities';
+import type { LivePage, LiveQuery } from '@we/query';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
 
 import { spaceStarterChoices } from '../../bundles/bundleStarter';
@@ -33,17 +43,21 @@ import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../data
 import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
 import { hostSlot } from '../../hostSlot';
+import { spaceOrder } from '../../kernels/spaceOrder';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
-import { selfDids } from '../../personProfile';
 import { moduleRegistry } from '../../registries/moduleRegistry';
 import { seedBundlePieces } from '../../registries/seedBundles';
 import { getSeed } from '../../seedRegistry';
 import { type SharingPickerOption, sharingPickerOptions } from '../../sharingOptions';
-import { shareListedSpace, writeSpaceLandmark } from '../../spaceLandmarks';
+import { writeSpaceLandmark } from '../../spaceLandmarks';
 import {
+  giveSpaceAddress,
+  isSpaceAwaitingRecord,
   isSpaceSelf,
   type LocationData,
   removeSpaceFromParent,
+  spaceRootIn,
+  spaceRowQuery,
   spaceSelfWhere,
   type SpaceSyncOptions,
   syncSpaceToParent,
@@ -51,8 +65,9 @@ import {
   withSpaceAddress,
 } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
-import { copyText } from '../../utils';
 import type { AppDataset } from '../DatasetStore';
+import { writeStartingPolicy } from '../policy/policy';
+import { writeAdminGrant } from '../policy/roles';
 import type { RouteStore } from '../RouteStore';
 import type { ShapeStore } from '../ShapeStore';
 import type { SpaceStore } from '../SpaceStore';
@@ -69,8 +84,7 @@ import {
   sharedIdOf,
   transportGaveUp,
 } from './joining';
-import { writeAdminGrant, writeStartingPolicy } from './roles';
-import type { ShareTask, SpaceInput, SpaceListEntry } from './types';
+import type { ShareTask, SpaceInput, SpaceInvite, SpaceRow } from './types';
 
 /**
  * Longest edge of a space avatar, in px. The counterpart to `PROFILE_AVATAR_PX` in ProfileStore,
@@ -82,14 +96,8 @@ import type { ShareTask, SpaceInput, SpaceListEntry } from './types';
  */
 export const SPACE_AVATAR_PX = 512;
 
-/** A space's own record, beside the dataset it was read from. */
-type SpaceRow = { ds: AppDataset; space: Space };
-
-/** The columns of a spaces-list row that other jobs answer — see `listRow`. */
-export type SpaceRowDetails = Pick<
-  SpaceListEntry,
-  'canAdminister' | 'modules' | 'views' | 'usesSections' | 'templateOverride' | 'themeOverride'
->;
+/** The columns of a row of the list of spaces that other jobs answer — see `spaceRows`. */
+export type SpaceRowDetails = Pick<SpaceRow, 'canAdminister'>;
 
 /** The pauses an identity create waits through for a space's own record that has not arrived: 3 s in all. */
 const DOMAIN_ARRIVAL_WAITS_MS = [200, 400, 800, 1600];
@@ -118,64 +126,223 @@ export function createSpaceList(deps: SpaceListDeps) {
   /*
     Turning a section on in a new space, for the sections its app brings. The modules part decides
     what a section switch writes, and it reads the spaces this part holds — so it is built after
-    this one and lends the switch back through `provideSectionSwitch`, reached only at a create press.
+    this one and lends the switch back through `provideViewSwitch`, reached only at a create press.
   */
-  const sectionSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
-
-  const [heldSpaces, setMySpaces, updateMySpaces] = updatingSignal<Space[]>(reactivity, []);
+  const viewSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
 
   /*
-    The held records with this agent's operations on them drawn over: what every list of spaces,
-    every settings row and every space-resolved choice (its default template and theme) reads.
-
-    The held records are read once, not followed — only the space on screen is followed live — so a
-    write an operation makes to any other space's record would not show on them until a reload. A
-    pending operation's edits to a space's own record are drawn here from the moment it is invoked,
-    as every live read draws them, and adopted into the held record when its real run returns, which
-    is when the record has taken them. A run that fails is withdrawn and draws nothing, so the row
-    reads what the record holds. A listed space whose picture or words an operation changed is listed
-    again with them, as the store's own writes list it.
+    Going to a space, which the navigation part does — built after this one, so lent back through
+    `provideSpaceFocus`. A join with `focus` uses it: switching the dataset alone leaves an app whose
+    address names the space (Coasys's) drawing the old space's page around the new one.
   */
-  const [predictionTurn, setPredictionTurn] = reactivity.signal(0);
-  const adopted = new Set<string>();
-  const spaceEdits = (writes: readonly PredictedWrite[], id: string) =>
-    writes.filter(
-      (w): w is Extract<PredictedWrite, { kind: 'edit' }> => w.kind === 'edit' && w.entity === 'Space' && w.id === id,
+  const spaceFocus = hostSlot<(datasetId: string) => Promise<void>>();
+
+  /**
+   * Bring a joined space on screen. Where the address already names it — the space gate, which joins
+   * from the space's own address — the dataset is switched and the address kept, with whatever page
+   * and query it carries; anywhere else it is a move into the space, as a sidebar click is.
+   */
+  async function focusJoined(dataset: { id: string; sharedId?: string; sharedUri?: string }): Promise<void> {
+    const segs = routeStore.segments();
+    const addressed = segs[0] === 'space' && Boolean(segs[1]) && datasetAnswersTo(dataset, segs[1]);
+    const go = spaceFocus.get();
+    if (go && !addressed) return go(dataset.id);
+    await datasetStore.switchDataset(dataset.id);
+  }
+
+  /*
+    ── The records ──────────────────────────────────────────────────────────────────────────────
+
+    One part per dataset the agent holds that could be a space — never a system dataset, which holds
+    no Space record and has no schema for one. A part asks for the dataset's own record
+    (`spaceRowQuery`, the one spelling of that question). The space on screen's part is followed
+    live: it is the same pooled subscription as the navigation part's read of it, so it costs
+    nothing more. Every other part is read once, and again when `refresh` fires for it: when this
+    agent's own write to that record lands, and when the record was repaired. Read once or followed,
+    each part is drawn with this agent's operations through the predictions every read draws, so a
+    rename shows on the list from the moment it is invoked, and the read after it lands retires it.
+
+    The parts wait for the first screen (`loadSpaces`), as the sidebar's other reads do, except the
+    space on screen's and the space a boot is about to open (`prepareSpaceAt`), whose record the
+    first screen reads.
+  */
+  const [listingAll, setListingAll] = distinctSignal(reactivity, false);
+  const [opening, setOpening] = reactivity.signal<AppDataset | null>(null);
+  const [answers, setAnswers] = reactivity.signal<AcrossResult<Space>>({ rows: {}, listed: {}, failed: {} });
+
+  /** Who wants a part read again, by its key: the once read's own watch (`predictedOnce`'s trigger). */
+  const refreshers = new Map<string, Set<() => void>>();
+  const refreshTrigger =
+    (key: string) =>
+    (onChange: () => void): (() => void) => {
+      const set = refreshers.get(key) ?? new Set();
+      refreshers.set(key, set);
+      set.add(onChange);
+      return () => void set.delete(onChange);
+    };
+  /** Read one part again, if it is read once; a followed part already has whatever changed. */
+  const refresh = (key: string) => {
+    for (const onChange of [...(refreshers.get(key) ?? [])]) onChange();
+  };
+
+  const across = readAcross<Space>((part): LiveQuery<LivePage<Space>> =>
+    part.live
+      ? Space.query(part.dataset, part.options)
+      : predictedOnce<Space>(part.entity, part.dataset, part.options, refreshTrigger(part.key)),
+  );
+  onCleanup(across.subscribe((snapshot) => snapshot.data && setAnswers(snapshot.data)));
+  onCleanup(() => across.dispose());
+
+  /** The datasets whose records are read, by key, as they were last set. */
+  let partDatasets = new Map<string, AppDataset>();
+  effect(() => {
+    // Nothing is read for a session that has ended, nor before there is a backend to read.
+    if (session.bootState() === 'login' || !session.backendPorts()) {
+      partDatasets = new Map();
+      across.setParts([]);
+      return;
+    }
+    const current = datasetStore.currentDataset();
+    const weSpace = datasetStore.isWeSpace();
+    const system = new Set(datasetStore.systemDatasetUuids());
+    const candidates = [...(listingAll() ? datasetStore.datasets() : []), opening(), current].filter(
+      (ds): ds is AppDataset => Boolean(ds) && !isSystemDataset(ds!.name) && !system.has(ds!.id),
     );
-  const datasetOfSpace = (space: Space) => datasetStore.datasets().find((ds) => isSpaceSelf(space, ds));
-  /** The fields edits write, the later over the earlier. */
-  const fieldsOf = (edits: readonly Extract<PredictedWrite, { kind: 'edit' }>[]): Partial<Space> =>
-    Object.assign({}, ...edits.map((edit) => edit.fields)) as Partial<Space>;
+    const byKey = new Map(candidates.map((ds) => [ds.id, ds]));
+    // A dataset left since the boot named it is not read on its account.
+    if (datasetStore.datasetsLoaded()) {
+      const held = new Set(datasetStore.datasets().map((ds) => ds.id));
+      for (const key of [...byKey.keys()]) if (key !== current?.id && !held.has(key)) byKey.delete(key);
+    }
+    partDatasets = byKey;
+    const parts: AcrossPartSpec[] = [...byKey.values()].map((ds) => ({
+      key: ds.id,
+      dataset: ds.handle,
+      entity: 'Space',
+      options: spaceRowQuery(ds),
+      live: ds.id === current?.id && weSpace,
+    }));
+    untrack(() => across.setParts(parts));
+  });
+
+  /** Whether a dataset's part has answered, with its record or without one, or could not be read. */
+  const answered = (key: string) => Boolean(answers().listed[key] || answers().failed[key] !== undefined);
+
+  /** Resolve once `test` holds, as the parts answer, or the session has ended. */
+  function whenParts(test: () => boolean): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => session.bootState() === 'login' || test();
+      let settled = false;
+      let stop: (() => void) | undefined;
+      const check = () => {
+        if (settled || !untrack(done)) return;
+        settled = true;
+        stop?.();
+        resolve();
+      };
+      stop = across.subscribe(check);
+      if (settled) stop();
+      else check();
+    });
+  }
+
+  /** Resolve once every key `keys()` names has answered. */
+  const whenAnswered = (keys: () => readonly string[]) => whenParts(() => keys().every(answered));
+
+  /**
+   * Resolve once the list holds the record of dataset `id` as that dataset now names itself — after
+   * it was given an address, its part asks for the record by that address — or the part could not
+   * be read, or the dataset is not one the list reads.
+   */
+  const whenListed = (id: string) =>
+    whenParts(() => {
+      const ds = datasetStore.datasets().find((d) => d.id === id);
+      return !ds || !partDatasets.has(id) || Boolean(listedRow(ds)) || answers().failed[id] !== undefined;
+    });
+
+  /** The record a dataset's part last answered with, or undefined before it has, or for none. */
+  const listedRow = (ds: AppDataset): Space | undefined => {
+    const result = answers();
+    return result.listed[ds.id] ? result.rows[ds.id]?.find((space) => isSpaceSelf(space, ds)) : undefined;
+  };
+
+  /** When a record was made, as a number to order by, whichever way the backend stamps it. */
+  const madeAt = (space: Space): number => {
+    const at = space.createdAt;
+    return typeof at === 'number' ? at : Date.parse(String(at)) || Number(at) || 0;
+  };
+
+  /** Each listed part's record, oldest space first. */
+  const mySpaces = memo<Space[]>(() => {
+    const result = answers();
+    return Object.keys(result.rows)
+      .filter((key) => result.listed[key])
+      .map((key) => result.rows[key][0])
+      .filter((space): space is Space => Boolean(space))
+      .sort((a, b) => madeAt(a) - madeAt(b));
+  });
+
+  /*
+    A shared space listed with no record answering to its address. Either it has not synced yet, or
+    it is the creator's own record, which the app stopped before giving the address it was shared
+    at: that one is found by its local id, given the address — crash recovery, not old data — and
+    its part read again. Asked once per dataset handle.
+  */
+  const repaired = new WeakSet<object>();
+  effect(() => {
+    const result = answers();
+    for (const [key, rows] of Object.entries(result.rows)) {
+      const ds = partDatasets.get(key);
+      if (!ds?.sharedId || !result.listed[key] || rows.length || repaired.has(ds.handle as object)) continue;
+      repaired.add(ds.handle as object);
+      void Space.findOne(ds.handle, { where: { uuid: ds.id } })
+        .catch(() => null)
+        .then(async (own) => {
+          if (!own) return;
+          await giveSpaceAddress(ds, own);
+          refresh(key);
+        });
+    }
+  });
+
+  /*
+    This agent's own write to a space's record, once it has landed: the part read once is read again,
+    so the read that carries the write is the one that stops drawing it. A listed space whose words or
+    picture changed is listed again as it now reads.
+  */
+  const landedSeen = new Set<string>();
+  /** The datasets a create press is still making into spaces: listed by the press, if at all. */
+  const making = new Set<string>();
+  const spaceWrites = (writes: readonly PredictedWrite[]) =>
+    writes.filter(
+      (w): w is Extract<PredictedWrite, { kind: 'edit' | 'create' }> =>
+        (w.kind === 'edit' || w.kind === 'create') && w.entity === 'Space',
+    );
   onCleanup(
     deps.operations.predictions.onChange(() => {
-      setPredictionTurn(untrack(predictionTurn) + 1);
-      for (const space of untrack(heldSpaces)) {
-        const ds = untrack(() => datasetOfSpace(space));
-        if (!ds) continue;
+      const present = new Set<string>();
+      for (const [key, ds] of partDatasets) {
         for (const prediction of deps.operations.predictions.for(ds.handle)) {
-          if (!prediction.landed || adopted.has(prediction.invocationId)) continue;
-          const edits = spaceEdits(prediction.writes, space.id);
-          if (!edits.length) continue;
-          adopted.add(prediction.invocationId);
-          const fields = fieldsOf(edits);
-          updateMySpaces((prev) => prev.map((s) => (s.id === space.id ? withFields(s, fields) : s)));
-          if (space.discovery === 'listed') void listAgain(withFields(space, fields));
+          present.add(prediction.invocationId);
+          if (!prediction.landed || landedSeen.has(prediction.invocationId)) continue;
+          const written = spaceWrites(prediction.writes);
+          if (!written.length) continue;
+          landedSeen.add(prediction.invocationId);
+          refresh(key);
+          /*
+            A change to a listed space is listed again; a space just made, or being shared, is listed
+            by its maker, once it has the address it is listed under.
+          */
+          const edits = written.filter((w) => w.kind === 'edit');
+          if (!edits.length || making.has(key) || untrack(shares)[key]) continue;
+          const space = untrack(() => listedRow(ds));
+          const fields = Object.assign({}, ...edits.map((w) => w.fields)) as Partial<Space>;
+          if (space && (fields.discovery ?? space.discovery) === 'listed') void listAgain(withFields(space, fields));
         }
       }
+      for (const id of [...landedSeen]) if (!present.has(id)) landedSeen.delete(id);
     }),
   );
-  const mySpaces = memo<Space[]>(() => {
-    predictionTurn();
-    return heldSpaces().map((space) => {
-      const ds = datasetOfSpace(space);
-      if (!ds) return space;
-      const pending = deps.operations.predictions
-        .for(ds.handle)
-        .filter((prediction) => !prediction.landed)
-        .flatMap((prediction) => spaceEdits(prediction.writes, space.id));
-      return pending.length ? withFields(space, fieldsOf(pending)) : space;
-    });
-  });
 
   /** Put a listed space in global discovery again as it now reads. */
   async function listAgain(space: Space): Promise<void> {
@@ -186,12 +353,6 @@ export function createSpaceList(deps: SpaceListDeps) {
       console.error('SpaceStore: listing the space again failed', err),
     );
   }
-  /**
-   * Every space the agent holds has been asked for its record this session — `loadSpaces` has
-   * answered. Until then a dataset without a record in `mySpaces` is not yet known to be from another
-   * app: see `SpaceListEntry.loading`.
-   */
-  const [spacesListed, setSpacesListed] = distinctSignal(reactivity, false);
 
   /** What a space made now can start with, the default first. See `bundleStarter.ts`. */
   const starterChoiceList = memo(() =>
@@ -225,8 +386,8 @@ export function createSpaceList(deps: SpaceListDeps) {
         pieces.recordTypes.length ? shapeStore.addRecordTypes(pieces.bundleId, pieces.recordTypes, spaceId) : [],
       installWorkflows: () => installBundleWorkflows(session.backendPorts()?.workflows, handle, pieces.workflows),
       finish: async () => {
-        for (const section of pieces.sections)
-          await sectionSwitch.need('SpaceStore: the section switch (provideSectionSwitch)')(section.id, spaceId);
+        for (const view of pieces.views)
+          await viewSwitch.need('SpaceStore: the view switch (provideViewSwitch)')(view.id, spaceId);
       },
     });
     if (problems.length) {
@@ -237,7 +398,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   const [creatingSpace, setCreatingSpace] = distinctSignal(reactivity, false);
   /**
    * Spaces being shared, or whose share failed, by dataset id — with what the share was asked for,
-   * so a retry asks the same. A space leaves the map once it is shared. See `SpaceListEntry.sharing`.
+   * so a retry asks the same. A space leaves the map once it is shared. See `SpaceInvite.sharing`.
    */
   const [shares, , updateShares] = updatingSignal<
     Record<string, { state: 'sharing' | 'failed'; error: string; task: ShareTask }>
@@ -265,10 +426,9 @@ export function createSpaceList(deps: SpaceListDeps) {
   // time and can only ever agree or be wrong. `url` is also the fact every backend has, however
   // it implements sharing (a synced dataset, a published branch, an `is_public` row).
   const personalSpaces = memo(() => mySpaces().filter((s) => !s.url));
-  const sharedSpaces = memo(() => mySpaces().filter((s) => !!s.url));
 
   /**
-   * The link that reaches a space from outside — see {@link SpaceListEntry.shareLink}.
+   * The link that reaches a space from outside — see {@link SpaceInvite.shareLink}.
    *
    * Built from the dataset's own `sharedId`/`sharedUri` rather than from `Space.url`, so it is right
    * for a joined-but-foreign dataset too, and needs no Space record to exist.
@@ -301,37 +461,74 @@ export function createSpaceList(deps: SpaceListDeps) {
   };
 
   /**
-   * One row of the spaces list — see `SpaceListEntry`. The list itself is composed where every job's
-   * column is to hand (`details`): who administers the space, what it runs and shows, and this agent's
-   * own choices about it come from the parts composed after this one.
-   *
-   * A row per joined dataset the agent can act on, in `orderedDatasets`' order, which already applies
-   * the user's sidebar order and drops the system datasets — those belong in the advanced section,
-   * where the subject is datasets rather than spaces.
+   * The rows of the person's list of spaces — see `SpaceRow` — in the space order kernel's order:
+   * the person's stored order, the system datasets and the marketplace left out, and the
+   * deployment's global space first while it is not joined. The list itself is composed where every
+   * job's column is to hand (`details`): who administers the space, what it runs and shows, and this
+   * agent's own choices about it come from the parts composed after this one.
    */
-  function listRow(ds: AppDataset, details: (space: Space | undefined) => SpaceRowDetails): SpaceListEntry {
-    const space = mySpaces().find((s) => isSpaceSelf(s, ds));
-    return {
-      id: ds.id,
-      recordId: space?.id ?? '',
-      // A foreign dataset has no Space record to name it, so the dataset's own name stands in.
-      name: space?.name || ds.name,
-      description: space?.description ?? '',
-      avatar: space?.avatar ?? '',
-      kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
-      isWeSpace: Boolean(space),
-      loading: !space && !spacesListed(),
-      ...details(space),
-      discovery: space?.discovery ?? 'hidden',
-      location: (space?.location as SpaceListEntry['location']) ?? null,
-      defaultTemplateId: space?.defaultTemplateId ?? '',
-      defaultThemeId: space?.defaultThemeId ?? '',
-      shareLink: shareLinkFor(ds),
-      guestLink: guestLinkFor(ds),
-      sharing: shares()[ds.id]?.state ?? '',
-      shareError: shares()[ds.id]?.error ?? '',
-    };
+  function spaceRows(details: (dsId: string, space: Space | undefined) => SpaceRowDetails): SpaceRow[] {
+    const held = datasetStore.datasets();
+    const byId = new Map(held.map((ds) => [ds.id, ds]));
+    const rows = spaceOrder({
+      datasets: held.map((ds) => ({ id: ds.id, sharedId: ds.sharedId, system: isSystemDataset(ds.name) })),
+      order: datasetStore.agentSettings()?.datasetOrder,
+      globalSpace: datasetStore.globalSpaceId() ?? '',
+      marketplace: datasetStore.marketplaceId() ?? '',
+    });
+    return rows.map(({ id, spaceId, joinable }) => {
+      const ds = byId.get(id);
+      if (joinable || !ds)
+        return {
+          id,
+          spaceId,
+          recordId: '',
+          // The host's name for its global space until joining it reads the space's own record.
+          name: 'WE Discovery',
+          description: '',
+          avatar: '',
+          kind: 'joinable',
+          loading: false,
+          ...details(id, undefined),
+          discovery: 'hidden',
+          location: null,
+          defaultTemplateId: '',
+          defaultThemeId: '',
+        };
+      const space = mySpaces().find((s) => isSpaceSelf(s, ds));
+      return {
+        id,
+        spaceId,
+        recordId: space?.id ?? '',
+        // A foreign dataset has no Space record to name it, so the dataset's own name stands in.
+        name: space?.name || ds.name,
+        description: space?.description ?? '',
+        avatar: typeof space?.avatar === 'string' ? space.avatar : '',
+        kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
+        loading: !space && !answered(ds.id),
+        ...details(id, space),
+        discovery: space?.discovery ?? 'hidden',
+        location: (space?.location as SpaceRow['location']) ?? null,
+        defaultTemplateId: space?.defaultTemplateId ?? '',
+        defaultThemeId: space?.defaultThemeId ?? '',
+      };
+    });
   }
+
+  /** How each joined space is reached from outside, and how sharing it is going, by dataset id. */
+  const spaceInvites = memo<Record<string, SpaceInvite>>(() =>
+    Object.fromEntries(
+      datasetStore.orderedDatasets().map((ds) => [
+        ds.id,
+        {
+          shareLink: shareLinkFor(ds),
+          guestLink: guestLinkFor(ds),
+          sharing: shares()[ds.id]?.state ?? '',
+          shareError: shares()[ds.id]?.error ?? '',
+        },
+      ]),
+    ),
+  );
 
   /**
    * Modules that asked to hear about a removal — see `ModuleDatasetAccess.onRemoved`.
@@ -340,13 +537,12 @@ export function createSpaceList(deps: SpaceListDeps) {
    */
   const datasetRemovalListeners = new Set<(uuid: string) => void>();
 
-  // A dataset removed from any client takes its Space entry with it — and anything a module is
-  // holding on its behalf. A call in a space that has just been deleted keeps its camera open and
-  // its presence lease heartbeating into a dataset that no longer exists, and only the module
-  // can end that.
+  // A dataset removed from any client takes its Space entry with it — its part goes with the dataset
+  // list — and anything a module is holding on its behalf. A call in a space that has just been
+  // deleted keeps its camera open and its presence lease heartbeating into a dataset that no longer
+  // exists, and only the module can end that.
   onCleanup(
     datasetStore.onDatasetRemoved((uuid) => {
-      updateMySpaces((prev) => prev.filter((s) => s.uuid !== uuid));
       // Copied first: a module is allowed to forget itself in response, and mutating the set
       // mid-iteration would skip whichever listener came next.
       for (const listener of [...datasetRemovalListeners]) {
@@ -360,158 +556,42 @@ export function createSpaceList(deps: SpaceListDeps) {
     }),
   );
 
-  /*
-    Counted up each time the agent locks. `loadSpaces` runs after the app appears, so its reads can
-    still be out when somebody locks and signs in again; what they find belongs to the session that
-    started them, and the count is how `loadSpaces` knows that session has ended.
-  */
-  let sessionsEnded = 0;
-
-  // Locking the agent clears the loaded spaces along with the session.
+  // Locking the agent ends the session's reads: the parts go, and the list waits for the next first screen.
   effect(() => {
     if (session.bootState() !== 'login') return;
-    sessionsEnded++;
     batch(() => {
-      setMySpaces([]);
-      setSpacesListed(false);
+      setListingAll(false);
+      setOpening(null);
     });
   });
 
-  /*
-    The sidebar's rows: every dataset the agent holds in the sidebar's order, named and pictured by
-    its space record where there is one and by the dataset where there is not — with a row for
-    joining the deployment's global space while it is configured and not joined yet, and never the
-    marketplace.
-  */
-  const orderedSidebarItems = memo(() => {
-    // For joined spaces, s.uuid is the creator's local UUID, which never matches the joiner's
-    // dataset id. Space.url stores only the bare shared id, never the backend's own URI for it,
-    // so it is compared with the dataset's `sharedId`.
-    const spaceByUuid = new Map(mySpaces().map((s) => [s.uuid, s]));
-    const spaceByUrl = new Map(
-      mySpaces()
-        .filter((s) => s.url)
-        .map((s) => [s.url!, s]),
-    );
-    const items: { uuid: string; name: string; avatar?: string; spaceId: string; isGlobalPreJoin?: boolean }[] =
-      datasetStore.orderedDatasets().map((d) => {
-        const s = (d.sharedId ? spaceByUrl.get(d.sharedId) : undefined) ?? spaceByUuid.get(d.id);
-        return {
-          uuid: d.id,
-          name: s?.name ?? d.name,
-          avatar: typeof s?.avatar === 'string' ? s.avatar : undefined,
-          spaceId: d.sharedId ?? d.id,
-        };
-      });
-
-    const globalId = datasetStore.globalSpaceId();
-    const alreadyJoined = globalId ? items.some((item) => item.spaceId === globalId) : true;
-    if (globalId && !alreadyJoined) {
-      items.unshift({ uuid: 'global-pre-join', name: 'WE Discovery', spaceId: globalId, isGlobalPreJoin: true });
-    }
-
-    const mktId = datasetStore.marketplaceId();
-
-    return mktId ? items.filter((item) => item.spaceId !== mktId) : items;
-  });
-
   /**
-   * Load the Space model from every dataset the agent holds — the sidebar's and the spaces list's
-   * names and pictures.
+   * Read the Space record of every dataset the agent holds — the sidebar's and the spaces list's
+   * names and pictures — from now on, as the dataset list changes. Resolves once each has answered.
    *
-   * From the published dataset list as it is when this runs. A boot calls this once the first screen
-   * is up, seconds after the list was read, so a space that arrived in between is read too. It
-   * merges into what is held rather than replacing it, and a space already held — the space on
-   * screen, read as the boot opened it — is not read again.
-   *
-   * The sharing options start beside the reads: they are one call that does not depend on them.
-   * Whatever happens to the reads, the rows stop saying they are loading.
+   * A boot calls this once the first screen is up. The space on screen, read as the boot opened it,
+   * is already a part and is not read again. The sharing options start beside the reads: they are one
+   * call that does not depend on them.
    */
   async function loadSpaces(): Promise<void> {
-    const started = sessionsEnded;
     void loadSharingOptions();
-    try {
-      // A space already held is skipped: its row came from a newer read — the space on screen, read
-      // as the boot opened it and followed live since, or one made or joined a moment ago.
-      const held = untrack(mySpaces);
-      const read = await readSpaceRows(
-        datasetStore.datasets().filter((ds) => !held.some((space) => isSpaceSelf(space, ds))),
-      );
-      // Locked while the reads were out: what they found belongs to a session that has ended.
-      if (started !== sessionsEnded) return;
-      // A space can have been left while the reads were out.
-      holdSpaceRows(read, datasetStore.datasetsLoaded() ? datasetStore.datasets() : undefined);
-    } catch (error) {
-      console.error('SpaceStore: loadSpaces error', error);
-    } finally {
-      if (started === sessionsEnded) setSpacesListed(true);
-    }
+    setListingAll(true);
+    await whenAnswered(() => [...partDatasets.keys()]);
   }
 
   /**
-   * Each candidate's own Space record, as the spaces list reads it.
-   *
-   * System datasets hold no Space record — the root and the sandbox have no Space schema at all, so
-   * `Space.findOne` on them is an error — and none is a space, so they are never asked. Any other
-   * joined dataset without the Space schema installed (another app's community) would throw the
-   * same error. Since these run in a Promise.all, one rejection would otherwise abort
-   * the whole batch and hide every real space's data (including avatars) until each is visited
-   * individually. Caught per dataset so one bad dataset can't poison the rest.
+   * What opening the space at this address needs, for a boot about to open it: its templates, and
+   * its record as a part of the list ahead of the others, which the first screen draws from — its
+   * name, its template, its collection. Resolves once that part has answered.
    */
-  async function readSpaceRows(candidates: readonly AppDataset[]): Promise<SpaceRow[]> {
-    const rows = await Promise.all(
-      candidates
-        .filter((ds) => !isSystemDataset(ds.name))
-        .map((ds) => {
-          const find = (where: ReturnType<typeof spaceSelfWhere>) =>
-            Space.findOne(ds.handle, { where, include: { location: true } }).catch(() => null);
-          /*
-            A shared space whose record has no address is found by its local id, which only the
-            creator's dataset can answer, and is given the address (`withSpaceAddress`): the app
-            stopped between publishing it and writing it there.
-          */
-          const row = find(spaceSelfWhere(ds)).then(async (space) => {
-            if (space || !ds.sharedId) return space;
-            const own = await find({ uuid: ds.id });
-            return own ? withSpaceAddress(ds, own) : null;
-          });
-          // Each row as it lands, not when the slowest space has answered: a space opened in the
-          // meantime takes its collection from this read rather than reading its record again.
-          shareListedSpace(ds.handle, row);
-          return row.then((space) => (space ? { ds, space } : null));
-        }),
-    );
-    return rows.filter((row): row is SpaceRow => !!row);
-  }
-
-  /**
-   * Put rows just read into `mySpaces` beside what is already held, oldest space first.
-   *
-   * Merged, never replaced: the list is read after the app has appeared, by which time the space on
-   * screen, a space joined from a guest link, or one made a moment ago may already be held — and
-   * each of those is newer than this read, so it wins. With `present`, a row whose dataset has gone
-   * since the read started is dropped rather than brought back.
-   */
-  function holdSpaceRows(read: readonly SpaceRow[], present?: readonly AppDataset[]): void {
-    updateMySpaces((prev) => {
-      const fresh = read
-        .filter(({ ds }) => !present || present.some((d) => d.id === ds.id))
-        .filter(({ ds }) => !prev.some((space) => isSpaceSelf(space, ds)))
-        .map(({ space }) => space);
-      if (!fresh.length) return prev;
-      return [...prev, ...fresh].sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
-    });
-  }
-
   async function prepareSpaceAt(path: string, datasets: readonly AppDataset[]): Promise<void> {
     const [first, segment] = path.split(/[?#]/)[0].split('/').filter(Boolean);
     if (first !== 'space' || !segment) return;
     const ds = datasets.find((d) => datasetAddressedBy(d, segment));
-    if (!ds) return;
+    if (!ds || isSystemDataset(ds.name)) return;
     void templateStore.preloadSpaceTemplates(ds).catch(() => {});
-    // Its record too: the template it shows is named there, and its collection — what the Feed
-    // reads — is taken from this read rather than read again. The other spaces wait for the list.
-    holdSpaceRows(await readSpaceRows([ds]));
+    setOpening(ds);
+    await whenAnswered(() => [ds.id]);
   }
 
   const [sharingOptions, setSharingOptions] = reactivity.signal<SharingPickerOption[]>([]);
@@ -540,7 +620,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     written first, reaches every member, and never changes, where the dataset's shared id appears
     only once it is shared: vocabulary seeded before sharing would otherwise take other ids than the
     same slug made after. Noted as a space's record is made, so what is written right after it,
-    before the dataset is tracked, finds it; otherwise found from the record held or read.
+    before the dataset is tracked, finds it; otherwise found from the record held or read. Returned
+    as `identityDomain`, and registered by the composition (`wireHost`).
   */
   const domains = new Map<string, string>();
 
@@ -561,22 +642,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     return space.id;
   }
 
-  /*
-    Whether a dataset with no space record is a space all the same, whose record has not arrived:
-    it holds WE's schema, or none at all yet (just joined, nothing synced, and WE makes it a space
-    once it has). Another app's community holds its own schema and names nothing. A check that
-    fails says yes, so a doubt is a refusal rather than an id that names the wrong record.
-  */
-  async function isSpaceAwaitingRecord(ds: AppDataset): Promise<boolean> {
-    const schemas = session.backendPorts()?.schemas;
-    if (!schemas) return false;
-    try {
-      return (await schemas.hasCoreSchema(ds.handle)) || !(await schemas.hasAnySchema(ds.handle));
-    } catch {
-      return true;
-    }
-  }
-
   async function identityDomain(handle: unknown): Promise<IdentityDomain> {
     const known = [
       ...untrack(datasetStore.datasets),
@@ -592,81 +657,61 @@ export function createSpaceList(deps: SpaceListDeps) {
     if (!ds || isSystemDataset(ds.name) || untrack(datasetStore.systemDatasetUuids).includes(ds.id)) return null;
     const found = await spaceRecordId(ds);
     if (found) return found;
-    if (!(await isSpaceAwaitingRecord(ds))) return null;
+    if (!(await isSpaceAwaitingRecord(session.backendPorts()?.schemas, ds.handle))) return null;
     /*
       A member who joined before the space's record synced. Its record usually lands within moments,
       so the create waits for it, briefly; past that it is refused as arriving rather than derived
       without the domain, which would name another record than every other member's "done".
     */
     for (const ms of DOMAIN_ARRIVAL_WAITS_MS) {
-      await new Promise((resolve) => setTimeout(resolve, ms));
+      await new Promise((resolve) => platform.timers.setTimeout(() => resolve(undefined), ms));
       const arrived = await spaceRecordId(ds);
       if (arrived) return arrived;
     }
     return { arriving: true };
   }
-  registerIdentityDomain(identityDomain);
-  onCleanup(() => registerIdentityDomain(null));
 
-  async function addSpaceToDataset(
+  /**
+   * A new space's own record, its place and its collection — `core.createSpace`, one transaction, so
+   * no space is ever without the collection everything top-level in it hangs off (`Space.root`, read
+   * by anything that finds a space's collection, never "the first collection of this kind", which is
+   * how a second one would split the space's content). Made with the space's interpretation defaults
+   * like any new collection, unless the starter says otherwise about the messages typed outside calls
+   * (`input`).
+   *
+   * Read back, so the callers go on with the record as it is stored — its collection included, which
+   * the starter's records are put in. The list reads it for itself once the dataset is tracked.
+   */
+  async function createSpaceRecord(
     dataset: DatasetProxy,
     space: SpaceInput,
-    location?: Partial<LocationBlock>,
+    location: Partial<LocationBlock> | undefined,
+    starter: SpaceStarter | undefined,
   ): Promise<Space> {
-    const spaceRecord = await Space.create(dataset, space);
+    const made = await runCore<{ space: string; root: string }>(
+      'createSpace',
+      {
+        fields: space,
+        ...(location ? { location } : {}),
+        ...(starter?.input !== undefined ? { input: starter.input } : {}),
+      },
+      dataset,
+    );
     // `uuid` is the local id of the dataset being made a space, at both callers.
-    if (space.uuid) domains.set(space.uuid, spaceRecord.id);
-    if (location) {
-      const locationRecord = await LocationBlock.create(dataset, location);
-      await spaceRecord.setLocation(locationRecord);
-    }
-    /*
-      Read back, with the one relation this record's readers read.
-
-      A create answers with the row it wrote and none of its relations (see `NewRecord`) — and the
-      location is linked *after* the create, so what the create returned could not carry one even in
-      principle. Both callers put the result straight into `mySpaces`, and `spaceList` reads
-      `space.location` off those rows: a space made with a place on it showed none until the next
-      launch, because nothing re-reads `mySpaces` after boot.
-
-      `loadSpaces` asks for exactly this include, which is the other half of the same answer — the
-      two paths into `mySpaces` now agree about what a row carries.
-    */
-    const readBack = await Space.findOne(dataset, { where: { id: spaceRecord.id }, include: { location: true } });
-    // Nothing to do if the read-back fails after a create that did not: the space exists, so it
-    // answers with what the create returned — a location that appears on the next launch — rather
-    // than failing a space that was written.
-    return readBack ?? (spaceRecord as Space);
+    if (space.uuid) domains.set(space.uuid, made.space);
+    const readBack = await Space.findOne(dataset, { where: { id: made.space }, include: { location: true } });
+    // The space exists whatever the read-back says: it answers with what was written.
+    return readBack ?? (Object.assign({ id: made.space, root: made.root }, space) as unknown as Space);
   }
 
   /**
-   * The structure every space has, and then what the starter adds to it.
-   *
-   * The **space collection** first: the one collection everything top-level in the space hangs off
-   * (`Space.root`). The host makes it in every space, whatever the starter says, because where
-   * top-level content lives is not an opinion — and it is made here, at the create press, so there is
-   * exactly one. Anything that finds a space's collection reads `Space.root`, never "the first
-   * collection of this kind", which is how a second one would split the space's content.
-   *
-   * Then the starter's records, each contained by the collection unless it names another, and a
-   * `SpaceLandmark` per landmark. A starter record that fails is reported and skipped: everything above has
-   * been written, and the person's space exists.
+   * What the starter adds to a new space's structure: its records, each contained by the space's
+   * collection unless it names another, and a `SpaceLandmark` per landmark. A starter record that
+   * fails is reported and skipped: the space and its collection are written, and the person's space
+   * exists.
    */
   async function writeSpaceStructure(dataset: DatasetProxy, space: Space, starter?: SpaceStarter): Promise<void> {
-    /*
-      Made with the space's interpretation defaults like any new collection, unless the starter says
-      otherwise about the messages typed outside calls (`input`).
-    */
-    const defaults = collectionInterpretationDefaults(space);
-    const rootId = await runCore<string>(
-      'makeSpaceCollection',
-      { space: space.id, ...defaults, ...(starter?.input !== undefined && { autoExtract: starter.input }) },
-      dataset,
-    );
-    // The record in hand goes into the spaces list as it is, and the list is where a space's
-    // collection is read from on the way in — so it carries what was just written.
-    Object.assign(space, { root: rootId });
-
+    const rootId = typeof space.root === 'string' ? space.root : (space.root?.id ?? '');
     const target = {
       rootId,
       spaceId: space.id,
@@ -723,6 +768,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return undefined;
     setCreatingSpace(true);
+    let made: string | undefined;
 
     try {
       // Before anything exists, like the server check: a choice that is no longer offered is refused
@@ -737,6 +783,8 @@ export function createSpaceList(deps: SpaceListDeps) {
 
       // Create the dataset
       const spaceRef = await lifecycle.create(name);
+      made = spaceRef.id;
+      making.add(made);
       const spaceHandle = spaceRef.handle;
       if (access === 'shared' && !lifecycle.publish) throw new Error('This backend cannot publish shared datasets.');
 
@@ -771,11 +819,11 @@ export function createSpaceList(deps: SpaceListDeps) {
       const locationData = location ?? undefined;
 
       // Write to own dataset
-      const spaceRecord = await addSpaceToDataset(spaceHandle, spaceData, locationData);
+      const spaceRecord = await createSpaceRecord(spaceHandle, spaceData, locationData, starter);
       trace('space', 'created', { id: spaceRecord.id });
 
       /*
-        The space collection, and then the starter: the like reaction, the canvas, the landmarks.
+        Then the starter: the like reaction, the canvas, the landmarks.
 
         What a new space begins with belongs to the starter, where a deployment that wants different
         defaults can say so without editing this file.
@@ -796,9 +844,17 @@ export function createSpaceList(deps: SpaceListDeps) {
       );
 
       // Track locally so the sidebar updates with the action rather than with the backend's
-      // change event (which may lag, or on web may not fire at all).
+      // change event (which may lag, or on web may not fire at all). Tracked, the dataset is a part
+      // of the list, which reads the record `core.createSpace` wrote.
       await datasetStore.trackDataset(spaceRef);
-      updateMySpaces((prev) => [...prev, spaceRecord]);
+      /*
+        The create resolves with the space on the list, so what follows it (opening the space,
+        `mySpaces`, the row's kind) reads the record rather than a dataset with no space in it. The
+        dataset's part may have opened, and read nothing, before the record was written — the
+        backend's added event often lands first — so it is read again, as a share's is.
+      */
+      refresh(spaceRef.id);
+      await whenListed(spaceRef.id);
       // Before sharing, so a member who joins finds the app's record types already there.
       if (choice.bundleId) await setUpNewSpaceForApp(choice.bundleId, spaceRef.id, spaceHandle);
 
@@ -807,7 +863,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       const listing = discovery === 'listed' ? { locationData, avatarData, coverImageData } : undefined;
       if (access === 'shared') {
         // The person waits for the local space only. Sharing talks to the network, and the
-        // listing needs the address sharing mints, so both follow, reported on `spaceList`.
+        // listing needs the address sharing mints, so both follow, reported on `spaceInvites`.
         void share(spaceRecord, { sharing, server, listing });
       } else if (listing) {
         await listInGlobal(spaceRecord, listing);
@@ -821,6 +877,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       // the user had typed, and navigated to a space that does not exist.
       throw error;
     } finally {
+      if (made) making.delete(made);
       setCreatingSpace(false);
     }
   }
@@ -838,7 +895,7 @@ export function createSpaceList(deps: SpaceListDeps) {
    * Shares a local space: publishes it, then records the address it was published at, then lists
    * it if it is listed — in that order, because the record and the listing carry the address.
    *
-   * A failure leaves the space as it was, local and usable, with the error on `spaceList` and a
+   * A failure leaves the space as it was, local and usable, with the error on `spaceInvites` and a
    * toast offering to try again.
    */
   async function share(space: Space, task: ShareTask): Promise<void> {
@@ -853,10 +910,13 @@ export function createSpaceList(deps: SpaceListDeps) {
         (await lifecycle.publish(uuid, { sharing: task.sharing, server: task.server })).sharedId;
       const ds = datasetStore.datasets().find((d) => d.id === uuid);
       if (ds) await Space.update(ds.handle, space.id, { url: sharedId });
+      refresh(uuid);
       // Read after the publish rather than patching a ref: a ref taken before it carries no shared
       // address, and the transport for presence and calls is opened from the handle of one that does.
       const ref = await lifecycle.get(uuid);
       if (ref) await datasetStore.trackDataset(ref);
+      // Shown as shared once the list reads the record by its address: never as somebody else's.
+      await whenListed(uuid);
       /*
         The address on screen, where it names this space by its local id: by the one that travels.
         The space was opened before it had a shared address, so the URL was built from the local
@@ -871,9 +931,9 @@ export function createSpaceList(deps: SpaceListDeps) {
           .join('');
         routeStore.navigate(`/space/${sharedId}${rest}${platform.location().search}`, { replace: true });
       }
-      // Only now does the space show as shared: before this, a failure leaves it retryable.
+      // Only now does the space show as shared: before this, a failure leaves it retryable. Tracked
+      // with its shared id, its part asks for the record by that address, which reads it afresh.
       const shared = withFields(space, { url: sharedId });
-      updateMySpaces((prev) => prev.map((s) => (s.uuid === uuid ? shared : s)));
       updateShares(({ [uuid]: _done, ...rest }) => rest);
       if (shared.discovery === 'listed') await listInGlobal(shared, task.listing);
     } catch (error) {
@@ -889,7 +949,8 @@ export function createSpaceList(deps: SpaceListDeps) {
 
   async function shareSpace(uuid: string): Promise<void> {
     const space = mySpaces().find((s) => s.uuid === uuid);
-    if (space && !space.url) await share(space, shares()[uuid]?.task ?? {});
+    // A share that failed after the record took its address is finished by trying again.
+    if (space && (!space.url || shares()[uuid]?.state === 'failed')) await share(space, shares()[uuid]?.task ?? {});
   }
 
   /**
@@ -935,13 +996,9 @@ export function createSpaceList(deps: SpaceListDeps) {
       ...(avatarData && { avatar: avatarData }),
     };
 
-    const spaceRecord = await addSpaceToDataset(ds.handle, spaceData);
+    const spaceRecord = await createSpaceRecord(ds.handle, spaceData, undefined, starter);
     // A space made from a foreign dataset is still a new WE space, so it gets the same structure.
     await writeSpaceStructure(ds.handle, spaceRecord, starter);
-
-    if (!mySpaces().some((s) => s.uuid === spaceRecord.uuid)) {
-      updateMySpaces((prev) => [...prev, spaceRecord]);
-    }
 
     // Re-run switchDataset on the same uuid rather than hand-duplicating its
     // classes/registerDynamicEntities/manifest refresh: this atomically flips isWeSpace,
@@ -972,7 +1029,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     // If already joined locally (by local id, shared id, or full URI), just focus the dataset.
     const existing = datasetStore.datasets().find((d) => datasetAnswersTo(d, id));
     if (existing) {
-      if (focus) await datasetStore.switchDataset(existing.id);
+      if (focus) await focusJoined(existing);
       return;
     }
 
@@ -985,7 +1042,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       await inFlight;
       if (focus) {
         const joined = datasetStore.datasets().find((d) => datasetAnswersTo(d, id));
-        if (joined) await datasetStore.switchDataset(joined.id);
+        if (joined) await focusJoined(joined);
       }
       return;
     }
@@ -1022,16 +1079,9 @@ export function createSpaceList(deps: SpaceListDeps) {
     // the seed-configured global/marketplace slots) update with the join.
     await datasetStore.trackDataset(joinedRef);
 
-    // Load the Space model and push into mySpaces so the sidebar shows the correct
-    // name immediately, without requiring a reboot.
-    const joinedSpaceRecord = joinedRef.sharedId
-      ? await Space.findOne(joinedHandle, { where: { url: joinedRef.sharedId } }).catch(() => null)
-      : null;
-    if (joinedSpaceRecord && !mySpaces().some((s) => s.url === joinedSpaceRecord.url)) {
-      updateMySpaces((prev) => [...prev, joinedSpaceRecord]);
-    }
-
-    if (focus) await datasetStore.switchDataset(joinedRef.id);
+    // Tracked, the dataset is a part of the list, which reads its record — or, if it has not synced
+    // yet, follows it live once the space is on screen.
+    if (focus) await focusJoined(joinedRef);
     trace('space', 'joined', { id: joinedRef.id });
   }
 
@@ -1047,11 +1097,11 @@ export function createSpaceList(deps: SpaceListDeps) {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return null;
 
-    const deadline = Date.now() + JOIN_RECOVERY_WINDOW_MS;
+    const deadline = platform.now() + JOIN_RECOVERY_WINDOW_MS;
     let wait = JOIN_RECOVERY_FIRST_POLL_MS;
 
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, wait));
+    while (platform.now() < deadline) {
+      await new Promise((resolve) => platform.timers.setTimeout(() => resolve(undefined), wait));
       wait = Math.min(Math.round(wait * 1.5), JOIN_RECOVERY_MAX_POLL_MS);
 
       const refs = await lifecycle.list().catch(() => null);
@@ -1067,7 +1117,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     setJoinError(null);
     setJoiningSpace(key);
     setJoinSlow(false);
-    const slowTimer = setTimeout(() => setJoinSlow(true), JOIN_SLOW_AFTER_MS);
+    const slowTimer = platform.timers.setTimeout(() => setJoinSlow(true), JOIN_SLOW_AFTER_MS);
 
     trace('space', 'join:start', { id });
     try {
@@ -1103,16 +1153,10 @@ export function createSpaceList(deps: SpaceListDeps) {
       // clears an input, and a swallowed failure fired all of them as though the join had worked.
       throw error;
     } finally {
-      clearTimeout(slowTimer);
+      platform.timers.clearTimeout(slowTimer);
       setJoiningSpace('');
       setJoinSlow(false);
     }
-  }
-
-  async function removeSpaceFromGlobal(spaceUuid: string): Promise<void> {
-    const globalDs = datasetStore.globalDataset();
-    if (!globalDs) return;
-    return removeSpaceFromParent(spaceUuid, globalDs.handle);
   }
 
   async function removeSpace(uuid: string): Promise<void> {
@@ -1124,7 +1168,7 @@ export function createSpaceList(deps: SpaceListDeps) {
         // author of that space entry — a peer who joined and later deletes their local copy should not
         // affect the global listing.
         const spaceInGlobal = await Space.findOne(globalDs.handle, { where: { uuid } }).catch(() => null);
-        if (spaceInGlobal?.author && selfDids(session.me()?.dids ?? myDid).has(spaceInGlobal.author)) {
+        if (spaceInGlobal?.author && session.ownDids().includes(spaceInGlobal.author)) {
           await removeSpaceFromParent(uuid, globalDs.handle).catch((err) =>
             console.error('SpaceStore: removeSpaceFromParent on delete error', err),
           );
@@ -1142,28 +1186,12 @@ export function createSpaceList(deps: SpaceListDeps) {
     }
   }
 
-  function updateSpaceInCache(dataset: AppDataset, updates: Partial<Space>): void {
-    updateMySpaces((prev) => prev.map((s) => (isSpaceSelf(s, dataset) ? withFields(s, updates) : s)));
-  }
-
-  // Backfill mySpaces when switching to a shared dataset whose Space record wasn't cached at
-  // join time (joinSpace's Space.findOne may have returned null if the creator's record hadn't
-  // synced yet). Re-runs on every dataset switch.
-  effect(() => {
-    const ds = datasetStore.currentDataset();
-    if (!ds?.sharedId) return;
-    const sharedCid = ds.sharedId;
-    if (untrack(mySpaces).some((s) => s.url === sharedCid)) return;
-    void (async () => {
-      const spaceRecord = await Space.findOne(ds.handle, { where: { url: sharedCid } }).catch(() => null);
-      if (spaceRecord && !untrack(mySpaces).some((s) => s.url === spaceRecord.url)) {
-        updateMySpaces((prev) => [...prev, spaceRecord]);
-      }
-    })();
-  });
-
-  /** The cached `Space` row for a dataset — what a setter writes through, without reading it again. */
+  /** The listed `Space` row for a dataset — what a setter writes through, without reading it again. */
   const heldSpace = (ds: AppDataset): Space | undefined => mySpaces().find((s) => isSpaceSelf(s, ds));
+
+  /** The collection of the space a dataset is — see `spaceRootIn`. */
+  const rootOf = (handle: unknown): Promise<string> =>
+    spaceRootIn(handle, untrack(datasetStore.datasets), untrack(mySpaces));
 
   /**
    * Put a space's share link on the clipboard.
@@ -1176,7 +1204,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     const ds = untrack(datasetStore.orderedDatasets).find((d) => d.id === uuid);
     const link = ds ? shareLinkFor(ds) : '';
     if (!link) return;
-    if (await copyText(link)) toasts.success('Link copied');
+    if (await platform.copyText(link)) toasts.success('Link copied');
     else toasts.error('Could not copy the link');
   }
 
@@ -1194,28 +1222,8 @@ export function createSpaceList(deps: SpaceListDeps) {
       toasts.error('Guest links require a hosted node');
       return;
     }
-    if (await copyText(link)) toasts.success('Guest invite link copied');
+    if (await platform.copyText(link)) toasts.success('Guest invite link copied');
     else toasts.error('Could not copy the link');
-  }
-
-  /**
-   * Hold the record the space on screen's live read delivered, in place of the one held.
-   *
-   * `mySpaces` is otherwise filled by single reads — when a space is joined and when it is switched
-   * to — and a space joined a moment ago often had no record yet, or one whose fields had not all
-   * synced. So it stayed missing, or stale, until a reload: the sidebar without its name, and the
-   * template store, which reads its default template from here, deciding without it. The read on
-   * screen is live, so the record it delivers is the one to hold.
-   */
-  function holdSpace(space: Space, ds: AppDataset): void {
-    updateMySpaces((prev) => {
-      const at = prev.findIndex((s) => isSpaceSelf(s, ds));
-      if (at === -1) return [...prev, space];
-      if (prev[at] === space) return prev;
-      const next = prev.slice();
-      next[at] = space;
-      return next;
-    });
   }
 
   /** Hear of a dataset removed, once its space has left `mySpaces` — see `ModuleDatasetAccess.onRemoved`. */
@@ -1228,8 +1236,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     SpaceStore,
     | 'mySpaces'
     | 'personalSpaces'
-    | 'sharedSpaces'
-    | 'orderedSidebarItems'
+    | 'spaceInvites'
     | 'creatingSpace'
     | 'joiningSpace'
     | 'joinSlow'
@@ -1242,8 +1249,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     | 'joinSpace'
     | 'initializeAsWeSpace'
     | 'removeSpace'
-    | 'removeSpaceFromGlobal'
-    | 'updateSpaceInCache'
     | 'copyShareLink'
     | 'copyGuestLink'
     | 'loadSpaces'
@@ -1251,8 +1256,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   > = {
     mySpaces,
     personalSpaces,
-    sharedSpaces,
-    orderedSidebarItems,
+    spaceInvites,
     creatingSpace,
     joiningSpace,
     joinSlow,
@@ -1265,8 +1269,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     joinSpace,
     initializeAsWeSpace,
     removeSpace,
-    removeSpaceFromGlobal,
-    updateSpaceInCache,
     copyShareLink,
     copyGuestLink,
     loadSpaces,
@@ -1277,10 +1279,13 @@ export function createSpaceList(deps: SpaceListDeps) {
     members,
     heldSpace,
     spaceForUuid,
-    holdSpace,
-    listRow,
+    listedRow,
+    rootOf,
+    spaceRows,
     onRemoved,
-    provideSectionSwitch: sectionSwitch.provide,
+    provideViewSwitch: viewSwitch.provide,
+    provideSpaceFocus: spaceFocus.provide,
+    identityDomain,
   };
 }
 

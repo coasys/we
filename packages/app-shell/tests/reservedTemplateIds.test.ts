@@ -8,6 +8,8 @@
 import { reservedTemplateIds } from '@shared/registries/reservedTemplateIds';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { reserveId } from '@shared/templateIdentity';
+
+const randomId = () => crypto.randomUUID();
 import { describe, expect, it } from 'vitest';
 
 describe('the ids a stored template may not take', () => {
@@ -18,7 +20,7 @@ describe('the ids a stored template may not take', () => {
 
   it('turn a copy of About into a fork of it, not a second About', () => {
     expect(Object.keys(viewRegistry)).toContain('about');
-    const id = reserveId('about', reservedTemplateIds());
+    const id = reserveId('about', reservedTemplateIds(), randomId);
     expect(id).not.toBe('about');
     expect(id.startsWith('about-')).toBe(true);
   });

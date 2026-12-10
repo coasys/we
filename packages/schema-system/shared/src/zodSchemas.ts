@@ -287,16 +287,8 @@ const zSetLocalToken = z.union([
   z.object({ $setLocal: z.string().min(1), merge: z.record(z.string(), z.unknown()) }).strict(),
 ]);
 const zTouchToken = z.object({ $touch: z.string().min(1) }).strict();
-// `'$scope'` is the one value defined: a field name here used to be accepted and then ignored, the
-// handler resetting the whole scope whatever it named. A refinement rather than a literal, so a
-// union of tokens reports this message rather than another branch's unrecognised key.
-const zResetLocalToken = z
-  .object({
-    $resetLocal: z
-      .string()
-      .refine((v) => v === '$scope', '$resetLocal resets the whole enclosing scope and takes only "$scope".'),
-  })
-  .strict();
+// `'$scope'` resets the whole scope; any other value names the one field to reset.
+const zResetLocalToken = z.object({ $resetLocal: z.string().min(1) }).strict();
 const zToggleLocalToken = z.object({ $toggleLocal: z.string().min(1) }).strict();
 const zToggleLocalInToken = z.object({ $toggleLocalIn: z.string().min(1), value: z.unknown() }).strict();
 const zCallLocalToken = z.object({ $callLocal: z.string().min(1) }).strict();
@@ -415,6 +407,8 @@ function schemaNodeShape() {
     styles: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
     $localState: zLocalStateDeclaration.optional(),
     $queries: zQueriesDeclaration.optional(),
+    // Ask before navigating away while `when` holds — see routing.md, "Leaving with unsaved work".
+    leaveGuard: z.object({ when: lazySchemaProp, message: z.string().optional() }).strict().optional(),
     // Root only in practice, but declared here because the shape is checked node by node.
     $defs: z.record(z.string(), lazySchemaNode).optional(),
     // Set when a shared shape was given a copy of its own — see `definitions.ts`.
@@ -504,23 +498,37 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     themeId: z.string().optional(),
     /** The themes this template is designed for, its default first. See `TemplateMeta.themeIds`. */
     themeIds: z.array(z.string()).optional(),
-    /** What a record view draws. See `TemplateMeta.draws`. */
+    /** What a view can be handed. See `TemplateMeta.draws`. */
     draws: z
-      .object({ entity: z.string().regex(/^[A-Z][A-Za-z0-9]*$/), kind: z.string().optional() })
-      .strict()
+      .array(
+        z
+          .object({
+            subject: z.enum(['space', 'record', 'agent']),
+            entity: z
+              .string()
+              .regex(/^[A-Z][A-Za-z0-9]*$/)
+              .optional(),
+            kind: z.string().optional(),
+          })
+          .strict(),
+      )
       .optional(),
     /** How this template draws one record, by type. See `TemplateMeta.recordViews`. */
     recordViews: z.record(z.string(), z.union([z.string(), lazySchemaNode])).optional(),
-    /** Whole interface, a section inside one, or the app around them. See `TemplateMeta.role`. Absent means shell. */
-    role: z.enum(['shell', 'view', 'app', 'page']).optional(),
+    /** A space template, a view inside one, the app around them, an app's page, or the app before a session. See `TemplateMeta.role`. Absent means a space template. */
+    role: z.enum(['space', 'view', 'app', 'page', 'base']).optional(),
     /** A view's default URL segment. See `TemplateMeta.segment`. */
     segment: z.string().optional(),
+    /** Address parameters kept across navigation inside the space. See `TemplateMeta.keepParams`. */
+    keepParams: z.array(z.string()).optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
-    /** The profiles and modules (required and optional) this interface names. See `TemplateMeta.requires`. */
+    /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */
     requires: z
       .object({
-        profiles: z.array(z.string()).optional(),
+        contracts: z.array(z.string()).optional(),
+        optionalContracts: z.array(z.string()).optional(),
+        functions: z.array(z.string()).optional(),
         modules: z.array(z.string()).optional(),
         optionalModules: z.array(z.string()).optional(),
       })
@@ -541,6 +549,15 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         right: z.number().optional(),
         top: z.number().optional(),
         bottom: z.number().optional(),
+        narrow: z
+          .object({
+            left: z.number().optional(),
+            right: z.number().optional(),
+            top: z.number().optional(),
+            bottom: z.number().optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
@@ -625,6 +642,7 @@ export const zTemplateSchema: z.ZodType<TemplateSchema> = z
     schemaVersion: z.number().int().positive(),
     meta: zTemplateMeta,
     _fromSpace: z.boolean().optional(),
+    _fromStranger: z.boolean().optional(),
     source: z.object({ bundle: z.string(), version: z.string(), piece: z.string() }).strict().optional(),
   })
   .strict();

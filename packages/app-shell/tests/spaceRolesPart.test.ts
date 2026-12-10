@@ -1,17 +1,28 @@
 /**
- * The space store's roles-and-policy part: who administers a space, its roles read live so a grant
+ * The policy store: who administers a space, its roles read live so a grant
  * made elsewhere moves the controls, the changes only an administrator may make, and the policy in
  * force.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
+import type { InMemoryDatasetSeed } from '@we/backend-inmemory';
 import { describeRefusal } from '@we/backend-shared';
-import { CollectionBlock, getEntity, Role, RoleGrant, Space } from '@we/entities';
+import {
+  CollectionBlock,
+  getEntity,
+  registerEntityWriteCheck,
+  registerIdentityDomain,
+  Role,
+  RoleGrant,
+  Space,
+} from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_ROLE, ADMIN_ROLE_RECORD, cannotRevoke } from '../src/shared/spaceRoles';
-import { createSpaceRoles, type SpaceRoles, writeAdminGrant } from '../src/shared/stores/space/roles';
+import { writeAdminGrant } from '../src/shared/stores/policy/roles';
+import { composeWriteCheck } from '../src/shared/stores/policy/writeCheck';
+import { createPolicyStore, type PolicyStoreWithCheck } from '../src/shared/stores/PolicyStore';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -28,13 +39,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   interface Built {
     h: SpaceHarness;
     spaces: SpaceList;
-    roles: SpaceRoles;
+    roles: PolicyStoreWithCheck;
     setOnScreen: Setter<Space | null>;
     dispose: () => void;
   }
 
-  async function build(): Promise<Built> {
+  async function build(
+    extra: InMemoryDatasetSeed[] = [],
+    seed: (h: SpaceHarness) => Promise<void> = () => Promise.resolve(),
+  ): Promise<Built> {
     const h = await spaceHarness(makePort(), [
+      ...extra,
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-p', name: 'Notebook' },
       // Open here, but holding no space record: not known to be a space.
@@ -46,9 +61,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       url: 'inmemory://allotment',
     });
     await Space.create((await h.datasets.get('ds-p')).handle, { uuid: 'ds-p', name: 'My notebook' });
+    await seed(h);
     const { reactivity } = h;
     let spaces!: SpaceList;
-    let roles!: SpaceRoles;
+    let roles!: PolicyStoreWithCheck;
     let setOnScreen!: Setter<Space | null>;
     let dispose!: () => void;
     disposers.push(
@@ -61,7 +77,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        roles = createSpaceRoles({ ...h.ctx, spaces, onScreen: { currentSpace: onScreen } });
+        roles = createPolicyStore({ ...h.ctx, mySpaces: spaces.members.mySpaces, currentSpace: onScreen });
+        // Registered as the composition registers them (see `wireHost`).
+        reactivity.onCleanup(registerEntityWriteCheck(composeWriteCheck(h.ctx.toasts, [roles.policyCheck])));
+        reactivity.onCleanup(registerIdentityDomain(spaces.identityDomain));
       })),
     );
     await spaces.members.loadSpaces();
@@ -74,17 +93,108 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
   }
 
-  it('answers for a space by who made it until its roles are read, and for a personal one always', async () => {
+  it('answers for a personal space always, the space on screen by who made it until its roles land, and no other until read', async () => {
     const built = await build();
     const { roles } = built;
-    // A personal space has nobody else to answer to; a shared one this agent made is its own.
-    expect(roles.members.canAdministerSpace('ds-p')).toBe(true);
-    expect(roles.members.canAdministerSpace('ds-a')).toBe(true);
-    expect(roles.members.canAdministerSpace('ds-unknown')).toBe(false);
-    expect(roles.members.canAdministerCurrentSpace()).toBe(false);
+    // A personal space has nobody else to answer to.
+    expect(roles.store.canAdministerSpace('ds-p')).toBe(true);
+    // A shared space not on screen has no answer until its rules are read: not a guess from who made it.
+    expect(roles.store.canAdministerSpace('ds-a')).toBe(null);
+    expect(roles.store.canAdministerSpace('ds-unknown')).toBe(false);
+    expect(roles.store.canAdministerCurrentSpace()).toBe(false);
     await enter(built, 'ds-a');
-    expect(roles.members.rolesLoaded()).toBe(true);
-    expect(roles.members.canAdministerCurrentSpace()).toBe(true);
+    expect(roles.store.rolesLoaded()).toBe(true);
+    expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+  });
+
+  it('answers a space not on screen once its rules are read, and reads them again only after a few seconds', async () => {
+    const built = await build();
+    const { h, roles } = built;
+    await enter(built, 'ds-p');
+    let now = 1_000_000;
+    vi.spyOn(h.platform, 'now').mockImplementation(() => now);
+    const handle = (await h.datasets.get('ds-a')).handle;
+    // Written before anything asks: each write is judged, and reads the space's rules as it is.
+    await Role.create(handle, { ...ADMIN_ROLE_RECORD });
+    await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: SOMEBODY });
+    expect(roles.store.canAdministerSpace('ds-a')).toBe(null);
+    now += 10_000;
+    const read = vi.spyOn(getEntity('Policy') as unknown as { findAll: () => Promise<unknown> }, 'findAll');
+    await roles.store.governance('ds-a');
+    expect(read).toHaveBeenCalledTimes(1);
+    // Somebody else holds `admin`, so its maker does not run it.
+    expect(roles.store.canAdministerSpace('ds-a')).toBe(false);
+    // Asked again within the write check's few seconds: no second read.
+    now += 4_000;
+    await roles.store.governance('ds-a');
+    expect(read).toHaveBeenCalledTimes(1);
+    // After them, read again.
+    now += 2_000;
+    await roles.store.governance('ds-a');
+    expect(read).toHaveBeenCalledTimes(2);
+    read.mockRestore();
+  });
+
+  it('reads a space’s rules when its settings page opens while it is not on screen', async () => {
+    const h = await spaceHarness(makePort(), [
+      { id: 'ds-a', name: 'Allotment' },
+      { id: 'ds-p', name: 'Notebook' },
+    ]);
+    await Space.create((await h.datasets.get('ds-a')).handle, {
+      uuid: 'ds-a',
+      name: 'The Allotment',
+      url: 'inmemory://allotment',
+    });
+    const { reactivity } = h;
+    let store!: PolicyStoreWithCheck['store'];
+    let spaces!: SpaceList;
+    let open!: Setter<string | null>;
+    disposers.push(
+      reactivity.root(() => {
+        const [page, setPage] = reactivity.signal<string | null>(null);
+        open = setPage;
+        spaces = createSpaceList({
+          ...h.ctx,
+          routeStore: { segments: () => [], navigate: () => {} },
+          templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
+          shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
+        });
+        ({ store } = createPolicyStore({
+          ...h.ctx,
+          mySpaces: spaces.members.mySpaces,
+          currentSpace: () => null,
+          settingsOpenFor: page,
+        }));
+      }),
+    );
+    await spaces.members.loadSpaces();
+    expect(store.canAdministerSpace('ds-a')).toBe(null);
+    open('ds-a');
+    await vi.waitFor(() => expect(store.canAdministerSpace('ds-a')).toBe(true));
+  });
+
+  /*
+    A space's record carries the id of the dataset on its creator's device, synced as it is. Everywhere
+    else — a member who joined, or the creator's second device — the dataset has an id of its own, so
+    the roles have to be found by the dataset and not by what the record says.
+  */
+  it('gives a granted admin the controls where the dataset id is not the one on the record', async () => {
+    const built = await build([{ id: 'ds-j', name: 'Orchard', sharedUri: 'inmemory://orchard' }], async (h) => {
+      const handle = (await h.datasets.get('ds-j')).handle;
+      await h.as(SOMEBODY, async () => {
+        await Space.create(handle, { uuid: 'the-creators-id', name: 'The Orchard', url: 'orchard' });
+        await Role.create(handle, { ...ADMIN_ROLE_RECORD });
+        await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: ME });
+      });
+    });
+    const { roles } = built;
+    await enter(built, 'ds-j');
+    await later();
+    await flush();
+    expect(roles.store.rolesLoaded()).toBe(true);
+    expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+    // The spaces list asks by the id of its row, which is the dataset's.
+    expect(roles.store.canAdministerSpace('ds-j')).toBe(true);
   });
 
   it('follows the roles live: somebody else made the admin takes the controls', async () => {
@@ -95,25 +205,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await Role.create(handle, { ...ADMIN_ROLE_RECORD });
     await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: SOMEBODY });
     await flush();
-    expect(roles.members.roles().find((role) => role.slug === ADMIN_ROLE)?.holders).toEqual([SOMEBODY]);
-    expect(roles.members.myRoles()).toEqual([]);
-    expect(roles.members.canAdministerCurrentSpace()).toBe(false);
-    await expect(roles.members.createRole({ name: 'Moderator' })).rejects.toThrow(/administers/);
+    expect(roles.store.roles().find((role) => role.slug === ADMIN_ROLE)?.holders).toEqual([SOMEBODY]);
+    expect(roles.store.myRoles()).toEqual([]);
+    expect(roles.store.canAdministerCurrentSpace()).toBe(false);
+    await expect(roles.store.createRole({ name: 'Moderator' })).rejects.toThrow(/administers/);
   });
 
   it('names a role, refuses one the space already has, and gives and takes it', async () => {
     const built = await build();
     const { h, roles } = built;
     await enter(built, 'ds-a');
-    await roles.members.createRole({ name: 'Moderator', description: 'Keeps the peace' });
-    await roles.members.createRole({ name: 'moderator' });
+    await roles.store.createRole({ name: 'Moderator', description: 'Keeps the peace' });
+    await roles.store.createRole({ name: 'moderator' });
     expect(h.toasts.said).toEqual(['error: This space already has one called that.']);
-    await roles.members.grantRole('moderator', SOMEBODY);
+    await roles.store.grantRole('moderator', SOMEBODY);
     await flush();
-    expect(roles.members.roles().find((role) => role.slug === 'moderator')?.holders).toEqual([SOMEBODY]);
-    await roles.members.revokeRole('moderator', SOMEBODY);
+    expect(roles.store.roles().find((role) => role.slug === 'moderator')?.holders).toEqual([SOMEBODY]);
+    await roles.store.revokeRole('moderator', SOMEBODY);
     await flush();
-    expect(roles.members.roles().find((role) => role.slug === 'moderator')?.holders).toEqual([]);
+    expect(roles.store.roles().find((role) => role.slug === 'moderator')?.holders).toEqual([]);
   });
 
   it('gives a new space its first admin, then answers from the grant', async () => {
@@ -121,18 +231,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, roles } = built;
     await writeAdminGrant(h.ctx.sessionStore, (await h.datasets.get('ds-a')).handle);
     await enter(built, 'ds-a');
-    expect(roles.members.myRoles()).toEqual([ADMIN_ROLE]);
-    expect(roles.members.canAdministerCurrentSpace()).toBe(true);
+    expect(roles.store.myRoles()).toEqual([ADMIN_ROLE]);
+    expect(roles.store.canAdministerCurrentSpace()).toBe(true);
   });
 
   it('reads the policy in force, and writes a preset', async () => {
     const built = await build();
     const { roles } = built;
     await enter(built, 'ds-a');
-    expect(roles.members.policy()).toMatchObject({ loaded: true, preset: 'open', me: ME });
-    await roles.members.setPolicyPreset('community');
+    expect(roles.store.policy()).toMatchObject({ loaded: true, preset: 'open', me: ME });
+    await roles.store.setPolicyPreset('community');
     await flush();
-    expect(roles.members.policy().preset).toBe('community');
+    expect(roles.store.policy().preset).toBe('community');
   });
 
   it('refuses a write to a space whose rules cannot be read, says so, and reads them again next time', async () => {
@@ -151,6 +261,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     failing.mockRestore();
     // Well inside the few seconds a read is kept for: a failed read was not kept.
     await expect(Role.create(handle, { slug: 'steward', name: 'Steward' })).resolves.toBeTruthy();
+  });
+
+  it('keeps a newer composition’s write check when an older one ends', async () => {
+    const older = await build();
+    const newer = await build();
+    await enter(newer, 'ds-p');
+    // Compositions do not end in the order they began: the older one going must take only its own.
+    older.dispose();
+    const handle = (await newer.h.datasets.get('ds-a')).handle;
+    const failing = failRead('Policy');
+    await expect(Role.create(handle, { slug: 'steward', name: 'Steward' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable' },
+    });
+    failing.mockRestore();
+    // And once the newer one ends too, nothing it registered is left asking.
+    newer.dispose();
+    const failingAgain = failRead('Policy');
+    await expect(Role.create(handle, { slug: 'warden', name: 'Warden' })).resolves.toBeTruthy();
+    failingAgain.mockRestore();
   });
 
   const failRead = (entity: string) =>
@@ -222,13 +351,41 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
   });
 
+  it('refuses a write to a joined space not yet listed or on screen, as still arriving, until its record is in', async () => {
+    const built = await build();
+    const { h, spaces } = built;
+    await enter(built, 'ds-p');
+    // Joined and nothing of its record synced: not in the spaces list, and not the one on screen.
+    h.datasets.track({ ...(await h.datasets.get('ds-x')), sharedUri: 'inmemory://scratch', sharedId: 'scratch' });
+    const handle = (await h.datasets.get('ds-x')).handle;
+    expect(spaces.members.mySpaces().map((space) => space.uuid)).not.toContain('ds-x');
+
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
+    });
+    expect(h.toasts.said).toEqual(['error: This space is still arriving. Try again in a moment.']);
+    // With no backend ports to tell another app's dataset, still arriving too.
+    const noPorts = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create', arriving: true },
+    });
+    noPorts.mockRestore();
+
+    // Its creator's record arrives: the same write is now judged by the space's policy, which allows it.
+    await h.as(SOMEBODY, () => Space.create(handle, { uuid: 'ds-theirs', name: 'Scratch', url: 'scratch' }));
+    const policyRead = vi.spyOn(getEntity('Policy') as unknown as { findAll: () => Promise<unknown> }, 'findAll');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    expect(policyRead).toHaveBeenCalled();
+    policyRead.mockRestore();
+  });
+
   it('lets the creator write a just-shared space its address, though the record does not match by it yet', async () => {
     const h = await spaceHarness(makePort(), [{ id: 'ds-s', name: 'Orchard', sharedUri: 'inmemory://orchard' }]);
     const ds = await h.datasets.get('ds-s');
     expect(ds.sharedId).toBeTruthy();
     // Made before it was shared: the record names the creator's dataset, and has no address yet.
     const record = (await Space.create(ds.handle, { uuid: 'ds-s', name: 'The Orchard' })) as Space;
-    let roles!: SpaceRoles;
+    let roles!: PolicyStoreWithCheck;
     disposers.push(
       h.reactivity.root(() => {
         const spaces = createSpaceList({
@@ -237,7 +394,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        roles = createSpaceRoles({ ...h.ctx, spaces, onScreen: { currentSpace: () => null } });
+        roles = createPolicyStore({ ...h.ctx, mySpaces: spaces.members.mySpaces, currentSpace: () => null });
+        h.reactivity.onCleanup(registerEntityWriteCheck(composeWriteCheck(h.ctx.toasts, [roles.policyCheck])));
+        h.reactivity.onCleanup(registerIdentityDomain(spaces.identityDomain));
       }),
     );
     expect(roles).toBeTruthy();
@@ -275,14 +434,45 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     empty.mockRestore();
   });
 
-  it('does not judge a write to a dataset not known to be a space when its record cannot be read', async () => {
+  it('refuses a write to a dataset whose own record cannot be read, since it may be a space', async () => {
     const built = await build();
     const { h } = built;
     await enter(built, 'ds-p');
     const handle = (await h.datasets.get('ds-x')).handle;
     const failing = failRead('Space');
-    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
     failing.mockRestore();
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+  });
+
+  it('judges no write to another app’s dataset, whose Space read fails for want of the shape', async () => {
+    const built = await build();
+    const { h } = built;
+    await enter(built, 'ds-p');
+    const handle = (await h.datasets.get('ds-x')).handle;
+    const schemas = h.ctx.sessionStore.backendPorts()!.schemas!;
+    const foreign = [
+      vi.spyOn(schemas, 'hasCoreSchema').mockResolvedValue(false),
+      vi.spyOn(schemas, 'hasAnySchema').mockResolvedValue(true),
+    ];
+    const failing = failRead('Space');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    // A schema check that fails cannot tell it from a space: refused.
+    foreign[0].mockRejectedValue(new Error('backend unreachable'));
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    // With no backend ports nothing is confirmed foreign: refused too.
+    foreign[0].mockResolvedValue(false);
+    const noSchemas = vi.spyOn(h.ctx.sessionStore, 'backendPorts').mockReturnValue(null);
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable', action: 'CollectionBlock.create' },
+    });
+    noSchemas.mockRestore();
+    failing.mockRestore();
+    foreign.forEach((spy) => spy.mockRestore());
   });
 
   it('forgets the last space’s roles on leaving it', async () => {
@@ -290,10 +480,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, roles } = built;
     await writeAdminGrant(h.ctx.sessionStore, (await h.datasets.get('ds-a')).handle);
     await enter(built, 'ds-a');
-    expect(roles.members.myRoles()).toEqual([ADMIN_ROLE]);
+    expect(roles.store.myRoles()).toEqual([ADMIN_ROLE]);
     await enter(built, 'ds-p');
-    expect(roles.members.myRoles()).toEqual([]);
-    expect(roles.members.rolesLoaded()).toBe(true);
+    expect(roles.store.myRoles()).toEqual([]);
+    expect(roles.store.rolesLoaded()).toBe(true);
   });
 
   /**
@@ -306,11 +496,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const handle = (await h.datasets.get('ds-a')).handle;
     await writeAdminGrant(h.ctx.sessionStore, handle);
     await enter(built, 'ds-a');
-    await roles.members.setPolicyPreset('community');
+    await roles.store.setPolicyPreset('community');
     // A version is judged by the roles held when it was written, by the millisecond: step past it.
     await later();
-    await roles.members.grantRole(ADMIN_ROLE, SOMEBODY);
-    await roles.members.revokeRole(ADMIN_ROLE, ME);
+    await roles.store.grantRole(ADMIN_ROLE, SOMEBODY);
+    await roles.store.revokeRole(ADMIN_ROLE, ME);
     await flush();
     const mine = await CollectionBlock.create(handle, { kind: 'post' });
     const theirs = await h.as(SOMEBODY, () => CollectionBlock.create(handle, { kind: 'post' }));
@@ -322,8 +512,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const built = await build();
     const { h, roles } = built;
     const { handle, mine, theirs } = await asMember(built);
-    expect(roles.members.myRoles()).toEqual([]);
-    expect(roles.members.policy()).toMatchObject({ preset: 'community', roles: [] });
+    expect(roles.store.myRoles()).toEqual([]);
+    expect(roles.store.policy()).toMatchObject({ preset: 'community', roles: [] });
     h.toasts.said.length = 0;
     await expect(CollectionBlock.update(handle, mine.id, { kind: 'reply' })).resolves.toBeDefined();
     await expect(CollectionBlock.update(handle, theirs.id, { kind: 'reply' })).rejects.toMatchObject({
@@ -338,12 +528,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, roles } = built;
     await asMember(built);
     h.toasts.said.length = 0;
-    await expect(roles.members.grantRole('moderator', ME)).rejects.toThrow(/administers/);
-    await expect(roles.members.createRole({ name: 'Gardener' })).rejects.toThrow(/administers/);
+    await expect(roles.store.grantRole('moderator', ME)).rejects.toThrow(/administers/);
+    await expect(roles.store.createRole({ name: 'Gardener' })).rejects.toThrow(/administers/);
     // Not refused by the store: the write check judges `Policy.edit` like any other write.
-    await expect(roles.members.setPolicyPreset('open')).rejects.toMatchObject({ refusal: { action: 'Policy.edit' } });
+    await expect(roles.store.setPolicyPreset('open')).rejects.toMatchObject({ refusal: { action: 'Policy.edit' } });
     await flush();
-    expect(roles.members.policy().preset).toBe('community');
+    expect(roles.store.policy().preset).toBe('community');
   });
 
   it('refuses to take the last admin away, in the roles’ own sentence', async () => {
@@ -351,21 +541,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, roles } = built;
     await writeAdminGrant(h.ctx.sessionStore, (await h.datasets.get('ds-a')).handle);
     await enter(built, 'ds-a');
-    await roles.members.revokeRole(ADMIN_ROLE, ME);
+    await roles.store.revokeRole(ADMIN_ROLE, ME);
     await flush();
-    expect(h.toasts.said).toEqual([`error: ${cannotRevoke(roles.members.roles(), ADMIN_ROLE, ME)}`]);
-    expect(roles.members.myRoles()).toEqual([ADMIN_ROLE]);
+    expect(h.toasts.said).toEqual([`error: ${cannotRevoke(roles.store.roles(), ADMIN_ROLE, ME)}`]);
+    expect(roles.store.myRoles()).toEqual([ADMIN_ROLE]);
   });
 
   it('renames a role and keeps who holds it', async () => {
     const built = await build();
     const { roles } = built;
     await enter(built, 'ds-a');
-    await roles.members.createRole({ name: 'Moderator' });
-    await roles.members.grantRole('moderator', SOMEBODY);
-    await roles.members.updateRole('moderator', { name: 'Steward', description: 'Tends the beds' });
+    await roles.store.createRole({ name: 'Moderator' });
+    await roles.store.grantRole('moderator', SOMEBODY);
+    await roles.store.updateRole('moderator', { name: 'Steward', description: 'Tends the beds' });
     await flush();
-    expect(roles.members.roles().find((role) => role.slug === 'moderator')).toMatchObject({
+    expect(roles.store.roles().find((role) => role.slug === 'moderator')).toMatchObject({
       name: 'Steward',
       description: 'Tends the beds',
       holders: [SOMEBODY],
@@ -376,7 +566,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const built = await build();
     const { h, roles } = built;
     await enter(built, 'ds-a');
-    expect(roles.members.policy().loaded).toBe(true);
+    expect(roles.store.policy().loaded).toBe(true);
     const handle = (await h.datasets.get('ds-a')).handle;
     const read = vi.spyOn(getEntity('Policy') as unknown as { findAll: () => Promise<unknown> }, 'findAll');
     await CollectionBlock.create(handle, { kind: 'post' });

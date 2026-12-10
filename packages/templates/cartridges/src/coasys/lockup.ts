@@ -1,5 +1,5 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { RAIL_REVEAL } from '@we/template-kit';
+import { BRAND_NAME, RAIL_REVEAL } from '@we/template-kit';
 
 /**
  * The Coasys mark and name, drawn the same on the sign-in screen and at the top of the rail.
@@ -31,7 +31,7 @@ export function lockup(opts: {
   const name: SchemaNode = {
     type: 'we-text',
     props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight', truncate: true },
-    children: [{ $: 'templateStore.brand.name' }],
+    children: [{ $: BRAND_NAME }],
   };
   return {
     type: 'Row',
@@ -47,7 +47,7 @@ export function lockup(opts: {
     children: [
       {
         type: 'we-image',
-        props: { src: { $: 'templateStore.brand.mark' }, alt: opts.alt, width: MARK, height: MARK, flexShrink: 0 },
+        props: { src: { $: 'appearance.brand.mark' }, alt: opts.alt, width: MARK, height: MARK, flexShrink: 0 },
       },
       opts.name === 'always'
         ? name

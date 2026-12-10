@@ -21,16 +21,16 @@ Whether a handler may run at all depends on who caused the event ([Gestures](saf
 
 ## The handler tokens
 
-| Token                              | Does                                                            |
-| ---------------------------------- | --------------------------------------------------------------- |
-| [`$invoke`](#invoke)               | Calls an action in the bag, with lifecycle callbacks.           |
-| [`$setLocal`](#setlocal)           | Sets a local field to a value, or merges into an object field.  |
-| [`$toggleLocal`](#togglelocal)     | Flips a boolean field.                                          |
-| [`$toggleLocalIn`](#togglelocalin) | Adds a value to a list field, or removes it.                    |
-| [`$callLocal`](#calllocal)         | Calls the function a `function` field holds.                    |
-| [`$touch`](#touch)                 | Marks a field, or every field of the scope, as touched.         |
-| [`$resetLocal`](#resetlocal)       | Puts every field of the scope back to its initial value.        |
-| [`$if`](#handler-if)               | Runs one handler or another, by a condition read when it fires. |
+| Token                              | Does                                                              |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| [`$invoke`](#invoke)               | Calls an action in the bag, with lifecycle callbacks.             |
+| [`$setLocal`](#setlocal)           | Sets a local field to a value, or merges into an object field.    |
+| [`$toggleLocal`](#togglelocal)     | Flips a boolean field.                                            |
+| [`$toggleLocalIn`](#togglelocalin) | Adds a value to a list field, or removes it.                      |
+| [`$callLocal`](#calllocal)         | Calls the function a `function` field holds.                      |
+| [`$touch`](#touch)                 | Marks a field, or every field of the scope, as touched.           |
+| [`$resetLocal`](#resetlocal)       | Puts one field, or every field of the scope, back to its initial. |
+| [`$if`](#handler-if)               | Runs one handler or another, by a condition read when it fires.   |
 
 Each token is closed: it carries the keys given for it and no others. A handler that names a local
 field the scope does not declare does nothing, and a validator reports it.
@@ -71,10 +71,45 @@ runs after either. When the action answers with anything other than a promise, n
 Callbacks run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
 
 What actions exist, what they take and what they answer are the bag's: the host's
-[profiles](../profiles/README.md) and the modules' stores ([Catalogs](catalogs.md)). Two families of action are neutral and specified
+[profiles](../host-contracts/README.md) and the modules' stores ([Catalogs](catalogs.md)). Two families of action are neutral and specified
 elsewhere: `record.create`, `record.update` and `record.delete`, which write one record of the data
 model, and `ops.<namespace>.<name>`, which runs a declared operation
 ([Operations](../operations/README.md)).
+
+**Previewing an operation, and remembering it for undo.** An `ops.<namespace>.<name>` call takes an
+options object as its second argument. Besides `dataset`, it may carry:
+
+| Option            | Value                    | What it does                                                                                                                                                                  |
+| ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`         | a key, text              | Runs the operation as a preview ([Operations: previewing](../operations/execution.md#previewing)): nothing is written, and the action answers with what it would, or nothing. |
+| `end`             | `true`, with `preview`   | Stops drawing the preview under the key.                                                                                                                                      |
+| `replacesPreview` | a key, or a list of keys | On a real call: the previews it replaces, taken away in the same change that draws the call's own writes.                                                                     |
+| `history`         | a key, text              | On a real call: remember what undoes it under the key, in the [history contract](../host-contracts/members.md) (`history.undo(key)`). The key is the template's own.          |
+| `label`           | text, with `history`     | What the act is called where undo is offered ("move 3 cards").                                                                                                                |
+| `coalesce`        | text, with `history`     | Calls under the same key and `coalesce`, with nothing undone between them, are one act.                                                                                       |
+
+```json
+{
+  "$invoke": "ops.core.editRecord",
+  "args": [
+    { "entity": "Placement", "id": { "$": "p.id" }, "fields": { "color": { "$": "event.detail" } } },
+    { "preview": { "$": "'colour ' + p.id" } }
+  ]
+}
+```
+
+- A preview is drawn only in the reads of the surface whose template asked for it, and never in
+  chrome's, another template's or another panel's. So a template can draw unwritten state only
+  where it could draw anything anyway.
+- It needs no gesture and is never confirmed, even for an operation the host confirms: it writes
+  nothing. A refusal of it is not reported to the person.
+- It still needs the operation's group: an operation the bag does not hold is not there to call.
+- The key is the template's own, with no default, so two unrelated previews never share one. A later
+  preview under the same key replaces the earlier one.
+- A host that does not preview answers a preview with nothing and draws nothing.
+- `history` records nothing for a preview. A run that cannot be undone records nothing either, and
+  one that deletes what it cannot put back clears the key: an older act under it may name what is
+  gone.
 
 > **Why exactly `args`.** When an `$invoke` without `args` was handed whatever the element emitted,
 > every action's signature was coupled, unseen, to every element's event shape: a button's click
@@ -82,8 +117,11 @@ model, and `ops.<namespace>.<name>`, which runs a declared operation
 
 ---
 
-Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts).
-Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts);
+Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts);
+previews by `operationNamespaces` in
+[`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
+Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts),
+[`invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts) (previews);
 render vectors `render.handler.invoke`, `render.handler.invoke-no-args`,
 `render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-error`,
 `render.handler.sync-lifecycle`, `render.handler.missing-method`.
@@ -143,12 +181,20 @@ Pinned by: render vector `render.handler.call-local`.
 
 `{ "$resetLocal": "$scope" }` puts every field of the nearest enclosing `$localState` scope back to
 its declared initial (an expression initial re-evaluated now), clears its touched flag, removes its
-stored copy and its URL parameter ([Persistence](#persistence-syncparam-and-persist)). `"$scope"` is
-the only value defined in this version: a validator refuses any other, and a renderer that meets
-one does nothing.
+stored copy and its URL parameter ([Persistence](#persistence-syncparam-and-persist)).
 
-Pinned by: render vectors `render.handler.reset-local`, `render.handler.reset-local-not-scope`,
-`render.local.persist`; [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts).
+`{ "$resetLocal": "<field>" }` does the same to the one field named, reached in the nearest enclosing
+scope that declares it, as a `local.<name>` read is. The scope's other fields, and the URL parameters
+they mirror, are left as they are. A validator refuses a name no enclosing scope declares, as it does
+for `$touch`, and a renderer that meets one does nothing.
+
+> **Why one field.** A view root often holds several jobs at once: the address a list syncs, a form
+> it opens. Closing the form by resetting the whole scope would also clear the list's filters and
+> their URL parameters.
+
+Pinned by: render vectors `render.handler.reset-local`, `render.handler.reset-local-field`,
+`render.handler.reset-local-field-touched`, `render.local.persist`; validate vector
+`validate.reset-local.undeclared`.
 
 ## Handler `$if`
 

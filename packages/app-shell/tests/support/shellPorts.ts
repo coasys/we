@@ -1,21 +1,34 @@
 /**
- * Building the shell store under a reactivity port, for the tests that run it under each one.
+ * Building the shell and layout stores under a reactivity port, for the tests that run them under
+ * each one.
  *
- * The host state the store reads and publishes — the app's frame, lane frames, the panel instances
- * on screen — is made over the same port, so nothing in the store's graph is Solid's when the test
- * port is the one under test. The store is built inside a root, as a composition root builds it.
+ * The layout store makes the state it reads and publishes — the app's frame, lane frames, the panel
+ * instances on screen, the outlets — over the same port, so nothing in the stores' graph is Solid's
+ * when the test port is the one under test. The stores are built inside a root, as a composition root
+ * builds them, and the shell registered as the dock store its own panel reads, as the composition
+ * registers it (`wireHost`).
  */
 import type { ReactivityPort } from '@we/reactivity';
 
 import { createTestPlatform, type TestPlatform } from '../../src/shared/platform/testPlatform';
 import { createAppFrame } from '../../src/shared/registries/appFrame';
+import { registerHostDockStore } from '../../src/shared/registries/dockRegistry';
 import { createLaneFrames } from '../../src/shared/registries/homeLanes';
+import { createHomeLanes } from '../../src/shared/registries/homeLanes';
 import { createPanelInstances } from '../../src/shared/registries/panelInstances';
-import { createShellArrangement } from '../../src/shared/stores/shell/arrangement';
-import { createShellDockDrag } from '../../src/shared/stores/shell/dockDrag';
-import { createShellDocks } from '../../src/shared/stores/shell/docks';
+import { SHELL_DOCK_STORE_ID } from '../../src/shared/registries/shellDocks';
+import { createLayoutArrangement } from '../../src/shared/stores/layout/arrangement';
+import { createLayoutDockDrag } from '../../src/shared/stores/layout/dockDrag';
+import { createLayoutDocks } from '../../src/shared/stores/layout/docks';
+import { createLayoutTemplatePanels } from '../../src/shared/stores/layout/templatePanels';
+import {
+  createLayoutStore,
+  type LayoutFrames,
+  type LayoutStore,
+  type LayoutStoreDeps,
+} from '../../src/shared/stores/LayoutStore';
+import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { createShellPrompts } from '../../src/shared/stores/shell/prompts';
-import { createShellTemplatePanels } from '../../src/shared/stores/shell/templatePanels';
 import { createShellViews } from '../../src/shared/stores/shell/views';
 import { createShellStore, type ShellStore, type ShellStoreDeps } from '../../src/shared/stores/ShellStore';
 
@@ -44,56 +57,81 @@ export function keydown(init: Partial<Pick<KeyboardEvent, 'key' | 'metaKey' | 'c
 }
 
 export interface BuiltShell {
-  store: ShellStore;
-  /** The window the store was built in: a test platform, unless the test gave its own. */
-  platform: ShellStoreDeps['platform'];
-  host: ShellStoreDeps['host'] & ReturnType<typeof createAppFrame> & ReturnType<typeof createPanelInstances>;
+  /** Both stores' members on one object: the shell's views and prompts, and the layout's furniture. */
+  store: ShellStore & LayoutStore;
+  shell: ShellStore;
+  layout: LayoutStore;
+  /** The window the stores were built in: a test platform, unless the test gave its own. */
+  platform: ShellStoreDeps['platform'] & LayoutStoreDeps['platform'];
+  /** The layout store's own frames, declared as the app's components declare them. */
+  host: Pick<
+    LayoutStore,
+    'appFrame' | 'declareAppFrame' | 'appEdgeFrames' | 'declareAppEdges' | 'declareLaneFrame' | 'panelInstancesById'
+  >;
   dispose: () => void;
 }
 
 export function buildShell(
   reactivity: ReactivityPort,
-  deps: Partial<Omit<ShellStoreDeps, 'reactivity'>> = {},
+  deps: Partial<Omit<ShellStoreDeps, 'reactivity' | 'platform'>> & { platform?: BuiltShell['platform'] } = {},
 ): BuiltShell {
-  const host = {
-    ...createAppFrame(reactivity),
-    ...createLaneFrames(reactivity),
-    ...createPanelInstances(reactivity),
-  };
-  let store!: ShellStore;
+  let shell!: ShellStore;
+  let layout!: LayoutStore;
   const platform = deps.platform ?? createTestPlatform();
+  const prompts = deps.prompts ?? createHostPrompts(reactivity);
   const dispose = reactivity.root(() => {
-    store = createShellStore({ reactivity, host, ...deps, platform });
+    shell = createShellStore({ reactivity, platform, prompts });
+    layout = createLayoutStore({ reactivity, platform, shellStore: shell, host: NO_COVER });
+    reactivity.onCleanup(registerHostDockStore(SHELL_DOCK_STORE_ID, shell as unknown as Record<string, unknown>));
   });
-  return { store, platform, host, dispose };
+  return { store: { ...shell, ...layout }, shell, layout, platform, host: layout, dispose };
 }
+
+/** No cover in a test's window unless the test says so. */
+const NO_COVER = { chromeCovered: () => false };
 
 /** Each part built on its own, in the order the store composes them — for the parts' own tests. */
 export function buildParts(
   reactivity: ReactivityPort,
   platform: TestPlatform & Pick<ShellStoreDeps['platform'], 'screenSources'> = createTestPlatform(),
 ) {
-  const host = {
+  const frames = {
     ...createAppFrame(reactivity),
     ...createLaneFrames(reactivity),
     ...createPanelInstances(reactivity),
+    ...createHomeLanes(),
   };
+  const host: LayoutFrames & typeof frames = frames;
   let parts!: {
     views: ReturnType<typeof createShellViews>;
     prompts: ReturnType<typeof createShellPrompts>;
-    arrangement: ReturnType<typeof createShellArrangement>;
-    docks: ReturnType<typeof createShellDocks>;
-    drag: ReturnType<typeof createShellDockDrag>;
-    templatePanels: ReturnType<typeof createShellTemplatePanels>;
+    arrangement: ReturnType<typeof createLayoutArrangement>;
+    docks: ReturnType<typeof createLayoutDocks>;
+    drag: ReturnType<typeof createLayoutDockDrag>;
+    templatePanels: ReturnType<typeof createLayoutTemplatePanels>;
   };
   const dispose = reactivity.root(() => {
     const views = createShellViews({ reactivity, platform });
-    const prompts = createShellPrompts({ reactivity, platform });
-    const arrangement = createShellArrangement({ reactivity, platform, host });
-    const docks = createShellDocks({ reactivity, platform, host, views, arrangement });
-    const drag = createShellDockDrag({ reactivity, platform, arrangement, docks });
-    const templatePanels = createShellTemplatePanels({ reactivity, views, arrangement, docks });
+    const prompts = createShellPrompts({ reactivity, platform, prompts: createHostPrompts(reactivity) });
+    const arrangement = createLayoutArrangement({ reactivity, platform, host });
+    const shell = { activeView: views.activeView, closeView: views.members.closeView };
+    const docks = createLayoutDocks({ reactivity, platform, host, views: shell, arrangement });
+    const drag = createLayoutDockDrag({ reactivity, platform, arrangement, host, docks });
+    const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views: shell, arrangement, docks });
     parts = { views, prompts, arrangement, docks, drag, templatePanels };
   });
   return { ...parts, platform, host, dispose };
+}
+
+/**
+ * The shell and layout stores built where the caller is — inside a component's render, say — with
+ * both stores' members on one object, which a test hands as either store (`shellStore`, `layoutStore`).
+ */
+export function shellAndLayout(
+  reactivity: ReactivityPort,
+  deps: Omit<ShellStoreDeps, 'reactivity' | 'platform'> & { platform: BuiltShell['platform'] },
+): ShellStore & LayoutStore {
+  const shell = createShellStore({ reactivity, platform: deps.platform, prompts: deps.prompts });
+  const layout = createLayoutStore({ reactivity, platform: deps.platform, shellStore: shell, host: NO_COVER });
+  return { ...shell, ...layout };
 }

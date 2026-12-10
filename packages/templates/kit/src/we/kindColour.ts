@@ -5,7 +5,7 @@
  * ## The community's, else the kind's own hue
  *
  * A space can colour a kind (`Space.typeStyles`, a `TypeStyle` row per kind — the workshop's key
- * sets them). Where it has not, the kind's own hue is drawn: `recordStore.kinds[].hue`, a palette
+ * sets them). Where it has not, the kind's own hue is drawn: `entities.kinds[].hue`, a palette
  * hue WE chose for each of its own kinds and one taken from the name for any other, so a
  * community's newest model is coloured the moment it exists.
  *
@@ -46,7 +46,7 @@ export function kindChosen(kind: string): string {
 
 /** A kind's own hue, before anybody chooses. */
 function kindHue(kind: string): string {
-  return `find(recordStore.kinds, { value: ${kind} }).hue`;
+  return `find(entities.kinds, { value: ${kind} }).hue`;
 }
 
 /** The kind's colour as stored: the community's, else its own hue — a palette name, or CSS as chosen. */
@@ -79,7 +79,7 @@ export function kindDisc(kind: string): string {
  * a card's own colour (`PLACED_CARD_STYLE`) and the suggestion styles, which must win over it.
  */
 export const KIND_CARD_RULES: SchemaProp = {
-  $: `recordStore.kinds.map(k, { when: { type: k.value }, style: { color: ${kindCardFill('k.value')} } })`,
+  $: `entities.kinds.map(k, { when: { type: k.value }, style: { color: ${kindCardFill('k.value')} } })`,
 };
 
 /** A node's `$queries`, with the space's colours by kind beside whatever else it declares. */
