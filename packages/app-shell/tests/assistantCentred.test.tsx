@@ -71,8 +71,12 @@ function mount(
   // A signal, as the store's is: the panel can stay mounted while another space is opened under it.
   const [space, setSpace] = createSignal(options.space ?? 'space-1');
   const datasetStore = { currentDataset: () => ({ id: space() }) };
+  // What a layout card draws on: none of these offers one.
+  const templateStore = { currentTemplate: undefined };
   const view = render(() => (
-    <StoreRegistryContext.Provider value={{ assistantStore, datasetStore } as unknown as Partial<StoreRegistry>}>
+    <StoreRegistryContext.Provider
+      value={{ assistantStore, datasetStore, templateStore } as unknown as Partial<StoreRegistry>}
+    >
       {where === 'centred' ? (
         <AssistantCentred>
           <AssistantPanel centred>{top()}</AssistantPanel>
