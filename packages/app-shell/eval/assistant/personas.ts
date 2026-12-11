@@ -166,6 +166,10 @@ export const PERSONAS: Persona[] = [
         checks: [called('offer_choices')],
       },
       {
+        say: 'Keep the list of ideas in my library, I want it in my other book group too.',
+        checks: [called('keep_part')],
+      },
+      {
         say: 'where do I start a call with everyone?',
         spoken: true,
         checks: [

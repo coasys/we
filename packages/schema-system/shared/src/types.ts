@@ -269,7 +269,19 @@ export type TemplateMeta = {
    * host's settings and profile are, never as a space's template. Only a bundle brings one, in its
    * `pages`; see `Bundle.pages`.
    */
-  role?: 'space' | 'view' | 'app' | 'page';
+  role?: 'space' | 'view' | 'app' | 'page' | 'part';
+  /**
+   * For a `'part'`: up to six rows of each query it reads, as they were where it was kept, holding only
+   * the fields it reads. What it is drawn against where it is not in a space — its card in the person's
+   * library or the marketplace — so a post card looks like a post card rather than its empty state.
+   * Never read in a space, where its queries answer.
+   *
+   * A part is a piece of a template kept to use again: a node and the root queries and local state it
+   * reads, hoisted onto it. It is never worn as a space's template; it is put into one.
+   */
+  sample?: Record<string, Record<string, unknown>[]>;
+  /** For a `'part'`: the kinds of record its queries read, by name, which a space it goes into needs. */
+  kinds?: string[];
   /**
    * For a `'view'`: the URL segment it renders at, and the identity a space enables or disables it
    * by. Ignored on a space template.

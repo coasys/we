@@ -13,10 +13,11 @@ type Fields = Record<string, unknown>;
  */
 export function previewPart(
   template: SchemaNode,
-  nodeId: string,
+  nodeId: string | undefined,
   page: SchemaNode | undefined,
 ): SchemaNode | undefined {
-  const found = findNodeById(template, nodeId);
+  // No node named: the whole of it, as it is.
+  const found = nodeId === undefined ? { node: template } : findNodeById(template, nodeId);
   if (!found) return undefined;
   const node = found.node;
   const root = template as SchemaNode & { $queries?: Fields; $localState?: Fields };

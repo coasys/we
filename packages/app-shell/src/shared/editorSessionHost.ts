@@ -73,6 +73,8 @@ export interface EditorSessionHostDeps {
   themes: ThemeLibraryPort;
   /** What the session edits. Composed beside it rather than inside it, because the editor's host adapter reads it too. */
   editTarget: EditTargetPort;
+  /** The person's library, for the chat's part tools. Built after this host, so reached through a function. */
+  library?: EditorSessionHost['library'];
 }
 
 export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHost {
@@ -182,5 +184,6 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     },
     toasts,
     firstScreen,
+    ...(deps.library ? { library: deps.library } : {}),
   };
 }

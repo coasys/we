@@ -905,6 +905,12 @@ function ChoiceWords(props: { choice: Choice }) {
         <we-text fontSize="200" fontWeight="600">
           {props.choice.label}
         </we-text>
+        {/* Something found, not made: whose it is, so theirs is told apart from a stranger's. */}
+        <Show when={props.choice.from}>
+          <we-badge size="xs" tone={props.choice.from === 'mine' ? 'accent' : 'neutral'}>
+            {props.choice.from === 'mine' ? 'Yours' : 'Marketplace'}
+          </we-badge>
+        </Show>
       </Row>
       <Show when={props.choice.description}>
         <we-text fontSize="100" color="text-muted" textAlign="left">

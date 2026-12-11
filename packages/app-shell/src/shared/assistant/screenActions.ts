@@ -163,8 +163,15 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
       },
       {
         name: 'open_marketplace',
-        description: 'Opens the marketplace, where templates, views, themes and apps are found and installed.',
+        description:
+          'Opens the marketplace, where templates, views, themes, parts, apps, kinds of record, flows and rules are found and installed.',
         arg: { name: 'tab', description: 'the tab to open at', options: [...MARKETPLACE_TABS] },
+      },
+      {
+        name: 'open_my_library',
+        description:
+          'Opens their own library: what they have kept from their spaces and installed, drawn as it looks, on the marketplace’s shelves.',
+        arg: { name: 'tab', description: 'the shelf to open at', options: [...MARKETPLACE_TABS] },
       },
       {
         name: 'go_to_space',
@@ -236,6 +243,11 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
           const tab = arg && MARKETPLACE_TABS.includes(arg) ? arg : MARKETPLACE_TABS[0];
           deps.shellStore.openView('marketplace', `/${tab}`);
           return Promise.resolve(`The marketplace is open at ${tab}.`);
+        }
+        case 'open_my_library': {
+          const tab = arg && MARKETPLACE_TABS.includes(arg) ? arg : 'parts';
+          deps.shellStore.openView('marketplace', `/${tab}?shelf=mine`);
+          return Promise.resolve(`Their library is open at ${tab}.`);
         }
         case 'go_to_space': {
           const space = spaceNamed(arg);

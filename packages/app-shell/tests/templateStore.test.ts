@@ -354,6 +354,17 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(worn).toEqual(['Shared']);
   });
 
+  it('leaves a kept part out of every list a template is chosen from', async () => {
+    await stored(handles.root, shell('mine', 'Mine'));
+    const card = shell('post-card', 'Post card');
+    await stored(handles.root, { ...card, meta: { ...card.meta, role: 'part' } });
+    const { store } = await mount();
+    expect(store.myTemplates().map((t) => t.id)).toEqual(['mine']);
+    const offered = store.switcherGroups().flatMap((g) => g.items.map((i) => i.name));
+    expect(offered).not.toContain('Post card');
+    expect(store.templateManagementList().map((t) => t.name)).not.toContain('Post card');
+  });
+
   it('shares the template on screen into a space once', async () => {
     await stored(handles.root, shell('mine', 'Mine'));
     const { store } = await mount();

@@ -38,7 +38,8 @@ import type { TemplateScreen } from './screen';
  * written before the field existed — which is what lets the marketplace's template list ask for
  * `not: 'view'` and get both.
  */
-const roleOf = (schema: { meta?: { role?: string } }): string => (schema.meta?.role === 'view' ? 'view' : '');
+const roleOf = (schema: { meta?: { role?: string } }): string =>
+  schema.meta?.role === 'view' || schema.meta?.role === 'part' ? schema.meta.role : '';
 
 export interface TemplateWritesDeps extends TemplateContext {
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;

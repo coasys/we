@@ -39,7 +39,7 @@ export interface EditSessionOptions {
    * The answer to a call other than the patch tool — a context lookup — or undefined for a tool
    * nobody knows. `current` is the tree with every patch kept so far, for a lookup that reads nodes.
    */
-  resolveTool?: (call: ConversationToolCall, current: SchemaNode) => string | undefined;
+  resolveTool?: (call: ConversationToolCall, current: SchemaNode) => string | undefined | Promise<string | undefined>;
   /**
    * The tool whose calls carry patches: `update_schema`, or `template_update` when the request was
    * prepared with the template tools a host offers (`prepareTemplateRequest` says which).
@@ -207,17 +207,22 @@ export async function runEditSession(options: EditSessionOptions): Promise<EditS
     const patchCalls = calls.filter((call) => call.name === patchTool);
     const batch = patchCalls.length > 0 ? session.apply(patchCalls) : undefined;
     const pending = [...(batch?.results ?? [])];
-    const results: Array<{ callId: string; content: string; isError?: boolean }> = calls.map((call) => {
+    // In order, one at a time: a lookup may read the library, and answers go back in the calls' order.
+    const results: Array<{ callId: string; content: string; isError?: boolean }> = [];
+    for (const call of calls) {
       if (call.name === patchTool) {
         stats.patchCalls++;
-        return pending.shift()!;
+        results.push(pending.shift()!);
+        continue;
       }
       stats.contextCalls++;
-      const answer = options.resolveTool?.(call, session.current());
-      return answer === undefined
-        ? { callId: call.id, content: `Unknown tool: ${call.name}`, isError: true }
-        : { callId: call.id, content: answer };
-    });
+      const answer = await options.resolveTool?.(call, session.current());
+      results.push(
+        answer === undefined
+          ? { callId: call.id, content: `Unknown tool: ${call.name}`, isError: true }
+          : { callId: call.id, content: answer },
+      );
+    }
     const turnPatches = batch?.patches ?? 0;
 
     if (batch) {

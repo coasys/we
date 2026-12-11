@@ -21,11 +21,12 @@ import {
   type SessionToolset,
 } from '../core/conversation';
 import type { RecordToolset } from '../core/toolset';
-import { patchTemplate, TEMPLATE_UPDATE, templateToolset } from '../records/template/templateToolset';
+import { patchTemplate, TEMPLATE_UPDATE, templateToolset, templateTree } from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
 import { type ChoiceLayoutHost, type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
 import { createDocsToolset } from '../session/docs';
+import { createLibraryToolset, type LibraryHost } from '../session/library';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
 import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
@@ -100,6 +101,11 @@ export interface AssistantToolsetOptions {
   choices?: ChoicesToolsetOptions;
   /** Taking back the last reply (`undo_last_change`). Absent: not offered. */
   undo?: UndoToolsetOptions;
+  /**
+   * The person's library and the marketplace: keeping parts and things of the space, finding them,
+   * putting a part in. The template and the space's kinds are this conversation's own. Absent: not offered.
+   */
+  library?: Omit<LibraryHost, 'tree' | 'kinds'>;
   /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
@@ -161,6 +167,22 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
       }),
     );
   if (options.undo) toolsets.push(createUndoToolset(options.undo));
+  if (options.library && options.records) {
+    const { records, templateRecordId } = options;
+    toolsets.push(
+      createLibraryToolset({
+        ...options.library,
+        tree: async () => {
+          const record = templateRecordId ? await records.read('Template', templateRecordId) : undefined;
+          return record ? templateTree(record) : undefined;
+        },
+        kinds: () => ownModels().map((m) => m.name),
+        // Keeping something of the space is for someone who may change it.
+        ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
+        ...(may.models ? {} : { readKept: undefined, addKinds: undefined }),
+      }),
+    );
+  }
   toolsets.push(...(options.session ?? []));
   return toolsets.map(withoutBuildingQuestions);
 }
@@ -232,6 +254,13 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
       '- When the choice is theirs and easier to see than describe — a look, one of a few layouts — put two to four ' +
         'options in front of them with `offer_choices` rather than listing them in words.',
       '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
+      '- Before making a part of the layout, a view or a look from nothing, look in their library and the ' +
+        'marketplace with `find_building_blocks`: theirs first, then the marketplace, and make one only when ' +
+        'nothing fits. Offer what fits as cards, each with `from` saying whether it is theirs or the marketplace’s; a ' +
+        'part goes on a layout card whose patch inserts the node `use_part` gives. A kind of record, flow or rules ' +
+        'they kept go into the space with `use_kept`.',
+      '- When you have built something they may want again — a card, a list, a kind of record, a flow — offer to ' +
+        'keep it in their library (`keep_part`, `keep_in_library`).',
     ].join('\n'),
 
     '## The space',
