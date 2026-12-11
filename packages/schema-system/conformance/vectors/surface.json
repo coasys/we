@@ -1065,7 +1065,13 @@
     },
     "spaceStore.watchSpaceStatus": {
       "group": "chrome-only",
-      "kind": "action"
+      "kind": "action",
+      "ambient": true
+    },
+    "spaceStore.unwatchSpaceStatus": {
+      "group": "chrome-only",
+      "kind": "action",
+      "ambient": true
     },
     "spaceStore.setSpaceLogLevel": {
       "group": "chrome-only",

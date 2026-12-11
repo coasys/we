@@ -1325,10 +1325,8 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
  * because Vocabulary is enormous, which is most of why these are tabs at all. Status is last: it is
  * for finding out why a space does not sync, not for setting it up.
  *
- * Choosing a tab also says whether Status is open, which is what reads the status and stops reading
- * it (`spaceStore.watchSpaceStatus`). It is not one of the sections a control elsewhere can open
- * the panel at, so it is only ever opened by its own click. The tab outlives a walk to another
- * space in the docked panel, and the store's watch goes along with it.
+ * The Status section holds the store's watch for as long as it is mounted (`statusWatch`). It is not
+ * one of the sections a control elsewhere can open the panel at.
  */
 const TABS = [
   // `icon:` entries, so the icon bundler sees them — the phone's list draws them (see `phoneList`).
@@ -1341,10 +1339,18 @@ const TABS = [
   { key: 'status', label: 'Status', icon: 'pulse' },
 ];
 
-/** Reads the status of the space on screen while Status is the section being opened, and stops otherwise. */
-const watchStatus = (key: string): SchemaProp => ({
-  $invoke: 'spaceStore.watchSpaceStatus',
-  args: [key === 'status' ? { $: 'space.id' } : ''],
+/**
+ * Holds the watch on the space's status while this is mounted, so it goes in the Status section:
+ * whatever mounts or disposes that — a tab, the phone's list, a window crossing the breakpoint — the
+ * hold follows. The hold names the surface it is drawn on, because the panel stays mounted under the
+ * page: whether the held space is read takes that surface being in sight, which the store answers.
+ */
+const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
+  type: 'WhileDrawn',
+  props: {
+    onDrawn: { $invoke: 'spaceStore.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onGone: { $invoke: 'spaceStore.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+  },
 });
 
 /**
@@ -1388,7 +1394,6 @@ const phoneList: SchemaNode = {
             { $setLocal: 'tabFrom', value: tab.key },
             { $setLocal: 'tab', value: tab.key },
             { $setLocal: 'tabPage', value: true },
-            watchStatus(tab.key),
           ],
         },
         children: [
@@ -1422,8 +1427,6 @@ const phonePageHeader: SchemaNode = {
             onClick: [
               { $setLocal: 'tabFrom', value: { $: 'local.tab' } },
               { $setLocal: 'tabPage', value: false },
-              // The list draws no section, so Status stops being read.
-              watchStatus(''),
             ],
           },
           children: [
@@ -1615,7 +1618,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                           props: {
                             key: tab.key,
                             label: tab.label,
-                            onClick: [{ $setLocal: 'tab', value: tab.key }, watchStatus(tab.key)],
+                            onClick: { $setLocal: 'tab', value: tab.key },
                           },
                         })),
                       }),
@@ -1736,7 +1739,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                     that syncs it. Nothing here is set; it is for finding out why a space does not
                     sync. See `SpaceStatus.ts`.
                   */
-                      tabPanel('status', [spaceStatusSection], fill),
+                      tabPanel('status', [statusWatch(fill ? 'panel' : 'page'), spaceStatusSection], fill),
                     ],
                   },
                   // A row still loading is a space whose record the boot has not read yet — not a

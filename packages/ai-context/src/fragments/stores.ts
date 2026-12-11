@@ -498,6 +498,7 @@ export const storeEntries: StoreEntry[] = [
       'copyShareLink',
       'copyGuestLink',
       'watchSpaceStatus',
+      'unwatchSpaceStatus',
       'setSpaceLogLevel',
       'followSpaceLog',
       'copySpaceLog',
@@ -1692,7 +1693,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       copyShareLink:
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       watchSpaceStatus:
-        "(id: string): shows the Status section of space `id` in spaceStatus and spaceLog, read every 5 and 2 seconds while that space's settings are open; '' stops. Settings that move straight to another space take the watch with them, as the docked panel keeps its tab; it stops by itself when those settings close or show no space, so invoke it again when the Status tab is chosen",
+        "(id: string, surface: 'page' | 'panel'): holds a watch on space `id` for a Status section now mounted on the Settings page or the docked panel. While that surface's settings are open for the space (the page first), spaceStatus and spaceLog show it, read every 5 and 2 seconds while a surface holding it is in sight — a panel folded, put away, behind another tab or under an overlay, the Settings page included, stops its reads and keeps what they brought. Each hold is released with unwatchSpaceStatus when its section is disposed. WE's own chrome only",
+      unwatchSpaceStatus:
+        "(id: string, surface: 'page' | 'panel'): releases one watch watchSpaceStatus(id, surface) holds, as that Status section is disposed; reading stops with the last one in sight. WE's own chrome only",
       setSpaceLogLevel:
         "(level: 'error' | 'warn' | 'info' | 'debug' | 'trace'): shows log lines at that level or more severe, reading the log again from its start",
       followSpaceLog: '(on: boolean): follows the log, reading new lines every 2 seconds, or pauses it',

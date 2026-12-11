@@ -724,7 +724,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceSync: state('chrome-only'),
     spaceStatus: state('chrome-only'),
     spaceLog: state('chrome-only'),
-    watchSpaceStatus: action('chrome-only'),
+    // Called as the Status section appears and goes, with no press: it only starts and stops reads.
+    watchSpaceStatus: ambient('chrome-only'),
+    unwatchSpaceStatus: ambient('chrome-only'),
     setSpaceLogLevel: action('chrome-only'),
     followSpaceLog: action('chrome-only'),
     copySpaceLog: action('chrome-only'),

@@ -223,6 +223,8 @@ const SOLID_TESTS = [
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
   'tests/localAiProgressRender.test.tsx',
+  // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.
+  'tests/spaceStatusVisibility.test.tsx',
 ];
 
 export default defineConfig({

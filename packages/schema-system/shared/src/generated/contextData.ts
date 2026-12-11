@@ -4030,6 +4030,7 @@ export const contextData: ContextData = {
       },
       actions: [
         'watchSpaceStatus',
+        'unwatchSpaceStatus',
         'setSpaceLogLevel',
         'followSpaceLog',
         'copySpaceLog',
@@ -4074,12 +4075,15 @@ export const contextData: ContextData = {
         spaceStatus: 'chrome-only',
         spaceSync: 'chrome-only',
         starterChoices: 'space-admin',
+        unwatchSpaceStatus: 'chrome-only',
         viewSlots: 'navigation',
         watchSpaceStatus: 'chrome-only',
       },
+      ambient: ['watchSpaceStatus', 'unwatchSpaceStatus'],
       destructive: ['removeSpace'],
       needsArgs: [
         'watchSpaceStatus',
+        'unwatchSpaceStatus',
         'setSpaceLogLevel',
         'followSpaceLog',
         'createSpace',
@@ -4277,6 +4281,7 @@ export const contextData: ContextData = {
     'TemplateCard',
     'TemplatePanelBody',
     'WeCube',
+    'WhileDrawn',
   ],
   modules: [
     {
